@@ -54,7 +54,8 @@ public class Deployments {
      * @param custom     frei definierter Einsatz im Format der Vorlagen
      * @param count      Einsätze je Empfänger
      * @param bonus      Sonderbelohnung in Credits je Einsatz
-     * @param special    Kennzeichnung ADMIN oder EVENT, TEST für Testeinsätze ohne Vergütung
+     * @param special    Kennzeichnung ADMIN oder EVENT, TEST für Testeinsätze ohne Vergütung, HIDDEN für getarnte: Spieler sehen dann nicht,
+     *                   dass der Einsatz vom Team kommt
      * @param notice     Text des Banners mit Ton, leer für keinen
      * @param asCall     als Notruf, den der Empfänger erst abfragen muss. Nur mit einer Vorlage, die ein Meldebild hat
      * @param activeOnly nur Spieler, die gerade im Spiel sind (nur REGION und ALL)
@@ -75,6 +76,7 @@ public class Deployments {
     private record Item(long id, long deploymentId, Long userId, Long allianceId) {
     }
 
+    private static final String HIDDEN = "HIDDEN";
     private static final String START_JOB = "deployment.start";
     private static final String ITEM_JOB = "deployment.item";
     /** So oft sieht eine wartende globale Lage nach, ob sie beginnen kann. */
@@ -129,6 +131,14 @@ public class Deployments {
         }
         if (r.asCall && !settings.getBoolean("feature.emergencyCalls")) {
             throw ApiException.conflict("Die Notrufabfrage ist abgeschaltet.");
+        }
+        if (HIDDEN.equals(r.special)) {
+            if (r.audience == Audience.GLOBAL) {
+                throw ApiException.badRequest("Eine globale Großschadenslage lässt sich nicht tarnen, sie steht bei allen Spielern.");
+            }
+            if (r.notice != null && !r.notice.isBlank()) {
+                throw ApiException.badRequest("Ein getarnter Einsatz kommt ohne Hinweis, sonst wüssten die Spieler Bescheid.");
+            }
         }
         template(r);
         boolean major = r.audience == Audience.ALLIANCE || r.audience == Audience.GLOBAL;
@@ -409,7 +419,11 @@ public class Deployments {
                 missionId = service.createMajor(leader, item.allianceId, template, location.position(),
                         location.address());
             }
-            missions.markSpecial(missionId, r.special, r.bonus);
+            if (HIDDEN.equals(r.special)) {
+                missions.disguise(missionId, r.bonus);
+            } else {
+                missions.markSpecial(missionId, r.special, r.bonus);
+            }
             db.sql("UPDATE deployment_items SET mission_id = :mission WHERE id = :id").param("mission", missionId)
                     .param("id", item.id).update();
         });

@@ -35,6 +35,7 @@
   <node id="47" lat="51.3" lon="11.1"><tag k="railway" v="station"/><tag k="name" v="Musterstadt Hbf"/></node>
   <node id="48" lat="51.3" lon="11.2"><tag k="amenity" v="recycling"/><tag k="recycling_type" v="container"/></node>
   <node id="49" lat="51.3" lon="11.3"><tag k="amenity" v="place_of_worship"/><tag k="religion" v="muslim"/><tag k="name" v="Gemeinde"/></node>
+  <node id="60" lat="51.3" lon="11.4"><tag k="highway" v="traffic_signals"/></node>
   <!-- Zwei Kreise mit gemeinsamer Grenze (152), eine kreisfreie Stadt daneben und ein Kreis im Nachbarland -->
   <node id="50" lat="52.0" lon="11.0"/>
   <node id="51" lat="52.1" lon="11.0"/>

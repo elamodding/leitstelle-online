@@ -39,8 +39,12 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class MissionControl {
 
-    /** Was das Team zusätzlich zur Ansicht des Spielers braucht. */
-    public record Detail(MissionView mission, JsonNode requirements, String escalatesTo, List<Vehicle> vehicles) {
+    /**
+     * Was das Team zusätzlich zur Ansicht des Spielers braucht.
+     *
+     * @param disguised vom Team erzeugt, ohne dass Spieler es sehen
+     */
+    public record Detail(MissionView mission, boolean disguised, JsonNode requirements, String escalatesTo, List<Vehicle> vehicles) {
     }
 
     /** @param department nur bei Patienten */
@@ -89,7 +93,7 @@ public class MissionControl {
     @Transactional(readOnly = true)
     public Detail detail(long missionId) {
         Mission mission = missions.find(missionId).orElseThrow(MissionControl::missing);
-        return new Detail(service.fullView(missionId).orElseThrow(MissionControl::missing), mission.requirements(),
+        return new Detail(service.fullView(missionId).orElseThrow(MissionControl::missing), missions.isDisguised(missionId), mission.requirements(),
                 mission.escalatesTo(), vehicles.ofMission(missionId));
     }
 

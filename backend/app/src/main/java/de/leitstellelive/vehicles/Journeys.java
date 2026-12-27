@@ -28,14 +28,19 @@ public class Journeys {
     public record TravelTime(long seconds, long meters) {
     }
 
+    /** Der Routing-Dienst rechnet mit 90 Prozent des Tempolimits. */
+    private static final double WITHIN_LIMIT = 1 / 0.9;
+
     private final RoutingClient routing;
     private final GameSettings settings;
     private final DayNight dayNight;
     private final BoosterService boosters;
     private final WeatherService weather;
     private final Traffic traffic;
+    private final TrafficLights lights;
 
-    Journeys(RoutingClient routing, GameSettings settings, DayNight dayNight, BoosterService boosters, WeatherService weather, Traffic traffic) {
+    Journeys(RoutingClient routing, GameSettings settings, DayNight dayNight, BoosterService boosters, WeatherService weather, Traffic traffic, TrafficLights lights) {
+        this.lights = lights;
         this.traffic = traffic;
         this.weather = weather;
         this.routing = routing;
@@ -54,7 +59,12 @@ public class Journeys {
         boolean emergency = wanted && type.hasLights();
         double boost = boost(userId) * weather.speedFactor(to, Sql.now(), type.isAirborne());
         Optional<Route> route = type.isAirborne() ? Optional.of(Route.straight(from, to, type.airSpeed() * boost))
-                : routing.route(from, to).map(r -> traffic.through(r, from, to, emergency).faster(tempo(emergency) * type.speedFactor() * boost));
+                : routing.route(from, to).map(r -> {
+                    Route road = traffic.through(r, from, to, emergency).faster(tempo(emergency) * pace(type, emergency));
+                    double most = topSpeed(type, emergency);
+                    road = emergency ? road.cappedWithBraking(most) : road.capped(most);
+                    return (emergency ? road : lights.through(road)).faster(boost);
+                });
         return route.map(r -> r.withEmergency(emergency));
     }
 
@@ -73,10 +83,36 @@ public class Journeys {
                 continue;
             }
             RoutingClient.TravelTime time = matrix.get(onRoad.indexOf(start.position));
-            result.add(time == null ? null : new TravelTime(
-                    Math.round(time.timeMs() / (tempo(emergency && start.type.hasLights()) * boost * start.type.speedFactor()) / 1000), Math.round(time.distance())));
+            boolean lights = emergency && start.type.hasLights();
+            // Auch im Schnitt geht es nicht schneller als mit dem Höchsttempo.
+            result.add(time == null ? null : new TravelTime(Math.round(Math.max(time.timeMs() / (tempo(lights) * pace(start.type, lights)) / 1000,
+                    time.distance() / (topSpeed(start.type, lights) / 3.6)) / boost), Math.round(time.distance())));
         }
         return result;
+    }
+
+    /**
+     * Die Fahrzeiten des Routing-Dienstes liegen etwas unter dem Tempolimit der Straße. Ohne Sonderrechte macht ein flottes Fahrzeug
+     * sie deshalb nicht kürzer, sonst führe es zu schnell. Ein langsames braucht trotzdem länger.
+     */
+    private static double pace(VehicleType type, boolean emergency) {
+        return emergency ? type.speedFactor() : Math.min(1, type.speedFactor());
+    }
+
+    /** Dieselbe Fahrt eines gewöhnlichen Wagens, der an roten Ampeln wartet. */
+    public Route ordinary(Route route) {
+        return lights.through(route);
+    }
+
+    /** Schneller fährt dieses Fahrzeug auch auf freier Autobahn nicht, in km/h. Umrüstungen zählen mit. */
+    public double topSpeed(VehicleType type, boolean emergency) {
+        if (!settings.getBoolean("speed.capped")) {
+            return Double.MAX_VALUE;
+        }
+        String size = type.size();
+        double plain = settings.getDouble("speed." + size + "Normal");
+        double own = type.capabilities().path("topSpeed").asDouble(settings.getDouble("speed." + size));
+        return emergency ? own * (1 + type.capabilities().path("tuned").asDouble() / 100) : Math.min(own, plain);
     }
 
     /** Tempo auf der Straße, bezogen auf die Fahrzeiten des Routing-Dienstes. */
@@ -90,6 +126,7 @@ public class Journeys {
     }
 
     private double tempo(boolean emergency) {
-        return dayNight.speedFactor() * (emergency ? settings.getDouble("routing.emergencyFactor") : 1);
+        double free = dayNight.speedFactor();
+        return emergency ? free * settings.getDouble("routing.emergencyFactor") : Math.min(free, WITHIN_LIMIT);
     }
 }

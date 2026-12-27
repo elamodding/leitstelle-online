@@ -74,7 +74,10 @@ final class PoiKinds {
         return COMMON.contains(kind);
     }
 
-    /** Leer bei allem, was keine Einsatzvorlage braucht. */
+    /** Ampeln sind keine Einsatzorte, an ihnen halten Fahrzeuge ohne Blaulicht. */
+    static final String SIGNAL = "SIGNAL";
+
+    /** Leer bei allem, was das Spiel nicht braucht. */
     static Poi of(ReaderElement e) {
         if (!e.hasTags() || "yes".equals(e.getTag("disused", "")) || "yes".equals(e.getTag("abandoned", ""))) {
             return null;
@@ -190,6 +193,9 @@ final class PoiKinds {
         }
         if (LIFTS.contains(e.getTag("aerialway", ""))) {
             return "CABLE_CAR";
+        }
+        if (highway.equals("traffic_signals")) {
+            return SIGNAL;
         }
         if (highway.equals("rest_area") || highway.equals("services")) {
             return "REST_AREA";

@@ -73,7 +73,6 @@ export interface Choices {
   /** So viele Stunden vor Beginn öffnet der globale Bereitstellungsraum, 0 = erst mit dem Beginn. */
   globalStagingHours: number
   /** So viel Prozent mehr Ladefläche bringt jede Stufe im Feuerwehrtechnischen Zentrum. */
-  refitLoad: number
 }
 
 export interface Named {
@@ -90,7 +89,7 @@ export interface LiveMission {
   allianceTag?: string
   major: boolean
   global: boolean
-  special?: 'ADMIN' | 'EVENT' | 'TEST' | 'ALLIANCE_EVENT'
+  special?: 'ADMIN' | 'EVENT' | 'TEST' | 'ALLIANCE_EVENT' | 'HIDDEN'
   org: Org
   keyword: string
   address: string
@@ -145,6 +144,8 @@ export type Requirement =
   | { type: 'training'; key: string; count: number }
 
 export interface MissionDetail {
+  /** Vom Team erzeugt, ohne dass Spieler es sehen. */
+  disguised: boolean
   mission: Mission
   requirements: Requirement[]
   escalatesTo?: string
@@ -222,7 +223,8 @@ export interface DeployRequest {
   custom?: MissionContent
   count: number
   bonus: number
-  special: 'ADMIN' | 'EVENT'
+  /** `HIDDEN`: getarnt, für Spieler ein gewöhnlicher Einsatz. */
+  special: 'ADMIN' | 'EVENT' | 'HIDDEN'
   notice?: string
   activeOnly: boolean
   at?: string
@@ -875,6 +877,13 @@ export interface AiAttempt {
   at: string
   rating?: { strength: number; reason: string }
   error?: string
+}
+
+/** Was Suchmaschinen vom Spiel sehen. */
+export interface SiteState {
+  content: { title: string; description: string; text: string; code: string; indexed: boolean }
+  /** Adresse des Spiels, sobald eine Domain bekannt ist. */
+  url?: string
 }
 
 export interface LoginsState {

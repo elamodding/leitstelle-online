@@ -1,10 +1,9 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useGame } from '@/game'
-import { formatDuration } from '@/lib/format'
 import { isUnfinished } from '@/lib/construction'
-import { REFIT_NAMES, refittable } from '@/lib/refit'
-import type { Building, BuildingType, RefitKind, Vehicle } from '@/lib/types'
+import { refitState, refitText, refittable } from '@/lib/refit'
+import type { Building, BuildingType, Vehicle } from '@/lib/types'
 import FmsBadge from './FmsBadge.vue'
 
 /** Werkstatt eines Feuerwehrtechnischen Zentrums: alle Fahrzeuge, die sich umrüsten lassen. */
@@ -22,17 +21,17 @@ const groups = computed(() => {
   return [...result].map(([id, list]) => ({ id, name: game.buildings.get(id)?.name ?? 'Wache', list: list.sort((a, b) => a.callsign.localeCompare(b.callsign, 'de', { numeric: true })) }))
     .sort((a, b) => a.name.localeCompare(b.name, 'de'))
 })
-const done = (v: Vehicle) => (Object.keys(v.refits ?? {}) as RefitKind[]).map((k) => `${REFIT_NAMES[k]} ${v.refits![k]}`).join(', ')
+const done = (v: Vehicle) => refitText(v.refits ?? {})
 const open = (id: number) => (game.dialog = { kind: 'vehicle', id, from: props.building.id })
 </script>
 
 <template>
   <section>
     <h3>Fahrzeugwerkstatt <span v-if="here" class="muted">{{ busy.length }} von {{ places }} {{ places === 1 ? 'Arbeitsplatz' : 'Arbeitsplätzen' }} belegt</span></h3>
-    <p v-if="!here" class="muted">Baue unter „Ausbau“ die Fahrzeugwerkstatt. Dann rüstest du hier alle deine Feuerwehrfahrzeuge um: mehr Löschwasser, stärkere Pumpe, größere Ladefläche oder mehr Tempo.</p>
+    <p v-if="!here" class="muted">Baue unter „Ausbau“ die Fahrzeugwerkstatt. Dann kommen alle deine Feuerwehrfahrzeuge zum Umrüsten hierher: mehr Löschwasser, stärkere Pumpe, größere Ladefläche oder mehr Tempo, so viel du willst und das Fahrzeug hergibt.</p>
     <template v-else>
       <ul v-if="busy.length">
-        <li v-for="v in busy" :key="v.id"><FmsBadge :status="game.statusOf(v)" /> <span>{{ v.callsign }} <span class="muted">noch {{ formatDuration(Math.max(0, (Date.parse(v.refitUntil!) - game.now) / 1000)) }}</span></span>
+        <li v-for="v in busy" :key="v.id"><FmsBadge :status="game.statusOf(v)" /> <span>{{ v.callsign }} <span class="muted">{{ refitState(v) }}</span></span>
           <button class="btn btn-small" :aria-label="`${v.callsign}: Umrüstung ansehen`" @click="open(v.id)">Ansehen</button></li>
       </ul>
       <p v-if="!own.length" class="muted">Du hast noch kein Feuerwehrfahrzeug.</p>

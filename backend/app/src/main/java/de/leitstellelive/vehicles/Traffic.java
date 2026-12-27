@@ -194,7 +194,7 @@ public class Traffic {
         return new LatLon(point[1], point[0]);
     }
 
-    private static double distance(LatLon a, LatLon b) {
+    static double distance(LatLon a, LatLon b) {
         return Math.hypot((a.lat() - b.lat()) * METERS_PER_DEGREE, (a.lon() - b.lon()) * METERS_PER_DEGREE * Math.cos(Math.toRadians(a.lat())));
     }
 

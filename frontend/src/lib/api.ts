@@ -174,6 +174,8 @@ const site = (building: Building) => `/api/v1/${building.allianceId ? 'alliance/
 
 export const api = {
   config: () => request<PublicConfig>('GET', '/api/v1/config'),
+  /** Beschreibung des Spiels für die Anmeldeseite. */
+  intro: () => request<{ text: string }>('GET', '/api/v1/site/intro'),
   register: (name: string, email: string, password: string, creator: string) =>
     request<Profile>('POST', '/api/v1/auth/register', { name, email, password, creator }),
   /** Wem ein Creator-Code gehört und was er bringt, vor der Registrierung. */
@@ -334,7 +336,7 @@ export const api = {
   /** `price`: Betrag, den der Spieler gesehen und bestätigt hat. */
   sellEquipment: (id: number, price: number) => request<Building>('DELETE', `/api/v1/equipment/${id}?price=${price}`),
   refits: (id: number) => request<RefitOverview>('GET', `/api/v1/vehicles/${id}/refit`),
-  refit: (id: number, kind: RefitKind, cost: number) => request<RefitOverview>('POST', `/api/v1/vehicles/${id}/refit`, { kind, cost }),
+  refit: (id: number, targets: Partial<Record<RefitKind, number>>, cost: number) => request<RefitOverview>('POST', `/api/v1/vehicles/${id}/refit`, { targets, cost }),
   cancelRefit: (id: number) => request<RefitOverview>('DELETE', `/api/v1/vehicles/${id}/refit`),
   vehicleResale: (id: number) => request<Resale>('GET', `/api/v1/vehicles/${id}/resale`),
   sellVehicle: (id: number, price: number) => request<void>('DELETE', `/api/v1/vehicles/${id}?price=${price}`),

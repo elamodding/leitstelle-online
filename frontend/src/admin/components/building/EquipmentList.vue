@@ -23,7 +23,7 @@ const carrierOf = (item: Equipment) => own.value.find((v) => v.id === item.vehic
 
 function fits(item: Equipment, vehicle: Vehicle): boolean {
   const own = typeOf(item)
-  const carrier = refittedType(admin.vehicleType.get(vehicle.typeId), vehicle, { refitTank: 0, refitPump: 0, refitSpeed: 0, refitLoad: admin.choices?.refitLoad ?? 0 })
+  const carrier = refittedType(admin.vehicleType.get(vehicle.typeId), vehicle)
   const loaded = props.building.equipment.filter((e) => e.vehicleId === vehicle.id && e.id !== item.id)
     .map(typeOf).filter((t): t is EquipmentType => !!t)
   return !!own && !!carrier && !loadProblem(own, carrier, loaded)

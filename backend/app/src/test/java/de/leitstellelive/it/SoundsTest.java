@@ -95,10 +95,15 @@ class SoundsTest extends AdminFixtures {
         assertThat(save(player, pack, Map.of("ring", Map.of("file", file, "volume", 900)), Map.of(), null).status()).isEqualTo(400);
         assertThat(save(player, pack, Map.of("ring", sound(uploaded(player()))), Map.of(), null).status()).as("fremder Ton").isEqualTo(409);
         assertThat(save(player, pack, Map.of(), Map.of("kein-auto", sound(file)), null).status()).isEqualTo(400);
-        ok(save(player, pack, Map.of("ring", sound(file), "horn-federal-police", sound(file)), Map.of("lf-20", sound(file)), null));
+        ok(save(player, pack, Map.of("ring", sound(file), "horn-federal-police", sound(file), "horn-all", sound(file)), Map.of("lf-20", sound(file)), null));
 
+        assertThat(active(player).get("content").get("sounds")).as("das erste Pack gilt gleich").hasSize(3);
+        ok(choose(player, null));
         assertThat(active(player).get("content").get("sounds")).isEmpty();
+        assertThat(pack(player)).as("ein zweites gilt auch gleich, solange keines gewählt ist").isEqualTo(active(player).get("packId").asLong());
         ok(choose(player, pack));
+        pack(player);
+        assertThat(active(player).get("packId").asLong()).as("ein gewähltes bleibt").isEqualTo(pack);
         assertThat(active(player).get("content").get("sounds").get("ring").get("volume").asInt()).isEqualTo(80);
         assertThat(active(player).get("content").get("horns").has("lf-20")).isTrue();
         assertThat(choose(player(), pack).status()).isEqualTo(404);
@@ -167,7 +172,7 @@ class SoundsTest extends AdminFixtures {
         long published = entry.get("id").asLong();
         assertThat(choose(fan, published).status()).as("noch nicht übernommen").isEqualTo(404);
         ok(fan.post(API + "/gallery/" + published + "/adoption", Map.of()));
-        ok(choose(fan, published));
+        assertThat(active(fan).get("packId").asLong()).as("gilt gleich").isEqualTo(published);
 
         // Eine neue Fassung kommt unter derselben Nummer an.
         ok(save(author, pack, Map.of("ring", sound(file), "chat", sound(file)), Map.of(), null));
@@ -204,7 +209,7 @@ class SoundsTest extends AdminFixtures {
         ok(admin.post(TEAM + "/packs/" + pending + "/approve", Map.of()));
         long published = fan.get(API + "/gallery?q=" + moderator.name).body().get(0).get("id").asLong();
         ok(fan.post(API + "/gallery/" + published + "/adoption", Map.of()));
-        ok(choose(fan, published));
+        assertThat(active(fan).get("packId").asLong()).as("gilt gleich").isEqualTo(published);
         assertThat(active(fan).get("content").get("sounds")).hasSize(1);
         ok(moderator.send("DELETE", API + "/packs/" + pack + "/submission", null, true));
         assertThat(active(fan).get("content").get("sounds")).isEmpty();

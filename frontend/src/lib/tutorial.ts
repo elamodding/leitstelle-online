@@ -39,7 +39,7 @@ export const START_OPTIONS: StartOption[] = [
     scene: 'Dein Fahrzeug ist da. Im Einsatzfenster siehst du, ob Personal, Wasser oder Ausrüstung fehlen und wie weit die Arbeit ist.',
   },
   {
-    org: 'police', station: 'polizeirevier', title: 'Polizei',
+    org: 'police', station: 'polizeirevier', title: 'Landespolizei',
     text: 'Streife fahren, Streit schlichten, Täter festnehmen. Kleine Teams, viele kurze Einsätze.',
     scene: 'Deine Streife ist da und klärt die Lage. Bei Festnahmen fragt sie danach über Funk nach einer Zelle.',
   },

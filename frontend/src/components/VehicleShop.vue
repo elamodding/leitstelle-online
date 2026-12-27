@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { topSpeed } from '@/lib/speed'
 import { computed, nextTick, ref, useTemplateRef } from 'vue'
 import { useGame } from '@/game'
 import { api } from '@/lib/api'
@@ -80,13 +81,13 @@ const towing = (offer: Offer) => (building.value && isEquipment(offer) && offer.
 
 function bars(type: Offer) {
   const { water, pump, crew, speed } = max.value
-  const kmh = type.capabilities.speedKmh
+  const kmh = isEquipment(type) ? 0 : topSpeed(type, game.limits)
   return [
     water > 0 && { key: 'water', short: 'Tank', label: 'Wassertank', text: waterOf(type) ? `${formatNumber(waterOf(type))} l` : 'keiner', share: waterOf(type) / water },
     pump > 0 && { key: 'pump', short: 'Pumpe', label: 'Pumpenleistung', text: pumpOf(type) ? `${formatNumber(pumpOf(type))} l/min` : 'keine', share: pumpOf(type) / pump },
     !isEquipment(type) && { key: 'crew', short: 'Sitze', label: 'Besatzung', text: `${type.minCrew} bis ${type.maxCrew}`, share: type.maxCrew / crew },
     isEquipment(type) && type.minCrew > 0 && { key: 'crew', short: 'Bedient ab', label: 'Kräfte im Zugfahrzeug', text: `ab ${type.minCrew}`, share: type.minCrew / crew },
-    !isEquipment(type) && { key: 'speed', short: 'Tempo', label: 'Tempo', text: kmh ? `${formatNumber(kmh)} km/h` : `${formatNumber(Math.round(type.speedFactor * 100))} %`, share: type.speedFactor / speed },
+    !isEquipment(type) && { key: 'speed', short: 'Tempo', label: 'Tempo', text: `bis ${formatNumber(kmh)} km/h`, share: type.speedFactor / speed },
   ].filter((b) => !!b)
 }
 

@@ -54,6 +54,15 @@ export const isEmergency = (vehicle: Vehicle) => vehicle.route?.emergency ?? fal
 const BRAKE_MS = 4000
 /** Tempo mitten auf der Kreuzung im Verhältnis zum sonstigen Tempo. */
 const CROSSING = 0.3
+/** Höchstens dieser Anteil der Zeit geht durch das Bremsen verloren, so fährt es dazwischen kaum schneller als nach Fahrplan. */
+const MAX_LOSS = 0.14
+
+/** Tempo auf der Kreuzung. Liegt die nächste dicht dabei, bremst es sanfter, sonst müsste es dazwischen unglaubwürdig rasen. */
+function crossingPace({ junctions, times }: Route, index: number): number {
+  const at = (i: number) => (i < 0 ? 0 : i < junctions!.length ? times[junctions![i]!]! : times[times.length - 1]!)
+  const span = Math.min(...[at(index) - at(index - 1), at(index + 1) - at(index)].filter((s) => s > 0))
+  return Math.max(CROSSING, 1 - (span * MAX_LOSS) / Math.min(BRAKE_MS, span / 2))
+}
 
 /**
  * Bremst auf Blaulichtfahrten vor Kreuzungen ab und beschleunigt danach. Zwischen zwei Kreuzungen fährt das Fahrzeug
@@ -79,15 +88,17 @@ export function brakeAtJunctions(route: Route, elapsed: number): { elapsed: numb
   if (zone <= 0) return { elapsed, pace: 1 }
   const before = low > 0
   const after = low < junctions.length
-  const loss = (zone * (1 - CROSSING)) / 2
-  const cruise = span / (span - loss * (Number(before) + Number(after)))
+  const first = before ? crossingPace(route, low - 1) : 1
+  const second = after ? crossingPace(route, low) : 1
+  const lost = (zone * (1 - first)) / 2
+  const cruise = span / (span - lost - (zone * (1 - second)) / 2)
   const t = elapsed - from
   /** Strecke nach `x` Millisekunden Beschleunigung aus der Kreuzung heraus, bei Reisetempo 1. */
-  const ramp = (x: number) => CROSSING * x + ((1 - CROSSING) * x * x) / (2 * zone)
-  const speed = (x: number) => CROSSING + ((1 - CROSSING) * x) / zone
-  if (before && t < zone) return { elapsed: from + cruise * ramp(t), pace: cruise * speed(t) }
-  if (after && span - t < zone) return { elapsed: to - cruise * ramp(span - t), pace: cruise * speed(span - t) }
-  return { elapsed: from + cruise * (t - (before ? loss : 0)), pace: cruise }
+  const ramp = (x: number, slow: number) => slow * x + ((1 - slow) * x * x) / (2 * zone)
+  const speed = (x: number, slow: number) => slow + ((1 - slow) * x) / zone
+  if (before && t < zone) return { elapsed: from + cruise * ramp(t, first), pace: cruise * speed(t, first) }
+  if (after && span - t < zone) return { elapsed: to - cruise * ramp(span - t, second), pace: cruise * speed(span - t, second) }
+  return { elapsed: from + cruise * (t - lost), pace: cruise }
 }
 
 export interface Drive extends Pose {
@@ -105,17 +116,30 @@ export function driveAt(route: Route, elapsed: number): Drive {
   const moving = elapsed >= 0 && elapsed < route.times[route.times.length - 1]!
   return {
     ...pose,
-    kmh: moving ? segmentSpeed(route, pose.segment) * now.pace : 0,
+    kmh: moving ? speedAt(route, now.elapsed) * now.pace : 0,
     crossing: moving && now.pace < 0.9,
     braking: moving && next.pace < now.pace - 0.005,
   }
 }
 
-/** Fahrplantempo auf einem Abschnitt in km/h. */
-function segmentSpeed({ points, times }: Route, i: number): number {
-  const millis = times[i + 1]! - times[i]!
-  if (millis <= 0) return 0
-  const [a, b] = [points[i]!, points[i + 1]!]
-  const dx = (b[0] - a[0]) * Math.cos((a[1] * Math.PI) / 180)
-  return (Math.hypot(dx, b[1] - a[1]) * 111_195 * 3600) / millis
+const metersOf = (a: [number, number], b: [number, number]) => Math.hypot((b[0] - a[0]) * Math.cos((a[1] * Math.PI) / 180), b[1] - a[1]) * 111_195
+
+/** Über so viel Zeit vor und nach jetzt mittelt der Tacho. Kurze Abschnitte mit gerundeten Punkten ließen ihn sonst springen. */
+const SMOOTH_MS = 1000
+
+/** Fahrplantempo in km/h: die Strecke, die das Fahrzeug rund um diesen Zeitpunkt wirklich zurücklegt. */
+function speedAt(route: Route, elapsed: number): number {
+  const { points, times } = route
+  const from = Math.max(0, elapsed - SMOOTH_MS)
+  const to = Math.min(times[times.length - 1]!, elapsed + SMOOTH_MS)
+  if (to <= from) return 0
+  const start = poseAt(route, from)
+  const end = poseAt(route, to)
+  let meters = 0
+  let last: [number, number] = [start.lon, start.lat]
+  for (let i = start.segment + 1; i <= end.segment; i++) {
+    meters += metersOf(last, points[i]!)
+    last = points[i]!
+  }
+  return ((meters + metersOf(last, [end.lon, end.lat])) * 3600) / (to - from)
 }

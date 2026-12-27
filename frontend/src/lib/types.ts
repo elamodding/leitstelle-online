@@ -311,22 +311,27 @@ export interface ClinicDetail {
 
 export type RefitKind = 'TANK' | 'PUMP' | 'LOAD' | 'SPEED'
 
-/** Eine mögliche Umrüstung. Beim Tempo sind die Werte Prozent. */
+/** Eine mögliche Umrüstung. */
 export interface RefitOption {
   kind: RefitKind
   label: string
-  level: number
-  max: number
+  /** Ab Werk, beim Tempo Prozent. */
+  base: number
+  /** Schon so viel Prozent mehr. */
   now: number
-  /** Fehlt auf der höchsten Stufe. */
-  next?: number
-  cost: number
-  minutes: number
+  max: number
+  /** Prozent des Fahrzeugpreises für die ersten 10 Prozent mehr. */
+  rate: number
 }
 
 export interface RefitOverview {
   options: RefitOption[]
-  running?: { kind: RefitKind; level: number; startedAt: string; endsAt: string; workshop: string; refund: number }
+  /** Fahrzeugpreis, nach dem sich alles richtet. */
+  price: number
+  minutesPer10: number
+  minMinutes: number
+  maxMinutes: number
+  running?: { targets: Partial<Record<RefitKind, number>>; startedAt: string; endsAt: string; workshop: string; driving: boolean; refund: number }
   places: number
   used: number
   /** Dann wird der nächste Arbeitsplatz frei. */
@@ -391,6 +396,10 @@ export interface Capabilities {
   /** Plätze neben der Drohne. Gesetzt heißt: Der Spieler rückt wahlweise ohne sie und mit voller Besatzung aus. */
   droneSeats?: number
   speedKmh?: number
+  /** Eigenes Höchsttempo auf der Straße in km/h. */
+  topSpeed?: number
+  /** Umgerüstet: so viel Prozent schneller. */
+  tuned?: number
   category?: string
   /** Platz in der Kaufübersicht, kleine Zahlen zuerst. */
   order?: number
@@ -1900,10 +1909,11 @@ export interface Limits {
   stagingAreas: number
   plannedSites: number
   /** So viel Prozent bringt jede Stufe einer Umrüstung. */
-  refitTank: number
-  refitPump: number
-  refitLoad: number
-  refitSpeed: number
+  /** Höchsttempo mit Sonderrechten je Größenklasse in km/h. */
+  speedCar: number
+  speedVan: number
+  speedTruck: number
+  speedHeavy: number
   /** Längster Verleih eines Fahrzeugs in Tagen. */
   loanDays: number
   /** So lange vor einer globalen Lage steht ihr Bereitstellungsraum offen, 0 = erst mit dem Beginn. */

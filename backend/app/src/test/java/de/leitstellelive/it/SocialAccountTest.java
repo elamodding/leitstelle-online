@@ -117,6 +117,24 @@ class SocialAccountTest extends AdminFixtures {
     }
 
     @Test
+    void socialAccountsStayOutOfGlobalMissions() {
+        Client admin = admin(Role.ADMIN);
+        Client player = rich();
+        long station = station(player);
+        long vehicle = vehicle(player, station);
+        long global = mission(player, 600, 700);
+        db.sql("UPDATE missions SET global = true, major = true, special = 'EVENT' WHERE id = :id").param("id", global).update();
+        ok(mark(admin, player, true));
+        Response refused = player.post("/api/v1/missions/" + global + "/alarm", Map.of("vehicleIds", List.of(vehicle)));
+        assertThat(refused.status()).isEqualTo(409);
+        assertThat(refused.body().toString()).contains("Social-Media-Accounts");
+        assertThat(player.post("/api/v1/missions/" + global + "/reports", Map.of("text", "Hallo")).status()).isEqualTo(409);
+        ok(mark(admin, player, false));
+        ok(player.post("/api/v1/missions/" + global + "/alarm", Map.of("vehicleIds", List.of(vehicle))));
+        db.sql("UPDATE missions SET global = false, major = false, special = NULL WHERE id = :id").param("id", global).update();
+    }
+
+    @Test
     void socialAccountsBelongToNoAlliance() {
         List<Client> members = alliance(2);
         Client admin = admin(Role.ADMIN);

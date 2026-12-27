@@ -136,7 +136,7 @@ class MissionRepository {
     }
 
     long countOpenMajors(long allianceId) {
-        return db.sql("SELECT count(*) FROM missions WHERE alliance_id = :id AND major AND special IS NULL "
+        return db.sql("SELECT count(*) FROM missions WHERE alliance_id = :id AND major AND special IS NULL AND NOT disguised "
                         + "AND state = 'OPEN'")
                 .param("id", allianceId).query(Long.class).single();
     }
@@ -394,7 +394,17 @@ class MissionRepository {
     void markSpecial(long id, String special, long bonus) {
         db.sql("UPDATE missions SET special = :special, bonus_credits = :bonus, "
                         + "credits = CASE WHEN :special IN ('TEST', 'EXERCISE') THEN 0 ELSE credits + :bonus END WHERE id = :id")
-                .param("special", special).param("bonus", bonus).param("id", id).update();
+                .param("special", special, Types.VARCHAR).param("bonus", bonus).param("id", id).update();
+    }
+
+    /** Vom Team erzeugt, ohne dass Spieler es sehen. Nur der Leitstand kennt den Unterschied. */
+    void disguise(long id, long bonus) {
+        markSpecial(id, null, bonus);
+        db.sql("UPDATE missions SET disguised = true WHERE id = :id").param("id", id).update();
+    }
+
+    boolean isDisguised(long id) {
+        return db.sql("SELECT disguised FROM missions WHERE id = :id").param("id", id).query(Boolean.class).optional().orElse(false);
     }
 
     /** Kennzeichnet einen Einsatz eines Verbandsevents und erhöht seine Vergütung. */

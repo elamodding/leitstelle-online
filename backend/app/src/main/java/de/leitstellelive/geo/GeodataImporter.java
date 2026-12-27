@@ -26,7 +26,7 @@ import org.springframework.stereotype.Component;
 class GeodataImporter implements ApplicationRunner {
 
     /** Hochzählen, sobald neue Ortsarten dazukommen, auch in installer/install.sh. Dann liest jedes Update sie einmal nach. */
-    static final String VERSION = "ortsarten-4";
+    static final String VERSION = "ortsarten-5";
 
     /**
      * Fertige Antwort für die Karte: vereinfachte Grenzlinien, jede nur einmal und mit den Arten der Gebiete daneben, dazu die Namen mit

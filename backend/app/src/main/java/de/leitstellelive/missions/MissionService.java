@@ -281,8 +281,8 @@ public class MissionService {
     /** Rückmeldung des Spielers für den Einsatzverlauf. */
     @Transactional
     public void report(long userId, long missionId, String text) {
-        if (requireOpen(missions.lock(missionId), userId).global() && users.isCopy(userId)) {
-            throw ApiException.conflict("Aus einer temporären Sitzung geht es nicht zu globalen Großschadenslagen.");
+        if (requireOpen(missions.lock(missionId), userId).global() && users.isSocial(userId)) {
+            throw ApiException.conflict("Social-Media-Accounts nehmen nicht an globalen Großschadenslagen teil.");
         }
         missions.addReport(missionId, userId, text.trim(), Sql.now());
         missions.touch(missionId);
@@ -305,8 +305,8 @@ public class MissionService {
             throw ApiException.badRequest("Bitte wähle zwischen 1 und " + MAX_VEHICLES_PER_ALARM + " Fahrzeuge aus.");
         }
         Mission mission = requireOpen(missions.find(missionId), userId);
-        if (mission.global() && users.isCopy(userId)) {
-            throw ApiException.conflict("Aus einer temporären Sitzung geht es nicht zu globalen Großschadenslagen.");
+        if (mission.global() && users.isSocial(userId)) {
+            throw ApiException.conflict("Social-Media-Accounts nehmen nicht an globalen Großschadenslagen teil.");
         }
         if (mission.global() && users.isPracticing(userId)) {
             throw ApiException.conflict("Aus der Übungsstadt geht es nicht zu globalen Großschadenslagen. Beende zuerst die Übung.");

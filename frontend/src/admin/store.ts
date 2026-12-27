@@ -181,7 +181,7 @@ export const useAdmin = defineStore('admin', () => {
     buildings: choices.value?.buildingTypes ?? [],
     departments: departments.value,
     capabilities: [...new Set((choices.value?.vehicleTypes ?? []).flatMap((t) =>
-      Object.entries(t.capabilities).filter(([, v]) => typeof v === 'number').map(([k]) => k)))].sort().map((key) => ({ key })),
+      Object.entries(t.capabilities).filter(([k, v]) => typeof v === 'number' && !/^refit|^topSpeed$/.test(k)).map(([k]) => k)))].sort().map((key) => ({ key })),
   }))
 
   return {

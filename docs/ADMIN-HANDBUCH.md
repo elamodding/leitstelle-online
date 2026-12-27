@@ -157,10 +157,11 @@ Ziel: je Spieler im betroffenen Gebiet drei Einsätze „Wasser im Keller“.
 4. Ort „Verteilt in einem Gebiet“, „Gebiet zeichnen“: Fläche, in der die Einsätze entstehen (mindestens drei
    Punkte). Alternativ „Nahe einer Wache des Spielers“, dann liegt jeder Einsatz beim Empfänger
 5. Anzahl je Spieler: 3
-6. Vorlage „Wasser im Keller“ wählen. Alternativ „Frei definiert“: Stichwort, Organisation, Lagebeschreibung, Dauer,
+6. Vorlage „Wasser im Keller“ wählen: Ein Teil des Namens im Suchfeld genügt, die Knöpfe darüber filtern nach Organisation. Alternativ „Frei definiert“: Stichwort, Organisation, Lagebeschreibung, Dauer,
    Credits und Anforderungen selbst festlegen
 7. Sonderbelohnung: Zuschlag in Credits je Einsatz (0 = keiner)
-8. Kennzeichnung „Admin-Einsatz“ oder „Event“
+8. Kennzeichnung „Admin-Einsatz“ oder „Event“. Mit „Tarnen“ gibt es keine Kennzeichnung und keinen Hinweis, die Sonderbelohnung steckt dann in den Credits. Im Live-Leitstand steht „Getarnt“, im
+   Audit-Log, wer ihn erstellt hat
 9. Hinweis, zum Beispiel „Unwetter über der Region, mit Wassereinsätzen ist zu rechnen“. Erscheint beim Start
    als Banner mit Ton
 10. Optional „Als Notruf“ (nur bei Vorlagen mit Meldebild): Der Spieler muss erst abfragen und einstufen. Wer Notrufe
@@ -274,7 +275,7 @@ Einschränkungen:
 ### Social-Media-Account
 
 Für Accounts, mit denen Videos und Bilder entstehen (Recht `PLAYERS_MONEY`, in der „Übersicht“ eines Spielers). Unbegrenzt Geld bei gleichbleibendem
-Guthaben, kein Verbund, keine Statistik. Unter „Sitzung“ im Spiel wählt so ein Account einen anderen Spieler und spielt mit einer Kopie von dessen Wachen.
+Guthaben, kein Verbund, keine Statistik. Bei globalen Einsätzen kann so ein Account nur zusehen. Unter „Sitzung“ im Spiel wählt so ein Account einen anderen Spieler und spielt mit einer Kopie von dessen Wachen.
 Das Original bekommt nur eine Nachricht ins Postfach. „Status entfernen“ beendet eine laufende Sitzung und löscht die Kopie.
 
 ### Leseansicht
@@ -868,8 +869,15 @@ Gebäude nimmt die Bank nie.
 
 ### Feuerwehrtechnisches Zentrum
 
-„System“ → „Feuerwehrtechnisches Zentrum“: höchste Stufe, Wirkung je Stufe für Tank, Pumpe, Ladefläche und Tempo, Dauer sowie Umkreis und Wirkung der Schlauch- und Atemschutzwerkstatt. Den Preis in Prozent
-des Fahrzeugpreises findest du unter „Wirtschaft“ → „Kosten“. Die Stufen eines einzelnen Fahrzeugs änderst du beim Gebäude des Spielers unter „Umrüstungen“.
+„System“ → „Feuerwehrtechnisches Zentrum“: höchste Umrüstung in Prozent für Tank, Pumpe, Ladefläche und Tempo, Dauer je zehn Prozent mit kürzester und längster Standzeit sowie Umkreis und Wirkung der
+Schlauch- und Atemschutzwerkstatt. Die Preisklasse jedes Bereichs findest du unter „Wirtschaft“ → „Kosten“. Der Preis steigt mit jedem Prozent. Eigene Höchstwerte je Fahrzeugtyp stehen unter „Inhalte“ → „Fahrzeuge“ bei den
+Fähigkeiten. Die Umrüstung eines einzelnen Fahrzeugs änderst du beim Gebäude des Spielers unter „Umrüstungen“. Ist es gerade in der Werkstatt, fährt es dann heim.
+
+### Höchsttempo und Ampeln
+
+„System“ → „Einsatztempo“ nennt das Höchsttempo je Fahrzeugklasse, einmal mit und einmal ohne Sonderrechte. Hat ein Fahrzeugtyp unter „Inhalte“ → „Fahrzeuge“ ein eigenes Höchsttempo, gilt dieses. Ohne Sonderrechte
+gilt der kleinere der beiden Werte und dazu das Tempolimit der Straße. „Staus und Sperrungen“ regelt, wie viel Prozent der Ampeln rot sind und wie lange Fahrzeuge ohne Blaulicht dort höchstens warten. Mit 0
+Prozent halten sie nirgends.
 
 ### Klinikbetrieb
 
@@ -1057,6 +1065,12 @@ nichts von selbst. Die Spieler sehen vorher einen Hinweis mit der Uhrzeit, wie l
 Läuft auf dem Server schon ein anderer Webserver, bleibt der eigene Port (zum Beispiel 8090), und dieser Webserver übernimmt
 HTTPS. Mit unveränderten Angaben repariert der Knopf die Einrichtung. Führt die neue Adresse nicht zum Spiel, hilft der
 Befehl in [INSTALL.md](../INSTALL.md#aufträge-aus-dem-admin-bereich).
+
+### Google
+
+„Server und KI“ → „Google“ zeigt, wie das Spiel in der Suche erscheint. Titel und Beschreibung stehen im Suchergebnis und in der Vorschau, wenn jemand den Link teilt. Der Text darunter steht auf der Startseite unter
+der Anmeldung. Rechts steht, wie du das Spiel in der Google Search Console anmeldest. Den HTML-Tag von Google kopierst du ganz in das Feld, das Spiel sucht sich den Code heraus. Schaltest du „Suchmaschinen dürfen das Spiel
+aufnehmen“ aus, nehmen Suchmaschinen es nach und nach wieder heraus.
 
 ### Speicher und Straßendaten
 

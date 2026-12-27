@@ -7,6 +7,7 @@ import type { ServerState } from '../types'
 import AiSetup from './server/AiSetup.vue'
 import DiscordSetup from './server/DiscordSetup.vue'
 import LoginSetup from './server/LoginSetup.vue'
+import SearchSetup from './server/SearchSetup.vue'
 import MailSetup from './server/MailSetup.vue'
 import ServerAddress from './server/ServerAddress.vue'
 import ServerLoad from './server/ServerLoad.vue'
@@ -19,7 +20,7 @@ import TaskReport from './system/TaskReport.vue'
 /** Alles, was sonst nur die Konsole des Servers kann. */
 const TABS = [
   { key: 'dienste', label: 'Dienste' }, { key: 'auslastung', label: 'Auslastung' }, { key: 'ki', label: 'KI' }, { key: 'discord', label: 'Discord' }, { key: 'mail', label: 'E-Mail' }, { key: 'anmeldung', label: 'Anmeldung' }, { key: 'update', label: 'Updates' },
-  { key: 'adresse', label: 'Domain und HTTPS' }, { key: 'leistung', label: 'Speicher und Straßendaten' },
+  { key: 'adresse', label: 'Domain und HTTPS' }, { key: 'google', label: 'Google' }, { key: 'leistung', label: 'Speicher und Straßendaten' },
   { key: 'protokolle', label: 'Protokolle' },
 ]
 const PAUSE_MS = 5_000
@@ -81,6 +82,7 @@ const reload = () => location.reload()
       <AiSetup v-if="tab === 'ki'" />
       <DiscordSetup v-else-if="tab === 'discord'" />
       <MailSetup v-else-if="tab === 'mail'" />
+      <SearchSetup v-else-if="tab === 'google'" />
       <LoginSetup v-else-if="tab === 'anmeldung'" />
       <ServerLoad v-else-if="tab === 'auslastung'" :facts="state.server" />
       <ServerUpdate v-else-if="tab === 'update'" :version="state.version" :busy="busy" :available="available" :planned-at="state.plannedAt" @start="order(adminApi.updateServer)" @changed="load" />

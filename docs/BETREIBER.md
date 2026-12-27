@@ -2,6 +2,22 @@
 
 Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 
+## 0.76.0
+
+- **Google:** „Server und KI“ → „Google“ legt Titel, Beschreibung und Text der Startseite fest. Dort steht auch Schritt für Schritt, wie du das Spiel bei Google anmeldest. Der Server liefert dafür
+  `/robots.txt`, `/sitemap.xml`, `/neuigkeiten` und ein Vorschaubild. Voraussetzung ist eine eigene Domain mit HTTPS
+- **Impressum und Datenschutz:** Das Spiel bringt dafür keine Seiten mit. In Deutschland brauchen öffentliche Angebote in der Regel beides
+- **Höchsttempo:** Neue Werte unter „System“ → „Einsatztempo“, mit und ohne Sonderrechte je Fahrzeugklasse. „Fahrzeuge halten ihr Höchsttempo ein“ schaltet die Grenze ab. Einen eigenen Wert je Fahrzeug trägst
+  du unter „Inhalte“ → „Fahrzeuge“ ein
+- **Ampeln:** Beim Update liest der Server die Ortsdaten einmal neu ein, damit er die Standorte der Ampeln kennt. Das Spiel läuft dabei schon. Bis dahin gilt ein Teil der Kreuzungen als Ampel. Wie oft rot
+  ist und wie lange, steht unter „System“ → „Staus und Sperrungen“
+- **Umrüsten:** Preis je Bereich unter „Wirtschaft“ → „Kosten“, Höchstwerte und Dauer unter „System“ → „Feuerwehrtechnisches Zentrum“, eigene Höchstwerte je Fahrzeugtyp unter „Inhalte“ → „Fahrzeuge“. Alte Stufen
+  rechnet das Update in Prozent um
+- **Einsatz erstellen:** Vorlagen lassen sich suchen und nach Organisation filtern. Mit „Tarnen“ sieht ein Einsatz für Spieler wie ein gewöhnlicher aus
+- **Social-Media-Account:** Er kann bei globalen Einsätzen nur noch zusehen
+- **Discord:** Der Bot ersetzt die einzelnen Verbandseinsätze beim ersten Start durch die Übersicht
+- Die Datenbankmigrationen V125 bis V128 laufen automatisch
+
 ## 0.75.0
 
 - **Funkrufnamen:** Jedes Bundesland hat jetzt eine Kennung je Fahrzeugtyp. Alles lässt sich unter „Texte und Symbole“ → „Funkrufnamen“ ändern, dort steht auch „Für alle Spieler neu vergeben“. Der erste

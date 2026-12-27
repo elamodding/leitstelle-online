@@ -6,6 +6,8 @@ app:
   # Aufträge an leitstelle-live task und dessen Stand (siehe docs/architektur.md).
   task-requests: ${TASK_REQUESTS:/var/lib/leitstelle-live/requests}
   task-status: ${TASK_STATUS:/var/lib/leitstelle-live-tasks/status.json}
+  # Ausgelieferte Oberfläche. Ihre Startseite ergänzt das Spiel um Angaben für Suchmaschinen.
+  web-dir: ${WEB_DIR:/opt/leitstelle-live/current/web}
   # Neueste Version für die Seite „Server“ im Admin-Bereich.
   release-url: ${RELEASE_URL:https://api.github.com/repos/elamodding/leitstelle-online/releases/latest}
   # Discord-Bot, eingerichtet wird er im Admin-Bereich.

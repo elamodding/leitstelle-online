@@ -94,7 +94,7 @@ export function tourChapters(org?: Org): TourChapter[] {
     },
     {
       key: 'more', title: 'Weitere Organisationen', text: 'Du bist nicht festgelegt. Jede Organisation darf jederzeit dazukommen.',
-      points: ['Feuerwehr, Polizei, THW und Rettungsdienst kannst du von Anfang an bauen.', 'Wasser-, Berg- und Seenotrettung kommen später dazu und brauchen das passende Gelände.', 'Auch Hubschrauber gibt es, sie fliegen auf direktem Weg.'],
+      points: ['Feuerwehr, Landespolizei, THW und Rettungsdienst kannst du von Anfang an bauen.', 'Wasser-, Berg- und Seenotrettung kommen später dazu und brauchen das passende Gelände.', 'Auch Hubschrauber gibt es, sie fliegen auf direktem Weg.'],
       picture: 'grow', lesson: 'grow', action: { label: 'Organisation wählen', open: 'start' },
     },
     {

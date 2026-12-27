@@ -232,8 +232,11 @@ public class SoundPacks {
         if (db.sql("SELECT count(*) FROM sound_packs WHERE user_id = :user AND state = 'OWN'").param("user", userId).query(Long.class).single() >= max) {
             throw ApiException.conflict("Mehr als " + max + " eigene Packs sind nicht möglich.");
         }
-        return db.sql("INSERT INTO sound_packs (user_id, state, name, content_json) VALUES (:user, 'OWN', :name, :content::jsonb) RETURNING id")
+        long id = db.sql("INSERT INTO sound_packs (user_id, state, name, content_json) VALUES (:user, 'OWN', :name, :content::jsonb) RETURNING id")
                 .param("user", userId).param("name", name).param("content", json.write(SoundContent.empty())).query(Long.class).single();
+        // Wer sich ein Pack baut, will es auch hören. Ein schon gewähltes bleibt.
+        db.sql("UPDATE user_sounds SET pack_id = :pack WHERE user_id = :user AND pack_id IS NULL").param("pack", id).param("user", userId).update();
+        return id;
     }
 
     /** @param base Stand, auf dem die Änderung beruht, {@code null} überschreibt jeden */
@@ -325,6 +328,11 @@ public class SoundPacks {
                 .param("id", packId).param("user", userId).query(Integer.class).optional().isEmpty()) {
             throw ApiException.notFound("Dieses Pack kannst du nicht verwenden. Übernimm es zuerst aus der Galerie.");
         }
+        use(userId, packId);
+    }
+
+    /** Das Pack gilt für den ganzen Spieler, bei jeder Wache und bei allen Fahrzeugen. Unter der Sperre aufrufen. */
+    void use(long userId, Long packId) {
         db.sql("UPDATE user_sounds SET pack_id = :pack WHERE user_id = :user").param("pack", packId, Types.BIGINT).param("user", userId).update();
         changed(Set.of(userId));
     }

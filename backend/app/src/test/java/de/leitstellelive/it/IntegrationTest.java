@@ -92,6 +92,9 @@ abstract class IntegrationTest {
         // Kein Zufall durch Wetter, Fehlalarme und Funde.
         settings.set("feature.weather", false);
         settings.set("feature.traffic", false);
+        // Testfahrten dauern Millisekunden, egal wie weit es ist.
+        settings.set("speed.capped", false);
+        settings.set("traffic.redLightShare", 0);
         settings.set("transport.detainedShare", 0);
         settings.set("feature.surprises", false);
         settings.set("guard.longShare", 0);

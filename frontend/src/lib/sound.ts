@@ -61,9 +61,9 @@ let samples: { sounds: Map<string, Sample>; horns: Map<string, Sample> } = { sou
 export const setSamples = (next: typeof samples) => void (samples = next)
 export const sampleOf = (place: string) => samples.sounds.get(place)
 
-/** Eigenes Horn: erst das des Fahrzeugtyps, dann das der Organisation, dann das der Hornart. */
+/** Eigenes Horn: erst das des Fahrzeugtyps, dann das der Organisation, dann das der Hornart, zuletzt das für alle. */
 export const hornSample = (type: { key: string; org: string } | undefined, horn: string | undefined) =>
-  type && horn ? samples.horns.get(type.key) ?? samples.sounds.get(`horn-${type.org}`) ?? samples.sounds.get(`horn-${horn}`) : undefined
+  type && horn ? samples.horns.get(type.key) ?? samples.sounds.get(`horn-${type.org}`) ?? samples.sounds.get(`horn-${horn}`) ?? samples.sounds.get('horn-all') : undefined
 
 /** Aufnahmen sind viel lauter ausgesteuert als die erzeugten Töne des Spiels. */
 export const OWN_LEVEL = 0.3

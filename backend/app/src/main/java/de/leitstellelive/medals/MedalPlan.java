@@ -69,7 +69,7 @@ public record MedalPlan(List<Medal> medals) {
         series(all, "missions", "Einsatzmedaille", "%s Einsätze abgeschlossen", Metric.MISSIONS, null, Shape.CROSS, RED, 100, 1000, 10_000, 50_000);
         series(all, "fire", "Brandschutz-Ehrenzeichen", "%s Einsätze der Feuerwehr abgeschlossen", Metric.MISSIONS, "fire", Shape.CROSS, RED, 250, 2500, 15_000);
         series(all, "ems", "Rettungsdienst-Ehrenzeichen", "%s Einsätze des Rettungsdienstes abgeschlossen", Metric.MISSIONS, "ems", Shape.CROSS, "#f76707", 250, 2500, 15_000);
-        series(all, "police", "Polizei-Ehrenzeichen", "%s Einsätze der Polizei abgeschlossen", Metric.MISSIONS, "police", Shape.SHIELD, GREEN, 250, 2500, 15_000);
+        series(all, "police", "Polizei-Ehrenzeichen", "%s Einsätze der Landespolizei abgeschlossen", Metric.MISSIONS, "police", Shape.SHIELD, GREEN, 250, 2500, 15_000);
         series(all, "thw", "Helferzeichen", "%s Einsätze des THW abgeschlossen", Metric.MISSIONS, "thw", Shape.ROUND, GREY, 100, 1000, 5000);
         series(all, "water", "Wasserretter", "%s Einsätze der Wasserrettung abgeschlossen", Metric.MISSIONS, "water", Shape.ROUND, "#0b7285", 50, 500, 2500);
         series(all, "mountain", "Bergretter", "%s Einsätze der Bergrettung abgeschlossen", Metric.MISSIONS, "mountain", Shape.ROUND, GREEN, 50, 500, 2500);

@@ -8,6 +8,8 @@ final class DiscordEmbeds {
 
     static final int GOOD = 0x43A047;
     static final int CLOSED = 0x757575;
+    static final int OPEN = 0xE53935;
+    static final int BUSY = 0xF9A825;
 
     private DiscordEmbeds() {
     }

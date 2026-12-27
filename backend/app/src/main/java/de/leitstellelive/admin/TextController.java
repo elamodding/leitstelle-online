@@ -97,7 +97,7 @@ public class TextController {
             new Definition("texts.radio.handedOver", "Funk: Übergabe beendet", null, 150, false),
             new Definition("texts.ranks.fire", "Dienstgrade Berufsfeuerwehr, der niedrigste zuerst", null, 60, false),
             new Definition("texts.ranks.volunteer", "Dienstgrade Freiwillige Feuerwehr, der niedrigste zuerst", null, 60, false),
-            new Definition("texts.ranks.police", "Dienstgrade Polizei, der niedrigste zuerst", null, 60, false),
+            new Definition("texts.ranks.police", "Dienstgrade Landespolizei, der niedrigste zuerst", null, 60, false),
             new Definition("texts.ranks.ems", "Dienstgrade Rettungsdienst, der niedrigste zuerst", null, 60, false),
             new Definition("texts.ranks.thw", "Dienstgrade THW, der niedrigste zuerst", null, 60, false),
             new Definition("texts.ranks.water", "Dienstgrade Wasserrettung, der niedrigste zuerst", null, 60, false),

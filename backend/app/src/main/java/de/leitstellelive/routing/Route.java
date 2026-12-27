@@ -18,6 +18,10 @@ public record Route(double distance, long timeMs, double[][] points, long[] time
                     boolean emergency) {
 
     private static final double EARTH_RADIUS = 6_371_000;
+    /** So viel Zeit verliert eine Blaulichtfahrt zwischen zwei Kreuzungen höchstens durch das Bremsen, wie {@code MAX_LOSS} in {@code lib/route.ts}. */
+    private static final double BRAKE_SHARE = 0.14;
+    /** Und nie mehr als diese Millisekunden, aus {@code BRAKE_MS} und {@code CROSSING} ebendort. */
+    private static final double BRAKE_MS = 2800;
 
     /** Vor Version 0.13.0 gespeicherte Routen kennen keine Kreuzungen. */
     public Route {
@@ -48,6 +52,44 @@ public record Route(double distance, long timeMs, double[][] points, long[] time
             scaled[i] = Math.round(times[i] / factor);
         }
         return new Route(distance, scaled[scaled.length - 1], points, scaled, junctions, emergency);
+    }
+
+    /** Nirgends schneller als {@code kmh}. Das betrifft vor allem Autobahnen, in der Stadt ändert sich nichts. */
+    public Route capped(double kmh) {
+        long[] slower = new long[times.length];
+        for (int i = 1; i < times.length; i++) {
+            slower[i] = slower[i - 1] + atMost(i, kmh);
+        }
+        return new Route(distance, slower[slower.length - 1], points, slower, junctions, emergency);
+    }
+
+    /** Dauer bis zum Stützpunkt {@code i} vom vorigen aus, nicht schneller als {@code kmh}. */
+    private long atMost(int i, double kmh) {
+        double meters = Math.hypot(points[i][1] - points[i - 1][1], (points[i][0] - points[i - 1][0]) * Math.cos(Math.toRadians(points[i][1])))
+                * Math.toRadians(EARTH_RADIUS);
+        return Math.max(times[i] - times[i - 1], Math.round(meters / (kmh / 3.6) * 1000));
+    }
+
+    /**
+     * Wie {@link #capped}, mit Zeit für das Abbremsen vor Kreuzungen. Der Browser holt sie zwischen ihnen wieder herein
+     * ({@code brakeAtJunctions} in {@code lib/route.ts}), auch dabei soll das Fahrzeug {@code kmh} nicht überschreiten.
+     */
+    public Route cappedWithBraking(double kmh) {
+        Route plain = capped(kmh);
+        if (junctions.length == 0) {
+            return plain;
+        }
+        long[] slower = new long[times.length];
+        int from = 0;
+        for (int to : IntStream.concat(Arrays.stream(junctions), IntStream.of(times.length - 1)).toArray()) {
+            long span = plain.times[to] - plain.times[from];
+            double loss = span <= 0 ? 0 : Math.min(BRAKE_SHARE, BRAKE_MS / span);
+            for (int i = from + 1; i <= to; i++) {
+                slower[i] = slower[i - 1] + atMost(i, kmh * (1 - loss));
+            }
+            from = Math.max(from, to);
+        }
+        return new Route(distance, slower[slower.length - 1], points, slower, junctions, emergency);
     }
 
     /** Hängt nach einem Halt eine weitere Fahrt an. */

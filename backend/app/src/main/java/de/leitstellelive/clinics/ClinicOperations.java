@@ -2,14 +2,14 @@ package de.leitstellelive.clinics;
 
 import de.leitstellelive.alliances.Memberships;
 import de.leitstellelive.alliances.TreasuryService;
-import de.leitstellelive.buildings.BuildingService;
 import de.leitstellelive.buildings.BuildingService.Building;
+import de.leitstellelive.buildings.BuildingService;
 import de.leitstellelive.clinics.ClinicPlan.Step;
 import de.leitstellelive.clinics.ClinicService.Case;
 import de.leitstellelive.clinics.ClinicService.Origin;
 import de.leitstellelive.clinics.ClinicService.State;
-import de.leitstellelive.content.Catalog;
 import de.leitstellelive.content.Catalog.Station;
+import de.leitstellelive.content.Catalog;
 import de.leitstellelive.core.GameSettings;
 import de.leitstellelive.core.Json;
 import de.leitstellelive.core.Sql;
@@ -17,6 +17,7 @@ import de.leitstellelive.missions.MissionService;
 import de.leitstellelive.rewards.BoosterService;
 import de.leitstellelive.routing.Route;
 import de.leitstellelive.routing.RoutingClient;
+import de.leitstellelive.vehicles.Journeys;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
@@ -58,6 +59,7 @@ public class ClinicOperations {
     private final BuildingService buildings;
     private final Memberships memberships;
     private final RoutingClient routing;
+    private final Journeys journeys;
     private final ClinicService clinics;
     private final ClinicCases cases;
     private final TreasuryService treasury;
@@ -65,7 +67,7 @@ public class ClinicOperations {
     private final MissionService missions;
     private final TransactionTemplate tx;
 
-    ClinicOperations(JdbcClient db, Json json, Catalog catalog, GameSettings settings, BuildingService buildings, Memberships memberships, RoutingClient routing,
+    ClinicOperations(JdbcClient db, Json json, Catalog catalog, GameSettings settings, BuildingService buildings, Memberships memberships, RoutingClient routing, Journeys journeys,
                      ClinicService clinics, ClinicCases cases, TreasuryService treasury, BoosterService boosters, MissionService missions, TransactionTemplate tx) {
         this.db = db;
         this.json = json;
@@ -74,6 +76,7 @@ public class ClinicOperations {
         this.buildings = buildings;
         this.memberships = memberships;
         this.routing = routing;
+        this.journeys = journeys;
         this.clinics = clinics;
         this.cases = cases;
         this.treasury = treasury;
@@ -278,7 +281,7 @@ public class ClinicOperations {
             return;
         }
         for (Building target : targets) {
-            Route route = routing.route(from.position(), target.position()).orElse(null);
+            Route route = routing.route(from.position(), target.position()).map(journeys::ordinary).orElse(null);
             if (route != null) {
                 if (!Boolean.TRUE.equals(tx.execute(t -> depart(c, from, target, route)))) {
                     db.sql("UPDATE clinic_cases SET transfer_due = :due WHERE id = :id AND state = 'STAY'").param("due", Sql.ts(Sql.now().plusSeconds(60))).param("id", caseId).update();

@@ -41,7 +41,7 @@ const message = computed<{ title: string; text: string }>(() => {
         ? { title: 'Such dir einen Bauplatz aus', text: 'Die gelben Schilder in Berlin sind freie Bauplätze. Tippe auf eines, dort entsteht deine Wache.' }
         : game.placing
         ? { title: 'Such dir einen Standort', text: 'Suche oben deinen Ort oder zoome in die Karte. Tippe dann auf die Stelle, an der die Wache stehen soll. Einsätze entstehen in ihrer Umgebung.' }
-        : { title: 'Willkommen in deiner Leitstelle!', text: 'Feuerwehr, Polizei, THW oder Rettungsdienst: Womit du anfängst, entscheidest du.' }
+        : { title: 'Willkommen in deiner Leitstelle!', text: 'Feuerwehr, Landespolizei, THW oder Rettungsdienst: Womit du anfängst, entscheidest du.' }
     case 'build':
       return { title: `Deine Wache ist in ${formatDuration(remaining(site.value!.constructions[0]!, game.now))} fertig`, text: 'Bauen braucht Zeit, abkürzen kostet sonst Credits. ' + (game.me?.practice ? 'In der Übungsstadt geht es immer kostenlos.' : 'Dein erstes Gebäude stellst du kostenlos sofort fertig.') }
     case 'vehicle':

@@ -400,8 +400,8 @@ class TransportTest extends PersonFixtures {
         assertThat(options.at("/destinations/0/credits").asLong()).isEqualTo(200);
         assertThat(options.get("destinations")).extracting(d -> d.get("buildingId").asLong()).containsExactly(police);
         assertThat(options.at("/destinations/0/capacity").asInt()).isEqualTo(3);
-        // Ohne Sonderrechte.
-        assertThat(options.at("/destinations/0/seconds").asLong()).isEqualTo(Math.round(130 / 1.15));
+        // Ohne Sonderrechte, da hilft auch ein flottes Fahrzeug nicht.
+        assertThat(options.at("/destinations/0/seconds").asLong()).isEqualTo(130);
 
         assertThat(depart(player, car, police).status()).isEqualTo(204);
         eventually().until(() -> state(mission).equals("ADMITTED"));

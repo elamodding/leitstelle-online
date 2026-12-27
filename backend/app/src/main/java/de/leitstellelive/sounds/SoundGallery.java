@@ -130,6 +130,7 @@ public class SoundGallery {
         packs.changed(users);
     }
 
+    /** Das übernommene Pack ist gleich zu hören. */
     @Transactional
     public void adopt(long userId, long packId) {
         requireGallery();
@@ -137,6 +138,7 @@ public class SoundGallery {
         packs.lock(userId);
         requirePublished(packId);
         db.sql("INSERT INTO sound_adoptions (user_id, pack_id) VALUES (:user, :pack) ON CONFLICT DO NOTHING").param("user", userId).param("pack", packId).update();
+        packs.use(userId, packId);
     }
 
     private void requirePublished(long packId) {

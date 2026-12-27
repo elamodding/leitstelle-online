@@ -13,6 +13,7 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import de.leitstellelive.content.Catalog.Refit;
 import java.util.List;
+import java.util.Map;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -107,8 +108,11 @@ class VehicleController {
         return vehicles.fitAirHorn(user.id(), id);
     }
 
-    /** @param cost Preis, den der Spieler gesehen hat */
-    record RefitRequest(@NotNull(message = "Die Art der Umrüstung fehlt.") Refit kind, @NotNull(message = "Der Preis fehlt.") Long cost) {
+    /**
+     * @param targets so viel Prozent mehr als ab Werk soll es danach je Umrüstung sein
+     * @param cost    Preis, den der Spieler gesehen hat
+     */
+    record RefitRequest(@NotNull(message = "Die Art der Umrüstung fehlt.") Map<Refit, Integer> targets, @NotNull(message = "Der Preis fehlt.") Long cost) {
     }
 
     /** Was sich im Feuerwehrtechnischen Zentrum verbessern lässt. */
@@ -119,7 +123,7 @@ class VehicleController {
 
     @PostMapping("/api/v1/vehicles/{id}/refit")
     RefitService.Overview refit(@AuthenticationPrincipal SessionUser user, @PathVariable long id, @Valid @RequestBody RefitRequest body) {
-        return refits.start(user.id(), id, body.kind, body.cost);
+        return refits.start(user.id(), id, body.targets, body.cost);
     }
 
     @DeleteMapping("/api/v1/vehicles/{id}/refit")

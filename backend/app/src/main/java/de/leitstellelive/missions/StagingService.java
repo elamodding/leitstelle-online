@@ -158,8 +158,8 @@ public class StagingService {
 
     private Area usable(Optional<Area> found, long userId) {
         Area area = found.filter(a -> a.global() ? a.open() : a.userId() == userId).orElseThrow(StagingService::missing);
-        if (area.global() && users.isCopy(userId)) {
-            throw ApiException.conflict("Aus einer temporären Sitzung geht es nicht zum globalen Bereitstellungsraum.");
+        if (area.global() && users.isSocial(userId)) {
+            throw ApiException.conflict("Social-Media-Accounts nehmen nicht an globalen Einsätzen teil, auch nicht am gemeinsamen Bereitstellungsraum.");
         }
         if (area.global() && users.isPracticing(userId)) {
             throw ApiException.conflict("Aus der Übungsstadt geht es nicht zum globalen Bereitstellungsraum. Beende zuerst die Übung.");

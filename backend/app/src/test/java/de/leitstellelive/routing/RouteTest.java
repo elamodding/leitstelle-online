@@ -70,4 +70,34 @@ class RouteTest {
         assertThat(p.lat()).isCloseTo(lat, within(1e-9));
         assertThat(p.lon()).isCloseTo(lon, within(1e-9));
     }
+
+    @Test
+    void capsOnlyWhatIsTooFast() {
+        // Zweimal rund 1111 Meter: erst mit 200, dann mit 50 km/h.
+        Route route = new Route(2224, 100_000, new double[][] {{11, 50}, {11, 50.01}, {11, 50.02}}, new long[] {0, 20_000, 100_000}, new int[] {1}, true);
+        Route slower = route.capped(100);
+        assertThat(slower.times()[1]).isBetween(39_900L, 40_200L);
+        assertThat(slower.timeMs() - slower.times()[1]).isEqualTo(80_000);
+        assertThat(slower.junctions()).containsExactly(1);
+        assertThat(route.capped(250).timeMs()).isEqualTo(100_000);
+    }
+
+    @Test
+    void leavesTimeForBrakingAtJunctions() {
+        // Kreuzungen alle rund 300 Meter: Der Browser holt höchstens 14 Prozent der Zeit wieder herein.
+        double step = 300 / 111_195.0;
+        double[][] points = new double[11][];
+        long[] times = new long[11];
+        for (int i = 0; i < points.length; i++) {
+            points[i] = new double[] {11, 50 + i * step};
+            times[i] = i * 6000L;
+        }
+        Route route = new Route(3000, 60_000, points, times, new int[] {1, 2, 3, 4, 5, 6, 7, 8, 9}, true);
+        long plain = route.capped(100).timeMs();
+        assertThat(route.cappedWithBraking(100).timeMs()).isBetween(Math.round(plain / 0.861), Math.round(plain / 0.859));
+        assertThat(route.cappedWithBraking(400).timeMs()).as("ohnehin langsam genug").isEqualTo(60_000);
+        // Liegt nur eine Kreuzung auf dem Weg, sind es knapp drei Sekunden davor und dahinter.
+        Route open = new Route(3000, 60_000, points, times, new int[] {5}, true);
+        assertThat(open.cappedWithBraking(100).timeMs() - plain).isBetween(5_500L, 6_300L);
+    }
 }

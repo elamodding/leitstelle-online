@@ -12,6 +12,7 @@ export const PLACES: { label: string; places: { key: string; label: string; hint
     { key: 'done', label: 'Einsatz abgeschlossen', hint: 'Ohne eigenen Ton bleibt es dabei still.' },
   ] },
   { label: 'Hörner', places: [
+    { key: 'horn-all', label: 'Horn für alle Fahrzeuge', hint: 'Klingt bei jedem Fahrzeug, das auf der Karte mit Horn fährt, auch bei denen deines Verbunds. Was du darunter wählst, geht vor.' },
     { key: 'horn-air', label: 'Presslufthorn', hint: 'Für alle Fahrzeuge damit, außer ihre Organisation hat unten ein eigenes.' },
     { key: 'horn-electric', label: 'E-Horn', hint: 'Für alle Fahrzeuge damit, außer ihre Organisation hat unten ein eigenes.' },
     ...Object.entries(ORG_NAMES).map(([org, name]) => ({ key: `horn-${org}`, label: `Horn: ${name}` })),

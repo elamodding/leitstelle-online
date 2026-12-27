@@ -23,7 +23,7 @@ const loadedOn = (vehicle: Vehicle, except?: Equipment) => props.building.equipm
   .filter((e) => e.vehicleId === vehicle.id && e.id !== except?.id).map(typeOf).filter((t): t is EquipmentType => !!t)
 const problem = (item: Equipment, vehicle: Vehicle) => {
   const type = typeOf(item)
-  const carrier = refittedType(game.vehicleType.get(vehicle.typeId), vehicle, game.limits)
+  const carrier = refittedType(game.vehicleType.get(vehicle.typeId), vehicle)
   return type && carrier ? loadProblem(type, carrier, loadedOn(vehicle, item)) : 'passt nicht'
 }
 const stationed = computed(() => [...game.vehicles.values()].filter((v) => v.buildingId === props.building.id))

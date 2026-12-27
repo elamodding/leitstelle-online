@@ -7,7 +7,7 @@ import type { Mission, MissionStage, MissionOrg, PersonKind, RequirementStatus }
 export type MissionPhase = 'open' | 'short' | 'enroute' | 'working'
 
 /** Kennzeichnung der vom Team erzeugten Einsätze. */
-export const SPECIAL_LABEL = { ADMIN: 'Admin-Einsatz', EVENT: 'Event', TEST: 'Testeinsatz', ALLIANCE_EVENT: 'Verbandsevent', CHECKPOINT: 'Selbst eingerichtet', EXERCISE: 'Übung' }
+export const SPECIAL_LABEL = { ADMIN: 'Admin-Einsatz', EVENT: 'Event', TEST: 'Testeinsatz', ALLIANCE_EVENT: 'Verbandsevent', CHECKPOINT: 'Selbst eingerichtet', EXERCISE: 'Übung', HIDDEN: 'Getarnt' }
 
 /** Einsätze eines Verbandsevents gehören wie Großlagen dem ganzen Verbund, sind aber gewöhnliche Einsätze. */
 export const isMajor = (mission: { major: boolean; special?: string }) => mission.major && mission.special !== 'ALLIANCE_EVENT'

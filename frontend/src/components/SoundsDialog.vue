@@ -51,6 +51,9 @@ async function create() {
   name.value = ''
   edit(Number(created.id))
 }
+async function use(pack: { id: number; name: string }) {
+  if (await run(() => api.chooseSoundPack(pack.id))) game.toast(`Dein Spiel klingt jetzt nach „${pack.name}“`, 'success')
+}
 const ask = (id: number, what: 'delete' | 'submit' | 'withdraw') => {
   rights.value = false
   asking.value = { id, what }
@@ -84,7 +87,7 @@ const stateOf = (pack: OwnSoundPack) => [
             <option value="">den Tönen des Spiels</option>
             <option v-for="p in usable" :key="p.id" :value="p.id">{{ p.name }}</option>
           </select>
-          <small class="muted">Nur du hörst dein Soundpack. Wie laut einzelne Töne sind, stellst du unter „Spiel und Konto“ ein.</small>
+          <small class="muted">Das gewählte Pack gilt für dein ganzes Spiel: für jede Wache und für jedes Fahrzeug auf der Karte, auch für die deines Verbunds. Hören kannst nur du es. Wie laut einzelne Töne sind, stellst du unter „Spiel und Konto“ ein.</small>
         </label>
         <form v-if="!overview.blocked" class="row" @submit.prevent="create">
           <input v-model="name" class="input" maxlength="40" required placeholder="Name für ein neues Pack" aria-label="Name für ein neues Pack" />
@@ -92,7 +95,7 @@ const stateOf = (pack: OwnSoundPack) => [
           <span class="muted">{{ overview.packs.length }} von {{ game.limits.soundPacks }}</span>
         </form>
         <ul>
-          <li v-for="pack in overview.packs" :key="pack.id">
+          <li v-for="pack in overview.packs" :key="pack.id" :class="{ chosen: overview.packId === pack.id }">
             <SoundList :content="pack.content" />
             <h3>{{ pack.name }}</h3>
             <p class="muted">{{ summaryOf(pack.content) }}</p>
@@ -110,6 +113,7 @@ const stateOf = (pack: OwnSoundPack) => [
               </div>
             </div>
             <div v-else class="row">
+              <button class="btn" :class="{ 'btn-primary': overview.packId !== pack.id }" :disabled="busy || overview.packId === pack.id" @click="use(pack)">{{ overview.packId === pack.id ? '✓ In Verwendung' : 'Verwenden' }}</button>
               <button class="btn" :disabled="overview.blocked" @click="edit(pack.id)">Bearbeiten</button>
               <button v-if="game.has('soundGallery') && !overview.blocked" class="btn" @click="ask(pack.id, 'submit')">{{ pack.published ? 'Neue Fassung einreichen' : 'In die Galerie' }}</button>
               <button v-if="pack.published || pack.submission === 'PENDING'" class="btn" @click="ask(pack.id, 'withdraw')">Zurückziehen</button>
@@ -117,18 +121,18 @@ const stateOf = (pack: OwnSoundPack) => [
             </div>
             <PackMembers sounds :pack="pack" own />
           </li>
-          <li v-for="pack in overview.shared" :key="pack.id">
+          <li v-for="pack in overview.shared" :key="pack.id" :class="{ chosen: overview.packId === pack.id }">
             <SoundList :content="pack.content" />
             <h3>{{ pack.name }}</h3>
             <p class="muted">von {{ pack.author }}, du arbeitest mit · {{ summaryOf(pack.content) }}</p>
-            <div class="row"><button class="btn" :disabled="overview.blocked" @click="edit(pack.id)">Bearbeiten</button></div>
+            <div class="row"><button class="btn" :class="{ 'btn-primary': overview.packId !== pack.id }" :disabled="busy || overview.packId === pack.id" @click="use(pack)">{{ overview.packId === pack.id ? '✓ In Verwendung' : 'Verwenden' }}</button><button class="btn" :disabled="overview.blocked" @click="edit(pack.id)">Bearbeiten</button></div>
             <PackMembers sounds :pack="pack" />
           </li>
-          <li v-for="pack in overview.adopted" :key="pack.id">
+          <li v-for="pack in overview.adopted" :key="pack.id" :class="{ chosen: overview.packId === pack.id }">
             <SoundList :content="pack.content" />
             <h3>{{ pack.name }}</h3>
             <p class="muted">von {{ pack.author }}, aus der Galerie · {{ summaryOf(pack.content) }}</p>
-            <div class="row"><button class="btn btn-quiet" :disabled="busy" @click="run(() => api.dropSoundPack(pack.id))">Nicht mehr verwenden</button></div>
+            <div class="row"><button class="btn" :class="{ 'btn-primary': overview.packId !== pack.id }" :disabled="busy || overview.packId === pack.id" @click="use(pack)">{{ overview.packId === pack.id ? '✓ In Verwendung' : 'Verwenden' }}</button><button class="btn btn-quiet" :disabled="busy" @click="run(() => api.dropSoundPack(pack.id))">Entfernen</button></div>
           </li>
         </ul>
         <p v-if="!overview.packs.length && !overview.shared.length && !overview.adopted.length" class="empty">Mit einem Soundpack bekommst du eigene Klingeltöne, Hinweistöne und Martinshörner. Leg eins an oder hör dich in der Galerie um.</p>
@@ -163,6 +167,7 @@ const stateOf = (pack: OwnSoundPack) => [
 form.row .input { width: min(300px, 100%); }
 ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
 li { display: grid; gap: 7px; align-content: start; padding: 12px; background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--radius); }
+.chosen { border-color: var(--accent); }
 .state { color: var(--fms-3); overflow-wrap: anywhere; }
 .ask { display: grid; gap: 8px; padding: 10px; background: var(--surface-3); border-radius: var(--radius); }
 .check { display: flex; align-items: flex-start; gap: 8px; }

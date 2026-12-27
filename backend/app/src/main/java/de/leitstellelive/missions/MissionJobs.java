@@ -8,6 +8,7 @@ import de.leitstellelive.rewards.BoosterService;
 import de.leitstellelive.staff.CourseService;
 import de.leitstellelive.staff.PersonnelService;
 import de.leitstellelive.vehicles.VehicleRepository.Vehicle;
+import de.leitstellelive.vehicles.RefitService;
 import de.leitstellelive.vehicles.StagingAreas;
 import de.leitstellelive.vehicles.VehicleRepository;
 import de.leitstellelive.vehicles.VehicleService;
@@ -23,7 +24,7 @@ final class MissionJobs {
     private MissionJobs() {
     }
 
-    /** Ankunft: am Einsatzort (Status 3 → 4), am Transportziel (7 → 8) auf der Wache (1 → 2) oder an der Schule (bleibt 6). */
+    /** Ankunft: am Einsatzort (Status 3 → 4), am Transportziel (7 → 8) auf der Wache (1 → 2) oder an Schule und Werkstatt (bleibt 6). */
     @Component
     static class VehicleArrivalHandler implements JobHandler {
 
@@ -34,12 +35,13 @@ final class MissionJobs {
         private final TransportService transports;
         private final PersonnelService personnel;
         private final CourseService courses;
+        private final RefitService refits;
         private final ApplicationEventPublisher events;
         private final ContainerService containers;
         private final TransactionTemplate tx;
 
         VehicleArrivalHandler(VehicleRepository vehicles, BuildingService buildings, StagingAreas staging, MissionService missions,
-                              TransportService transports, PersonnelService personnel, CourseService courses,
+                              TransportService transports, PersonnelService personnel, CourseService courses, RefitService refits,
                               ContainerService containers, ApplicationEventPublisher events, TransactionTemplate tx) {
             this.vehicles = vehicles;
             this.buildings = buildings;
@@ -48,6 +50,7 @@ final class MissionJobs {
             this.transports = transports;
             this.personnel = personnel;
             this.courses = courses;
+            this.refits = refits;
             this.containers = containers;
             this.events = events;
             this.tx = tx;
@@ -66,7 +69,12 @@ final class MissionJobs {
                 return null;
             }
             if (vehicle.schoolTrip()) {
-                courses.arrive(vehicle);
+                // Dieselbe Art Fahrt führt auch in die Werkstatt.
+                if (!refits.arrive(vehicle)) {
+                    // Wurde die Umrüstung eben erst abgebrochen, ist es schon auf dem Heimweg.
+                    vehicles.find(vehicleId).filter(v -> v.schoolTrip() && v.arriveAt() != null && !v.arriveAt().isAfter(Sql.now()))
+                            .ifPresent(courses::arrive);
+                }
             } else if (vehicle.status() == 3) {
                 missions.arrive(vehicle.missionId(), vehicleId);
             } else if (vehicle.status() == 7) {

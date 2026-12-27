@@ -77,7 +77,11 @@ class DiscordAlliances {
     private record Move(long discordId, Long wanted, String wantedRank) {
     }
 
-    private record Shared(long id, String keyword, String description, String address, boolean major, boolean unclear, String owner, Instant at) {
+    private record Shared(long id, String keyword, String address, boolean major, String owner, Instant at, Instant endsAt, int going, int there,
+                          int players, boolean event) {
+        boolean busy() {
+            return going + there > 0;
+        }
     }
 
     private record Applicant(long id, String name, String message, Instant at) {
@@ -103,7 +107,7 @@ class DiscordAlliances {
             new Room(NEWS, "📢┃mitteilungen", "Mitteilungen der Leitung aus dem Spiel."),
             new Room(CHAT, "💬┃verbundschat", "Derselbe Chat wie im Spiel. Was hier steht, erscheint auch dort, und umgekehrt."),
             new Room(OVERVIEW, "📊┃verbundsdaten", "Mitglieder, Kasse, Gebäude und Lehrgänge."),
-            new Room(MISSIONS, "🚨┃verbundseinsätze", "Freigegebene Einsätze und Großlagen."),
+            new Room(MISSIONS, "🚨┃verbundseinsätze", "Alle offenen Einsätze eures Verbunds auf einen Blick."),
             new Room(BOARD, "📅┃termine-und-umfragen", "Termine, Umfragen und die neuesten Themen aus dem Forum. Zusagen und abstimmen geht hier und im Spiel."),
             new Room(REQUESTS, "📨┃bewerbungen", "Sieht nur, wer im Verbund Bewerbungen bearbeiten darf."));
     private static final Set<Permission> READ = EnumSet.of(Permission.VIEW_CHANNEL, Permission.MESSAGE_HISTORY);
@@ -112,7 +116,10 @@ class DiscordAlliances {
     private static final int BUDGET = 15;
     private static final int BATCH = 20;
     private static final int CREATE = 2;
-    private static final int OPEN_MISSIONS = 20;
+    /** So viel Text je Abschnitt der Übersicht, eine Nachricht fasst 4096 Zeichen. */
+    private static final int SECTION = 1900;
+    /** Discord nimmt nur wenige Änderungen an, und bei einer Großlage fährt alle paar Sekunden ein Fahrzeug los. */
+    private static final Duration BUNDLE = Duration.ofSeconds(10);
     private static final int OPEN_REQUESTS = 30;
     /** Discord erlaubt 500 Kanäle und 250 Rollen, etwas Luft bleibt für den übrigen Server. */
     private static final int MAX_CHANNELS = 480;
@@ -648,6 +655,15 @@ class DiscordAlliances {
         List<AllianceEventStore.Event> shown = new ArrayList<>(allianceEvents.running(info.id).stream().toList());
         // Auch die Zahlen der zuletzt beendeten ändern sich noch, solange Einsätze offen sind.
         allianceEvents.past(info.id, 3).stream().filter(e -> known.contains(EVENTS + ":" + e.id())).forEach(shown::add);
+        // Von älteren Events bleibt keine Nachricht stehen.
+        Set<String> wanted = shown.stream().map(e -> EVENTS + ":" + e.id()).collect(Collectors.toSet());
+        parts(info.id, EVENTS + ":").forEach((key, part) -> {
+            if (!wanted.contains(key) && budget-- > 0) {
+                quietly(() -> channel.deleteMessageById(part.id).complete());
+                forget(info.id, key);
+                progress = true;
+            }
+        });
         for (AllianceEventStore.Event event : shown) {
             AllianceEventStore.Counts counts = allianceEvents.counts(event.id());
             boolean over = event.endedAt() != null;
@@ -752,45 +768,73 @@ class DiscordAlliances {
         return boards.toggle(user, item, Integer.parseInt(parts[3])) ? "Deine Stimme ist gezählt." : "Deine Stimme ist zurückgenommen.";
     }
 
+    /** Alle freigegebenen Einsätze in einer einzigen Nachricht, die sich selbst aktualisiert. Was fertig ist, fällt heraus. */
     private void missions(TextChannel channel, Info info) {
-        String select = "SELECT m.id, m.keyword, m.description, m.address, m.major, coalesce(m.call_state IN ('RINGING', 'CLASSIFIED'), false) AS unclear, "
-                + "u.name, m.created_at FROM missions m JOIN users u ON u.id = m.user_id WHERE m.alliance_id = :id AND m.state = 'OPEN' ";
-        // Während eines Events käme jede Minute eine Nachricht dazu, dafür gibt es eine einzige zum Event.
-        List<Shared> open = db.sql(select + "AND m.alliance_event_id IS NULL ORDER BY m.id DESC LIMIT :limit").param("id", info.id).param("limit", OPEN_MISSIONS)
-                .query((rs, i) -> new Shared(rs.getLong(1), rs.getString(2), rs.getString(3), rs.getString(4), rs.getBoolean(5), rs.getBoolean(6),
-                        rs.getString(7), Sql.instant(rs, "created_at"))).list();
-        for (Map.Entry<String, Part> e : parts(info.id, MISSIONS + ":").entrySet()) {
-            long id = Long.parseLong(e.getKey().substring(MISSIONS.length() + 1));
-            // Mehr als die neuesten zeigt der Kanal nicht, ältere laufen vielleicht noch.
-            Optional<String> state = db.sql("SELECT CASE WHEN alliance_id = :alliance THEN state ELSE 'GONE' END FROM missions WHERE id = :id")
-                    .param("alliance", info.id).param("id", id).query(String.class).optional();
-            if (state.filter("OPEN"::equals).isEmpty() && budget-- > 0) {
-                close(channel, e.getValue().id, info, state.filter("DONE"::equals).isPresent());
-                forget(info.id, e.getKey());
+        String list = MISSIONS + ":list";
+        // Früher hatte jeder Einsatz eine eigene Nachricht.
+        parts(info.id, MISSIONS + ":").forEach((key, part) -> {
+            if (!key.equals(list) && budget-- > 0) {
+                quietly(() -> channel.deleteMessageById(part.id).complete());
+                forget(info.id, key);
+                progress = true;
             }
+        });
+        List<Shared> all = db.sql("""
+                SELECT m.id, CASE WHEN m.call_state IN ('RINGING', 'CLASSIFIED') THEN 'Notruf, noch nicht geklärt' ELSE m.keyword END AS keyword, m.address,
+                    m.major, u.name, m.created_at, m.work_ends_at, m.alliance_event_id IS NOT NULL AS event, count(v.id) FILTER (WHERE v.status = 3) AS going,
+                    count(v.id) FILTER (WHERE v.status <> 3) AS there, count(DISTINCT v.user_id) AS players
+                FROM missions m JOIN users u ON u.id = m.user_id LEFT JOIN vehicles v ON v.current_mission_id = m.id
+                WHERE m.alliance_id = :id AND m.state = 'OPEN' GROUP BY m.id, u.name ORDER BY m.major DESC, m.id DESC""").param("id", info.id)
+                .query((rs, i) -> new Shared(rs.getLong("id"), rs.getString("keyword"), rs.getString("address"), rs.getBoolean("major"), rs.getString("name"),
+                        Sql.instant(rs, "created_at"), Sql.instant(rs, "work_ends_at"), rs.getInt("going"), rs.getInt("there"), rs.getInt("players"),
+                        rs.getBoolean("event"))).list();
+        // Während eines Events kommt jede Minute einer dazu, dafür reicht die Zahl.
+        List<Shared> own = all.stream().filter(m -> !m.event).toList();
+        List<Shared> open = own.stream().filter(m -> !m.busy()).toList();
+        List<Shared> busy = own.stream().filter(Shared::busy).toList();
+        long event = all.stream().filter(m -> m.event && !m.busy()).count();
+        String text = section("🔴 Offen", open, "Gerade wartet kein Einsatz auf Hilfe.") + "\n\n" + section("🟡 In Bearbeitung", busy, "Gerade ist niemand unterwegs.")
+                + (event == 0 ? "" : "\n\n⚡ Dazu " + (event == 1 ? "wartet ein Einsatz" : "warten " + event + " Einsätze") + " aus dem Verbandsevent.");
+        // Kam danach eine Nachricht zu einem Event, rückt die Übersicht wieder ganz nach unten.
+        long newest = parts(info.id, EVENTS + ":").values().stream().mapToLong(Part::id).max().orElse(0);
+        part(info.id, list).filter(p -> p.id < newest && budget-- > 0).ifPresent(p -> {
+            quietly(() -> channel.deleteMessageById(p.id).complete());
+            forget(info.id, list);
+        });
+        int color = !open.isEmpty() ? DiscordEmbeds.OPEN : !busy.isEmpty() ? DiscordEmbeds.BUSY : DiscordEmbeds.GOOD;
+        show(channel, info.id, list, text, BUNDLE, () -> message(embed(channel, info, "🚨 Verbandseinsätze").setColor(color).setDescription(text)
+                .setFooter("Aktualisiert sich von selbst, fertige Einsätze verschwinden").setTimestamp(Instant.now()), null, play()));
+    }
+
+    /** Eine Überschrift mit Anzahl und so vielen Einsätzen, wie Platz haben. Die übrigen stehen als Zahl darunter. */
+    private static String section(String title, List<Shared> missions, String none) {
+        StringBuilder text = new StringBuilder("### ").append(title).append(" (").append(missions.size()).append(")\n");
+        if (missions.isEmpty()) {
+            return text.append(none).toString();
         }
-        for (Shared mission : open.stream().sorted(java.util.Comparator.comparingLong(Shared::id)).toList()) {
-            String keyword = mission.unclear ? "Notruf, noch nicht geklärt" : mission.keyword;
-            String text = mission.unclear ? "Was genau los ist, zeigt sich erst vor Ort." : mission.description;
-            show(channel, info.id, MISSIONS + ":" + mission.id, keyword + text + mission.address, Duration.ZERO, () -> message(embed(channel, info,
-                    DiscordTickets.cut((mission.major ? "🔥 Großlage: " : "🚨 ") + plain(keyword), 250)).setDescription(plain(text))
-                    .addField("Ort", DiscordTickets.cut(plain(mission.address), 1000), true)
-                    .addField(mission.major ? "Gestartet von" : "Freigegeben von", plain(mission.owner), true).setTimestamp(mission.at), null, play()));
+        int shown = 0;
+        for (Shared mission : missions) {
+            String line = line(mission);
+            if (text.length() + line.length() > SECTION) {
+                break;
+            }
+            text.append(line);
+            shown++;
         }
+        int more = missions.size() - shown;
+        return text.append(more == 0 ? "" : "… und " + (more == 1 ? "ein weiterer" : more + " weitere") + " im Spiel").toString().strip();
+    }
+
+    private static String line(Shared m) {
+        String facts = m.busy() ? Stream.of(m.there == 0 ? null : m.there + " vor Ort", m.going == 0 ? null : m.going + " auf Anfahrt",
+                        m.players < 2 ? null : m.players + " Spieler", m.endsAt == null ? null : "fertig <t:" + m.endsAt.getEpochSecond() + ":R>")
+                .filter(java.util.Objects::nonNull).collect(Collectors.joining(" · "))
+                : "von " + plain(m.owner) + " · seit <t:" + m.at.getEpochSecond() + ":R>";
+        return (m.major ? "🔥 " : "• ") + "**" + plain(DiscordTickets.cut(m.keyword, 100)) + "**\n" + plain(DiscordTickets.cut(m.address, 120)) + "\n-# " + facts + "\n";
     }
 
     private Button play() {
         return address.known().map(url -> Button.link(url, "Im Spiel öffnen")).orElse(null);
-    }
-
-    private void close(TextChannel channel, long message, Info info, boolean done) {
-        quietly(() -> {
-            Message old = channel.retrieveMessageById(message).complete();
-            EmbedBuilder embed = old.getEmbeds().isEmpty() ? embed(channel, info, "Einsatz") : new EmbedBuilder(old.getEmbeds().get(0));
-            old.editMessageEmbeds(embed.setColor(done ? DiscordEmbeds.GOOD : DiscordEmbeds.CLOSED)
-                    .addField("Stand", done ? "✅ Abgeschlossen" : "Nicht mehr offen", false).build()).setComponents().complete();
-        });
-        progress = true;
     }
 
     private void requests(TextChannel channel, Info info) {
