@@ -19,6 +19,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -97,6 +99,10 @@ class LocationFinderTest {
             assertThat(schema).contains('"' + kind.name() + '"');
             assertThat(frontend).contains("{ key: '" + kind.name() + "', name: '" + kind.label() + "' }");
         }
+        String importer = Files.readString(root.resolve("backend/app/src/main/java/de/leitstellelive/geo/GeodataImporter.java"));
+        Matcher version = Pattern.compile("VERSION = \"([^\"]+)\"").matcher(importer);
+        assertThat(version.find()).isTrue();
+        assertThat(Files.readString(root.resolve("installer/install.sh"))).as("der Installer liest nach").contains("'" + version.group(1) + "'");
     }
 
     private static Optional<Address> address(LatLon position) {

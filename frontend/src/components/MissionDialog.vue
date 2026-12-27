@@ -4,9 +4,10 @@ import { useGame } from '@/game'
 import { api } from '@/lib/api'
 import { formatMoment } from '@/lib/format'
 import { isMajor, SPECIAL_LABEL } from '@/lib/mission'
+import { ORG_KEYS, ORGS } from '@/lib/orgs'
 import { lackText, needRows, suggest } from '@/lib/needs'
 import { chooseVehicles, describePreset } from '@/lib/aao'
-import type { AaoPreset, Org, PlayerSettings, TravelTime, Vehicle } from '@/lib/types'
+import type { AaoPreset, PlayerSettings, TravelTime, Vehicle } from '@/lib/types'
 import { availability, DISTANCES, inRange, inReach, type Availability } from '@/lib/vehicles'
 import { useMissionList } from '@/missionList'
 import AaoBar, { type AaoPreview } from './AaoBar.vue'
@@ -25,18 +26,8 @@ import OrgIcon from './OrgIcon.vue'
 import PersonRows from './PersonRows.vue'
 import UiIcon from './UiIcon.vue'
 
-const ORGS: { org: Org; label: string }[] = [
-  { org: 'fire', label: 'Feuerwehr' },
-  { org: 'ems', label: 'Rettung' },
-  { org: 'police', label: 'Polizei' },
-  { org: 'thw', label: 'Kat' },
-  { org: 'water', label: 'Wasser' },
-  { org: 'mountain', label: 'Berg' },
-  { org: 'sea', label: 'See' },
-]
-
 /** Spezialkräfte erscheinen erst, wenn sie da sind, sonst wird die Zeile zu lang. */
-const shownOrgs = computed(() => ORGS.filter((o, i) => (i < 3 && !game.simple) || mission.value?.personnelOnSite[o.org]))
+const shownOrgs = computed(() => ORG_KEYS.map((org) => ({ org, label: ORGS[org].short })).filter((o, i) => (i < 3 && !game.simple) || mission.value?.personnelOnSite[o.org]))
 
 const props = defineProps<{ id: number }>()
 const emit = defineEmits<{ close: [] }>()

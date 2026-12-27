@@ -446,8 +446,8 @@ public class ContentService {
         /** Ohne Grundfahrzeug könnte niemand mehr mit einer Organisation anfangen. */
         void overall() {
             current = "Fahrzeugtypen";
-            // Das THW lässt sich auch ganz abschalten.
-            Catalog.BASIC_ROLES.forEach((org, role) -> require(org.equals("thw") || all.get(Kind.VEHICLE_TYPES).values().stream()
+            // Die übrigen Organisationen lassen sich auch ganz abschalten.
+            Catalog.BASIC_ROLES.forEach((org, role) -> require(Organization.of(org).optional() || all.get(Kind.VEHICLE_TYPES).values().stream()
                             .anyMatch(d -> d.active && org.equals(d.data.path("org").asText())
                                     && stream(d.data.path("capabilities").path("roles"))
                                     .anyMatch(r -> role.equals(r.asText()))),

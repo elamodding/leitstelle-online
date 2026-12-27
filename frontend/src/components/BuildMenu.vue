@@ -24,7 +24,10 @@ const enough = (type: BuildingType) => {
   const mine = [...game.buildings.values()].filter((b) => !b.allianceId)
   return type.capacity.maxPerPlayer > 0 && mine.filter((b) => b.typeId === type.id).length >= type.capacity.maxPerPlayer
 }
-const locked = (type: BuildingType, alliance: boolean) => !alliance && (own.value < type.capacity.minBuildings || enough(type))
+/** Manche Gebäude brauchen vorher ein bestimmtes anderes, das Bundeswehrkrankenhaus zum Beispiel eine Kaserne. */
+const needed = (type: BuildingType) => game.buildingTypes.find((t) => t.key === type.capacity.needs)
+const lacks = (type: BuildingType) => !!type.capacity.needs && ![...game.buildings.values()].some((b) => !b.allianceId && !isUnfinished(b) && b.typeId === needed(type)?.id)
+const locked = (type: BuildingType, alliance: boolean) => !alliance && (own.value < type.capacity.minBuildings || enough(type) || lacks(type))
 
 /** Die Liste klappt dorthin auf, wo mehr Platz ist, und wird nie höher als dieser. */
 const place = ref<Record<string, string>>({})
@@ -75,7 +78,7 @@ onBeforeUnmount(() => document.removeEventListener('click', onOutside))
           <button :class="`org-${type.org}`" :disabled="locked(type, group.alliance)" @click="choose(type, group.alliance)">
             <OrgIcon :org="type.org" :size="16" />
             <span>{{ type.name }}</span>
-            <span class="muted">{{ !group.alliance && enough(type) ? 'schon gebaut' : locked(type, group.alliance) ? `ab ${type.capacity.minBuildings} Gebäuden` : formatNumber(game.buildingPrice(type, group.alliance)) }}</span>
+            <span class="muted">{{ !group.alliance && enough(type) ? 'schon gebaut' : locked(type, group.alliance) ? own < type.capacity.minBuildings ? `ab ${type.capacity.minBuildings} Gebäuden` : `braucht ${needed(type)?.name ?? ''}` : formatNumber(game.buildingPrice(type, group.alliance)) }}</span>
           </button>
         </li>
       </template>

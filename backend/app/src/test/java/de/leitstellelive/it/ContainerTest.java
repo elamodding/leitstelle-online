@@ -121,7 +121,7 @@ class ContainerTest extends StaffFixtures {
         assertThat(drop(player, wlf, rescue)).isEqualTo(204);
         eventually().untilAsserted(() -> assertThat(carriers(rescue)).isEqualTo(wlf));
         awaitStatus(wlf, 4);
-        assertThat(value("SELECT count(*) FROM deployments WHERE vehicle_id = :id AND mission_id = " + mission + " AND state <> 'RELEASED'", wlf, Long.class)).isEqualTo(1);
+        assertThat(value("SELECT count(*) FROM mission_vehicles WHERE vehicle_id = :id AND mission_id = " + mission + " AND state <> 'RELEASED'", wlf, Long.class)).isEqualTo(1);
         assertThat(drop(player, wlf, null)).isEqualTo(204);
         assertThat(dropped()).hasSize(2);
         assertThat(value("SELECT count(*) FROM container_errands WHERE vehicle_id = :id", wlf, Long.class)).isZero();

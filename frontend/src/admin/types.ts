@@ -5,6 +5,7 @@ import type { Booster, Quest, QuestBonus, QuestPeriod, CreatorPlan, Gift, Specia
   GlobalPlan, HolidayKey,
   StagingArea, StagingGuest,
 } from '@/lib/types'
+import type { CALLSIGN_GROUPS } from './content-labels'
 
 /** Von unten nach oben wie in Role.java. */
 export type Role =
@@ -709,7 +710,7 @@ export interface TextList {
 export interface CallsignScheme {
   key: string
   name: string
-  patterns: Record<Org | 'seg' | 'air' | 'police-air', string>
+  patterns: Record<Org | keyof typeof CALLSIGN_GROUPS, string>
 }
 
 export interface Icon {

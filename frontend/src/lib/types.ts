@@ -1,5 +1,5 @@
 /** Datentypen der API. Gegenstück: die Java-Records im Backend. */
-export type Org = 'fire' | 'ems' | 'police' | 'thw' | 'water' | 'mountain' | 'sea'
+export type Org = 'fire' | 'ems' | 'police' | 'thw' | 'water' | 'mountain' | 'sea' | 'bundeswehr' | 'federal-police' | 'customs' | 'eod' | 'towing'
 /** Ein noch nicht eingestufter Notruf gehört zu keiner Organisation. */
 export type MissionOrg = Org | 'call'
 
@@ -129,6 +129,8 @@ export interface BuildingType {
     owner: 'PLAYER' | 'ALLIANCE' | 'BOTH'
     /** So viele eigene Gebäude braucht ein Spieler vorher. */
     minBuildings: number
+    /** Schlüssel eines Gebäudetyps, von dem man vorher eines haben muss. */
+    needs?: string
     terrain?: Terrain
     /** Der Spieler wählt zwischen ehrenamtlicher und hauptamtlicher Besetzung. */
     volunteerOption: boolean

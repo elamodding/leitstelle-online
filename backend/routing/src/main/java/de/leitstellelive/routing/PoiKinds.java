@@ -14,16 +14,16 @@ final class PoiKinds {
     /** Strecken: Von ihnen zählen viele Punkte. */
     private static final Set<String> LINES = Set.of("MOTORWAY", "RAILWAY", "TRAM", "DYKE");
     /** Große Flächen: Einzelne Punkte am Rand genügen, sie liegen dafür verteilt. */
-    private static final Set<String> AREAS = Set.of("FOREST", "FIELD", "MOOR");
+    private static final Set<String> AREAS = Set.of("FOREST", "FIELD", "MOOR", "TRAINING_AREA");
     /** Davon gibt es sehr viele, ein Ort je Rasterzelle genügt. */
     private static final Set<String> COMMON = Set.of("FOREST", "FIELD", "MOOR", "PARKING", "BUS_STOP", "RAILWAY", "TRAM", "MOTORWAY", "DYKE",
-            "PLAYGROUND", "WINDTURBINE", "TOWER");
+            "PLAYGROUND", "WINDTURBINE", "TOWER", "TRAINING_AREA", "HARBOUR", "CAVE");
     /**
      * Nur öffentliche Einrichtungen und Landschaften behalten ihren Namen. In einem erfundenen Einsatz soll kein Geschäft
-     * und kein Betrieb genannt werden.
+     * und kein Betrieb genannt werden. Militärische Orte, Gefängnisse und Grenzübergänge bleiben immer ohne Namen.
      */
     private static final Set<String> NAMED = Set.of("SCHOOL", "KINDERGARTEN", "UNIVERSITY", "HOSPITAL_SITE", "STATION", "SUBWAY", "AIRPORT",
-            "FOREST", "MOOR", "PARK", "CHURCH", "STADIUM", "SWIMMING", "MOTORWAY", "MUSEUM", "SQUARE", "FIRE_STATION");
+            "FOREST", "MOOR", "PARK", "CHURCH", "STADIUM", "SWIMMING", "MOTORWAY", "MUSEUM", "SQUARE", "FIRE_STATION", "LOCK");
 
     private static final Map<String, String> AMENITIES = Map.ofEntries(Map.entry("school", "SCHOOL"), Map.entry("kindergarten", "KINDERGARTEN"),
             Map.entry("childcare", "KINDERGARTEN"), Map.entry("university", "UNIVERSITY"), Map.entry("college", "UNIVERSITY"),
@@ -36,16 +36,20 @@ final class PoiKinds {
             Map.entry("events_venue", "VENUE"), Map.entry("exhibition_centre", "VENUE"), Map.entry("conference_centre", "VENUE"),
             Map.entry("community_centre", "VENUE"), Map.entry("townhall", "TOWNHALL"), Map.entry("library", "MUSEUM"),
             Map.entry("veterinary", "VET"), Map.entry("animal_shelter", "ANIMAL_SHELTER"), Map.entry("marketplace", "SQUARE"),
-            Map.entry("fire_station", "FIRE_STATION"));
+            Map.entry("fire_station", "FIRE_STATION"), Map.entry("prison", "PRISON"), Map.entry("ferry_terminal", "HARBOUR"));
     private static final Map<String, String> SHOPS = Map.of("supermarket", "SUPERMARKET", "mall", "MALL", "department_store", "MALL",
             "car_repair", "WORKSHOP", "car", "WORKSHOP");
     private static final Map<String, String> TOURISM = Map.of("hotel", "HOTEL", "hostel", "HOTEL", "guest_house", "HOTEL", "motel", "HOTEL",
-            "museum", "MUSEUM", "camp_site", "CAMPING", "caravan_site", "CAMPING");
+            "museum", "MUSEUM", "camp_site", "CAMPING", "caravan_site", "CAMPING", "theme_park", "THEME_PARK", "zoo", "THEME_PARK");
     private static final Map<String, String> LEISURE = Map.of("park", "PARK", "playground", "PLAYGROUND", "sports_centre", "SPORTS",
-            "sports_hall", "SPORTS", "pitch", "SPORTS", "stadium", "STADIUM", "swimming_area", "SWIMMING", "water_park", "SWIMMING");
+            "sports_hall", "SPORTS", "pitch", "SPORTS", "stadium", "STADIUM", "swimming_area", "SWIMMING", "water_park", "SWIMMING", "marina", "HARBOUR");
     private static final Map<String, String> LANDUSE = Map.ofEntries(Map.entry("industrial", "INDUSTRY"), Map.entry("landfill", "RECYCLING"),
             Map.entry("farmyard", "FARM"), Map.entry("farmland", "FIELD"), Map.entry("meadow", "FIELD"), Map.entry("forest", "FOREST"),
-            Map.entry("allotments", "ALLOTMENTS"), Map.entry("construction", "CONSTRUCTION"), Map.entry("quarry", "QUARRY"));
+            Map.entry("allotments", "ALLOTMENTS"), Map.entry("construction", "CONSTRUCTION"), Map.entry("quarry", "QUARRY"),
+            Map.entry("harbour", "HARBOUR"), Map.entry("port", "HARBOUR"));
+    private static final Map<String, String> MILITARY = Map.of("barracks", "BARRACKS", "base", "BARRACKS", "training_area", "TRAINING_AREA",
+            "range", "TRAINING_AREA", "airfield", "MILITARY_AIRFIELD");
+    private static final Set<String> LIFTS = Set.of("gondola", "cable_car", "chair_lift", "mixed_lift");
     private static final Map<String, String> MAN_MADE = Map.of("works", "INDUSTRY", "water_works", "WATERWORKS", "wastewater_plant", "WASTEWATER",
             "mast", "TOWER", "tower", "TOWER", "chimney", "TOWER", "dyke", "DYKE", "bridge", "BRIDGE");
     private static final Set<String> BIG_ROADS = Set.of("motorway", "trunk", "primary", "secondary", "tertiary");
@@ -84,6 +88,10 @@ final class PoiKinds {
     }
 
     private static String kind(ReaderElement e) {
+        // Zuerst, denn Militärgelände trägt oft zugleich Angaben wie Wald oder Flugplatz.
+        if (!e.getTag("military", "").isEmpty() || e.getTag("landuse", "").equals("military")) {
+            return MILITARY.get(e.getTag("military", ""));
+        }
         String kind = AMENITIES.get(e.getTag("amenity", ""));
         if (kind != null) {
             // Einzelne Altglascontainer sind kein Recyclinghof.
@@ -141,6 +149,9 @@ final class PoiKinds {
         if (e.getTag("natural", "").equals("wetland")) {
             return Set.of("bog", "fen").contains(e.getTag("wetland", "")) ? "MOOR" : null;
         }
+        if (e.getTag("natural", "").equals("cave_entrance")) {
+            return "CAVE";
+        }
         if (e.getTag("place", "").equals("square") && !e.getTag("name", "").isEmpty()) {
             return "SQUARE";
         }
@@ -170,6 +181,18 @@ final class PoiKinds {
         }
         if (e.getTag("aeroway", "").equals("aerodrome")) {
             return "AIRPORT";
+        }
+        if (e.getTag("barrier", "").equals("border_control")) {
+            return "BORDER";
+        }
+        if (e.getTag("lock", "").equals("yes") || e.getTag("waterway", "").equals("lock_gate")) {
+            return "LOCK";
+        }
+        if (LIFTS.contains(e.getTag("aerialway", ""))) {
+            return "CABLE_CAR";
+        }
+        if (highway.equals("rest_area") || highway.equals("services")) {
+            return "REST_AREA";
         }
         if (highway.equals("bus_stop")) {
             return "BUS_STOP";

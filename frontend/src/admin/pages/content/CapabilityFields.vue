@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue'
 import { useAdmin } from '../../store'
 import type { Capabilities } from '@/lib/types'
+import { CALLSIGN_GROUPS } from '../../content-labels'
 import NumberField from './NumberField.vue'
 
 /** Fähigkeiten außer den Funktionen: Name und Zahl, z. B. water 2000. */
@@ -61,9 +62,7 @@ function add() {
     <label v-if="!equipment" class="field">Funkrufname nach Muster für
       <select class="input" :value="data.callsign ?? ''" @change="setText('callsign', ($event.target as HTMLSelectElement).value)">
         <option value="">die Organisation</option>
-        <option value="seg">Ortsverband Rettungsdienst</option>
-        <option value="air">Rettungshubschrauber</option>
-        <option value="police-air">Polizeihubschrauber</option>
+        <option v-for="(label, key) in CALLSIGN_GROUPS" :key="key" :value="key">{{ label }}</option>
       </select>
     </label>
     <label v-if="!equipment" class="field">Horn auf der Karte

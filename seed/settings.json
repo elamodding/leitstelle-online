@@ -224,5 +224,14 @@
   "texts.crew.vague": ["Damit kann ich noch nicht planen. Können Sie es genauer sagen?", "Ich brauche etwas Handfestes. Ist jemand unterwegs, und wie lange dauert es?", "Hm, das hilft mir hier wenig. Schauen Sie bitte noch einmal nach?"],
   "texts.crew.wrong": ["Sind Sie sicher? Das passt nicht zu dem, was wir im Funk gehört haben. Prüfen Sie das bitte noch einmal.", "Das wundert mich. Schauen Sie bitte noch einmal nach, davon hängt hier einiges ab.", "Das kann eigentlich nicht stimmen. Bitte noch einmal nachsehen."],
   "tutorial.sites": ["Alexanderplatz; 52.5219; 13.4132", "Prenzlauer Berg; 52.5410; 13.4120", "Wedding; 52.5468; 13.3590", "Moabit; 52.5265; 13.3420", "Charlottenburg; 52.5125; 13.3220", "Kreuzberg; 52.5036; 13.4107", "Neukölln; 52.4870; 13.4246", "Tempelhof; 52.4700; 13.3855"],
-  "texts.lastNames": ["Albrecht", "Arslan", "Bauer", "Becker", "Berger", "Brandt", "Busch", "Demir", "Dietrich", "Engel", "Fischer", "Frank", "Friedrich", "Graf", "Günther", "Haas", "Hartmann", "Heinrich", "Hofmann", "Horn", "Huber", "Jung", "Kaiser", "Keller", "Klein", "Koch", "König", "Krause", "Kowalski", "Lang", "Lehmann", "Lorenz", "Ludwig", "Maier", "Martin", "Möller", "Nguyen", "Novak", "Otto", "Peters", "Pohl", "Richter", "Roth", "Schäfer", "Schreiber", "Seidel", "Simon", "Sommer", "Vogel", "Vogt", "Weiß", "Winkler", "Wolf", "Yilmaz", "Ziegler"]
+  "texts.lastNames": ["Albrecht", "Arslan", "Bauer", "Becker", "Berger", "Brandt", "Busch", "Demir", "Dietrich", "Engel", "Fischer", "Frank", "Friedrich", "Graf", "Günther", "Haas", "Hartmann", "Heinrich", "Hofmann", "Horn", "Huber", "Jung", "Kaiser", "Keller", "Klein", "Koch", "König", "Krause", "Kowalski", "Lang", "Lehmann", "Lorenz", "Ludwig", "Maier", "Martin", "Möller", "Nguyen", "Novak", "Otto", "Peters", "Pohl", "Richter", "Roth", "Schäfer", "Schreiber", "Seidel", "Simon", "Sommer", "Vogel", "Vogt", "Weiß", "Winkler", "Wolf", "Yilmaz", "Ziegler"],
+  "feature.org.thw": true,
+  "feature.org.water": true,
+  "feature.org.mountain": true,
+  "feature.org.sea": true,
+  "feature.org.bundeswehr": true,
+  "feature.org.federal-police": true,
+  "feature.org.customs": true,
+  "feature.org.eod": true,
+  "feature.org.towing": true
 }

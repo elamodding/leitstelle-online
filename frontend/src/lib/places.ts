@@ -48,6 +48,7 @@ export const PLACE_GROUPS: { name: string; places: { key: string; name: string }
       { key: 'SPORTS', name: 'Sportanlage' },
       { key: 'SWIMMING', name: 'Schwimmbad' },
       { key: 'PLAYGROUND', name: 'Spielplatz' },
+      { key: 'THEME_PARK', name: 'Freizeitpark' },
     ],
   },
   {
@@ -57,6 +58,7 @@ export const PLACE_GROUPS: { name: string; places: { key: string; name: string }
       { key: 'CHURCH', name: 'Kirche' },
       { key: 'SQUARE', name: 'Marktplatz' },
       { key: 'FIRE_STATION', name: 'Feuerwehrhaus' },
+      { key: 'PRISON', name: 'Gefängnis' },
       { key: 'HIGHRISE', name: 'Hochhaus' },
       { key: 'TOWER', name: 'Turm' },
       { key: 'PARKING', name: 'Parkplatz' },
@@ -74,6 +76,7 @@ export const PLACE_GROUPS: { name: string; places: { key: string; name: string }
       { key: 'CROSSING', name: 'Bahnübergang' },
       { key: 'BUS_STOP', name: 'Bushaltestelle' },
       { key: 'AIRPORT', name: 'Flugplatz' },
+      { key: 'CABLE_CAR', name: 'Seilbahn' },
     ],
   },
   {
@@ -82,6 +85,8 @@ export const PLACE_GROUPS: { name: string; places: { key: string; name: string }
       { key: 'MOTORWAY', name: 'Autobahn' },
       { key: 'TUNNEL', name: 'Tunnel' },
       { key: 'BRIDGE', name: 'Brücke' },
+      { key: 'REST_AREA', name: 'Rastplatz' },
+      { key: 'BORDER', name: 'Grenzübergang' },
     ],
   },
   {
@@ -110,6 +115,17 @@ export const PLACE_GROUPS: { name: string; places: { key: string; name: string }
       { key: 'PARK', name: 'Park' },
       { key: 'ALLOTMENTS', name: 'Kleingartenanlage' },
       { key: 'DYKE', name: 'Deich' },
+      { key: 'CAVE', name: 'Höhle' },
+      { key: 'HARBOUR', name: 'Hafen' },
+      { key: 'LOCK', name: 'Schleuse' },
+    ],
+  },
+  {
+    name: 'Bundeswehr',
+    places: [
+      { key: 'BARRACKS', name: 'Kaserne' },
+      { key: 'TRAINING_AREA', name: 'Übungsplatz' },
+      { key: 'MILITARY_AIRFIELD', name: 'Militärflugplatz' },
     ],
   },
 ]

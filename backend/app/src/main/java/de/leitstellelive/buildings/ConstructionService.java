@@ -162,6 +162,11 @@ public class ConstructionService implements JobHandler {
             throw ApiException.conflict(type.name() + ": Dafür brauchst du zuerst " + type.capacity().minBuildings()
                     + " eigene fertige Gebäude, es fehlen noch " + missing + ".");
         }
+        String needs = type.capacity().needs();
+        if (needs != null && buildings.ofUser(userId).stream().noneMatch(b -> !b.unfinished() && catalog.buildingType(b.typeId()).key().equals(needs))) {
+            throw ApiException.conflict(type.name() + ": Dafür brauchst du zuerst: " + catalog.buildingTypes().stream()
+                    .filter(t -> t.key().equals(needs)).map(BuildingType::name).findFirst().orElse(needs) + ".");
+        }
     }
 
     /** Zahl der eigenen Gebäude mit Stellplätzen in der Grundausstattung. */

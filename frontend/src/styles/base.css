@@ -32,6 +32,11 @@
   --org-water: #0b7285;
   --org-mountain: #7f5539;
   --org-sea: #1b3a6b;
+  --org-bundeswehr: #5c6239;
+  --org-federal-police: #0f5132;
+  --org-customs: #7a6a1f;
+  --org-eod: #8a3b12;
+  --org-towing: #a86f00;
   --org-call: #1a1a1a;
 
   /* Einsatzstatus */
@@ -125,6 +130,11 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
 .org-water { --org: var(--org-water); }
 .org-mountain { --org: var(--org-mountain); }
 .org-sea { --org: var(--org-sea); }
+.org-bundeswehr { --org: var(--org-bundeswehr); }
+.org-federal-police { --org: var(--org-federal-police); }
+.org-customs { --org: var(--org-customs); }
+.org-eod { --org: var(--org-eod); }
+.org-towing { --org: var(--org-towing); }
 .org-call { --org: var(--org-call); }
 .phase-open { --phase: var(--mission-open); --phase-text: #fff; }
 .phase-short { --phase: var(--mission-short); --phase-text: #111; }

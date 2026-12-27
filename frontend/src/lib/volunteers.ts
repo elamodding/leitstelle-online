@@ -1,11 +1,9 @@
+import { ORGS } from './orgs'
 import type { Building, Limits, Org } from './types'
 
 /** So heißen die beiden Arten, eine Wache zu besetzen. */
 export function staffingNames(org: Org | undefined): { volunteer: string; professional: string } {
-  if (org === 'fire') return { volunteer: 'Freiwillige Feuerwehr', professional: 'Berufsfeuerwehr' }
-  if (org === 'ems') return { volunteer: 'Ehrenamtlicher Rettungsdienst', professional: 'Hauptamtlicher Rettungsdienst' }
-  if (org === 'thw') return { volunteer: 'Ehrenamtlicher Ortsverband', professional: 'Hauptamtlicher Ortsverband' }
-  return { volunteer: 'Ehrenamtliche Kräfte', professional: 'Hauptamtliche Kräfte' }
+  return (org && ORGS[org].staffing) ?? { volunteer: 'Ehrenamtliche Kräfte', professional: 'Hauptamtliche Kräfte' }
 }
 
 /** Ausrückzeit einer hauptamtlich besetzten Wache als Text. */

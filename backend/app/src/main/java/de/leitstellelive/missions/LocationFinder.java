@@ -78,7 +78,8 @@ public class LocationFinder {
             }
         }
         // Was am Ufer liegen soll, fällt ohne Gewässer aus, statt an einer Straße zu entstehen.
-        boolean terrain = types.stream().anyMatch(t -> !Poi.isKind(t) && !t.equals("ADDRESS") && !t.equals("ROAD"));
+        boolean terrain = types.stream().anyMatch(t -> !Poi.isKind(t) && !t.equals("ADDRESS") && !t.equals("ROAD"))
+                || kinds.stream().allMatch(Poi::irreplaceable);
         if (!terrain && (anywhere || !places.hasPois())) {
             return find(station, base, extra, kinds.stream().allMatch(Poi::outdoors) ? "ROAD" : "ADDRESS");
         }

@@ -1,7 +1,10 @@
 package de.leitstellelive.admin;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import de.leitstellelive.content.Catalog;
+import de.leitstellelive.content.Organization;
 import de.leitstellelive.core.ApiException;
+import de.leitstellelive.core.GameEvents.CatalogChanged;
 import de.leitstellelive.core.GameEvents.WorldChanged;
 import de.leitstellelive.core.GameSettings;
 import java.util.List;
@@ -230,6 +233,15 @@ class SettingsService {
             system("Kartengrenzen", "map.north", "Norden (Breitengrad)", Kind.DECIMAL, 47, 56),
             system("Kartengrenzen", "map.west", "Westen (Längengrad)", Kind.DECIMAL, 5, 16),
             system("Kartengrenzen", "map.east", "Osten (Längengrad)", Kind.DECIMAL, 5, 16),
+            system("Organisationen", "feature.org.thw", "Katastrophenschutz (THW)", Kind.BOOLEAN, 0, 1),
+            system("Organisationen", "feature.org.water", "Wasserrettung", Kind.BOOLEAN, 0, 1),
+            system("Organisationen", "feature.org.mountain", "Bergrettung", Kind.BOOLEAN, 0, 1),
+            system("Organisationen", "feature.org.sea", "Seenotrettung", Kind.BOOLEAN, 0, 1),
+            system("Organisationen", "feature.org.bundeswehr", "Bundeswehr", Kind.BOOLEAN, 0, 1),
+            system("Organisationen", "feature.org.federal-police", "Bundespolizei", Kind.BOOLEAN, 0, 1),
+            system("Organisationen", "feature.org.customs", "Zoll", Kind.BOOLEAN, 0, 1),
+            system("Organisationen", "feature.org.eod", "Kampfmittelräumdienst", Kind.BOOLEAN, 0, 1),
+            system("Organisationen", "feature.org.towing", "Abschleppdienst", Kind.BOOLEAN, 0, 1),
             system("Funktionen", "feature.chat", "Verbundschat", Kind.BOOLEAN, 0, 1),
             system("Funktionen", "feature.allianceBuildings", "Verbundsgebäude bauen", Kind.BOOLEAN, 0, 1),
             system("Funktionen", "feature.allianceMap", "Gebäude und Fahrzeuge der Verbundsmitglieder auf der Karte",
@@ -268,9 +280,11 @@ class SettingsService {
             system("Funktionen", "feature.tickets", "Neue Tickets", Kind.BOOLEAN, 0, 1));
 
     private final GameSettings settings;
+    private final Catalog catalog;
     private final ApplicationEventPublisher events;
 
-    SettingsService(GameSettings settings, ApplicationEventPublisher events) {
+    SettingsService(GameSettings settings, Catalog catalog, ApplicationEventPublisher events) {
+        this.catalog = catalog;
         this.settings = settings;
         this.events = events;
     }
@@ -315,6 +329,10 @@ class SettingsService {
         }
         if (!before.isEmpty()) {
             events.publishEvent(new WorldChanged());
+        }
+        if (before.keySet().stream().anyMatch(k -> k.startsWith(Organization.SETTING))) {
+            catalog.reload();
+            events.publishEvent(new CatalogChanged());
         }
         return before;
     }

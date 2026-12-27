@@ -3,6 +3,7 @@ package de.leitstellelive.missions;
 import com.fasterxml.jackson.databind.JsonNode;
 import de.leitstellelive.content.Catalog.TrainingNeed;
 import de.leitstellelive.content.Catalog;
+import de.leitstellelive.content.Organization;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -122,11 +123,6 @@ public class RequirementRules {
     @Component
     static class PersonnelRule implements RequirementRule {
 
-        private static final Map<String, String> LABELS = Map.of("fire", "Einsatzkräfte der Feuerwehr",
-                "ems", "Kräfte des Rettungsdienstes", "police", "Polizeikräfte", "thw", "Kräfte des Katastrophenschutzes",
-                "water", "Kräfte der Wasserrettung", "mountain", "Kräfte der Bergrettung",
-                "sea", "Kräfte der Seenotrettung");
-
         @Override
         public String type() {
             return "personnel";
@@ -136,7 +132,12 @@ public class RequirementRules {
         public Status evaluate(JsonNode requirement, List<Unit> units) {
             String org = requirement.get("org").asText();
             long present = units.stream().filter(u -> u.type().org().equals(org)).mapToLong(Unit::crew).sum();
-            return new Status(type(), org, "Personal", LABELS.getOrDefault(org, org), requirement.get("count").asLong(), present);
+            return new Status(type(), org, "Personal", label(org), requirement.get("count").asLong(), present);
+        }
+
+        private static String label(String org) {
+            Organization known = Organization.of(org);
+            return known == null ? org : known.personnel();
         }
     }
 

@@ -54,8 +54,8 @@ describe('tutorial', () => {
 describe('organisations', () => {
   it('have a name and an icon each', () => {
     const orgs = Object.keys(ORG_NAMES) as Org[]
-    expect(orgs).toHaveLength(7)
-    expect(new Set(orgs.map((org) => buildingIcon(undefined, org))).size).toBe(7)
+    expect(orgs).toHaveLength(12)
+    expect(new Set(orgs.map((org) => buildingIcon(undefined, org))).size).toBe(12)
   })
 
   it('draw helicopters differently from road vehicles', () => {

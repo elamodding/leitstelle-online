@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { adminApi } from '../../api'
-import { ORG_LABEL } from '../../content-labels'
+import { CALLSIGN_GROUPS, ORG_LABEL } from '../../content-labels'
 import { useAdmin } from '../../store'
 import type { CallsignScheme } from '../../types'
 import { useUnsaved } from '../../unsaved'
 
-/** Neben den Organisationen haben die Ortsverbände des Rettungsdienstes und die Hubschrauber eigene Muster. */
-const GROUPS = { ...ORG_LABEL, seg: 'Ortsverband Rettungsdienst', air: 'Rettungshubschrauber', 'police-air': 'Polizeihubschrauber' }
+/** Neben den Organisationen haben manche Einheiten und die Hubschrauber eigene Muster. */
+const GROUPS = { ...ORG_LABEL, ...CALLSIGN_GROUPS }
 type Group = keyof typeof GROUPS
 
 const admin = useAdmin()

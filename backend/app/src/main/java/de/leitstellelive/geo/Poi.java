@@ -20,7 +20,9 @@ public enum Poi {
     CHURCH("Kirche"), MOTORWAY("Autobahn"), TUNNEL("Tunnel"), BRIDGE("Brücke"), CONSTRUCTION("Baustelle"), PARKING("Parkplatz"),
     GARAGE("Parkhaus"), VENUE("Veranstaltungsort"), TOWNHALL("Rathaus"), MUSEUM("Museum"), CAMPING("Campingplatz"), VET("Tierarztpraxis"),
     ANIMAL_SHELTER("Tierheim"), QUARRY("Steinbruch"), HIGHRISE("Hochhaus"), DYKE("Deich"), SQUARE("Marktplatz"),
-    FIRE_STATION("Feuerwehrhaus");
+    FIRE_STATION("Feuerwehrhaus"), BARRACKS("Kaserne"), TRAINING_AREA("Übungsplatz"), MILITARY_AIRFIELD("Militärflugplatz"),
+    BORDER("Grenzübergang"), HARBOUR("Hafen"), LOCK("Schleuse"), REST_AREA("Rastplatz"), CAVE("Höhle"), PRISON("Gefängnis"),
+    THEME_PARK("Freizeitpark"), CABLE_CAR("Seilbahn");
 
     private static final Map<String, Poi> BY_KEY = Arrays.stream(values()).collect(Collectors.toMap(Enum::name, p -> p));
 
@@ -41,7 +43,16 @@ public enum Poi {
     /** Strecken und Landschaften haben keine Hausnummer. */
     public boolean outdoors() {
         return switch (this) {
-            case RAILWAY, TRAM, FIELD, FOREST, MOOR, MOTORWAY, TUNNEL, BRIDGE, DYKE, WINDTURBINE, SOLAR, QUARRY, CROSSING -> true;
+            case RAILWAY, TRAM, FIELD, FOREST, MOOR, MOTORWAY, TUNNEL, BRIDGE, DYKE, WINDTURBINE, SOLAR, QUARRY, CROSSING, BARRACKS, TRAINING_AREA, MILITARY_AIRFIELD, BORDER,
+                    HARBOUR, LOCK, REST_AREA, CAVE, CABLE_CAR -> true;
+            default -> false;
+        };
+    }
+
+    /** Ein Einsatz auf dem Übungsplatz oder in einer Höhle fällt lieber aus, als an einem beliebigen Haus zu entstehen. */
+    public boolean irreplaceable() {
+        return switch (this) {
+            case BARRACKS, TRAINING_AREA, MILITARY_AIRFIELD, BORDER, HARBOUR, LOCK, CAVE, PRISON, THEME_PARK, CABLE_CAR -> true;
             default -> false;
         };
     }

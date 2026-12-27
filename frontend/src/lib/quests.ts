@@ -1,5 +1,6 @@
 import { formatNumber } from './format'
 import { LOOKS } from './holidays'
+import { ORGS } from './orgs'
 import { claimText, giftText } from './rewards'
 import type { HolidayKey, Quest, QuestBonus, QuestMetric, QuestPeriod, QuestRound } from './types'
 
@@ -27,32 +28,13 @@ export const METRIC_NAME: Record<QuestMetric, string> = {
   CATCH: 'Figuren anklicken',
 }
 
-const ORG_MISSIONS: Record<string, [string, string]> = {
-  fire: ['Einsatz der Feuerwehr', 'Einsätze der Feuerwehr'],
-  ems: ['Einsatz im Rettungsdienst', 'Einsätze im Rettungsdienst'],
-  police: ['Polizeieinsatz', 'Polizeieinsätze'],
-  thw: ['Einsatz im Katastrophenschutz', 'Einsätze im Katastrophenschutz'],
-  water: ['Einsatz der Wasserrettung', 'Einsätze der Wasserrettung'],
-  mountain: ['Einsatz der Bergrettung', 'Einsätze der Bergrettung'],
-  sea: ['Einsatz der Seenotrettung', 'Einsätze der Seenotrettung'],
-}
-const ORG_VEHICLES: Record<string, [string, string]> = {
-  fire: ['Feuerwehrfahrzeug', 'Feuerwehrfahrzeuge'],
-  ems: ['Rettungsfahrzeug', 'Rettungsfahrzeuge'],
-  police: ['Polizeifahrzeug', 'Polizeifahrzeuge'],
-  thw: ['Fahrzeug des Katastrophenschutzes', 'Fahrzeuge des Katastrophenschutzes'],
-  water: ['Fahrzeug der Wasserrettung', 'Fahrzeuge der Wasserrettung'],
-  mountain: ['Fahrzeug der Bergrettung', 'Fahrzeuge der Bergrettung'],
-  sea: ['Fahrzeug der Seenotrettung', 'Fahrzeuge der Seenotrettung'],
-}
-
 /** „Schließe 3 Einsätze der Feuerwehr ab“ */
 export function questText({ title, metric, org, target }: Quest, holiday?: HolidayKey): string {
   if (title) return title
   const n = formatNumber(target)
   const one = target === 1
-  const mission = org ? ORG_MISSIONS[org]! : ['Einsatz', 'Einsätze'] as const
-  const vehicle = org ? ORG_VEHICLES[org]! : ['Fahrzeug', 'Fahrzeuge'] as const
+  const mission = org ? ORGS[org].mission : ['Einsatz', 'Einsätze'] as const
+  const vehicle = org ? ORGS[org].vehicle : ['Fahrzeug', 'Fahrzeuge'] as const
   switch (metric) {
     case 'MISSIONS': return one ? `Schließe einen ${mission[0]} ab` : `Schließe ${n} ${mission[1]} ab`
     case 'ARRIVALS': return one ? `Bring ein ${vehicle[0]} an einen Einsatzort` : `Bring ${n} ${vehicle[1]} an Einsatzorte`
