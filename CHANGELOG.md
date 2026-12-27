@@ -2,7 +2,7 @@
 
 ## 0.85.0
 
-Beim Bau einer Feuerwache wählst du jetzt zwischen Freiwilliger, Berufs- und Werkfeuerwehr.
+Beim Bau einer Feuerwache wählst du jetzt zwischen Freiwilliger, Berufs- und Werkfeuerwehr. Das THW bekommt den Schreitbagger als eigenes Fahrzeug und die Fachgruppen Sprengen und Infrastruktur.
 
 Stand 2026-12-27.
 
@@ -19,6 +19,32 @@ Stand 2026-12-27.
 - **Deine alten Wachen verlieren nichts:** Hast du den Ausbau schon oder läuft er gerade, bleibt alles, wie es ist. Die Wache heißt jetzt Werkfeuerwehr
 - **Haupt- oder nebenberuflich:** Auch bei einer Werkfeuerwehr kannst du später zwischen festen Besatzungen und Kräften, die erst zur Wache fahren, wechseln
 - **Nur Einsätze im Betrieb:** Mit der „Werkfeuerwehr-Spezialisierung“ im Ausbau bekommt die Wache auf Wunsch nur noch Einsätze in Betrieben
+
+**THW: Schreitbagger und neue Fachgruppen**
+
+- **Der Schreitbagger ist ein eigenes Fahrzeug:** Er braucht kein Zugfahrzeug mehr und fährt selbst zum Einsatz, mit eigener Besatzung und eigenem Funkrufnamen. Hast du schon einen als Anhänger,
+  steht er nach dem Update als Fahrzeug an derselben Wache. Du zahlst nichts nach
+- **Fachgruppe Ölschaden:** Bisher gab es dort nur die Separationsanlage. Dazu kommen ein Mannschaftslastwagen, ein Lkw mit Ladekran und ein Anhänger mit Ölsperren. Auch das
+  Mehrzweckarbeitsboot kannst du jetzt mit dieser Fachgruppe kaufen. Hast du die Fachgruppe schon, sind die neuen Fahrzeuge und ihre Stellplätze sofort frei
+- **Neu, Fachgruppe Sprengen:** Mit dem Gerätewagen Sprengen legst du einsturzgefährdete Schornsteine und Giebel nieder, löst Eisstaus und beseitigst Felsen. Der MTW der Fachgruppe sperrt den Gefahrenbereich ab.
+  Der Ausbau kostet 150.000 Credits
+- **Neu, Fachgruppe Infrastruktur:** Sie repariert Wasserleitungen, überbrückt Stromverteiler, sichert Gasleitungen und schließt Notunterkünfte an. Dazu gehören ein Mannschaftslastwagen und ein MTW.
+  Der Ausbau kostet 100.000 Credits
+- **Voraussetzung und Bauzeit:** Beide Fachgruppen brauchen den ersten Technischen Zug mit Zugtrupp und Fachgruppe Notversorgung und sind nach 12 Stunden fertig
+- **Drei neue Lehrgänge** an der Katastrophenschutzschule: Ölwehr, Sprengen und Versorgungstechnik. Ohne sie rücken Mannschaftslastwagen und Gerätewagen der Fachgruppen nicht aus
+- **17 neue Einsätze:** vier für Ölschäden, sieben zum Sprengen und sechs für die Infrastruktur. Sie erscheinen, sobald du die passende Fachgruppe hast
+
+**Discord**
+
+- **Eigener Bereich für jeden Verbund:** Kategorie, Kanäle und Rolle entstehen jetzt sofort, wenn ein Verbund gegründet wird. Bisher musste erst jemand sein Konto verknüpfen. Verbünde, denen der Bereich noch
+  fehlt, bekommen ihn nachträglich. Sehen kannst du ihn, sobald dein Discord-Konto verknüpft ist
+- **„frag-die-ki“ bleibt übersichtlich:** Fragen stellst du dort nur noch über den Knopf „Frage stellen“, einfach hineinschreiben geht nicht mehr. Fragen und Antworten verschwinden nach einem Tag, die Nachricht mit
+  dem Knopf bleibt immer oben stehen
+
+**Einzelruf**
+
+- **Aufgenommene Stimmen statt Computerstimme:** Antwortet dir die Besatzung im Einzelruf, hörst du jetzt eine Aufnahme. Bisher las oft die Stimme deines Browsers vor. Das gilt auch, wenn du
+  gesprochene Sprechwünsche ausgeschaltet hast. Fahrzeuge, Orte und Rufnamen werden weiter nicht gesprochen, sie stehen im Text
 
 ## 0.84.0
 

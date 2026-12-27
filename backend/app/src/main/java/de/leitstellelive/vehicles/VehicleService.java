@@ -325,6 +325,18 @@ public class VehicleService implements JobHandler, ApplicationRunner {
         db.sql("SELECT b.id FROM buildings b WHERE b.radio_number IS NULL AND EXISTS (SELECT 1 FROM vehicles v JOIN vehicle_types t "
                         + "ON t.id = v.type_id WHERE v.building_id = b.id AND t.org = 'thw') ORDER BY b.id").query(Long.class).list()
                 .forEach(id -> tx.executeWithoutResult(status -> renameThw(id)));
+        // Der Schreitbagger war bis 0.85 ein Anhänger und hatte keinen Funkrufnamen.
+        db.sql("SELECT id FROM vehicles WHERE callsign = '' ORDER BY id").query(Long.class).list().forEach(id -> {
+            try {
+                tx.executeWithoutResult(status -> {
+                    Vehicle vehicle = vehicles.find(id).orElseThrow();
+                    db.sql("UPDATE vehicles SET callsign = :name, version = version + 1 WHERE id = :id").param("id", id).param("name", suggestCallsign(
+                            vehicle.userId(), buildings.find(vehicle.buildingId()).orElseThrow(), catalog.vehicleType(vehicle.typeId()))).update();
+                });
+            } catch (RuntimeException e) {
+                log.warn("Fahrzeug {} hat noch keinen Funkrufnamen, das folgt beim nächsten Start", id, e);
+            }
+        });
         // Seit 0.75 gelten die Kennzahlen der Bundesländer. Von selbst vergebene Namen ziehen einmal um, eigene bleiben.
         db.sql("SELECT DISTINCT user_id FROM vehicles WHERE callsign_own IS NULL ORDER BY user_id").query(Long.class).list().forEach(id -> {
             // Beides zusammen: Klappt es nicht, ist der Spieler beim nächsten Start noch einmal dran.

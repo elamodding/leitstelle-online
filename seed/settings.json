@@ -162,6 +162,7 @@
   "crewCalls.share": 0.25,
   "crewCalls.pauseMinutes": 20,
   "crewCalls.maxTurns": 4,
+  "crewCalls.recorded": true,
   "crewCalls.bonus": 250,
   "radio.controlShare": 0.5,
   "calls.share": 0.3,

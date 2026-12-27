@@ -2144,6 +2144,7 @@ Recht `ECONOMY`.
 | `alliance.foundingCost` | 0 bis 100.000.000 |
 | `trainings.durationFactor` | 0,01 bis 10 |
 | `trainings.sharing` / `trainings.maxFee` | Wahrheitswert / 0 bis 1.000.000 |
+| `crewCalls.recorded` | `true`: Besatzungen antworten im Einzelruf mit aufgenommenen Sätzen, solange keine eigenen Stimmen eingerichtet sind |
 | `crewCalls.share` / `crewCalls.pauseMinutes` / `crewCalls.maxTurns` / `crewCalls.bonus` | 0 bis 1 / Minuten / 1 bis 20 / 0 bis 1.000.000 |
 | `radio.controlShare` | 0 bis 1 |
 | `missions.intervalSeconds` | 10 bis 3600 |

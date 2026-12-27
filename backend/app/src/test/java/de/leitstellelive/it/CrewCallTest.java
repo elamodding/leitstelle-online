@@ -14,6 +14,8 @@ import java.util.Map;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationContext;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -39,6 +41,7 @@ class CrewCallTest extends AllianceFixtures {
         settings.set("crewCalls.share", 0);
         settings.set("crewCalls.pauseMinutes", 20);
         settings.set("feature.crewCalls", true);
+        settings.set("crewCalls.recorded", true);
         if (provider != null) {
             provider.stop(0);
             ai.off();
@@ -129,8 +132,11 @@ class CrewCallTest extends AllianceFixtures {
         assertThat(player.post("/api/v1/crew-calls/" + id + "/answer", null).body().get("state").asText()).isEqualTo("MISSED");
     }
 
-    @Test
-    void theAiJudgesWithTheRealSituation() throws IOException {
+    /** @param recorded ab Werk bewertet die KI nur, gesprochen wird ein Satz, zu dem es eine Aufnahme gibt */
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void theAiJudgesWithTheRealSituation(boolean recorded) throws IOException {
+        settings.set("crewCalls.recorded", recorded);
         JsonNode[] sent = new JsonNode[1];
         provider = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         provider.createContext("/v1/chat/completions", exchange -> {
@@ -153,7 +159,9 @@ class CrewCallTest extends AllianceFixtures {
         travelMillis = 600_000;
         ok(player.alarm(scene[0], scene[2]));
         JsonNode done = say(player, id, "Das zweite Fahrzeug kommt in zehn Minuten").body();
-        assertThat(done.at("/talk/0/reply").asText()).isEqualTo("Danke, dann halten wir durch. Ende.");
+        String reply = done.at("/talk/0/reply").asText();
+        assertThat(reply.equals("Danke, dann halten wir durch. Ende.")).isNotEqualTo(recorded);
+        assertThat(settings.getStrings("texts.crew.right").contains(reply)).isEqualTo(recorded);
         assertThat(done.get("rating").asText()).isEqualTo("RIGHT");
         assertThat(sent[0].at("/lage/alle_auf_anfahrt_mit_minuten")).hasSize(1);
         assertThat(sent[0].toString()).as("kein Konto").doesNotContain(player.name);

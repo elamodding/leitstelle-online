@@ -1157,6 +1157,9 @@ export const useGame = defineStore('game', () => {
   /** Liest einen Funkspruch vor, soweit es dafür Aufnahmen gibt. */
   function say(text: string, { missionId, vehicleId, ...speaker }: Speaker & { missionId?: number; vehicleId?: number }, urgent = false) {
     if (!voice.value || !has('radioVoice') || viewedPlayer) return
+    playSpeech(text, { missionId, vehicleId, ...speaker }, urgent)
+  }
+  function playSpeech(text: string, { missionId, vehicleId, ...speaker }: Speaker & { missionId?: number; vehicleId?: number }, urgent = false) {
     const mission = missionId ? missions.value.get(missionId) : undefined
     void speak(text, { ...speaker, mission, ambience: ambience.value, approach: () => mission && approaching(mission.id, vehicleId) }, urgent)
   }
@@ -1198,12 +1201,13 @@ export const useGame = defineStore('game', () => {
   }
   /** Ein Satz der Besatzung im Einzelruf. Zu den festen Texten gibt es Aufnahmen aus dem Funk. */
   async function hearCrew(call: CrewCall, at: number) {
-    if (has('phoneVoice') && !phoneVoice.value) return
+    if (has('phoneVoice') ? !phoneVoice.value : !voice.value || !has('radioVoice')) return
     const line = crewLine(call, at, has('realVoices'))
     await loadVoices()
     if (crewCall.value?.id !== call.id) return
     hangUp()
-    if (voice.value && has('radioVoice') && canSpeak(line.text, false)) say(line.text, { missionId: call.missionId, vehicleId: call.vehicleId, key: line.key }, true)
+    // Auch wer Sprechwünsche stumm hat, hört am Telefon die Aufnahme und nicht die Stimme des Browsers.
+    if (!viewedPlayer && canSpeak(line.text, false)) playSpeech(line.text, { missionId: call.missionId, vehicleId: call.vehicleId, key: line.key }, true)
     else hearLine(line)
   }
 

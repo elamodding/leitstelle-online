@@ -167,7 +167,7 @@
     "text": "# 🎵 Neues TikTok von @{account}\n{titel}\n\nSchau rein und lass ein Like da!",
     "minutes": 10
   },
-  "alliances": {"on": true, "minMembers": 1, "max": 50},
+  "alliances": {"on": true, "atOnce": true, "minMembers": 1, "max": 50},
   "life": {
     "rooms": {
       "on": true,
@@ -276,6 +276,6 @@
     "weekly": true,
     "polls": true,
     "creators": true,
-    "questions": { "on": true, "perHour": 10, "perDay": 400, "notes": [] }
+    "questions": { "on": true, "perHour": 10, "perDay": 400, "hours": 24, "notes": [] }
   }
 }

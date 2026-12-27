@@ -961,8 +961,6 @@ public class DiscordBot extends ListenerAdapter {
             // Tickets und Kanäle des Teams zählen nicht.
             levels.message(event.getMessage());
             if (questions.here(event.getGuildChannel())) {
-                Application app = application;
-                questions.received(event.getMessage(), app != null && app.content);
                 return;
             }
             games.active(event.getGuildChannel());

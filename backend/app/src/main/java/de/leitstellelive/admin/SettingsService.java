@@ -451,6 +451,8 @@ class SettingsService implements KnowledgeSource {
             system("Funktionen", "feature.graphicPacks", "Grafikpacks, eigene Symbole und Banner", Kind.BOOLEAN, 0, 1),
             system("Funktionen", "feature.graphicGallery", "Galerie der Grafikpacks", Kind.BOOLEAN, 0, 1),
             system("Funktionen", "feature.emergencyCalls", "Notrufabfrage", Kind.BOOLEAN, 0, 1),
+            system("Funktionen", "crewCalls.recorded", "Einzelruf: Besatzung antwortet mit den aufgenommenen Sätzen. Ist das aus, formuliert die KI frei, und ohne eigene "
+                    + "Stimmen liest der Browser vor", Kind.BOOLEAN, 0, 1),
             system("Funktionen", "feature.crewCalls", "Einzelruf: Besatzungen rufen bei schwierigen Lagen selten an", Kind.BOOLEAN, 0, 1),
             system("Funktionen", "feature.radioVoice", "Lagemeldungen und Einzelrufe mit Stimme vorlesen", Kind.BOOLEAN, 0, 1),
             system("Funktionen", "feature.phoneVoice", "Anrufer und Besatzungen am Telefon sprechen lassen", Kind.BOOLEAN, 0, 1),

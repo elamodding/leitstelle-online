@@ -82,15 +82,16 @@ public class DiscordQuestions implements TeamNotes {
     static final int LONGEST = 500;
     private static final Logger LOG = LoggerFactory.getLogger(DiscordQuestions.class);
     private static final String TEXT = "text:questions";
+    private static final String CLOSED = "channel:questions-closed";
     private static final String INTRO = """
-            Schreib deine Frage zum Spiel einfach hier hinein, zum Beispiel:
+            Drück unten auf „Frage stellen“ und schreib, was du zum Spiel wissen willst, zum Beispiel:
             • Löschen sich Einsätze von allein wieder?
             • Wo kaufe ich einen ELW 2?
             • Wie bekomme ich schneller Personal?
 
             Es antwortet eine KI. Sie kennt das Handbuch, alle Preise und die aktuellen Einstellungen, kann sich aber irren. Weiß sie nicht weiter, hilft das Team in einem Ticket. \
-            Mit `/frage` siehst nur du die Antwort.
-            -# Deine Frage geht ohne deinen Namen an den Anbieter der KI, das Team kann Fragen und Antworten 90 Tage lang nachlesen. Schreib bitte nichts Persönliches.""";
+            Auch Rückfragen gehen über den Knopf. Mit `/frage` siehst nur du die Antwort.
+            -# Deine Frage geht ohne deinen Namen an den Anbieter der KI, das Team kann Fragen und Antworten 90 Tage lang nachlesen. Schreib bitte nichts Persönliches.%s""";
     private static final String INSTRUCTIONS = """
             Du beantwortest auf Discord Fragen von Spielern zum Browserspiel „Leitstelle-Live“, in dem man Feuerwehr, Rettungsdienst, Polizei, THW und
             andere Organisationen leitet. Unter WISSEN steht, was über das Spiel bekannt ist und zur Frage passen könnte.
@@ -109,6 +110,7 @@ public class DiscordQuestions implements TeamNotes {
     private static final Pattern MENTION = Pattern.compile("<(@[!&]?|#|a?:\\w+:)\\d+>");
     private static final Duration PATIENCE = Duration.ofSeconds(45);
     private static final Duration RENEW = Duration.ofHours(1);
+    private static final Duration SWEEP = Duration.ofMinutes(5);
     private static final int TOKENS = 4000;
     private static final int ANSWER = 1800;
     private static final int DAYS = 90;
@@ -125,10 +127,11 @@ public class DiscordQuestions implements TeamNotes {
         return thread;
     });
     /** Wo die Erklärung zuletzt geschrieben wurde. Ab und zu erneuern, falls sie jemand gelöscht hat. */
-    private record Introduced(long channel, int color, Instant at) {
+    private record Introduced(long channel, int color, int hours, Instant at) {
     }
 
-    private volatile Introduced introduced = new Introduced(0, 0, Instant.EPOCH);
+    private volatile Introduced introduced = new Introduced(0, 0, 0, Instant.EPOCH);
+    private volatile Instant swept = Instant.EPOCH;
 
     DiscordQuestions(JdbcClient db, DiscordSettings settings, DiscordModeration moderation, Knowledge knowledge, AiSettings ai) {
         this.db = db;
@@ -160,11 +163,48 @@ public class DiscordQuestions implements TeamNotes {
         StandardGuildMessageChannel channel = channel(guild);
         int color = settings.options().rgb();
         Introduced last = introduced;
-        if (channel == null || !channel.canTalk() || channel.getIdLong() == last.channel && color == last.color && last.at.plus(RENEW).isAfter(Instant.now())) {
+        if (channel == null || !channel.canTalk()) {
+            return;
+        }
+        close(channel);
+        sweep(channel);
+        if (channel.getIdLong() == last.channel && color == last.color && rules().hours() == last.hours && last.at.plus(RENEW).isAfter(Instant.now())) {
             return;
         }
         introduce(channel);
-        introduced = new Introduced(channel.getIdLong(), color, Instant.now());
+        introduced = new Introduced(channel.getIdLong(), color, rules().hours(), Instant.now());
+    }
+
+    /** Fragen gehen nur über den Knopf. Ältere Kanäle werden einmal geschlossen, danach gilt, was das Team dort einstellt. */
+    private void close(StandardGuildMessageChannel channel) {
+        Guild guild = channel.getGuild();
+        OptionalLong done = settings.object(guild.getIdLong(), CLOSED);
+        if (done.isPresent() && done.getAsLong() == channel.getIdLong() || !guild.getSelfMember().hasPermission(channel, Permission.MANAGE_PERMISSIONS)) {
+            return;
+        }
+        // Zuerst der Bot, sonst sperrt er sich selbst aus.
+        channel.upsertPermissionOverride(guild.getSelfMember()).grant(DiscordSetup.TALK).complete();
+        channel.upsertPermissionOverride(guild.getPublicRole()).deny(DiscordSetup.WRITE).complete();
+        settings.remember(guild.getIdLong(), CLOSED, channel.getIdLong());
+    }
+
+    /** Löscht, was älter ist als eingestellt. Nur die Nachricht mit dem Knopf bleibt. */
+    private void sweep(StandardGuildMessageChannel channel) {
+        int hours = rules().hours();
+        OptionalLong intro = settings.object(channel.getGuild().getIdLong(), TEXT);
+        if (hours == 0 || intro.isEmpty() || swept.plus(SWEEP).isAfter(Instant.now())
+                || !channel.getGuild().getSelfMember().hasPermission(channel, Permission.MESSAGE_MANAGE, Permission.MESSAGE_HISTORY)) {
+            return;
+        }
+        Instant limit = Instant.now().minus(Duration.ofHours(hours));
+        List<Message> old = channel.getHistoryFromBeginning(100).complete().getRetrievedHistory().stream()
+                .filter(m -> m.getIdLong() != intro.getAsLong() && m.getType().canDelete() && m.getTimeCreated().toInstant().isBefore(limit)).toList();
+        channel.purgeMessages(old).forEach(f -> f.exceptionally(e -> {
+            undelivered(e);
+            return null;
+        }));
+        // Lag noch mehr da, geht es in der nächsten Minute weiter.
+        swept = old.size() < 90 ? Instant.now() : Instant.EPOCH;
     }
 
     /** Auf schon eingerichteten Servern kommt der Kanal von selbst dazu. Hat ihn jemand gelöscht, bleibt er weg. */
@@ -178,7 +218,7 @@ public class DiscordQuestions implements TeamNotes {
             return null;
         }
         ChannelAction<TextChannel> action = guild.createTextChannel(NAME, category).setTopic(TOPIC)
-                .addPermissionOverride(guild.getPublicRole(), Set.of(Permission.MESSAGE_SEND), DiscordSetup.THREADS)
+                .addPermissionOverride(guild.getPublicRole(), Set.of(), DiscordSetup.WRITE)
                 .addPermissionOverride(guild.getSelfMember(), DiscordSetup.TALK, Set.of());
         for (String key : DiscordSetup.STAFF) {
             OptionalLong id = settings.object(guild.getIdLong(), key);
@@ -198,7 +238,8 @@ public class DiscordQuestions implements TeamNotes {
     }
 
     private void introduce(StandardGuildMessageChannel channel) {
-        EmbedBuilder embed = DiscordEmbeds.of(channel.getJDA().getSelfUser(), settings.options().rgb()).setTitle("🤖 Frag die KI").setDescription(INTRO);
+        EmbedBuilder embed = DiscordEmbeds.of(channel.getJDA().getSelfUser(), settings.options().rgb()).setTitle("🤖 Frag die KI").setDescription(INTRO.formatted(rules().hours() == 0 ? ""
+                : " Hier im Kanal verschwinden sie nach " + (rules().hours() == 1 ? "einer Stunde." : rules().hours() + " Stunden.")));
         ActionRow row = ActionRow.of(Button.primary("ask:new", "Frage stellen"));
         long guild = channel.getGuild().getIdLong();
         OptionalLong known = settings.object(guild, TEXT);
@@ -219,36 +260,6 @@ public class DiscordQuestions implements TeamNotes {
     boolean here(GuildChannel channel) {
         OptionalLong known = rules().on() ? settings.object(channel.getGuild().getIdLong(), DiscordSetup.QUESTIONS) : OptionalLong.empty();
         return known.isPresent() && known.getAsLong() == channel.getIdLong();
-    }
-
-    /** @param readable ob Discord dem Bot den Text fremder Nachrichten überhaupt gibt */
-    void received(Message message, boolean readable) {
-        Message earlier = message.getReferencedMessage();
-        SelfUser self = message.getJDA().getSelfUser();
-        if (earlier != null && earlier.getAuthor().getIdLong() != self.getIdLong()) {
-            // Mitglieder helfen sich gegenseitig, da redet die KI nicht dazwischen.
-            return;
-        }
-        String question = clean(message.getContentRaw());
-        if (question.isEmpty()) {
-            if (!readable || !message.getAttachments().isEmpty()) {
-                message.replyEmbeds(note(self, readable ? "Bilder kann ich nicht ansehen. Beschreib deine Frage bitte mit Worten."
-                        : "Nachrichten kann ich hier leider nicht lesen. Nimm bitte den Knopf oben oder `/frage`.")).queue(null, DiscordQuestions::undelivered);
-            }
-            return;
-        }
-        // Ein „Danke“ oder „Hallo“ ist keine Frage.
-        if (!question.contains("?") && Knowledge.smallTalk(question)) {
-            return;
-        }
-        Accepted accepted = accept(message.getAuthor(), question);
-        if (accepted.refusal != null) {
-            message.replyEmbeds(note(self, accepted.refusal)).setAllowedMentions(Set.of()).queue(null, DiscordQuestions::undelivered);
-            return;
-        }
-        message.getChannel().sendTyping().queue(null, DiscordQuestions::undelivered);
-        work(accepted.id, message.getAuthor().getIdLong(), question, reply -> message.reply(post(self, message.getGuild(), accepted.id, null, reply))
-                .failOnInvalidReply(false).queue(null, DiscordQuestions::undelivered));
     }
 
     Modal form() {

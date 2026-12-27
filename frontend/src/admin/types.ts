@@ -1017,7 +1017,7 @@ export interface DiscordOptions {
   /** Meldet neue Videos. Leerer Kanal ist der eigene des Bots, leere Benachrichtigung niemand. */
   tiktok: { on: boolean; account: string; channel: string; ping: string; text: string; minutes: number }
   /** Eigene Bereiche der Verbünde. */
-  alliances: { on: boolean; minMembers: number; max: number }
+  alliances: { on: boolean; atOnce: boolean; minMembers: number; max: number }
   /** Was den Server lebendig macht. */
   life: {
     /** Eigene Sprachkanäle, {name} im Namen ist das Mitglied. */
@@ -1033,7 +1033,7 @@ export interface DiscordOptions {
     polls: boolean
     creators: boolean
     /** Kanal, in dem die KI Fragen beantwortet, dazu eigene Hinweise des Teams. */
-    questions: { on: boolean; perHour: number; perDay: number; notes: string[] }
+    questions: { on: boolean; perHour: number; perDay: number; hours: number; notes: string[] }
   }
 }
 
@@ -1088,7 +1088,7 @@ export interface DiscordPortal {
   links: { userId: number; player: string; discordId: string; discordName: string; rankId: number; linkedAt: string }[]
   incidents: { id: number; userId: string; user: string; kind: 'AUTO' | 'WARN' | 'MUTE' | 'PURGE'; detail: string; by: string; createdAt: string }[]
   /** Verbünde mit eigenem Bereich, danach die mit verknüpften Mitgliedern. */
-  alliances: { id: number; name: string; tag: string; linked: number; present: number; since?: string }[]
+  alliances: { id: number; name: string; tag: string; linked: number; present: number; since?: string; reason?: string }[]
 }
 
 export interface DiscordState {

@@ -106,6 +106,18 @@ class CallsignTest extends AdminFixtures {
         assertThat(db.sql("SELECT callsign_own FROM vehicles WHERE id = :id").param("id", own).query(Boolean.class).single()).isTrue();
     }
 
+    /** So kommt der Schreitbagger aus V143, der als Anhänger keinen Namen hatte. */
+    @Test
+    void vehiclesWithoutANameGetOneAtTheStart() {
+        Client player = rich();
+        long fire = station(player);
+        long id = vehicle(player, fire);
+        String before = names(fire).get(0);
+        db.sql("UPDATE vehicles SET callsign = '' WHERE id = :id").param("id", id).update();
+        vehicles.run(null);
+        assertThat(names(fire)).containsExactly(before);
+    }
+
     @Test
     void theTeamChangesCodesAndRenewsAllNames() {
         Client editor = admin(Role.CONTENT_EDITOR);
