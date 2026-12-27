@@ -63,6 +63,16 @@ public class RateLimiter {
         }
     }
 
+    /** Ob {@link #check} die nächste Aktion ablehnt, ohne selbst zu zählen. */
+    public boolean reached(String key, int max) {
+        try {
+            String count = redis.opsForValue().get(PREFIX + key);
+            return count != null && Long.parseLong(count) >= max;
+        } catch (DataAccessException e) {
+            return false;
+        }
+    }
+
     /** Beginnt die Zählung neu, etwa nach einer erfolgreichen Anmeldung. */
     public void reset(String key) {
         try {

@@ -6,6 +6,7 @@ import de.leitstellelive.core.Sql;
 import de.leitstellelive.discord.DiscordLife.Questions;
 import de.leitstellelive.discord.DiscordSettings.Options;
 import de.leitstellelive.help.Knowledge;
+import de.leitstellelive.help.TeamNotes;
 import de.leitstellelive.recruiting.AiSettings;
 import jakarta.annotation.PreDestroy;
 import java.io.IOException;
@@ -56,7 +57,7 @@ import org.springframework.stereotype.Component;
 
 /** Beantwortet Fragen zum Spiel mit der KI. Sie bekommt nur, was das Spiel selbst über sich weiß, und keine Namen. */
 @Component
-public class DiscordQuestions {
+public class DiscordQuestions implements TeamNotes {
 
     /** @param sure {@code null}, wenn die KI nicht geantwortet hat */
     public record Entry(long id, String name, String question, String answer, Boolean sure, Boolean helpful, Instant createdAt) {
@@ -144,6 +145,11 @@ public class DiscordQuestions {
 
     private Questions rules() {
         return settings.options().life().questions();
+    }
+
+    @Override
+    public List<String> notes() {
+        return rules().notes();
     }
 
     /** Jede Minute: legt den Kanal an, wenn er fehlt, und schreibt die Erklärung hinein. */

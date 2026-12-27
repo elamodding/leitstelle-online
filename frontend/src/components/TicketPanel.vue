@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useGame } from '@/game'
 import { api } from '@/lib/api'
 import { formatDateTime } from '@/lib/format'
@@ -12,9 +12,19 @@ const tickets = ref<Ticket[]>()
 const thread = ref<TicketThread>()
 const writing = ref(false)
 const busy = ref(false)
+const now = ref(Date.now())
+const clock = setInterval(() => { now.value = Date.now() }, 5000)
+onBeforeUnmount(() => clearInterval(clock))
 const answer = ref('')
 const name = ref('')
 const own = computed(() => thread.value?.ticket.userId === game.me?.id)
+/** Das Ticket hat noch niemand vom Team übernommen, die KI spricht mit. */
+const talking = computed(() => thread.value?.ai === true && thread.value.messages.some((m) => m.kind === 'AI'))
+/** Eben hat ein Spieler geschrieben. Kommt nach einer Minute nichts, schreibt sie auch nicht mehr. */
+const waiting = computed(() => {
+  const last = thread.value?.messages.at(-1)
+  return thread.value?.ai === true && last?.kind === 'PLAYER' && now.value - Date.parse(last.createdAt) < 60_000
+})
 const form = reactive({ category: 'QUESTION' as TicketCategory, subject: '', text: '' })
 const complete = computed(() => form.subject.trim() !== '' && form.text.trim() !== '')
 
@@ -110,11 +120,14 @@ async function remove(player: number) {
       <p v-if="own" class="muted small">Wer dazukommt, sieht den ganzen bisherigen Verlauf.</p>
     </section>
     <ol>
-      <li v-for="message in thread.messages" :key="message.id" :class="{ team: message.kind === 'STAFF' }">
-        <p class="muted"><strong>{{ message.kind === 'STAFF' ? 'Team' : message.authorId === game.me?.id ? 'Du' : message.author }}</strong> · {{ formatDateTime(message.createdAt) }}</p>
+      <li v-for="message in thread.messages" :key="message.id" :class="{ team: message.kind === 'STAFF' || message.kind === 'AI' }">
+        <p class="muted"><strong>{{ message.kind === 'STAFF' ? 'Team' : message.kind === 'AI' ? 'KI-Hilfe' : message.authorId === game.me?.id ? 'Du' : message.author }}</strong> · {{ formatDateTime(message.createdAt) }}</p>
         <p class="text">{{ message.text }}</p>
+        <p v-if="message.kind === 'AI'" class="muted small">Antwort einer KI, sie kann sich irren.</p>
       </li>
     </ol>
+    <p v-if="waiting" class="muted" role="status">Die KI-Hilfe schreibt gerade eine Antwort …</p>
+    <p v-else-if="talking" class="muted small">Bis jemand vom Team übernimmt, antwortet die KI-Hilfe. <template v-if="own">Ist dein Problem gelöst, schreib das einfach, dann schließt sie das Ticket. </template>Lieber nur mit dem Team sprechen? Schreib auch das.</p>
     <form @submit.prevent="send">
       <label>Antwort <textarea v-model="answer" class="input" rows="3" maxlength="4000" /></label>
       <p v-if="thread.ticket.state === 'DONE'" class="muted">Das Ticket ist erledigt. Mit einer Antwort öffnest du es wieder.</p>
@@ -128,6 +141,7 @@ async function remove(player: number) {
     </label>
     <label>Betreff <input v-model="form.subject" class="input" maxlength="100" required /></label>
     <label>Beschreibung <textarea v-model="form.text" class="input" rows="6" maxlength="4000" required /></label>
+    <p v-if="game.has('ticketAi')" class="muted small">Bis jemand vom Team übernimmt, antwortet eine KI, die das Spiel kennt. Dein Text geht dafür ohne deinen Namen an ihren Anbieter. Schreib bitte keine Passwörter und nichts Persönliches hinein.</p>
     <div class="row">
       <button class="btn btn-primary" :disabled="busy || !complete">Absenden</button>
       <button type="button" class="btn" @click="writing = false">Abbrechen</button>

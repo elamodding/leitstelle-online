@@ -109,9 +109,9 @@ class AllianceLiveTest extends AllianceFixtures {
         transaction.executeWithoutResult(s -> economy.book(a.get(0).id, 7_500, "Einsatz", "mission", null));
 
         eventually().until(() -> own.of("rank.reached").size() == 1);
-        long third = db.sql("SELECT id FROM player_ranks ORDER BY points OFFSET 2 LIMIT 1").query(Long.class).single();
-        assertThat(own.of("rank.reached").get(0).get("rankId").asLong()).isEqualTo(third);
-        assertThat(own.of("rank.reached").get(0).get("reward").asLong()).isEqualTo(3_000);
+        long reached = db.sql("SELECT id FROM player_ranks ORDER BY points OFFSET 4 LIMIT 1").query(Long.class).single();
+        assertThat(own.of("rank.reached").get(0).get("rankId").asLong()).isEqualTo(reached);
+        assertThat(own.of("rank.reached").get(0).get("reward").asLong()).isEqualTo(5_000);
         own.drain();
         assertThat(own.of("credits.changed")).last().satisfies(d -> assertThat(d.get("rankPoints").asLong()).isEqualTo(7_500));
         eventually().until(() -> !other.of("alliance.updated").isEmpty());

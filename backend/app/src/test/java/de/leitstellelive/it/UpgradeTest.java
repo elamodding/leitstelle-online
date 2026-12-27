@@ -659,4 +659,53 @@ class UpgradeTest extends StaffFixtures {
             db.sql("DROP SCHEMA IF EXISTS " + schema + " CASCADE").update();
         }
     }
+
+    /** V132 nimmt Abrollbehälter zurück, die es beim THW nicht gibt, und erstattet sie. */
+    @Test
+    void removedContainersAreRefunded() {
+        String schema = "upgrade_" + uniqueName();
+        var source = new DriverManagerDataSource(url + "?currentSchema=" + schema + ",public", username, password);
+        try {
+            Flyway.configure().dataSource(source).schemas(schema).target("131").load().migrate();
+            JdbcClient old = JdbcClient.create(source);
+            copyFromPublic(old, schema, "building_types");
+            copyFromPublic(old, schema, "vehicle_types");
+            copyFromPublic(old, schema, "equipment_types");
+            old.sql("UPDATE equipment_types SET key = 'thw-ab-pumpe', cost = 38000 WHERE key = 'thw-ab-hochwasser'").update();
+            old.sql("UPDATE equipment_types SET name = 'Abrollbehälter Netzersatzanlage 400 kVA' WHERE key = 'thw-ab-nea'").update();
+            old.sql("UPDATE equipment_types SET name = 'Unser Licht' WHERE key = 'thw-ab-licht'").update();
+            old.sql("UPDATE vehicle_types SET capabilities_json = jsonb_set(capabilities_json, '{roles}', '[\"GWL\"]') WHERE key = 'mlw-4-logvg'").update();
+            old.sql("UPDATE building_types SET extensions_json = :own::jsonb WHERE key = 'thw-ortsverband'").param("own", """
+                    [{"key": "tz1-notversorgung"}, {"key": "tz1-zugtrupp"}, {"key": "fachgruppe-wasserschaden", "unlocks": ["mlw-4", "thw-ab-pumpe"],
+                      "bays": [{"count": 3, "types": ["mlw-4"]}, {"count": 1, "types": ["thw-ab-pumpe"]},
+                               {"count": 2, "types": ["thw-ab-mulde", "thw-ab-bagger"]}]}]""").update();
+            old.sql("INSERT INTO users (name, email, password_hash, credits) VALUES ('alt', 'alt@example.org', 'x', 7), ('neu', 'neu@example.org', 'x', 7)").update();
+            old.sql("INSERT INTO buildings (user_id, type_id, name, geom) SELECT (SELECT id FROM users WHERE name = 'alt'), id, 'OV', "
+                    + "ST_SetSRID(ST_MakePoint(13.4, 52.5), 4326)::geography FROM building_types WHERE key = 'thw-ortsverband'").update();
+            for (String key : List.of("thw-ab-pumpe", "thw-ab-pumpe", "thw-ab-mulde")) {
+                old.sql("INSERT INTO equipment (user_id, building_id, type_id) SELECT b.user_id, b.id, t.id FROM buildings b, equipment_types t WHERE t.key = :key")
+                        .param("key", key).update();
+            }
+            // Einer war im Angebot, vom anderen gibt es keine Buchung mehr.
+            old.sql("INSERT INTO transactions (user_id, amount, balance_after, reason, ref_type, ref_id) SELECT user_id, -30000, 7, 'Kauf', 'equipment', min(id) "
+                    + "FROM equipment GROUP BY user_id").update();
+
+            Flyway.configure().dataSource(source).schemas(schema).load().migrate();
+
+            assertThat(old.sql("SELECT credits FROM users ORDER BY name").query(Long.class).list()).containsExactly(68_007L, 7L);
+            assertThat(old.sql("SELECT amount || ' ' || balance_after FROM transactions WHERE ref_type = 'refund'").query(String.class).list()).containsExactly("68000 68007");
+            assertThat(old.sql("SELECT t.key FROM equipment e JOIN equipment_types t ON t.id = e.type_id").query(String.class).list()).containsExactly("thw-ab-mulde");
+            assertThat(old.sql("SELECT active FROM equipment_types WHERE key = 'thw-ab-pumpe'").query(Boolean.class).single()).isFalse();
+            assertThat(old.sql("SELECT name FROM equipment_types WHERE key IN ('thw-ab-nea', 'thw-ab-licht') ORDER BY key").query(String.class).list())
+                    .containsExactly("Unser Licht", "Abrollbehälter Strom 250 kVA");
+            assertThat(old.sql("SELECT extensions_json -> 2 = :expected::jsonb AND extensions_json -> 3 ->> 'key' = 'fachgruppe-oelschaden' FROM building_types "
+                    + "WHERE key = 'thw-ortsverband'").param("expected", """
+                    {"key": "fachgruppe-wasserschaden", "unlocks": ["mlw-4", "thw-ab-hochwasser"],
+                      "bays": [{"count": 3, "types": ["mlw-4"]}, {"count": 2, "types": ["thw-ab-mulde"]}, {"count": 1, "types": ["thw-ab-hochwasser"]}]}""").query(Boolean.class).single()).isTrue();
+            assertThat(old.sql("SELECT capabilities_json -> 'roles' = '[\"GWL\", \"KRAFTSTOFF\"]' FROM vehicle_types WHERE key = 'mlw-4-logvg'")
+                    .query(Boolean.class).single()).isTrue();
+        } finally {
+            db.sql("DROP SCHEMA IF EXISTS " + schema + " CASCADE").update();
+        }
+    }
 }

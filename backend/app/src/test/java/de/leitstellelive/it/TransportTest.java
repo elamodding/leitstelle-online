@@ -69,7 +69,8 @@ class TransportTest extends PersonFixtures {
         eventually().until(vehicleStatus(rtw), s -> s == 1 || s == 2);
 
         eventually().until(() -> missionState(mission).equals("DONE"));
-        assertThat(credits(player)).isEqualTo(before + 1000 + 345);
+        // 500 davon für den ersten Aufstieg.
+        assertThat(credits(player)).isEqualTo(before + 1000 + 345 + 500);
         assertThat(occupied(hospital)).isEqualTo(1);
         assertThat(radioStatuses(rtw)).containsSubsequence(3, 4, 5, 7, 8, 1);
 

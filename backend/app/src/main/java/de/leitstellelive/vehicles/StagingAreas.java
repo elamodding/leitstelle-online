@@ -33,6 +33,11 @@ public class StagingAreas {
             return !opensAt.isAfter(Sql.now());
         }
 
+        /** Bis zu ihrem Beginn werben alle Räume für ihre globale Lage, auch noch nicht offene. */
+        public boolean shown() {
+            return open() || startsAt != null;
+        }
+
         public LatLon position() {
             return new LatLon(lat, lon);
         }
@@ -60,10 +65,10 @@ public class StagingAreas {
         return find(id).orElseThrow().position();
     }
 
-    /** Eigene Räume und offene globale. */
+    /** Eigene Räume und globale, die offen sind oder für die schon eine Lage geplant ist. */
     public List<Area> visibleTo(long userId) {
-        return db.sql(SELECT + "WHERE s.user_id = :user OR s.user_id IS NULL AND s.opens_at <= now() ORDER BY s.id").param("user", userId)
-                .query(StagingAreas::map).list();
+        return db.sql(SELECT + "WHERE s.user_id = :user OR s.user_id IS NULL ORDER BY s.id").param("user", userId)
+                .query(StagingAreas::map).list().stream().filter(a -> !a.global() || a.shown()).toList();
     }
 
     /** Alle globalen, auch die noch nicht offenen. */

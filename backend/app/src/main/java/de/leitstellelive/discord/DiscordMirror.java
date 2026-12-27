@@ -327,9 +327,10 @@ class DiscordMirror {
     private void send(TextChannel channel, Post post) {
         // Der Spieler liest mit, Namen des Teams gehen ihn wie im Spiel nichts an.
         boolean team = post.kind == Kind.STAFF;
+        boolean ai = post.kind == Kind.AI;
         channel.sendMessageEmbeds(new EmbedBuilder().setColor(team ? DiscordEmbeds.GOOD : settings.options().rgb())
-                .setAuthor(DiscordTickets.cut(team ? "🎧 Team" : "🎮 " + post.author, 250))
-                .setDescription(DiscordTickets.cut(post.text, MAX_TEXT)).setTimestamp(post.createdAt).build())
+                .setAuthor(DiscordTickets.cut(team ? "🎧 Team" : ai ? "🤖 KI-Hilfe" : "🎮 " + post.author, 250))
+                .setDescription(DiscordTickets.cut(post.text, MAX_TEXT)).setFooter(ai ? DiscordTicketHelp.FOOTER : null).setTimestamp(post.createdAt).build())
                 .setAllowedMentions(Set.of()).complete();
     }
 
@@ -384,6 +385,9 @@ class DiscordMirror {
                 LOG.warn("Erledigtes Ticket {} nicht protokolliert: {}", ticket.id(), e.getMessage());
             }
         }
+        // Der Kanal verschwindet gleich, sonst wüsste der Spieler nicht, wohin.
+        row("ticket_id", ticket.id()).map(r -> r.ownerId).ifPresent(owner -> DiscordTickets.farewell(channel, owner, ticket.subject(),
+                "Den Verlauf findest du im Spiel unter „Hilfe“. Ist doch noch etwas offen, antworte dort einfach, dann geht das Ticket wieder auf."));
         drop(guild, new Row(ticket.id(), channel.getIdLong(), 0, null));
     }
 
@@ -481,7 +485,8 @@ class DiscordMirror {
 
     /** Eine Nachricht im Kanal des Tickets geht ins Spiel. */
     void received(Message message) {
-        String text = message.getContentDisplay();
+        // Namen in einem Stück, damit die Hilfe der KI sie ganz unkenntlich machen kann.
+        String text = DiscordTicketHelp.renamed(message, name -> name.replaceAll("[^\\p{L}\\d_.\\-]+", "_"));
         String files = message.getAttachments().stream().map(a -> "📎 Anhang auf Discord: " + a.getFileName()).collect(Collectors.joining("\n"));
         String all = text.isBlank() ? files : files.isEmpty() ? text : text + "\n" + files;
         if (!all.isBlank()) {

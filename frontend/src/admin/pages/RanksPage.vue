@@ -27,6 +27,7 @@ const problem = computed(() => {
   if (rows.value.some((r) => r.points === '' || r.reward === '' || r.points < 0 || r.reward < 0)) return 'Punkte und Prämie sind Zahlen ab 0.'
   if (new Set(points).size !== points.length) return 'Zwei Ränge haben dieselbe Punktzahl.'
   if (!points.includes(0)) return 'Der erste Rang beginnt bei 0 Punkten.'
+  if (rows.value.filter((r) => r.discord).length > 60) return 'Höchstens 60 Ränge haben eine Rolle auf Discord.'
   return rows.value.length < 2 ? 'Es braucht mindestens zwei Ränge.' : ''
 })
 
@@ -45,13 +46,13 @@ onMounted(async () => {
 
 function add() {
   const last = rows.value.reduce((max, r) => Math.max(max, Number(r.points)), 0)
-  rows.value.push({ key: ++keys, name: '', icon: '🎖️', color: '#90CAF9', points: last * 2 || 1000, reward: 0 })
+  rows.value.push({ key: ++keys, name: '', icon: '🎖️', color: '#90CAF9', points: last * 2 || 1000, reward: 0, discord: false })
 }
 const sort = () => rows.value.sort((a, b) => Number(a.points) - Number(b.points))
 
 async function save() {
   busy.value = true
-  const value = await admin.attempt(() => adminApi.saveRanks(rows.value.map((r) => ({ id: r.id, name: r.name, icon: r.icon, color: r.color, points: Number(r.points), reward: Number(r.reward) })), before.value))
+  const value = await admin.attempt(() => adminApi.saveRanks(rows.value.map((r) => ({ id: r.id, name: r.name, icon: r.icon, color: r.color, points: Number(r.points), reward: Number(r.reward), discord: r.discord })), before.value))
   busy.value = false
   if (!value) return
   show(value)
@@ -75,12 +76,13 @@ async function restore() {
     </div>
     <p class="muted">
       Jeder Credit aus Einsätzen und Transporten ist ein Punkt, Ausgaben ziehen nichts ab. Die Prämie gibt es einmalig beim Aufstieg. Mit Discord-Bot legt
-      das Spiel zu jedem Rang eine Rolle an und verteilt sie an alle Verknüpften. Die Ränge des Teams stehen unter „Team und Rechte“.
+      das Spiel zu jedem Rang mit Haken eine Rolle an und verteilt sie an alle Verknüpften. Wer einen Rang ohne Haken hat, trägt die Rolle des nächstniedrigeren mit Haken.
+      Discord erlaubt höchstens 250 Rollen, und Verbünde brauchen auch welche, deshalb sind hier höchstens 60 möglich. Die Ränge des Teams stehen unter „Team und Rechte“.
     </p>
     <form v-if="loaded" class="box" @submit.prevent="save">
       <div class="scroll">
         <table class="table">
-          <thead><tr><th>Symbol</th><th>Name</th><th>Farbe</th><th>Ab Punkten</th><th>Prämie in Credits</th><th class="num">Spieler</th><th /></tr></thead>
+          <thead><tr><th>Symbol</th><th>Name</th><th>Farbe</th><th>Ab Punkten</th><th>Prämie in Credits</th><th>Discord-Rolle</th><th class="num">Spieler</th><th /></tr></thead>
           <tbody>
             <tr v-for="(row, index) in rows" :key="row.key">
               <td><input v-model="row.icon" class="input icon" maxlength="8" :aria-label="`Symbol von ${row.name || 'neuem Rang'}`" required /></td>
@@ -88,6 +90,7 @@ async function restore() {
               <td><input v-model="row.color" class="input color" type="color" :aria-label="`Farbe von ${row.name || 'neuem Rang'}`" /></td>
               <td><input v-model.number="row.points" class="input number" type="number" min="0" max="1000000000000" step="1" :aria-label="`Punkte für ${row.name || 'neuen Rang'}`" required @change="sort" /></td>
               <td><input v-model.number="row.reward" class="input number" type="number" min="0" max="100000000" step="1" :aria-label="`Prämie für ${row.name || 'neuen Rang'}`" required /></td>
+              <td><input v-model="row.discord" type="checkbox" :aria-label="`Discord-Rolle für ${row.name || 'neuen Rang'}`" /></td>
               <td class="num">{{ row.id ? formatNumber(players[row.id] ?? 0) : 'neu' }}</td>
               <td><button type="button" class="btn btn-small" :disabled="rows.length <= 2" :aria-label="`${row.name || 'Neuen Rang'} entfernen`" @click="rows.splice(index, 1)">Entfernen</button></td>
             </tr>
@@ -96,7 +99,7 @@ async function restore() {
       </div>
       <div class="actions">
         <button class="btn btn-primary" :disabled="busy || !changed || !!problem">Speichern</button>
-        <button type="button" class="btn" :disabled="busy || rows.length >= 60" @click="add">Rang hinzufügen</button>
+        <button type="button" class="btn" :disabled="busy || rows.length >= 100" @click="add">Rang hinzufügen</button>
         <span v-if="problem" class="amount-out" role="status">{{ problem }}</span>
       </div>
     </form>

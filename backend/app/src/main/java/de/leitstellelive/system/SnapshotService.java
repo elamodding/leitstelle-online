@@ -36,7 +36,7 @@ public class SnapshotService {
      * @param alliance         fehlt ohne Verbund
      * @param allianceVehicles Fahrzeuge anderer Mitglieder, die unterwegs oder in Einsätzen des Verbunds sind
      * @param allianceBuildings fertige Gebäude anderer Mitglieder
-     * @param stagingAreas     eigene Bereitstellungsräume und offene globale
+     * @param stagingAreas     eigene Bereitstellungsräume und globale, die offen sind oder für die eine Lage geplant ist
      * @param containers       eigene Abrollbehälter, die an einer Einsatzstelle stehen
      * @param notes            eigene Notizen, für die Leseansicht des Teams leer
      * @param traffic          Staus und Sperrungen

@@ -447,7 +447,11 @@ class SettingsService implements KnowledgeSource {
             system("Stimmen am Telefon", "speech.keepDays", "Aufnahmen löschen, die so viele Tage niemand gehört hat", Kind.INTEGER, 1, 3_650),
             system("Funktionen", "feature.practice", "Übungsstadt für neue Spieler, die Bauplätze stehen unter „Texte“", Kind.BOOLEAN, 0, 1),
             system("Funktionen", "feature.staffTags", "Teamränge neben den Namen von Teammitgliedern zeigen", Kind.BOOLEAN, 0, 1),
-            system("Funktionen", "feature.tickets", "Neue Tickets", Kind.BOOLEAN, 0, 1));
+            system("Funktionen", "feature.tickets", "Neue Tickets", Kind.BOOLEAN, 0, 1),
+            system("Funktionen", "feature.ticketAi", "KI antwortet in Tickets, bis das Team übernimmt", Kind.BOOLEAN, 0, 1),
+            system("KI in Tickets", "tickets.aiAnswers", "So oft antwortet die KI höchstens in einem Ticket", Kind.INTEGER, 1, 50),
+            system("KI in Tickets", "tickets.aiPerDay", "So viele Antworten der KI gibt es am Tag in allen Tickets zusammen", Kind.INTEGER, 1, 10_000),
+            system("KI in Tickets", "tickets.aiPerPlayer", "So viele davon bekommt ein einzelner Spieler am Tag", Kind.INTEGER, 1, 10_000));
 
     private final GameSettings settings;
     private final Catalog catalog;

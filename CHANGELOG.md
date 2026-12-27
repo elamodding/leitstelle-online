@@ -1,5 +1,84 @@
 # Changelog
 
+## 0.77.0
+
+In Tickets hilft jetzt sofort eine KI, bis jemand vom Team übernimmt. Dazu gibt es über 200 neue Auszeichnungen, 50 statt 20 Ränge, eine eigene Dienststelle für die Notfallseelsorge, den
+Schwerlast-Rettungswagen und 42 neue Einsätze. Beim THW gibt es nur noch Abrollbehälter, die auch echte Ortsverbände haben.
+
+Stand 2026-12-27.
+
+### Für Spieler
+
+**Sofort Hilfe in Tickets**
+
+- **Was ist das?** Schreibst du ein Ticket, antwortet nach wenigen Sekunden die „KI-Hilfe“. Sie kennt die Spielregeln, die aktuellen Einstellungen und die Neuerungen der letzten Updates. Das geht im Spiel
+  unter „Hilfe“ → „Fragen an das Team“ und genauso auf Discord
+- **Bis jemand vom Team da ist:** Sobald jemand vom Team dein Ticket übernimmt oder dir schreibt, ist die KI still. Möchtest du gleich mit einem Menschen sprechen, schreib das einfach, dann wartet sie
+  mit dir auf das Team
+- **Problem gelöst?** Schreib zum Beispiel „Danke, hat geklappt“, und die KI schließt das Ticket. Das geht nur bei Tickets, die du selbst eröffnet hast. Mit einer neuen Nachricht öffnest du es wieder
+- **Gut zu wissen:** Die KI kann sich irren, und an deinem Konto kann sie nichts ändern. Um so etwas kümmert sich das Team. Schreib keine Passwörter in Tickets
+
+**Über 200 neue Auszeichnungen**
+
+- **Nach echten Vorbildern:** Es gibt jetzt zum Beispiel Ehrenzeichen für Dienstzeit bei jeder Organisation, Einsatzmedaillen für Hochwasser, Waldbrand, Sturm oder Schneelagen, Leistungsabzeichen und
+  Verdienstkreuze. Alle Orden haben wir selbst gezeichnet, mit eigenen Bildern in der Mitte und zweifarbigen Bändern
+- **Dienstzeit:** Zählt die Tage, an denen du mindestens einen eigenen Einsatz abgeschlossen hast, insgesamt und je Organisation
+- **Besondere Lagen:** 20 Reihen zählen Einsätze mit einem bestimmten Thema, etwa Bahn, Gefahrgut, Tiere, Höhenrettung oder Stromausfall
+- **Außerdem:** Nachteinsätze, Wochenenden, Feiertage, Absicherungen, Verfolgungsfahrten, behandelte Patienten, Festnahmen, Verbandsevents, erledigte Missionen, Personal mit Lehrgang, Freunde und mehr
+- **Neue Seite:** Unter „Übersicht“ → „Auszeichnungen“ stehen alle Stufen einer Auszeichnung zusammen. Oben kommt, was du als Nächstes schaffst. Du kannst suchen und nach Dienstzeit, Einsätzen, Lagen
+  und anderem filtern
+- **Was du schon geschafft hast, zählt:** Beim ersten Spielen nach dem Update bekommst du alles auf einmal, samt Credits
+- **Im Profil** steht von jeder Auszeichnung nur noch deine höchste Stufe
+
+**50 statt 20 Ränge**
+
+- **Mehr Stufen dazwischen:** Zwischen den bisherigen Rängen liegen neue wie „Schnupperkraft“, „Wachgänger“ oder „Lagedienstführer“. Du steigst also öfter auf und bekommst jedes Mal eine Prämie
+- **Es geht weiter nach oben:** Über dem „Landeskoordinator“ kommen unter anderem „Hüter der 112“, „Diamantener Disponent“ und ganz oben „Stimme der 112“
+- **Niemand verliert etwas:** Deine Punkte und die Schwellen der alten Ränge bleiben. Für neue Ränge, die du schon hinter dir hast, gibt es nachträglich keine Prämie
+- **Auf Discord** haben die 20 bisherigen Ränge eine eigene Rolle. Dazwischen trägst du die des Rangs darunter
+
+**Dienststelle der Notfallseelsorge**
+
+- **Eigenes Gebäude:** Du findest sie im Baufenster beim Rettungsdienst, sie kostet 45.000 Credits und geht ab zwei Gebäuden. Das Personal hat den Lehrgang „Krisenintervention“ von Anfang an, auf Wunsch
+  baust du sie mit Ehrenamtlichen
+- **Fahrzeuge:** Der Einsatzwagen und der Betreuungsbus sind dort ohne Erweiterung kaufbar. Neu sind der Kommandowagen der Leitung, der Einsatzwagen Einsatznachsorge und der Wagen mit den
+  Krisenbegleithunden. Dafür gibt es drei Erweiterungen, dazu ein größeres Einsatzgebiet in drei Stufen
+- **22 neue Einsätze:** Du begleitest zum Beispiel Angehörige, Zeugen, Schulklassen oder Fahrgäste nach einem Unfall. Die Einsatznachsorge kümmert sich um Feuerwehr, Rettungsdienst und Polizei nach
+  schweren Einsätzen
+- **Schon eine Wache mit der Erweiterung?** „Notfallseelsorge und Krisenintervention“ an Feuerwache, Rettungswache und Ortsverband Rettungsdienst bleibt und zählt für die neuen Einsätze mit. Wachen ohne
+  die Erweiterung bekommen die reinen Betreuungseinsätze nicht mehr
+
+**Schwerlast-Rettungswagen**
+
+- **Wofür?** Der S-RTW hat eine Trage für besonders schwere Patienten. Er kostet 38.000 Credits, braucht keinen Lehrgang und steht in Rettungswache oder Ortsverband Rettungsdienst,
+  mit der Erweiterung für den Rettungsdienst auch in Feuerwache und Krankenhaus
+- **12 neue Einsätze:** Bei ihnen darf nur er den Patienten befördern. Manchmal hilft die Feuerwehr beim Tragen oder hebt den Patienten mit der Drehleiter aus dem Fenster
+- **Sonst** fährt er wie jeder andere Rettungswagen mit
+
+**Abrollbehälter beim THW**
+
+- **Wie in echt:** Wir haben nachgesehen, welche Abrollbehälter es bei echten THW-Ortsverbänden gibt. Nur die sind noch im Spiel, jeder fährt auf dem WLF und hat seinen Platz bei der passenden Fachgruppe
+- **Das gibt es:** Mulde (Räumen), Beleuchtung (Notversorgung), Strom 250 kVA (Elektroversorgung), EGS (Gerüstsystem), Rüst- und Abstützmaterial (Schwere Bergung), Betreuung und Führungsstelle (Fachzug
+  Führung) und Werkstatt (Materialwirtschaft)
+- **Neu dazu:** Hochwasserschutz bei der Fachgruppe Wasserschaden für 28.000 Credits und Logistik beim Trupp Verbrauchsgüterversorgung für 16.000 Credits
+- **Neue Fachgruppe Ölschaden:** Sie kostet 200.000 Credits und bringt den Abrollbehälter Separationsanlage für 65.000 Credits. Der trennt Öl und Wasser
+- **Was wegfällt:** Die Behälter Bagger, Boot, Ortung, Pumpe, Küche, Kraftstoff und Brücke. Hattest du einen davon, bekommst du zurück, was du bezahlt hast, die Gutschrift steht in deinem Kontoauszug. Die
+  Fahrzeuge und Anhänger dieser Fachgruppen können dasselbe und bleiben. Kraftstoff bringt jetzt der MLW 4 der Verbrauchsgüterversorgung
+- **8 neue Einsätze:** Zum Beispiel eine Schutzwand vor der Altstadt, Feldbetten für eine Notunterkunft oder ein Ölfilm im Hafenbecken
+
+**Globale Großschadenslagen**
+
+- **Hinweis oben im Spiel:** Sobald das Team eine globale Lage plant, steht bis zu ihrem Beginn oben, wann es losgeht und wie lange es noch dauert. Um teilzunehmen, alarmierst du Fahrzeuge zum
+  Bereitstellungsraum
+- **Direkt hin:** Der Knopf „Bereitstellungsraum öffnen“ daneben bringt dich sofort zur Auswahl deiner Fahrzeuge. Nimmt der Raum noch keine auf, steht da, ab wann, und der Knopf zeigt dir den Ort auf
+  der Karte. Mit dem Kreuz blendest du den Hinweis für diese Lage aus
+
+**Discord**
+
+- **Neuer Befehl `/auszeichnungen`:** Zeigt nur dir, was du zuletzt bekommen hast und welche Auszeichnungen fast geschafft sind
+- **`/profil`** nennt jetzt auch deinen nächsten Rang und wie viele Punkte noch fehlen
+- **Ticket fertig?** Verschwindet der Kanal eines erledigten Tickets, schreibt dir der Bot, dass der Verlauf im Spiel unter „Hilfe“ steht
+
 ## 0.76.0
 
 Fahrzeuge fahren so schnell, wie die Anzeige sagt, und ohne Blaulicht halten sie an roten Ampeln. Im Feuerwehrtechnischen Zentrum rüstest du frei um, Soundpacks wirken sofort, und auf Discord sieht dein

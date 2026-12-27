@@ -48,7 +48,8 @@ public class MedalService {
     private static final String ELSEWHERE = "SELECT count(DISTINCT m.id) FROM mission_vehicles mv JOIN missions m ON m.id = mv.mission_id "
             + "WHERE mv.user_id = :user AND m.state = 'DONE' AND (mv.state = 'ON_SITE' OR mv.transported OR mv.released_at >= mv.arrive_at) ";
 
-    private static final Set<Metric> FROM_MISSIONS = Set.of(Metric.MISSIONS, Metric.HELPED, Metric.MAJORS, Metric.SHARED, Metric.PERSONS, Metric.CALLS, Metric.BEST_DAY, Metric.STREAK);
+    private static final Set<Metric> FROM_MISSIONS = Set.of(Metric.MISSIONS, Metric.HELPED, Metric.MAJORS, Metric.SHARED, Metric.PERSONS, Metric.CALLS, Metric.BEST_DAY, Metric.STREAK,
+            Metric.DUTY_DAYS, Metric.NIGHTS, Metric.WEEKENDS, Metric.HOLIDAYS, Metric.GUARDS, Metric.CHASES, Metric.PATIENTS, Metric.PRISONERS, Metric.VARIETY, Metric.EVENTS);
 
     private final JdbcClient db;
     private final Json json;
@@ -71,7 +72,10 @@ public class MedalService {
     }
 
     public MedalPlan plan() {
-        return db.sql("SELECT plan_json FROM medal_plan").query(String.class).optional().map(p -> json.read(p, PLAN)).orElse(MedalPlan.DEFAULT);
+        return db.sql("SELECT plan_json, edition FROM medal_plan").query((rs, i) -> {
+            MedalPlan plan = json.read(rs.getString("plan_json"), PLAN);
+            return rs.getInt("edition") < MedalPlan.EDITION ? plan.extended() : plan;
+        }).optional().orElse(MedalPlan.DEFAULT);
     }
 
     @Transactional(propagation = Propagation.MANDATORY)
@@ -80,8 +84,8 @@ public class MedalService {
         if (plan.medals().stream().anyMatch(m -> !keys.add(m.key()))) {
             throw ApiException.badRequest("Zwei Auszeichnungen haben denselben Schlüssel.");
         }
-        db.sql("INSERT INTO medal_plan (plan_json) VALUES (:plan::jsonb) ON CONFLICT (id) DO UPDATE SET plan_json = excluded.plan_json")
-                .param("plan", json.write(plan)).update();
+        db.sql("INSERT INTO medal_plan (plan_json, edition) VALUES (:plan::jsonb, :edition) ON CONFLICT (id) DO UPDATE SET plan_json = excluded.plan_json, "
+                        + "edition = excluded.edition").param("plan", json.write(plan)).param("edition", MedalPlan.EDITION).update();
     }
 
     @Transactional(propagation = Propagation.MANDATORY)
@@ -99,8 +103,8 @@ public class MedalService {
     /** Alle Auszeichnungen mit dem eigenen Stand. */
     public List<Progress> progress(long userId) {
         Map<String, Instant> earned = earned(userId, false);
-        Map<String, Long> values = own(userId);
-        return plan().medals().stream().map(m -> new Progress(m, earned.get(m.key()), values.computeIfAbsent(m.metric() + ":" + m.org(), k -> value(userId, m.metric())))).toList();
+        Counter counter = new Counter(userId);
+        return plan().medals().stream().map(m -> new Progress(m, earned.get(m.key()), counter.of(m))).toList();
     }
 
     private Map<String, Instant> earned(long userId, boolean withRevoked) {
@@ -140,12 +144,12 @@ public class MedalService {
     public List<Medal> check(long userId) {
         // Was das Team genommen hat, kommt nicht von selbst wieder.
         Map<String, Instant> earned = earned(userId, true);
-        Map<String, Long> values = own(userId);
+        Counter counter = new Counter(userId);
         List<Medal> fresh = new ArrayList<>();
         for (Medal medal : plan().medals()) {
             // Gezählt wird nur, was noch fehlt.
             if (!earned.containsKey(medal.key()) && medal.metric() != Metric.MANUAL
-                    && values.computeIfAbsent(medal.metric() + ":" + medal.org(), k -> value(userId, medal.metric())) >= medal.target()) {
+                    && counter.of(medal) >= medal.target()) {
                 fresh.add(medal);
             }
         }
@@ -187,24 +191,115 @@ public class MedalService {
         }
     }
 
-    /** Was sich aus den eigenen Einsätzen zählen lässt, auf einmal. Bei vielen Einsätzen dauert jeder Durchgang. */
-    private Map<String, Long> own(long userId) {
-        Map<String, Long> result = new HashMap<>();
-        db.sql("SELECT m.org, count(*) AS n, count(*) FILTER (WHERE m.alliance_id IS NOT NULL) AS shared, count(*) FILTER (WHERE m.call_correct) AS calls " + OWN + "GROUP BY m.org")
-                .param("user", userId).query(rs -> {
-                    result.put(Metric.MISSIONS + ":" + rs.getString("org"), rs.getLong("n"));
-                    result.merge(Metric.MISSIONS + ":null", rs.getLong("n"), Long::sum);
-                    result.merge(Metric.SHARED + ":null", rs.getLong("shared"), Long::sum);
-                    result.merge(Metric.CALLS + ":null", rs.getLong("calls"), Long::sum);
-                });
-        return result;
+    /** Stand eines Spielers. Jede Zahl entsteht erst, wenn eine Auszeichnung sie braucht, und dann nur einmal. */
+    private class Counter {
+
+        private final long userId;
+        private final Map<String, Long> values = new HashMap<>();
+        /** Eigene Einsätze je Organisation und Stichwort, das Stichwort schon vorbereitet zum Suchen. */
+        private final Map<String, Map<String, Long>> keywords = new HashMap<>();
+        private boolean counted;
+        private boolean personsCounted;
+        private boolean daysCounted;
+
+        Counter(long userId) {
+            this.userId = userId;
+        }
+
+        long of(Medal medal) {
+            String key = medal.metric() + ":" + medal.org();
+            return switch (medal.metric()) {
+                case MISSIONS -> {
+                    count();
+                    yield medal.words() == null ? values.getOrDefault(key, 0L) : values.computeIfAbsent(key + ":" + medal.words(), k -> matching(medal));
+                }
+                case SHARED, CALLS, NIGHTS, WEEKENDS, HOLIDAYS, GUARDS, CHASES, VARIETY -> {
+                    count();
+                    yield values.getOrDefault(key, 0L);
+                }
+                case PATIENTS, PRISONERS, PERSONS -> {
+                    persons();
+                    yield values.getOrDefault(key, 0L);
+                }
+                case DUTY_DAYS -> {
+                    days();
+                    yield values.getOrDefault(key, 0L);
+                }
+                default -> values.computeIfAbsent(key, k -> value(userId, medal.metric()));
+            };
+        }
+
+        private long matching(Medal medal) {
+            List<String> terms = Topic.terms(medal.words());
+            return keywords.entrySet().stream().filter(e -> medal.org() == null || medal.org().equals(e.getKey())).flatMap(e -> e.getValue().entrySet().stream())
+                    .filter(e -> terms.stream().anyMatch(e.getKey()::contains)).mapToLong(Map.Entry::getValue).sum();
+        }
+
+        private void days() {
+            if (daysCounted) {
+                return;
+            }
+            daysCounted = true;
+            db.sql("SELECT org, count(DISTINCT day) AS n FROM (SELECT DISTINCT m.org, (m.finished_at AT TIME ZONE 'Europe/Berlin')::date AS day " + OWN
+                    + ") x GROUP BY GROUPING SETS ((org), ())").param("user", userId).query(rs -> {
+                values.put(Metric.DUTY_DAYS + ":" + rs.getString("org"), rs.getLong("n"));
+            });
+        }
+
+        private void persons() {
+            if (personsCounted) {
+                return;
+            }
+            personsCounted = true;
+            db.sql("SELECT p.kind, count(*) AS n FROM mission_persons p WHERE p.mission_id IN (SELECT m.id " + OWN + ") GROUP BY p.kind").param("user", userId).query(rs -> {
+                String kind = rs.getString("kind");
+                values.merge(Metric.PERSONS + ":null", rs.getLong("n"), Long::sum);
+                values.merge((kind.equals("PRISONER") ? Metric.PRISONERS : Metric.PATIENTS) + ":null", rs.getLong("n"), Long::sum);
+            });
+        }
+
+        /** Was sich aus den eigenen Einsätzen zählen lässt, auf einmal. Bei vielen Einsätzen dauert jeder Durchgang. */
+        private void count() {
+            if (counted) {
+                return;
+            }
+            counted = true;
+            Set<String> different = new HashSet<>();
+            db.sql("SELECT org, keyword, count(*) AS n, count(*) FILTER (WHERE shared) AS shared, count(*) FILTER (WHERE correct) AS calls, "
+                            + "count(*) FILTER (WHERE guard) AS guards, count(*) FILTER (WHERE chase) AS chases, "
+                            + "count(*) FILTER (WHERE extract(hour FROM at) >= 22 OR extract(hour FROM at) < 6) AS nights, count(*) FILTER (WHERE extract(isodow FROM at) > 5) AS weekends, "
+                            + "count(*) FILTER (WHERE to_char(at, 'MMDD') IN ('1224', '1225', '1226', '1231', '0101')) AS holidays "
+                            + "FROM (SELECT m.org, m.keyword, m.alliance_id IS NOT NULL AS shared, m.call_correct AS correct, m.guard, m.flight_json IS NOT NULL AS chase, "
+                            + "m.finished_at AT TIME ZONE 'Europe/Berlin' AS at " + OWN + ") x GROUP BY org, keyword")
+                    .param("user", userId).query(rs -> {
+                        String org = rs.getString("org");
+                        String keyword = Topic.plain(rs.getString("keyword"));
+                        long n = rs.getLong("n");
+                        different.add(keyword);
+                        keywords.computeIfAbsent(org, k -> new HashMap<>()).merge(keyword, n, Long::sum);
+                        values.merge(Metric.MISSIONS + ":" + org, n, Long::sum);
+                        values.merge(Metric.MISSIONS + ":null", n, Long::sum);
+                        values.merge(Metric.SHARED + ":null", rs.getLong("shared"), Long::sum);
+                        values.merge(Metric.CALLS + ":null", rs.getLong("calls"), Long::sum);
+                        values.merge(Metric.GUARDS + ":null", rs.getLong("guards"), Long::sum);
+                        values.merge(Metric.CHASES + ":null", rs.getLong("chases"), Long::sum);
+                        values.merge(Metric.NIGHTS + ":null", rs.getLong("nights"), Long::sum);
+                        values.merge(Metric.WEEKENDS + ":null", rs.getLong("weekends"), Long::sum);
+                        values.merge(Metric.HOLIDAYS + ":null", rs.getLong("holidays"), Long::sum);
+                    });
+            values.put(Metric.VARIETY + ":null", (long) different.size());
+        }
     }
 
     private long value(long userId, Metric metric) {
         String sql = switch (metric) {
             case HELPED -> ELSEWHERE + "AND m.user_id <> :user AND NOT m.major";
             case MAJORS -> ELSEWHERE + "AND m.major AND m.alliance_event_id IS NULL";
-            case PERSONS -> "SELECT count(*) FROM mission_persons p WHERE p.mission_id IN (SELECT m.id " + OWN + ")";
+            case EVENTS -> ELSEWHERE + "AND m.alliance_event_id IS NOT NULL";
+            case QUESTS -> "SELECT count(*) FROM transactions WHERE user_id = :user AND ref_type = 'quest'";
+            case TRAINED -> "SELECT count(*) FROM personnel WHERE user_id = :user AND trainings_json NOT IN ('[]'::jsonb, '{}'::jsonb)";
+            case VETERAN -> "SELECT coalesce(max(missions), 0) FROM personnel WHERE user_id = :user";
+            case FRIENDS -> "SELECT count(*) FROM friendships WHERE accepted_at IS NOT NULL AND :user IN (from_id, to_id)";
             case BEST_DAY -> DAYS + "SELECT coalesce(max(n), 0) FROM days";
             case STREAK -> DAYS + "SELECT coalesce(max(n), 0) FROM (SELECT count(*) AS n FROM (SELECT day - (row_number() OVER (ORDER BY day))::int AS run "
                     + "FROM days) x GROUP BY run) y";
@@ -215,8 +310,8 @@ public class MedalService {
             case VEHICLES -> "SELECT count(*) FROM vehicles WHERE user_id = :user";
             case STAFF -> "SELECT count(*) FROM personnel WHERE user_id = :user";
             case ORGS -> "SELECT count(DISTINCT t.org) FROM vehicles v JOIN vehicle_types t ON t.id = v.type_id WHERE v.user_id = :user";
-            // Die ersten drei zählt own(). Fehlt dort etwas, gibt es noch keine.
-            case MISSIONS, SHARED, CALLS, MANUAL -> "SELECT 0 WHERE :user > 0";
+            // Alles andere zählt der Counter selbst.
+            case MISSIONS, SHARED, CALLS, NIGHTS, WEEKENDS, HOLIDAYS, GUARDS, CHASES, VARIETY, PATIENTS, PRISONERS, PERSONS, DUTY_DAYS, MANUAL -> "SELECT 0 WHERE :user > 0";
         };
         return db.sql(sql).param("user", userId).query(Long.class).single();
     }

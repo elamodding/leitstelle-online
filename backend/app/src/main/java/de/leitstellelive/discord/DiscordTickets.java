@@ -65,6 +65,13 @@ public class DiscordTickets {
     static final Set<Permission> HIDDEN = EnumSet.of(Permission.VIEW_CHANNEL, Permission.CREATE_PUBLIC_THREADS,
             Permission.CREATE_PRIVATE_THREADS, Permission.MESSAGE_SEND_IN_THREADS);
 
+    /** Feld in der ersten Nachricht eines Tickets. Daran erkennt die KI die Beschreibung aus dem Formular. */
+    static final String NUMBER = "Ticket";
+
+    /** Offenes Ticket, das noch niemand vom Team übernommen hat. */
+    record Unclaimed(long userId, String topic, String subject, int answers) {
+    }
+
     private final JdbcClient db;
     private final DiscordSettings settings;
     /** Kanäle, die gerade geschlossen werden. */
@@ -170,7 +177,7 @@ public class DiscordTickets {
                 .addEmbeds(DiscordEmbeds.text(bot, options.rgb(), options.ticketReply()).build(),
                         new EmbedBuilder().setColor(options.rgb()).setTitle(cut(subject, 250)).setDescription(text)
                                 .setAuthor(member.getEffectiveName(), null, member.getEffectiveAvatarUrl())
-                                .addField("Thema", topic, true).addField("Ticket", String.format("#%04d", id), true)
+                                .addField("Thema", topic, true).addField(NUMBER, String.format("#%04d", id), true)
                                 .setTimestamp(Instant.now()).build())
                 .addComponents(ActionRow.of(Button.success("ticket:claim", "Übernehmen").withEmoji(Emoji.fromUnicode("🙋")),
                         Button.danger("ticket:close", "Schließen").withEmoji(Emoji.fromUnicode("🔒")))).complete();
@@ -256,6 +263,30 @@ public class DiscordTickets {
         return other.getAsMention() + " ist nicht mehr im Ticket.";
     }
 
+    Optional<Unclaimed> unclaimed(long channelId) {
+        return db.sql("SELECT user_id, topic, subject, ai_answers FROM discord_tickets WHERE channel_id = :id AND closed_at IS NULL AND claimed_by IS NULL AND NOT ai_off")
+                .param("id", channelId).query((rs, i) -> new Unclaimed(rs.getLong("user_id"), rs.getString("topic"), rs.getString("subject"), rs.getInt("ai_answers")))
+                .optional();
+    }
+
+    /** Kanal des gerade eröffneten Tickets. */
+    Optional<Long> fresh(long guild, long member) {
+        return db.sql("SELECT channel_id FROM discord_tickets WHERE guild_id = :guild AND user_id = :member AND closed_at IS NULL AND channel_id IS NOT NULL "
+                        + "AND ai_answers = 0 AND created_at > now() - interval '5 minutes' ORDER BY id DESC LIMIT 1")
+                .param("guild", guild).param("member", member).query(Long.class).optional();
+    }
+
+    /** Ab jetzt antwortet nur noch das Team. */
+    void silence(long channelId) {
+        db.sql("UPDATE discord_tickets SET ai_off = true WHERE channel_id = :id").param("id", channelId).update();
+    }
+
+    /** @return {@code false}, wenn das Team inzwischen übernommen hat */
+    boolean answered(long channelId, boolean last) {
+        return db.sql("UPDATE discord_tickets SET ai_answers = ai_answers + 1, ai_off = :last WHERE channel_id = :id AND closed_at IS NULL AND claimed_by IS NULL AND NOT ai_off")
+                .param("last", last).param("id", channelId).update() > 0;
+    }
+
     /** Speichert den Verlauf im Protokoll und löscht danach den Kanal. Ohne Protokoll bleibt das Ticket offen. */
     String close(Member member, TextChannel channel, String reason, boolean contentAllowed) throws Exception {
         if (!closing.add(channel.getIdLong())) {
@@ -338,9 +369,13 @@ public class DiscordTickets {
 
     /** Wer Direktnachrichten abgeschaltet hat, bekommt keine. */
     private static void notifyOwner(TextChannel channel, Row ticket, String reason) {
+        farewell(channel, ticket.userId, ticket.subject, reason);
+    }
+
+    static void farewell(TextChannel channel, long user, String subject, String reason) {
         try {
-            String text = "Dein Ticket „" + ticket.subject + "“ auf " + channel.getGuild().getName() + " ist geschlossen.";
-            channel.getJDA().openPrivateChannelById(ticket.userId).complete()
+            String text = "Dein Ticket „" + subject + "“ auf " + channel.getGuild().getName() + " ist geschlossen.";
+            channel.getJDA().openPrivateChannelById(user).complete()
                     .sendMessageEmbeds(DiscordEmbeds.of(channel.getJDA().getSelfUser(), DiscordEmbeds.CLOSED)
                             .setTitle("🔒 Ticket geschlossen").setDescription(reason.isBlank() ? text : text + "\n\n" + reason)
                             .build()).setAllowedMentions(Set.of()).complete();

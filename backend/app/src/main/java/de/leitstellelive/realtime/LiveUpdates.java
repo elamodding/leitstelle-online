@@ -332,7 +332,7 @@ class LiveUpdates {
         Object data = area == null ? Map.of("id", e.areaId()) : area;
         if (e.userId() != null) {
             send(e.userId(), type, data);
-        } else if (area == null || area.open()) {
+        } else if (area == null || area.shown()) {
             sendGlobal(type, data);
         }
     }

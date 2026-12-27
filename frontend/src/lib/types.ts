@@ -1991,7 +1991,7 @@ export interface QuestClaim {
   quests: QuestOverview
 }
 
-export type Feature = 'chat' | 'allianceBuildings' | 'allianceMap' | 'majorMissions' | 'allianceEvents' | 'globalMissions' | 'allianceAds' | 'tickets' | 'emergencyCalls' | 'graphicPacks' | 'graphicGallery' | 'soundPacks' | 'phoneVoice' | 'realVoices' | 'soundGallery' | 'callTalk' | 'aiRating' | 'dailyRewards' | 'boosters' | 'dispatchCenter' | 'practice' | 'radioVoice' | 'onlineList' | 'quests' | 'staging' | 'weather' | 'checkpoints' | 'exercises' | 'patrols' | 'traffic' | 'allianceBoard' | 'medals' | 'friends' | 'sitePlans' | 'vehicleTrade' | 'bank' | 'refits' | 'ownMissions' | 'clinics'
+export type Feature = 'chat' | 'allianceBuildings' | 'allianceMap' | 'majorMissions' | 'allianceEvents' | 'globalMissions' | 'allianceAds' | 'tickets' | 'emergencyCalls' | 'graphicPacks' | 'graphicGallery' | 'soundPacks' | 'phoneVoice' | 'realVoices' | 'soundGallery' | 'callTalk' | 'aiRating' | 'ticketAi' | 'dailyRewards' | 'boosters' | 'dispatchCenter' | 'practice' | 'radioVoice' | 'onlineList' | 'quests' | 'staging' | 'weather' | 'checkpoints' | 'exercises' | 'patrols' | 'traffic' | 'allianceBoard' | 'medals' | 'friends' | 'sitePlans' | 'vehicleTrade' | 'bank' | 'refits' | 'ownMissions' | 'clinics'
 
 export type BoosterKind = 'SPEED' | 'WORK' | 'CREDITS' | 'BUILD' | 'TRAINING' | 'STAFF'
 
@@ -2127,6 +2127,8 @@ export interface PlayerRank {
   points: number
   /** Einmalige Prämie in Credits. */
   reward: number
+  /** Hat eine eigene Rolle auf Discord. */
+  discord: boolean
 }
 
 export interface StaffRank {
@@ -2216,9 +2218,11 @@ export interface Ticket {
 
 export interface TicketThread {
   ticket: Ticket
-  messages: { id: number; kind: 'PLAYER' | 'STAFF' | 'NOTE'; authorId?: number; author: string; text: string; createdAt: string }[]
+  messages: { id: number; kind: 'PLAYER' | 'STAFF' | 'NOTE' | 'AI'; authorId?: number; author: string; text: string; createdAt: string }[]
   /** Weitere Spieler, die mitlesen und antworten. */
   players: { id: number; name: string }[]
+  /** Ob die KI auf die nächste Nachricht antwortet. */
+  ai: boolean
 }
 
 export interface TravelTime {
@@ -2533,8 +2537,9 @@ export interface AllianceBoard {
   open: number
 }
 
-export type MedalMetric = 'MISSIONS' | 'HELPED' | 'MAJORS' | 'SHARED' | 'PERSONS' | 'CALLS' | 'BEST_DAY' | 'STREAK' | 'MEMBER_DAYS' | 'ALLIANCE_DAYS' | 'POINTS' | 'BUILDINGS' | 'VEHICLES' | 'STAFF' | 'ORGS' | 'MANUAL'
-export type MedalShape = 'CROSS' | 'STAR' | 'SHIELD' | 'ROUND'
+export type MedalMetric = 'MISSIONS' | 'HELPED' | 'MAJORS' | 'SHARED' | 'PERSONS' | 'CALLS' | 'BEST_DAY' | 'STREAK' | 'MEMBER_DAYS' | 'ALLIANCE_DAYS' | 'POINTS' | 'BUILDINGS' | 'VEHICLES' | 'STAFF' | 'ORGS' | 'DUTY_DAYS' | 'NIGHTS' | 'WEEKENDS' | 'HOLIDAYS' | 'GUARDS' | 'CHASES' | 'PATIENTS' | 'PRISONERS' | 'VARIETY' | 'EVENTS' | 'QUESTS' | 'TRAINED' | 'VETERAN' | 'FRIENDS' | 'MANUAL'
+export type MedalShape = 'CROSS' | 'STAR' | 'SHIELD' | 'ROUND' | 'MALTESE' | 'PIN' | 'SUN' | 'CLASP'
+export type MedalSymbol = 'PLUS' | 'FLAME' | 'PULSE' | 'BADGE' | 'GEAR' | 'WAVE' | 'PEAK' | 'ANCHOR' | 'EAGLE' | 'KEY' | 'BOLT' | 'HOOK' | 'TREE' | 'WIND' | 'SNOW' | 'ROAD' | 'RAIL' | 'HEART' | 'PAW' | 'LENS' | 'DROP' | 'ROPE' | 'TICKET' | 'PLANE' | 'BARN' | 'HOUSE' | 'MOON' | 'CALENDAR' | 'HAND' | 'STAR' | 'CROWN' | 'LAUREL' | 'BOOK' | 'PHONE' | 'BRICK'
 export type MedalMetal = 'BRONZE' | 'SILVER' | 'GOLD' | 'PLATINUM'
 
 export interface Medal {
@@ -2548,6 +2553,12 @@ export interface Medal {
   metal: MedalMetal
   ribbon: string
   credits: number
+  /** Bild in der Mitte, ohne Angabe ein Kreuz. */
+  symbol?: MedalSymbol
+  /** Farbe der Streifen im Band, ohne Angabe Weiß. */
+  stripe?: string
+  /** Nur Einsätze, deren Stichwort eins dieser Wörter enthält. */
+  words?: string
 }
 
 export interface EarnedMedal {

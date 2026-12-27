@@ -205,6 +205,7 @@ public class WorldService {
             features.put(key, settings.getBoolean("feature." + key));
         }
         features.put("aiRating", ai.active());
+        features.put("ticketAi", ai.active() && settings.getBoolean("feature.ticketAi"));
         features.put("realVoices", speech.active());
         features.put("practice", practice.available());
         return new World(limits, features, settings.getStrings("texts.reports"),

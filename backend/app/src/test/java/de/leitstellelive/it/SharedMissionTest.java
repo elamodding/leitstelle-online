@@ -537,7 +537,8 @@ class SharedMissionTest extends AllianceFixtures {
         ok(leave(owner));
 
         eventually().until(() -> missionState(mission).equals("DONE"));
-        assertThat(credits(owner) - before).isEqualTo(1000);
+        // 500 davon für den ersten Aufstieg.
+        assertThat(credits(owner) - before).isEqualTo(1500);
         awaitHome(rtw);
         assertThat(value("SELECT count(*) FROM radio_messages WHERE vehicle_id = :id AND status = 5 AND NOT handled",
                 rtw, Long.class)).isZero();

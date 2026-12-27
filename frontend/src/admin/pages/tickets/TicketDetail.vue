@@ -55,7 +55,7 @@ function insert(event: Event) {
   text.value = [text.value.trim(), select.value].filter(Boolean).join('\n\n')
   select.value = ''
 }
-const AUTHOR = { PLAYER: 'Spieler', STAFF: 'Antwort', NOTE: 'Interne Notiz' }
+const AUTHOR = { PLAYER: 'Spieler', STAFF: 'Antwort', NOTE: 'Interne Notiz', AI: 'KI-Hilfe' }
 </script>
 
 <template>

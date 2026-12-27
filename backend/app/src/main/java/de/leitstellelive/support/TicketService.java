@@ -20,11 +20,23 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class TicketService {
 
-    public enum Category { QUESTION, BUG, ACCOUNT, PLAYER, IDEA }
+    public enum Category {
+        QUESTION("Frage"), BUG("Fehler im Spiel"), ACCOUNT("Mein Konto"), PLAYER("Problem mit Mitspielern"), IDEA("Vorschlag");
+
+        private final String label;
+
+        Category(String label) {
+            this.label = label;
+        }
+
+        String label() {
+            return label;
+        }
+    }
 
     public enum State { OPEN, IN_PROGRESS, DONE }
 
-    public enum Kind { PLAYER, STAFF, NOTE }
+    public enum Kind { PLAYER, STAFF, NOTE, AI }
 
     /** @param unread ungelesene Antwort für den Spieler */
     public record Ticket(long id, long userId, String player, String subject, Category category, State state,
@@ -38,8 +50,11 @@ public class TicketService {
     public record Player(long id, String name) {
     }
 
-    /** @param players weitere Spieler, die mitlesen und antworten */
-    public record Thread(Ticket ticket, List<Message> messages, List<Player> players) {
+    /**
+     * @param players weitere Spieler, die mitlesen und antworten
+     * @param ai      ob die KI hier auf Nachrichten der Spieler antwortet
+     */
+    public record Thread(Ticket ticket, List<Message> messages, List<Player> players, boolean ai) {
     }
 
     private static final int MAX_OPEN = 5;
@@ -49,14 +64,18 @@ public class TicketService {
             SELECT t.*, u.name AS player, a.name AS assignee
             FROM tickets t JOIN users u ON u.id = t.user_id LEFT JOIN users a ON a.id = t.assignee_id
             """;
+    /** Kennung eines Spielers bei den Grenzen der KI. */
+    static final String PLAYER = "spiel-";
 
     private final JdbcClient db;
     private final GameSettings settings;
+    private final TicketHelper helper;
     private final ApplicationEventPublisher events;
 
-    TicketService(JdbcClient db, GameSettings settings, ApplicationEventPublisher events) {
+    TicketService(JdbcClient db, GameSettings settings, TicketHelper helper, ApplicationEventPublisher events) {
         this.db = db;
         this.settings = settings;
+        this.helper = helper;
         this.events = events;
     }
 
@@ -91,7 +110,7 @@ public class TicketService {
                 ticket.state, null, null, false, ticket.createdAt, ticket.updatedAt),
                 messages(id).stream().filter(m -> m.kind != Kind.NOTE)
                         .map(m -> m.kind == Kind.STAFF ? new Message(m.id, m.kind, null, "Team", m.text, m.createdAt) : m)
-                        .toList(), players(id));
+                        .toList(), players(id), answeredByAi(id));
     }
 
     public boolean active() {
@@ -289,6 +308,49 @@ public class TicketService {
                 + "WHERE id = :id").param("player", player).param("id", id).update();
         spread(id, player ? authorId : null);
         return true;
+    }
+
+    /** Solange gilt ein Ticket als nicht übernommen: offen, ohne Zuständigen und ohne Antwort des Teams. */
+    private static final String UNCLAIMED = "t.state = 'OPEN' AND t.assignee_id IS NULL AND NOT t.ai_off "
+            + "AND NOT EXISTS (SELECT 1 FROM ticket_messages s WHERE s.ticket_id = t.id AND s.kind = 'STAFF') ";
+
+    /** Ob die KI auf die nächste Nachricht antwortet. */
+    public boolean answeredByAi(long id) {
+        return db.sql("SELECT t.user_id FROM tickets t WHERE t.id = :id AND " + UNCLAIMED
+                        + "AND (SELECT count(*) FROM ticket_messages a WHERE a.ticket_id = t.id AND a.kind = 'AI') < :most")
+                .param("id", id).param("most", helper.most()).query(Long.class).optional().filter(user -> helper.available(PLAYER + user)).isPresent();
+    }
+
+    /** Hier wartet ein Spieler auf eine Antwort der KI. Schreibt er mehrere Nachrichten hintereinander, liest sie alle zusammen. */
+    List<Long> waitingForAi(int limit) {
+        return db.sql("SELECT t.id FROM tickets t JOIN LATERAL (SELECT m.id, m.created_at FROM ticket_messages m WHERE m.ticket_id = t.id AND m.kind = 'PLAYER' "
+                        + "ORDER BY m.id DESC LIMIT 1) m ON m.id > t.ai_seen WHERE " + UNCLAIMED + "AND m.created_at BETWEEN now() - interval '1 day' AND now() - interval '3 seconds' "
+                        + "ORDER BY m.id LIMIT :limit").param("limit", limit).query(Long.class).list();
+    }
+
+    /**
+     * Trägt ein, was die KI geantwortet hat. Kam ihr jemand vom Team zuvor, verfällt es.
+     *
+     * @param seen  letzte Nachricht, die sie kannte. Gibt es inzwischen eine neuere des Spielers, liest sie die erst noch
+     * @param reply {@code null}, wenn sie nichts zu sagen hat
+     */
+    @Transactional
+    void fromAi(long id, long seen, TicketHelper.Reply reply) {
+        lock(id);
+        boolean current = db.sql("SELECT EXISTS (SELECT 1 FROM tickets t WHERE t.id = :id AND " + UNCLAIMED
+                        + "AND NOT EXISTS (SELECT 1 FROM ticket_messages m WHERE m.ticket_id = t.id AND m.id > :seen AND m.kind = 'PLAYER'))")
+                .param("id", id).param("seen", seen).query(Boolean.class).single();
+        if (!current) {
+            return;
+        }
+        db.sql("UPDATE tickets SET ai_seen = :seen WHERE id = :id").param("seen", seen).param("id", id).update();
+        if (reply == null) {
+            return;
+        }
+        db.sql("INSERT INTO ticket_messages (ticket_id, author, kind, text) VALUES (:id, 'KI', 'AI', :text)").param("id", id).param("text", reply.text()).update();
+        db.sql("UPDATE tickets SET ai_off = ai_off OR :team, state = CASE WHEN :solved THEN 'DONE' ELSE state END, updated_at = now() WHERE id = :id")
+                .param("team", reply.team()).param("solved", reply.solved()).param("id", id).update();
+        spread(id, null);
     }
 
     /** Nachrichten eines Tickets entstehen nacheinander. Sonst könnte eine mit kleinerer Nummer später erscheinen und der Abgleich sie übersehen. */

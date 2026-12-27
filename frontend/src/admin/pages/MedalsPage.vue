@@ -2,7 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import MedalBadge from '@/components/MedalBadge.vue'
 import { formatNumber } from '@/lib/format'
-import { MEDAL_METRIC, METAL, SHAPE } from '@/lib/medals'
+import { MEDAL_METRIC, METAL, SHAPE, SYMBOL } from '@/lib/medals'
 import { ORG_NAMES } from '@/lib/orgs'
 import type { Medal } from '@/lib/types'
 import { adminApi } from '../api'
@@ -12,7 +12,7 @@ import type { MedalOverview } from '../types'
 import { useUnsaved } from '../unsaved'
 
 const admin = useAdmin()
-const MAX = 300
+const MAX = 800
 const data = ref<MedalOverview>()
 const medals = ref<Medal[]>([])
 const busy = ref(false)
@@ -40,7 +40,12 @@ async function send(text: string, action: () => Promise<MedalOverview>) {
 }
 function add() {
   search.value = ''
-  medals.value.unshift({ key: `eigene-${Date.now().toString(36)}`, name: '', text: '', metric: 'MISSIONS', target: 100, shape: 'STAR', metal: 'BRONZE', ribbon: '#e3121b', credits: 0 })
+  medals.value.unshift({ key: `eigene-${Date.now().toString(36)}`, name: '', text: '', metric: 'MISSIONS', target: 100, shape: 'STAR', metal: 'BRONZE', ribbon: '#e3121b', credits: 0, symbol: 'STAR', stripe: '#ffffff' })
+}
+/** Was zur neuen Bedingung nicht passt, fällt weg. */
+function tidy(medal: Medal) {
+  if (medal.metric !== 'MISSIONS') delete medal.words
+  if (medal.metric !== 'MISSIONS' && medal.metric !== 'DUTY_DAYS') delete medal.org
 }
 const drop = (medal: Medal) => (medals.value = medals.value.filter((m) => m !== medal))
 </script>
@@ -61,15 +66,21 @@ const drop = (medal: Medal) => (medals.value = medals.value.filter((m) => m !== 
         <div class="fields">
           <label class="field">Name <input v-model="medal.name" class="input" maxlength="60" required /></label>
           <label class="field">Text <input v-model="medal.text" class="input" maxlength="200" /></label>
-          <label class="field">Wofür <select v-model="medal.metric" class="input" @change="medal.metric === 'MISSIONS' || delete medal.org"><option v-for="(name, key) in MEDAL_METRIC" :key="key" :value="key">{{ name }}</option></select></label>
-          <label v-if="medal.metric === 'MISSIONS'" class="field">Organisation
+          <label class="field">Wofür <select v-model="medal.metric" class="input" @change="tidy(medal)"><option v-for="(name, key) in MEDAL_METRIC" :key="key" :value="key">{{ name }}</option></select></label>
+          <label v-if="medal.metric === 'MISSIONS' || medal.metric === 'DUTY_DAYS'" class="field">Organisation
             <select class="input" :value="medal.org ?? ''" @change="medal.org = ($event.target as HTMLSelectElement).value as Medal['org'] || undefined"><option value="">alle</option><option v-for="(name, org) in ORG_NAMES" :key="org" :value="org">{{ name }}</option></select>
+          </label>
+          <label v-if="medal.metric === 'MISSIONS'" class="field">Nur Einsätze mit diesen Wörtern im Stichwort
+            <input class="input" maxlength="500" placeholder="alle Einsätze" :value="medal.words ?? ''" @change="medal.words = ($event.target as HTMLInputElement).value.trim() || undefined" />
+            <small class="muted">Mit Komma getrennt. „bahn“ findet Wörter, die so beginnen, „*bahn“ auch mitten im Wort, „=eis“ nur das ganze Wort.</small>
           </label>
           <label v-if="medal.metric !== 'MANUAL'" class="field">Ab <input v-model.number="medal.target" class="input" type="number" min="1" max="1000000000000" required /></label>
           <label class="field">Credits <input v-model.number="medal.credits" class="input" type="number" min="0" max="100000000" required /></label>
           <label class="field">Form <select v-model="medal.shape" class="input"><option v-for="(s, key) in SHAPE" :key="key" :value="key">{{ s.name }}</option></select></label>
           <label class="field">Metall <select v-model="medal.metal" class="input"><option v-for="(m, key) in METAL" :key="key" :value="key">{{ m.name }}</option></select></label>
+          <label class="field">Bild in der Mitte <select v-model="medal.symbol" class="input"><option :value="undefined">Kreuz im Kreis</option><option v-for="(s, key) in SYMBOL" :key="key" :value="key">{{ s.name }}</option></select></label>
           <label class="field">Farbe des Bands <input v-model="medal.ribbon" class="input" type="color" /></label>
+          <label class="field">Farbe der Streifen <input class="input" type="color" :value="medal.stripe ?? '#ffffff'" @input="medal.stripe = ($event.target as HTMLInputElement).value" /></label>
         </div>
         <div class="actions"><button type="button" class="btn btn-small" :disabled="medals.length < 2" @click="drop(medal)">Auszeichnung entfernen</button></div>
       </details>

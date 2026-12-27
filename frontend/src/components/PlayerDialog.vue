@@ -4,6 +4,7 @@ import { useFriends } from '@/friends'
 import { useGame } from '@/game'
 import { api } from '@/lib/api'
 import { formatDate, formatNumber } from '@/lib/format'
+import { highestMedals } from '@/lib/medals'
 import type { PlayerCard } from '@/lib/types'
 import BaseDialog from './BaseDialog.vue'
 import MedalBadge from './MedalBadge.vue'
@@ -25,6 +26,8 @@ watch(() => props.id, async (id) => {
   failed.value = !found
 }, { immediate: true })
 
+/** Von jeder Auszeichnung nur die höchste Stufe, sonst füllten die Stufen das ganze Profil. */
+const medals = computed(() => highestMedals(card.value?.medals ?? []))
 const own = computed(() => props.id === game.me?.id)
 const friend = computed(() => friends.of(props.id))
 const LABEL = { FRIEND: 'Freundschaft beenden', OUTGOING: 'Anfrage zurückziehen', INCOMING: 'Anfrage ablehnen' }
@@ -56,7 +59,7 @@ async function change(add: boolean) {
         <section v-if="game.has('medals')">
           <h3>Auszeichnungen <span class="muted">{{ card.medals.length }}</span></h3>
           <ul v-if="card.medals.length">
-            <li v-for="m in card.medals" :key="m.medal.key" :title="`${m.medal.text}, ${formatDate(m.earnedAt)}`"><MedalBadge :medal="m.medal" :size="56" /><span>{{ m.medal.name }}</span></li>
+            <li v-for="m in medals" :key="m.medal.key" :title="`${m.medal.text}, ${formatDate(m.earnedAt)}`"><MedalBadge :medal="m.medal" :size="56" /><span>{{ m.medal.name }}</span></li>
           </ul>
           <p v-else class="muted">Noch keine.</p>
           <button v-if="own" class="btn btn-small" @click="game.dialog = { kind: 'medals' }">Was noch fehlt</button>

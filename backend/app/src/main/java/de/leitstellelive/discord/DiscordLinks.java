@@ -3,6 +3,8 @@ package de.leitstellelive.discord;
 import de.leitstellelive.core.ApiException;
 import de.leitstellelive.core.Sql;
 import de.leitstellelive.economy.EconomyService;
+import de.leitstellelive.medals.MedalPlan;
+import de.leitstellelive.medals.MedalService;
 import de.leitstellelive.statistics.StatisticsService;
 import de.leitstellelive.ranks.RankService;
 import de.leitstellelive.core.GameSettings;
@@ -10,10 +12,12 @@ import de.leitstellelive.users.RateLimiter;
 import java.security.SecureRandom;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.OptionalLong;
+import java.util.stream.Collectors;
 import net.dv8tion.jda.api.EmbedBuilder;
 import net.dv8tion.jda.api.components.label.Label;
 import net.dv8tion.jda.api.components.textinput.TextInput;
@@ -60,6 +64,7 @@ public class DiscordLinks {
     private static final Duration VALID = Duration.ofMinutes(10);
     private static final int BATCH = 20;
     private static final int RANKING_DAYS = 7;
+    private static final int SHOWN_MEDALS = 5;
     private static final String SELECT = "SELECT l.*, u.name AS player, " + RankService.SQL
             + " AS rank_id FROM discord_links l JOIN users u ON u.id = l.user_id ";
 
@@ -71,11 +76,12 @@ public class DiscordLinks {
     private final RateLimiter limiter;
     private final StatisticsService statistics;
     private final EconomyService economy;
+    private final MedalService medals;
     private final TransactionTemplate tx;
     private final SecureRandom random = new SecureRandom();
 
     DiscordLinks(JdbcClient db, DiscordSettings settings, DiscordRanks ranks, DiscordBase base, GameSettings game, RateLimiter limiter,
-                 StatisticsService statistics, EconomyService economy, TransactionTemplate tx) {
+                 StatisticsService statistics, EconomyService economy, MedalService medals, TransactionTemplate tx) {
         this.db = db;
         this.settings = settings;
         this.ranks = ranks;
@@ -84,6 +90,7 @@ public class DiscordLinks {
         this.limiter = limiter;
         this.statistics = statistics;
         this.economy = economy;
+        this.medals = medals;
         this.tx = tx;
     }
 
@@ -244,7 +251,7 @@ public class DiscordLinks {
             return false;
         }
         // Aufstiege zuerst, danach alle, die ihre Rollen neu bekommen.
-        List<Due> open = db.sql("SELECT * FROM (SELECT l.user_id, l.discord_id, l.level, " + RankService.SQL
+        List<Due> open = db.sql("SELECT * FROM (SELECT l.user_id, l.discord_id, l.level, " + RankService.ROLE
                         + " || ':' || CASE WHEN :tags THEN u.role ELSE 'PLAYER' END AS now_level FROM discord_links l "
                         + "JOIN users u ON u.id = l.user_id) x WHERE level IS DISTINCT FROM now_level "
                         + "ORDER BY level IS NULL, user_id LIMIT :limit").param("limit", BATCH)
@@ -314,8 +321,43 @@ public class DiscordLinks {
         long vehicles = count("vehicles", link.userId);
         embed.setTitle("🪪 " + link.player).addField("🏅 Rang", ranks.name(link.rankId), true)
                 .addField("🏢 Gebäude", String.valueOf(buildings), true).addField("🚒 Fahrzeuge", String.valueOf(vehicles), true);
+        db.sql("SELECT r.icon || ' ' || r.name || ', noch ' || replace(to_char(r.points - u.rank_points, 'FM999,999,999,999'), ',', '.') || ' Punkte' FROM users u JOIN player_ranks r ON r.points > u.rank_points "
+                        + "WHERE u.id = :id ORDER BY r.points LIMIT 1").param("id", link.userId).query(String.class).optional()
+                .ifPresent(next -> embed.addField("⏭️ Nächster Rang", next, false));
+        if (medals.enabled()) {
+            embed.addField("🎖️ Auszeichnungen", medals.of(link.userId).size() + ", mehr dazu mit /auszeichnungen", false);
+        }
         statistics.top(RANKING_DAYS).stream().filter(r -> r.userId() == link.userId).findFirst().ifPresent(r -> embed.addField(
                 "📈 Letzte 7 Tage", "Platz " + r.rank() + " mit " + r.missions() + " Einsätzen", false));
+    }
+
+    /** Die zuletzt verliehenen Auszeichnungen und die, bei denen am wenigsten fehlt, für den Befehl {@code /auszeichnungen}. */
+    void medals(EmbedBuilder embed, long discordId) {
+        Link link = ofMember(discordId).orElseThrow(() ->
+                ApiException.notFound("Dein Discord-Konto ist noch mit keinem Spielkonto verknüpft."));
+        if (!medals.enabled()) {
+            throw ApiException.conflict("Auszeichnungen gibt es im Spiel gerade nicht.");
+        }
+        List<MedalService.Progress> all = medals.progress(link.userId);
+        String earned = all.stream().filter(p -> p.earnedAt() != null).sorted(Comparator.comparing(MedalService.Progress::earnedAt).reversed()).limit(SHOWN_MEDALS)
+                .map(p -> "🎖️ " + escape(p.medal().name()) + " · <t:" + p.earnedAt().getEpochSecond() + ":d>").collect(Collectors.joining("\n"));
+        String next = all.stream().filter(p -> p.earnedAt() == null && p.medal().metric() != MedalPlan.Metric.MANUAL && p.value() > 0)
+                .sorted(Comparator.comparingDouble((MedalService.Progress p) -> (double) p.value() / p.medal().target()).reversed()).limit(SHOWN_MEDALS)
+                .map(p -> "**" + escape(p.medal().name()) + "** · " + number(p.value()) + " von " + number(p.medal().target())).collect(Collectors.joining("\n"));
+        embed.setTitle("🎖️ Auszeichnungen von " + escape(link.player))
+                .setDescription(all.stream().filter(p -> p.earnedAt() != null).count() + " verliehen")
+                .addField("Zuletzt verliehen", earned.isEmpty() ? "Noch keine. Die erste kommt schnell." : earned, false);
+        if (!next.isEmpty()) {
+            embed.addField("Bald geschafft", next, false);
+        }
+    }
+
+    private static String escape(String text) {
+        return net.dv8tion.jda.api.utils.MarkdownSanitizer.escape(text);
+    }
+
+    private static String number(long value) {
+        return String.format(Locale.GERMANY, "%,d", value);
     }
 
     private long count(String table, long userId) {

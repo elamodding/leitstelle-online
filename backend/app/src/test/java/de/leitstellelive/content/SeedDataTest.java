@@ -34,6 +34,15 @@ class SeedDataTest {
         assertThat(schema.validate(read("seed/" + name + ".json"))).isEmpty();
     }
 
+    /** Beim Einspielen gewinnt sonst still der ältere Eintrag. */
+    @ParameterizedTest(name = "{0} uses every key once")
+    @ValueSource(strings = {"vehicle-types", "equipment-types", "building-types", "mission-templates", "vehicle-roles", "trainings"})
+    void keysAreUnique(String name) throws IOException {
+        assertThat(read("seed/" + name + ".json").findValuesAsText("key")).isNotEmpty();
+        Set<String> seen = new HashSet<>();
+        read("seed/" + name + ".json").forEach(entry -> assertThat(seen.add(entry.get("key").asText())).as(entry.get("key").asText()).isTrue());
+    }
+
     @Test
     void everyRequiredRoleIsProvidedByAVehicleType() throws IOException {
         Set<String> provided = new HashSet<>();
