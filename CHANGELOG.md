@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.83.0
+
+Das Team hat einen neu aufgebauten Verwaltungsbereich bekommen.
+
+Stand 2026-12-27.
+
+### Für Spieler
+
+**Schnellere Hilfe vom Team**
+
+- **Was sich ändert:** Am Spiel selbst ändert dieses Update nichts. Das Team sieht jetzt aber auf einen Blick, was gerade wartet: offene Tickets, Meldungen aus dem Chat
+  und eingereichte Grafikpacks, Soundpacks oder eigene Einsätze. So bleibt weniger liegen
+- **Mehr Überblick:** Neue Auswertungen zeigen dem Team, welche Einsätze oft scheitern oder zu lange dauern und wo neue Spieler hängen bleiben. Daraus entstehen die nächsten
+  Verbesserungen
+- **Spielzeit:** Damit das geht, merkt sich der Server ab jetzt, wie viele Minuten du an einem Tag verbunden warst. Das sieht nur das Team. Löschst du dein Konto, ist auch das weg
+
 ## 0.82.0
 
 Du kannst Fahrzeuge als Reserve zurückhalten.

@@ -229,11 +229,12 @@ class OverviewController {
             return result;
         }
         Set<Permission> rights = access.permissions(admin.role());
+        List<Hit> values = new ArrayList<>();
         for (SettingsService.Definition d : SettingsService.DEFINITIONS) {
             boolean economy = d.page() == SettingsService.Page.ECONOMY;
             if (rights.contains(economy ? Permission.ECONOMY : Permission.SYSTEM) && (d.group() + " " + d.label()).toLowerCase().contains(query)
-                    && result.size() < HITS) {
-                result.add(new Hit("SETTING", economy ? "wirtschaft" : "system", "einstellungen/" + d.key(), d.label(), d.group()));
+                    && values.size() < HITS) {
+                values.add(new Hit("SETTING", economy ? "wirtschaft" : "system", "einstellungen/" + d.key(), d.label(), d.group()));
             }
         }
         if (rights.contains(Permission.PLAYERS_VIEW)) {
@@ -250,6 +251,7 @@ class OverviewController {
             result.addAll(hits("TICKET", "tickets", "SELECT t.id, t.subject, 'Ticket ' || t.id || ' von ' || u.name FROM tickets t JOIN users u ON u.id = t.user_id "
                     + "WHERE strpos(lower(t.subject), :q) > 0 OR t.id::text = :q ORDER BY t.state = 'DONE', t.id DESC LIMIT :limit", query));
         }
+        result.addAll(values);
         return result;
     }
 

@@ -136,7 +136,7 @@ const heat = (share: number) => (share >= 0.9 ? 'full' : share >= 0.75 ? 'warm' 
 
       <div class="tiles"><FigureTile v-for="tile in tiles" :key="tile.figure.label" :figure="tile.figure" :trail="tile.trail" /></div>
       <h2>Heute, verglichen mit gestern um diese Zeit</h2>
-      <div class="tiles"><FigureTile v-for="figure in today" :key="figure.label" :figure="figure" against="gestern" /></div>
+      <div class="tiles"><FigureTile v-for="figure in today" :key="figure.label" :figure="figure" /></div>
 
       <div class="actions" role="group" aria-label="Zeitraum der Diagramme">
         <h2>Verlauf</h2>

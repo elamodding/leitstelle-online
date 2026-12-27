@@ -1924,7 +1924,7 @@ Prüfreihenfolge:
 3. zweiter Faktor fehlt oder älter als 12 Stunden: 428 (nicht für `session`)
 4. Recht der Rolle fehlt: 403 (der Owner hat alle)
 
-Rechte: `DASHBOARD`, `LIVE_VIEW`, `LIVE_CONTROL`, `PLAYERS_VIEW`, `PLAYERS_EDIT`, `PLAYERS_MONEY`,
+Rechte: `DASHBOARD`, `STATISTICS`, `LIVE_VIEW`, `LIVE_CONTROL`, `PLAYERS_VIEW`, `PLAYERS_EDIT`, `PLAYERS_MONEY`,
 `PLAYERS_ACCOUNT`, `PLAYERS_LOGIN`, `PLAYERS_DELETE`, `BULK`, `ALLIANCES`, `CONTENT`, `ECONOMY`, `EVENTS`, `BOOSTERS`, `CREATORS`,
 `MODERATION`, `COMMUNICATION`, `TICKETS`, `SECURITY`, `SYSTEM`, `AUDIT`. In den Tabellen heißt „A oder B“:
 eines genügt. Änderungen stehen im Audit-Log.
@@ -1944,13 +1944,18 @@ Kein Recht nötig, nur eine Teamrolle.
 | `POST /session/verify` | `{ "code": "123456" }` (TOTP, 30 s, ein Fenster Toleranz, jeder Code nur einmal). Antwort wie `GET /session` |
 | `DELETE /session` | Bestätigung verwerfen, die Anmeldung bleibt |
 
-### Allgemein, Dashboard und Team
+### Allgemein, Übersicht und Team
 
 | Aufruf | Recht | Inhalt |
 |---|---|---|
 | `GET /choices` | `LIVE_VIEW`, `PLAYERS_VIEW`, `ALLIANCES`, `CONTENT` oder `BULK` | `buildingTypes`, `vehicleTypes`, `roles`, `trainings`, `templates` (`key`, `keyword`, `org`, `major`, `credits`) |
 | `GET /targets?q=` | `LIVE_CONTROL`, `PLAYERS_EDIT`, `ALLIANCES`, `BULK`, `BOOSTERS` oder `CREATORS` | `{ "players": [{ "id", "name" }], "alliances": [ ] }`, je höchstens 15 |
 | `GET /dashboard` | `DASHBOARD` | `tiles` (u. a. `openReports`, `openTickets`), `samples` (7 Tage), `missionsPerHour` (168 Stunden), `heat` (`[lat, lon]`), `system` |
+| `GET /tasks` | jede Teamrolle | `[{ "key", "page", "entry", "label", "count", "level": "INFO" \| "WARN" \| "URGENT", "note", "badge" }]`, nur was zu den eigenen Rechten passt |
+| `GET /overview` | jede Teamrolle | `tasks`, `dates` (`kind`, `title`, `note`, `at`, `until`, `page`), `today` (`key`, `label`, `value`, `yesterday`), `online` (`id`, `name`, `rankPoints`, `alliance`), je nach Rechten leer |
+| `GET /search?q=` | jede Teamrolle | `[{ "kind": "PLAYER" \| "ALLIANCE" \| "TICKET" \| "SETTING", "page", "entry", "label", "note" }]`, je nach Rechten |
+| `GET /insights` | `STATISTICS` | `topics` (`key`, `label`), `days` (wählbare Zeiträume) |
+| `GET /insights/{topic}?days=&fresh=` | `STATISTICS` | `figures` (`label`, `value`, `before`, `unit`, `trend`, `note`), `charts` (`title`, `hint`, `kind`, `unit`, `labels`, `names`, `series`), `tables` (`title`, `hint`, `columns`, `rows`). `fresh=true` übergeht den Zwischenspeicher |
 | `GET /audit?q=&type=&target=&before=` | `AUDIT` | 50 Einträge, neueste zuerst: `id`, `adminId`, `adminName`, `action`, `targetType`, `targetId`, `targetName`, `reason`, `before`, `after`, `ip`, `createdAt` |
 | `GET /team` | Owner | `permissions` (`key`, `label`), `roles` (Rechte je Rolle), `members` (`id`, `name`, `role`, `secondFactor`, `lastSeen`), `ranks` (`role`, `name`, `color`) |
 | `POST /team/members` | Owner | `{ "login": { "name", "email" }, "role" }`, Antwort `{ "id", "password" }`. `PLAYER`: 400, vergeben: 409 |
@@ -2018,7 +2023,7 @@ Höchstens 2000 Einsätze je Auftrag, Vielecke mit 3 bis 200 Punkten. Keine Empf
 
 | Aufruf | Recht | Wirkung |
 |---|---|---|
-| `GET /players?q=&page=` | `PLAYERS_VIEW` | 50 je Seite; `q`: Teil von Name oder E-Mail, genaue Nummer oder IP |
+| `GET /players?q=&page=&filter=&sort=&ascending=` | `PLAYERS_VIEW` | 50 je Seite; `q`: Teil von Name oder E-Mail, genaue Nummer oder IP. `filter`: `ALL`, `ONLINE`, `ACTIVE`, `AWAY`, `NEW`, `TEAM`, `BANNED`, `MUTED`, `WARNED`, `SOCIAL`, `LONELY`, `EMPTY`, `UNCONFIRMED`. `sort`: `SEEN`, `NAME`, `CREATED`, `CREDITS`, `RANK`, `BUILDINGS`, `VEHICLES`, `ALLIANCE`, `NUMBER` |
 | `GET /players/{id}` | `PLAYERS_VIEW` | `account`, `alliance`, `buildings`, `vehicles`, `personnel`, `missions`, `transactions`, `logins` (30), `related` (gleiche IP), `warnings` (`id`, `adminName`, `reason`, `createdAt`) |
 | `GET /players/{id}/transactions?before=` | `PLAYERS_VIEW` | Kontoauszug, `before` Pflicht |
 | `GET /players/{id}/state` | `PLAYERS_VIEW` | Snapshot wie `GET /api/v1/state` (Leseansicht), aber ohne geflüsterte Nachrichten |

@@ -13,7 +13,7 @@ final class Names {
 
     private static final Map<String, String> MONEY = Map.ofEntries(Map.entry("mission", "Einsätze"), Map.entry("person", "Transporte und Versorgung"),
             Map.entry("clinic", "Klinikbetrieb"), Map.entry("building", "Gebäude und Ausbau"), Map.entry("vehicle", "Fahrzeuge"),
-            Map.entry("vehicle-order", "Fahrzeuge"), Map.entry("equipment", "Anhänger und Behälter"), Map.entry("refit", "Umrüstungen"),
+            Map.entry("start", "Startkapital"), Map.entry("equipment", "Anhänger und Behälter"), Map.entry("refit", "Umrüstungen"),
             Map.entry("salary", "Gehälter"), Map.entry("course", "Lehrgänge"), Map.entry("dispatcher", "Disponenten"), Map.entry("campaign", "Werbeaktionen"),
             Map.entry("daily", "Tägliche Belohnung"), Map.entry("special", "Besondere Belohnungen"), Map.entry("event", "Events"),
             Map.entry("quest", "Missionen"), Map.entry("medal", "Auszeichnungen"), Map.entry("rank", "Beförderungen"), Map.entry("creator", "Creator-Codes"),

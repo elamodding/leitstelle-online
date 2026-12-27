@@ -61,7 +61,7 @@ watch([topic, days], () => load())
       </div>
       <p v-if="!report" class="empty">Wird berechnet …</p>
       <div v-else class="report" :class="{ busy }">
-        <div class="tiles"><FigureTile v-for="figure in report.figures" :key="figure.label" :figure="figure" against="davor" /></div>
+        <div class="tiles"><FigureTile v-for="figure in report.figures" :key="figure.label" :figure="figure" /></div>
         <div class="charts"><ReportChart v-for="chart in report.charts" :key="`${topic}-${chart.title}`" :chart="chart" /></div>
         <ReportTable v-for="table in report.tables" :key="`${topic}-${table.title}`" :table="table" />
       </div>

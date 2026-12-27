@@ -20,10 +20,10 @@ const path = computed(() => {
     <span class="muted">{{ figure.label }}</span>
     <strong>{{ formatUnit(figure.value, figure.unit) }}<small v-if="figure.unit === 'CREDITS'"> Credits</small></strong>
     <small v-if="difference" class="change" :class="difference.tone" :title="`${against ?? 'davor'}: ${formatUnit(figure.before, figure.unit)}`">
-      <UiIcon v-if="difference.text !== 'unverändert'" :name="difference.up ? 'up' : 'down'" :size="12" /> {{ difference.text }} <span class="muted">{{ against }}</span>
+      <UiIcon v-if="difference.text !== 'unverändert'" :name="difference.up ? 'up' : 'down'" :size="12" /> {{ difference.text }} <span v-if="against" class="muted">{{ against }}</span>
     </small>
     <small v-if="figure.note" class="muted">{{ figure.note }}</small>
-    <svg v-if="path" viewBox="0 0 100 24" preserveAspectRatio="none" aria-hidden="true"><path :d="path" vector-effect="non-scaling-stroke" /></svg>
+    <svg v-if="path" class="trail" viewBox="0 0 100 24" preserveAspectRatio="none" aria-hidden="true"><path :d="path" vector-effect="non-scaling-stroke" /></svg>
   </div>
 </template>
 
@@ -34,6 +34,6 @@ strong small { color: var(--text-muted); font-size: 13px; font-weight: 400; }
 .good { color: #69db7c; }
 .bad { color: #ff8787; }
 .even { color: var(--text-muted); }
-svg { width: 100%; height: 24px; margin-top: 4px; }
-path { fill: none; stroke: #b3aea4; stroke-width: 1.5; }
+.trail { width: 100%; height: 24px; margin-top: 4px; }
+.trail path { fill: none; stroke: #b3aea4; stroke-width: 1.5; }
 </style>
