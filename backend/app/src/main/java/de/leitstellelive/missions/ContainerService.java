@@ -100,6 +100,9 @@ public class ContainerService {
         if (!vehicle.atScene() || vehicle.missionId() != mission.id()) {
             throw ApiException.conflict("Absetzen geht nur an der Einsatzstelle.");
         }
+        if (vehicle.route() != null) {
+            throw ApiException.conflict("Während der Verfolgung lässt sich nichts absetzen.");
+        }
         equipment.drop(vehicle, mission.id(), mission.address());
         if (next != null) {
             equipment.requireStored(vehicle, next);

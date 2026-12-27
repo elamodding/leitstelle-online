@@ -145,11 +145,13 @@ class PersonCare {
         String role = patients.roleOr(PATIENT_ROLE);
         if (roles.contains(role)) {
             boolean hospital = places.stream().anyMatch(b -> b.beds() > 0);
+            // Wer absichert, bleibt dort und versorgt vor Ort.
+            boolean guard = template.procedure() == Catalog.Procedure.GUARD;
             ThreadLocalRandom random = ThreadLocalRandom.current();
             for (int i = count(patients) - count(existing, Kind.PATIENT); i > 0; i--) {
                 addPatient(userId, missionId, template.key(), describe(template), patients.departments(),
                         roles.contains(DOCTOR) && random.nextDouble() < patients.doctorProbability(),
-                        hospital && random.nextDouble() < patients.transportProbability(), role, treatment(patients, tempo), i > 1);
+                        hospital && !guard && random.nextDouble() < patients.transportProbability(), role, treatment(patients, tempo), i > 1);
             }
         }
         if (POLICE_ORGS.contains(template.org()) && template.prisoners().max() > 0) {

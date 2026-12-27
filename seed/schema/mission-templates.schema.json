@@ -498,6 +498,8 @@
         "enum": [
           "CLOSURE",
           "SEARCH",
+          "CHASE",
+          "GUARD",
           "BOMB",
           null
         ]

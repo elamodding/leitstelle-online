@@ -848,7 +848,7 @@ export interface WeatherNow {
 
 /** Bahnsperrung, Suche oder ein Schritt der Bombenentschärfung. `remainingMs` gilt für Tempo 1. */
 export interface MissionStage {
-  kind: 'CLOSURE' | 'SEARCH' | 'SECURE' | 'EVACUATE' | 'DEFUSE'
+  kind: 'CLOSURE' | 'SEARCH' | 'CHASE' | 'SECURE' | 'EVACUATE' | 'DEFUSE'
   totalMs: number
   remainingMs: number
   speed: number
@@ -913,6 +913,10 @@ export interface Mission {
   aidUntil?: string
   /** Abschnitte vor der eigentlichen Arbeit. */
   phases: MissionStage[]
+  /** Absicherung: Sie dauert nach der Uhr, Booster kürzen sie nicht. */
+  guard: boolean
+  /** Weg des flüchtenden Wagens, solange er fährt. `lat` und `lon` zeigen dann, wo er zuletzt war. */
+  flight?: { route: Route; departAt: string; arriveAt: string }
   /** Hilfe, die zusätzliche Credits bringt. */
   extras: { kind: 'TOW' | 'PSNV' | 'CARE'; label: string; there: boolean; enroute: boolean; types: number[] }[]
   /** Zugeordnete Fahrzeuge aller Beteiligten. */

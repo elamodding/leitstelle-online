@@ -1,6 +1,7 @@
 package de.leitstellelive.missions;
 
 import de.leitstellelive.content.Catalog.MissionTemplate;
+import de.leitstellelive.content.Catalog.Procedure;
 import de.leitstellelive.core.GameSettings;
 import de.leitstellelive.jobs.JobService;
 import de.leitstellelive.missions.MissionRepository.Mission;
@@ -39,7 +40,7 @@ class Surprises {
 
     /** Nur für zufällig entstandene Einsätze. Schlimmer kommt es nur, wo die Vorlage eine Eskalation kennt. */
     void roll(long missionId, MissionTemplate template) {
-        if (!settings.getBoolean("feature.surprises")) {
+        if (!settings.getBoolean("feature.surprises") || template.procedure() == Procedure.GUARD || template.procedure() == Procedure.CHASE) {
             return;
         }
         double ticket = ThreadLocalRandom.current().nextDouble();

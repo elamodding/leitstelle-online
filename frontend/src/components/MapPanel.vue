@@ -12,7 +12,7 @@ import { bandOf, cornerOf, COVERAGE_COLORS, MAX_COVERAGE_MINUTES, TILE, tilesOf 
 import { formatDuration, formatKm, formatNumber } from '@/lib/format'
 import { containerOf, LOADED, loadingAt, type Loading } from '@/lib/container'
 import { imageUrl, mirrored, packHitch, packVehicleIcon } from '@/lib/graphics'
-import { buildingIcon, carIcon, containerIcon, orgIcon, trailerIcon, uploadedIcon, vehicleIcon } from '@/lib/icons'
+import { buildingIcon, carIcon, containerIcon, FLIGHT_SVG, orgIcon, trailerIcon, uploadedIcon, vehicleIcon } from '@/lib/icons'
 import { isMajor, PHASE_LABEL, phaseOf, type MissionPhase } from '@/lib/mission'
 import { isStill } from '@/lib/motion'
 import { driveAt, isEmergency, poseAt } from '@/lib/route'
@@ -66,6 +66,9 @@ const containerMarkers = new Map<number, LookMarker>()
 const memberMarkers = new Map<number, LookMarker>()
 type MissionMarker = L.Marker & { look?: string; phase?: MissionPhase }
 const missionMarkers = new Map<number, MissionMarker>()
+/** Flüchtende Wagen. Solange einer fährt, steht er für seinen Einsatz. */
+const flightLayer = L.layerGroup()
+const flightMarkers = new Map<number, VehicleMarker>()
 /** `heading` läuft der Fahrtrichtung weich hinterher. */
 type VehicleMarker = L.Marker & { heading?: number; tow?: Tow; hitch?: number; loading?: Loading }
 let vehicleScale = 1
@@ -161,6 +164,7 @@ onMounted(async () => {
   syncVehicles()
   noticeArrivals()
   responderLayer.addTo(layers.vehicles)
+  flightLayer.addTo(map)
   syncResponders()
   if (game.buildings.size) {
     map.fitBounds(L.latLngBounds([...game.buildings.values()].map((b) => [b.lat, b.lon])).pad(0.3), { maxZoom: 13 })
@@ -372,12 +376,14 @@ function syncMemberBuildings() {
 let started = false
 
 function syncMissions() {
+  syncFlights()
+  const shown = new Map([...game.shownMissions].filter(([, m]) => !m.flight))
   for (const layer of [layers.missions, layers.alliance]) {
     const markers = new Map([...missionMarkers].filter(([, marker]) => layer.hasLayer(marker)))
-    removeMissing(markers, game.shownMissions, layer)
+    removeMissing(markers, shown, layer)
   }
-  for (const id of missionMarkers.keys()) if (!game.shownMissions.has(id)) missionMarkers.delete(id)
-  for (const mission of game.shownMissions.values()) {
+  for (const id of missionMarkers.keys()) if (!shown.has(id)) missionMarkers.delete(id)
+  for (const mission of shown.values()) {
     const phase = phaseOf(mission)
     let marker = missionMarkers.get(mission.id)
     // Beim Abfragen und Klären eines Notrufs ändern sich auch Organisation, Stichwort und Ort.
@@ -405,6 +411,29 @@ function syncMissions() {
     marker.look = look
   }
   started = true
+}
+
+function syncFlights() {
+  const flights = new Map([...game.shownMissions].filter(([, m]) => m.flight))
+  removeMissing(flightMarkers, flights, flightLayer)
+  for (const mission of flights.values()) {
+    if (flightMarkers.has(mission.id)) continue
+    const marker: VehicleMarker = L.marker([mission.lat, mission.lon], { icon: icon(`<div class="marker-flight">${FLIGHT_SVG}</div>`, 'marker-vehicle', 26), title: mission.keyword, zIndexOffset: 700 })
+      .bindTooltip(label(mission.keyword), { direction: 'top', offset: [0, -14], permanent: true })
+      .on('click', () => (game.dialog = { kind: 'mission', id: mission.id }))
+    flightMarkers.set(mission.id, marker)
+    flightLayer.addLayer(marker)
+  }
+}
+
+function moveFlights(now: number, passed: number) {
+  for (const [id, marker] of flightMarkers) {
+    const flight = game.shownMissions.get(id)?.flight
+    if (!flight) continue
+    const pose = poseAt(flight.route, now - new Date(flight.departAt).getTime())
+    marker.setLatLng([pose.lat, pose.lon])
+    turnMarker(marker, pose.bearing, passed)
+  }
 }
 
 /** Zeichen für einen Augenblick, zum Beispiel der Verdienst an der Einsatzstelle. */
@@ -439,8 +468,8 @@ function reportButton(id: number, name: string) {
   return button
 }
 
-/** Auf der Karte ist nur, wer unterwegs ist. Auf der Wache und am Einsatzort steht schon ein Symbol. */
-const isMoving = (v: Vehicle) => ([1, 3, 7, 8].includes(v.status) || !!v.schoolTrip) && !!v.route
+/** Auf der Karte ist nur, wer unterwegs ist. Auf der Wache und am Einsatzort steht schon ein Symbol. Bei einer Verfolgung bleibt Status 4, das Fahrzeug fährt aber. */
+const isMoving = (v: Vehicle) => ([1, 3, 4, 5, 7, 8].includes(v.status) || !!v.schoolTrip) && !!v.route
 
 function syncVehicles() {
   const outside = new Map([...game.vehicles, ...(onlyShared.value ? game.comradeVehicles : game.comrades)].filter(([, v]) => isMoving(v)))
@@ -602,6 +631,7 @@ function draw(time: number) {
     }
     moveResponders(now, time - lastFrame)
   }
+  moveFlights(game.serverNow(), time - lastFrame)
   // Nur das nächste Fahrzeug ist zu hören, ein ganzer Zug wäre nur Lärm.
   if (slow) {
     sound(horn?.kind, horn?.volume)

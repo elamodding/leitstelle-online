@@ -471,6 +471,10 @@ Organisation, Ausbildung oder Eigenschaft dazu; `present` zählt die Personen mi
 und 5. `workEndsAt` ist gesetzt, solange abgearbeitet wird. `workRemainingMs: 0` ohne `workEndsAt` heißt: Die
 Arbeit ist fertig, der Einsatz wartet auf den Abtransport.
 
+- `phases`: Abschnitte vor der Arbeit, `kind` ist `CLOSURE`, `SEARCH`, `CHASE`, `SECURE`, `EVACUATE` oder `DEFUSE`.
+- `guard`: Absicherung. Sie dauert nach der Uhr, Booster kürzen sie nicht. Läuft sie, zählt sie nicht zur Höchstzahl offener Einsätze.
+- `flight`: nur solange ein Wagen flüchtet: `route`, `departAt`, `arriveAt`. `lat` und `lon` sind dann sein Ort beim Abruf. Fahrzeuge in
+  der Verfolgung behalten Status 4 und haben trotzdem eine `route`.
 - `protocol`: das Einsatzprotokoll aus der Notrufabfrage, ohne eines leer.
 - `call`: nur bei einem [Notruf](#notruf), dessen Lage noch nicht vor Ort bestätigt ist.
 - `special`: `"ADMIN"`, `"EVENT"` oder `"TEST"` (ohne Vergütung) bei vom Team erzeugten Einsätzen, `"ALLIANCE_EVENT"` bei

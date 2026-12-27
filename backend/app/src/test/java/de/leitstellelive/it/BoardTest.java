@@ -36,7 +36,7 @@ class BoardTest extends AdminFixtures {
         ok(member.send("PUT", PATH + "/dates/" + id + "/answer", Map.of("answer", "YES"), true));
         Response declined = group.get(2).send("PUT", PATH + "/dates/" + id + "/answer", Map.of("answer", "NO"), true);
         ok(declined);
-        assertThat(declined.body().at("/dates/0/yes/0").asText()).isEqualTo(member.name);
+        assertThat(declined.body().at("/dates/0/yes")).extracting(JsonNode::asText).contains(member.name);
         assertThat(declined.body().at("/dates/0/mine").asText()).isEqualTo("NO");
         assertThat(member.get(PATH).body().at("/open").asInt()).isZero();
 

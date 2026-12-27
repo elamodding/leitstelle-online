@@ -247,7 +247,8 @@ class EmergencyCallTest extends AllianceFixtures {
             generator.run(player.id);
             return value(calls, player.id, Long.class) > 0;
         });
-        long mission = player.get("/api/v1/state").body().at("/missions/0/id").asLong();
+        // Krankentransporte kommen ohne Notruf und können schon in der Liste stehen.
+        long mission = value("SELECT min(id) FROM missions WHERE user_id = :id AND call_state IS NOT NULL", player.id, Long.class);
         ok(player.post("/api/v1/missions/" + mission + "/call/answer", null));
         JsonNode view = missionView(player, mission);
         // Zur Auswahl steht nur, was dieser Spieler auch bekommen könnte.

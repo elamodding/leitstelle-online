@@ -116,6 +116,24 @@ public record Route(double distance, long timeMs, double[][] points, long[] time
                 Arrays.stream(junctions).map(j -> j <= index ? j : j + 1).toArray(), emergency);
     }
 
+    /** Nur der Anfang der Fahrt, {@code millis} lang. */
+    public Route first(long millis) {
+        if (millis >= timeMs) {
+            return this;
+        }
+        int next = 1;
+        while (next < times.length - 1 && times[next] < millis) {
+            next++;
+        }
+        LatLon end = positionAt(Instant.EPOCH, Instant.EPOCH.plusMillis(millis));
+        double[][] start = Arrays.copyOf(points, next + 1);
+        long[] at = Arrays.copyOf(times, next + 1);
+        start[next] = new double[] {end.lon(), end.lat()};
+        at[next] = millis;
+        int last = next;
+        return new Route(distance * millis / timeMs, millis, start, at, Arrays.stream(junctions).filter(j -> j < last).toArray(), emergency);
+    }
+
     /** Nur das Ende der Fahrt, das höchstens {@code millis} dauert. Das Tempo bleibt. */
     public Route last(long millis) {
         long skipped = timeMs - millis;

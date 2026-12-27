@@ -367,7 +367,11 @@ public class Catalog {
         /** Jemanden suchen. */
         SEARCH,
         /** Sperrkreis, Evakuierung, Entschärfung. */
-        BOMB
+        BOMB,
+        /** Ein Wagen flüchtet, die Streifen fahren hinterher. */
+        CHASE,
+        /** Theaterwache, Sanitätsdienst und Ähnliches: Bindet die Fahrzeuge oft für Stunden. */
+        GUARD
     }
 
     /**

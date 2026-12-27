@@ -47,6 +47,8 @@ class MissionRepository {
      * @param phases     Abschnitte vor der Arbeit, meist leer
      * @param extras     Hilfe, die zusätzliche Credits bringt
      * @param surprise   was sich erst vor Ort zeigt, siehe {@link Surprises.Surprise}, sonst {@code null}
+     * @param guard      Absicherung, die ihre Fahrzeuge nach der Uhr bindet
+     * @param flight     Weg des flüchtenden Wagens, {@code null} ohne Verfolgung. Solange er fährt, ist {@code position} bei ihm
      * @param callState  Stand der Notrufabfrage, {@code null} bei gewöhnlichen Einsätzen
      */
     record Mission(long id, long userId, String org, String keyword, String previousKeyword, String description,
@@ -55,7 +57,7 @@ class MissionRepository {
                    String escalatesTo, Reinforcement reinforcement, String ownerName, Long allianceId,
                    boolean major, boolean global, int scale, Instant expiresAt, String special, CallState callState,
                    Call call, double creditsFactor, String dispatcher, Instant aidUntil, List<Phase> phases,
-                   List<Extra> extras, String surprise) {
+                   List<Extra> extras, String surprise, boolean guard, Flight flight) {
 
         /** Vor der eigentlichen Arbeit ist noch etwas zu tun, siehe {@link Phases}. */
         /** Testeinsätze und Übungen bringen keine Credits. */
@@ -105,7 +107,7 @@ class MissionRepository {
                    work_remaining_ms, work_ends_at, work_speed, created_at, version, escalates_to, reinforcement_json,
                    (SELECT u.name FROM users u WHERE u.id = missions.user_id) AS owner_name, alliance_id, major, global, scale,
                    expires_at, special,
-                   call_state, call_json, credits_factor, dispatcher, aid_until, phases_json, extras_json, surprise
+                   call_state, call_json, credits_factor, dispatcher, aid_until, phases_json, extras_json, surprise, guard, flight_json
             FROM missions
             """;
 
@@ -247,7 +249,7 @@ class MissionRepository {
 
     long countOpen(long userId) {
         return db.sql("SELECT count(*) FROM missions WHERE user_id = :user AND state = 'OPEN' AND NOT major "
-                        + "AND special IS NULL")
+                        + "AND special IS NULL AND NOT (guard AND work_ends_at IS NOT NULL)")
                 .param("user", userId).query(Long.class).single();
     }
 
@@ -286,6 +288,28 @@ class MissionRepository {
     void setPhases(long id, List<Phase> phases) {
         db.sql("UPDATE missions SET phases_json = :phases::jsonb, started_at = coalesce(started_at, :now), version = version + 1 WHERE id = :id")
                 .param("phases", json.write(phases)).param("now", ts(Sql.now())).param("id", id).update();
+    }
+
+    /** Eine lange Absicherung. */
+    void bind(long id, int durationSeconds, long credits) {
+        // Nach einer Verschärfung ist ein Teil der Arbeit schon getan, und Abschläge gelten weiter.
+        db.sql("UPDATE missions SET guard = true, work_remaining_ms = round(work_remaining_ms::numeric * :duration / duration_seconds), duration_seconds = :duration, "
+                        + "credits = CASE WHEN special IN ('TEST', 'EXERCISE') THEN 0 ELSE round(:credits * credits_factor) + bonus_credits END WHERE id = :id")
+                .param("duration", durationSeconds).param("credits", credits).param("id", id).update();
+    }
+
+    /** Fluchtweg, nach dem Halt samt neuer Einsatzstelle. */
+    void setFlight(long id, Flight flight) {
+        db.sql("UPDATE missions SET flight_json = :flight::jsonb, version = version + 1 WHERE id = :id").param("flight", json.write(flight)).param("id", id).update();
+        if (flight.over()) {
+            LatLon at = flight.positionAt(flight.arriveAt());
+            db.sql("UPDATE missions SET geom = ST_SetSRID(ST_MakePoint(:lon, :lat), 4326)::geography WHERE id = :id")
+                    .param("lat", at.lat()).param("lon", at.lon()).param("id", id).update();
+        }
+    }
+
+    void setAddress(long id, String address) {
+        db.sql("UPDATE missions SET address = :address, version = version + 1 WHERE id = :id").param("address", address).param("id", id).update();
     }
 
     void setExtras(long id, Collection<Extra> extras) {
@@ -421,7 +445,7 @@ class MissionRepository {
                             keyword = :keyword, description = :description, requirements_json = :requirements::jsonb,
                             credits = CASE WHEN special IN ('TEST', 'EXERCISE') THEN 0 ELSE round(:credits * credits_factor) + bonus_credits END,
                             duration_seconds = :duration, work_remaining_ms = :remaining,
-                            escalates_to = :next, reinforcement_json = :reinforcement::jsonb, version = version + 1
+                            escalates_to = :next, reinforcement_json = :reinforcement::jsonb, guard = false, version = version + 1
                         WHERE id = :id""")
                 .param("template", target.id()).param("org", target.org()).param("keyword", target.keyword())
                 .param("description", target.description()).param("requirements", target.requirementsJson())
@@ -498,10 +522,12 @@ class MissionRepository {
     }
 
     private Mission map(ResultSet rs, int row) throws SQLException {
+        Flight flight = json.read(rs.getString("flight_json"), Flight.class);
         return new Mission(rs.getLong("id"), rs.getLong("user_id"), rs.getString("org"), rs.getString("keyword"),
                 rs.getString("previous_keyword"), rs.getString("description"),
                 json.read(rs.getString("requirements_json"), JsonNode.class), rs.getLong("credits"),
-                rs.getInt("duration_seconds"), new LatLon(rs.getDouble("lat"), rs.getDouble("lon")),
+                rs.getInt("duration_seconds"), flight != null && !flight.over() ? flight.positionAt(Sql.now())
+                : new LatLon(rs.getDouble("lat"), rs.getDouble("lon")),
                 rs.getString("address"), State.valueOf(rs.getString("state")), rs.getLong("work_remaining_ms"),
                 Sql.instant(rs, "work_ends_at"), rs.getDouble("work_speed"), Sql.instant(rs, "created_at"), rs.getLong("version"),
                 rs.getString("escalates_to"), json.read(rs.getString("reinforcement_json"), Reinforcement.class),
@@ -510,6 +536,6 @@ class MissionRepository {
                 rs.getString("call_state") == null ? null : CallState.valueOf(rs.getString("call_state")),
                 json.read(rs.getString("call_json"), Call.class), rs.getDouble("credits_factor"), rs.getString("dispatcher"),
                 Sql.instant(rs, "aid_until"), list(rs.getString("phases_json"), PHASES), list(rs.getString("extras_json"), EXTRAS),
-                rs.getString("surprise"));
+                rs.getString("surprise"), rs.getBoolean("guard"), flight);
     }
 }

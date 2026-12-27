@@ -54,12 +54,15 @@ class Phases {
             case BOMB -> List.of(Phase.of(Kind.SECURE, part(duration, share("procedure.secureShare"))),
                     Phase.of(Kind.EVACUATE, part(duration, share("procedure.evacuateShare"))),
                     Phase.of(Kind.DEFUSE, part(duration, share("procedure.defuseShare"))));
+            case CHASE -> settings.getLong("procedure.chaseSeconds") == 0 ? List.of()
+                    : List.of(Phase.of(Kind.CHASE, 1000 * settings.getLong("procedure.chaseSeconds")));
+            case GUARD -> List.of();
         };
     }
 
-    /** So viel Arbeit bleibt nach den Abschnitten übrig. Die Zeit der Sperrung kommt dazu, die übrigen sind Teil der Dauer. */
+    /** So viel Arbeit bleibt nach den Abschnitten übrig. Die Zeit von Sperrung und Verfolgung kommt dazu, die übrigen sind Teil der Dauer. */
     long workAfter(List<Phase> phases, int durationSeconds) {
-        long spent = phases.stream().filter(p -> p.kind() != Kind.CLOSURE).mapToLong(Phase::totalMs).sum();
+        long spent = phases.stream().filter(p -> p.kind() != Kind.CLOSURE && p.kind() != Kind.CHASE).mapToLong(Phase::totalMs).sum();
         return Math.max(MIN_MS / 2, 1000L * durationSeconds - spent);
     }
 
@@ -116,7 +119,7 @@ class Phases {
             case SECURE -> Math.min(3, 0.5 + 0.5 * units.stream()
                     .filter(u -> u.type().org().equals("police") || u.type().org().equals("federal-police")).count());
             case EVACUATE -> Math.min(3, 0.75 + sum(units, "evac") / 60.0 + crew(units) / 60.0);
-            case DEFUSE -> fulfilled ? 1 : 0;
+            case CHASE, DEFUSE -> fulfilled ? 1 : 0;
         };
     }
 

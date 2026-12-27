@@ -19,6 +19,8 @@ import org.junit.jupiter.api.Test;
 /** Besondere Abläufe: Abschnitte vor der Arbeit, Zusatzhilfe, Amtshilfe, Kolonne und Überraschungen. */
 class ProcedureTest extends StaffFixtures {
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private de.leitstellelive.missions.MissionGenerator generator;
     private Client player;
 
     @BeforeEach
@@ -199,6 +201,128 @@ class ProcedureTest extends StaffFixtures {
         player.alarm(mission, first, second);
         assertThat(Duration.between(departs(second), departs(first)).toSeconds()).isBetween(298L, 302L);
         settings.set("aid.standby", 6);
+    }
+
+    private static final String TWO_LF = ONE_LF.replace("\"count\":1", "\"count\":2");
+
+    private JsonNode onMap(long vehicle) {
+        for (JsonNode v : player.get("/api/v1/state").body().get("vehicles")) {
+            if (v.get("id").asLong() == vehicle) {
+                return v;
+            }
+        }
+        throw new AssertionError("Fahrzeug fehlt");
+    }
+
+    /** Zum Einsatz geht es sofort, überallhin sonst mit 60 km/h. */
+    private void chaseRoads() {
+        settings.set("procedure.chaseSeconds", 60);
+        settings.set("procedure.chaseMaxSeconds", 600);
+        routing.routes = (from, to) -> java.util.Optional.of(de.leitstellelive.routing.Route.straight(from, to, to.equals(SCENE) ? 1_000_000 : 60));
+    }
+
+    private double fromScene(JsonNode mission) {
+        return Math.hypot(mission.get("lat").asDouble() - SCENE.lat(), mission.get("lon").asDouble() - SCENE.lon());
+    }
+
+    @Test
+    void patrolsFollowTheFleeingCarUntilItStops() {
+        chaseRoads();
+        long first = car();
+        long second = car();
+        long mission = special("police", TWO_LF, 300, Procedure.CHASE, List.of(), List.of());
+        player.alarm(mission, first);
+        eventually().untilAsserted(() -> assertThat(view(mission).hasNonNull("flight")).isTrue());
+        JsonNode chasing = onMap(first);
+        assertThat(chasing.get("status").asInt()).isEqualTo(4);
+        assertThat(chasing.get("route").get("emergency").asBoolean()).isTrue();
+        Instant end = Instant.parse(view(mission).get("flight").get("arriveAt").asText());
+        assertThat(Instant.parse(chasing.get("arriveAt").asText())).isAfter(end);
+        assertThat(view(mission).get("phases").get(0).has("endsAt")).as("einer allein stoppt ihn nicht").isFalse();
+
+        // Der Weg der Flucht steht fest, die zweite Streife braucht jetzt auch zum fahrenden Wagen keine Zeit.
+        routing.routes = (from, to) -> java.util.Optional.of(de.leitstellelive.routing.Route.straight(from, to, 1_000_000));
+        player.alarm(mission, second);
+        eventually().untilAsserted(() -> assertThat(view(mission).get("phases").get(0).hasNonNull("endsAt")).isTrue());
+        // So, als wären beide schon eine Weile unterwegs.
+        for (String at : List.of("departAt", "arriveAt")) {
+            db.sql("UPDATE missions SET flight_json = jsonb_set(flight_json, ARRAY[:at], to_jsonb(to_char((flight_json->>:at)::timestamptz at time zone 'UTC' - interval '100 seconds', "
+                    + "'YYYY-MM-DD\"T\"HH24:MI:SS.MS\"Z\"'))) WHERE id = :id").param("at", at).param("id", mission).update();
+        }
+        db.sql("UPDATE vehicles SET depart_at = depart_at - interval '98 seconds', arrive_at = arrive_at - interval '98 seconds' WHERE id IN (:ids)")
+                .param("ids", List.of(first, second)).update();
+        skipPhase(mission);
+        assertThat(view(mission).hasNonNull("flight")).isFalse();
+        assertThat(fromScene(view(mission))).isGreaterThan(0.005);
+        assertThat(reports(mission)).contains("Der Wagen ist gestoppt.");
+        eventually().untilAsserted(() -> {
+            assertThat(onMap(first).get("status").asInt()).isEqualTo(4);
+            assertThat(onMap(second).get("status").asInt()).isEqualTo(4);
+            assertThat(view(mission).hasNonNull("workEndsAt")).isTrue();
+        });
+        assertThat(onMap(first).hasNonNull("route")).isFalse();
+        assertThat(onMap(first).get("lat").asDouble()).isCloseTo(view(mission).get("lat").asDouble(), org.assertj.core.data.Offset.offset(1e-4));
+    }
+
+    @Test
+    void theDriverGivesUpAtTheEndOfHisWay() {
+        chaseRoads();
+        settings.set("procedure.chaseMaxSeconds", 1);
+        long car = car();
+        long mission = special("police", TWO_LF, 300, Procedure.CHASE, List.of(), List.of());
+        player.alarm(mission, car);
+        eventually().untilAsserted(() -> assertThat(reports(mission)).contains("Der Fahrer gibt auf und hält von selbst an."));
+        JsonNode view = view(mission);
+        assertThat(view.hasNonNull("flight")).isFalse();
+        assertThat(view.hasNonNull("workEndsAt")).as("eine Streife fehlt").isFalse();
+        assertThat(fromScene(view)).isGreaterThan(0);
+    }
+
+    /** Der Fluchtweg endet in einer Sackgasse und führt dieselbe Straße zurück. */
+    @Test
+    void whoStandsBehindTheStoppedCarStaysThere() {
+        chaseRoads();
+        settings.set("procedure.chaseSeconds", 600);
+        double[] turn = {SCENE.lon() + 0.02, SCENE.lat()};
+        double[] stop = {SCENE.lon() + 0.01, SCENE.lat()};
+        var way = new de.leitstellelive.routing.Route(3000, 90_000, new double[][] {{SCENE.lon(), SCENE.lat()}, turn, stop}, new long[] {0, 60_000, 90_000});
+        long car = car();
+        long mission = special("police", TWO_LF, 300, Procedure.CHASE, List.of(), List.of());
+        player.alarm(mission, car);
+        eventually().untilAsserted(() -> assertThat(view(mission).hasNonNull("flight")).isTrue());
+        Instant start = Instant.now().minusSeconds(200).truncatedTo(java.time.temporal.ChronoUnit.MILLIS);
+        db.sql("UPDATE missions SET flight_json = :f::jsonb WHERE id = :id").param("id", mission)
+                .param("f", mapper.valueToTree(java.util.Map.of("route", way, "departAt", start.toString(), "arriveAt", start.plusSeconds(90).toString(), "over", false)).toString()).update();
+        db.sql("UPDATE vehicles SET route_json = NULL, depart_at = NULL, arrive_at = NULL, geom = ST_SetSRID(ST_MakePoint(:lon, :lat), 4326)::geography WHERE id = :id")
+                .param("lon", stop[0]).param("lat", stop[1]).param("id", car).update();
+        missions.chase(mission);
+        assertThat(reports(mission)).contains("Der Fahrer gibt auf und hält von selbst an.");
+        assertThat(onMap(car).get("status").asInt()).isEqualTo(4);
+        assertThat(onMap(car).hasNonNull("route")).isFalse();
+    }
+
+    @Test
+    void guardsLastByTheClockAndPayForIt() {
+        settings.set("guard.longShare", 1.0);
+        settings.set("guard.fleet", 1);
+        settings.set("guard.minMinutes", 90);
+        settings.set("guard.maxMinutes", 90);
+        settings.set("guard.creditsPerMinute", 10);
+        assertThat(view(special("fire", TWO_LF, 300, Procedure.GUARD, List.of(), List.of())).get("durationSeconds").asInt()).as("zu wenige Fahrzeuge").isEqualTo(300);
+        car();
+        car();
+        long mission = special("fire", TWO_LF, 300, Procedure.GUARD, List.of(), List.of());
+        JsonNode view = view(mission);
+        assertThat(view.get("guard").asBoolean()).isTrue();
+        assertThat(view.get("durationSeconds").asInt()).isEqualTo(5400);
+        assertThat(view.get("credits").asLong()).isEqualTo(1000 + 90 * 2 * 10);
+        // Läuft sie, macht sie Platz für den nächsten Einsatz.
+        db.sql("UPDATE missions SET building_id = (SELECT min(id) FROM buildings WHERE user_id = :u) WHERE id = :id").param("u", player.id).param("id", mission).update();
+        assertThat(generator.open(player.id).values()).containsExactly(1L);
+        db.sql("UPDATE missions SET work_ends_at = now() + interval '1 hour' WHERE id = :id").param("id", mission).update();
+        assertThat(generator.open(player.id)).isEmpty();
+        settings.set("guard.longShare", 0.0);
+        assertThat(view(special("fire", TWO_LF, 300, Procedure.GUARD, List.of(), List.of())).get("durationSeconds").asInt()).isEqualTo(300);
     }
 
     @Test

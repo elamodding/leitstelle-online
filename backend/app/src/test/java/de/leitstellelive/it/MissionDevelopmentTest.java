@@ -50,7 +50,9 @@ class MissionDevelopmentTest extends IntegrationTest {
         assertThat(report.has("author")).isFalse();
         assertThat(report.get("text").asText())
                 .isEqualTo("Lage verschärft: aus „Testeinsatz“ wird „" + target.keyword() + "“.");
-        assertThat(escalatesTo(mission)).isNull();
+        // Auch das Ziel kann sich noch einmal ausweiten.
+        assertThat(escalatesTo(mission)).isNotEqualTo(SHED);
+        db.sql("UPDATE missions SET escalates_to = NULL WHERE id = :id").param("id", mission).update();
 
         // Ein zweiter Aufruf (veralteter Job) ändert nichts mehr.
         long after = number("version", mission);

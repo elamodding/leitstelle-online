@@ -61,6 +61,8 @@ const CAR_BODY = '<rect x="7.6" y="3.5" width="8.8" height="17" rx="3"/>'
 const CAR_GLASS = `<path d="M9 8.2h6l.6-1.7H8.4zM9 16.4h6l.5 1.4h-7z" ${GLASS}/>`
 
 export const VEHICLE_SVG = topView(TRUCK_BODY, `${TRUCK_GLASS}<path d="M9 12h6M9 15.5h6M9 19h6" stroke="#fff" stroke-opacity=".6" stroke-width="1"/>`, [9.2, 14.8, 6.3], 22)
+/** Flüchtender Wagen von oben. */
+export const FLIGHT_SVG = topView(CAR_BODY, CAR_GLASS, [10, 14, 11], 19.8)
 const LADDER_SVG = topView(TRUCK_BODY, `${TRUCK_GLASS}<path d="M10 4v17M14 4v17M10 8h4M10 11h4M10 14h4M10 17h4M10 20h4" stroke="#eee" stroke-width="1.1"/>`, [8.9, 15.1, 6.3], 22)
 const AMBULANCE_SVG = topView('<rect x="7.3" y="2" width="9.4" height="20" rx="1.8"/>', `<path d="M8.7 4.6h6.6v1.8H8.7z" ${GLASS}/><path d="M12 11.5v6M9 14.5h6" stroke="#fff" stroke-width="2"/>`, [9.2, 14.8, 8.4], 21.3)
 const CAR_SVG = topView(CAR_BODY, CAR_GLASS, [10, 14, 11], 19.8)

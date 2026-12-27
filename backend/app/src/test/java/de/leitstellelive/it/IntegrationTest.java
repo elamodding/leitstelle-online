@@ -94,6 +94,7 @@ abstract class IntegrationTest {
         settings.set("feature.traffic", false);
         settings.set("transport.detainedShare", 0);
         settings.set("feature.surprises", false);
+        settings.set("guard.longShare", 0);
         settings.set("customs.findShare", 0);
         // Hauptamtliche rücken in den meisten Tests sofort aus.
         for (String org : List.of("fire", "ems", "police", "other", "bundeswehr", "standby")) {

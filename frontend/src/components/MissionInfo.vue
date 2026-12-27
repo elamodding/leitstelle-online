@@ -2,8 +2,8 @@
 import { computed, ref } from 'vue'
 import { useGame } from '@/game'
 import { PROTOCOL_FIELDS } from '@/lib/call'
-import { formatDateTime, formatDuration, formatFactor, formatNumber } from '@/lib/format'
-import { currentStage } from '@/lib/mission'
+import { formatClock, formatDateTime, formatDuration, formatFactor, formatNumber } from '@/lib/format'
+import { waitsForTransport, currentStage } from '@/lib/mission'
 import { isLed } from '@/lib/staff'
 import type { Mission } from '@/lib/types'
 import NoteBox from './NoteBox.vue'
@@ -25,6 +25,7 @@ const large = computed(() => !props.mission.global && game.limits.leaderBonus > 
 const STAGE_HINT = {
   CLOSURE: 'Erst muss die Strecke gesperrt sein, vorher darf niemand ans Gleis. Mit Bundespolizei oder dem Notfallmanager der Bahn geht das am schnellsten.',
   SEARCH: 'Erst wird gesucht. Mehr Kräfte, Hunde, Drohnen und Hubschrauber finden schneller.',
+  CHASE: 'Sobald die erste Streife da ist, gibt der Fahrer Gas. Sind genug Streifen an ihm dran, ist er bald gestoppt. Weitere fahren ihm hinterher.',
   SECURE: 'Zuerst entsteht ein Sperrkreis. Mehr Polizei macht das schneller.',
   EVACUATE: 'Die Anwohner müssen raus. Busse und mehr Kräfte beschleunigen die Evakuierung.',
   DEFUSE: 'Entschärft wird erst, wenn alles Geforderte vor Ort ist.',
@@ -57,6 +58,7 @@ const pumping = computed(() => props.mission.requirements.some((r) => r.label.in
         <dl class="protocol"><template v-for="note in notes" :key="note.key"><dt>{{ note.label }}</dt><dd>{{ note.text }}</dd></template></dl>
       </details>
       <p v-if="stage && !mission.call" class="split stage">{{ STAGE_HINT[stage.kind] }}</p>
+      <p v-if="mission.guard && !mission.call && !waitsForTransport(mission)" class="split stage">{{ mission.workEndsAt ? `Die Fahrzeuge bleiben bis ${formatClock(mission.workEndsAt)} Uhr dort.` : `Die Fahrzeuge bleiben ${formatDuration(mission.workRemainingMs / 1000)} dort, sobald alles Geforderte da ist.` }}</p>
       <p v-if="aidWait !== undefined" class="split aid" role="status">{{ aidWait > 0 ? `Amtshilfe der Bundeswehr beantragt, noch ${formatDuration(aidWait)}` : 'Amtshilfe der Bundeswehr genehmigt' }}</p>
       <div v-if="mission.extras.length && !mission.global && game.limits.extraBonus > 0" class="split">
         <p>Willkommene Hilfe, je {{ Math.round(game.limits.extraBonus * 100) }} % mehr Credits:</p>

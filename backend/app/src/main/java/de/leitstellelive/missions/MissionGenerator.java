@@ -47,6 +47,8 @@ public class MissionGenerator implements JobHandler {
 
     static final String JOB = "mission.generate";
     private static final int ATTEMPTS = 3;
+    /** Ein Krankentransport verlangt diesen Wagen. */
+    private static final String TRANSPORT = "KTW";
     private static final long FIRST_MISSION_SECONDS = 15;
     /** So lange nach dem letzten Lebenszeichen gilt jemand als gegangen, kurze Verbindungsabbrüche zählen nicht. */
     private static final long AWAY_SECONDS = 120;
@@ -180,10 +182,10 @@ public class MissionGenerator implements JobHandler {
                 ? built(station).mapToInt(Extension::extraRadius).sum() * ThreadLocalRandom.current().nextDouble() : 0;
     }
 
-    /** Offene Einsätze je Wache, bei der sie entstanden sind. */
+    /** Offene Einsätze je Wache, bei der sie entstanden sind. Laufende Absicherungen zählen wie in {@code countOpen} nicht. */
     public Map<Long, Long> open(long userId) {
         return counts("SELECT building_id, count(*) FROM missions WHERE user_id = :user AND state = 'OPEN' "
-                + "AND NOT major AND special IS NULL AND building_id IS NOT NULL GROUP BY building_id", "user", userId);
+                + "AND NOT major AND special IS NULL AND NOT (guard AND work_ends_at IS NOT NULL) AND building_id IS NOT NULL GROUP BY building_id", "user", userId);
     }
 
     private Map<Long, Long> counts(String sql, String name, Object value) {
@@ -409,22 +411,29 @@ public class MissionGenerator implements JobHandler {
         Map<Building, Map<MissionTemplate, Double>> perStation = new LinkedHashMap<>();
         Instant now = Sql.now();
         Stream.concat(catalog.missionTemplates().stream(), catalog.seasonalTemplates().stream().filter(t -> boost.containsKey(t.key())))
-                .filter(t -> isPossible(t, usable, fleet) && (!strict || fits(t, stations))).forEach(t -> {
+                .filter(t -> weight(t) > 0 && isPossible(t, usable, fleet) && (!strict || fits(t, stations))).forEach(t -> {
                     List<Building> near = near(t, stations).stream().filter(free::contains).filter(b -> weather.suits(t, b.position(), now)).toList();
                     if (!near.isEmpty()) {
                         unlocked.add(t);
                     }
-                    near.forEach(b -> perStation.computeIfAbsent(b, k -> new LinkedHashMap<>()).put(t, t.weight() * weather.missionFactor(t)
+                    near.forEach(b -> perStation.computeIfAbsent(b, k -> new LinkedHashMap<>()).put(t, weight(t)
                             * (boost.containsKey(t.key()) && gameEvents.isBoosted(t.key(), b.position()) ? boost.get(t.key()) : 1)));
                 });
         // Erst die Wache, dann der Einsatz: Sonst bekämen Wachen mit vielen verschiedenen Einsätzen fast alle. Wo ein Event
         // etwas häufiger macht, entsteht entsprechend mehr.
         Map<Building, Double> shares = new LinkedHashMap<>();
         perStation.forEach((station, templates) -> shares.put(station, templates.values().stream().mapToDouble(w -> w).sum()
-                / templates.keySet().stream().mapToDouble(t -> t.weight() * weather.missionFactor(t)).sum()));
+                / templates.keySet().stream().mapToDouble(this::weight).sum()));
         Building station = draw(shares);
         MissionTemplate template = station == null ? null : draw(perStation.get(station));
         return template == null ? null : new Pick(template, station, unlocked);
+    }
+
+    /** Häufigkeit nach Wetter und Art. Krankentransporte und Absicherungen gehören zum Alltag. */
+    private double weight(MissionTemplate template) {
+        double kind = template.procedure() == Catalog.Procedure.GUARD ? settings.getDouble("guard.missionFactor")
+                : TRANSPORT.equals(template.patients().role()) ? settings.getDouble("transport.missionFactor") : 1;
+        return template.weight() * weather.missionFactor(template) * kind;
     }
 
     /** Zieht nach Gewicht, {@code null} ohne Auswahl. */

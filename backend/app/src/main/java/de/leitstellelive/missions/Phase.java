@@ -16,6 +16,8 @@ record Phase(Kind kind, long totalMs, long remainingMs, double speed, Instant en
         /** Bahnstrecke sperren lassen. */
         CLOSURE("Die Strecke ist gesperrt. Jetzt kann die Arbeit am Gleis beginnen."),
         SEARCH("Die Suche ist beendet, die gesuchte Stelle ist gefunden."),
+        /** Einen flüchtenden Wagen verfolgen. */
+        CHASE("Der Wagen ist gestoppt."),
         /** Sperrkreis einrichten. */
         SECURE("Der Sperrkreis steht. Die Evakuierung läuft an."),
         EVACUATE("Die Evakuierung ist abgeschlossen. Der Sprengmeister kann beginnen."),

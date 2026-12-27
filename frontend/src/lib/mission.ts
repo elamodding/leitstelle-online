@@ -35,7 +35,7 @@ export const PHASE_LABEL: Record<MissionPhase, string> = {
 const urgency = (mission: Mission) => (isRinging(mission) ? 0 : { open: 1, short: 2, enroute: 3, working: 4 }[phaseOf(mission)])
 
 export const STAGE_LABEL: Record<MissionStage['kind'], string> = {
-  CLOSURE: 'Strecke sperren', SEARCH: 'Suche', SECURE: 'Sperrkreis', EVACUATE: 'Evakuierung', DEFUSE: 'Entschärfung',
+  CLOSURE: 'Strecke sperren', SEARCH: 'Suche', CHASE: 'Verfolgung', SECURE: 'Sperrkreis', EVACUATE: 'Evakuierung', DEFUSE: 'Entschärfung',
 }
 
 /** Vor der Arbeit steht noch dieser Abschnitt an. */
@@ -50,8 +50,8 @@ export function stageProgress(stage: MissionStage, now: number): number {
 export function progressOf(mission: Mission, now: number): number {
   // Ein klingelnder Notruf hat noch keine Dauer.
   if (!mission.durationSeconds) return 0
-  // Suche und Bombenentschärfung sind schon Teil der Dauer, das Sperren einer Strecke kommt dazu.
-  const total = mission.durationSeconds * 1000 - mission.phases.filter((p) => p.kind !== 'CLOSURE').reduce((sum, p) => sum + p.totalMs, 0)
+  // Suche und Bombenentschärfung sind schon Teil der Dauer, das Sperren einer Strecke und die Verfolgung kommen dazu.
+  const total = mission.durationSeconds * 1000 - mission.phases.filter((p) => p.kind !== 'CLOSURE' && p.kind !== 'CHASE').reduce((sum, p) => sum + p.totalMs, 0)
   const remaining = mission.workEndsAt
     ? Math.min(mission.workRemainingMs, (new Date(mission.workEndsAt).getTime() - now) * mission.workSpeed)
     : mission.workRemainingMs
