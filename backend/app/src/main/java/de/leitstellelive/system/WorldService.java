@@ -160,6 +160,7 @@ public class WorldService {
         limits.put("terrainRadius", PlaceService.terrainReach(radius));
         limits.put("callBonus", settings.getDouble("calls.bonus"));
         limits.put("extraBonus", settings.getDouble("missions.extraBonus"));
+        limits.put("breathingSpeed", settings.getDouble("missions.breathingSpeed"));
         limits.put("standbyVehicles", settings.getLong("aid.standby"));
         limits.put("leaderBonus", settings.getDouble("missions.leaderBonus"));
         limits.put("leaderVehicles", settings.getLong("missions.leaderVehicles"));

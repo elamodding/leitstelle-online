@@ -62,7 +62,7 @@ const pumping = computed(() => props.mission.requirements.some((r) => r.label.in
       <p v-if="aidWait !== undefined" class="split aid" role="status">{{ aidWait > 0 ? `Amtshilfe der Bundeswehr beantragt, noch ${formatDuration(aidWait)}` : 'Amtshilfe der Bundeswehr genehmigt' }}</p>
       <div v-if="mission.extras.length && !mission.global && game.limits.extraBonus > 0" class="split">
         <p>Willkommene Hilfe, je {{ Math.round(game.limits.extraBonus * 100) }} % mehr Credits:</p>
-        <ul class="extras"><li v-for="extra in mission.extras" :key="extra.kind" :class="{ there: extra.there }">{{ extra.label }} <small>{{ extra.there ? 'ist da' : extra.enroute ? 'unterwegs' : 'nicht alarmiert' }}</small></li></ul>
+        <ul class="extras"><li v-for="extra in mission.extras" :key="extra.kind" :class="{ there: extra.there }">{{ extra.label }} <small>{{ extra.there ? 'ist da' : extra.enroute ? 'unterwegs' : 'nicht alarmiert' }}{{ extra.kind === 'BREATHING' && game.limits.breathingSpeed > 0 ? `, Arbeit geht ${Math.round(game.limits.breathingSpeed * 100)} % schneller` : '' }}</small></li></ul>
       </div>
       <p v-if="pumping" class="split">Mehr Pumpenleistung vor Ort pumpt schneller ab, höchstens {{ formatFactor(game.limits.pumpMaxFactor) }}-mal so schnell.</p>
       <p class="reward">~{{ formatNumber(mission.credits) }} Credits</p>

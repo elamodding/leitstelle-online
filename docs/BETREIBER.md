@@ -2,6 +2,14 @@
 
 Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 
+## 0.84.0
+
+- **Atemschutz-Nachschub:** Neue Einstellung unter „System“ → „Spieleinstellungen“ → „Einsatztempo“: So viel schneller geht die Arbeit, wenn ein Atemschutzfahrzeug vor Ort ist, ab Werk 20 Prozent. Mit 0
+  schaltet ihr den Vorteil ab
+- **Einsatzvorlagen:** 32 neue. Bei 67 vorhandenen Bränden und Gefahrguteinsätzen kommen die willkommene Hilfe „Atemschutz-Nachschub“ und meist eine mögliche Nachforderung dazu. Alles andere an
+  diesen Vorlagen bleibt, auch eure Änderungen. Beides lässt sich je Vorlage unter „Inhalte“ → „Einsätze“ ändern
+- Die Datenbankmigration V141 läuft automatisch
+
 ## 0.83.0
 
 Das Admin-Panel ist neu aufgebaut. Alle bisherigen Funktionen sind noch da, manche an einem anderen Platz.

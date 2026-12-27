@@ -194,7 +194,7 @@ export interface MissionContent {
   call?: CallScript
   weather?: WeatherKind[]
   procedure?: 'CLOSURE' | 'SEARCH' | 'BOMB' | 'CHASE' | 'GUARD'
-  extras?: ('TOW' | 'PSNV' | 'CARE')[]
+  extras?: ('TOW' | 'PSNV' | 'CARE' | 'BREATHING')[]
 }
 
 /** Was der Anrufer sagt. Ohne diese Angaben entsteht der Einsatz nie als Notruf. */

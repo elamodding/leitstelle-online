@@ -39,7 +39,7 @@ function addReinforcement() {
     requirements: [{ type: 'vehicle', role: choices.value.roles[0]?.key ?? '', count: 1 }],
   })
 }
-const EXTRAS = [['TOW', 'Abschleppdienst'], ['PSNV', 'Krisenintervention'], ['CARE', 'Betreuungsdienst']] as const
+const EXTRAS = [['TOW', 'Abschleppdienst'], ['PSNV', 'Krisenintervention'], ['CARE', 'Betreuungsdienst'], ['BREATHING', 'Atemschutz-Nachschub']] as const
 const weathers = Object.entries(WEATHER_LABEL) as [keyof typeof WEATHER_LABEL, string][]
 const extensions = computed(() => choices.value.buildings.flatMap((t) => t.extensions.map((e) => ({ value: e.key, label: `${t.name}: ${e.name}` }))))
 function setUnlock(change: { buildings?: Record<string, number>; vehicles?: number; extensions?: string[] }) {

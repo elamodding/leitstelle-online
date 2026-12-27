@@ -57,7 +57,7 @@ export function describeMission(mission: MissionContent, choices?: MissionChoice
 }
 
 const PROCEDURES = { CLOSURE: 'Bahnstrecke sperren', SEARCH: 'Suche', BOMB: 'Sperrkreis, Evakuierung, Entschärfung', CHASE: 'Verfolgung eines flüchtenden Wagens', GUARD: 'Absicherung, bindet Fahrzeuge oft für Stunden' }
-const HELPERS = { TOW: 'Abschleppdienst', PSNV: 'Krisenintervention', CARE: 'Betreuungsdienst' }
+const HELPERS = { TOW: 'Abschleppdienst', PSNV: 'Krisenintervention', CARE: 'Betreuungsdienst', BREATHING: 'Atemschutz-Nachschub' }
 
 /** Alles Übrige: wo und wann der Einsatz entsteht, was der Anrufer sagt und wie er abläuft. */
 export function describeOrigin(mission: MissionContent, choices?: MissionChoices): PreviewLine[] {
