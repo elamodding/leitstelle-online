@@ -23,6 +23,8 @@ describe('Stellplätze', () => {
     const bays = [{ count: 1, types: ['e', 'v'] }]
     expect(generalSlotsNeeded(bays, ['v'], ['e'])).toBe(1)
     expect(generalSlotsNeeded(bays, [], ['e', 'e'])).toBe(Infinity)
+    expect(generalSlotsNeeded(bays, ['x'], ['e', 'e'], 1)).toBe(2)
+    expect(generalSlotsNeeded(bays, [], ['e', 'e', 'e'], 1)).toBe(Infinity)
   })
 })
 

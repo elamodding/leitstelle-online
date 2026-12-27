@@ -135,6 +135,8 @@
   "transport.cellMinutes": 20,
   "system.maintenance": false,
   "system.registrationOpen": true,
+  "updates.nightly": true,
+  "updates.hour": 5,
   "economy.buildingCostFactor": 1.0,
   "economy.vehicleCostFactor": 1.0,
   "game.maxSpeed": 5,

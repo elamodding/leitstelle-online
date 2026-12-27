@@ -30,7 +30,7 @@ const building = computed(() => game.buildings.get(props.id))
 const own = computed(() => [...game.vehicles.values()].filter((v) => v.buildingId === props.id))
 const slots = computed(() => building.value?.slots ?? 0)
 const station = computed(() => game.buildingType.get(building.value?.typeId ?? 0))
-const used = computed(() => (building.value ? Math.min(game.usedSlots(building.value), own.value.length) : 0))
+const used = computed(() => (building.value ? game.takenSlots(building.value) : 0))
 const storage = computed(() => (building.value ? storageOf(building.value, station.value) : 0))
 const lock = (offer: Offer) => (building.value ? lockedBy(offer.key, building.value, station.value) : [])
 const credits = computed(() => game.funds)
@@ -103,7 +103,7 @@ const problem = computed(() => {
   if (roomy && offer.kind === 'TRAILER' && !towing(offer)) return 'Dafür steht kein freies Zugfahrzeug auf der Wache.'
   const slotsNeeded = game.usedSlots(b, isEquipment(offer) ? { equipment: offer.key } : { vehicle: offer.key })
   if (!roomy && slotsNeeded > slots.value && slotsNeeded > game.usedSlots(b)) {
-    return 'Alle Stellplätze sind belegt. Baue die nächste Ausbaustufe.'
+    return 'Alle Stellplätze sind belegt. Baue die nächste Ausbaustufe oder eine Erweiterung mit Stellplätzen.'
   }
   const missing = priceOf(offer) - credits.value
   return missing > 0 ? `Dir fehlen noch ${formatNumber(missing)} Credits.` : ''

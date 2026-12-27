@@ -127,6 +127,8 @@ class SettingsService {
             system("Funksprüche durch die KI", "radio.aiShare", "Anteil am Funk in Prozent, der Rest sind die festen Texte", Kind.INTEGER, 0, 100),
             system("Funksprüche durch die KI", "radio.aiKeep", "So viele Funksprüche bleiben je Anlass", Kind.INTEGER, 5, 200),
             system("Start", "system.registrationOpen", "Registrierung offen", Kind.BOOLEAN, 0, 1),
+            system("Updates", "updates.nightly", "Fertige Updates nachts von selbst installieren", Kind.BOOLEAN, 0, 1),
+            system("Updates", "updates.hour", "Ab so viel Uhr deutscher Zeit", Kind.INTEGER, 0, 23),
             system("Start", "economy.startCredits", "Startkapital neuer Spieler", Kind.INTEGER, 0, 1_000_000_000),
             system("Start", "economy.discordLinkCredits", "Einmalige Credits für das Verknüpfen mit Discord, 0 = keine", Kind.INTEGER, 0, 1_000_000_000),
             system("Start", "economy.emailCredits", "Credits für die bestätigte E-Mail-Adresse nach dem Registrieren mit Discord, 0 = keine", Kind.INTEGER, 0, 1_000_000_000),

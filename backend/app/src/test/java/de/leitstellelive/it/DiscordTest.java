@@ -64,7 +64,7 @@ class DiscordTest extends AdminFixtures {
     private void clearAll() {
         // Eine offene globale Lage stünde auch in den Einsatzlisten anderer Tests.
         db.sql("UPDATE missions SET state = 'EXPIRED', finished_at = now() WHERE global AND state = 'OPEN'").update();
-        for (String table : List.of("moderation_news", "discord_alliances", "discord_settings", "discord_objects", "discord_tickets", "discord_posts",
+        for (String table : List.of("moderation_news", "discord_alliance_members", "discord_alliances", "discord_settings", "discord_objects", "discord_tickets", "discord_posts",
                 "discord_links", "discord_link_codes", "discord_game_tickets", "discord_incidents", "tickets", "discord_leftovers",
                 "discord_members", "discord_rooms", "discord_quiz", "discord_alarms", "discord_giveaways", "discord_link_rewards", "external_logins", "email_bonus_subjects")) {
             db.sql("DELETE FROM " + table).update();
@@ -1347,7 +1347,6 @@ class DiscordTest extends AdminFixtures {
         options.put("layout", options.get("layout").asText().replace("🎲┃off-topic: Alles andere", "🎲┃off-topic (lesen): Pause"));
         ok(owner.send("PUT", PATH + "/options", options, true));
         String old = roleId("Moderation");
-        discord.role("Verknüpft").put("position", 80);
         // So stand es vor 0.37.0: alles in einem Bereich, die Zahlen weiter unten und ohne Adresse.
         String news = id("ankündigungen");
         discord.channel("ankündigungen").set("parent_id", discord.channel("Leitstelle").get("id"));
@@ -1359,6 +1358,8 @@ class DiscordTest extends AdminFixtures {
         options.put("gameUrl", "https://spiel.example.org");
         ((ObjectNode) options.get("roleNames")).put("ping:news", "N".repeat(95));
         ok(owner.send("PUT", PATH + "/options", options, true));
+        // Erst jetzt, sonst sortiert der Bot im Hintergrund nach der Einrichtung noch darüber.
+        discord.role("Verknüpft").put("position", 80);
         reconnect();
 
         build("STYLE");
@@ -1405,7 +1406,7 @@ class DiscordTest extends AdminFixtures {
         assertThat(options.get("maxOpen").asInt()).isEqualTo(4);
         assertThat(options.get("guard").get("strikes").asInt()).isEqualTo(9);
         assertThat(options.get("guard").get("messages").asInt()).isEqualTo(6);
-        assertThat(options.get("roleNames")).hasSize(16);
+        assertThat(options.get("roleNames")).hasSize(18);
         assertThat(options.get("life").get("quiz").get("questions")).isNotEmpty();
         ObjectNode incomplete = options.deepCopy();
         incomplete.remove("link");
@@ -1951,6 +1952,96 @@ class DiscordTest extends AdminFixtures {
         alliances(o -> o.put("on", false));
         eventually().until(() -> !discord.roles.containsKey(role) && discord.channels.values().stream().noneMatch(c -> c.get("name").asText().contains("verbundschat")));
         assertThat(db.sql("SELECT count(*) FROM discord_alliances").query(Long.class).single()).isZero();
+    }
+
+    @Test
+    void allianceRanksGetTheirOwnSectionOfRoles() throws Exception {
+        connect();
+        setup();
+        List<Client> group = alliance(2);
+        Client leader = group.get(0);
+        long alliance = allianceOf(leader);
+        link(leader, LENA);
+        link(group.get(1), MOD);
+        eventually().until(() -> ranked(LENA).size() == 1 && ranked(MOD).size() == 1);
+        assertThat(ranked(LENA)).isNotEqualTo(ranked(MOD));
+
+        // Unter den Teamrollen und unter eigener Überschrift.
+        String rank = roleOf(LENA);
+        String area = part(alliance, "role");
+        // Gleich nach dem Einrichten sortiert der Bot noch die Teamränge, der nächste Takt bringt alles in die Reihe.
+        minute();
+        eventually().until(() -> {
+            int head = position("sep:allyranks");
+            int areas = position("sep:alliances");
+            int levels = position("sep:levels");
+            int own = discord.roles.get(rank).get("position").asInt();
+            int ally = discord.roles.get(area).get("position").asInt();
+            return levels < own && own < head && head < ally && ally < areas && areas < position("staff:support");
+        });
+        assertThat(discord.roles.get(rank).get("permissions").asLong()).isZero();
+        eventually().until(() -> discord.memberRoles.get(LENA).contains(object("sep:allyranks")));
+
+        // Befördert, umbenannt und wieder ausgetreten.
+        long top = db.sql("SELECT id FROM alliance_ranks WHERE alliance_id = :id AND kind = 'CUSTOM' ORDER BY position LIMIT 1").param("id", alliance)
+                .query(Long.class).single();
+        db.sql("UPDATE alliance_ranks SET name = 'Zugführung' WHERE id = :id").param("id", top).update();
+        db.sql("UPDATE alliance_members SET rank_id = :rank WHERE user_id = :id").param("rank", top).param("id", group.get(1).id).update();
+        minute();
+        eventually().until(() -> ranked(MOD).equals(List.of("🔰 Zugführung")));
+        String kept = roleOf(MOD);
+        db.sql("UPDATE alliance_ranks SET name = 'Wachleitung' WHERE id = :id").param("id", top).update();
+        minute();
+        eventually().until(() -> ranked(MOD).equals(List.of("🔰 Wachleitung"))
+                && discord.roles.values().stream().noneMatch(r -> r.get("name").asText().contains("Zugführung")));
+        // Beim Umbenennen bleibt die Rolle dieselbe. Von Hand genommen oder dazugegeben gleicht der Bot sie aus.
+        assertThat(roleOf(MOD)).isEqualTo(kept);
+        discord.setRoles(MOD, discord.memberRoles.get(MOD).stream().filter(r -> !r.equals(kept)).toList());
+        eventually().until(() -> roleOf(MOD).equals(kept));
+        discord.setRoles(MOD, java.util.stream.Stream.concat(discord.memberRoles.get(MOD).stream(), java.util.stream.Stream.of(rank)).toList());
+        eventually().until(() -> ranked(MOD).equals(List.of("🔰 Wachleitung")));
+        ok(delete(leader, "/api/v1/alliance/members/" + group.get(1).id));
+        eventually().until(() -> ranked(MOD).isEmpty() && discord.roles.values().stream().noneMatch(r -> r.get("name").asText().contains("Wachleitung")));
+        eventually().until(() -> !discord.memberRoles.get(MOD).contains(object("sep:allyranks")));
+
+        // Eine von Hand gelöschte Rolle kommt wieder.
+        discord.removeRole(rank);
+        minute();
+        eventually().until(() -> ranked(LENA).size() == 1 && !rank.equals(roleOf(LENA)));
+    }
+
+    /** Zwei Verbünde teilen sich die Rolle eines gleichnamigen Rangs. Löst sich einer auf, geben seine Leute sie ab. */
+    @Test
+    void aDissolvedAllianceTakesTheRanksBack() throws Exception {
+        connect();
+        setup();
+        Client first = alliance(2).get(0);
+        Client second = alliance(2).get(0);
+        link(first, LENA);
+        link(second, MOD);
+        eventually().until(() -> ranked(LENA).size() == 1 && ranked(LENA).equals(ranked(MOD)));
+        db.sql("DELETE FROM alliances WHERE id = :id").param("id", allianceOf(first)).update();
+        minute();
+        eventually().until(() -> ranked(LENA).isEmpty() && !discord.memberRoles.get(LENA).contains(object("sep:allyranks")));
+        assertThat(ranked(MOD)).hasSize(1);
+    }
+
+    private List<String> ranked(String member) {
+        return discord.memberRoles.getOrDefault(member, List.of()).stream().map(r -> discord.roles.get(r)).filter(java.util.Objects::nonNull)
+                .map(r -> r.get("name").asText()).filter(n -> n.startsWith("🔰")).toList();
+    }
+
+    private String roleOf(String member) {
+        return discord.memberRoles.get(member).stream().filter(r -> discord.roles.containsKey(r) && discord.roles.get(r).get("name").asText().startsWith("🔰"))
+                .findFirst().orElse("");
+    }
+
+    private int position(String key) {
+        return discord.roles.get(object(key)).get("position").asInt();
+    }
+
+    private String object(String key) {
+        return db.sql("SELECT discord_id FROM discord_objects WHERE key = :key").param("key", key).query(String.class).single();
     }
 
     @Test

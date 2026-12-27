@@ -3,7 +3,7 @@ import { defineStore } from 'pinia'
 import { computed, reactive, ref, shallowRef, triggerRef, watch } from 'vue'
 import { api, ApiError, viewedPlayer } from './lib/api'
 import { isUnfinished } from './lib/construction'
-import { baysOf, equippedType, generalSlotsNeeded, needsBay, storageOf } from './lib/equipment'
+import { baysOf, equippedType, flexibleSlots, generalSlotsNeeded, needsBay, storageOf } from './lib/equipment'
 import { isHome } from '@/lib/courses'
 import { formatClock, formatNumber } from './lib/format'
 import { currentPhase } from './lib/holidays'
@@ -329,7 +329,12 @@ export const useGame = defineStore('game', () => {
     const station = buildingType.value.get(building.typeId)
     const placed = building.equipment.map((e) => equipmentType.value.get(e.typeId)).filter((t) => !!t && needsBay(t, station)).map((t) => t!.key)
     return generalSlotsNeeded(baysOf(building, station),
-      extra.vehicle ? [...own, extra.vehicle] : own, extra.equipment ? [...placed, extra.equipment] : placed)
+      extra.vehicle ? [...own, extra.vehicle] : own, extra.equipment ? [...placed, extra.equipment] : placed, flexibleSlots(building, station))
+  }
+  /** Für die Anzeige: Überzählige Anhänger aus früheren Versionen zählen nicht mit. */
+  function takenSlots(building: Building): number {
+    const used = usedSlots(building)
+    return Number.isFinite(used) ? used : [...vehicles.value.values()].filter((v) => v.buildingId === building.id).length
   }
   /** Freie Lagerplätze für Rollcontainer. */
   const freeStorage = (building: Building) => storageOf(building, buildingType.value.get(building.typeId))
@@ -1175,7 +1180,7 @@ export const useGame = defineStore('game', () => {
 
   return {
     phase, config, holiday, connected, updating, me, buildingTypes, vehicleTypes, equipmentTypes, buildings, vehicles, missions, stagingAreas, stagingMoved, radio, crewCall, adoptCrewCall, toasts, dialog,
-    funds, beginPractice, endPractice, placing, focus, mapCenter, selectedVehicleId, sound, now, maxMissions, stationLimit, vehicleType, equipmentType, typeOf, peopleAt, usedSlots, freeStorage, buildingType,
+    funds, beginPractice, endPractice, placing, focus, mapCenter, selectedVehicleId, sound, now, maxMissions, stationLimit, vehicleType, equipmentType, typeOf, peopleAt, usedSlots, takenSlots, freeStorage, buildingType,
     serverNow, toast, attempt, expectLive, start, logout, setTempo, togglePause, toggleSound, focusOn, locate,
     setTutorial, saveSettings, changeSettings, unsaved, openTransport, closeTransport, answerReport, canListen, listen, ambience, toggleAmbience, closeAfterAlarm, toggleCloseAfterAlarm, openPatient, closePatient, closeShop, closeVehicle, apply, vehicleRoles, schoolsVersion, trainings, aao, limits,
     alliance, allianceRequests, majorTemplates, chat, inboxUnread, promotion, reward, cheer, simple, notice, comrades, memberBuildings, comradeVehicles, looks, designs, loadDesigns, findVehicle, vehiclesAt, shownMissions, can, canBuild, isMine, memberName,

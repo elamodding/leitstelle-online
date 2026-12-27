@@ -251,6 +251,7 @@ class AllianceController {
     /** Alle Ränge auf einmal, von oben nach unten. Nur für die Leitung. */
     @PutMapping("/alliance/ranks")
     AllianceService.View ranks(@AuthenticationPrincipal SessionUser user, @Valid @RequestBody AllianceRanks.Request body) {
+        limiter.check("alliance-ranks:" + user.id(), 30, Duration.ofMinutes(10));
         body.ranks().forEach(r -> filter.requireClean(r.name()));
         ranks.save(user.id(), body);
         return own(user);

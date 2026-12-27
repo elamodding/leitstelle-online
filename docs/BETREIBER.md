@@ -2,6 +2,19 @@
 
 Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 
+## 0.62.0
+
+- **Gebäudekomplex:** 500.000 Credits, 12 Stunden Bauzeit, 15 Stellplätze. Alles davon änderst du unter „Inhalte“ → „Gebäude“ bei der Erweiterung. Neu ist dort der Haken „Ihre Stellplätze nehmen
+  auch Anhänger und Abrollbehälter auf“, er geht bei jeder Erweiterung mit Stellplätzen
+- **Wechsellader:** Das WLF ist nicht mehr an die Erweiterungen „Abrollbehälter-Stellplatz 1“ und „2“ gebunden. Deren eigener Platz für ein WLF bleibt
+- **Verbandsränge auf Discord:** Die Rollen stehen unter zwei neuen Überschriften „Verbünde“ und „Verbandsränge“, deutlich unter denen des Teams, und beginnen immer mit 🔰. Rechte haben sie
+  keine. Der Bot legt sie nach dem Update von selbst an, Namen und Farben kommen aus dem Spiel. Weil Discord höchstens 250 Rollen erlaubt, teilen sich gleichnamige Ränge verschiedener
+  Verbünde eine Rolle, und es gibt höchstens 60 davon, die häufigsten zuerst. Die Überschriften änderst du unter „Discord“ bei den Namen der Rollen
+- **Updates nachts von selbst:** Zwischen 5 und 6 Uhr deutscher Zeit sucht der Server nach einer fertigen neuen Version und installiert sie, mit Backup und Hinweis an die Spieler wie sonst auch.
+  Uhrzeit und An/Aus stehen unter „System“ → „Updates“. Startet eine Version nicht, kommt die alte zurück, und der Server versucht diese Version höchstens drei Nächte lang.
+  Jedes nächtliche Update steht im Protokoll. Dieses Update hier startest du noch selbst
+- Die Datenbankmigrationen V96 und V97 laufen automatisch
+
 ## 0.61.1
 
 - **Bereitstellungsraum für globale Lagen:** Beim Erstellen richtest du einen neuen Raum ein, nimmst einen vorhandenen oder verzichtest darauf. Den Beginn rechnet das Formular selbst aus:

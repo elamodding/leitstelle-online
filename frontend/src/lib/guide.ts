@@ -54,8 +54,8 @@ export const LESSONS: Lesson[] = [
   {
     key: 'expand', title: 'Wache ausbauen', summary: 'Neue Stellplätze, mehr Leute und Erweiterungen.', picture: 'expand',
     steps: [
-      [info('expansion-level', 'Ausbaustufen', 'Jedes Fahrzeug braucht einen Stellplatz, und deine Wache beginnt mit einem einzigen. Jede Ausbaustufe bringt einen weiteren und dazu Plätze für mehr Personal. Auf dem Knopf steht der Preis, daneben die Bauzeit.', 'expand'), ...tab('expansion', 'Ausbau')],
-      [info('expansion-list', 'Erweiterungen', 'Erweiterungen machen aus deiner Wache etwas Besonderes: Sie schalten Fahrzeuge frei, bringen eigene Stellplätze oder neue Arten von Einsätzen. Fehlt etwas dafür, steht der Grund in Gelb darunter.'), ...tab('expansion', 'Ausbau')],
+      [info('expansion-level', 'Ausbaustufen', 'Jedes Fahrzeug braucht einen Stellplatz, und deine Wache beginnt mit einem einzigen. Jede Ausbaustufe bringt einen weiteren und dazu Plätze für mehr Personal. Preis und Bauzeit stehen direkt beim Knopf.', 'expand'), ...tab('expansion', 'Ausbau')],
+      [info('expansion-list', 'Erweiterungen', 'Erweiterungen machen aus deiner Wache etwas Besonderes: Sie schalten Fahrzeuge frei, bringen eigene Stellplätze oder neue Arten von Einsätzen. Was du bauen kannst, was noch gesperrt ist und was schon steht, ist getrennt aufgeführt.'), ...tab('expansion', 'Ausbau')],
       [info('expansion-funds', 'So gehst du am besten vor', 'Baue zuerst die nächste Stufe, sobald das Geld reicht. Während der Bauzeit arbeitet deine Wache normal weiter. Wer nicht warten will, zahlt Credits und ist sofort fertig. Zwei Arbeiten laufen je Gebäude zugleich.'), ...tab('expansion', 'Ausbau')],
     ],
   },

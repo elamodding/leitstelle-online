@@ -26,6 +26,7 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import net.dv8tion.jda.api.EmbedBuilder;
 import net.dv8tion.jda.api.Permission;
 import net.dv8tion.jda.api.components.actionrow.ActionRow;
@@ -72,7 +73,7 @@ class DiscordAlliances {
                         UUID banner) {
     }
 
-    private record Move(long discordId, Long wanted, Long held) {
+    private record Move(long discordId, Long wanted, String wantedRank) {
     }
 
     private record Shared(long id, String keyword, String description, String address, boolean major, boolean unclear, String owner, Instant at) {
@@ -137,11 +138,15 @@ class DiscordAlliances {
     /** Rollen und Bereiche, deren neuer Name noch bei Discord wartet. */
     private final Set<Long> renaming = ConcurrentHashMap.newKeySet();
     private final AllianceEventStore allianceEvents;
+    private final DiscordAllianceRanks ranks;
+    private final DiscordBase base;
     private int budget;
     private boolean progress;
 
     DiscordAlliances(JdbcClient db, DiscordSettings settings, DiscordLinks links, AllianceImages images, AllianceService alliances,
-                     Memberships memberships, GameAddress address, AllianceEventStore allianceEvents) {
+                     Memberships memberships, GameAddress address, AllianceEventStore allianceEvents, DiscordAllianceRanks ranks, DiscordBase base) {
+        this.base = base;
+        this.ranks = ranks;
         this.allianceEvents = allianceEvents;
         this.db = db;
         this.settings = settings;
@@ -159,7 +164,9 @@ class DiscordAlliances {
      * @return ob noch etwas wartet
      */
     boolean sync(Guild guild, Set<Long> changed) {
-        db.sql("DELETE FROM discord_alliances WHERE guild_id <> :guild").param("guild", guild.getIdLong()).update();
+        if (db.sql("DELETE FROM discord_alliances WHERE guild_id <> :guild").param("guild", guild.getIdLong()).update() > 0) {
+            db.sql("DELETE FROM discord_alliance_members").update();
+        }
         budget = BUDGET;
         progress = false;
         Alliances rules = settings.options().alliances();
@@ -172,7 +179,9 @@ class DiscordAlliances {
                     break;
                 }
             }
-            return progress && left.size() > CREATE;
+            boolean waiting = members(guild);
+            attempt(0, () -> ranks.cleanUp(guild));
+            return progress && (waiting || left.size() > CREATE);
         }
         // Erst nach dem Einrichten des Servers.
         if (settings.object(guild.getIdLong(), DiscordSetup.LINKED).isEmpty()) {
@@ -182,7 +191,13 @@ class DiscordAlliances {
             attempt(id, () -> remove(guild, id));
         }
         boolean more = create(guild, rules);
+        try {
+            more |= ranks.sync(guild, MAX_ROLES);
+        } catch (RuntimeException e) {
+            LOG.warn("Rollen der Verbandsränge nicht abgeglichen: {}", e.getMessage());
+        }
         more |= members(guild);
+        attempt(0, () -> ranks.cleanUp(guild));
         db.sql("UPDATE discord_alliances d SET empty_since = CASE WHEN EXISTS (SELECT 1 FROM discord_alliance_members m "
                 + "WHERE m.alliance_id = d.alliance_id AND m.present) THEN NULL ELSE coalesce(empty_since, now()) END").update();
         for (long id : ids("")) {
@@ -267,6 +282,8 @@ class DiscordAlliances {
     void reconnected() {
         asleep.clear();
         stuck.clear();
+        // Auch wer gerade geprüft wird, denn das Ergebnis stammt noch von der alten Verbindung.
+        moved.addAll(db.sql("SELECT discord_id FROM discord_alliance_members").query(Long.class).list());
         db.sql("UPDATE discord_alliance_members SET checked = false").update();
     }
 
@@ -331,6 +348,8 @@ class DiscordAlliances {
         if (role != null) {
             quietly(() -> role.delete().reason("Verbund nicht mehr auf Discord").complete());
         }
+        // Wer dabei war, trägt noch die Rolle seines Rangs, die auch anderen Verbünden gehören kann. Die nimmt members().
+        db.sql("UPDATE discord_alliance_members SET checked = false WHERE alliance_id = :id").param("id", alliance).update();
         db.sql("DELETE FROM discord_alliances WHERE alliance_id = :id").param("id", alliance).update();
         progress = true;
     }
@@ -358,13 +377,15 @@ class DiscordAlliances {
     private boolean members(Guild guild) {
         stuck.values().removeIf(Instant.now()::isAfter);
         List<Move> moves = db.sql("""
-                WITH want AS (SELECT l.discord_id, m.alliance_id FROM discord_links l JOIN alliance_members m ON m.user_id = l.user_id
-                              JOIN discord_alliances d ON d.alliance_id = m.alliance_id)
-                SELECT coalesce(w.discord_id, h.discord_id) AS discord_id, w.alliance_id AS wanted, h.alliance_id AS held
+                WITH want AS (SELECT l.discord_id, m.alliance_id, CASE WHEN lower(k.name) = ANY(:ranks) THEN lower(k.name) END AS rank_key
+                              FROM discord_links l JOIN alliance_members m ON m.user_id = l.user_id
+                              JOIN discord_alliances d ON d.alliance_id = m.alliance_id JOIN alliance_ranks k ON k.id = m.rank_id)
+                SELECT coalesce(w.discord_id, h.discord_id) AS discord_id, w.alliance_id AS wanted, w.rank_key AS wanted_rank
                 FROM want w FULL JOIN discord_alliance_members h ON h.discord_id = w.discord_id
-                WHERE (w.alliance_id IS DISTINCT FROM h.alliance_id OR NOT h.checked) AND coalesce(w.discord_id, h.discord_id) <> ALL(:stuck)
+                WHERE (w.alliance_id IS DISTINCT FROM h.alliance_id OR w.rank_key IS DISTINCT FROM h.rank_key OR NOT h.checked) AND coalesce(w.discord_id, h.discord_id) <> ALL(:stuck)
                 ORDER BY 1 LIMIT :limit""").param("limit", BATCH).param("stuck", stuck.keySet().toArray(Long[]::new))
-                .query((rs, i) -> new Move(rs.getLong(1), Sql.nullableLong(rs, "wanted"), Sql.nullableLong(rs, "held"))).list();
+                .param("ranks", ranks.available(guild))
+                .query((rs, i) -> new Move(rs.getLong(1), Sql.nullableLong(rs, "wanted"), rs.getString("wanted_rank"))).list();
         for (Move move : moves) {
             try {
                 move(guild, move);
@@ -381,21 +402,58 @@ class DiscordAlliances {
         moved.remove(move.discordId);
         Optional<Member> member = member(guild, move.discordId);
         member.ifPresent(m -> {
-            Optional<Role> held = role(guild, move.held).filter(guild.getSelfMember()::canInteract);
-            Optional<Role> wanted = role(guild, move.wanted).filter(guild.getSelfMember()::canInteract);
-            held.filter(r -> !wanted.equals(held) && m.getRoles().contains(r)).ifPresent(r -> guild.removeRoleFromMember(m, r).complete());
-            wanted.filter(r -> !m.getRoles().contains(r)).ifPresent(r -> guild.addRoleToMember(m, r).complete());
+            Set<Role> right = roles(guild, move.wanted, move.wantedRank);
+            carried(guild, m).filter(r -> !right.contains(r) && guild.getSelfMember().canInteract(r))
+                    .forEach(r -> guild.removeRoleFromMember(m, r).complete());
+            right.stream().filter(r -> guild.getSelfMember().canInteract(r) && !m.getUnsortedRoles().contains(r))
+                    .forEach(r -> guild.addRoleToMember(m, r).complete());
+            // Die Überschriften hängen daran, ob jemand einen Rang trägt.
+            base.touch(move.discordId);
         });
         if (move.wanted == null) {
             db.sql("DELETE FROM discord_alliance_members WHERE discord_id = :id").param("id", move.discordId).update();
         } else {
-            db.sql("INSERT INTO discord_alliance_members (discord_id, alliance_id, present) VALUES (:id, :alliance, :present) ON CONFLICT (discord_id) "
-                            + "DO UPDATE SET alliance_id = excluded.alliance_id, present = excluded.present, checked = true")
-                    .param("id", move.discordId).param("alliance", move.wanted).param("present", member.isPresent()).update();
+            db.sql("INSERT INTO discord_alliance_members (discord_id, alliance_id, present, rank_key) VALUES (:id, :alliance, :present, :rank) ON CONFLICT (discord_id) "
+                            + "DO UPDATE SET alliance_id = excluded.alliance_id, present = excluded.present, rank_key = excluded.rank_key, checked = true")
+                    .param("rank", move.wantedRank).param("id", move.discordId).param("alliance", move.wanted).param("present", member.isPresent()).update();
             if (moved.remove(move.discordId)) {
                 db.sql("UPDATE discord_alliance_members SET checked = false WHERE discord_id = :id").param("id", move.discordId).update();
             }
         }
+    }
+
+    /** Rollen, die zu einem Verbund und einem Rang gehören. Eine Rolle, der jemand Rechte gegeben hat, vergibt der Bot nicht. */
+    private Set<Role> roles(Guild guild, Long alliance, String rank) {
+        Set<Role> result = new HashSet<>();
+        role(guild, alliance).ifPresent(result::add);
+        if (rank != null) {
+            Optional.ofNullable(ranks.role(guild, DiscordAllianceRanks.PREFIX + rank)).filter(r -> DiscordSetup.harmless(r, settings))
+                    .ifPresent(result::add);
+        }
+        return result;
+    }
+
+    /** Alle Rollen von Verbünden und Rängen, die jemand trägt. */
+    private Stream<Role> carried(Guild guild, Member member) {
+        Set<Long> all = new HashSet<>(settings.objects(guild.getIdLong(), DiscordAllianceRanks.PREFIX).values());
+        all.addAll(db.sql("SELECT discord_id FROM discord_alliance_parts WHERE key = 'role'").query(Long.class).list());
+        return List.copyOf(member.getUnsortedRoles()).stream().filter(r -> all.contains(r.getIdLong()));
+    }
+
+    /**
+     * Hat jemand von Hand eine dieser Rollen vergeben oder genommen, sieht der nächste Abgleich nach.
+     *
+     * @return ob etwas nicht stimmt
+     */
+    boolean strayed(Member member) {
+        Set<Role> right = db.sql("SELECT alliance_id, rank_key FROM discord_alliance_members WHERE discord_id = :id").param("id", member.getIdLong())
+                .query((rs, i) -> roles(member.getGuild(), rs.getLong(1), rs.getString(2))).optional().orElse(Set.of());
+        if (carried(member.getGuild(), member).collect(Collectors.toSet()).equals(right)) {
+            return false;
+        }
+        db.sql("INSERT INTO discord_alliance_members (discord_id, alliance_id, present, checked) VALUES (:id, 0, true, false) "
+                + "ON CONFLICT (discord_id) DO UPDATE SET checked = false").param("id", member.getIdLong()).update();
+        return true;
     }
 
     private static Optional<Member> member(Guild guild, long id) {

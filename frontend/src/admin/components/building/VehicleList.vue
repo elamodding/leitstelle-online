@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { baysOf, generalSlotsNeeded, needsBay } from '@/lib/equipment'
+import { baysOf, flexibleSlots, generalSlotsNeeded, needsBay } from '@/lib/equipment'
 import type { Building, Vehicle } from '@/lib/types'
 import { adminApi } from '../../api'
 import { useAdmin } from '../../store'
@@ -17,9 +17,9 @@ function usedSlots(building: Building, extra?: string): number {
   const keys = props.vehicles.filter((v) => v.buildingId === building.id).map((v) => admin.vehicleType.get(v.typeId)?.key ?? '')
   const station = admin.buildingType.get(building.typeId)
   const equipment = building.equipment.map((e) => admin.equipmentType.get(e.typeId)).filter((t) => !!t && needsBay(t, station)).map((t) => t!.key)
-  return generalSlotsNeeded(baysOf(building, station), extra ? [...keys, extra] : keys, equipment)
+  return generalSlotsNeeded(baysOf(building, station), extra ? [...keys, extra] : keys, equipment, flexibleSlots(building, station))
 }
-const used = computed(() => Math.min(usedSlots(props.building), own.value.length))
+const used = computed(() => (Number.isFinite(usedSlots(props.building)) ? usedSlots(props.building) : own.value.length))
 const full = computed(() => !!type.value && usedSlots(props.building, type.value) > Math.max(props.building.slots, used.value))
 const offers = computed(() => {
   const key = admin.buildingType.get(props.building.typeId)?.key ?? ''

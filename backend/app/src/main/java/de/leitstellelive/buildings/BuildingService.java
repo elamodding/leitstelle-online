@@ -435,7 +435,7 @@ public class BuildingService {
     }
 
     private boolean hasRoom(Building building, boolean strict) {
-        return Parking.fits(building.slots(), built(building).flatMap(e -> e.bays().stream()).toList(),
+        return Parking.fits(building.slots(), built(building).filter(Catalog.Extension::flexible).mapToInt(Catalog.Extension::slots).sum(), built(building).flatMap(e -> e.bays().stream()).toList(),
                 db.sql("SELECT t.key FROM vehicles v JOIN vehicle_types t ON t.id = v.type_id WHERE v.building_id = :id")
                         .param("id", building.id()).query(String.class).list(),
                 equipmentTypes(building).filter(catalog.buildingType(building.typeId())::needsBay)

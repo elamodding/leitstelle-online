@@ -664,6 +664,9 @@ public class DiscordBot extends ListenerAdapter {
             } catch (RuntimeException e) {
                 LOG.warn("Bereiche der Verbünde nicht abgeglichen: {}", e.getMessage());
             }
+            if (base.waiting()) {
+                once(basing, this::base);
+            }
         });
         chat();
     }
@@ -966,6 +969,9 @@ public class DiscordBot extends ListenerAdapter {
     public void onGuildMemberUpdate(GuildMemberUpdateEvent event) {
         if (ours(event.getGuild()) && !event.getUser().isBot()) {
             touch(event.getMember());
+            if (alliances.strayed(event.getMember())) {
+                alliances(null);
+            }
         }
     }
 

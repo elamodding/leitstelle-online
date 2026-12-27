@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.62.0
+
+Mehr Platz auf der Wache: Mit dem Gebäudekomplex kommen 15 Stellplätze auf einmal dazu. Und die Seite „Ausbau“ ist neu aufgebaut.
+
+Stand 2026-12-27.
+
+### Für Spieler
+
+- **Gebäudekomplex:** Diese neue Erweiterung gibt es für alle Wachen außer den Hubschrauberstützpunkten. Sie bringt 15 Stellplätze, die du frei aufteilst: für Fahrzeuge, Anhänger und
+  Abrollbehälter. Auf der Feuerwache kaufst du damit auch die Abrollbehälter
+- **Seite „Ausbau“:** Jedes Gebäude zeigt jetzt getrennt, was gerade gebaut wird, was du bauen kannst, was noch gesperrt ist und was schon steht. Auf jeder Karte stehen Preis, Bauzeit und
+  was die Erweiterung bringt, und du siehst sofort, wie viele Credits dir fehlen
+- **Wechsellader:** Das WLF kaufst du jetzt ohne Abrollbehälter-Stellplatz, ein freier Stellplatz genügt
+- **Verbandsränge auf Discord:** Dein Rang im Verbund steht jetzt als eigene Rolle auf dem Discord-Server, in einem Bereich nur für Verbünde. Wirst du befördert oder benennt dein Verbund
+  einen Rang um, ändert sich die Rolle von selbst
+
 ## 0.61.1
 
 Bereitstellungsräume gibt es jetzt für jede Großschadenslage, auch wenn sie schon läuft. Und du siehst, wer alles kommt.

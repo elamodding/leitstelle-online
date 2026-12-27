@@ -315,6 +315,7 @@ Stufe n kostet und dauert n-mal so viel wie die erste und bringt einen Stellplat
 geht nur in jedem so vielten fertigen Gebäude dieses Typs, gezählt je Spieler oder Verbund (0: in jedem).
 `unlocks` nennt Fahrzeug- und Ausrüstungstypen, die es dort erst mit dieser Erweiterung gibt. `bays`
 (`[{ "count": 1, "types": ["wlf"] }]`) sind zusätzliche Plätze nur für diese Typen, `storage` Lagerplätze für Rollcontainer.
+Mit `flexible` nehmen die `slots` der Erweiterung auch Anhänger und Abrollbehälter auf.
 `countsAs` ist ein Gebäudetyp, für dessen Einsätze die Wache mitzählt. Mit `specialization` (Schlüssel einer anderen
 Erweiterung) kann sich die Wache auf deren Einsätze beschränken. `teaches` ist ein Gebäudetyp: Eine Schule bietet mit der Erweiterung
 auch dessen Lehrgänge an. `controlCenter` an einer Erweiterung macht eine hauptamtliche Wache zur Leitstelle: Das Gebäude hat dann `control` wie
@@ -2213,6 +2214,8 @@ Recht `SYSTEM`; `restore`, `reset` und `routing` nur der Owner.
 | Schlüssel für `system/settings` | erlaubte Werte |
 |---|---|
 | `system.registrationOpen` | `true`, `false` |
+| `updates.nightly` | `true`, `false`: fertige Updates nachts von selbst installieren |
+| `updates.hour` | 0 bis 23, Stunde deutscher Zeit |
 | `economy.startCredits` | 0 bis 1.000.000.000 |
 | `economy.discordLinkCredits` | 0 bis 1.000.000.000, 0 = keine Belohnung |
 | `economy.newsletterCredits` / `newsletter.keepHours` | 0 bis 1.000.000.000 / 0 bis 8760, 0 = keine Belohnung / keine Frist |

@@ -449,6 +449,7 @@ public class DiscordSettings {
     @Transactional
     public void forget(long guild) {
         db.sql("DELETE FROM discord_alliances WHERE guild_id = :guild").param("guild", guild).update();
+        db.sql("DELETE FROM discord_alliance_members").update();
         db.sql("DELETE FROM discord_objects WHERE guild_id = :guild").param("guild", guild).update();
         db.sql("UPDATE discord_tickets SET closed_at = now(), closed_by = 'Server neu aufgebaut' WHERE guild_id = :guild "
                 + "AND closed_at IS NULL").param("guild", guild).update();

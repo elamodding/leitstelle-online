@@ -17,6 +17,10 @@ export function lockedBy(key: string, building: Building, type?: BuildingType): 
   return needed.some((e) => building.extensions.includes(e.key)) ? [] : needed
 }
 
+/** So viele Stellplätze nehmen auch Anhänger und Abrollbehälter auf. */
+export const flexibleSlots = (building: Building, type?: BuildingType): number =>
+  builtExtensions(building, type).reduce((sum, e) => sum + (e.flexible ? e.slots : 0), 0)
+
 /** Abrollbehälter brauchen immer einen eigenen Platz, Anhänger nur in Gebäuden, die welche dafür haben. */
 export const needsBay = (item: EquipmentType, type?: BuildingType): boolean => item.kind === 'CONTAINER'
   || (item.kind === 'TRAILER' && !!type?.extensions.some((e) => e.bays.some((b) => b.types.includes(item.key))))
@@ -30,10 +34,12 @@ export const freeTowVehicle = (item: EquipmentType, vehicles: Vehicle[], buildin
   })
 
 /**
- * Wie viele Fahrzeuge einen allgemeinen Stellplatz brauchen, wenn alle möglichst auf ihren eigenen Plätzen stehen.
+ * Wie viele allgemeine Stellplätze belegt sind, wenn alle möglichst auf ihren eigenen Plätzen stehen.
  * Gleiche Regeln wie auf dem Server. Unendlich, wenn Anhänger oder Abrollbehälter keinen Platz finden.
+ *
+ * @param flexible so viele allgemeine Stellplätze nehmen auch Ausrüstung
  */
-export function generalSlotsNeeded(bays: Bay[], vehicles: string[], equipment: string[]): number {
+export function generalSlotsNeeded(bays: Bay[], vehicles: string[], equipment: string[], flexible = 0): number {
   const places = bays.flatMap((b) => Array.from({ length: b.count }, () => b.types))
   const taken: (string | undefined)[] = places.map(() => undefined)
   function place(key: string, tried: Set<number>): boolean {
@@ -48,8 +54,9 @@ export function generalSlotsNeeded(bays: Bay[], vehicles: string[], equipment: s
     }
     return false
   }
-  if (!equipment.every((key) => place(key, new Set()))) return Infinity
-  return vehicles.filter((key) => !place(key, new Set())).length
+  const loose = equipment.filter((key) => !place(key, new Set())).length
+  if (loose > flexible) return Infinity
+  return loose + vehicles.filter((key) => !place(key, new Set())).length
 }
 
 /** Reichen Kräfte und Ausbildungen im Fahrzeug, damit die Ausrüstung etwas bringt? */

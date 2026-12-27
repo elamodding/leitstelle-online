@@ -212,7 +212,7 @@ class DiscordRanks {
         }
         movable.stream().filter(r -> !order.contains(r)).forEach(order::add);
         try {
-            guild.modifyRolePositions(false).sortOrder(Comparator.comparingInt(order::indexOf)).complete();
+            DiscordSetup.order(guild, order);
         } catch (RuntimeException e) {
             log.warn("Reihenfolge der Ränge auf Discord nicht geändert: {}", e.getMessage());
         }

@@ -44,7 +44,7 @@ const vehicles = computed(() => [...game.vehicles.values()].filter((v) => v.buil
 const bays = computed(() => (building.value ? baysOf(building.value, type.value) : []))
 const extra = computed(() => bays.value.reduce((sum, b) => sum + b.count, 0))
 /** Belegte allgemeine Stellplätze. Wer auf einem Platz aus einer Erweiterung steht, zählt nicht mit. */
-const used = computed(() => (building.value ? Math.min(game.usedSlots(building.value), vehicles.value.length) : 0))
+const used = computed(() => (building.value ? game.takenSlots(building.value) : 0))
 const full = computed(() => used.value >= (building.value?.slots ?? 0))
 const equippable = computed(() => !!building.value?.equipment.length
   || game.equipmentTypes.some((t) => t.active && t.allowedBuildings.includes(type.value?.key ?? '')))
