@@ -65,6 +65,7 @@ export interface ExtensionData {
   controlCenter?: boolean
   extraRadius?: number
   extraMissions?: number
+  flexible?: boolean
   specialization?: string
   staff?: number
 }

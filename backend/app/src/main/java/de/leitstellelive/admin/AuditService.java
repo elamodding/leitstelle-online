@@ -56,6 +56,13 @@ public class AuditService {
                 .param("after", after == null ? null : json.write(after)).param("ip", ip).update();
     }
 
+    /** Was das Spiel ohne Zutun eines Teammitglieds erledigt hat. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void logSystem(String action, Target target) {
+        db.sql("INSERT INTO admin_audit_log (admin_name, action, target_type, target_id, target_name) VALUES ('Spiel', :action, :type, :id, :name)")
+                .param("action", action).param("type", target.type()).param("id", target.id().toString()).param("name", target.name()).update();
+    }
+
     /** @param adminId Spielkonto, {@code null} für Teammitglieder auf Discord ohne verknüpftes Konto */
     @Transactional(propagation = Propagation.MANDATORY)
     public void logDiscord(Long adminId, String name, String action, Target target, Object before, Object after) {

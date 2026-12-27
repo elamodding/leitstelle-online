@@ -2,10 +2,11 @@
 import { computed, ref } from 'vue'
 import { useGame } from '@/game'
 import { api } from '@/lib/api'
-import { blocked, isUnfinished, missionRadius, PARALLEL_WORKS } from '@/lib/construction'
-import { formatNumber, formatSpan } from '@/lib/format'
+import { blocked, isUnfinished, missionRadius, PARALLEL_WORKS, progress, remaining } from '@/lib/construction'
+import { formatDuration, formatNumber, formatSpan } from '@/lib/format'
 import { nameList } from '@/lib/shop'
 import type { Building, BuildingExtension, BuildingType } from '@/lib/types'
+import UiIcon from './UiIcon.vue'
 
 /** Ausbaustufen und Erweiterungen eines Gebäudes. */
 const props = defineProps<{ building: Building; type: BuildingType; editable: boolean }>()
@@ -18,20 +19,49 @@ const next = computed(() => props.building.level + 1)
 const raising = computed(() => props.building.constructions.some((c) => c.kind === 'LEVEL'))
 const inProgress = (extension: BuildingExtension) => props.building.constructions.some((c) => c.key === extension.key)
 const names = (keys: string[], limit = 4) => nameList(keys, [...game.vehicleTypes, ...game.equipmentTypes], limit)
-const benefit = (e: BuildingExtension) => [
-  e.slots && `+${e.slots} ${e.slots === 1 ? 'Stellplatz' : 'Stellplätze'}`, e.beds && `+${e.beds} Betten`, e.cells && `+${e.cells} Zellen`,
-  e.personnel && `+${e.personnel} Personalplätze${e.staff ? `, ${e.staff} davon gleich besetzt` : ''}`, e.classrooms && `+${e.classrooms} Lehrsaal`, e.departments.join(', '),
-  e.storage && `+${e.storage} Lagerplätze`,
-  e.bays.length && `Eigene Plätze: ${e.bays.map((b) => `${b.count}× ${names(b.types)}`).join(', ')}`,
-  e.unlocks.length && `Schaltet frei: ${names(e.unlocks, 40)}`,
-  e.countsAs && `Bringt Einsätze wie eine ${game.buildingTypes.find((t) => t.key === e.countsAs)?.name}`,
-  e.teaches && `Bietet auch alle Lehrgänge der ${game.buildingTypes.find((t) => t.key === e.teaches)?.name} an`,
-  e.controlCenter && `Leitstelle direkt in der Wache: ${game.limits.dispatchers} Arbeitsplätze für Disponenten, und sie nimmt einen Teil der Lagemeldungen am Funk an`,
-  e.extraRadius && `+${formatNumber(e.extraRadius / 1000)} km Einsatzradius`,
-  e.extraMissions && `+${e.extraMissions} Einsätze zugleich`,
-  e.specialization && 'Die Wache bekommt auf Wunsch nur noch diese Einsätze',
-  e.bonus && `+${e.bonus} % Vergütung für ihre Patienten`,
-].filter(Boolean).join('. ')
+const nameOf = (key?: string) => game.buildingTypes.find((t) => t.key === key)?.name
+const count = (n: number, one: string, many: string) => `+${formatNumber(n)} ${n === 1 ? one : many}`
+/** Was eine Erweiterung an Zahlen bringt, als kurze Schilder. */
+const gains = (e: BuildingExtension) => [
+  e.slots && count(e.slots, 'Stellplatz', 'Stellplätze'), e.slots && e.flexible && 'auch für Anhänger und Abrollbehälter',
+  ...e.bays.map((b) => `+${b.count} ${b.count === 1 ? 'Platz' : 'Plätze'} für ${names(b.types, 3)}`),
+  e.storage && count(e.storage, 'Lagerplatz', 'Lagerplätze'), e.beds && count(e.beds, 'Bett', 'Betten'), e.cells && count(e.cells, 'Zelle', 'Zellen'),
+  e.personnel && count(e.personnel, 'Personalplatz', 'Personalplätze'), e.staff && `${e.staff} ${e.staff === 1 ? 'Kraft fängt' : 'Kräfte fangen'} gleich an`,
+  e.classrooms && count(e.classrooms, 'Lehrsaal', 'Lehrsäle'), e.extraRadius && `+${formatNumber(e.extraRadius / 1000)} km Einsatzradius`,
+  e.extraMissions && count(e.extraMissions, 'Einsatz zugleich', 'Einsätze zugleich'), e.bonus && `+${e.bonus} % Vergütung für ihre Patienten`,
+].filter(Boolean) as string[]
+/** Was sie außerdem kann, in ganzen Sätzen. */
+const abilities = (e: BuildingExtension) => [
+  e.departments.length && `Behandelt Fälle für: ${e.departments.join(', ')}.`,
+  e.unlocks.length && `Schaltet frei: ${names(e.unlocks, opened.value.has(e.key) ? 99 : 6)}`,
+  e.countsAs && `Bringt Einsätze wie bei: ${nameOf(e.countsAs)}.`,
+  e.teaches && `Bietet auch alle Lehrgänge von: ${nameOf(e.teaches)}.`,
+  e.controlCenter && `Leitstelle direkt in der Wache: ${game.limits.dispatchers} Arbeitsplätze für Disponenten, und sie nimmt einen Teil der Lagemeldungen am Funk an.`,
+  e.specialization && 'Auf Wunsch bekommt die Wache nur noch diese Einsätze.',
+].filter(Boolean) as string[]
+const opened = ref(new Set<string>())
+const toggle = (key: string) => (opened.value.has(key) ? opened.value.delete(key) : opened.value.add(key))
+
+const icon = (e: BuildingExtension) => (e.flexible ? 'stations' : e.controlCenter ? 'radio' : e.departments.length || e.beds ? 'person' : e.classrooms || e.teaches ? 'school'
+  : e.extraRadius ? 'target' : e.specialization ? 'filter' : e.cells ? 'shield' : e.countsAs ? 'missions' : e.unlocks.length ? 'bolt' : e.slots || e.bays.length || e.storage ? 'stations' : 'people')
+
+type State = 'building' | 'open' | 'locked' | 'built'
+const stateOf = (e: BuildingExtension): State => (props.building.extensions.includes(e.key) ? 'built' : inProgress(e) ? 'building' : reason(e) ? 'locked' : 'open')
+const GROUPS: { key: State; title: string; text: string }[] = [
+  { key: 'building', title: 'Im Bau', text: 'Wird gerade gebaut' },
+  { key: 'open', title: 'Verfügbar', text: 'Kannst du jetzt bauen' },
+  { key: 'locked', title: 'Noch gesperrt', text: 'Dafür fehlt noch etwas' },
+  { key: 'built', title: 'Gebaut', text: 'Schon fertig' },
+]
+const groups = computed(() => GROUPS.map((g) => ({ ...g, items: props.type.extensions.filter((e) => stateOf(e) === g.key) })).filter((g) => g.items.length))
+const only = ref<State | undefined>()
+const shown = computed(() => {
+  const chosen = groups.value.filter((g) => g.key === only.value)
+  return chosen.length ? chosen : groups.value
+})
+const work = (e: BuildingExtension) => props.building.constructions.find((c) => c.key === e.key)
+const missing = (price: number) => Math.max(0, price - funds.value)
+const price = computed(() => (levels.value ? game.levelPrice(levels.value, next.value) : 0))
 
 async function run(action: () => Promise<Building>) {
   busy.value = true
@@ -48,62 +78,104 @@ const specialize = (e: BuildingExtension) =>
 
 <template>
   <div class="expansion">
-    <p class="muted" data-guide="expansion-funds">
-      {{ building.allianceId ? 'Verbundskasse' : 'Guthaben' }}: {{ formatNumber(funds) }} Credits. Höchstens {{ PARALLEL_WORKS }} Bauarbeiten laufen gleichzeitig.
-    </p>
+    <dl class="head" data-guide="expansion-funds">
+      <div><dt>{{ building.allianceId ? 'Verbundskasse' : 'Guthaben' }}</dt><dd>{{ formatNumber(funds) }} Credits</dd></div>
+      <div><dt>Baustellen</dt><dd :class="{ full: waiting }">{{ building.constructions.length }} von {{ PARALLEL_WORKS }} belegt</dd></div>
+      <div v-if="type.extensions.length"><dt>Erweiterungen</dt><dd>{{ building.extensions.length }} von {{ type.extensions.length }} gebaut</dd></div>
+      <div v-if="type.extensions.some((e) => e.extraRadius)"><dt>Einsatzgebiet</dt><dd>bis {{ formatNumber(missionRadius(type, building, game.limits) / 1000) }} km</dd></div>
+    </dl>
+    <p v-if="editable && waiting" class="hint">Beide Baustellen sind belegt. Sobald eine Arbeit fertig ist, kannst du die nächste beginnen.</p>
+
     <section v-if="levels" class="level" data-guide="expansion-level">
-      <div>
+      <div class="level-text">
         <h3>Ausbaustufe {{ building.level }} <span class="muted">von {{ levels.max }}</span></h3>
-        <p v-if="next <= levels.max">Stufe {{ next }}: +1 Stellplatz<template v-if="levels.personnel">, +{{ levels.personnel }} Personalplätze</template>, Bauzeit {{ formatSpan(game.buildSeconds(levels.minutes * next, !!building.allianceId)) }}</p>
-        <p v-else>Die höchste Stufe ist erreicht.</p>
+        <p class="steps" aria-hidden="true"><i v-for="n in levels.max" :key="n" :class="{ done: n <= building.level, now: raising && n === next }" /></p>
+        <ul v-if="next <= levels.max" class="gains"><li>+1 Stellplatz</li><li v-if="levels.personnel">{{ count(levels.personnel, 'Personalplatz', 'Personalplätze') }}</li></ul>
+        <p v-else class="muted">Die höchste Stufe ist erreicht.</p>
       </div>
-      <span v-if="raising" class="muted">im Bau</span>
-      <button
-        v-else-if="editable && next <= levels.max" class="btn btn-primary" :disabled="busy || waiting || funds < game.levelPrice(levels, next)"
-        @click="run(() => api.raiseBuilding(building))"
-      >
-        Auf Stufe {{ next }} ausbauen, {{ formatNumber(game.levelPrice(levels, next)) }} Credits
-      </button>
+      <div v-if="next <= levels.max" class="deal">
+        <span class="price">{{ formatNumber(price) }} Credits</span>
+        <span class="muted">{{ formatSpan(game.buildSeconds(levels.minutes * next, !!building.allianceId)) }} Bauzeit</span>
+        <span v-if="raising" class="state">Stufe {{ next }} ist im Bau</span>
+        <button v-else-if="editable" class="btn btn-primary" :disabled="busy || waiting || !!missing(price)" @click="run(() => api.raiseBuilding(building))">Auf Stufe {{ next }} ausbauen</button>
+        <small v-if="editable && !raising && missing(price)" class="short">Dir fehlen {{ formatNumber(missing(price)) }} Credits</small>
+      </div>
     </section>
-    <template v-if="type.extensions.length">
-      <h3>Erweiterungen</h3>
-      <p v-if="type.extensions.some((e) => e.extraRadius)" class="muted">Einsätze dieser Wache liegen zurzeit bis zu {{ formatNumber(missionRadius(type, building, game.limits) / 1000) }} km entfernt.</p>
-      <table class="table cards" data-guide="expansion-list">
-        <thead><tr><th>Erweiterung</th><th>Ausstattung</th><th class="num">Bauzeit</th><th class="num">Preis</th><th /></tr></thead>
-        <tbody>
-          <tr v-for="extension in type.extensions" :key="extension.key">
-            <td class="main"><strong>{{ extension.name }}</strong>
-              <small v-if="!building.extensions.includes(extension.key) && !inProgress(extension) && reason(extension)" class="reason">{{ reason(extension) }}</small></td>
-            <td class="main">{{ benefit(extension) }}</td>
-            <td class="num" data-label="Bauzeit">{{ formatSpan(game.buildSeconds(extension.minutes, !!building.allianceId)) }}</td>
-            <td class="num" data-label="Preis">{{ formatNumber(game.extensionPrice(extension)) }}</td>
-            <td class="num">
-              <button
-                v-if="extension.specialization && building.extensions.includes(extension.key)" class="btn btn-small" :disabled="busy"
-                :aria-pressed="building.specialization === extension.key" @click="specialize(extension)"
-              >
-                {{ building.specialization === extension.key ? 'Aufheben' : 'Aktivieren' }}
+
+    <div v-if="type.extensions.length" data-guide="expansion-list" class="lists">
+      <div v-if="groups.length > 1" class="filter" role="group" aria-label="Erweiterungen filtern">
+        <button :aria-pressed="!only || !groups.some((g) => g.key === only)" @click="only = undefined">Alle <b>{{ type.extensions.length }}</b></button>
+        <button v-for="g in groups" :key="g.key" :aria-pressed="only === g.key" @click="only = g.key">{{ g.title }} <b>{{ g.items.length }}</b></button>
+      </div>
+      <section v-for="g in shown" :key="g.key" :class="g.key">
+        <h3>{{ g.title }} <span class="muted">{{ g.text }}</span></h3>
+        <ul class="cards-grid">
+          <li v-for="e in g.items" :key="e.key" class="ext">
+            <div class="title"><span class="sign"><UiIcon :name="icon(e)" :size="18" /></span><strong>{{ e.name }}</strong></div>
+            <ul v-if="gains(e).length" class="gains"><li v-for="gain in gains(e)" :key="gain">{{ gain }}</li></ul>
+            <p v-for="text in abilities(e)" :key="text">{{ text }}</p>
+            <button v-if="e.unlocks.length > 6" class="more" :aria-expanded="opened.has(e.key)" @click="toggle(e.key)">{{ opened.has(e.key) ? 'Weniger anzeigen' : `Alle ${e.unlocks.length} anzeigen` }}</button>
+            <p v-if="g.key === 'locked'" class="why">{{ reason(e) }}</p>
+            <template v-if="g.key === 'building' && work(e)">
+              <progress :value="progress(work(e)!, game.now)" max="1" :aria-label="`Fortschritt: ${e.name}`" />
+              <p class="muted">{{ remaining(work(e)!, game.now) ? `fertig in ${formatDuration(remaining(work(e)!, game.now))}` : 'gleich fertig' }}</p>
+            </template>
+            <div v-else-if="g.key === 'built'" class="foot">
+              <span class="state">✓ gebaut</span>
+              <button v-if="e.specialization" class="btn btn-small" :disabled="busy" :aria-pressed="building.specialization === e.key" @click="specialize(e)">
+                {{ building.specialization === e.key ? 'Aufheben' : 'Aktivieren' }}
               </button>
-              <span v-else-if="building.extensions.includes(extension.key)" class="muted">✓ gebaut</span>
-              <span v-else-if="inProgress(extension)" class="muted">im Bau</span>
-              <button
-                v-else-if="editable" class="btn btn-small btn-primary" :disabled="busy || waiting || !!reason(extension) || funds < game.extensionPrice(extension)"
-                :aria-label="`${extension.name} bauen`" @click="extend(extension)"
-              >
-                Bauen
-              </button>
-            </td>
-          </tr>
-        </tbody>
-      </table>
-    </template>
+            </div>
+            <div v-else class="foot">
+              <span><span class="price">{{ formatNumber(game.extensionPrice(e)) }} Credits</span><br><span class="muted">{{ formatSpan(game.buildSeconds(e.minutes, !!building.allianceId)) }} Bauzeit</span></span>
+              <button v-if="editable && g.key === 'open'" class="btn btn-small btn-primary" :disabled="busy || waiting || !!missing(game.extensionPrice(e))" :aria-label="`${e.name} bauen`" @click="extend(e)">Bauen</button>
+              <small v-if="editable && g.key === 'open' && missing(game.extensionPrice(e))" class="short">Dir fehlen {{ formatNumber(missing(game.extensionPrice(e))) }} Credits</small>
+            </div>
+          </li>
+        </ul>
+      </section>
+    </div>
   </div>
 </template>
 
 <style scoped>
-.expansion { display: grid; gap: 12px; }
-.level { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; padding: 12px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface-2); }
-h3 { font-size: 15px; }
-h3 .muted { font: 400 13px var(--font-body); }
-.reason { display: block; color: var(--fms-3); }
+.expansion, .lists { display: grid; gap: 16px; }
+ul { margin: 0; padding: 0; list-style: none; }
+p { margin: 0; }
+h3 { font-size: 16px; }
+h3 .muted { margin-left: 6px; font: 400 13px var(--font-body); }
+.head { display: flex; flex-wrap: wrap; gap: 8px 28px; margin: 0; }
+dt { color: var(--text-muted); font-size: 12px; }
+dd { margin: 0; font-weight: 600; }
+.full, .hint, .why, .short { color: var(--fms-3); }
+.level { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; padding: 14px; border: 1px solid var(--line); border-left: 3px solid var(--accent); border-radius: var(--radius); background: var(--surface-2); }
+.level-text { display: grid; gap: 8px; flex: 1 1 240px; }
+.steps { display: flex; gap: 4px; max-width: 340px; }
+.steps i { flex: 1; height: 8px; border-radius: 2px; background: var(--surface-3); }
+.steps .done { background: var(--accent); }
+.steps .now { background: #e0a526; }
+.deal { display: grid; gap: 4px; justify-items: end; text-align: right; }
+.deal .btn { margin-top: 4px; }
+.price { font-weight: 600; font-variant-numeric: tabular-nums; }
+.gains { display: flex; flex-wrap: wrap; gap: 5px; }
+.gains li { padding: 2px 8px; border-radius: var(--radius); background: var(--surface-3); font-size: 13px; font-weight: 600; }
+.filter { display: flex; flex-wrap: wrap; gap: 6px; }
+.filter button { padding: 6px 12px; border: 1px solid var(--line); border-radius: var(--radius); background: none; color: var(--text-muted); cursor: pointer; }
+.filter [aria-pressed='true'] { border-color: var(--accent); background: var(--surface-3); color: #fff; }
+.filter b { margin-left: 4px; }
+.lists section { display: grid; gap: 8px; }
+.cards-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 270px), 1fr)); gap: 10px; }
+.ext { display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface-2); font-size: 14px; }
+.ext > p { color: var(--text-muted); }
+.ext > .why { color: var(--fms-3); }
+.title { display: flex; align-items: center; gap: 10px; font-size: 15px; line-height: 1.25; }
+.sign { display: grid; flex: none; place-items: center; width: 34px; height: 34px; border-radius: var(--radius); background: var(--surface-3); }
+.open .sign { background: var(--accent); color: #fff; }
+.built .sign, .state { color: var(--fms-2); }
+.locked .ext { background: none; border-style: dashed; }
+.more { align-self: start; padding: 0; border: 0; background: none; color: inherit; text-decoration: underline; cursor: pointer; }
+.foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; margin-top: auto; padding-top: 10px; border-top: 1px solid var(--line); }
+.short { flex-basis: 100%; }
+progress { width: 100%; height: 8px; accent-color: #e0a526; }
+@media (max-width: 560px) { .deal { justify-items: start; width: 100%; text-align: left; } .deal .btn { width: 100%; } }
 </style>

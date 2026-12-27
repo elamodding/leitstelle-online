@@ -81,8 +81,9 @@ final class FakeDiscord implements AutoCloseable {
         thread.start();
     }
 
+    /** Jede Kennung eine Millisekunde später, denn aus ihr liest JDA das Alter und danach sortiert es Rollen mit gleicher Position. */
     private String id() {
-        return String.valueOf(ids.incrementAndGet());
+        return String.valueOf(ids.addAndGet(1 << 22));
     }
 
     private void handle(HttpExchange exchange) throws IOException {
@@ -380,6 +381,17 @@ final class FakeDiscord implements AutoCloseable {
     /** Jemand löscht einen Kanal von Hand. */
     void removeChannel(String id) throws IOException {
         dispatch("CHANNEL_DELETE", channels.remove(id));
+    }
+
+    /** Jemand vergibt oder nimmt Rollen von Hand. */
+    void setRoles(String member, List<String> now) throws IOException {
+        memberRoles.put(member, new CopyOnWriteArrayList<>(now));
+        dispatch("GUILD_MEMBER_UPDATE", ((ObjectNode) member(member)).put("guild_id", GUILD));
+    }
+
+    void removeRole(String id) throws IOException {
+        roles.remove(id);
+        dispatch("GUILD_ROLE_DELETE", mapper.createObjectNode().put("guild_id", GUILD).put("role_id", id));
     }
 
     /** Klick, Formular oder Befehl eines Mitglieds. */

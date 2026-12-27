@@ -200,6 +200,8 @@ export interface BuildingExtension {
   extraRadius?: number
   /** So viele Einsätze mehr zugleich. */
   extraMissions?: number
+  /** Ihre Stellplätze nehmen auch Anhänger und Abrollbehälter auf. */
+  flexible?: boolean
 }
 
 export interface Bay {

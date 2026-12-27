@@ -152,6 +152,9 @@
               "minimum": 0,
               "maximum": 200000
             },
+            "flexible": {
+              "type": "boolean"
+            },
             "extraMissions": {
               "type": "integer",
               "minimum": 0,

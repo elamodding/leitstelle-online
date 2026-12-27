@@ -126,13 +126,12 @@ class EquipmentTest extends StaffFixtures {
     void extensionsUnlockVehiclesAndBringTheirOwnBays() {
         Client player = rich();
         long station = fireStation(player);
-        Response locked = player.buy(station, "wlf");
+        assertThat(player.buy(station, "wlf").status()).as("braucht nur einen Stellplatz").isEqualTo(200);
+        Response locked = equip(player, station, "ab-ruest");
         assertThat(locked.status()).isEqualTo(409);
         assertThat(locked.body().toString()).contains("Abrollbehälter-Stellplatz 1");
-        assertThat(equip(player, station, "ab-ruest").status()).isEqualTo(409);
 
         built(station, "abroll-stellplatz-1");
-        assertThat(player.buy(station, "wlf").status()).isEqualTo(200);
         // Vier allgemeine Plätze, einer davon belegt: Das WLF steht auf seinem eigenen.
         for (int i = 0; i < 3; i++) {
             bought(player, station, "lf-20");
@@ -144,6 +143,22 @@ class EquipmentTest extends StaffFixtures {
         assertThat(equip(player, station, "ab-ruest").status()).as("nur drei Plätze für Behälter").isEqualTo(409);
         assertThat(equip(player, station, "thw-anh-hund").status()).isEqualTo(400);
         assertThat(equip(rich(), station, "ab-ruest").status()).isEqualTo(404);
+    }
+
+    @Test
+    void theBuildingComplexTakesVehiclesTrailersAndContainers() {
+        Client player = rich();
+        long station = fireStation(player);
+        built(station, "gebaeudekomplex");
+        for (int i = 0; i < 15; i++) {
+            assertThat(equip(player, station, "ab-ruest").status()).isEqualTo(200);
+        }
+        assertThat(equip(player, station, "ab-ruest").status()).as("15 Plätze nehmen Behälter").isEqualTo(409);
+        // Vier allgemeine Plätze bleiben den Fahrzeugen, einer davon ist belegt.
+        for (int i = 0; i < 3; i++) {
+            bought(player, station, "lf-20");
+        }
+        assertThat(player.buy(station, "lf-20").status()).isEqualTo(409);
     }
 
     @Test

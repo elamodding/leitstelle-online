@@ -25,6 +25,7 @@ export const ROLE_GROUPS = [
     { key: 'sep:game', label: 'Überschrift' }, { key: 'linked', label: 'Verknüpft' }, { key: 'unlinked', label: 'Nicht verknüpft' },
     { key: 'sep:levels', label: 'Überschrift der Stufen' },
   ] },
+  { label: 'Verbünde', roles: [{ key: 'sep:alliances', label: 'Überschrift der Verbünde' }, { key: 'sep:allyranks', label: 'Überschrift der Verbandsränge' }] },
   { label: 'Interessen und Benachrichtigungen', roles: [
     { key: 'sep:picks', label: 'Überschrift der Rollen zur Wahl' }, { key: 'sep:pings', label: 'Überschrift der Benachrichtigungen' },
     { key: 'ping:news', label: 'Neuigkeiten' }, { key: 'ping:updates', label: 'Updates' },

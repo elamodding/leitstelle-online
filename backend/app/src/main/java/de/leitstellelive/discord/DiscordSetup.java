@@ -12,6 +12,8 @@ import de.leitstellelive.discord.DiscordLayout.Access;
 import de.leitstellelive.discord.DiscordLayout.Section;
 import de.leitstellelive.discord.DiscordSettings.Options;
 import de.leitstellelive.discord.DiscordSettings.Pick;
+import java.time.Instant;
+import java.util.concurrent.locks.LockSupport;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
@@ -73,7 +75,7 @@ final class DiscordSetup {
     static final List<String> PINGS = List.of(PING_NEWS, PING_UPDATES, PING_EVENTS, PING_GLOBALS, PING_TIKTOK);
     /** Rollen, die der Bot immer anlegt, von oben nach unten. Die Rollen zur Wahl folgen auf {@code sep:picks}, die für Stufen auf {@code sep:levels}. */
     static final List<String> OWN_ROLES = List.of(BOT, "sep:team", "staff:lead", "staff:mod", "staff:support", "sep:game",
-            LINKED, UNLINKED, LEVELS_HEAD, "sep:picks", "sep:pings", PING_NEWS, PING_UPDATES, PING_EVENTS,
+            LINKED, UNLINKED, DiscordAllianceRanks.AREAS_HEAD, DiscordAllianceRanks.RANKS_HEAD, LEVELS_HEAD, "sep:picks", "sep:pings", PING_NEWS, PING_UPDATES, PING_EVENTS,
             PING_GLOBALS, PING_TIKTOK);
 
     static final String NEWS = "channel:news";
@@ -440,8 +442,7 @@ final class DiscordSetup {
             roles.stream().filter(r -> !above.contains(r)).forEach(wanted::add);
             below.stream().filter(r -> !wanted.contains(r)).forEach(wanted::add);
             if (!wanted.equals(guild.getRoles().stream().filter(r -> !r.isPublicRole()).toList())) {
-                // Mit false beginnt die Liste bei der höchsten Rolle.
-                guild.modifyRolePositions(false).sortOrder(Comparator.comparingInt(wanted::indexOf)).complete();
+                order(guild, wanted);
                 log.accept("Rollen sortiert");
             }
             List<Category> now = guild.getCategories();
@@ -620,6 +621,16 @@ final class DiscordSetup {
         }
         role.getManager().setName(look.name()).setColor(look.color()).setHoisted(hoisted).setPermissions(permissions).complete();
         log.accept("Rolle " + look.name() + " angepasst");
+    }
+
+    static void order(Guild guild, List<Role> wanted) {
+        // Mit false beginnt die Liste bei der höchsten Rolle.
+        guild.modifyRolePositions(false).sortOrder(Comparator.comparingInt(wanted::indexOf)).complete();
+        // Die neue Reihenfolge meldet Discord erst danach. Wer vorher weitersortiert, geht noch von der alten aus und wirft alles durcheinander.
+        Instant end = Instant.now().plusSeconds(5);
+        while (!guild.getRoles().stream().filter(r -> !r.isPublicRole()).toList().equals(wanted) && Instant.now().isBefore(end)) {
+            LockSupport.parkNanos(20_000_000);
+        }
     }
 
     /** Ohne Rechte auf dem Server und in Kanälen, also gefahrlos für jeden. */

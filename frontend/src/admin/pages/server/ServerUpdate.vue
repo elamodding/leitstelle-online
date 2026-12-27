@@ -29,6 +29,7 @@ onMounted(() => check(false))
       <template v-if="release?.newer && release.latest !== version">Neu ist Version {{ release.latest }} vom {{ formatStamp(release.publishedAt) }}.</template>
       <template v-else-if="release">Das ist die neueste Version, geprüft am {{ formatStamp(release.checkedAt) }}.</template>
     </p>
+    <p class="muted">Der Server kann fertige Updates nachts von selbst installieren. Uhrzeit und Schalter stehen unter „System“ → „Updates“.</p>
     <div class="actions">
       <ConfirmButton
         v-if="release?.newer && release.latest !== version" title="Update starten" :disabled="busy"

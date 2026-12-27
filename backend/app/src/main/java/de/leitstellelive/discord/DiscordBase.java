@@ -68,6 +68,10 @@ class DiscordBase {
         return !changes(guild, known(guild, settings.options()), member.getIdLong(), ids(member)).isEmpty() && waiting.add(member.getIdLong());
     }
 
+    boolean waiting() {
+        return !waiting.isEmpty();
+    }
+
     /** Beim nächsten Abgleich alle Mitglieder prüfen. */
     void restart() {
         next = Instant.MIN;
@@ -150,6 +154,9 @@ class DiscordBase {
         wanted.put(DiscordSetup.UNLINKED, !known.linked.contains(id));
         wanted.put("sep:team", known.roles.entrySet().stream().anyMatch(e -> (DiscordSetup.STAFF.contains(e.getKey())
                 || e.getKey().startsWith(DiscordRanks.TEAM)) && has.contains(e.getValue())));
+        boolean allied = known.roles.entrySet().stream().anyMatch(e -> e.getKey().startsWith(DiscordAllianceRanks.PREFIX) && has.contains(e.getValue()));
+        wanted.put(DiscordAllianceRanks.AREAS_HEAD, allied);
+        wanted.put(DiscordAllianceRanks.RANKS_HEAD, allied);
         int level = known.levels.getOrDefault(id, 0);
         int reached = known.steps.stream().filter(s -> s <= level).max(Comparator.naturalOrder()).orElse(0);
         known.roles.keySet().stream().filter(k -> k.startsWith(DiscordLife.LEVEL_ROLE))
@@ -253,7 +260,7 @@ class DiscordBase {
         int index = above == null ? (int) order.stream().filter(r -> !guild.getSelfMember().canInteract(r)).count() : order.indexOf(above) + 1;
         order.addAll(index, roles);
         try {
-            guild.modifyRolePositions(false).sortOrder(Comparator.comparingInt(order::indexOf)).complete();
+            DiscordSetup.order(guild, order);
         } catch (RuntimeException e) {
             LOG.warn("Reihenfolge der Rollen auf Discord nicht geändert: {}", e.getMessage());
         }
