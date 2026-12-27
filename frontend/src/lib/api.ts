@@ -1,4 +1,7 @@
 import type {
+  NoteKind,
+  PossibleFilter,
+  PossiblePage,
   WeatherNow,
   AllianceEvents,
   CreatorCode,
@@ -255,9 +258,15 @@ export const api = {
     request<void>('POST', `/api/v1/vehicles/${vehicleId}/transport`, { buildingId }),
   buyVehicle: (buildingId: number, type: string, airHorn = false) =>
     request<Vehicle>('POST', `/api/v1/buildings/${buildingId}/vehicles`, { type, airHorn }),
+  buyVehicles: (buildingId: number, type: string, airHorn: boolean, count: number) =>
+    request<Vehicle[]>('POST', `/api/v1/buildings/${buildingId}/vehicles/several`, { type, airHorn, count }),
+  writeNote: (kind: NoteKind, refId: number, text: string) => request<void>('PUT', '/api/v1/notes', { kind, refId, text }),
+  ignorePlayer: (id: number, ignored: boolean) => request<void>('PUT', `/api/v1/players/${id}/ignored`, { ignored }),
+  possibleMissions: (filter: PossibleFilter, org: string, text: string, offset: number) =>
+    request<PossiblePage>('GET', `/api/v1/missions/possible?${new URLSearchParams({ filter, org, q: text, offset: String(offset) })}`),
   fitAirHorn: (vehicleId: number) => request<Vehicle>('POST', `/api/v1/vehicles/${vehicleId}/air-horn`),
-  buyEquipment: (buildingId: number, type: string) =>
-    request<Building>('POST', `/api/v1/buildings/${buildingId}/equipment`, { type }),
+  buyEquipment: (buildingId: number, type: string, count = 1) =>
+    request<Building>('POST', `/api/v1/buildings/${buildingId}/equipment`, { type, count }),
   /** Ohne Fahrzeug wird abgeladen. */
   loadEquipment: (id: number, vehicleId?: number) =>
     request<Building>('PUT', `/api/v1/equipment/${id}/vehicle`, { vehicleId }),

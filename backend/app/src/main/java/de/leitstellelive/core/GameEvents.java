@@ -85,6 +85,10 @@ public final class GameEvents {
     public record StagingChanged(Long userId, long areaId) {
     }
 
+    /** Notizen oder ignorierte Spieler haben sich geändert. */
+    public record NotesChanged(long userId) {
+    }
+
     /** An den abgesetzten Abrollbehältern eines Spielers hat sich etwas geändert. */
     public record ContainersChanged(long userId) {
     }

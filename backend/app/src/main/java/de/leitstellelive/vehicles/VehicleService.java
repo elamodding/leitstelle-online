@@ -104,6 +104,16 @@ public class VehicleService implements JobHandler, ApplicationRunner {
         return airHorn ? fitAirHorn(userId, vehicle.id()) : vehicle;
     }
 
+    /** Mehrere gleiche Fahrzeuge auf einmal. Reicht Geld oder Platz nicht für alle, wird keins gekauft. */
+    @Transactional
+    public List<Vehicle> buy(long userId, long buildingId, String typeKey, boolean airHorn, int count) {
+        List<Vehicle> result = new java.util.ArrayList<>();
+        for (int i = 0; i < count; i++) {
+            result.add(buy(userId, buildingId, typeKey, airHorn));
+        }
+        return result;
+    }
+
     /** Nimmt ein Fahrzeug der Bundeswehr in die Sofortbereitschaft auf oder heraus. */
     @Transactional
     public Vehicle setStandby(long userId, long vehicleId, boolean standby) {

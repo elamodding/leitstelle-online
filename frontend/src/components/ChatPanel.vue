@@ -22,7 +22,7 @@ const members = computed(() => new Map(game.alliance?.members.map((m) => [m.id, 
 const names = computed(() => game.alliance?.members.map((m) => m.name) ?? [])
 const others = computed(() => game.alliance?.members.filter((m) => !game.isMine({ userId: m.id })) ?? [])
 const messages = computed(() =>
-  game.chat.map((message) => {
+  game.shownChat.map((message) => {
     const parts = splitMentions(message.text, names.value)
     return { message, parts, meant: mentions(parts, game.me?.name) }
   }))
@@ -113,7 +113,7 @@ watch(list, (element) => {
     void nextTick(toEnd)
   }
 }, { flush: 'post' })
-watch(() => game.chat.at(-1)?.id, toEnd, { flush: 'post' })
+watch(() => game.shownChat.at(-1)?.id, toEnd, { flush: 'post' })
 onBeforeUnmount(() => observer?.disconnect())
 </script>
 
@@ -159,6 +159,7 @@ onBeforeUnmount(() => observer?.disconnect())
           </span>
           <span class="tools">
             <button v-if="message.missionId && game.missions.has(message.missionId)" class="btn btn-small" @click="game.dialog = { kind: 'mission', id: message.missionId }">Zum Einsatz</button>
+            <button v-if="!game.isMine(message)" class="link report" title="Nichts mehr von diesem Spieler im Chat lesen" :aria-label="`${message.author} ignorieren`" @click="game.ignorePlayer(message.userId, true)">Ignorieren</button>
             <button v-if="!game.isMine(message)" class="link report" title="Nachricht melden" :aria-label="`Nachricht von ${message.author} melden`" @click="report(message.id)">Melden</button>
             <button v-if="manage && mayDelete(message)" class="btn btn-small" :aria-label="`Nachricht von ${message.author} löschen`" @click="remove(message.id)">Löschen</button>
           </span>
@@ -166,6 +167,7 @@ onBeforeUnmount(() => observer?.disconnect())
         <li v-if="!messages.length" class="empty">Noch keine Nachrichten.</li>
       </ul>
 
+      <p v-if="game.ignored.size" class="ignored">Ausgeblendet: <button v-for="[id, name] in game.ignored" :key="id" class="link" :title="`${name} wieder zeigen`" :aria-label="`${name} nicht mehr ignorieren`" @click="game.ignorePlayer(id, false)">{{ name }} ✕</button></p>
       <div v-if="lost" class="lost" role="alert">
         <p>{{ lost }} ist nicht mehr im Verbund. Dein Text wurde nicht gesendet.</p>
         <button class="btn btn-small" @click="lost = undefined">Für den Verbund behalten</button>
@@ -198,6 +200,7 @@ li.meant { background: #3d3212; box-shadow: inset 3px 0 var(--fms-3); }
 .name { color: #fff; font-weight: 600; }
 mark { background: color-mix(in srgb, var(--fms-3) 30%, transparent); color: #fff; border-radius: 2px; white-space: pre-wrap; }
 .tools { display: flex; gap: 8px; margin-left: auto; }
+.ignored { display: flex; flex: none; flex-wrap: wrap; gap: 2px 8px; max-height: 60px; overflow: auto; margin: 0; padding: 4px 8px; border-top: 1px solid var(--line); color: var(--text-muted); font-size: 12px; }
 .report { font-size: 11px; color: var(--text-muted); }
 .lost { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 8px; background: #4a1417; border-top: 1px solid #8c2329; color: #fff; }
 .entry { display: flex; flex: none; gap: 4px; padding: 6px; background: var(--surface-2); border-top: 1px solid var(--line); }

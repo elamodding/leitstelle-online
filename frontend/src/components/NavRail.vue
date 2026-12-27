@@ -92,6 +92,7 @@ onBeforeUnmount(() => document.removeEventListener('click', outside))
     <button v-if="all || game.aao.length" class="item" data-guide="aao-open" title="Alarm- und Ausrückeordnung bearbeiten" @click="game.dialog = { kind: 'aao' }"><UiIcon name="bell" :size="20" /><span>AAO</span></button>
     <NavGroup v-if="all" icon="chart" label="Übersicht" :open="group === 'overview'" @update:open="toggle('overview')($event)">
       <button class="item" title="Einsätze, Verdienst, Hilfsfrist und Rangliste" @click="game.dialog = { kind: 'statistics' }"><UiIcon name="chart" :size="20" /><span>Statistik</span></button>
+      <button class="item" title="Alle Einsätze und was dir dafür noch fehlt" @click="game.dialog = { kind: 'possible' }"><UiIcon name="target" :size="20" /><span>Mögliche Einsätze</span></button>
       <button v-if="game.has('onlineList') && !viewedPlayer" class="item" title="Wer gerade spielt" @click="game.dialog = { kind: 'statistics', tab: 'online' }"><UiIcon name="people" :size="20" /><span>Online</span></button>
       <button v-if="own && game.world.globalSchools.length && !viewedPlayer && !game.me?.practice" class="item" title="Schulen für alle Spieler, Lehrgänge beginnen von selbst" @click="game.dialog = { kind: 'globalSchools' }"><UiIcon name="school" :size="20" /><span>Schulen</span></button>
     </NavGroup>

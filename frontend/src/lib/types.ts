@@ -1167,6 +1167,43 @@ export interface Snapshot {
   /** Eigene und offene globale. */
   stagingAreas: StagingArea[]
   containers: DroppedContainer[]
+  notes: Note[]
+  /** Spieler, deren Chat ausgeblendet ist. */
+  ignored: IgnoredPlayer[]
+}
+
+export type NoteKind = 'BUILDING' | 'VEHICLE' | 'MISSION'
+export interface Note {
+  kind: NoteKind
+  refId: number
+  text: string
+}
+export interface IgnoredPlayer {
+  id: number
+  name: string
+}
+
+export type PossibleFilter = 'READY' | 'NEAR' | 'ALL'
+export interface PossibleMission {
+  key: string
+  keyword: string
+  org: Org
+  description: string
+  credits: number
+  durationSeconds: number
+  patients: number
+  prisoners: number
+  needs: string[]
+  /** Leer, wenn der Einsatz schon entstehen kann. */
+  missing: string[]
+  weather: WeatherKind[]
+}
+export interface PossiblePage {
+  entries: PossibleMission[]
+  total: number
+  ready: number
+  near: number
+  all: number
 }
 
 export interface InboxMessage {
@@ -1816,6 +1853,7 @@ export type LiveEvent =
   | { type: 'inbox.updated'; at: string; data: { unread: number } }
   | { type: 'staging.updated'; at: string; data: StagingArea }
   | { type: 'staging.removed'; at: string; data: { id: number } }
+  | { type: 'notes.updated'; at: string; data: { notes: Note[]; ignored: IgnoredPlayer[] } }
   | { type: 'containers.updated'; at: string; data: DroppedContainer[] }
   | { type: 'staging.vehicles'; at: string; data: { id: number } }
   | { type: 'globalSchool.updated'; at: string; data: GlobalSchool }

@@ -2,6 +2,7 @@
 import { ref, watch } from 'vue'
 import { useGame } from '@/game'
 import { motionOn, setMotion } from '@/lib/motion'
+import { notices, setNotices, supported } from '@/lib/desktop'
 import { decoration, snow } from '@/lib/season'
 import BaseDialog from './BaseDialog.vue'
 import AccountBox from './AccountBox.vue'
@@ -25,6 +26,14 @@ const simple = ref(game.me?.settings.simple ?? false)
 const motion = ref(motionOn())
 watch(motion, setMotion)
 const busy = ref(false)
+
+async function toggleNotices(event: Event) {
+  const box = event.target as HTMLInputElement
+  if (!(await setNotices(box.checked))) {
+    box.checked = notices.value
+    game.toast('Dein Browser erlaubt für diese Seite keine Hinweise. Ändern kannst du das in den Einstellungen des Browsers.', 'error')
+  }
+}
 
 async function save() {
   const settings = game.me?.settings
@@ -65,6 +74,8 @@ async function save() {
       <label v-if="game.has('onlineList')" class="check"><input v-model="showOnline" type="checkbox" /><span>Anderen zeigen, dass ich online bin <small class="muted">Sonst zählst du unter „Übersicht“ → „Online“ mit, dein Name steht aber nicht da.</small></span></label>
       <label class="check"><input type="checkbox" :checked="game.sound" @change="game.toggleSound" /> Ton bei neuen Einsätzen und Notrufen (nur auf diesem Gerät)</label>
       <label class="check"><input type="checkbox" :checked="game.chatSound" @change="game.toggleChatSound" /> Ton bei neuen Chatnachrichten (nur auf diesem Gerät)</label>
+      <label v-if="supported" class="check"><input type="checkbox" :checked="notices" @change="toggleNotices" /><span>Hinweise des Browsers, wenn das Spiel im Hintergrund ist (nur auf diesem Gerät) <small class="muted">Bei neuen Einsätzen, Notrufen, Sprechwünschen und wenn dir jemand schreibt.</small></span></label>
+      <label class="check"><input v-model="game.darkMap" type="checkbox" /> Dunkle Karte (nur auf diesem Gerät)</label>
       <label v-if="game.has('radioVoice')" class="check"><input type="checkbox" :checked="game.voice" @change="game.toggleVoice" /><span>Angenommene Sprechwünsche mit Stimme hören (nur auf diesem Gerät) <small class="muted">Orte, Rufnamen und Fahrzeuge werden nicht gesprochen, sie stehen im Text.</small></span></label>
       <label v-if="game.has('radioVoice') && game.voice" class="check"><input type="checkbox" :checked="game.ambience" @change="game.toggleAmbience" /><span>Hintergrundgeräusche im Funk (nur auf diesem Gerät) <small class="muted">Feuer, Pumpen, Verkehr oder das Horn eines Fahrzeugs, das gleich eintrifft.</small></span></label>
     </form>

@@ -866,7 +866,7 @@ watch(visible, () => {
 </script>
 
 <template>
-  <section ref="wrapper" class="map" :class="{ placing: game.placing }" aria-label="Karte">
+  <section ref="wrapper" class="map" :class="{ placing: game.placing, dark: game.darkMap }" aria-label="Karte">
     <div ref="container" class="canvas" />
     <button v-if="canFullscreen" class="btn control fullscreen" title="Vollbild" aria-label="Vollbild" @click="toggleFullscreen"><UiIcon name="fullscreen" /></button>
     <div class="control layers">
@@ -885,6 +885,7 @@ watch(visible, () => {
             <option value="off">Nicht anzeigen</option>
           </select>
         </label>
+        <label><input v-model="game.darkMap" type="checkbox" /> Dunkle Karte</label>
         <label><input v-model="coverage.shown" type="checkbox" /> Abdeckung</label>
       </div></Transition>
     </div>
@@ -910,6 +911,9 @@ watch(visible, () => {
 <style scoped>
 .map { position: relative; height: 100%; min-height: 0; isolation: isolate; }
 .canvas { height: 100%; }
+/* Nur die Kacheln werden umgekehrt. Wachen, Fahrzeuge und Einsätze behalten ihre Farben. */
+.dark .canvas { background: #1d1d1f; }
+.dark .canvas :deep(.leaflet-tile-pane) { filter: invert(1) hue-rotate(180deg) brightness(0.85) contrast(0.88) saturate(0.55); }
 .placing .canvas { cursor: crosshair; }
 .canvas :deep(.site) { width: auto !important; height: auto !important; }
 .canvas :deep(.site span) { position: absolute; left: 0; bottom: 0; translate: -50% 0; padding: 9px 12px; background: var(--guide); border: 2px solid #111; border-radius: var(--radius); color: #111; font: 700 16px/1 var(--font-head); white-space: nowrap; box-shadow: 0 2px 6px #0008; }

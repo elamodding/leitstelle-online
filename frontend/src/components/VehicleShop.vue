@@ -24,6 +24,9 @@ const text = ref('')
 const chosen = ref<string>()
 const bought = ref('')
 const airHorn = ref(false)
+/** So viele auf einmal. */
+const amount = ref(1)
+const many = computed(() => Math.min(20, Math.max(1, Math.floor(amount.value) || 1)))
 const detail = useTemplateRef<HTMLElement>('detail')
 
 const building = computed(() => game.buildings.get(props.id))
@@ -95,21 +98,22 @@ const problem = computed(() => {
   if (needed.length) return `Zuerst nötig: ${needed.map((e) => e.name).join(' oder ')}. Bauen kannst du sie unter „Ausbau“.`
   const b = building.value!
   if (isEquipment(offer) && offer.kind === 'MODULE') {
-    if (game.freeStorage(b) < offer.size) return 'Im Lager ist kein Platz mehr. Baue einen Lagerraum.'
+    if (game.freeStorage(b) < offer.size * many.value) return 'Im Lager ist kein Platz mehr. Baue einen Lagerraum.'
   } else if (isEquipment(offer) && needsBay(offer, station.value)) {
-    if (!Number.isFinite(game.usedSlots(b, { equipment: offer.key }))) return `Kein Platz frei. Baue einen Stellplatz für ${offer.kind === 'TRAILER' ? 'Anhänger' : 'Abrollbehälter'}.`
+    if (!Number.isFinite(game.usedSlots(b, { equipment: offer.key, count: many.value }))) return `Kein Platz frei. Baue einen Stellplatz für ${offer.kind === 'TRAILER' ? 'Anhänger' : 'Abrollbehälter'}.`
   }
   const roomy = isEquipment(offer) && !needsBay(offer, station.value)
   if (roomy && offer.kind === 'TRAILER' && !towing(offer)) return 'Dafür steht kein freies Zugfahrzeug auf der Wache.'
-  const slotsNeeded = game.usedSlots(b, isEquipment(offer) ? { equipment: offer.key } : { vehicle: offer.key })
+  const slotsNeeded = game.usedSlots(b, isEquipment(offer) ? { equipment: offer.key, count: many.value } : { vehicle: offer.key, count: many.value })
   if (!roomy && slotsNeeded > slots.value && slotsNeeded > game.usedSlots(b)) {
     return 'Alle Stellplätze sind belegt. Baue die nächste Ausbaustufe oder eine Erweiterung mit Stellplätzen.'
   }
-  const missing = priceOf(offer) - credits.value
+  const missing = priceOf(offer) * many.value - credits.value
   return missing > 0 ? `Dir fehlen noch ${formatNumber(missing)} Credits.` : ''
 })
 
 async function choose(type: Offer) {
+  if (chosen.value !== type.key) amount.value = 1
   chosen.value = type.key
   bought.value = ''
   await nextTick()
@@ -120,23 +124,25 @@ async function choose(type: Offer) {
 async function buy(offer: Offer) {
   busy.value = true
   chosen.value = offer.key
+  const number = many.value
   if (isEquipment(offer)) {
-    const result = await game.attempt(() => api.buyEquipment(props.id, offer.key))
+    const result = await game.attempt(() => api.buyEquipment(props.id, offer.key, number))
     if (result) {
       game.apply({ type: 'building.updated', at: '', data: result })
       const newest = result.equipment.reduce((a, e) => (e.id > a.id ? e : a))
       const tow = newest.vehicleId ? game.vehicles.get(newest.vehicleId) : undefined
-      bought.value = tow ? `${offer.shortName} hängt jetzt fest an ${tow.callsign} und rückt mit aus.`
+      bought.value = number > 1 ? `${number} × ${offer.shortName} stehen jetzt auf der Wache.` : tow ? `${offer.shortName} hängt jetzt fest an ${tow.callsign} und rückt mit aus.`
         : `${offer.shortName} steht jetzt auf der Wache. ${offer.kind === 'TRAILER' ? 'Ein Zugfahrzeug' : 'Ein Fahrzeug'} gibst du ihm unter „Ausrüstung“.`
     }
   } else {
-    const vehicle = await game.attempt(() => api.buyVehicle(props.id, offer.key, airHorn.value && choosesHorn(offer)))
-    if (vehicle) {
-      game.apply({ type: 'vehicle.status', at: '', data: vehicle })
-      bought.value = `${vehicle.callsign} steht jetzt auf der Wache.`
+    const vehicles = await game.attempt(() => api.buyVehicles(props.id, offer.key, airHorn.value && choosesHorn(offer), number))
+    if (vehicles) {
+      vehicles.forEach((data) => game.apply({ type: 'vehicle.status', at: '', data }))
+      bought.value = number > 1 ? `${number} × ${offer.shortName} stehen jetzt auf der Wache.` : `${vehicles[0]!.callsign} steht jetzt auf der Wache.`
     }
   }
   busy.value = false
+  amount.value = 1
 }
 </script>
 
@@ -198,8 +204,9 @@ async function buy(offer: Offer) {
           <label><input v-model="airHorn" type="radio" :value="true" /> Presslufthorn <span class="muted">+{{ formatNumber(game.limits.airHornCost) }} Credits</span></label>
         </fieldset>
         <div class="buy">
-          <strong>{{ formatNumber(priceOf(selected)) }} Credits</strong>
-          <button class="btn btn-primary" data-guide="shop-buy" :disabled="busy || !!problem" @click="buy(selected)">{{ selected.shortName }} kaufen</button>
+          <label class="amount">Anzahl <input v-model.number="amount" class="input" type="number" min="1" max="20" /></label>
+          <strong>{{ formatNumber(priceOf(selected) * many) }} Credits</strong>
+          <button class="btn btn-primary" data-guide="shop-buy" :disabled="busy || !!problem" @click="buy(selected)">{{ many > 1 ? `${many} × ` : '' }}{{ selected.shortName }} kaufen</button>
           <p v-if="problem" class="note">{{ problem }}</p>
           <p class="done" role="status">{{ bought }}</p>
         </div>
@@ -230,6 +237,7 @@ async function buy(offer: Offer) {
 </template>
 
 <style scoped>
+.amount input { width: 64px; }
 .summary { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 28px; padding: 12px 14px; background: var(--surface-2); border-bottom: 1px solid var(--line); }
 .summary p { display: grid; }
 .summary span { color: var(--text-muted); font-size: 12px; }

@@ -6,6 +6,7 @@ import { formatDateTime, formatDuration, formatFactor, formatNumber } from '@/li
 import { currentStage } from '@/lib/mission'
 import { isLed } from '@/lib/staff'
 import type { Mission } from '@/lib/types'
+import NoteBox from './NoteBox.vue'
 import CallTranscript from './CallTranscript.vue'
 import UiIcon from './UiIcon.vue'
 
@@ -44,6 +45,7 @@ const pumping = computed(() => props.mission.requirements.some((r) => r.label.in
         <button class="btn btn-small" :aria-pressed="full" aria-label="Vollbild" title="Vollbild" @click="emit('toggleFull')"><UiIcon name="fullscreen" /></button>
       </div>
     </header>
+    <NoteBox kind="MISSION" :id="mission.id" />
     <template v-if="open">
       <template v-if="mission.call">
         <p>Deine Einstufung nach dem Notruf. Was wirklich los ist, zeigt sich, sobald das erste Fahrzeug eintrifft.</p>

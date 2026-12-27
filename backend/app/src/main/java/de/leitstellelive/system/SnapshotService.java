@@ -12,6 +12,7 @@ import de.leitstellelive.missions.MissionService;
 import de.leitstellelive.missions.MissionView;
 import de.leitstellelive.radio.RadioService;
 import de.leitstellelive.users.InboxService;
+import de.leitstellelive.users.NoteService;
 import de.leitstellelive.users.UserService;
 import de.leitstellelive.vehicles.DroppedContainers;
 import de.leitstellelive.vehicles.StagingAreas;
@@ -35,6 +36,8 @@ public class SnapshotService {
      * @param allianceBuildings fertige Gebäude anderer Mitglieder
      * @param stagingAreas     eigene Bereitstellungsräume und offene globale
      * @param containers       eigene Abrollbehälter, die an einer Einsatzstelle stehen
+     * @param notes            eigene Notizen, für die Leseansicht des Teams leer
+     * @param ignored          Spieler, deren Chat ausgeblendet ist
      * @param allianceRadio    leer, wenn der Verbundsfunk aus ist
      */
     public record Snapshot(Instant serverTime, UserService.Profile me, List<Catalog.BuildingType> buildingTypes,
@@ -48,7 +51,8 @@ public class SnapshotService {
                     List<BuildingService.MemberBuilding> allianceBuildings,
                     List<RadioService.RadioMessage> allianceRadio, List<ChatService.ChatMessage> chat,
                     long inboxUnread, CrewCalls.View crewCall, List<StagingAreas.Area> stagingAreas,
-                    List<DroppedContainers.Dropped> containers) {
+                    List<DroppedContainers.Dropped> containers, List<NoteService.Note> notes,
+                    List<NoteService.Ignored> ignored) {
     }
 
     private final UserService users;
@@ -66,12 +70,14 @@ public class SnapshotService {
     private final CrewCalls crewCalls;
     private final StagingAreas staging;
     private final DroppedContainers containers;
+    private final NoteService notes;
 
     SnapshotService(UserService users, Catalog catalog, BuildingService buildings, VehicleRepository vehicles,
                     MissionService missions, RadioService radio, AaoService aao,
                     AllianceService alliances, ChatService chat, WorldService world,
                     InboxService inbox, AllianceMap allianceMap, CrewCalls crewCalls, StagingAreas staging,
-                    DroppedContainers containers) {
+                    DroppedContainers containers, NoteService notes) {
+        this.notes = notes;
         this.users = users;
         this.catalog = catalog;
         this.buildings = buildings;
@@ -91,16 +97,16 @@ public class SnapshotService {
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public Snapshot of(long userId) {
-        return build(userId, chat.latest(userId));
+        return build(userId, chat.latest(userId), notes.notes(userId));
     }
 
-    /** Für die Leseansicht des Teams: Geflüstertes geht nur die beiden Beteiligten etwas an. */
+    /** Für die Leseansicht des Teams: Geflüstertes geht nur die beiden Beteiligten etwas an, Notizen nur den Spieler. */
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public Snapshot withoutWhispers(long userId) {
-        return build(userId, chat.latest(userId).stream().filter(m -> m.recipientId() == null).toList());
+        return build(userId, chat.latest(userId).stream().filter(m -> m.recipientId() == null).toList(), List.of());
     }
 
-    private Snapshot build(long userId, List<ChatMessage> messages) {
+    private Snapshot build(long userId, List<ChatMessage> messages, List<NoteService.Note> own) {
         var profile = users.profile(userId);
         AllianceMap.View others = allianceMap.of(userId);
         return new Snapshot(Sql.now(), profile, catalog.buildingTypes(), catalog.vehicleTypes(),
@@ -110,6 +116,7 @@ public class SnapshotService {
                 alliances.view(userId).orElse(null), alliances.requestsOf(userId),
                 others.vehicles(), others.buildings(),
                 profile.settings().allianceRadio() ? radio.latestOfComrades(userId) : List.of(),
-                messages, inbox.unread(userId), crewCalls.open(userId), staging.visibleTo(userId), containers.ofUser(userId));
+                messages, inbox.unread(userId), crewCalls.open(userId), staging.visibleTo(userId), containers.ofUser(userId),
+                own, notes.ignored(userId));
     }
 }

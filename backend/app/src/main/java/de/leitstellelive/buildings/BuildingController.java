@@ -9,6 +9,8 @@ import de.leitstellelive.vehicles.VehicleService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
@@ -61,6 +63,10 @@ class BuildingController {
 
     /** @param airHorn Presslufthorn gegen Aufpreis, nur bei Typen mit dieser Auswahl */
     record BuyRequest(@NotBlank(message = "Fahrzeugtyp fehlt.") String type, boolean airHorn) {
+    }
+
+    record SeveralRequest(@NotBlank(message = "Fahrzeugtyp fehlt.") String type, boolean airHorn,
+                          @Min(value = 1, message = "Mindestens 1.") @Max(value = 20, message = "Höchstens 20 auf einmal.") int count) {
     }
 
     /** @param fee Kosten, die dem Spieler angezeigt wurden */
@@ -175,5 +181,10 @@ class BuildingController {
     Vehicle buyVehicle(@AuthenticationPrincipal SessionUser user, @PathVariable long id,
                        @Valid @RequestBody BuyRequest body) {
         return vehicles.buy(user.id(), id, body.type, body.airHorn);
+    }
+
+    @PostMapping("/{id}/vehicles/several")
+    List<Vehicle> buyVehicles(@AuthenticationPrincipal SessionUser user, @PathVariable long id, @Valid @RequestBody SeveralRequest body) {
+        return vehicles.buy(user.id(), id, body.type, body.airHorn, body.count);
     }
 }

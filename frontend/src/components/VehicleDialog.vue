@@ -12,6 +12,7 @@ import { breathingNeed, canPickUpDoctor, countTrainings, crewProblem, notReadyRe
 import type { DutyHours, DutyScope, Member, Vehicle, VehicleMission } from '@/lib/types'
 import { useStaff } from '@/staff'
 import { hornChoice } from '@/lib/siren'
+import NoteBox from './NoteBox.vue'
 import BaseDialog from './BaseDialog.vue'
 import DroneSwitch from './DroneSwitch.vue'
 import DutyFields from './DutyFields.vue'
@@ -145,6 +146,7 @@ const STATES: Record<VehicleMission['state'], string> = { OPEN: 'läuft', DONE: 
       <button class="btn" :disabled="busy" @click="sendHome">{{ vehicle.missionId ? 'Danach zur Wache' : 'Zurück zur Wache' }}</button>
     </div>
     <p v-if="fetching" class="bar">Holt {{ game.equipmentType.get(fetching.typeId)?.shortName }} in {{ fetching.address }} ab.</p>
+    <NoteBox kind="VEHICLE" :id="vehicle.id" class="text" />
     <form class="bar" @submit.prevent="rename">
       <label>Funkrufname <input v-model="callsign" class="input" maxlength="60" required /></label>
       <button class="btn" :disabled="busy || !callsign.trim() || callsign.trim() === vehicle.callsign">Umbenennen</button>

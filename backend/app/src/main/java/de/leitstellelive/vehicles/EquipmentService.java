@@ -74,6 +74,16 @@ public class EquipmentService {
         return buildings.find(buildingId).orElseThrow();
     }
 
+    /** Mehrmals dieselbe Ausrüstung. Reicht Geld oder Platz nicht für alle, wird nichts gekauft. */
+    @Transactional
+    public Building buy(long userId, long buildingId, String key, int count) {
+        Building building = null;
+        for (int i = 0; i < count; i++) {
+            building = buy(userId, buildingId, key);
+        }
+        return building;
+    }
+
     /** Stellt Ausrüstung ohne Bezahlung in die Wache (Admin-Bereich). */
     @Transactional
     public Building grant(long userId, long buildingId, String key) {

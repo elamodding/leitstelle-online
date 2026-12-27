@@ -63,7 +63,7 @@ public class MissionGenerator implements JobHandler {
      * @param perOrg Zahl der eigenen Fahrzeuge je Organisation
      * @param units  einsatzbereite Fahrzeuge mit ihrer Besatzung
      */
-    private record Fleet(Map<String, Integer> perOrg, List<RequirementRule.Unit> units, PersonCare.Ability ability) {
+    record Fleet(Map<String, Integer> perOrg, List<RequirementRule.Unit> units, PersonCare.Ability ability) {
     }
 
     private final JdbcClient db;
@@ -313,6 +313,15 @@ public class MissionGenerator implements JobHandler {
         List<StationProfile> usable = profiles(buildings.usableBy(userId));
         Fleet fleet = fleet(userId, v -> true);
         return catalog.missionTemplates().stream().filter(t -> isPossible(t, usable, fleet)).toList();
+    }
+
+    /** Eigene Gebäude und die des Verbunds mit allem, wofür sie zählen. */
+    List<StationProfile> usable(long userId) {
+        return profiles(buildings.usableBy(userId));
+    }
+
+    Fleet fleet(long userId) {
+        return fleet(userId, v -> true);
     }
 
     /** Vorlagen, die zurzeit bei dieser eigenen Wache entstehen können. */

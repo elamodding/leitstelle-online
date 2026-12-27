@@ -25,6 +25,7 @@ import ExpansionSection from './ExpansionSection.vue'
 import FmsBadge from './FmsBadge.vue'
 import InmateList from './InmateList.vue'
 import MusterLine from './MusterLine.vue'
+import NoteBox from './NoteBox.vue'
 import PackPicture from './PackPicture.vue'
 import RelocationSection from './RelocationSection.vue'
 import RenameSection from './RenameSection.vue'
@@ -152,6 +153,7 @@ const departments = computed(() => building.value?.departments
         <DutyOverview v-if="building.volunteer" :building="building" />
       </section>
       <CenterSection v-if="building.slots && building.userId === game.me?.id && !viewedPlayer" :building="building" />
+      <section v-if="building.userId === game.me?.id || building.allianceId"><h3>Notiz</h3><NoteBox kind="BUILDING" :id="building.id" /></section>
       <RenameSection v-if="editable" :building="building" />
       <RelocationSection v-if="editable && !game.me?.practice" :building="building" :type="type" @chosen="emit('close')" />
       <DemolitionSection v-if="editable" :building="building" :vehicles="vehicles.length" @demolished="emit('close')" />

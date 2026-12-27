@@ -45,12 +45,12 @@ class PersonCare {
     static final String TREATED_JOB = "person.treated";
     static final String WORSEN_JOB = "person.worsen";
     static final String DOCTOR = "NEF";
-    private static final String PATIENT_ROLE = "RTW";
+    static final String PATIENT_ROLE = "RTW";
     /** Sie verlegen Patienten, die schon in Behandlung sind. */
     private static final Set<String> TRANSFERS = Set.of("KTW", "ITW");
     private static final int MAX_WORSENED = 2;
     static final List<String> SEVERITIES = List.of("rot", "gelb", "grün");
-    private static final String PRISONER_ROLE = "FUSTW";
+    static final String PRISONER_ROLE = "FUSTW";
 
     private final PersonRepository persons;
     private final VehicleRepository vehicles;

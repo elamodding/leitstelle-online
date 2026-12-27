@@ -52,6 +52,7 @@ import ContainerDialog from './ContainerDialog.vue'
 import StartDialog from './StartDialog.vue'
 import RankDialog from './RankDialog.vue'
 import BoosterDialog from './BoosterDialog.vue'
+import PossibleDialog from './PossibleDialog.vue'
 import QuestDialog from './QuestDialog.vue'
 import HolidayCatch from './HolidayCatch.vue'
 import RewardDialog from './RewardDialog.vue'
@@ -190,12 +191,12 @@ const splitterValue = (s: Splitter) => Math.round(100 * (s.vertical ? s.rect.x /
 
 /** Neue Nachrichten, während der Chat eingeklappt ist. */
 const chatSeen = ref(0)
-const lastChat = computed(() => game.chat.at(-1)?.id ?? 0)
+const lastChat = computed(() => game.shownChat.at(-1)?.id ?? 0)
 const chatHidden = computed(() => layout.wide ? layout.isCollapsed('chat') : tab.value !== 'chat')
 watch([chatHidden, lastChat], ([hidden, last], [wasHidden]) => {
   if (!hidden || !wasHidden) chatSeen.value = last
 }, { immediate: true })
-const chatNew = computed(() => game.chat.filter((m) => m.id > chatSeen.value && !game.isMine(m)).length)
+const chatNew = computed(() => game.shownChat.filter((m) => m.id > chatSeen.value && !game.isMine(m)).length)
 /** Offene Sprechwünsche, damit sie auch bei eingeklapptem Funk auffallen. */
 const calling = computed(() => game.radio.filter((m) => m.status === 5 && !m.handled && game.isMine(m) && (!!m.request || (game.findVehicle(m.vehicleId)?.status ?? 0) !== 6)).length)
 const list = useMissionList()
@@ -284,6 +285,7 @@ const badges = computed<Partial<Record<string, number>>>(() => ({
     <SocialDialog v-else-if="game.dialog?.kind === 'social'" @close="game.dialog = null" />
     <DiscordAsk v-else-if="game.dialog?.kind === 'discordAsk'" @close="game.dialog = null" />
     <CreatorAsk v-else-if="game.dialog?.kind === 'creatorAsk'" @close="game.dialog = null" />
+    <PossibleDialog v-else-if="game.dialog?.kind === 'possible'" @close="game.dialog = null" />
     <QuestDialog v-else-if="game.dialog?.kind === 'quests'" @close="game.dialog = null" />
     <RewardDialog v-else-if="game.dialog?.kind === 'rewards'" @close="game.dialog = null" />
     <TempoDialog v-else-if="game.dialog?.kind === 'tempo'" @close="game.dialog = null" />
