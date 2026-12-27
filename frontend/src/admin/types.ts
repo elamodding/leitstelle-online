@@ -356,7 +356,7 @@ export interface AdminTask {
 export interface AdminOverview {
   tasks: AdminTask[]
   dates: { kind: 'EVENT' | 'DEPLOYMENT' | 'ALLIANCE_EVENT' | 'UPDATE' | 'MAINTENANCE'; title: string; note: string; at: string; until?: string; page: PageKey }[]
-  today: { key: string; label: string; value: number; yesterday: number }[]
+  today: { key: string; label: string; value: number; yesterday?: number }[]
   online: { id: number; name: string; rankPoints: number; alliance?: string }[]
 }
 export interface SearchHit { kind: 'PLAYER' | 'ALLIANCE' | 'TICKET' | 'SETTING'; page: PageKey; entry: string; label: string; note: string }

@@ -8,10 +8,10 @@ import TabBar from '../components/TabBar.vue'
 import { useAdmin } from '../store'
 import { useTab } from '../tabs'
 import type { GraphicsWork, MessageCase, OwnMissionWork, ProfileCase, SoundsWork, Subject } from '../types'
-import { useUnsaved } from '../unsaved'
 import GraphicsTab from './moderation/GraphicsTab.vue'
 import SoundsTab from './moderation/SoundsTab.vue'
 import MissionsTab from './moderation/MissionsTab.vue'
+import WordsTab from './moderation/WordsTab.vue'
 
 const REFRESH_MS = 15_000
 const admin = useAdmin()
@@ -20,10 +20,7 @@ const graphics = ref<GraphicsWork>()
 const sounds = ref<SoundsWork>()
 const missions = ref<OwnMissionWork>()
 const profiles = ref<ProfileCase[]>([])
-const words = ref('')
-const savedWords = ref('')
 const { tabs, tab, open } = useTab('moderation')
-useUnsaved(() => words.value !== savedWords.value)
 let timer: ReturnType<typeof setInterval> | undefined
 
 const both = (work?: { pending: unknown[]; reports: unknown[] }) => (work?.pending.length ?? 0) + (work?.reports.length ?? 0)
@@ -38,24 +35,11 @@ async function load() {
   messages.value = result.messages
   profiles.value = result.profiles
 }
-function showWords(list: string[]) {
-  savedWords.value = list.join('\n')
-  words.value = savedWords.value
-}
 onMounted(async () => {
   timer = setInterval(() => document.hidden || void load(), REFRESH_MS)
   await load()
-  const list = await admin.attempt(adminApi.words)
-  if (list) showWords(list)
 })
 onBeforeUnmount(() => clearInterval(timer))
-
-async function saveWords() {
-  const list = await admin.attempt(() => adminApi.saveWords(words.value.split('\n')))
-  if (!list) return
-  showWords(list)
-  admin.notify('Wortfilter gespeichert')
-}
 
 const history = (s: Subject) => [
   s.warnings ? `${s.warnings} ${s.warnings === 1 ? 'Verwarnung' : 'Verwarnungen'}` : 'noch keine Verwarnung',
@@ -102,12 +86,7 @@ const history = (s: Subject) => [
       <p v-if="messages && !messages.length && !profiles.length" class="empty">Keine offenen Meldungen.</p>
     </template>
 
-    <form v-else class="box" @submit.prevent="saveWords">
-      <p>Ein Eintrag je Zeile. Ohne Stern zählt nur das ganze Wort, <code>wort*</code> trifft auch Wörter, die so beginnen, <code>*wort*</code> jedes Vorkommen. Groß und klein ist egal.</p>
-      <p class="muted">Im Chat und in Rückmeldungen erscheinen Sterne. Namen und Verbundstexte mit einem solchen Wort lehnt das Spiel ab.</p>
-      <label class="field">Gesperrte Wörter <textarea v-model="words" class="input" rows="14" /></label>
-      <div class="actions"><button class="btn btn-primary" :disabled="words === savedWords">Speichern</button></div>
-    </form>
+    <WordsTab v-else />
   </section>
 </template>
 

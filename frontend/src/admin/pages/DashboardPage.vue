@@ -61,6 +61,8 @@ const tiles = computed<{ figure: Figure; trail?: number[] }[]>(() => {
     { figure: stock('Credits im Umlauf', t.creditsTotal), trail: trail((s) => s.creditsTotal) },
     { figure: stock('Verbünde', t.alliances) },
     { figure: stock('Neue Spieler in 7 Tagen', t.registeredWeek) },
+    { figure: stock('Offene Meldungen', t.openReports) },
+    { figure: stock('Offene Tickets', t.openTickets) },
   ]
 })
 const today = computed<Figure[]>(() => (overview.value?.today ?? []).map((t) => ({ label: t.label, value: t.value, before: t.yesterday, unit: 'NUMBER', trend: t.key === 'tickets' ? 'NEUTRAL' : 'GOOD' })))
@@ -104,12 +106,12 @@ const heat = (share: number) => (share >= 0.9 ? 'full' : share >= 0.75 ? 'warm' 
       <h1>Übersicht</h1>
       <button v-if="admin.can('STATISTICS')" type="button" class="btn" @click="admin.go('statistik')"><UiIcon name="chart" /> Alle Statistiken</button>
     </div>
-    <template v-if="data && overview">
+    <template v-if="data || overview">
       <p v-if="release?.newer" class="box update">
         <span>Version <strong>{{ release.latest }}</strong> ist fertig. Auf diesem Server läuft {{ release.current }}.</span>
         <button type="button" class="btn btn-primary" @click="admin.go('server', 'update')">Zum Update</button>
       </p>
-      <div class="boxes">
+      <div v-if="overview" class="boxes">
         <section class="box">
           <h2>Zu erledigen</h2>
           <ul v-if="overview.tasks.length" class="todo">
@@ -134,8 +136,8 @@ const heat = (share: number) => (share >= 0.9 ? 'full' : share >= 0.75 ? 'warm' 
         </section>
       </div>
 
-      <div class="tiles"><FigureTile v-for="tile in tiles" :key="tile.figure.label" :figure="tile.figure" :trail="tile.trail" /></div>
-      <h2>Heute, verglichen mit gestern um diese Zeit</h2>
+      <div v-if="data" class="tiles"><FigureTile v-for="tile in tiles" :key="tile.figure.label" :figure="tile.figure" :trail="tile.trail" /></div>
+      <h2 v-if="today.length">Heute, verglichen mit gestern um diese Zeit</h2>
       <div class="tiles"><FigureTile v-for="figure in today" :key="figure.label" :figure="figure" /></div>
 
       <div class="actions" role="group" aria-label="Zeitraum der Diagramme">
@@ -156,7 +158,7 @@ const heat = (share: number) => (share >= 0.9 ? 'full' : share >= 0.75 ? 'warm' 
           <dl class="facts"><template v-for="[label, value] in system" :key="label"><dt>{{ label }}</dt><dd>{{ value }}</dd></template></dl>
         </div>
       </div>
-      <section v-if="admin.can('PLAYERS_VIEW')" class="box">
+      <section v-if="overview && admin.can('PLAYERS_VIEW')" class="box">
         <h2>Gerade online ({{ overview.online.length }})</h2>
         <ul v-if="players.length" class="online">
           <li v-for="p in players" :key="p.id"><button type="button" class="link" @click="admin.go('spieler', p.id)">{{ p.name }}</button><small class="muted">{{ [rankAt(admin.ranks, p.rankPoints)?.name, p.alliance].filter(Boolean).join(' · ') }}</small></li>
@@ -164,7 +166,7 @@ const heat = (share: number) => (share >= 0.9 ? 'full' : share >= 0.75 ? 'warm' 
         <p v-else class="empty">Niemand.</p>
         <button v-if="overview.online.length > FIRST_ONLINE" type="button" class="btn btn-small more" @click="everyone = !everyone">{{ everyone ? 'Weniger zeigen' : 'Alle zeigen' }}</button>
       </section>
-      <div class="box">
+      <div v-if="data" class="box">
         <h2>Offene Einsätze in Deutschland</h2>
         <HeatMap :points="data.heat" />
       </div>

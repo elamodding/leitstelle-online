@@ -26,7 +26,7 @@ export interface Chart {
 export interface Column { label: string; type: Unit | 'TEXT' | 'ORG' | 'MONEY' | 'STAMP' | 'PLAYER' | 'ALLIANCE' }
 export type Cell = string | number | { id: number; name: string } | null
 export interface ReportTable { title: string; hint?: string; columns: Column[]; rows: Cell[][] }
-export interface Report { figures: Figure[]; charts: Chart[]; tables: ReportTable[] }
+export interface Report { at: string; figures: Figure[]; charts: Chart[]; tables: ReportTable[] }
 export interface InsightChoices { topics: { key: string; label: string }[]; days: number[] }
 
 const one = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 1 })

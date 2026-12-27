@@ -19,7 +19,7 @@ const at = ref('')
 const busy = ref(false)
 const { tabs, tab, rest, open } = useTab('system')
 /** Zurücksetzen darf nur der Owner. */
-const shownTabs = computed(() => tabs.filter((t) => t.key !== 'zuruecksetzen' || admin.isOwner))
+const shownTabs = computed(() => tabs.filter((t) => !t.owner || admin.isOwner))
 const counts = computed(() => ({ warteschlange: data.value?.stuck.length }))
 let timer: ReturnType<typeof setInterval> | undefined
 

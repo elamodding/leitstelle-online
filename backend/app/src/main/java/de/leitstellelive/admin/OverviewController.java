@@ -46,7 +46,7 @@ class OverviewController {
     }
 
     /** Menge von heute, verglichen mit gestern bis zur selben Uhrzeit. */
-    record Today(String key, String label, long value, long yesterday) {
+    record Today(String key, String label, long value, Long yesterday) {
     }
 
     record OnlinePlayer(long id, String name, long rankPoints, String alliance) {
@@ -133,7 +133,7 @@ class OverviewController {
                 result.add(new Task("maintenance", "system", "wartung", "Der Wartungsmodus ist an", 1, Level.URGENT, "nur das Team kann spielen", false));
             }
         }
-        if (rights.contains(Permission.DASHBOARD)) {
+        if (admin.role() == Role.OWNER) {
             db.sql("SELECT 100 * disk_used / nullif(disk_total, 0) FROM server_samples ORDER BY at DESC LIMIT 1").query(Long.class).optional()
                     .filter(p -> p >= DISK_WARN).ifPresent(p -> result.add(new Task("disk", "server", "auslastung", "Die Festplatte ist zu " + p + " % voll", 1,
                             p >= 95 ? Level.URGENT : Level.WARN, "alte Backups oder Protokolle löschen", false)));
@@ -197,16 +197,15 @@ class OverviewController {
         return List.of(today("registered", "Neue Spieler", "FROM users x WHERE NOT x.social AND x.created_at"),
                 today("active", "Aktive Spieler", null),
                 today("missions", "Abgeschlossene Einsätze", "FROM missions x WHERE x.state = 'DONE' AND NOT EXISTS (SELECT 1 FROM users s WHERE s.id = x.user_id AND s.social) AND x.finished_at"),
-                today("alarms", "Alarmierte Fahrzeuge", "FROM mission_vehicles x WHERE x.alarmed_at"),
+                today("alarms", "Alarmierte Fahrzeuge", "FROM mission_vehicles x WHERE NOT EXISTS (SELECT 1 FROM users s WHERE s.id = x.user_id AND s.social) AND x.alarmed_at"),
                 today("chat", "Chatnachrichten", "FROM chat_messages x WHERE x.created_at"),
                 today("tickets", "Neue Tickets", "FROM tickets x WHERE x.created_at"));
     }
 
     private Today today(String key, String label, String from) {
         if (from == null) {
-            // Aktive Spieler stehen nur je Tag fest, gestern zählt deshalb der ganze Tag.
-            String sql = "SELECT count(*) FROM player_days d JOIN users u ON u.id = d.user_id WHERE NOT u.social AND d.day = (now() AT TIME ZONE 'Europe/Berlin')::date";
-            return new Today(key, label, count(sql), count(sql + " - 1"));
+            // Aktive Spieler stehen nur je Tag fest, für „um diese Zeit“ gibt es keinen Vergleich.
+            return new Today(key, label, count("SELECT count(*) FROM player_days d JOIN users u ON u.id = d.user_id WHERE NOT u.social AND d.day = (now() AT TIME ZONE 'Europe/Berlin')::date"), null);
         }
         String start = "date_trunc('day', now() AT TIME ZONE 'Europe/Berlin') AT TIME ZONE 'Europe/Berlin'";
         return new Today(key, label, count("SELECT count(*) " + from + " >= " + start),

@@ -47,7 +47,7 @@ public class ChatService {
     }
 
     private static final int HISTORY = 100;
-    private static final int KEEP_DAYS = 30;
+    public static final int KEEP_DAYS = 30;
     private static final String SELECT = """
             SELECT c.id, c.alliance_id, c.user_id, u.name AS author, c.recipient_id, r.name AS recipient,
                    c.mission_id, c.text, c.created_at, c.deleted_by IS NOT NULL AS deleted, c.from_discord

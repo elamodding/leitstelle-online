@@ -68,7 +68,8 @@ export const GROUPS: { key: string; label: string; pages: Page[] }[] = [
 ]
 export const PAGES: Page[] = GROUPS.flatMap((g) => g.pages)
 
-export interface TabDef { key: string; label: string; words?: string }
+/** `owner`: nur für den Owner. */
+export interface TabDef { key: string; label: string; words?: string; owner?: boolean }
 /** Reiter der Seiten. Sie stehen in der Adresse und lassen sich dadurch verlinken und suchen. */
 export const TABS = {
   moderation: [
@@ -85,7 +86,7 @@ export const TABS = {
   wirtschaft: [{ key: 'einstellungen', label: 'Einstellungen' }, { key: 'einnahmen', label: 'Einnahmen nach Rang' }, { key: 'vorlagen', label: 'Einsatzvorlagen' }],
   system: [
     { key: 'einstellungen', label: 'Spieleinstellungen' }, { key: 'wartung', label: 'Wartungsmodus' }, { key: 'warteschlange', label: 'Warteschlange', words: 'aufgaben hängen' },
-    { key: 'backups', label: 'Backups und Straßendaten', words: 'sicherung wiederherstellen routing' }, { key: 'zuruecksetzen', label: 'Zurücksetzen', words: 'hard reset löschen' },
+    { key: 'backups', label: 'Backups und Straßendaten', words: 'sicherung wiederherstellen routing' }, { key: 'zuruecksetzen', label: 'Zurücksetzen', words: 'hard reset löschen', owner: true },
   ],
   server: [
     { key: 'dienste', label: 'Dienste', words: 'neustart' }, { key: 'auslastung', label: 'Auslastung', words: 'cpu speicher festplatte' }, { key: 'ki', label: 'KI', words: 'stimmen elevenlabs gemini groq' }, { key: 'discord', label: 'Discord', words: 'bot tiktok gewinnspiel' },
@@ -101,7 +102,7 @@ export interface Hit { page: PageKey; entry?: string; label: string; note: strin
 const plain = (text: string) => text.toLowerCase().replaceAll('ß', 'ss').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
 
 /** Seiten und Reiter, die zu allen Wörtern der Suche passen. Treffer im Namen stehen vor denen in den Stichwörtern. */
-export function findPages(text: string, allowed: Page[]): Hit[] {
+export function findPages(text: string, allowed: Page[], owner: boolean): Hit[] {
   const words = plain(text).split(/\s+/).filter(Boolean)
   if (!words.length) return []
   const hits: { hit: Hit; weight: number }[] = []
@@ -114,6 +115,7 @@ export function findPages(text: string, allowed: Page[]): Hit[] {
     const group = GROUPS.find((g) => g.pages.includes(page))!
     check(page.label, page.words ?? '', { page: page.key, label: page.label, note: group.label })
     for (const tab of (TABS as Partial<Record<PageKey, TabDef[]>>)[page.key] ?? []) {
+      if (tab.owner && !owner) continue
       check(tab.label, `${tab.words ?? ''} ${page.label}`, { page: page.key, entry: tab.key, label: tab.label, note: page.label })
     }
   }

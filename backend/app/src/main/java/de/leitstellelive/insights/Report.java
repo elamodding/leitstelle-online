@@ -1,12 +1,20 @@
 package de.leitstellelive.insights;
 
+import java.time.Instant;
+import java.util.Arrays;
 import java.util.List;
+import java.util.stream.IntStream;
 
 /**
- * Auswertung eines Themas für die Statistikseite. Überschriften und Beschriftungen stehen fertig darin,
+ * Auswertung eines Themas für die Statistikseite, Stand {@code at}. Überschriften und Beschriftungen stehen fertig darin,
  * die Oberfläche stellt sie nur dar. Neue Zahlen brauchen deshalb nur hier eine Abfrage.
  */
-public record Report(List<Figure> figures, List<Chart> charts, List<Table> tables) {
+public record Report(Instant at, List<Figure> figures, List<Chart> charts, List<Table> tables) {
+
+    /** Ohne Namen einzelner Spieler: Listen über Spieler entfallen, in anderen Listen fehlt die Spalte. */
+    public Report withoutPlayers() {
+        return new Report(at, figures, charts, tables.stream().filter(t -> !t.columns.get(0).isPlayer()).map(Table::withoutPlayers).toList());
+    }
 
     public enum Unit { NUMBER, CREDITS, PERCENT, MINUTES, SECONDS, MILLIS, GIGABYTES, DECIMAL }
 
@@ -38,9 +46,19 @@ public record Report(List<Figure> figures, List<Chart> charts, List<Table> table
 
     /** TEXT, ORG (Organisation), MONEY (Art einer Buchung), STAMP (Zeitpunkt), PLAYER und ALLIANCE (Verweis: Nummer und Name) oder eine Zahl mit Einheit. */
     public record Column(String label, String type) {
+
+        private boolean isPlayer() {
+            return type.equals("PLAYER");
+        }
     }
 
     public record Table(String title, String hint, List<Column> columns, List<List<Object>> rows) {
+
+        private Table withoutPlayers() {
+            int[] left = IntStream.range(0, columns.size()).filter(i -> !columns.get(i).isPlayer()).toArray();
+            return new Table(title, hint, Arrays.stream(left).mapToObj(columns::get).toList(),
+                    rows.stream().map(row -> Arrays.stream(left).mapToObj(row::get).toList()).toList());
+        }
     }
 
     /** Verweis auf einen Eintrag im Admin-Bereich. */

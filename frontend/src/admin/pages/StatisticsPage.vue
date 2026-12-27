@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { formatClock } from '@/lib/format'
 import { readStored, store } from '../remember'
 import { adminApi } from '../api'
@@ -14,9 +14,10 @@ const LABEL: Record<number, string> = { 1: '24 Stunden', 7: '7 Tage', 30: '30 Ta
 const admin = useAdmin()
 const choices = ref<InsightChoices>()
 const report = ref<Report>()
-const loadedAt = ref<string>()
 const busy = ref(false)
+const failed = ref(false)
 let latest = 0
+onBeforeUnmount(() => latest++)
 
 const topic = computed(() => choices.value?.topics.find((t) => t.key === admin.id?.split('/')[0])?.key ?? choices.value?.topics[0]?.key)
 const days = computed(() => {
@@ -30,12 +31,18 @@ async function load(fresh = false) {
   if (!topic.value) return
   const wanted = ++latest
   busy.value = true
-  const result = await admin.attempt(() => adminApi.insight(topic.value!, days.value, fresh))
+  failed.value = false
+  const [key, range] = [topic.value, days.value]
+  // Eine leere Antwort heißt, dass der Server noch rechnet.
+  const result = await admin.attempt(async () => {
+    let found = await adminApi.insight(key, range, fresh)
+    while (!found && wanted === latest) found = await adminApi.insight(key, range, false)
+    return found
+  })
   if (wanted !== latest) return
   busy.value = false
-  if (!result) return
-  report.value = result
-  loadedAt.value = new Date().toISOString()
+  failed.value = !result
+  if (result) report.value = result
 }
 onMounted(async () => {
   choices.value = await admin.attempt(adminApi.insights)
@@ -48,7 +55,7 @@ watch([topic, days], () => load())
   <section class="page">
     <div class="page-head">
       <h1>Statistiken</h1>
-      <span v-if="loadedAt" class="muted" role="status">{{ busy ? 'Wird berechnet …' : `Stand ${formatClock(loadedAt)} Uhr` }}</span>
+      <span v-if="report" class="muted" role="status">{{ busy ? 'Wird berechnet …' : `Stand ${formatClock(report.at)} Uhr` }}</span>
       <button type="button" class="btn btn-small" :disabled="busy" @click="load(true)">Neu berechnen</button>
     </div>
     <template v-if="choices">
@@ -59,7 +66,7 @@ watch([topic, days], () => load())
         <button v-for="range in choices.days" :key="range" type="button" class="btn btn-small" :aria-pressed="days === range" @click="open(topic!, range)">{{ LABEL[range] ?? `${range} Tage` }}</button>
         <span class="muted">Verglichen wird mit dem gleich langen Zeitraum davor.</span>
       </div>
-      <p v-if="!report" class="empty">Wird berechnet …</p>
+      <p v-if="!report" class="empty">{{ failed ? 'Die Zahlen ließen sich nicht berechnen. Mit „Neu berechnen“ versuchst du es noch einmal.' : 'Wird berechnet …' }}</p>
       <div v-else class="report" :class="{ busy }">
         <div class="tiles"><FigureTile v-for="figure in report.figures" :key="figure.label" :figure="figure" /></div>
         <div class="charts"><ReportChart v-for="chart in report.charts" :key="`${topic}-${chart.title}`" :chart="chart" /></div>

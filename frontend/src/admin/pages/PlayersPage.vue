@@ -52,7 +52,8 @@ const order = (by?: PlayerSort) => (by && search.sort === by ? (search.ascending
 async function save() {
   exporting.value = true
   const all: PlayerRow[] = []
-  const wanted = { ...search }
+  // Nach Nummer, denn „Zuletzt aktiv“ ändert sich während des Blätterns.
+  const wanted = { ...search, sort: 'NUMBER' as const, ascending: true }
   for (let page = 0; ; page++) {
     const part = await admin.attempt(() => adminApi.players({ ...wanted, page }))
     if (!part) break

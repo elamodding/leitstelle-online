@@ -68,7 +68,7 @@ Die Ränge mit vielen Rechten im Einzelnen:
 | Recht | Admin | Moderator | Content-Team | Supporter |
 |---|---|---|---|---|
 | Übersicht und Systemzustand ansehen | ja | ja | ja | ja |
-| Statistiken über Spieler, Einsätze, Wirtschaft und Server ansehen | ja | | | |
+| Statistiken ansehen, ab Werk auch die Content-Leitung | ja | | | |
 | Live-Leitstand ansehen | ja | ja | | ja |
 | Einsätze erzeugen und steuern, Fahrzeuge zurückholen | ja | | | |
 | Spieler ansehen | ja | ja | | ja |
@@ -154,13 +154,17 @@ Die Navigation zeigt nur Seiten, für die das Recht vorliegt.
 ## Statistiken
 
 Eigenes Recht „Statistiken …“. Nach dem Update haben es alle Ränge, die schon „Wirtschaft“ hatten.
+Manches braucht ein weiteres Recht: Namen und Listen einzelner Spieler das Recht, Spieler anzusehen, das Thema „Support und Team“ das Protokoll, das Thema „Server“ die
+Systemeinstellungen.
 
 - **Themen:** Spieler, Einsätze, Wirtschaft, Gebäude und Fahrzeuge, Personal, Verbünde, Community, Support und Team, Server
 - **Zeitraum:** 24 Stunden bis 2 Jahre. Jede Kennzahl zeigt die Veränderung zum gleich langen Zeitraum davor: Grün ist gut, Rot ist schlecht, Grau ist neutral
 - **Diagramme:** Fahre mit der Maus darüber oder tippe darauf, um die Werte zu sehen. „Tabelle“ zeigt dieselben Zahlen als Liste, „CSV“ speichert sie für Excel
 - **Tabellen:** Ein Klick auf einen Spaltenkopf sortiert. Spieler und Verbünde führen zu ihrem Eintrag
-- **Stand:** Die Zahlen werden kurz zwischengespeichert, „Neu berechnen“ holt sie frisch
-- **Spielzeit** misst der Server erst seit diesem Update. Davor zählen nur die Tage, an denen jemand etwas getan hat. Anfragen, Fehler und Antwortzeiten des Servers
+- **Stand:** Die Zahlen werden kurz zwischengespeichert, „Neu berechnen“ holt sie frisch. Der Server rechnet immer nur ein Thema zugleich, damit das Spiel nichts davon merkt.
+  Dauert eine Abfrage länger als eine Minute, bricht er sie ab
+- **Gelöschte Daten:** Chatnachrichten bewahrt der Server 30 Tage auf, Anmeldungen 90 Tage. Reicht der Vergleich weiter zurück, fehlt er bei diesen Zahlen
+- **Spielzeit** misst der Server erst seit diesem Update. Davor zählen nur die Tage, an denen jemand sich angemeldet oder Fahrzeuge alarmiert hat, höchstens 90 Tage zurück. Anfragen, Fehler und Antwortzeiten des Servers
   gibt es ebenfalls erst ab jetzt
 - Social-Media-Accounts zählen nirgends mit
 

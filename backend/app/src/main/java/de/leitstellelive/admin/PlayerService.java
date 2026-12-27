@@ -28,6 +28,7 @@ import de.leitstellelive.vehicles.VehicleTrade;
 import java.time.Instant;
 import java.util.List;
 import java.util.Set;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -84,12 +85,13 @@ public class PlayerService {
     private final BoosterService boosters;
     private final VehicleTrade trade;
     private final ApplicationEventPublisher events;
-    private final Presence presence;
+    /** Fehlt in den Befehlen der Konsole, dort ist niemand verbunden. */
+    private final ObjectProvider<Presence> presence;
 
     PlayerService(JdbcClient db, BuildingService buildings, VehicleRepository vehicles, PersonnelService personnel,
                   MissionService missions, GlobalMissions globals, EconomyService economy, LoginLog logins,
                   ExternalLogins external, Memberships memberships,
-                  AllianceAdminService alliances, BoosterService boosters, VehicleTrade trade, ApplicationEventPublisher events, Presence presence) {
+                  AllianceAdminService alliances, BoosterService boosters, VehicleTrade trade, ApplicationEventPublisher events, ObjectProvider<Presence> presence) {
         this.presence = presence;
         this.db = db;
         this.buildings = buildings;
@@ -142,7 +144,7 @@ public class PlayerService {
                         WHERE u.session_owner_id IS NULL AND (strpos(lower(u.name), :query) > 0 OR strpos(lower(u.email), :query) > 0
                             OR u.id::text = :query OR u.id IN (SELECT l.user_id FROM login_log l WHERE l.ip = :query))
                             AND """ + " " + filter.condition + " ORDER BY " + sort.column + (ascending ? " ASC" : " DESC") + " NULLS LAST, u.id LIMIT :limit OFFSET :offset")
-                .param("online", presence.online().toArray(Long[]::new))
+                .param("online", presence.stream().flatMap(p -> p.online().stream()).toArray(Long[]::new))
                 .param("query", query.trim().toLowerCase()).param("limit", PAGE).param("offset", page * PAGE)
                 .query((rs, i) -> new Row(rs.getLong("id"), rs.getString("name"), rs.getString("email"),
                         Role.valueOf(rs.getString("role")), rs.getLong("credits"), rs.getLong("rank_points"), rs.getString("alliance"),

@@ -24,13 +24,13 @@ class ServerUsageTest extends AdminFixtures {
     }
 
     @Test
-    void samplesAreKeptForNinetyDaysAndAveragedOverLongPeriods() {
+    void samplesAreKeptForTwoYearsAndAveragedOverLongPeriods() {
         db.sql("INSERT INTO server_samples SELECT now() - n * interval '5 minutes', 50, 2000, 8000, 300, 1000, 10, 100, 7 "
                 + "FROM generate_series(1, 2100) n").update();
-        db.sql("INSERT INTO server_samples VALUES (now() - interval '91 days', NULL, 1, 1, 1, 1, 1, 1, 1)").update();
+        db.sql("INSERT INTO server_samples VALUES (now() - interval '801 days', NULL, 1, 1, 1, 1, 1, 1, 1)").update();
         ReflectionTestUtils.invokeMethod(usage, "sample");
         ReflectionTestUtils.invokeMethod(usage, "sample");
-        assertThat(db.sql("SELECT count(*) FROM server_samples WHERE at < now() - interval '90 days'").query(Long.class).single()).isZero();
+        assertThat(db.sql("SELECT count(*) FROM server_samples WHERE at < now() - interval '800 days'").query(Long.class).single()).isZero();
 
         Client owner = admin(Role.OWNER);
         JsonNode day = owner.get(PATH + "/usage").body();

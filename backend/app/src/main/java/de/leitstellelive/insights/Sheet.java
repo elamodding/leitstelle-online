@@ -52,7 +52,7 @@ final class Sheet {
     }
 
     Report report() {
-        return new Report(List.copyOf(figures), List.copyOf(charts), List.copyOf(tables));
+        return new Report(period.until(), List.copyOf(figures), List.copyOf(charts), List.copyOf(tables));
     }
 
     /** Teil eines Ausdrucks: der Abschnitt des Diagramms, in den der Zeitpunkt fällt. */
@@ -91,6 +91,14 @@ final class Sheet {
 
     Sheet figure(String label, String sql) {
         return figure(label, Unit.NUMBER, Trend.GOOD, sql);
+    }
+
+    /** Wie {@link #figure}, für Einträge, die der Server nach {@code keep} Tagen löscht. Reicht der Vergleich weiter zurück, entfällt er. */
+    Sheet kept(int keep, String label, Trend trend, String sql) {
+        boolean whole = period.days() * 2 <= keep;
+        figures.add(new Figure(label, value(sql, period), whole ? value(sql, period.before()) : null, Unit.NUMBER, trend,
+                period.days() > keep ? "nur die letzten " + keep + " Tage" : null));
+        return this;
     }
 
     Sheet figure(Figure figure) {

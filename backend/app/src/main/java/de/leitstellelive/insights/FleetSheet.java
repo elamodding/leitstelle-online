@@ -50,7 +50,7 @@ final class FleetSheet {
                 column("Neu im Zeitraum", Unit.NUMBER), column("Erweiterungen im Schnitt", Unit.DECIMAL));
         s.table("Fahrzeugarten", "Alarmierungen zählen im gewählten Zeitraum", "SELECT t.short_name, t.org, count(*), count(DISTINCT v.user_id), count(*) FILTER (WHERE " + within("v.bought_at") + "), "
                         + "coalesce(max(a.n), 0), 1.0 * coalesce(max(a.n), 0) / count(*) FROM vehicles v JOIN vehicle_types t ON t.id = v.type_id JOIN users u ON u.id = v.user_id "
-                        + "LEFT JOIN (SELECT f.type_id, count(*) AS n FROM mission_vehicles mv JOIN vehicles f ON f.id = mv.vehicle_id WHERE " + within("mv.alarmed_at")
+                        + "LEFT JOIN (SELECT f.type_id, count(*) AS n FROM mission_vehicles mv JOIN vehicles f ON f.id = mv.vehicle_id JOIN users w ON w.id = f.user_id WHERE NOT w.social AND " + within("mv.alarmed_at")
                         + " GROUP BY 1) a ON a.type_id = t.id WHERE NOT u.social GROUP BY t.id ORDER BY 3 DESC LIMIT 100",
                 text("Fahrzeug"), organization("Organisation"), column("Anzahl", Unit.NUMBER), column("Spieler", Unit.NUMBER), column("Neu im Zeitraum", Unit.NUMBER),
                 column("Alarmierungen", Unit.NUMBER), column("Alarmierungen je Fahrzeug", Unit.DECIMAL));

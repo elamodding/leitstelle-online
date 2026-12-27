@@ -7,7 +7,9 @@ import static de.leitstellelive.insights.Sheet.slot;
 import static de.leitstellelive.insights.Sheet.stamp;
 import static de.leitstellelive.insights.Sheet.within;
 
+import de.leitstellelive.chat.ChatService;
 import de.leitstellelive.insights.Report.Kind;
+import de.leitstellelive.insights.Report.Trend;
 import de.leitstellelive.insights.Report.Unit;
 
 /** Verbünde, ihre Mitglieder und was sie zusammen machen. */
@@ -27,7 +29,7 @@ final class AllianceSheet {
                 .figure("Beitritte", "SELECT count(*) FROM alliance_members a WHERE " + within("a.joined_at"))
                 .figure("Geteilte Einsätze", "SELECT count(*) " + SHARED + " AND " + within("m.created_at"))
                 .figure("Verbandsevents", "SELECT count(*) FROM alliance_events e WHERE " + within("e.started_at"))
-                .figure("Nachrichten im Verbundchat", "SELECT count(*) FROM chat_messages c WHERE c.alliance_id IS NOT NULL AND " + within("c.created_at"));
+                .kept(ChatService.KEEP_DAYS, "Nachrichten im Verbundchat", Trend.GOOD, "SELECT count(*) FROM chat_messages c WHERE c.alliance_id IS NOT NULL AND " + within("c.created_at"));
         s.amounts("Geteilte Einsätze", null, "SELECT " + slot("m.created_at") + ", count(*) " + SHARED + " AND " + within("m.created_at") + " GROUP BY 1", "Einsätze");
         s.amounts("Beitritte", "Nur Mitglieder, die noch dabei sind", "SELECT " + slot("a.joined_at") + ", count(*) FROM alliance_members a WHERE " + within("a.joined_at") + " GROUP BY 1", "Beitritte");
         s.over("Verbundskassen", "Was in die Kassen floss und was sie ausgaben", Kind.LINE, Unit.CREDITS, 0.0, "SELECT " + slot("t.created_at") + ", coalesce(sum(t.amount) FILTER (WHERE t.amount > 0), 0), "

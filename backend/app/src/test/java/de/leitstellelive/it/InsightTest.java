@@ -76,6 +76,28 @@ class InsightTest extends AdminFixtures {
         assertThat(without.get("tables").toString()).as("Social-Media-Konten zählen nicht").doesNotContain("\"id\":" + player.id + ",");
     }
 
+    /** „Statistiken“ allein zeigt weder Namen noch die Arbeit des Teams. */
+    @Test
+    void namesAndTheTeamNeedMoreRights() {
+        Client player = rich();
+        station(player);
+        Client staff = admin(Role.CONTENT_LEAD);
+        assertThat(staff.get(PATH).body().get("topics").toString()).contains("economy").doesNotContain("support").doesNotContain("server");
+        assertThat(staff.get(PATH + "/support").status()).isEqualTo(403);
+        assertThat(staff.get(PATH + "/server").status()).isEqualTo(403);
+        JsonNode seen = staff.get(PATH + "/economy?days=7").body();
+        assertThat(seen.get("tables").toString()).contains("Alle Quellen und Ausgaben").doesNotContain("PLAYER").doesNotContain("Höchste Kontostände");
+        assertThat(admin(Role.OWNER).get(PATH + "/economy?days=7").body().get("tables").toString()).contains("Höchste Kontostände");
+    }
+
+    /** Was der Server nach 30 Tagen löscht, darf nicht wie ein Zuwachs aussehen. */
+    @Test
+    void deletedEntriesAreNotComparedWithThePeriodBefore() {
+        Client owner = admin(Role.OWNER);
+        assertThat(named(owner.get(PATH + "/community?days=30&fresh=true").body().get("figures"), "label", "Chatnachrichten").has("before")).isFalse();
+        assertThat(named(owner.get(PATH + "/community?days=7&fresh=true").body().get("figures"), "label", "Chatnachrichten").has("before")).isTrue();
+    }
+
     @Test
     void onlyTheTeamWithTheRightSeesThem() {
         assertThat(player().get(PATH).status()).isEqualTo(404);

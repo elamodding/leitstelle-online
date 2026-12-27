@@ -17,7 +17,7 @@ final class PlayerSheet {
     private static final String NEW = "FROM users u WHERE NOT u.social AND ";
     /** Tage, an denen jemand gespielt hat, ohne Social-Media-Konten. */
     private static final String DAYS = "FROM player_days d JOIN users u ON u.id = d.user_id WHERE NOT u.social AND "
-            + "d.day >= (:since AT TIME ZONE 'Europe/Berlin')::date AND d.day <= (:until AT TIME ZONE 'Europe/Berlin')::date";
+            + "d.day > (:since AT TIME ZONE 'Europe/Berlin')::date AND d.day <= (:until AT TIME ZONE 'Europe/Berlin')::date";
 
     private PlayerSheet() {
     }

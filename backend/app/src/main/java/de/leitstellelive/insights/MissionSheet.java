@@ -29,7 +29,7 @@ final class MissionSheet {
                 .figure("Bis zum ersten Fahrzeug", Unit.SECONDS, Trend.BAD, "SELECT percentile_cont(0.5) WITHIN GROUP (ORDER BY extract(epoch FROM m.first_arrival_at - m.created_at)) "
                         + DONE + " AND m.first_arrival_at IS NOT NULL")
                 .figure("Bis zum Abschluss", Unit.SECONDS, Trend.NEUTRAL, "SELECT percentile_cont(0.5) WITHIN GROUP (ORDER BY extract(epoch FROM m.finished_at - m.created_at)) " + DONE)
-                .figure("Alarmierte Fahrzeuge", "SELECT count(*) FROM mission_vehicles v WHERE " + within("v.alarmed_at"))
+                .figure("Alarmierte Fahrzeuge", "SELECT count(*) FROM mission_vehicles v JOIN missions m ON m.id = v.mission_id WHERE " + COUNTED + " AND " + within("v.alarmed_at"))
                 .figure("Großlagen", "SELECT count(*) " + CREATED + " AND m.major")
                 .figure("Im Verbund geteilt", Unit.PERCENT, Trend.GOOD, "SELECT 100.0 * count(*) FILTER (WHERE m.alliance_id IS NOT NULL) / nullif(count(*), 0) " + CREATED)
                 .figure("Von Disponenten bearbeitet", Unit.PERCENT, Trend.NEUTRAL, "SELECT 100.0 * count(*) FILTER (WHERE m.dispatched_at IS NOT NULL) / nullif(count(*), 0) " + DONE)

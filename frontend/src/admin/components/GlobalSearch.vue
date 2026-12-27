@@ -18,7 +18,7 @@ const input = useTemplateRef<HTMLInputElement>('input')
 let timer: ReturnType<typeof setTimeout> | undefined
 let latest = 0
 
-const hits = computed(() => [...findPages(text.value, admin.pages).map((h) => ({ ...h, kind: h.entry ? 'Reiter' : 'Seite' })), ...found.value])
+const hits = computed(() => [...findPages(text.value, admin.pages, admin.isOwner).map((h) => ({ ...h, kind: h.entry ? 'Reiter' : 'Seite' })), ...found.value])
 
 watch(text, (value) => {
   clearTimeout(timer)

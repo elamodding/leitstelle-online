@@ -1954,8 +1954,8 @@ Kein Recht nötig, nur eine Teamrolle.
 | `GET /tasks` | jede Teamrolle | `[{ "key", "page", "entry", "label", "count", "level": "INFO" \| "WARN" \| "URGENT", "note", "badge" }]`, nur was zu den eigenen Rechten passt |
 | `GET /overview` | jede Teamrolle | `tasks`, `dates` (`kind`, `title`, `note`, `at`, `until`, `page`), `today` (`key`, `label`, `value`, `yesterday`), `online` (`id`, `name`, `rankPoints`, `alliance`), je nach Rechten leer |
 | `GET /search?q=` | jede Teamrolle | `[{ "kind": "PLAYER" \| "ALLIANCE" \| "TICKET" \| "SETTING", "page", "entry", "label", "note" }]`, je nach Rechten |
-| `GET /insights` | `STATISTICS` | `topics` (`key`, `label`), `days` (wählbare Zeiträume) |
-| `GET /insights/{topic}?days=&fresh=` | `STATISTICS` | `figures` (`label`, `value`, `before`, `unit`, `trend`, `note`), `charts` (`title`, `hint`, `kind`, `unit`, `labels`, `names`, `series`), `tables` (`title`, `hint`, `columns`, `rows`). `fresh=true` übergeht den Zwischenspeicher |
+| `GET /insights` | `STATISTICS` | `topics` (`key`, `label`), `days` (wählbare Zeiträume). `support` nur mit `AUDIT`, `server` nur mit `SYSTEM` |
+| `GET /insights/{topic}?days=&fresh=` | `STATISTICS` | `at` (Stand), `figures` (`label`, `value`, `before`, `unit`, `trend`, `note`), `charts` (`title`, `hint`, `kind`, `unit`, `labels`, `names`, `series`), `tables` (`title`, `hint`, `columns`, `rows`). `fresh=true` übergeht den Zwischenspeicher. Ohne `PLAYERS_VIEW` fehlen Listen und Spalten mit Spielern. 202 ohne Inhalt: Die Auswertung läuft noch, bitte ohne `fresh` erneut fragen. 409: Sie dauert länger als erlaubt |
 | `GET /audit?q=&type=&target=&before=` | `AUDIT` | 50 Einträge, neueste zuerst: `id`, `adminId`, `adminName`, `action`, `targetType`, `targetId`, `targetName`, `reason`, `before`, `after`, `ip`, `createdAt` |
 | `GET /team` | Owner | `permissions` (`key`, `label`), `roles` (Rechte je Rolle), `members` (`id`, `name`, `role`, `secondFactor`, `lastSeen`), `ranks` (`role`, `name`, `color`) |
 | `POST /team/members` | Owner | `{ "login": { "name", "email" }, "role" }`, Antwort `{ "id", "password" }`. `PLAYER`: 400, vergeben: 409 |

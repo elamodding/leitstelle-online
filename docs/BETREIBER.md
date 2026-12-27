@@ -10,7 +10,7 @@ Das Admin-Panel ist neu aufgebaut. Alle bisherigen Funktionen sind noch da, manc
 - **Suche mit Strg+K** über Seiten, alle Einstellungen, Spieler, Verbünde und Tickets
 - **Übersicht** statt Dashboard: was zu erledigen ist, was ansteht, heute gegen gestern, wer online ist
 - **Statistiken:** neun Themen, Zeiträume bis zwei Jahre, Vergleich mit dem Zeitraum davor, Tabellen und CSV. Neues Recht „Statistiken …“, nach dem Update bei allen Rängen
-  mit „Wirtschaft“
+  mit „Wirtschaft“. Namen, Team und Server sehen sie darin nur mit den Rechten dafür
 - **Spieleinstellungen** nach Gruppen, mit Suche, Standardwert und „zurücksetzen“
 - **Spielerliste** mit Filtern, Sortierung und CSV ohne E-Mail-Adressen
 - **System** in Reitern: Spieleinstellungen, Wartungsmodus, Warteschlange, Backups und Straßendaten, Zurücksetzen

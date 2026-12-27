@@ -38,7 +38,8 @@ export const adminApi = {
   tasks: () => get<AdminTask[]>('/tasks'),
   search: (q: string) => get<SearchHit[]>(`/search${query({ q })}`),
   insights: () => get<InsightChoices>('/insights'),
-  insight: (topic: string, days: number, fresh: boolean) => get<Report>(`/insights/${topic}${query({ days, fresh: fresh || undefined })}`),
+  /** `undefined`, solange der Server noch rechnet. */
+  insight: (topic: string, days: number, fresh: boolean) => get<Report | undefined>(`/insights/${topic}${query({ days, fresh: fresh || undefined })}`),
 
   live: () => get<Situation>('/live'),
   deployments: () => get<Deployment[]>('/deployments'),

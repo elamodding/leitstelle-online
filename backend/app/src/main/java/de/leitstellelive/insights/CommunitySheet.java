@@ -6,6 +6,8 @@ import static de.leitstellelive.insights.Sheet.slot;
 import static de.leitstellelive.insights.Sheet.text;
 import static de.leitstellelive.insights.Sheet.within;
 
+import de.leitstellelive.chat.ChatService;
+import de.leitstellelive.insights.Report.Trend;
 import de.leitstellelive.insights.Report.Unit;
 
 /** Chat, eigene Inhalte der Spieler, Missionen, Auszeichnungen, Discord und Newsletter. */
@@ -17,8 +19,8 @@ final class CommunitySheet {
     }
 
     static void fill(Sheet s) {
-        s.figure("Chatnachrichten", "SELECT count(*) " + CHAT)
-                .figure("Schreiben im Chat", "SELECT count(DISTINCT c.user_id) " + CHAT)
+        s.kept(ChatService.KEEP_DAYS, "Chatnachrichten", Trend.GOOD, "SELECT count(*) " + CHAT)
+                .kept(ChatService.KEEP_DAYS, "Schreiben im Chat", Trend.GOOD, "SELECT count(DISTINCT c.user_id) " + CHAT)
                 .figure("Neue Freundschaften", "SELECT count(*) FROM friendships f WHERE " + within("f.accepted_at"))
                 .figure("Verliehene Auszeichnungen", "SELECT count(*) FROM user_medals m WHERE m.revoked_at IS NULL AND " + within("m.earned_at"))
                 .figure("Beförderungen", "SELECT count(*) FROM transactions t WHERE t.ref_type = 'rank' AND " + within("t.created_at"))

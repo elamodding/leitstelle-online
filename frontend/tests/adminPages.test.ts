@@ -12,13 +12,13 @@ describe('Seiten des Admin-Bereichs', () => {
     expect(GROUPS.every((g) => g.pages.length > 0)).toBe(true)
   })
   it('findet Seiten und Reiter, auch über Stichwörter und ohne Umlaute', () => {
-    expect(findPages('spiel', PAGES)[0]).toMatchObject({ page: 'spieler' })
-    expect(findPages('tone', PAGES)).toContainEqual({ page: 'moderation', entry: 'toene', label: 'Töne', note: 'Moderation' })
-    expect(findPages('smtp', PAGES).map((h) => h.entry)).toContain('mail')
-    expect(findPages('  ', PAGES)).toEqual([])
+    expect(findPages('spiel', PAGES, true)[0]).toMatchObject({ page: 'spieler' })
+    expect(findPages('tone', PAGES, true)).toContainEqual({ page: 'moderation', entry: 'toene', label: 'Töne', note: 'Moderation' })
+    expect(findPages('smtp', PAGES, true).map((h) => h.entry)).toContain('mail')
+    expect(findPages('  ', PAGES, true)).toEqual([])
   })
   it('zeigt nur, was jemand öffnen darf', () => {
     const allowed = PAGES.filter((p) => p.key === 'tickets')
-    expect(findPages('system', allowed)).toEqual([])
+    expect(findPages('system', allowed, true)).toEqual([])
   })
 })

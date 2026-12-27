@@ -9,6 +9,7 @@ import static de.leitstellelive.insights.Sheet.within;
 
 import de.leitstellelive.insights.Report.Trend;
 import de.leitstellelive.insights.Report.Unit;
+import de.leitstellelive.users.LoginLog;
 
 /** Tickets, Meldungen, Strafen und die Arbeit des Teams. */
 final class SupportSheet {
@@ -32,7 +33,7 @@ final class SupportSheet {
                 .figure("Verwarnungen", Unit.NUMBER, Trend.BAD, "SELECT count(*) FROM warnings w WHERE " + within("w.created_at"))
                 .now("Gesperrt", "SELECT count(*) FROM users WHERE banned_until > now()")
                 .now("Stumm", "SELECT count(*) FROM users WHERE muted_until > now()")
-                .figure("Fehlgeschlagene Anmeldungen", Unit.NUMBER, Trend.BAD, "SELECT count(*) FROM login_log l WHERE l.kind = 'FAILED' AND " + within("l.created_at"))
+                .kept(LoginLog.KEEP_DAYS, "Fehlgeschlagene Anmeldungen", Trend.BAD, "SELECT count(*) FROM login_log l WHERE l.kind = 'FAILED' AND " + within("l.created_at"))
                 .figure("Änderungen im Admin-Bereich", Unit.NUMBER, Trend.NEUTRAL, "SELECT count(*) FROM admin_audit_log a WHERE " + within("a.created_at"));
         s.amounts("Neue Tickets", null, "SELECT " + slot("t.created_at") + ", count(*) " + TICKETS + " GROUP BY 1", "Tickets");
         s.amounts("Meldungen und Verwarnungen", null, "SELECT at, sum(a), sum(b) FROM (SELECT " + slot("r.created_at") + " AS at, 1 AS a, 0 AS b FROM chat_reports r WHERE " + within("r.created_at")

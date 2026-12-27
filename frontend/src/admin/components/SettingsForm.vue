@@ -40,7 +40,8 @@ function standardText(setting: Setting): string {
   return `${formatNumber(scaled(setting, setting.standard))}${setting.kind === 'FACTOR' ? ' %' : ''}`
 }
 const changed = computed(() => Object.keys(draft.value).length)
-useUnsaved(() => changed.value > 0)
+// Ein Sprung zu einer anderen Einstellung derselben Seite lässt das Formular stehen.
+useUnsaved(() => changed.value > 0, 'einstellungen/')
 
 function set(setting: Setting, stored: number | boolean) {
   const next = { ...draft.value, [setting.key]: stored }
@@ -81,7 +82,7 @@ async function submit() {
 <template>
   <form class="settings" @submit.prevent="submit">
     <div class="actions">
-      <input v-model="text" class="input search" type="search" placeholder="Einstellung suchen" aria-label="Einstellung suchen" />
+      <input v-model="text" class="input search" type="search" placeholder="Einstellung suchen" aria-label="Einstellung suchen" @keydown.enter.prevent />
       <label class="check"><input v-model="adjusted" type="checkbox" /> Nur vom Standard abweichende</label>
     </div>
     <div class="layout">

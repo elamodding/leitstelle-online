@@ -46,7 +46,8 @@ export const useAdmin = defineStore('admin', () => {
     if (session.value) session.value = { ...session.value, ...change }
   }
   /** Der offene Editor hat ungespeicherte Änderungen. */
-  const unsaved = ref(false)
+  /** Offene Änderungen. `inside`: Einträge derselben Seite, die mit diesem Text beginnen, sind ohne Nachfrage erreichbar. */
+  const unsaved = ref<boolean | { inside?: string }>(false)
   const mayLeave = () => !unsaved.value || window.confirm('Ungespeicherte Änderungen verwerfen?')
   const pages = computed(() => PAGES.filter((p) => (p.permission ? can(p.permission) : isOwner.value)))
 
@@ -89,7 +90,9 @@ export const useAdmin = defineStore('admin', () => {
   })
 
   function go(next: PageKey, entry?: string | number) {
-    if (!mayLeave()) return
+    if (!pages.value.some((p) => p.key === next)) return
+    const inside = typeof unsaved.value === 'object' ? unsaved.value.inside : undefined
+    if (!(inside && next === page.value && String(entry).startsWith(inside)) && !mayLeave()) return
     history.pushState(null, '', pathOf(next, entry))
     page.value = next
     id.value = entry === undefined ? undefined : String(entry)
