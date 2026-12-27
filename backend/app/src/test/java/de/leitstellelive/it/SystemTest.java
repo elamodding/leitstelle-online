@@ -254,7 +254,11 @@ class SystemTest extends AdminFixtures {
             changed.put("fire", bad);
             assertThat(editor.send("PUT", callsigns, Map.of("patterns", changed, "codes", codes), true).status()).as(bad).isEqualTo(400);
         }
-        for (Map<String, String> bad : List.of(Map.of("raumschiff", "1"), Map.of("lf-20", "<b>"), Map.of("lf-20", "1".repeat(21)))) {
+        Map<String, String> withDeleted = new java.util.HashMap<>(codes);
+        withDeleted.put("raumschiff", "1");
+        JsonNode saved = editor.send("PUT", callsigns, Map.of("patterns", patterns, "codes", withDeleted), true).body();
+        assertThat(saved.get("schemes").get(0).get("codes").has("raumschiff")).as("Kennung eines gelöschten Typs fällt weg").isFalse();
+        for (Map<String, String> bad : List.of(Map.of("lf-20", "<b>"), Map.of("lf-20", "1".repeat(21)))) {
             assertThat(editor.send("PUT", callsigns, Map.of("patterns", patterns, "codes", bad), true).status()).isEqualTo(400);
         }
         assertThat(editor.send("PUT", callsigns, Map.of("patterns", Map.of("fire", "{nr}"), "codes", codes), true).status()).isEqualTo(400);
