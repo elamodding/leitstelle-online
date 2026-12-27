@@ -511,7 +511,8 @@
           "enum": [
             "TOW",
             "PSNV",
-            "CARE"
+            "CARE",
+            "BREATHING"
           ]
         }
       }

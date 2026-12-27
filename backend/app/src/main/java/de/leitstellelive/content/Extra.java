@@ -10,7 +10,9 @@ public enum Extra {
     /** Angehörige, Zeugen und Einsatzkräfte betreuen. */
     PSNV("Krisenintervention", Set.of("PSNV", "PSNVBUS"), null),
     /** Betroffene unterbringen und verpflegen. */
-    CARE("Betreuungsdienst", Set.of("BTFUE", "BTLKW", "BTMTW"), "care");
+    CARE("Betreuungsdienst", Set.of("BTFUE", "BTLKW", "BTMTW"), "care"),
+    /** Volle Flaschen und frische Geräte für die Trupps. Damit geht auch die Arbeit schneller, siehe {@code missions.breathingSpeed}. */
+    BREATHING("Atemschutz-Nachschub", Set.of("GWA"), null);
 
     private final String label;
     private final Set<String> roles;

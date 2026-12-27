@@ -1133,7 +1133,7 @@ export interface Mission {
   /** Weg des flüchtenden Wagens, solange er fährt. `lat` und `lon` zeigen dann, wo er zuletzt war. */
   flight?: { route: Route; departAt: string; arriveAt: string }
   /** Hilfe, die zusätzliche Credits bringt. */
-  extras: { kind: 'TOW' | 'PSNV' | 'CARE'; label: string; there: boolean; enroute: boolean; types: number[] }[]
+  extras: { kind: 'TOW' | 'PSNV' | 'CARE' | 'BREATHING'; label: string; there: boolean; enroute: boolean; types: number[] }[]
   /** Zugeordnete Fahrzeuge aller Beteiligten. */
   vehicleIds: number[]
   /** Weiteralarmierte Fahrzeuge aller Beteiligten, sie kommen nach ihrem jetzigen Einsatz. */
@@ -1915,6 +1915,7 @@ export interface Limits {
   leaderBonus: number
   /** Zuschlag je willkommener Zusatzhilfe. */
   extraBonus: number
+  breathingSpeed: number
   /** So viele Fahrzeuge einer Kaserne können in Sofortbereitschaft sein, mindestens die Hälfte. */
   standbyVehicles: number
   leaderVehicles: number

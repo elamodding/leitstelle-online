@@ -1,5 +1,43 @@
 # Changelog
 
+## 0.84.0
+
+Atemschutzfahrzeuge werden endlich gebraucht. Dazu kommen Klimakleber und Demonstrationen als neue Einsätze.
+
+Stand 2026-12-27.
+
+### Für Spieler
+
+**Atemschutzfahrzeuge haben jetzt eine Aufgabe**
+
+- **Welche Fahrzeuge:** Gerätewagen Atemschutz (GW-A), GW-A/L und GW-A/S sowie der Abrollbehälter Atemschutz und der Rollcontainer Atemschutz. Alle bringen Nachschub, also volle Flaschen und
+  frische Geräte für die Trupps
+- **Wo sie helfen:** Bei über sechzig Bränden und Gefahrguteinsätzen steht im Einsatzfenster unter der willkommenen Hilfe jetzt „Atemschutz-Nachschub“
+- **Was sie bringen:** Steht der Nachschub vor Ort, muss kein Trupp auf volle Flaschen warten und die Arbeit geht 20 Prozent schneller. Außerdem zahlt der Einsatz 10 Prozent mehr.
+  Ein zweites Atemschutzfahrzeug am selben Einsatz bringt nichts zusätzlich
+- **Nachforderung:** Bei vielen dieser Einsätze kann die Einsatzstelle Atemschutz-Nachschub nachfordern, bei großen Bränden öfter als bei kleinen. Steht er schon dort, entfällt das. Sonst musst du ihn schicken und
+  bekommst dafür zusätzliche Credits. Das passiert nur, wenn du selbst ein passendes Fahrzeug hast. Ohne GW-A ändert sich für dich nichts
+- **14 neue Einsätze**, die ein Atemschutzfahrzeug von Anfang an brauchen: zum Beispiel brennende Kellerverschläge, ein Glutnest im Futtersilo, Kohlendioxid im Gärkeller, ein
+  Schwelbrand im Kunststofflager oder eine Nachbarwehr, die abgelöst werden muss. Sie erscheinen, sobald du neben dem Atemschutzfahrzeug auch die übrigen
+  nötigen Fahrzeuge und genug Atemschutzgeräteträger hast
+
+**Klimakleber**
+
+- **Worum es geht:** Festgeklebte Personen blockieren eine Straße. Die Landespolizei sperrt ab, löst die Hände und räumt, der Rettungsdienst versorgt gereizte Haut
+- **Acht Einsätze:** Sitzstreik auf dem Zebrastreifen, blockierte Kreuzung, Autobahn, Rathaussitzung und Gemälde im Museum. Am Flughafen übernimmt die Bundespolizei, vor dem Terminal
+  oder auf der Startbahn
+- **Es kann sich zuspitzen:** Aus einem harmlosen Sitzstreik wird manchmal eine Blockade mit Kleber, und manchmal gehen wütende Autofahrer auf die Blockierer los. Wer schnell da ist, verhindert das
+
+**Demonstrationen in jeder Größe**
+
+- **Zwölf Einsätze**, vom Schweigemarsch mit zwei Streifenwagen über Fahrraddemo und Traktorkorso bis zur Großdemo mit Tausenden Menschen, Hubschrauber und mehreren Gruppen der
+  Bereitschaftspolizei
+- **Begleiten statt abarbeiten:** Angemeldete Demos sind Absicherungen. Sie dauern oft eine bis drei Stunden und zahlen dafür nach Zeit
+- **Die Lage kann kippen:** Treffen Demo und Gegendemo aufeinander oder bleiben Kräfte aus, wird daraus eine Rangelei, ein Zusammenstoß oder schwere Ausschreitungen
+  mit Verletzten und Festnahmen. Dann brauchst du mehr Kräfte und bekommst auch mehr Credits. Bei großen Demos wird manchmal Verstärkung
+  nachgefordert
+- **Auch für den Rettungsdienst:** Sanitätsdienst entlang der Strecke und Kreislaufzusammenbrüche in der Menge. Die Bundespolizei kümmert sich am Bahnhof um die Anreise
+
 ## 0.83.0
 
 Das Team hat einen neu aufgebauten Verwaltungsbereich bekommen.

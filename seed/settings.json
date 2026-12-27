@@ -84,6 +84,7 @@
   "surprises.falseCredits": 0.4,
   "surprises.mildCredits": 0.75,
   "missions.extraBonus": 0.1,
+  "missions.breathingSpeed": 0.2,
   "customs.findShare": 0.25,
   "customs.findBonus": 0.5,
   "weather.slowdown": 0.2,

@@ -974,7 +974,7 @@ public class MissionService {
                 .allMatch(s -> s.missing() == 0);
         // Eine Absicherung dauert, so lange sie angesetzt ist.
         double speed = mission.guard() ? 1 : rules.pumpSpeed(mission.requirements(), units, settings.getDouble("missions.pumpMaxFactor"))
-                * users.workTempo() * depot.workFactor(mission) * (mission.global() ? 1 : boosters.factor(mission.userId(), BoosterService.Kind.WORK));
+                * users.workTempo() * depot.workFactor(mission) * airFactor(mission, units) * (mission.global() ? 1 : boosters.factor(mission.userId(), BoosterService.Kind.WORK));
         if (mission.flight() == null && !counting.isEmpty() && Chases.isPending(mission)) {
             jobs.scheduleUnique(CHASE_JOB, missionId, now);
         }
@@ -1010,6 +1010,16 @@ public class MissionService {
         events.publishEvent(new MissionUpdated(mission.userId(), missionId));
     }
 
+    boolean hasBreathingSupply(Mission mission) {
+        return mission.extras().contains(Extra.BREATHING) && !missing(mission, present(mission.id())).contains(Extra.BREATHING);
+    }
+
+    /** Mit Atemschutz-Nachschub vor Ort wartet kein Trupp auf volle Flaschen. */
+    private double airFactor(Mission mission, List<Unit> units) {
+        return mission.extras().contains(Extra.BREATHING) && units.stream().anyMatch(u -> Extra.BREATHING.helps(u.type()))
+                ? 1 + settings.getDouble("missions.breathingSpeed") : 1;
+    }
+
     /** Treibt die Abschnitte vor der Arbeit voran. @return neuer Stand des Einsatzes */
     private Mission advance(Mission mission, List<Unit> units, boolean fulfilled, double speed, Instant now) {
         long id = mission.id();
@@ -1037,7 +1047,7 @@ public class MissionService {
 
     /** Ist Hilfe unterwegs, die noch zusätzliche Credits bringt? Dann wartet der Abschluss auf sie. */
     private boolean extraEnroute(Mission mission) {
-        if (mission.extras().isEmpty()) {
+        if (mission.global() || mission.extras().isEmpty()) {
             return false;
         }
         List<Vehicle> assigned = vehicles.ofMission(mission.id());
@@ -1045,9 +1055,10 @@ public class MissionService {
                 .anyMatch(e -> assigned.stream().anyMatch(v -> v.status() == 3 && e.helps(equipped(v))));
     }
 
-    /** Willkommene Hilfe, die diese Fahrzeuge nicht mitbringen. */
+    /** Willkommene Hilfe, die weder diese Fahrzeuge noch abgesetzte Abrollbehälter bringen. */
     private List<Extra> missing(Mission mission, List<Vehicle> present) {
-        return mission.extras().stream().filter(e -> present.stream().noneMatch(v -> e.helps(equipped(v)))).toList();
+        List<Unit> standing = mission.extras().isEmpty() ? List.of() : standing(mission.id(), present);
+        return mission.extras().stream().filter(e -> present.stream().noneMatch(v -> e.helps(equipped(v))) && standing.stream().noneMatch(u -> e.helps(u.type()))).toList();
     }
 
     @Transactional
@@ -1432,8 +1443,8 @@ public class MissionService {
     }
 
     private List<MissionView.Help> extras(Mission mission, List<Vehicle> assigned, List<Vehicle> transported) {
-        return mission.extras().stream().map(e -> new MissionView.Help(e, e.label(),
-                join(assigned.stream().filter(Vehicle::atScene).toList(), transported).stream().anyMatch(v -> e.helps(equipped(v))),
+        List<Extra> missing = mission.extras().isEmpty() ? List.of() : missing(mission, join(assigned.stream().filter(Vehicle::atScene).toList(), transported));
+        return mission.extras().stream().map(e -> new MissionView.Help(e, e.label(), !missing.contains(e),
                 assigned.stream().anyMatch(v -> v.status() == 3 && e.helps(equipped(v))),
                 catalog.vehicleTypes().stream().filter(e::helps).map(Catalog.VehicleType::id).toList())).toList();
     }
