@@ -3,6 +3,8 @@ package de.leitstellelive.missions;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyDouble;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -10,8 +12,11 @@ import static org.mockito.Mockito.when;
 import de.leitstellelive.geo.PlaceService;
 import de.leitstellelive.geo.PlaceService.Address;
 import de.leitstellelive.geo.PlayArea;
+import de.leitstellelive.geo.Poi;
 import de.leitstellelive.routing.LatLon;
 import de.leitstellelive.routing.RoutingClient;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
@@ -54,6 +59,44 @@ class LocationFinderTest {
     void addsTheExtraRadiusOnlyOnceOnTerrain() {
         finder.find(STATION, 4000, 50_000, "WATER");
         verify(places).terrainNear("WATER", STATION, PlaceService.terrainReach(4000) + 50_000, 40);
+    }
+
+    @Test
+    void takesARealPlaceWithItsNameAndAddress() {
+        when(routing.snap(any())).thenReturn(Optional.of(new RoutingClient.SnappedPoint(NEAR.lat(), NEAR.lon(), "Am Markt", 20)));
+        when(places.poisNear(eq("SCHOOL"), any(), anyDouble(), anyInt())).thenReturn(List.of(new PlaceService.Terrain("Bergschule", NEAR)));
+        when(places.addressNear(any(), anyDouble())).thenReturn(address(NEAR));
+        assertThat(finder.find(STATION, 3000, 0, List.of("SCHOOL"), false)).get().extracting(LocationFinder.Location::address).asString()
+                .startsWith("Bergschule, Am Markt 3");
+    }
+
+    /** Ohne Schule in der Nähe entsteht der Einsatz nicht im Wohnhaus, sondern gar nicht. Solange die Ortsdaten fehlen, schon. */
+    @Test
+    void withoutASchoolThereIsNoFireInASchool() {
+        when(places.addressNear(any(), anyDouble())).thenReturn(address(NEAR));
+        when(places.hasPois()).thenReturn(true);
+        assertThat(finder.find(STATION, 3000, 0, List.of("SCHOOL"), false)).isEmpty();
+        assertThat(finder.find(STATION, 3000, 0, List.of("SCHOOL"), true)).isPresent();
+        assertThat(finder.find(STATION, 3000, 0, List.of("DYKE", "WATER"), true)).as("am Ufer oder gar nicht").isEmpty();
+        when(places.hasPois()).thenReturn(false);
+        assertThat(finder.find(STATION, 3000, 0, List.of("SCHOOL"), false)).isPresent();
+    }
+
+    /** Spiel, Einlesen der Karte, Schema und Adminbereich müssen dieselben Arten kennen. */
+    @Test
+    void everyPartKnowsTheSameKinds() throws Exception {
+        Path root = Path.of("").toAbsolutePath();
+        while (!Files.exists(root.resolve("seed/schema"))) {
+            root = root.getParent();
+        }
+        String scan = Files.readString(root.resolve("backend/routing/src/main/java/de/leitstellelive/routing/PoiKinds.java"));
+        String schema = Files.readString(root.resolve("seed/schema/mission-templates.schema.json"));
+        String frontend = Files.readString(root.resolve("frontend/src/lib/places.ts"));
+        for (Poi kind : Poi.values()) {
+            assertThat(scan).contains('"' + kind.name() + '"');
+            assertThat(schema).contains('"' + kind.name() + '"');
+            assertThat(frontend).contains("{ key: '" + kind.name() + "', name: '" + kind.label() + "' }");
+        }
     }
 
     private static Optional<Address> address(LatLon position) {

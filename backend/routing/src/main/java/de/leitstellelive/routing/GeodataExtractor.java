@@ -83,8 +83,8 @@ final class GeodataExtractor {
                 }
             }
         }
-        System.out.printf("Geodaten: %d Orte, %d Einsatzorte, %d Adressen und %d Geländepunkte nach %s geschrieben.%n", places,
-                addresses, houses.written(), terrain.written(), target);
+        System.out.printf("Geodaten: %d Orte, %d Einsatzorte, %d Adressen, %d Geländepunkte und %d Einrichtungen nach %s geschrieben.%n",
+                places, addresses, houses.written(), terrain.written(), terrain.pois(), target);
     }
 
     static String plz(ReaderElement node) {

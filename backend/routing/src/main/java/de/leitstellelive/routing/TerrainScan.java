@@ -2,6 +2,7 @@ package de.leitstellelive.routing;
 
 import java.util.function.Consumer;
 import de.leitstellelive.routing.ImportProgress.Phase;
+import com.carrotsearch.hppc.LongIntHashMap;
 import com.carrotsearch.hppc.LongObjectHashMap;
 import com.graphhopper.reader.ReaderElement;
 import com.graphhopper.reader.ReaderNode;
@@ -13,15 +14,17 @@ import java.io.BufferedWriter;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
 /**
- * Sucht Ufer, Berge und Küste für die Einsätze der Wasser-, Berg- und Seenotrettung und Krankenhäuser, an denen ein
- * Notarzt zusteigen kann. In der OSM-Datei stehen Punkte
+ * Sucht Ufer, Berge und Küste für die Einsätze der Wasser-, Berg- und Seenotrettung, Krankenhäuser, an denen ein
+ * Notarzt zusteigen kann, und die Orte aus {@link PoiKinds}. In der OSM-Datei stehen Punkte
  * vor Wegen und Wege vor Relationen, deshalb merkt sich ein Vorlauf, welche Punkte gebraucht werden.
  *
- * <p>Zeilenformat: {@code T  Art  Name  (leer)  (leer)  lat  lon} mit den Arten WATER, MOUNTAIN, COAST und HOSPITAL.
+ * <p>Zeilenformat: {@code T  Art  Name  (leer)  (leer)  lat  lon} mit den Arten WATER, MOUNTAIN, COAST und HOSPITAL und
+ * {@code O  Art  Name  (leer)  (leer)  lat  lon} für die übrigen Orte.
  */
 final class TerrainScan {
 
@@ -35,10 +38,17 @@ final class TerrainScan {
     private static final int STEP = 8;
     /** Höchstens so viele Punkte je Art und Rasterzelle (ca. 1 km²). */
     private static final int MAX_PER_CELL = 2;
+    /** Von Waldrändern und Feldern reicht ein Punkt alle paar hundert Meter. */
+    private static final int AREA_STEP = 60;
 
     private final LongObjectHashMap<Mark> marks = new LongObjectHashMap<>();
-    private final Map<String, Integer> perCell = new HashMap<>();
+    private final LongObjectHashMap<Mark> places = new LongObjectHashMap<>();
+    /** Millionen Orte haben keinen Namen, sie teilen sich je Art eine Markierung. */
+    private final Map<String, Mark> unnamed = new HashMap<>();
+    private final Map<String, Integer> kinds = new HashMap<>();
+    private final LongIntHashMap perCell = new LongIntHashMap();
     private long written;
+    private long pois;
 
     private TerrainScan() {
     }
@@ -48,6 +58,8 @@ final class TerrainScan {
         TerrainScan scan = new TerrainScan();
         // Große Seen sind Relationen, deren Uferlinien selbst keine Angaben tragen.
         LongObjectHashMap<String> shores = new LongObjectHashMap<>();
+        // Dasselbe gilt für Wälder, Schulgelände und Gebäude mit Innenhof.
+        LongObjectHashMap<Mark> outlines = new LongObjectHashMap<>();
         read(osmFile, new SkipOptions(true, true, false), element -> {
             if (element instanceof ReaderRelation relation && isLake(relation)) {
                 relation.getMembers().forEach(m -> {
@@ -55,6 +67,14 @@ final class TerrainScan {
                         shores.put(m.getRef(), name(relation));
                     }
                 });
+            }
+            if (element instanceof ReaderRelation relation && "multipolygon".equals(relation.getTag("type", ""))) {
+                Mark mark = scan.poi(relation);
+                if (mark != null) {
+                    List<ReaderRelation.Member> outer = relation.getMembers().stream()
+                            .filter(m -> m.getType() == ReaderElement.Type.WAY && !"inner".equals(m.getRole())).toList();
+                    outer.stream().limit(PoiKinds.isArea(mark.kind) ? outer.size() : 1).forEach(m -> outlines.put(m.getRef(), mark));
+                }
             }
         });
         progress.accept(Phase.TERRAIN);
@@ -72,9 +92,46 @@ final class TerrainScan {
                         scan.marks.put(way.getNodes().get(i), mark);
                     }
                 }
+                Mark place = scan.poi(way);
+                boolean own = place != null;
+                if (!own) {
+                    place = outlines.get(way.getId());
+                }
+                if (place != null && !(own && isSpare(place.kind, way.getId()))) {
+                    scan.note(way, place);
+                }
             }
         });
         return scan;
+    }
+
+    /** Felder, Wälder und Parkplätze gibt es im Überfluss, ein Teil davon genügt und spart Arbeitsspeicher. */
+    private static boolean isSpare(String kind, long way) {
+        return switch (kind) {
+            case "FIELD" -> way % 6 != 0;
+            case "FOREST" -> way % 3 != 0;
+            case "PARKING" -> way % 2 != 0;
+            default -> false;
+        };
+    }
+
+    private Mark poi(ReaderElement e) {
+        PoiKinds.Poi poi = PoiKinds.of(e);
+        return poi == null ? null : poi.name().isEmpty() ? unnamed.computeIfAbsent(poi.kind(), k -> new Mark(k, "")) : new Mark(poi.kind(), poi.name());
+    }
+
+    /** Ein Punkt je Einrichtung, bei Strecken und großen Flächen mehrere. Punkte, die schon für etwas stehen, bleiben dabei. */
+    private void note(ReaderWay way, Mark mark) {
+        int step = PoiKinds.isLine(mark.kind) ? STEP : PoiKinds.isArea(mark.kind) ? AREA_STEP : 0;
+        for (int i = 0; i < way.getNodes().size(); i += Math.max(1, step)) {
+            long node = way.getNodes().get(i);
+            if (!places.containsKey(node)) {
+                places.put(node, mark);
+                if (step == 0) {
+                    return;
+                }
+            }
+        }
     }
 
     private interface Visitor {
@@ -132,23 +189,39 @@ final class TerrainScan {
         return e.getTag("name", "").trim();
     }
 
-    /** Schreibt den Punkt, falls er zu einem gesuchten Gelände gehört. */
+    /** Schreibt den Punkt, falls er zu einem gesuchten Gelände oder Ort gehört. */
     void write(ReaderNode node, BufferedWriter out) throws IOException {
         Mark mark = marks.get(node.getId());
         if (mark == null) {
             mark = classify(node);
         }
-        if (mark == null) {
-            return;
-        }
-        String cell = mark.kind + Math.round(node.getLat() * 100) + "/" + Math.round(node.getLon() * 66);
-        if (perCell.merge(cell, 1, Integer::sum) <= MAX_PER_CELL) {
+        if (mark != null && fits(mark.kind, node, MAX_PER_CELL)) {
             GeodataExtractor.write(out, "T", mark.kind, mark.name, "", "", node.getLat(), node.getLon());
             written++;
         }
+        place(places.get(node.getId()), node, out);
+        if (node.hasTags()) {
+            place(poi(node), node, out);
+        }
+    }
+
+    private void place(Mark mark, ReaderNode node, BufferedWriter out) throws IOException {
+        if (mark != null && fits(mark.kind, node, PoiKinds.isCommon(mark.kind) ? 1 : MAX_PER_CELL)) {
+            GeodataExtractor.write(out, "O", mark.kind, mark.name, "", "", node.getLat(), node.getLon());
+            pois++;
+        }
+    }
+
+    private boolean fits(String kind, ReaderNode node, int max) {
+        long cell = (Math.round(node.getLat() * 100) + 9_000) * 100_000L + Math.round(node.getLon() * 66) + 12_000;
+        return perCell.addTo(cell * 100 + kinds.computeIfAbsent(kind, k -> kinds.size()), 1) <= max;
     }
 
     long written() {
         return written;
+    }
+
+    long pois() {
+        return pois;
     }
 }

@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.63.0
+
+Einsätze entstehen jetzt dort, wo sie hingehören: der Schulbrand in einer Schule, der Waldbrand im Wald.
+
+Stand 2026-12-27.
+
+### Für Spieler
+
+- **Echte Orte:** Über 340 Einsätze entstehen an passenden Orten von der echten Karte, zum Beispiel an Schulen, Tankstellen, Bahnhöfen, Autobahnen, Kirchen, Flugplätzen oder in Kleingärten
+- **Mit Namen:** Bei Schulen, Bahnhöfen, Wäldern und anderen öffentlichen Orten steht der Name beim Einsatz
+- **Nur was es bei dir gibt:** Liegt kein Flugplatz oder Windrad in deiner Nähe, bekommst du solche Einsätze nicht, sondern andere
+
 ## 0.62.0
 
 Mehr Platz auf der Wache: Mit dem Gebäudekomplex kommen 15 Stellplätze auf einmal dazu. Und die Seite „Ausbau“ ist neu aufgebaut.

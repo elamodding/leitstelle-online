@@ -269,7 +269,7 @@ public class AllianceEvents implements JobHandler {
         LatLon center = new LatLon(event.lat(), event.lon());
         ThreadLocalRandom random = ThreadLocalRandom.current();
         for (MissionTemplate template : choices(event)) {
-            Optional<Location> place = locations.find(center, event.radius(), template.locationTypes().get(random.nextInt(template.locationTypes().size())))
+            Optional<Location> place = locations.find(center, event.radius(), 0, template.locationTypes(), false)
                     .filter(l -> LocationFinder.distance(center, l.position()) <= event.radius());
             if (place.isPresent()) {
                 create(event.id(), template, place.get());

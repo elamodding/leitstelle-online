@@ -438,8 +438,8 @@ public class Deployments {
                 List<Building> stations = suited.isEmpty() ? all : suited;
                 yield stations.isEmpty() ? Optional.empty()
                         : locations.find(stations.get(random.nextInt(stations.size())).position(),
-                        settings.getDouble("missions.radiusMeters"),
-                        template.locationTypes().get(random.nextInt(template.locationTypes().size())));
+                        settings.getDouble("missions.radiusMeters"), 0,
+                        template.locationTypes(), true);
             }
         };
     }

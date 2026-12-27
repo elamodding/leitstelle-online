@@ -218,9 +218,8 @@ public class GlobalMissions {
         if (stations.isEmpty()) {
             return Optional.empty();
         }
-        List<String> types = template.locationTypes();
         return locations.find(stations.get(ThreadLocalRandom.current().nextInt(stations.size())).position(),
-                settings.getDouble("missions.radiusMeters"), types.get(ThreadLocalRandom.current().nextInt(types.size())));
+                settings.getDouble("missions.radiusMeters"), 0, template.locationTypes(), true);
     }
 
     /** In wessen Namen eine Lage läuft: der dienstälteste Inhaber, sonst jemand aus der Administration, außer {@code id}. */

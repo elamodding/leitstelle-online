@@ -247,12 +247,13 @@ public class MissionGenerator implements JobHandler {
                 .filter(l -> l.stream().anyMatch(free::contains)).orElse(own);
         boolean strict = around.size() < generating(userId, all).size();
         // Ohne Gewässer in der Nähe gibt es zum Beispiel keinen Bootseinsatz. Dann kommt ein anderer dran.
-        for (int i = 0; i < ATTEMPTS; i++) {
+        // Zuletzt genügt eine Adresse, sonst bekäme eine Flughafenwache ohne Flugplatz in der Nähe nie einen Einsatz.
+        for (int i = 0; i <= ATTEMPTS; i++) {
             Pick pick = pick(userId, usable, around, strict, free, counts);
             if (pick == null) {
                 return Optional.empty();
             }
-            Optional<Long> created = create(userId, pick, around, free, calls);
+            Optional<Long> created = create(userId, pick, around, free, calls, i == ATTEMPTS);
             if (created.isPresent()) {
                 return created;
             }
@@ -260,8 +261,12 @@ public class MissionGenerator implements JobHandler {
         return Optional.empty();
     }
 
-    /** Leer, wenn es bei der gewählten Wache keinen passenden Ort gibt. */
-    private Optional<Long> create(long userId, Pick pick, List<Building> around, List<Building> free, DoublePredicate calls) {
+    /**
+     * Leer, wenn es bei der gewählten Wache keinen passenden Ort gibt.
+     *
+     * @param anywhere statt an einem Ort aus der Karte notfalls an einer Adresse
+     */
+    private Optional<Long> create(long userId, Pick pick, List<Building> around, List<Building> free, DoublePredicate calls, boolean anywhere) {
         MissionTemplate template = pick.template;
         ThreadLocalRandom random = ThreadLocalRandom.current();
         boolean asCall = calls.test(random.nextDouble());
@@ -271,8 +276,8 @@ public class MissionGenerator implements JobHandler {
         List<Building> inArea = fitting.stream().filter(b -> gameEvents.isBoosted(template.key(), b.position())).toList();
         List<Building> stations = inArea.isEmpty() ? fitting : inArea;
         Building station = stations.get(random.nextInt(stations.size()));
-        String locationType = template.locationTypes().get(random.nextInt(template.locationTypes().size()));
-        return locations.find(station.position(), settings.getDouble("missions.radiusMeters"), extraRadius(station, template), locationType)
+        return locations.find(station.position(), settings.getDouble("missions.radiusMeters"), extraRadius(station, template),
+                        template.locationTypes(), anywhere)
                 .map(l -> missionService.createAt(station.id(), userId, template, l.position(), l.address(),
                         asCall ? EmergencyCalls.options(template, pick.possible) : List.of()));
     }

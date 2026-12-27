@@ -17,7 +17,7 @@ import org.springframework.boot.ApplicationRunner;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 
-/** CLI: {@code --import-geodata --file=geodata.tsv.gz} ersetzt alle Orte, Adressen und Geländepunkte. */
+/** CLI: {@code --import-geodata --file=geodata.tsv.gz} ersetzt alle Orte, Adressen, Geländepunkte und Einrichtungen. */
 @Component
 @Order(10)
 class GeodataImporter implements ApplicationRunner {
@@ -32,7 +32,7 @@ class GeodataImporter implements ApplicationRunner {
     public void run(ApplicationArguments args) throws Exception {
         if (args.containsOption("import-geodata")) {
             Path file = Path.of(args.getOptionValues("file").get(0));
-            System.out.println(importFile(file) + " Orte, Straßen, Einsatzorte und Geländepunkte importiert.");
+            System.out.println(importFile(file) + " Orte, Straßen, Einsatzorte, Geländepunkte und Einrichtungen importiert.");
         }
     }
 
@@ -57,7 +57,7 @@ class GeodataImporter implements ApplicationRunner {
                 }
             }
             // Kein TRUNCATE: Das würde Ortssuche, Bauen und neue Einsätze bis zum Ende des Imports sperren.
-            for (String table : List.of("places", "addresses", "terrain", "streets")) {
+            for (String table : List.of("places", "addresses", "terrain", "pois", "streets")) {
                 sql.executeUpdate("DELETE FROM " + table);
             }
             long places = sql.executeUpdate("INSERT INTO places (kind, name, postcode, population, geom) "
@@ -69,6 +69,9 @@ class GeodataImporter implements ApplicationRunner {
             long terrain = sql.executeUpdate("INSERT INTO terrain (kind, name, geom) "
                     + "SELECT a, b, ST_SetSRID(ST_MakePoint(lon, lat), 4326)::geography "
                     + "FROM geo_import WHERE k = 'T'");
+            long pois = sql.executeUpdate("INSERT INTO pois (kind, name, geom) "
+                    + "SELECT a, b, ST_SetSRID(ST_MakePoint(lon, lat), 4326)::geography "
+                    + "FROM geo_import WHERE k = 'O'");
             // Sortiert viele Millionen Zeilen, mit mehr Speicher geht das deutlich schneller.
             sql.execute("SET LOCAL work_mem = '256MB'");
             long streets = sql.executeUpdate("INSERT INTO streets (key, name, postcode, city, geom, houses) "
@@ -78,9 +81,9 @@ class GeodataImporter implements ApplicationRunner {
                     + "|| round(lon * 100000)::int, ';') "
                     + "FROM geo_import WHERE k = 'H' AND street_key(a) <> '' GROUP BY street_key(a), c, d");
             connection.commit();
-            sql.execute("ANALYZE places, addresses, terrain, streets");
+            sql.execute("ANALYZE places, addresses, terrain, pois, streets");
             connection.commit();
-            return places + addresses + terrain + streets;
+            return places + addresses + terrain + pois + streets;
         }
     }
 }
