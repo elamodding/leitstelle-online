@@ -135,7 +135,7 @@ Die Navigation zeigt nur Seiten, für die das Recht vorliegt.
   Ohne Suchtext stehen dort die Spieler, Verbünde und Tickets, die du zuletzt geöffnet hast. Das merkt sich nur dieser Browsertab
 - **Reiter stehen in der Adresse.** Du kannst einen Link auf „System“ → „Warteschlange“ oder auf die Kontobewegungen eines Spielers also kopieren und im Team weitergeben
 - **Listen:** Die Suche läuft beim Tippen von selbst. Ein Klick irgendwo in die Zeile öffnet den Eintrag, bei Spielern, Verbünden und Tickets geht der Name auch in einem neuen Browsertab auf.
-  Hinter jeder Auswahl steht, wie viele Einträge sie trifft. Lange Listen zeigen erst den Anfang, der Rest kommt über „Weitere zeigen“
+  Bei Spielern, Verbünden und Tickets steht hinter den Filtern, wie viele Einträge es gibt (bei Tickets immer alle, auch während einer Suche). Lange Listen zeigen erst den Anfang, der Rest kommt über „Weitere zeigen“
 
 ## Übersicht
 

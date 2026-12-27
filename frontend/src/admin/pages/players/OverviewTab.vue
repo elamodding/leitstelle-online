@@ -10,7 +10,7 @@ import { useAdmin } from '../../store'
 import type { PlayerDetail } from '../../types'
 import NotesForm from './NotesForm.vue'
 
-const props = defineProps<{ detail: PlayerDetail }>()
+const props = defineProps<{ detail: PlayerDetail; tabs: string[] }>()
 const emit = defineEmits<{ changed: []; open: [key: string] }>()
 const LATEST = 5
 const admin = useAdmin()
@@ -27,7 +27,7 @@ const tiles = computed(() => {
     { label: 'Offene Einsätze', value: formatNumber(d.missions.length), to: 'einsaetze' },
     { label: 'Verwarnungen', value: formatNumber(d.warnings.length), to: 'moderation' },
     { label: 'Zuletzt aktiv', value: d.online ? 'online' : a.lastSeen ? formatRelative(a.lastSeen, Date.now()) : 'nie', note: a.lastSeen && formatStamp(a.lastSeen), to: 'anmeldungen' },
-  ]
+  ].map((tile) => (props.tabs.includes(tile.to.split('/')[0]!) ? tile : { ...tile, to: undefined }))
 })
 </script>
 

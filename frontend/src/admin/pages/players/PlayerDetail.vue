@@ -24,6 +24,8 @@ const props = defineProps<{ id: number }>()
 const admin = useAdmin()
 const detail = ref<PlayerDetail>()
 const failed = ref(false)
+/** Zählt die Ladevorgänge, damit Reiter mit eigenen Daten mit „Aktualisieren“ neu laden. */
+const revision = ref(0)
 const rank = computed(() => detail.value && rankAt(admin.ranks, detail.value.account.rankPoints))
 const some = (list?: unknown[]) => (list?.length ? ` (${formatNumber(list.length)})` : '')
 const tabs = computed(() => [
@@ -48,7 +50,8 @@ async function load() {
   if (wanted !== latest) return
   if (result) {
     detail.value = result
-    admin.visit(result.account.name, `Spieler Nr. ${props.id}`)
+    revision.value++
+    admin.visit('spieler', props.id, result.account.name, `Spieler Nr. ${props.id}`)
   }
   failed.value = !detail.value
 }
@@ -73,17 +76,17 @@ onMounted(load)
     <p v-if="!detail" class="empty">{{ failed ? 'Spieler nicht geladen.' : 'Wird geladen …' }}</p>
     <template v-else>
       <TabBar :tabs="tabs" :tab="tab" @open="open" />
-      <OverviewTab v-if="tab === 'uebersicht'" :detail="detail" @changed="load" @open="open" />
+      <OverviewTab v-if="tab === 'uebersicht'" :detail="detail" :tabs="tabs.map((t) => t.key)" @changed="load" @open="open" />
       <AccountTab v-else-if="tab === 'konto'" :detail="detail" @changed="load" />
       <ModerationTab v-else-if="tab === 'moderation'" :detail="detail" @changed="load" />
       <BuildingEditor v-else-if="tab === 'gebaeude'" :buildings="detail.buildings" :vehicles="detail.vehicles" :user-id="id" :editable="admin.can('PLAYERS_EDIT')" :show-vehicles="admin.id?.endsWith('/fahrzeuge')" @changed="load" />
       <StaffTab v-else-if="tab === 'personal'" :detail="detail" @changed="load" />
       <MissionsTab v-else-if="tab === 'einsaetze'" :missions="detail.missions" @changed="load" />
-      <TransactionsTab v-else-if="tab === 'bewegungen'" :id="id" />
-      <TicketsTab v-else-if="tab === 'tickets'" :id="id" />
+      <TransactionsTab v-else-if="tab === 'bewegungen'" :id="id" :revision="revision" />
+      <TicketsTab v-else-if="tab === 'tickets'" :id="id" :revision="revision" />
       <LoginsTab v-else-if="tab === 'anmeldungen'" :logins="detail.logins" :related="detail.related" />
       <MedalsTab v-else-if="tab === 'auszeichnungen'" :key="detail.account.id" :detail="detail" />
-      <HistoryTab v-else-if="tab === 'verlauf'" :id="id" />
+      <HistoryTab v-else-if="tab === 'verlauf'" :id="id" :revision="revision" />
     </template>
   </section>
 </template>

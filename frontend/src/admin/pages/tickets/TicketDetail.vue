@@ -31,7 +31,7 @@ async function load() {
 onMounted(async () => {
   timer = setInterval(() => document.hidden || void load(), REFRESH_MS)
   await load()
-  if (thread.value) admin.visit(thread.value.ticket.subject, `Ticket Nr. ${props.id}`)
+  if (thread.value) admin.visit('tickets', props.id, thread.value.ticket.subject, `Ticket Nr. ${props.id}`)
   options.value = await admin.attempt(adminApi.ticketOptions) ?? options.value
 })
 onBeforeUnmount(() => clearInterval(timer))

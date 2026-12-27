@@ -11,6 +11,7 @@ import { adminApi } from '../api'
 import ConfirmButton from '../components/ConfirmButton.vue'
 import { useAdmin } from '../store'
 import type { HolidayOverview, HolidayPlan, HolidayRow } from '../types'
+import { trackProblem } from '../quests'
 import { useUnsaved } from '../unsaved'
 import TrackFields from './quests/TrackFields.vue'
 
@@ -43,7 +44,6 @@ async function send(row: HolidayRow, text: string, action: () => Promise<Holiday
   show(result, row.key)
   admin.notify(text)
 }
-const empty = (plan: HolidayPlan) => plan.quests.quests.some((q) => !q.credits && !q.boosters.length)
 function setDay(plan: HolidayPlan, key: 'from' | 'to', month: number, day: number) {
   plan[key] = month * 100 + Math.max(0, Math.min(31, Math.trunc(day) || 0))
 }
@@ -88,10 +88,10 @@ function setDay(plan: HolidayPlan, key: 'from' | 'to', month: number, day: numbe
         <TrackFields v-model="plans[row.key]!.quests" :metrics="metrics" :min="0" :max="MAX_QUESTS" :holiday="row.key" />
         <p class="muted">Jeder Spieler bekommt die ersten dieser Missionen, die er schaffen kann. Eine Mission für den Rettungsdienst braucht zum Beispiel ein eigenes Rettungsfahrzeug.</p>
         <div class="actions">
-          <button class="btn btn-primary" :disabled="busy || !isChanged(row) || empty(plans[row.key]!)">Speichern</button>
+          <button class="btn btn-primary" :disabled="busy || !isChanged(row) || !!trackProblem(plans[row.key]!.quests, row.key)">Speichern</button>
           <button type="button" class="btn" :disabled="!isChanged(row)" @click="plans[row.key] = copy(row.plan)">Änderungen verwerfen</button>
           <ConfirmButton title="Zurücksetzen" :text="`${row.name} mit Zeitraum, Gestaltung und Missionen auf die Vorgabe des Spiels zurücksetzen?`" :disabled="busy || !row.changed" @confirm="send(row, `${row.name} zurückgesetzt`, () => adminApi.resetHoliday(row.key))">Auf Vorgabe zurücksetzen</ConfirmButton>
-          <span v-if="empty(plans[row.key]!)" class="muted">Eine Mission hat noch keine Belohnung.</span>
+          <span v-if="trackProblem(plans[row.key]!.quests, row.key)" class="muted" role="status">{{ trackProblem(plans[row.key]!.quests, row.key) }}</span>
         </div>
       </form>
     </details>

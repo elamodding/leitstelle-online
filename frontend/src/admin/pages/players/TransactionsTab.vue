@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, reactive, ref } from 'vue'
+import { reactive, ref, watch } from 'vue'
 import { formatNumber } from '@/lib/format'
 import type { Transaction } from '@/lib/types'
 import { adminApi } from '../../api'
@@ -9,7 +9,7 @@ import { useAdmin } from '../../store'
 import type { PlayerBalance } from '../../types'
 
 const PAGE = 50
-const props = defineProps<{ id: number }>()
+const props = defineProps<{ id: number; revision: number }>()
 const admin = useAdmin()
 const filter = reactive({ q: '', sign: 0 })
 const entries = ref<Transaction[]>()
@@ -29,10 +29,10 @@ async function load(append = false) {
   more.value = page.length === PAGE
 }
 const now = useTyping(() => filter.q, load)
-onMounted(async () => {
+watch(() => props.revision, async () => {
   void load()
-  balance.value = await admin.attempt(() => adminApi.playerBalance(props.id))
-})
+  balance.value = await admin.attempt(() => adminApi.playerBalance(props.id)) ?? balance.value
+}, { immediate: true })
 </script>
 
 <template>

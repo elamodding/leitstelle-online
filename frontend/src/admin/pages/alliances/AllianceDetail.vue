@@ -10,6 +10,7 @@ import TabBar from '../../components/TabBar.vue'
 import { useAdmin } from '../../store'
 import { useEntryTab } from '../../tabs'
 import type { AllianceDetail } from '../../types'
+import { useUnsaved } from '../../unsaved'
 import AllianceHistory from './AllianceHistory.vue'
 import BoardBox from './BoardBox.vue'
 import EventBox from './EventBox.vue'
@@ -30,7 +31,7 @@ async function load() {
   loading.value = false
   if (!found) return
   data.value = found
-  admin.visit(`${found.name} [${found.tag}]`, `Verbund Nr. ${props.id}`)
+  admin.visit('verbuende', props.id, `${found.name} [${found.tag}]`, `Verbund Nr. ${props.id}`)
   revision.value++
 }
 onMounted(load)
@@ -60,11 +61,14 @@ const tiles = computed(() => {
   ]
 })
 
+const ranksChanged = ref(false)
+useUnsaved(() => ranksChanged.value, String(props.id))
 /** Nach dem Speichern beginnt der Editor neu, denn neue Ränge haben erst jetzt eine Nummer. */
 const saved = ref(0)
 async function saveRanks(ranks: RankDraft[], known: number[]) {
   if (!await admin.run('Ränge gespeichert.', () => adminApi.saveAllianceRanks(props.id, ranks, known))) return
   await load()
+  ranksChanged.value = false
   saved.value++
 }
 </script>
@@ -93,19 +97,21 @@ async function saveRanks(ranks: RankDraft[], known: number[]) {
           </section>
         </div>
       </template>
-      <!-- Profil und Ränge bleiben im Hintergrund bestehen, damit beim Wechsel des Reiters keine Eingabe verloren geht. -->
+      <!-- Die Reiter bleiben im Hintergrund bestehen, damit beim Wechseln keine Eingabe verloren geht. -->
       <ProfileForm v-show="tab === 'profil'" :alliance="data" @changed="load" />
       <div v-show="tab === 'raenge'" class="box">
         <h2>Ränge</h2>
-        <RankEditor :key="saved" :ranks="data.ranks" :members="data.members" @save="saveRanks" />
+        <RankEditor :key="saved" :ranks="data.ranks" :members="data.members" @save="saveRanks" @changed="ranksChanged = $event" />
       </div>
-      <TreasuryBox v-if="tab === 'kasse'" :alliance="data" @changed="load" />
-      <MemberList v-else-if="tab === 'mitglieder'" :alliance="data" @changed="load" />
-      <BuildingEditor v-else-if="tab === 'gebaeude'" :buildings="data.buildings" :alliance-id="data.id" :editable="admin.can('ALLIANCES')" @changed="load" />
-      <EventBox v-else-if="tab === 'events'" :alliance="data" @changed="load" />
-      <BoardBox v-else-if="tab === 'brett'" :id="data.id" />
-      <MergeDissolve v-else-if="tab === 'verwaltung'" :alliance="data" @changed="load" />
-      <AllianceHistory v-else-if="tab === 'verlauf'" :id="data.id" :revision="revision" />
+      <KeepAlive>
+        <TreasuryBox v-if="tab === 'kasse'" :alliance="data" @changed="load" />
+        <MemberList v-else-if="tab === 'mitglieder'" :alliance="data" @changed="load" />
+        <BuildingEditor v-else-if="tab === 'gebaeude'" :buildings="data.buildings" :alliance-id="data.id" :editable="admin.can('ALLIANCES')" @changed="load" />
+        <EventBox v-else-if="tab === 'events'" :alliance="data" @changed="load" />
+        <BoardBox v-else-if="tab === 'brett'" :id="data.id" />
+        <MergeDissolve v-else-if="tab === 'verwaltung'" :alliance="data" @changed="load" />
+        <AllianceHistory v-else-if="tab === 'verlauf'" :id="data.id" :revision="revision" />
+      </KeepAlive>
     </template>
   </section>
 </template>

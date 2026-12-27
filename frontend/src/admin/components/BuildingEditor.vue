@@ -45,10 +45,12 @@ const { part: shownVehicles, rest: restVehicles, more: moreVehicles } = usePart(
 const opened = useTemplateRef('opened')
 /** Die Einzelheiten stehen unter der Liste, bei langen Listen sonst außer Sicht. */
 async function show(id: number) {
-  selectedId.value = id === selectedId.value ? undefined : id
+  selectedId.value = id
   await nextTick()
   opened.value?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
 }
+
+const toggle = (id: number) => (id === selectedId.value ? (selectedId.value = undefined) : void show(id))
 
 function created(id: number) {
   creating.value = false
@@ -97,8 +99,8 @@ function deleted() {
           </tr>
         </thead>
         <tbody>
-          <tr v-for="building in shownBuildings" :key="building.id" class="go" :class="{ active: building.id === selectedId }" @click="openRow($event, () => show(building.id))">
-            <td><button type="button" class="link" :aria-expanded="building.id === selectedId" @click="show(building.id)">{{ building.name }}</button></td>
+          <tr v-for="building in shownBuildings" :key="building.id" class="go" :class="{ active: building.id === selectedId }" @click="openRow($event, () => toggle(building.id))">
+            <td><button type="button" class="link" :aria-expanded="building.id === selectedId" @click="toggle(building.id)">{{ building.name }}</button></td>
             <td>{{ typeName(building) }}</td>
             <td>{{ building.place }}</td>
             <td class="num">{{ building.level }}</td>

@@ -3,7 +3,7 @@ import { onMounted, reactive, ref, watch } from 'vue'
 import { formatDate, formatNumber, formatRelative } from '@/lib/format'
 import { rankAt } from '@/lib/ranks'
 import { adminApi } from '../api'
-import { formatStamp, formatUntil, isActive } from '../dates'
+import { formatStamp, plainStamp, formatUntil, isActive } from '../dates'
 import PageTurner from '../components/PageTurner.vue'
 import SortHead from '../components/SortHead.vue'
 import { csv, download } from '../insights'
@@ -66,7 +66,7 @@ async function save() {
     all.push(...part)
     if (part.length < PAGE) {
       download(`Spieler ${FILTERS[wanted.filter]}`, csv(['Nummer', 'Name', 'Rolle', 'Rang', 'Rangpunkte', 'Credits', 'Verbund', 'Gebäude', 'Fahrzeuge', 'Registriert', 'Zuletzt aktiv'],
-        all.map((r) => [r.id, r.name, admin.roleName(r.role), rankAt(admin.ranks, r.rankPoints)?.name, r.rankPoints, r.credits, r.alliance, r.buildings, r.vehicles, formatStamp(r.createdAt), r.lastSeen && formatStamp(r.lastSeen)])))
+        all.map((r) => [r.id, r.name, admin.roleName(r.role), rankAt(admin.ranks, r.rankPoints)?.name, r.rankPoints, r.credits, r.alliance, r.buildings, r.vehicles, plainStamp(r.createdAt), r.lastSeen && plainStamp(r.lastSeen)])))
       break
     }
   }

@@ -5,7 +5,7 @@ import type { Rank, RankDraft, Right } from '@/lib/types'
 
 /** Alle Ränge eines Verbunds: Namen, Farben, Reihenfolge und Rechte. Gespeichert wird alles auf einmal. */
 const props = defineProps<{ ranks: Rank[]; members: { rank: Rank }[]; busy?: boolean }>()
-const emit = defineEmits<{ save: [ranks: RankDraft[], known: number[]]; close: [] }>()
+const emit = defineEmits<{ save: [ranks: RankDraft[], known: number[]]; close: []; changed: [value: boolean] }>()
 const COLORS = ['#e8590c', '#fab005', '#40c057', '#15aabf', '#cc5de8', '#f783ac', '#94d82d', '#868e96']
 
 const copy = (): RankDraft[] => props.ranks.map(({ id, name, color, rights }) => ({ id, name, color, rights: [...rights] }))
@@ -22,6 +22,7 @@ watch(() => JSON.stringify(copy()), (next) => {
   }
   stored.value = next
 })
+watch(changed, (value) => emit('changed', value))
 
 const holders = (id?: number) => props.members.filter((m) => m.rank.id === id).length
 const last = computed(() => draft.value.length - 1)

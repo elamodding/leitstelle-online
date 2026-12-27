@@ -124,6 +124,21 @@ class CommunicationTest extends AdminFixtures {
     }
 
     @Test
+    void ticketsOfAPlayerStayWithTheSupport() {
+        Client player = player();
+        int refused = 0;
+        for (Role role : List.of(Role.SUPPORT, Role.EVENT_MANAGER, Role.DEVELOPER, Role.ADMIN)) {
+            Client staff = admin(role);
+            boolean allowed = staff.get(ADMIN + "/session").body().get("permissions").toString().contains("\"TICKETS\"");
+            refused += allowed ? 0 : 1;
+            for (String path : List.of("/tickets/counts", "/tickets/players/" + player.id)) {
+                assertThat(staff.get(ADMIN + path).status() == 200).as(role + path).isEqualTo(allowed);
+            }
+        }
+        assertThat(refused).isPositive();
+    }
+
+    @Test
     void ticketGoesBackAndForthWithoutShowingNotes() {
         Client player = player();
         Response created = player.post("/api/v1/tickets", Map.of("category", "BUG", "subject", "Karte leer",

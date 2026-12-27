@@ -6,6 +6,7 @@ import type { QuestMetric } from '@/lib/types'
 import { adminApi } from '../api'
 import ConfirmButton from '../components/ConfirmButton.vue'
 import TabBar from '../components/TabBar.vue'
+import { trackProblem } from '../quests'
 import { useAdmin } from '../store'
 import { useTab } from '../tabs'
 import type { QuestAdminOverview, QuestPlan } from '../types'
@@ -45,7 +46,14 @@ async function send(text: string, action: () => Promise<QuestAdminOverview>) {
 }
 const metrics = (Object.keys(METRIC_NAME) as QuestMetric[]).filter((m) => m !== 'CATCH')
 const stat = (period: string) => data.value?.stats.find((s) => s.period === period)
-const empty = computed(() => !!plan.value && TRACKS.some((t) => plan.value![t.key].quests.some((q) => !q.credits && !q.boosters.length)))
+/** Der erste Fehler, auch aus einem verdeckten Reiter. */
+const problem = computed(() => {
+  for (const track of plan.value ? TRACKS : []) {
+    const text = trackProblem(plan.value![track.key])
+    if (text) return `${tabs.find((entry) => entry.key === track.tab)!.label}: ${text}`
+  }
+  return undefined
+})
 </script>
 
 <template>
@@ -60,10 +68,10 @@ const empty = computed(() => !!plan.value && TRACKS.some((t) => plan.value![t.ke
         <TrackFields v-model="plan[t.key]" :metrics="metrics" :max="MAX_QUESTS" :min="1" />
       </section>
       <div class="actions">
-        <button class="btn btn-primary" :disabled="busy || !unsaved || empty">Speichern</button>
+        <button class="btn btn-primary" :disabled="busy || !unsaved || !!problem">Speichern</button>
         <button type="button" class="btn" :disabled="!unsaved" @click="show(data)">Änderungen verwerfen</button>
         <ConfirmButton title="Zurücksetzen" text="Alle Missionen, Anzahlen und Belohnungen des Spiels wiederherstellen?" :disabled="busy" @confirm="send('Missionen zurückgesetzt', adminApi.resetQuests)">Auf Vorgabe zurücksetzen</ConfirmButton>
-        <span v-if="empty" class="muted">Eine Mission hat noch keine Belohnung.</span>
+        <span v-if="problem" class="muted" role="status">{{ problem }}</span>
       </div>
     </form>
   </section>

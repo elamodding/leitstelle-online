@@ -55,15 +55,14 @@ export const useAdmin = defineStore('admin', () => {
   function patch(change: Partial<AdminSession>) {
     if (session.value) session.value = { ...session.value, ...change }
   }
-  /** Der offene Editor hat ungespeicherte Änderungen. */
-  /** Offene Änderungen. `inside`: Einträge derselben Seite, die mit diesem Text beginnen, sind ohne Nachfrage erreichbar. */
+  /** Offene Änderungen. `inside`: Dieser Eintrag und alles darunter ist ohne Nachfrage erreichbar, leer = die ganze Seite. */
   const unsaved = ref<boolean | { inside?: string }>(false)
   /** Zuletzt geöffnete Akten für die Suche, nur in diesem Browsertab. */
   const visited = ref<Hit[]>(readVisited())
-  function visit(label: string, note: string) {
-    const entry = id.value?.split('/')[0]
-    if (!page.value || !entry) return
-    visited.value = [{ page: page.value, entry, label, note }, ...visited.value.filter((v) => v.page !== page.value || v.entry !== entry)].slice(0, MAX_VISITED)
+  /** Seite und Nummer kommen vom Aufrufer: Bis zur Antwort kann längst eine andere Akte offen sein. */
+  function visit(opened: PageKey, number: number, label: string, note: string) {
+    const entry = String(number)
+    visited.value = [{ page: opened, entry, label, note }, ...visited.value.filter((v) => v.page !== opened || v.entry !== entry)].slice(0, MAX_VISITED)
     try {
       sessionStorage.setItem(VISITED, JSON.stringify(visited.value))
     } catch {
@@ -115,7 +114,8 @@ export const useAdmin = defineStore('admin', () => {
   /** Das offene Formular bleibt dabei stehen, seine Änderungen gehen nicht verloren. */
   function stays(next?: PageKey, entry?: string | number) {
     const inside = typeof unsaved.value === 'object' ? unsaved.value.inside : undefined
-    return inside !== undefined && next === page.value && String(entry ?? '').startsWith(inside)
+    const wanted = String(entry ?? '')
+    return inside !== undefined && next === page.value && (!inside || wanted === inside || wanted.startsWith(inside.endsWith('/') ? inside : `${inside}/`))
   }
 
   function go(next: PageKey, entry?: string | number) {

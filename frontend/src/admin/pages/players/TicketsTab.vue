@@ -1,14 +1,14 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { ref, watch } from 'vue'
 import type { Ticket } from '@/lib/types'
 import { adminApi } from '../../api'
 import TicketTable from '../../components/TicketTable.vue'
 import { useAdmin } from '../../store'
 
-const props = defineProps<{ id: number }>()
+const props = defineProps<{ id: number; revision: number }>()
 const admin = useAdmin()
 const tickets = ref<Ticket[]>()
-onMounted(async () => (tickets.value = await admin.attempt(() => adminApi.playerTickets(props.id))))
+watch(() => props.revision, async () => (tickets.value = await admin.attempt(() => adminApi.playerTickets(props.id)) ?? tickets.value), { immediate: true })
 </script>
 
 <template>

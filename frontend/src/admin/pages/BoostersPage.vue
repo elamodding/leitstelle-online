@@ -41,6 +41,8 @@ async function loadStock() {
 watch(looked, loadStock)
 
 const { tabs, tab, rest, open } = useTab('booster')
+// Alte Lesezeichen auf eine besondere Belohnung stehen noch ohne Reiter da.
+if (/^(neu|\d+)$/.test(admin.id ?? '')) admin.go('booster', `besondere/${admin.id}`)
 /** `besondere/neu` öffnet ein leeres Formular, sonst die Nummer der Belohnung. */
 const edited = computed(() => data.value?.specials.find((s) => String(s.reward.id) === rest.value)?.reward)
 const counts = computed(() => data.value && { laufend: data.value.active.length, besondere: data.value.specials.length })
