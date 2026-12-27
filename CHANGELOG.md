@@ -15,7 +15,8 @@ Stand 2026-12-27.
 - **So geht es:** Öffne das Fahrzeug, zum Beispiel über seine Wache und „Details“, und setze bei „Reserve“ den Haken „Als Reserve zurückhalten“. Nimm ihn weg, und
   das Fahrzeug fährt wieder wie gewohnt
 - **Das lässt sie stehen:** Disponenten schicken die Reserve nicht los und zählen sie auch nicht mit, wenn auf einer Wache Fahrzeuge frei bleiben sollen. Vorlagen der
-  Alarm- und Ausrückeordnung wählen sie nicht aus, und ein fest gekoppeltes Fahrzeug fährt ohne sie los
+  Alarm- und Ausrückeordnung wählen sie nicht aus, ein fest gekoppeltes Fahrzeug fährt ohne sie los, und
+  „Passende auswählen“ übergeht sie. Steht sie in einem Bereitstellungsraum, fährt sie beim Beginn der globalen Lage nicht von selbst mit
 - **Das geht weiter:** Im Alarmierungsfenster stehen Reservefahrzeuge wie bisher in der Liste, mit dem Hinweis „Reserve“. Ein Klick darauf genügt, und sie rücken aus.
   Den Hinweis siehst du auch in der Fahrzeugliste jeder Wache
 - **Unterwegs:** Setzt du den Haken während eines Einsatzes, macht das Fahrzeug den Einsatz noch fertig

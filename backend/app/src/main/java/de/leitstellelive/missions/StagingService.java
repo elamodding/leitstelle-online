@@ -415,8 +415,9 @@ public class StagingService {
         }
     }
 
+    /** Die Reserve schickt auch hier nur der Spieler los. */
     private static boolean waits(Vehicle vehicle) {
-        return vehicle.isAvailable() && vehicle.nextMissionIds().isEmpty();
+        return vehicle.isAvailable() && !vehicle.reserve() && vehicle.nextMissionIds().isEmpty();
     }
 
     private void alarm(long userId, long missionId, List<Vehicle> own, int before) {

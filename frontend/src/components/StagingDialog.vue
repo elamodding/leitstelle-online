@@ -72,7 +72,7 @@ const rows = computed(() => {
 })
 /** Was inzwischen woanders gebraucht wird, zählt nicht mehr mit. */
 const chosen = computed(() => free.value.filter((v) => picked.value.has(v.id)).map((v) => v.id))
-const allPicked = computed(() => rows.value.length > 0 && rows.value.every((v) => picked.value.has(v.id)))
+const allPicked = computed(() => rows.value.some((v) => !v.reserve) && rows.value.every((v) => v.reserve || picked.value.has(v.id)))
 
 function toggle(id: number) {
   if (!picked.value.delete(id)) picked.value.add(id)
@@ -80,6 +80,8 @@ function toggle(id: number) {
 function toggleAll() {
   const add = !allPicked.value
   for (const vehicle of rows.value) {
+    // Die Reserve wählt der Spieler einzeln aus.
+    if (add && vehicle.reserve) continue
     if (add) picked.value.add(vehicle.id)
     else picked.value.delete(vehicle.id)
   }
@@ -181,7 +183,7 @@ function show() {
             <li v-for="v in rows" :key="v.id">
               <label>
                 <input type="checkbox" :checked="picked.has(v.id)" @change="toggle(v.id)" />
-                <span class="words"><strong>{{ v.callsign }}</strong><small class="muted">{{ game.typeOf(v)?.shortName }} · {{ station(v) }}{{ v.stagingId ? `, steht in „${game.stagingAreas.get(v.stagingId)?.name ?? ''}“` : '' }}</small></span>
+                <span class="words"><strong>{{ v.callsign }}</strong><small class="muted">{{ game.typeOf(v)?.shortName }} · {{ station(v) }}{{ v.reserve ? ' · Reserve' : '' }}{{ v.stagingId ? `, steht in „${game.stagingAreas.get(v.stagingId)?.name ?? ''}“` : '' }}</small></span>
                 <span class="muted far">{{ formatKm(away(v)) }}</span>
               </label>
             </li>

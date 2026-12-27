@@ -124,7 +124,7 @@ onBeforeUnmount(() => {
         <h3>Losschicken</h3>
         <p v-if="!free.length" class="muted">Gerade ist kein geeignetes Fahrzeug frei.</p>
         <ul v-else class="cars">
-          <li v-for="v in free" :key="v.id"><label><input v-model="chosen" type="checkbox" :value="v.id" /> <FmsBadge :status="v.status" /> {{ v.callsign }} <span class="muted">{{ game.buildings.get(v.buildingId)?.name }}</span></label></li>
+          <li v-for="v in free" :key="v.id"><label><input v-model="chosen" type="checkbox" :value="v.id" /> <FmsBadge :status="v.status" /> {{ v.callsign }} <span class="muted">{{ game.buildings.get(v.buildingId)?.name }}{{ v.reserve ? ' · Reserve' : '' }}</span></label></li>
         </ul>
         <div class="row">
           <label>Runden <input v-model.number="rounds" class="input small" type="number" min="1" max="10" /></label>

@@ -172,7 +172,7 @@ function chooseSuitable() {
   const { settings } = game.me
   // Ohne Fahrzeiten kommt jedes freie Fahrzeug infrage, nur nicht nach Entfernung geordnet.
   const seconds = (v: Vehicle) => times.value.get(v.id)?.seconds ?? 0
-  const pool = candidates.value.filter((v) => availability(v, props.id) === 'free' && (timesFailed.value || times.value.has(v.id)) && inRange(game.typeOf(v), times.value.get(v.id), settings))
+  const pool = candidates.value.filter((v) => !v.reserve && availability(v, props.id) === 'free' && (timesFailed.value || times.value.has(v.id)) && inRange(game.typeOf(v), times.value.get(v.id), settings))
     .sort((a, b) => seconds(a) - seconds(b) || a.id - b.id)
   add(suggest(mission.value, chosen.value, pool, game))
   const open = needRows(mission.value, chosen.value, game).filter((r) => r.missing > 0)

@@ -170,7 +170,7 @@ public class HardReset implements ApplicationRunner {
     /** Verliehenes gehört solange dem Entleiher und verschwände sonst mit ihm. Die Fahrzeuge stehen hier schon alle auf ihrer Wache. */
     private void returnLoans() {
         List<Long> lent = db.sql("""
-                UPDATE vehicles v SET user_id = l.owner_id, building_id = l.home_id, geom = b.geom, partner_id = NULL, crew = 0, crew_trainings_json = '{}', status = 6,
+                UPDATE vehicles v SET user_id = l.owner_id, building_id = l.home_id, geom = b.geom, partner_id = NULL, reserve = false, crew = 0, crew_trainings_json = '{}', status = 6,
                     version = v.version + 1 FROM vehicle_loans l JOIN buildings b ON b.id = l.home_id WHERE l.vehicle_id = v.id RETURNING v.id""").query(Long.class).list();
         clear("vehicle_loans", "vehicle_offers");
         if (!lent.isEmpty()) {
