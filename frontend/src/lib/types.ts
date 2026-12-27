@@ -2292,3 +2292,11 @@ export interface Friend {
   lastSeen?: string
   since: string
 }
+
+export type BorderKind = 'STATE' | 'DISTRICT' | 'CITY'
+
+/** Eine Linie zwischen zwei Gebieten kommt nur einmal vor, `kinds` nennt die Arten beiderseits, mit Leerzeichen getrennt. */
+export interface Borders {
+  regions: { kind: BorderKind; name: string; lat: number; lon: number }[]
+  lines: { kinds: string; path: string }[]
+}

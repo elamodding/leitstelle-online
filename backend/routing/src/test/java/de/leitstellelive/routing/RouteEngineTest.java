@@ -206,4 +206,16 @@ class RouteEngineTest {
                             "O\tHOSPITAL_SITE\tKurklinik\t\t\t50.0\t11.06");
         }
     }
+
+    @Test
+    void bordersNameBothSidesAndSkipOtherCountries() throws Exception {
+        Path target = dir.resolve("grenzen.tsv.gz");
+        GeodataExtractor.extract(osm, target, phase -> { });
+        try (var in = new GZIPInputStream(Files.newInputStream(target))) {
+            assertThat(new String(in.readAllBytes(), StandardCharsets.UTF_8).lines().filter(l -> l.startsWith("R") || l.startsWith("B")))
+                    .containsExactlyInAnyOrder("R\tDISTRICT\tLandkreis Muster\t0\t\t0\t0", "R\tCITY\tMusterstadt\t1\t\t0\t0",
+                            "B\t0\t11.0 52.1,11.0 52.0,11.2 52.0\t\t\t0\t0", "B\t0,1\t11.2 52.0,11.0 52.1\t\t\t0\t0",
+                            "B\t1\t11.0 52.1,11.2 52.1,11.2 52.0\t\t\t0\t0");
+        }
+    }
 }

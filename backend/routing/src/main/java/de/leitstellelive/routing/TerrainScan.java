@@ -54,13 +54,16 @@ final class TerrainScan {
     }
 
     /** @param ways bekommt nebenbei jeden Weg, damit die große Datei nicht noch einmal gelesen werden muss */
-    static TerrainScan of(Path osmFile, Consumer<Phase> progress, Consumer<ReaderWay> ways) throws Exception {
+    static TerrainScan of(Path osmFile, Consumer<Phase> progress, Consumer<ReaderWay> ways, BoundaryScan boundaries) throws Exception {
         TerrainScan scan = new TerrainScan();
         // Große Seen sind Relationen, deren Uferlinien selbst keine Angaben tragen.
         LongObjectHashMap<String> shores = new LongObjectHashMap<>();
         // Dasselbe gilt für Wälder, Schulgelände und Gebäude mit Innenhof.
         LongObjectHashMap<Mark> outlines = new LongObjectHashMap<>();
         read(osmFile, new SkipOptions(true, true, false), element -> {
+            if (element instanceof ReaderRelation relation) {
+                boundaries.note(relation);
+            }
             if (element instanceof ReaderRelation relation && isLake(relation)) {
                 relation.getMembers().forEach(m -> {
                     if (m.getType() == ReaderElement.Type.WAY && !"inner".equals(m.getRole())) {
@@ -81,6 +84,7 @@ final class TerrainScan {
         read(osmFile, new SkipOptions(true, false, true), element -> {
             if (element instanceof ReaderWay way) {
                 ways.accept(way);
+                boundaries.note(way);
                 Mark mark = classify(way);
                 if (mark == null && shores.containsKey(way.getId())) {
                     mark = new Mark("WATER", shores.get(way.getId()));

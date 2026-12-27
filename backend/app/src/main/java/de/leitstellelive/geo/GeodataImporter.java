@@ -23,7 +23,26 @@ import org.springframework.stereotype.Component;
 class GeodataImporter implements ApplicationRunner {
 
     /** Hochzählen, sobald neue Ortsarten dazukommen, auch in installer/install.sh. Dann liest jedes Update sie einmal nach. */
-    static final String VERSION = "ortsarten-2";
+    static final String VERSION = "ortsarten-3";
+
+    /**
+     * Fertige Antwort für die Karte: vereinfachte Grenzlinien, jede nur einmal und mit den Arten der Gebiete daneben, dazu die Namen mit
+     * einer Stelle mitten im Gebiet.
+     */
+    private static final String BORDERS = """
+            INSERT INTO borders (data_json)
+            WITH regions AS (SELECT c::int AS number, a AS kind, b AS name FROM geo_import WHERE k = 'R'),
+            parts AS (SELECT string_to_array(a, ',')::int[] AS numbers, ST_GeomFromText('LINESTRING(' || b || ')', 4326) AS line FROM geo_import WHERE k = 'B'),
+            labels AS (SELECT r.kind, r.name, ST_PointOnSurface(coalesce(ST_BuildArea(ST_Collect(p.line)), ST_Collect(p.line))) AS spot
+                FROM regions r JOIN parts p ON r.number = ANY (p.numbers) GROUP BY r.number, r.kind, r.name),
+            merged AS (SELECT (SELECT string_agg(DISTINCT r.kind, ' ') FROM regions r WHERE r.number = ANY (p.numbers)) AS kinds,
+                    ST_LineMerge(ST_Collect(p.line)) AS line FROM parts p GROUP BY p.numbers),
+            lines AS (SELECT kinds, ST_Simplify((ST_Dump(line)).geom, 0.0012, true) AS line FROM merged)
+            SELECT json_build_object(
+                'regions', (SELECT json_agg(json_build_object('kind', kind, 'name', name, 'lat', round(ST_Y(spot)::numeric, 4), 'lon', round(ST_X(spot)::numeric, 4))
+                    ORDER BY kind, name) FROM labels),
+                'lines', (SELECT json_agg(json_build_object('kinds', kinds, 'path', ST_AsEncodedPolyline(line, 4))) FROM lines))
+            WHERE EXISTS (SELECT 1 FROM parts)""";
 
     private final DataSource dataSource;
 
@@ -75,6 +94,8 @@ class GeodataImporter implements ApplicationRunner {
             long pois = sql.executeUpdate("INSERT INTO pois (kind, name, geom) "
                     + "SELECT a, b, ST_SetSRID(ST_MakePoint(lon, lat), 4326)::geography "
                     + "FROM geo_import WHERE k = 'O'");
+            sql.execute("DELETE FROM borders");
+            sql.executeUpdate(BORDERS);
             // Sortiert viele Millionen Zeilen, mit mehr Speicher geht das deutlich schneller.
             sql.execute("SET LOCAL work_mem = '256MB'");
             long streets = sql.executeUpdate("INSERT INTO streets (key, name, postcode, city, geom, houses) "

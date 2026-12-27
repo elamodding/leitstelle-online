@@ -23,8 +23,8 @@ import java.util.zip.GZIPOutputStream;
  * Das Spiel braucht dadurch keinen externen Geocoding-Dienst.
  *
  * <p>Zeilenformat (Tabulator-getrennt): {@code P  Art  Name  PLZ  Einwohner  lat  lon} für Orte und
- * {@code A  Straße  Hausnummer  PLZ  Ort  lat  lon} für Einsatzorte, dazu die Zeilen aus {@link TerrainScan} und
- * {@link AddressScan}.
+ * {@code A  Straße  Hausnummer  PLZ  Ort  lat  lon} für Einsatzorte, dazu die Zeilen aus {@link TerrainScan},
+ * {@link AddressScan} und {@link BoundaryScan}.
  */
 final class GeodataExtractor {
 
@@ -38,7 +38,8 @@ final class GeodataExtractor {
 
     static void extract(Path osmFile, Path target, Consumer<Phase> progress) throws Exception {
         AddressScan houses = new AddressScan();
-        TerrainScan terrain = TerrainScan.of(osmFile, progress, houses::note);
+        BoundaryScan boundaries = new BoundaryScan();
+        TerrainScan terrain = TerrainScan.of(osmFile, progress, houses::note, boundaries);
         houses.sort();
         progress.accept(Phase.PLACES);
         long places = 0;
@@ -62,6 +63,7 @@ final class GeodataExtractor {
                 }
                 terrain.write(node, out);
                 houses.write(node, out);
+                boundaries.note(node);
                 if (!node.hasTags()) {
                     continue;
                 }
@@ -82,9 +84,10 @@ final class GeodataExtractor {
                     }
                 }
             }
+            boundaries.write(out);
         }
-        System.out.printf("Geodaten: %d Orte, %d Einsatzorte, %d Adressen, %d Geländepunkte und %d Einrichtungen nach %s geschrieben.%n",
-                places, addresses, houses.written(), terrain.written(), terrain.pois(), target);
+        System.out.printf("Geodaten: %d Orte, %d Einsatzorte, %d Adressen, %d Geländepunkte, %d Einrichtungen und %d Länder und Kreise nach %s geschrieben.%n",
+                places, addresses, houses.written(), terrain.written(), terrain.pois(), boundaries.size(), target);
     }
 
     static String plz(ReaderElement node) {
@@ -110,7 +113,7 @@ final class GeodataExtractor {
         return Double.toString(Math.round(degrees * 100_000) / 100_000.0);
     }
 
-    private static String clean(String value) {
+    static String clean(String value) {
         String cleaned = value.replaceAll("[\\p{Cntrl}\\\\]", " ").trim();
         return cleaned.length() > 120 ? cleaned.substring(0, 120) : cleaned;
     }
