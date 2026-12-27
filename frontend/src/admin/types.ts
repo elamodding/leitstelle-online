@@ -68,6 +68,8 @@ export interface Choices {
   templates: TemplateRef[]
   /** Umfang einer globalen Großschadenslage, der zu den gerade aktiven Spielern passt. */
   globalScale: number
+  /** So viele Stunden vor Beginn öffnet der globale Bereitstellungsraum, 0 = es gibt keinen. */
+  globalStagingHours: number
 }
 
 export interface Named {
@@ -102,6 +104,8 @@ export interface LiveMission {
 export interface LiveVehicle {
   /** Bringt Leute zu einem Lehrgang, wartet dort oder fährt sie heim. */
   schoolTrip?: boolean
+  /** Steht in einem Bereitstellungsraum oder kehrt dorthin zurück. */
+  stagingId?: number
   id: number
   version: number
   userId: number
@@ -211,6 +215,8 @@ export interface DeployRequest {
   notice?: string
   activeOnly: boolean
   at?: string
+  /** Nur bei GLOBAL: Ort des Bereitstellungsraums für alle. */
+  staging?: Position
 }
 
 export interface Deployment {

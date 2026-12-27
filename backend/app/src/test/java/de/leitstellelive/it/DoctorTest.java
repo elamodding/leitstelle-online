@@ -147,6 +147,25 @@ class DoctorTest extends StaffFixtures {
     }
 
     @Test
+    void withoutTheirDoctorVolunteersDriveToAStagingArea() {
+        Client player = rich();
+        long nef = withoutDoctor(player);
+        long station = value("SELECT building_id FROM vehicles WHERE id = :id", nef, Long.class);
+        long rtw = value("SELECT id FROM vehicles WHERE building_id = :id AND id <> " + nef, station, Long.class);
+        db.sql("UPDATE buildings SET volunteer = true WHERE id = :id").param("id", station).update();
+        train(staffOf(station), "notfallsanitaeter");
+        long doctor = staffOf(station).get(0);
+        train(java.util.List.of(doctor), "notarzt");
+        pickup(player, nef, true);
+        db.sql("UPDATE vehicles SET status = 4 WHERE id = :id").param("id", rtw).update();
+        db.sql("UPDATE personnel SET vehicle_id = " + rtw + " WHERE id = :id").param("id", doctor).update();
+
+        long area = player.post("/api/v1/staging", java.util.Map.of("name", "Festplatz", "position", java.util.Map.of("lat", 48.1372, "lon", 11.5755))).body().get("id").asLong();
+        assertThat(player.post("/api/v1/staging/" + area + "/send", java.util.Map.of("vehicleIds", java.util.List.of(nef))).body().get("sent")).hasSize(1);
+        assertThat(crew(nef)).as("ein Platz bleibt frei").isEqualTo(1);
+    }
+
+    @Test
     void onlyVehiclesThatNeedADoctorCanFetchOne() {
         Client player = rich();
         long rtw = vehicle(player, building(player, "rettungswache", "Wache"), "rtw");

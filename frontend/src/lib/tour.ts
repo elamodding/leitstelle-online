@@ -49,7 +49,7 @@ export function tourChapters(org?: Org): TourChapter[] {
     },
     {
       key: 'radio', title: 'Funk und Status', text: 'Jedes Fahrzeug zeigt mit einer Zahl, was es gerade macht.',
-      points: ['2 steht auf der Wache, 3 ist auf Anfahrt, 4 am Einsatzort, 1 frei auf dem Rückweg.', '5 heißt Sprechwunsch: Klicke die Meldung im Funk an und antworte.', '6 heißt nicht einsatzbereit, meist fehlen Leute oder eine Ausbildung.'],
+      points: ['2 steht einsatzbereit am Standort, 3 ist auf Anfahrt, 4 am Einsatzort, 1 frei auf dem Rückweg.', '5 heißt Sprechwunsch: Klicke die Meldung im Funk an und antworte.', '6 heißt nicht einsatzbereit, meist fehlen Leute oder eine Ausbildung.'],
       picture: 'status',
     },
     {

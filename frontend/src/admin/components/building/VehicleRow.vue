@@ -16,7 +16,7 @@ const station = ref(0)
 const busy = ref(false)
 watch(() => props.vehicle.callsign, (value) => (callsign.value = value), { immediate: true })
 const renamed = computed(() => callsign.value.trim() !== '' && callsign.value.trim() !== props.vehicle.callsign)
-const away = computed(() => props.vehicle.missionId !== undefined || props.vehicle.status === 7 || props.vehicle.status === 8)
+const away = computed(() => props.vehicle.missionId !== undefined || props.vehicle.stagingId !== undefined || props.vehicle.status === 7 || props.vehicle.status === 8)
 
 async function change(success: string, action: () => Promise<unknown>) {
   busy.value = true
@@ -60,7 +60,7 @@ const remove = () => change('Fahrzeug gelöscht', () => adminApi.deleteVehicle(p
             <option :value="0" disabled>Wache wählen</option>
             <option v-for="b in targets" :key="b.id" :value="b.id">{{ b.name }}</option>
           </select>
-          <button type="button" class="btn btn-small" :disabled="busy || !station || vehicle.status !== 2" :title="vehicle.status !== 2 ? 'Nur in Status 2' : undefined" @click="relocate">Versetzen</button>
+          <button type="button" class="btn btn-small" :disabled="busy || !station || vehicle.status !== 2 || !!vehicle.stagingId" :title="vehicle.stagingId ? 'Steht im Bereitstellungsraum' : vehicle.status !== 2 ? 'Nur in Status 2' : undefined" @click="relocate">Versetzen</button>
         </template>
         <button type="button" class="btn btn-small" :disabled="busy || !away" @click="recall">Zurückrufen</button>
         <button type="button" class="btn btn-small" :disabled="busy" @click="reset">Zurücksetzen</button>

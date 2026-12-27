@@ -81,6 +81,10 @@ public final class GameEvents {
     public record GlobalSchoolChanged(long schoolId) {
     }
 
+    /** @param userId Besitzer des Bereitstellungsraums, {@code null} beim globalen für alle */
+    public record StagingChanged(Long userId, long areaId) {
+    }
+
     public record CourseFinished(long userId, long courseId, String training, int participants) {
     }
 

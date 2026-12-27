@@ -189,11 +189,15 @@ public class MissionControl {
     public void recall(long vehicleId) {
         Detached detached = detach(vehicleId);
         Vehicle vehicle = detached.vehicle;
-        if (vehicle.missionId() == null && !isTransporting(vehicle)) {
+        if (vehicle.missionId() == null && !isTransporting(vehicle) && vehicle.stagingId() == null) {
             throw ApiException.conflict("Das Fahrzeug ist auf der Wache oder schon auf dem Rückweg.");
         }
         service.dropNext(vehicle);
-        vehicleService.release(vehicle, Sql.now());
+        // Das Team holt es zur Wache, nicht nur in den Bereitstellungsraum.
+        if (vehicle.stagingId() != null) {
+            vehicles.setStaging(vehicleId, null);
+        }
+        vehicleService.release(vehicles.find(vehicleId).orElseThrow(), Sql.now());
         reevaluate(detached);
     }
 
@@ -209,7 +213,8 @@ public class MissionControl {
             personnel.backFromSchool(vehicleId);
         } else if (!vehicle.atStation()) {
             LatLon home = buildings.find(vehicle.buildingId()).orElseThrow().position();
-            vehicles.update(vehicle, 2, null, home, null, null, null);
+            vehicles.setStaging(vehicleId, null);
+            vehicles.update(vehicles.find(vehicleId).orElseThrow(), 2, null, home, null, null, null);
         }
         vehicles.setUnavailable(vehicleId, null);
         personnel.refresh(vehicleId);

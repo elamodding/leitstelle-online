@@ -46,6 +46,8 @@ import SettingsDialog from './SettingsDialog.vue'
 import SetupDialog from './SetupDialog.vue'
 import SocialBar from './SocialBar.vue'
 import SocialDialog from './SocialDialog.vue'
+import StagingCreate from './StagingCreate.vue'
+import StagingDialog from './StagingDialog.vue'
 import StartDialog from './StartDialog.vue'
 import RankDialog from './RankDialog.vue'
 import BoosterDialog from './BoosterDialog.vue'
@@ -253,6 +255,7 @@ const badges = computed<Partial<Record<string, number>>>(() => ({
     <SetupDialog v-if="setup" />
     <MajorDialog v-if="game.placing?.kind === 'major' && buildAt" :template="game.placing.template" :position="buildAt" @close="buildAt = undefined" />
     <AllianceEventDialog v-else-if="game.placing?.kind === 'event' && buildAt" :plan="game.placing" :position="buildAt" @close="buildAt = undefined" />
+    <StagingCreate v-else-if="game.placing?.kind === 'staging' && buildAt" :position="buildAt" @close="buildAt = undefined" />
     <MoveDialog v-else-if="game.placing?.kind === 'move' && buildAt" :building="game.placing.building" :position="buildAt" @close="buildAt = undefined" />
     <BuildDialog v-else-if="game.placing?.kind === 'building' && buildAt" :type="game.placing.type" :alliance="game.placing.alliance" :position="buildAt" @close="buildAt = undefined" />
     <!-- Bleibt unter dem Sprechwunsch geöffnet, damit die angehakten Fahrzeuge erhalten bleiben. -->
@@ -264,6 +267,7 @@ const badges = computed<Partial<Record<string, number>>>(() => ({
     <TransportDialog v-else-if="game.dialog?.kind === 'transport'" :key="`t${game.dialog.id}`" :vehicle-id="game.dialog.id" @close="game.closeTransport" />
     <VehicleDialog v-else-if="game.dialog?.kind === 'vehicle'" :id="game.dialog.id" :key="`v${game.dialog.id}`" @close="game.closeVehicle" />
     <CrewCallDialog v-else-if="game.dialog?.kind === 'crewCall' && game.crewCall" :key="`c${game.crewCall.id}`" :call="game.crewCall" @close="closeCrewCall" />
+    <StagingDialog v-else-if="game.dialog?.kind === 'staging'" :id="game.dialog.id" :key="`a${game.dialog.id}`" @close="game.dialog = null" />
     <AaoDialog v-else-if="game.dialog?.kind === 'aao'" @close="game.dialog = null" />
     <AllianceDialog v-else-if="game.dialog?.kind === 'alliance'" :initial="game.dialog.tab" :join="game.dialog.join" @close="game.dialog = null" />
     <HelpDialog v-else-if="game.dialog?.kind === 'help'" :initial="game.dialog.tab" @close="game.dialog = null" />

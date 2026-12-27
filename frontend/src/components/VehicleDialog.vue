@@ -79,6 +79,13 @@ async function cancel(mission: number) {
   busy.value = false
 }
 
+const area = computed(() => game.stagingAreas.get(vehicle.value?.stagingId ?? 0))
+async function sendHome() {
+  busy.value = true
+  await game.attempt(() => api.recallFromStaging(area.value!.id, [props.id]))
+  busy.value = false
+}
+
 async function run(action: () => Promise<Vehicle>, crewChanged = false) {
   busy.value = true
   const result = await game.attempt(action)
@@ -130,6 +137,10 @@ const STATES: Record<VehicleMission['state'], string> = { OPEN: 'läuft', DONE: 
       <span v-if="vehicle.doctorDue" class="note">holt am Krankenhaus einen Notarzt ab, noch {{ formatDuration(Math.max(0, (new Date(vehicle.doctorDue).getTime() - game.now) / 1000)) }}</span>
       <span v-else-if="vehicle.doctorAboard" class="note">Notarzt vom Krankenhaus an Bord</span>
     </p>
+    <div v-if="area" class="bar area">
+      <span>{{ vehicle.status === 2 ? 'Steht einsatzbereit bei' : vehicle.missionId ? 'Fährt nach dem Einsatz zu' : 'Fährt zu' }} <button class="link" @click="game.dialog = { kind: 'staging', id: area.id }">{{ area.name }}</button>.</span>
+      <button class="btn" :disabled="busy" @click="sendHome">{{ vehicle.missionId ? 'Danach zur Wache' : 'Zurück zur Wache' }}</button>
+    </div>
     <form class="bar" @submit.prevent="rename">
       <label>Funkrufname <input v-model="callsign" class="input" maxlength="60" required /></label>
       <button class="btn" :disabled="busy || !callsign.trim() || callsign.trim() === vehicle.callsign">Umbenennen</button>
@@ -172,7 +183,7 @@ const STATES: Record<VehicleMission['state'], string> = { OPEN: 'läuft', DONE: 
           <option v-for="b in targets" :key="b.id" :value="b.id">{{ b.name }}</option>
         </select>
       </label>
-      <button class="btn" :disabled="busy || !!draft || vehicle.status !== 2 || target === undefined">Verlegen</button>
+      <button class="btn" :disabled="busy || !!draft || vehicle.status !== 2 || !home || target === undefined">Verlegen</button>
       <span class="muted">{{ draft ? 'Speichere zuerst die Besatzung.' : volunteers ? 'Die Ehrenamtlichen bleiben bei ihrer Wache.' : 'Die Besatzung zieht mit um.' }}</span>
     </form>
 
@@ -215,7 +226,7 @@ const STATES: Record<VehicleMission['state'], string> = { OPEN: 'läuft', DONE: 
     </template>
     <template v-else>
     <h3>Besatzung <span class="muted">{{ crew.size }} von {{ type.maxCrew }} Plätzen, vorgesehen mindestens {{ type.minCrew }}<template v-if="fitted?.requiredTrainings.length">, nötig {{ requiredText(fitted, game.trainings) }}</template></span></h3>
-    <p v-if="!home" class="text muted">Unterwegs lässt sich die Besatzung nicht ändern.</p>
+    <p v-if="!home" class="text muted">{{ vehicle.stagingId && vehicle.status === 2 ? 'Im Bereitstellungsraum' : 'Unterwegs' }} lässt sich die Besatzung nicht ändern.</p>
     <p v-else-if="loaded && (problem || thin)" class="text note" role="status">{{ problem || `${thin}. Das Fahrzeug rückt trotzdem aus.` }}</p>
     <ul>
       <li v-for="member in shown" :key="member.id">
@@ -268,6 +279,7 @@ ul { margin: 0; padding: 0 10px 6px; max-height: 34vh; overflow: auto; list-styl
 .next li { padding: 3px 0; }
 .next div { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
 li label { display: flex; gap: 6px; padding: 2px 0; }
+.area { align-items: center; }
 .drone { display: grid; gap: 6px; }
 .doctor { display: block; }
 .doctor .muted { display: block; margin: 4px 0 0 24px; }

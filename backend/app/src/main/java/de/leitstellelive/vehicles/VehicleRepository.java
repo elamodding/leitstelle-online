@@ -44,13 +44,14 @@ public class VehicleRepository {
      * @param schoolTrip   bringt Leute zu einem Lehrgang, wartet dort oder fährt sie heim, die ganze Zeit im Status 6
      * @param courseId     dieser Lehrgang, auf dem Heimweg {@code null}
      * @param drone        mit Drohne an Bord, nur bei Typen mit dieser Wahl von Bedeutung, siehe {@code VehicleType.fitted}
+     * @param stagingId    gehört zu diesem Bereitstellungsraum und kehrt nach Einsätzen dorthin statt zur Wache zurück, siehe {@link StagingAreas}
      */
     public record Vehicle(long id, long userId, long buildingId, long typeId, String callsign, int crew, int status,
                           Long missionId, Route route, Instant departAt, Instant arriveAt, double lat, double lon,
                           long version, Map<String, Integer> trainings, boolean outOfService,
                           List<Long> nextMissionIds, Instant unavailableUntil, List<Long> equipment,
                           DutyHours duty, boolean offDuty, boolean doctorPickup, Instant doctorDue,
-                          boolean doctorAboard, boolean airHorn, boolean schoolTrip, Long courseId, boolean drone) {
+                          boolean doctorAboard, boolean airHorn, boolean schoolTrip, Long courseId, boolean drone, Long stagingId) {
 
         /** Aktuelle Position, während der Fahrt aus Route und Zeit berechnet. */
         public LatLon positionAt(Instant now) {
@@ -60,7 +61,7 @@ public class VehicleRepository {
         public Vehicle withCrew(int people, Map<String, Integer> trained) {
             return new Vehicle(id, userId, buildingId, typeId, callsign, people, status, missionId, route, departAt,
                     arriveAt, lat, lon, version, trained, outOfService, nextMissionIds, unavailableUntil,
-                    equipment, duty, offDuty, doctorPickup, doctorDue, doctorAboard, airHorn, schoolTrip, courseId, drone);
+                    equipment, duty, offDuty, doctorPickup, doctorDue, doctorAboard, airHorn, schoolTrip, courseId, drone, stagingId);
         }
 
         /**
@@ -71,7 +72,7 @@ public class VehicleRepository {
         public Vehicle forMembers(LongPredicate visible) {
             return new Vehicle(id, userId, buildingId, typeId, callsign, 0, status, null, route, departAt, arriveAt,
                     lat, lon, version, Map.of(), false, List.of(), null,
-                    equipment.stream().filter(visible::test).toList(), null, false, false, null, false, airHorn, schoolTrip, null, drone);
+                    equipment.stream().filter(visible::test).toList(), null, false, false, null, false, airHorn, schoolTrip, null, drone, stagingId);
         }
 
         /**
@@ -83,7 +84,7 @@ public class VehicleRepository {
         public Vehicle forEveryone(LongPredicate visible) {
             return new Vehicle(id, userId, buildingId, typeId, callsign, crew, status, missionId,
                     route == null ? null : route.thinned(SHARED_ROUTE_POINTS), departAt, arriveAt, lat, lon, version, trainings,
-                    false, List.of(), null, equipment.stream().filter(visible::test).toList(), null, false, false, null, false, airHorn, schoolTrip, null, drone);
+                    false, List.of(), null, equipment.stream().filter(visible::test).toList(), null, false, false, null, false, airHorn, schoolTrip, null, drone, stagingId);
         }
 
         /** Letzter fester Standort. */
@@ -98,7 +99,12 @@ public class VehicleRepository {
 
         /** Auf der Wache, einsatzbereit oder nicht. Nur dann darf sich die Besatzung ändern. */
         public boolean atStation() {
-            return (status == 2 || status == 6) && !schoolTrip;
+            return (status == 2 || status == 6) && !schoolTrip && stagingId == null;
+        }
+
+        /** Steht einsatzbereit in seinem Bereitstellungsraum. */
+        public boolean isStaged() {
+            return status == 2 && stagingId != null;
         }
 
         /** Außerhalb der Dienstzeit nur noch zu Einsätzen, die schon vorgemerkt waren. */
@@ -121,7 +127,7 @@ public class VehicleRepository {
             SELECT id, user_id, building_id, type_id, callsign, crew, status, current_mission_id, route_json,
                    depart_at, arrive_at, ST_Y(geom::geometry) AS lat, ST_X(geom::geometry) AS lon, version,
                    crew_trainings_json, out_of_service, unavailable_until, duty_json,
-                   doctor_pickup, doctor_due, doctor_aboard, air_horn, school_trip, course_id, drone,
+                   doctor_pickup, doctor_due, doctor_aboard, air_horn, school_trip, course_id, drone, staging_id,
                    ARRAY(SELECT q.mission_id FROM vehicle_queue q WHERE q.vehicle_id = vehicles.id
                          ORDER BY q.position) AS next_missions,
                    ARRAY(SELECT e.type_id FROM equipment e WHERE e.vehicle_id = vehicles.id ORDER BY e.id) AS equipment
@@ -252,7 +258,7 @@ public class VehicleRepository {
 
     /**
      * Setzt den Bewegungszustand mit optimistischer Sperre. Eine neue Alarmierung (Status 3) nimmt diesen Einsatz aus
-     * der Warteschlange, die Ankunft auf der Wache (Status 2) leert sie. Eine noch offene Abholung des Notarztes verfällt.
+     * der Warteschlange, die Ankunft auf der Wache oder im Bereitstellungsraum (Status 2) leert sie. Eine noch offene Abholung des Notarztes verfällt.
      *
      * @return false, wenn das Fahrzeug seit dem Lesen verändert wurde
      */
@@ -262,7 +268,7 @@ public class VehicleRepository {
                         UPDATE vehicles SET status = :status, current_mission_id = :mission,
                             geom = ST_SetSRID(ST_MakePoint(:lon, :lat), 4326)::geography,
                             route_json = :route::jsonb, depart_at = :depart, arrive_at = :arrive, version = version + 1,
-                            doctor_due = NULL, doctor_aboard = doctor_aboard AND :status <> 2
+                            doctor_due = NULL, doctor_aboard = doctor_aboard AND (:status <> 2 OR staging_id IS NOT NULL)
                         WHERE id = :id AND version = :version""")
                 .param("status", status).param("mission", missionId)
                 .param("lat", position.lat()).param("lon", position.lon())
@@ -368,6 +374,16 @@ public class VehicleRepository {
                 .param("trip", trip).param("course", courseId, Types.BIGINT).param("id", id).update();
     }
 
+    /** Ordnet es einem Bereitstellungsraum zu oder mit {@code null} wieder seiner Wache. */
+    public void setStaging(long id, Long stagingId) {
+        db.sql("UPDATE vehicles SET staging_id = :staging, version = version + 1 WHERE id = :id")
+                .param("staging", stagingId, Types.BIGINT).param("id", id).update();
+    }
+
+    public List<Vehicle> ofStaging(long stagingId) {
+        return db.sql(SELECT + "WHERE staging_id = :staging ORDER BY id").param("staging", stagingId).query(this::map).list();
+    }
+
     public void setBuilding(long id, long buildingId) {
         db.sql("UPDATE vehicles SET building_id = :building, version = version + 1 WHERE id = :id")
                 .param("building", buildingId).param("id", id).update();
@@ -382,6 +398,8 @@ public class VehicleRepository {
     private Vehicle map(ResultSet rs, int row) throws SQLException {
         String hours = rs.getString("duty_json");
         DutyHours duty = hours == null ? null : json.read(hours, DutyHours.class);
+        // Im Bereitstellungsraum gilt keine Dienstzeit, dorthin schickt es der Spieler selbst.
+        Long staging = Sql.nullableLong(rs, "staging_id");
         return new Vehicle(rs.getLong("id"), rs.getLong("user_id"), rs.getLong("building_id"), rs.getLong("type_id"),
                 rs.getString("callsign"), rs.getInt("crew"), rs.getInt("status"),
                 Sql.nullableLong(rs, "current_mission_id"), json.read(rs.getString("route_json"), Route.class),
@@ -389,8 +407,8 @@ public class VehicleRepository {
                 rs.getLong("version"), json.read(rs.getString("crew_trainings_json"), COUNTS),
                 rs.getBoolean("out_of_service"), List.of((Long[]) rs.getArray("next_missions").getArray()),
                 Sql.instant(rs, "unavailable_until"), List.of((Long[]) rs.getArray("equipment").getArray()),
-                duty, duty != null && !duty.contains(Sql.now()), rs.getBoolean("doctor_pickup"),
+                duty, duty != null && staging == null && !duty.contains(Sql.now()), rs.getBoolean("doctor_pickup"),
                 Sql.instant(rs, "doctor_due"), rs.getBoolean("doctor_aboard"), rs.getBoolean("air_horn"), rs.getBoolean("school_trip"),
-                Sql.nullableLong(rs, "course_id"), rs.getBoolean("drone"));
+                Sql.nullableLong(rs, "course_id"), rs.getBoolean("drone"), staging);
     }
 }

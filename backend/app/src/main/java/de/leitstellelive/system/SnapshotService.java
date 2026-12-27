@@ -13,6 +13,7 @@ import de.leitstellelive.missions.MissionView;
 import de.leitstellelive.radio.RadioService;
 import de.leitstellelive.users.InboxService;
 import de.leitstellelive.users.UserService;
+import de.leitstellelive.vehicles.StagingAreas;
 import de.leitstellelive.vehicles.VehicleRepository;
 import java.time.Instant;
 import java.util.List;
@@ -31,6 +32,7 @@ public class SnapshotService {
      * @param alliance         fehlt ohne Verbund
      * @param allianceVehicles Fahrzeuge anderer Mitglieder, die unterwegs oder in Einsätzen des Verbunds sind
      * @param allianceBuildings fertige Gebäude anderer Mitglieder
+     * @param stagingAreas     eigene Bereitstellungsräume und offene globale
      * @param allianceRadio    leer, wenn der Verbundsfunk aus ist
      */
     public record Snapshot(Instant serverTime, UserService.Profile me, List<Catalog.BuildingType> buildingTypes,
@@ -43,7 +45,7 @@ public class SnapshotService {
                     List<VehicleRepository.Vehicle> allianceVehicles,
                     List<BuildingService.MemberBuilding> allianceBuildings,
                     List<RadioService.RadioMessage> allianceRadio, List<ChatService.ChatMessage> chat,
-                    long inboxUnread, CrewCalls.View crewCall) {
+                    long inboxUnread, CrewCalls.View crewCall, List<StagingAreas.Area> stagingAreas) {
     }
 
     private final UserService users;
@@ -59,11 +61,12 @@ public class SnapshotService {
     private final InboxService inbox;
     private final AllianceMap allianceMap;
     private final CrewCalls crewCalls;
+    private final StagingAreas staging;
 
     SnapshotService(UserService users, Catalog catalog, BuildingService buildings, VehicleRepository vehicles,
                     MissionService missions, RadioService radio, AaoService aao,
                     AllianceService alliances, ChatService chat, WorldService world,
-                    InboxService inbox, AllianceMap allianceMap, CrewCalls crewCalls) {
+                    InboxService inbox, AllianceMap allianceMap, CrewCalls crewCalls, StagingAreas staging) {
         this.users = users;
         this.catalog = catalog;
         this.buildings = buildings;
@@ -77,6 +80,7 @@ public class SnapshotService {
         this.inbox = inbox;
         this.allianceMap = allianceMap;
         this.crewCalls = crewCalls;
+        this.staging = staging;
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
@@ -100,6 +104,6 @@ public class SnapshotService {
                 alliances.view(userId).orElse(null), alliances.requestsOf(userId),
                 others.vehicles(), others.buildings(),
                 profile.settings().allianceRadio() ? radio.latestOfComrades(userId) : List.of(),
-                messages, inbox.unread(userId), crewCalls.open(userId));
+                messages, inbox.unread(userId), crewCalls.open(userId), staging.visibleTo(userId));
     }
 }

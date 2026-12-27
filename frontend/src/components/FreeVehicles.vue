@@ -32,7 +32,8 @@ const tab = ref('all')
 const text = ref('')
 
 const { typeOf } = game
-const station = (v: Vehicle) => game.buildings.get(v.buildingId)?.name ?? ''
+/** Wo es steht: im Bereitstellungsraum oder auf seiner Wache. */
+const station = (v: Vehicle) => (v.stagingId && game.stagingAreas.get(v.stagingId)?.name) || (game.buildings.get(v.buildingId)?.name ?? '')
 const seconds = (v: Vehicle) => props.times.get(v.id)?.seconds ?? Number.MAX_SAFE_INTEGER
 /** Alle Plätze für Folgeeinsätze belegt. Sofort abziehen geht trotzdem. */
 const full = (v: Vehicle) => !immediate.value && availability(v, props.mission.id) === 'busy' && v.nextMissionIds.length >= game.limits.followUps

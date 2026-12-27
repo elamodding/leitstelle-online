@@ -1466,6 +1466,21 @@ und löscht die Moderation nicht. Nicht sichtbare oder gelöschte Nachrichten: 4
 Tagen entfernt. Gemeldete bleiben, bis das Team die Meldung [bearbeitet](#moderation) hat, und danach noch 30
 Tage, auch nach dem Auflösen des Verbunds.
 
+## Bereitstellungsräume
+
+`stagingAreas` im Snapshot nennt die eigenen Räume und den offenen globalen: `id`, `userId` (fehlt beim globalen), `name`, `address`, `lat`, `lon`,
+`opensAt`, `startsAt` (Beginn der globalen Lage). Fahrzeuge nennen ihren Raum als `stagingId`. Änderungen kommen als `staging.updated` und `staging.removed`.
+
+| Aufruf | Wirkung |
+|---|---|
+| `POST /api/v1/staging` | `{ "name": "Raum Süd", "position": { "lat": 48.13, "lon": 11.57 } }`: neuer Raum an der nächsten Straße. 400 ohne Straße in Deutschland, 409 bei mehr als `limits.stagingAreas` |
+| `PATCH /api/v1/staging/{id}` | `{ "name" }`: umbenennen |
+| `DELETE /api/v1/staging/{id}` | auflösen, alle Fahrzeuge fahren zu ihren Wachen, aus Einsätzen erst danach |
+| `POST /api/v1/staging/{id}/send` | `{ "vehicleIds": [12] }`, höchstens 100: freie eigene Fahrzeuge hinschicken, ohne Entfernungsgrenze. Antwort `{ "sent", "unmanned", "rejected" }`; `unmanned` = es kamen zu wenige Freiwillige |
+| `POST /api/v1/staging/{id}/recall` | `{ "vehicleIds": [12] }`: zurück zu den Wachen, aus einem Einsatz erst danach |
+
+Den globalen Raum legt das Team mit dem [Auftrag](#live-leitstand) an, umbenennen und auflösen können Spieler ihn nicht (404).
+
 ## Events
 
 Events stehen in `world.events`, Änderungen am eigenen Fortschritt kommen als
@@ -1781,6 +1796,7 @@ Anfrage für `POST /deployments`:
 | `asCall` | als [Notruf](#notruf); nur mit `template`, das ein Meldebild hat, nicht bei `ALLIANCE` und `GLOBAL`. 409, wenn die Notrufabfrage abgeschaltet ist. Spieler, die sie für sich abgeschaltet haben, bekommen einen gewöhnlichen Einsatz |
 | `activeOnly` | nur zuletzt aktive Spieler (`REGION`, `ALL`) |
 | `at` | Startzeit, höchstens 90 Tage im Voraus, sonst sofort |
+| `staging` | nur `GLOBAL`, dann Pflicht: Ort des Bereitstellungsraums für alle. `at` muss mindestens `global.stagingHours` (12) Stunden in der Zukunft liegen, sonst 400. Bei 0 Stunden entfällt beides |
 
 Höchstens 2000 Einsätze je Auftrag, Vielecke mit 3 bis 200 Punkten. Keine Empfänger: 409.
 

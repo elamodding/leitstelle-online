@@ -147,7 +147,7 @@ public class SocialAccounts {
         db.sql("""
                         CREATE TEMP TABLE copied_vehicles ON COMMIT DROP AS
                         SELECT v.id AS old, nextval(pg_get_serial_sequence('vehicles', 'id')) AS id,
-                            v.status IN (2, 6) AND v.unavailable_until IS NULL AND NOT v.doctor_pickup AND NOT v.doctor_aboard AND v.doctor_due IS NULL
+                            v.status IN (2, 6) AND v.staging_id IS NULL AND v.unavailable_until IS NULL AND NOT v.doctor_pickup AND NOT v.doctor_aboard AND v.doctor_due IS NULL
                                 AND NOT v.school_trip AND v.course_id IS NULL AND NOT EXISTS (SELECT 1 FROM personnel p WHERE p.vehicle_id = v.id
                                     AND (p.course_id IS NOT NULL OR p.trip_vehicle_id IS NOT NULL)) AS settled
                         FROM vehicles v JOIN copied_buildings b ON b.old = v.building_id WHERE v.user_id = CAST(%d AS bigint)""".formatted(sourceId)).update();
@@ -214,6 +214,8 @@ public class SocialAccounts {
         db.sql("SELECT id FROM users WHERE session_owner_id = :owner").param("owner", userId).query(Long.class).optional().ifPresent(copy -> {
             // Erst Einsätze, dann Gebäude, dann das Konto, wie beim Alarmieren und Bauen.
             db.sql("SELECT id FROM missions WHERE user_id = :id ORDER BY id FOR UPDATE").param("id", copy).query(Long.class).list();
+            // Wer gerade Fahrzeuge in einen Bereitstellungsraum schickt, sperrt erst den Raum, dann die Wachen.
+            db.sql("SELECT id FROM staging_areas WHERE user_id = :id ORDER BY id FOR UPDATE").param("id", copy).query(Long.class).list();
             db.sql("SELECT id FROM buildings WHERE user_id = :id ORDER BY id FOR UPDATE").param("id", copy).query(Long.class).list();
             db.sql("DELETE FROM users WHERE id = :id AND session_owner_id IS NOT NULL").param("id", copy).update();
         });

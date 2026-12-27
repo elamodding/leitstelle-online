@@ -306,7 +306,7 @@ public class BuildingService {
         if (building.campaign() != null) {
             throw ApiException.conflict("Warte mit dem Wechsel, bis die laufende Personalwerbung beendet ist.");
         }
-        if (db.sql("SELECT CASE WHEN school_trip THEN 0 ELSE status END FROM vehicles WHERE building_id = :id ORDER BY id FOR UPDATE").param("id", buildingId)
+        if (db.sql("SELECT CASE WHEN school_trip OR staging_id IS NOT NULL THEN 0 ELSE status END FROM vehicles WHERE building_id = :id ORDER BY id FOR UPDATE").param("id", buildingId)
                 .query(Integer.class).list().stream().anyMatch(s -> s != 2 && s != 6)) {
             throw ApiException.conflict("Dafür müssen alle Fahrzeuge auf der Wache stehen.");
         }
@@ -451,7 +451,7 @@ public class BuildingService {
                 .param("lat", plan.position.lat()).param("lon", plan.position.lon()).param("place", plan.place)
                 .param("id", id).update();
         db.sql("UPDATE vehicles v SET geom = b.geom, version = v.version + 1 FROM buildings b "
-                        + "WHERE b.id = :id AND v.building_id = b.id AND v.status IN (2, 6) AND NOT v.school_trip").param("id", id).update();
+                        + "WHERE b.id = :id AND v.building_id = b.id AND v.status IN (2, 6) AND NOT v.school_trip AND v.staging_id IS NULL").param("id", id).update();
         Building after = find(id).orElseThrow();
         reset(after);
         changed(after);
@@ -472,7 +472,7 @@ public class BuildingService {
 
     /** Sperrt die Fahrzeuge und stellt sicher, dass niemand von dort oder dorthin unterwegs ist. */
     void requireIdle(long id) {
-        boolean busy = db.sql("SELECT CASE WHEN school_trip THEN 0 ELSE status END FROM vehicles WHERE building_id = :id ORDER BY id FOR UPDATE")
+        boolean busy = db.sql("SELECT CASE WHEN school_trip OR staging_id IS NOT NULL THEN 0 ELSE status END FROM vehicles WHERE building_id = :id ORDER BY id FOR UPDATE")
                 .param("id", id).query(Integer.class).list().stream().anyMatch(s -> s != 2 && s != 6);
         if (busy) {
             throw ApiException.conflict("Fahrzeuge dieses Gebäudes sind noch unterwegs. Hole sie zuerst zurück.");

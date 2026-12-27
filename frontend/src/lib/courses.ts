@@ -32,8 +32,8 @@ export const ownIn = (course: Pick<Course, 'id'>, members: Member[]) =>
   members.filter((m) => m.courseId === course.id)
 
 /** Steht auf der Wache, einsatzbereit oder nicht. */
-export const isHome = (vehicle: Pick<Vehicle, 'status' | 'schoolTrip'> | undefined) =>
-  !!vehicle && (vehicle.status === 2 || vehicle.status === 6) && !vehicle.schoolTrip
+export const isHome = (vehicle: Pick<Vehicle, 'status' | 'schoolTrip' | 'stagingId'> | undefined) =>
+  !!vehicle && (vehicle.status === 2 || vehicle.status === 6) && !vehicle.schoolTrip && !vehicle.stagingId
 
 /** Im Lehrgang oder mit einem Fahrzeug dorthin oder von dort unterwegs. */
 export const isAway = (member: Pick<Member, 'course' | 'tripVehicleId'>) => !!member.course || !!member.tripVehicleId

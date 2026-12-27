@@ -15,9 +15,9 @@ import org.springframework.stereotype.Component;
 
 /** Sucht reale, per Straße erreichbare Einsatzorte im Umkreis einer Wache. */
 @Component
-class LocationFinder {
+public class LocationFinder {
 
-    record Location(LatLon position, String address) {
+    public record Location(LatLon position, String address) {
     }
 
     private static final Logger log = LoggerFactory.getLogger(LocationFinder.class);

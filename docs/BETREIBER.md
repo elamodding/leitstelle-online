@@ -2,6 +2,17 @@
 
 Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 
+## 0.60.0
+
+- **Bereitstellungsräume:** Wie viele ein Spieler gleichzeitig haben darf (3), steht unter „System“ → „Spielablauf“, abschalten lassen sie sich unter „Funktionen“. Bestehende Räume
+  bleiben dabei, bis der Spieler sie auflöst. Offline-Disponenten rühren Fahrzeuge in einem Bereitstellungsraum nicht an
+- **Globale Großschadenslage:** Wer im Live-Leitstand eine anlegt, setzt jetzt auch den Ort des gemeinsamen Bereitstellungsraums und plant den Beginn mindestens 12 Stunden im Voraus. So lange
+  vorher öffnet der Raum. Die Stunden stehen unter „System“ → „Globale Großschadenslagen“, mit 0 entfällt der Raum, und die Lage kann wieder sofort beginnen. Lagen, die das Spiel von selbst startet, haben
+  keinen. Läuft zum geplanten Beginn noch eine andere, wartet die neue, bis diese vorbei ist
+- Eine globale Lage, die du schon vor dem Update geplant hast, beginnt wie geplant, aber ohne Bereitstellungsraum. Willst du einen, sage sie ab und plane sie neu
+- „Zur Wache zurückholen“ im Adminbereich holt Fahrzeuge auch aus einem Bereitstellungsraum
+- Die Datenbankmigration V91 läuft automatisch
+
 ## 0.59.0
 
 - **Feiertage:** Neuer Bereich „Feiertage“ mit dem Recht für Booster. Je Feiertag stellst du Zeitraum, Deko, Fallendes, den Abstand der Figuren, die Missionen und

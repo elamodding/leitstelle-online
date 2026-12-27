@@ -89,7 +89,7 @@ public class PersonnelService implements ApplicationRunner {
     public void settleVolunteers() {
         db.sql("""
                 SELECT b.id FROM buildings b WHERE b.volunteer AND EXISTS (SELECT 1 FROM vehicles v
-                    WHERE v.building_id = b.id AND (
+                    WHERE v.building_id = b.id AND v.staging_id IS NULL AND (
                         v.status = 6 AND NOT v.out_of_service AND v.unavailable_until IS NULL
                         OR v.status = 2 AND v.crew = 0
                         OR v.status IN (2, 6) AND EXISTS (SELECT 1 FROM personnel p WHERE p.vehicle_id = v.id)))
@@ -671,7 +671,7 @@ public class PersonnelService implements ApplicationRunner {
 
     private static void requireAtStation(Vehicle vehicle) {
         if (!vehicle.atStation()) {
-            throw ApiException.conflict(vehicle.callsign() + " ist unterwegs. Das geht nur auf der Wache.");
+            throw ApiException.conflict(vehicle.callsign() + (vehicle.isStaged() ? " steht im Bereitstellungsraum. " : " ist unterwegs. ") + "Das geht nur auf der Wache.");
         }
     }
 

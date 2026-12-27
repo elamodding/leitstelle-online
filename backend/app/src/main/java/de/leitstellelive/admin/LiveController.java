@@ -1,5 +1,6 @@
 package de.leitstellelive.admin;
 
+import de.leitstellelive.missions.LocationFinder;
 import de.leitstellelive.missions.GlobalMissions;
 import static de.leitstellelive.admin.Permission.ALLIANCES;
 import static de.leitstellelive.admin.Permission.BOOSTERS;
@@ -19,6 +20,7 @@ import de.leitstellelive.admin.AuditService.Target;
 import de.leitstellelive.content.Catalog;
 import de.leitstellelive.content.ContentService;
 import de.leitstellelive.core.ApiException;
+import de.leitstellelive.core.GameSettings;
 import de.leitstellelive.missions.Deployments.Audience;
 import de.leitstellelive.missions.Deployments.Place;
 import de.leitstellelive.missions.Deployments;
@@ -79,7 +81,7 @@ public class LiveController {
                          boolean asCall, boolean activeOnly,
                          @Min(value = 0, message = "Der Umfang liegt zwischen 1 und 50.")
                          @Max(value = GlobalMissions.MAX_SCALE, message = "Der Umfang liegt zwischen 1 und 50.") int scale,
-                         Instant at) {
+                         Instant at, LatLon staging) {
     }
 
     record RequirementsRequest(@NotNull(message = "Die Anforderungen fehlen.") ArrayNode requirements) {
@@ -110,9 +112,10 @@ public class LiveController {
      * Alles, was die Formulare zur Auswahl anbieten.
      *
      * @param globalScale Umfang einer globalen Großschadenslage, der zu den gerade aktiven Spielern passt
+     * @param globalStagingHours so lange vorher öffnet ihr Bereitstellungsraum, 0 = es gibt keinen
      */
     record Choices(List<Catalog.BuildingType> buildingTypes, List<Catalog.VehicleType> vehicleTypes,
-                   List<Catalog.EquipmentType> equipmentTypes, List<Catalog.VehicleRole> roles, List<Catalog.Training> trainings, List<TemplateRef> templates, int globalScale) {
+                   List<Catalog.EquipmentType> equipmentTypes, List<Catalog.VehicleRole> roles, List<Catalog.Training> trainings, List<TemplateRef> templates, int globalScale, long globalStagingHours) {
     }
 
     private final AdminLive live;
@@ -120,13 +123,14 @@ public class LiveController {
     private final MissionDevelopment development;
     private final Deployments deployments;
     private final GlobalMissions globals;
+    private final GameSettings settings;
     private final ContentService content;
     private final Catalog catalog;
     private final AuditService audit;
     private final JdbcClient db;
     private final TransactionTemplate tx;
 
-    LiveController(AdminLive live, MissionControl control, MissionDevelopment development, Deployments deployments, GlobalMissions globals,
+    LiveController(AdminLive live, MissionControl control, MissionDevelopment development, Deployments deployments, GlobalMissions globals, GameSettings settings,
                    ContentService content, Catalog catalog, AuditService audit, JdbcClient db,
                    TransactionTemplate tx) {
         this.live = live;
@@ -134,6 +138,7 @@ public class LiveController {
         this.development = development;
         this.deployments = deployments;
         this.globals = globals;
+        this.settings = settings;
         this.content = content;
         this.catalog = catalog;
         this.audit = audit;
@@ -153,7 +158,8 @@ public class LiveController {
     Choices choices() {
         return new Choices(catalog.buildingTypes(), catalog.vehicleTypes(), catalog.equipmentTypes(), catalog.roles(), catalog.trainings(),
                 Stream.concat(catalog.missionTemplates().stream().map(t -> reference(t, false)),
-                        catalog.majorTemplates().stream().map(t -> reference(t, true))).toList(), globals.suggestedScale());
+                        catalog.majorTemplates().stream().map(t -> reference(t, true))).toList(), globals.suggestedScale(),
+                settings.getLong("global.stagingHours"));
     }
 
     private static TemplateRef reference(Catalog.MissionTemplate t, boolean major) {
@@ -193,10 +199,11 @@ public class LiveController {
         }
         var request = new Deployments.Request(body.audience, body.audienceId, body.region, body.place, body.point,
                 body.area, body.template, custom, body.count, body.bonus, body.special, body.notice, body.asCall, body.activeOnly,
-                body.scale, body.at);
+                body.scale, body.at, body.staging);
         deployments.check(request);
+        LocationFinder.Location area = deployments.area(request);
         return tx.execute(status -> {
-            long id = deployments.create(admin.id(), request);
+            long id = deployments.create(admin.id(), request, area);
             audit.log(admin, body.at == null ? "Live-Einsatz erzeugt" : "Live-Einsatz geplant",
                     new Target("deployment", id, body.template == null ? custom.path("keyword").asText()
                             : body.template), body);

@@ -40,6 +40,7 @@ import de.leitstellelive.core.GameEvents.RewardsChanged;
 import de.leitstellelive.core.GameEvents.GlobalSchoolChanged;
 import de.leitstellelive.core.GameEvents.SchoolsChanged;
 import de.leitstellelive.core.GameEvents.SettingsChanged;
+import de.leitstellelive.core.GameEvents.StagingChanged;
 import de.leitstellelive.core.GameEvents.StateReset;
 import de.leitstellelive.core.GameEvents.TicketChanged;
 import de.leitstellelive.core.GameEvents.TreasuryChanged;
@@ -61,6 +62,7 @@ import de.leitstellelive.moderation.ModerationNews;
 import de.leitstellelive.users.InboxService;
 import de.leitstellelive.users.Role;
 import de.leitstellelive.users.UserService;
+import de.leitstellelive.vehicles.StagingAreas;
 import de.leitstellelive.vehicles.VehicleRepository;
 import java.time.Instant;
 import java.util.Collection;
@@ -108,6 +110,7 @@ class LiveUpdates {
     private final AllianceMap allianceMap;
     private final RewardService rewards;
     private final GlobalSchools schools;
+    private final StagingAreas staging;
     private final Set<Long> changedSchools = ConcurrentHashMap.newKeySet();
     private final ModerationNews news;
     private final AdminAccess access;
@@ -117,11 +120,12 @@ class LiveUpdates {
                 BuildingService buildings, RadioService radio, CrewCalls crewCalls, UserService users, AaoService aao,
                 Memberships memberships, AllianceService alliances, TreasuryService treasury, ChatService chat,
                 InboxService inbox, EventService gameEvents, TicketService tickets,
-                AllianceMap allianceMap, RewardService rewards, GlobalSchools schools, ModerationNews news, AdminAccess access, JdbcClient db) {
+                AllianceMap allianceMap, RewardService rewards, GlobalSchools schools, StagingAreas staging, ModerationNews news, AdminAccess access, JdbcClient db) {
         this.news = news;
         this.access = access;
         this.db = db;
         this.schools = schools;
+        this.staging = staging;
         this.messaging = messaging;
         this.missions = missions;
         this.vehicles = vehicles;
@@ -263,6 +267,18 @@ class LiveUpdates {
     @TransactionalEventListener(fallbackExecution = true)
     void on(SchoolsChanged e) {
         sendAll(memberships.memberIds(e.allianceId()), "alliance.schools", Map.of());
+    }
+
+    @TransactionalEventListener(fallbackExecution = true)
+    void on(StagingChanged e) {
+        StagingAreas.Area area = staging.find(e.areaId()).orElse(null);
+        String type = area == null ? "staging.removed" : "staging.updated";
+        Object data = area == null ? Map.of("id", e.areaId()) : area;
+        if (e.userId() != null) {
+            send(e.userId(), type, data);
+        } else if (area == null || area.open()) {
+            sendGlobal(type, data);
+        }
     }
 
     @TransactionalEventListener(fallbackExecution = true)
