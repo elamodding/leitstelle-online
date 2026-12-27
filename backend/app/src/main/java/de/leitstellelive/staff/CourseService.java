@@ -156,7 +156,7 @@ public class CourseService implements JobHandler {
         }
         return chosen.stream().map(v -> {
             requireParked(v);
-            return new Ride(v, journeys.route(userId, catalog.vehicleType(v.typeId()), v.position(), school, false)
+            return new Ride(v, journeys.route(userId, catalog.typeOf(v), v.position(), school, false)
                     .orElseThrow(() -> ApiException.conflict(v.callsign() + " findet keinen Weg zu dieser Schule.")));
         }).toList();
     }
@@ -167,6 +167,9 @@ public class CourseService implements JobHandler {
         }
         if (vehicle.outOfService()) {
             throw ApiException.conflict(vehicle.callsign() + " ist außer Dienst.");
+        }
+        if (vehicle.refitUntil() != null) {
+            throw ApiException.conflict(vehicle.callsign() + " wird gerade umgerüstet. Nimm ein anderes Fahrzeug.");
         }
     }
 

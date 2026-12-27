@@ -287,7 +287,7 @@ public class TransportService {
                     : "Dort gibt es keine Zellen.");
         }
         LatLon start = known.positionAt(Sql.now());
-        Route route = journeys.route(userId, catalog.vehicleType(known.typeId()), start, target.position(),
+        Route route = journeys.route(userId, catalog.typeOf(known), start, target.position(),
                         person.kind() == Kind.PATIENT)
                 .orElseThrow(() -> ApiException.conflict("Dorthin gibt es keine Straßenverbindung."));
         tx.executeWithoutResult(status -> {

@@ -8,6 +8,7 @@ import de.leitstellelive.admin.AuditService.Target;
 import de.leitstellelive.admin.PlayerService.Account;
 import de.leitstellelive.buildings.BuildingService.Building;
 import de.leitstellelive.buildings.BuildingService;
+import de.leitstellelive.content.Catalog.Refit;
 import de.leitstellelive.core.ApiException;
 import de.leitstellelive.missions.MissionControl;
 import de.leitstellelive.routing.LatLon;
@@ -17,6 +18,7 @@ import de.leitstellelive.staff.ShiftService;
 import de.leitstellelive.vehicles.DutyHours;
 import de.leitstellelive.users.SessionUser;
 import de.leitstellelive.vehicles.EquipmentService;
+import de.leitstellelive.vehicles.RefitService;
 import de.leitstellelive.vehicles.VehicleRepository.Vehicle;
 import de.leitstellelive.vehicles.VehicleRepository;
 import de.leitstellelive.vehicles.VehicleService;
@@ -103,6 +105,7 @@ public class AssetController {
     private final CourseService courses;
     private final ShiftService shifts;
     private final MissionControl control;
+    private final RefitService refits;
     private final AuditService audit;
     private final AdminAccess access;
     private final TransactionTemplate tx;
@@ -110,7 +113,7 @@ public class AssetController {
     AssetController(PlayerService players, BuildingService buildings, VehicleService vehicleService,
                     VehicleRepository vehicles, EquipmentService equipment, PersonnelService personnel, CourseService courses,
                     ShiftService shifts,
-                    MissionControl control, AuditService audit, AdminAccess access, TransactionTemplate tx) {
+                    MissionControl control, RefitService refits, AuditService audit, AdminAccess access, TransactionTemplate tx) {
         this.players = players;
         this.buildings = buildings;
         this.vehicleService = vehicleService;
@@ -120,6 +123,7 @@ public class AssetController {
         this.courses = courses;
         this.shifts = shifts;
         this.control = control;
+        this.refits = refits;
         this.audit = audit;
         this.access = access;
         this.tx = tx;
@@ -235,6 +239,17 @@ public class AssetController {
         DutyHours duty = DutyHours.checked(body.days);
         Vehicle after = shifts.set(before.userId(), id, duty, ShiftService.Scope.VEHICLE).get(0);
         log(admin, "Dienstzeit geändert", after, before.duty(), after.duty());
+        return after;
+    }
+
+    /** Umrüstungen aus dem Feuerwehrtechnischen Zentrum, ohne Bezahlung. Eine laufende endet dabei. */
+    @PutMapping("/vehicles/{id}/refits")
+    @Requires(PLAYERS_EDIT)
+    @Transactional
+    public Vehicle refit(@AuthenticationPrincipal SessionUser admin, @PathVariable long id, @RequestBody Map<Refit, Integer> levels) {
+        Vehicle before = vehicle(admin, id);
+        Vehicle after = refits.set(id, levels);
+        log(admin, "Umrüstung geändert", after, before.refits(), after.refits());
         return after;
     }
 

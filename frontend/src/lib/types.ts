@@ -208,6 +208,36 @@ export interface BuildingExtension {
   extraMissions?: number
   /** Ihre Stellplätze nehmen auch Anhänger und Abrollbehälter auf. */
   flexible?: boolean
+  /** So viele Fahrzeuge lassen sich hier zugleich umrüsten. */
+  refitPlaces?: number
+  /** Pflege, von der eigene Feuerwehreinsätze in der Umgebung etwas haben. */
+  care?: 'HOSES' | 'BREATHING'
+}
+
+export type RefitKind = 'TANK' | 'PUMP' | 'LOAD' | 'SPEED'
+
+/** Eine mögliche Umrüstung. Beim Tempo sind die Werte Prozent. */
+export interface RefitOption {
+  kind: RefitKind
+  label: string
+  level: number
+  max: number
+  now: number
+  /** Fehlt auf der höchsten Stufe. */
+  next?: number
+  cost: number
+  minutes: number
+}
+
+export interface RefitOverview {
+  options: RefitOption[]
+  running?: { kind: RefitKind; level: number; startedAt: string; endsAt: string; workshop: string; refund: number }
+  places: number
+  used: number
+  /** Dann wird der nächste Arbeitsplatz frei. */
+  freeAt?: string
+  /** Warum gerade nichts geht. */
+  reason?: string
 }
 
 export interface Bay {
@@ -641,6 +671,10 @@ export interface Vehicle {
   standby?: boolean
   /** Fest gekoppeltes Fahrzeug, wird beim Auswählen mit ausgewählt. */
   partnerId?: number
+  /** Umrüstungen aus dem Feuerwehrtechnischen Zentrum, Stufe je Art. */
+  refits?: Partial<Record<RefitKind, number>>
+  /** So lange wird es gerade umgerüstet. */
+  refitUntil?: string
   /** Bringt Leute zu einem Lehrgang, wartet dort oder fährt sie heim, die ganze Zeit im Status 6. */
   schoolTrip?: boolean
   /** Dieser Lehrgang, fehlt auf dem Heimweg. */
@@ -1637,6 +1671,11 @@ export interface Limits {
   /** Eigene Bereitstellungsräume je Spieler. */
   stagingAreas: number
   plannedSites: number
+  /** So viel Prozent bringt jede Stufe einer Umrüstung. */
+  refitTank: number
+  refitPump: number
+  refitLoad: number
+  refitSpeed: number
   /** Längster Verleih eines Fahrzeugs in Tagen. */
   loanDays: number
   /** So lange vor einer globalen Lage steht ihr Bereitstellungsraum offen, 0 = erst mit dem Beginn. */
@@ -1699,7 +1738,7 @@ export interface QuestClaim {
   quests: QuestOverview
 }
 
-export type Feature = 'chat' | 'allianceBuildings' | 'allianceMap' | 'majorMissions' | 'allianceEvents' | 'globalMissions' | 'allianceAds' | 'tickets' | 'emergencyCalls' | 'graphicPacks' | 'graphicGallery' | 'callTalk' | 'aiRating' | 'dailyRewards' | 'boosters' | 'dispatchCenter' | 'practice' | 'radioVoice' | 'onlineList' | 'quests' | 'staging' | 'weather' | 'checkpoints' | 'exercises' | 'patrols' | 'traffic' | 'allianceBoard' | 'medals' | 'friends' | 'sitePlans' | 'vehicleTrade' | 'bank' | 'ownMissions'
+export type Feature = 'chat' | 'allianceBuildings' | 'allianceMap' | 'majorMissions' | 'allianceEvents' | 'globalMissions' | 'allianceAds' | 'tickets' | 'emergencyCalls' | 'graphicPacks' | 'graphicGallery' | 'callTalk' | 'aiRating' | 'dailyRewards' | 'boosters' | 'dispatchCenter' | 'practice' | 'radioVoice' | 'onlineList' | 'quests' | 'staging' | 'weather' | 'checkpoints' | 'exercises' | 'patrols' | 'traffic' | 'allianceBoard' | 'medals' | 'friends' | 'sitePlans' | 'vehicleTrade' | 'bank' | 'refits' | 'ownMissions'
 
 export type BoosterKind = 'SPEED' | 'WORK' | 'CREDITS' | 'BUILD' | 'TRAINING' | 'STAFF'
 

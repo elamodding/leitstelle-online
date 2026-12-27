@@ -186,7 +186,7 @@ Veröffentlicht wird von selbst: Kommt eine neue `VERSION` auf `main` und ist di
 
 ## Lizenzen und Daten
 
-- Karten-, Straßen- und Adressdaten: © OpenStreetMap-Mitwirkende, ODbL
+- Karten-, Straßen-, Adress- und Grenzdaten: © OpenStreetMap-Mitwirkende, ODbL
   (https://www.openstreetmap.org/copyright)
 - Landesgrenze (`seed/geo/germany.geojson`): aus geo-maps, Datenquelle OpenStreetMap, ODbL
 - Grenzen der Bundesländer (`seed/geo/states.geojson`, vereinfacht): Natural Earth, gemeinfrei

@@ -38,7 +38,7 @@ import type { OwnMissionChoices, OwnMissionEntry, OwnMissionOverview,
   CampaignOutcome,
   Coverage,
   Demolition,
-  Resale,
+  RefitKind, RefitOverview, Resale,
   Relocation,
   DiscordAccount,
   DiscordCode,
@@ -303,6 +303,9 @@ export const api = {
   equipmentResale: (id: number) => request<Resale>('GET', `/api/v1/equipment/${id}/resale`),
   /** `price`: Betrag, den der Spieler gesehen und bestätigt hat. */
   sellEquipment: (id: number, price: number) => request<Building>('DELETE', `/api/v1/equipment/${id}?price=${price}`),
+  refits: (id: number) => request<RefitOverview>('GET', `/api/v1/vehicles/${id}/refit`),
+  refit: (id: number, kind: RefitKind, cost: number) => request<RefitOverview>('POST', `/api/v1/vehicles/${id}/refit`, { kind, cost }),
+  cancelRefit: (id: number) => request<RefitOverview>('DELETE', `/api/v1/vehicles/${id}/refit`),
   vehicleResale: (id: number) => request<Resale>('GET', `/api/v1/vehicles/${id}/resale`),
   sellVehicle: (id: number, price: number) => request<void>('DELETE', `/api/v1/vehicles/${id}?price=${price}`),
   /** Ohne Schlüssel kommen wieder alle Einsätze. */

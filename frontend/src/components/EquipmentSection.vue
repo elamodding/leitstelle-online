@@ -4,6 +4,7 @@ import { useGame } from '@/game'
 import { api } from '@/lib/api'
 import { isHome as home } from '@/lib/courses'
 import { KIND_NAMES, loadProblem, storageOf, usable } from '@/lib/equipment'
+import { refittedType } from '@/lib/refit'
 import { formatNumber } from '@/lib/format'
 import { requiredText } from '@/lib/staff'
 import { pictureOf } from '@/lib/graphics'
@@ -22,7 +23,7 @@ const loadedOn = (vehicle: Vehicle, except?: Equipment) => props.building.equipm
   .filter((e) => e.vehicleId === vehicle.id && e.id !== except?.id).map(typeOf).filter((t): t is EquipmentType => !!t)
 const problem = (item: Equipment, vehicle: Vehicle) => {
   const type = typeOf(item)
-  const carrier = game.vehicleType.get(vehicle.typeId)
+  const carrier = refittedType(game.vehicleType.get(vehicle.typeId), vehicle, game.limits)
   return type && carrier ? loadProblem(type, carrier, loadedOn(vehicle, item)) : 'passt nicht'
 }
 const stationed = computed(() => [...game.vehicles.values()].filter((v) => v.buildingId === props.building.id))

@@ -40,6 +40,14 @@ const add = () => extensions.value.push({ key: '', name: '', cost: 0 })
     <NumberField v-model="extension.storage" label="Lagerplätze für Rollcontainer" :min="0" />
     <NumberField v-model="extension.extraRadius" label="Größerer Einsatzradius in Metern" :min="0" />
     <NumberField v-model="extension.extraMissions" label="Einsätze mehr zugleich" :min="0" />
+    <NumberField v-model="extension.refitPlaces" label="Fahrzeuge zugleich umrüsten" :min="0" />
+    <label class="field">Pflege für Einsätze in der Umgebung
+      <select v-model="extension.care" class="input">
+        <option :value="undefined">keine</option>
+        <option value="HOSES">Schläuche: Arbeit geht schneller</option>
+        <option value="BREATHING">Atemschutz: mehr Credits</option>
+      </select>
+    </label>
     <label class="field">Bringt Einsätze wie
       <select v-model="extension.countsAs" class="input">
         <option :value="undefined">keine zusätzlichen</option>

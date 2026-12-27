@@ -461,7 +461,7 @@ class PersonCare {
     }
 
     private Catalog.VehicleType type(Vehicle v) {
-        return catalog.equipped(v.typeId(), v.drone(), v.equipment(), v.crew(), v.trainings());
+        return catalog.equipped(v, v.equipment(), v.crew(), v.trainings());
     }
 
     private static int count(PersonGroup group) {

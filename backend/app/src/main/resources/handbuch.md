@@ -58,6 +58,12 @@ Drücke auf „Bauen“, wähle das Gebäude und klicke auf die Karte. Preis und
 ## Erweiterungen, Ausbau, Stellplätze, mehr Platz
 Auf der Seite „Ausbau“ eines Gebäudes stehen alle Erweiterungen mit Preis, Bauzeit und Nutzen. Mehr Stellplätze bringen die Ausbaustufen und der Gebäudekomplex mit 15 Plätzen für Fahrzeuge, Anhänger und Abrollbehälter. Gebaute Erweiterungen kannst du zurückbauen und bekommst {demolition.extensionPercent} Prozent des Preises zurück. Einen laufenden Bau brichst du mit voller Erstattung ab.
 
+## Feuerwehrtechnisches Zentrum, FTZ, Fahrzeuge umrüsten, mehr Tank, Pumpe, Ladefläche, Tempo
+Das FTZ ist ein eigenes Gebäude der Feuerwehr. Mit der Erweiterung „Fahrzeugwerkstatt“ rüstest du alle eigenen Feuerwehrfahrzeuge um, auch die anderer Wachen. Öffne das Fahrzeug und wähle unter „Umrüsten“ eine Stufe, es muss auf seiner Wache stehen. Jede Art hat {refit.levels} Stufen: Löschwassertank je {refit.tank} Prozent, Pumpe je {refit.pump}, Ladefläche je {refit.load} und Tempo je {refit.speed} Prozent. Stufe 1 kostet {refit.costPercent} Prozent des Fahrzeugpreises und dauert {refit.minutes} Minuten, jede weitere entsprechend mehr. Abbrechen erstattet alles. Schlauchwerkstatt und Atemschutzwerkstatt helfen deinen Feuerwehreinsätzen im Umkreis von {ftz.radiusKm} Kilometern: {ftz.hosePercent} Prozent schneller und {ftz.breathingPercent} Prozent mehr Credits.
+
+## Landkreise, Bundesländer und Städte auf der Karte
+Drücke auf der Karte auf „Ebenen“. Unter „Grenzen“ blendest du Bundesländer, Landkreise und kreisfreie Städte ein. Das merkt sich dein Gerät.
+
 ## Fahrzeug kaufen, warum kann ich ein Fahrzeug nicht kaufen?
 Öffne die Wache und drücke auf „Fahrzeug kaufen“. Es gibt eine Suche, und bis zu 20 gleiche kaufst du auf einmal. Geht es nicht, fehlt ein freier Stellplatz, eine Erweiterung oder Geld. Der Grund steht beim Fahrzeug. Manche gibt es nur in bestimmten Gebäuden.
 

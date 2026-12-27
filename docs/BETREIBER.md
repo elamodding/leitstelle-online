@@ -2,6 +2,16 @@
 
 Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 
+## 0.69.0
+
+- **Grenzen auf der Karte:** Beim Update liest der Server die Ortsdaten einmal neu ein. Das Spiel läuft dabei schon. Bis das fertig ist, zeigt die Karte nur die Bundesländer. Die Daten stammen aus
+  OpenStreetMap
+- **Feuerwehrtechnisches Zentrum:** Stufen, Wirkung je Stufe, Dauer und Umkreis stehen unter „System“ → „Feuerwehrtechnisches Zentrum“, der Preis unter „Wirtschaft“ → „Kosten“, der Schalter „Fahrzeuge
+  umrüsten“ unter „Funktionen“. Ist er aus, bleiben fertige Umrüstungen erhalten
+- **Einzelne Fahrzeuge:** Beim Gebäude eines Spielers stellst du unter „Umrüstungen“ die Stufen je Fahrzeug ein. Läuft gerade eine Umrüstung, endet sie dabei ohne Erstattung
+- **Eigene Erweiterungen:** „Inhalte“ → „Gebäude“ kennt „Fahrzeuge zugleich umrüsten“ und „Pflege für Einsätze in der Umgebung“
+- Die Datenbankmigrationen V115 und V116 laufen automatisch
+
 ## 0.68.0
 
 - **Einsätze der Spieler:** Neue Aufgabe für Moderatoren unter „Moderation“ → „Einsätze“. Ohne Freigabe erscheint nichts in der Galerie. Neue Einreichungen und Meldungen kündigen sich wie bei den

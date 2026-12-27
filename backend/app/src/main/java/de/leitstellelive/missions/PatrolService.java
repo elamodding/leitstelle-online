@@ -163,7 +163,7 @@ public class PatrolService implements JobHandler {
                 && vehicle.nextMissionIds().isEmpty() && canPatrol(catalog.vehicleType(vehicle.typeId()));
     }
 
-    private record Leg(long type, LatLon from, LatLon to) {
+    private record Leg(Catalog.VehicleType type, LatLon from, LatLon to) {
     }
 
     private Route way(Vehicle vehicle, List<LatLon> points, int rounds, Map<Leg, Route> legs) {
@@ -177,10 +177,10 @@ public class PatrolService implements JobHandler {
             if (stops.get(i).equals(stops.get(i - 1))) {
                 continue;
             }
-            Leg key = new Leg(vehicle.typeId(), stops.get(i - 1), stops.get(i));
+            Leg key = new Leg(catalog.typeOf(vehicle), stops.get(i - 1), stops.get(i));
             Route leg = legs.get(key);
             if (leg == null) {
-                leg = journeys.route(vehicle.userId(), catalog.vehicleType(vehicle.typeId()), key.from, key.to, false)
+                leg = journeys.route(vehicle.userId(), catalog.typeOf(vehicle), key.from, key.to, false)
                         .orElseThrow(() -> ApiException.conflict("Zu einem Punkt der Strecke führt keine Straße."));
                 legs.put(key, leg);
             }

@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.69.0
+
+Rüste deine Fahrzeuge um und sieh auf der Karte, wo ein Landkreis endet.
+
+Stand 2026-12-27.
+
+### Für Spieler
+
+- **Feuerwehrtechnisches Zentrum:** Das neue Gebäude der Feuerwehr gibt es ab drei Gebäuden für 300.000 Credits. Dort stehen ELW 2, GW-Logistik und weitere Sonderfahrzeuge, nach dem Ausbau auch
+  Schlauchwagen und GW-Atemschutz
+- **Umrüsten:** Mit der Fahrzeugwerkstatt bekommt jedes deiner Feuerwehrfahrzeuge mehr Löschwasser, eine stärkere Pumpe, eine größere Ladefläche oder mehr Tempo, jeweils in drei Stufen.
+  Du startest es im Fenster des Fahrzeugs. Solange bleibt es auf seiner Wache außer Dienst
+- **Schlauch- und Atemschutzwerkstatt:** Deine Feuerwehreinsätze im Umkreis von 50 Kilometern gehen schneller und bringen mehr Credits
+- **Acht neue Einsätze** für alle, die ein Feuerwehrtechnisches Zentrum haben
+- **Grenzen auf der Karte:** Unter „Ebenen“ blendest du Bundesländer, Landkreise und kreisfreie Städte mit ihren Namen ein. Landkreise und Städte erscheinen kurz nach dem Update, sobald der Server sie
+  eingelesen hat
+
 ## 0.68.0
 
 Bau eigene Einsätze und entwickle das Spiel mit.

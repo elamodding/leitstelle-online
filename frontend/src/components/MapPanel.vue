@@ -1046,6 +1046,7 @@ watch(visible, () => {
 .placing .canvas { cursor: crosshair; }
 .borders { margin: 4px 0; padding: 4px 0; border: 0; border-block: 1px solid var(--line); }
 .borders legend { float: left; width: 100%; padding: 0; font: 700 14px/1.6 var(--font-head); }
+.borders label { display: block; }
 .borders p { max-width: 210px; margin: 2px 0; font-size: 13px; }
 .canvas :deep(.border-label span) { position: absolute; translate: -50% -50%; color: #3c3c40; font: 600 13px/1.1 var(--font-head); text-align: center; white-space: nowrap; text-shadow: 0 0 3px #fff, 0 0 3px #fff, 0 0 5px #fff; }
 .canvas :deep(.border-label.state span) { font-size: 18px; letter-spacing: 0.04em; text-transform: uppercase; opacity: 0.8; }

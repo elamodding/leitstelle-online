@@ -26,6 +26,7 @@ const BUILDING_PATHS: Record<string, string> = {
   control: '<path d="M12 21V9M8.5 21h7M9 12.5a4.2 4.2 0 1 1 6 0M6.2 15a8 8 0 1 1 11.6 0"/>',
   'station-air': '<path d="M12 4v5M4 4h16M9 9h5a5 5 0 0 1 5 5v1H9a3 3 0 0 1-3-3 3 3 0 0 1 3-3zM6 11 2.5 9M8 19h11M11 15v4M16 15v4"/>',
   'station-seg': '<path d="M3.5 19 12 5l8.5 14z"/><path d="M12 19v-5M9.5 16.5h5"/>',
+  'station-ftz': '<path d="M3.5 20V10L12 5l8.5 5v10"/><path d="M14.8 11.2a2.6 2.6 0 0 0-3.4 3.2L8 17.8l1.4 1.4 3.4-3.4a2.6 2.6 0 0 0 3.2-3.4l-1.6 1.5-1.2-1.2z"/>',
   'station-riot': '<path d="M12 3l7.5 2.5v6c0 4.5-3 7.7-7.5 9.5-4.5-1.8-7.5-5-7.5-9.5v-6z"/><path d="M8.5 9.5h7M8.5 13h7"/>',
 }
 

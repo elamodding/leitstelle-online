@@ -160,6 +160,17 @@
             "flexible": {
               "type": "boolean"
             },
+            "refitPlaces": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 20
+            },
+            "care": {
+              "enum": [
+                "HOSES",
+                "BREATHING"
+              ]
+            },
             "extraMissions": {
               "type": "integer",
               "minimum": 0,

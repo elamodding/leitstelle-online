@@ -66,6 +66,8 @@ export interface ExtensionData {
   extraRadius?: number
   extraMissions?: number
   flexible?: boolean
+  refitPlaces?: number
+  care?: 'HOSES' | 'BREATHING'
   specialization?: string
   staff?: number
 }
