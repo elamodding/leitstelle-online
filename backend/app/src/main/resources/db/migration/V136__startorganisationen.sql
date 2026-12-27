@@ -6,5 +6,5 @@ WHERE key IN ('gw-wasserrettung', 'bergrettungsfahrzeug', 'kuestenfahrzeug');
 UPDATE building_types SET properties_json = '{"firstStation": true}' || properties_json
 WHERE key IN ('bundespolizeirevier', 'wasserrettungswache', 'bergrettungswache', 'seenotrettungsstation', 'kaserne', 'zollamt',
     'raeumdienst-stuetzpunkt', 'betriebshof');
-UPDATE building_types SET properties_json = '{"firstCost": 130000}' || properties_json WHERE key = 'kaserne';
+UPDATE building_types SET properties_json = '{"firstCost": 130000}' || properties_json WHERE key = 'kaserne' AND base_cost = 150000;
 UPDATE building_types SET properties_json = '{"startEquipment": ["anh-srb"]}' || properties_json WHERE key = 'seenotrettungsstation';

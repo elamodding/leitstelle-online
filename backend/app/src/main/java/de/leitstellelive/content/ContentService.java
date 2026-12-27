@@ -638,6 +638,9 @@ public class ContentService {
             require(!first || !data.path("capacity").has("needs"), "Ein erstes Gebäude kann kein anderes voraussetzen.");
             for (JsonNode item : data.path("capacity").path("startEquipment")) {
                 known(Kind.EQUIPMENT_TYPES, item.asText(), "Die Ausrüstung");
+                if (!all.get(Kind.EQUIPMENT_TYPES).containsKey(item.asText())) {
+                    continue;
+                }
                 JsonNode type = all.get(Kind.EQUIPMENT_TYPES).get(item.asText()).data;
                 require("TRAILER".equals(type.path("kind").asText()) && contains(type.path("allowedBuildings"), current),
                         type.path("name").asText() + " kann nicht zum Start dazugehören. Es muss ein Anhänger sein, der in dieses Gebäude darf.");

@@ -55,10 +55,12 @@ const funds = computed(() => (props.alliance ? game.alliance?.treasury ?? 0 : ga
 const price = computed(() => game.buildingPrice(props.type, props.alliance))
 const busy = ref(false)
 const control = ref<ControlKind>('ILS')
-// Vorschlag ist das LF 20, wenn das Geld dafür reicht, sonst bei der Feuerwehr das größte bezahlbare.
+/** Damit gibt es am Anfang die meisten Einsätze. */
+const SUGGESTED = ['lf-20', 'bw-wolf']
+// Reicht das Geld dafür nicht, bekommt die Feuerwehr das größte bezahlbare vorgeschlagen.
 watch(starters, (offered) => {
   const affordable = offered.filter((t) => price.value + game.vehiclePrice(t) + extrasPrice <= funds.value)
-  vehicle.value = (affordable.find((t) => t.key === 'lf-20') ?? (area.value ? affordable[0] : affordable.at(-1)) ?? (required.value ? offered[0] : undefined))?.key ?? ''
+  vehicle.value = (affordable.find((t) => SUGGESTED.includes(t.key)) ?? (area.value ? affordable[0] : affordable.at(-1)) ?? (required.value ? offered[0] : undefined))?.key ?? ''
 }, { immediate: true })
 
 async function build() {

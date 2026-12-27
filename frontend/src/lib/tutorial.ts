@@ -96,14 +96,16 @@ export const START_OPTIONS: StartOption[] = [
 ]
 
 /**
- * Nur was der Server auch als erstes Gebäude zulässt.
+ * Nur was der Server auch als erstes Gebäude zulässt und wofür es ein erstes Fahrzeug samt Ausrüstung gibt.
  *
  * @param practice in der Übungsstadt Berlin gibt es Seen, aber weder Berge noch Meer
  */
-export function availableStarts(types: BuildingType[], practice = false): { option: StartOption; type: BuildingType }[] {
+export function availableStarts(types: BuildingType[], vehicles: VehicleType[], equipment: EquipmentType[], practice = false): { option: StartOption; type: BuildingType }[] {
   return START_OPTIONS.flatMap((option) => {
     const type = types.find((t) => t.key === option.station && t.active && (!t.capacity.minBuildings || t.capacity.firstStation) && t.capacity.owner !== 'ALLIANCE')
-    return type && !(practice && (type.capacity.terrain === 'MOUNTAIN' || type.capacity.terrain === 'COAST')) ? [{ option, type }] : []
+    const equipped = type && (type.capacity.startAreas.length || starterVehicles(type, vehicles).length)
+      && startEquipment(type, equipment).length === type.capacity.startEquipment.length
+    return type && equipped && !(practice && (type.capacity.terrain === 'MOUNTAIN' || type.capacity.terrain === 'COAST')) ? [{ option, type }] : []
   })
 }
 

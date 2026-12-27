@@ -10,14 +10,14 @@ const types = seed<BuildingType>('building-types').map((t) => ({
   extensions: t.extensions.map((e) => ({ ...e, unlocks: e.unlocks ?? [] })),
 }))
 const vehicles = seed<VehicleType>('vehicle-types').map((v) => ({ ...v, active: true }))
+const equipment = seed<EquipmentType>('equipment-types').map((e) => ({ ...e, active: true }))
 const type = (key: string) => types.find((t) => t.key === key)!
 
 describe('Einstieg', () => {
   it('bietet alle zwölf Organisationen an, jede mit einem ersten Fahrzeug und bezahlbar', () => {
-    const starts = availableStarts(types)
+    const starts = availableStarts(types, vehicles, equipment)
     expect(starts).toHaveLength(12)
     expect(new Set(starts.map((s) => s.option.org)).size).toBe(12)
-    const equipment = seed<EquipmentType>('equipment-types').map((e) => ({ ...e, active: true }))
     for (const { option, type } of starts) {
       expect(type.org).toBe(option.org)
       const areas = startAreas(type, vehicles, true)
@@ -29,8 +29,11 @@ describe('Einstieg', () => {
 
   it('zeigt nur, was der Server zulässt und wo es in der Übungsstadt geht', () => {
     const locked = types.map((t) => (t.key === 'zollamt' ? { ...t, capacity: { ...t.capacity, firstStation: false } } : t))
-    expect(availableStarts(locked).map((s) => s.option.org)).not.toContain('customs')
-    const practice = availableStarts(types, true).map((s) => s.option.org)
+    expect(availableStarts(locked, vehicles, equipment).map((s) => s.option.org)).not.toContain('customs')
+    const without = (key: string) => vehicles.map((v) => (v.key === key ? { ...v, active: false } : v))
+    expect(availableStarts(types, without('gw-wasserrettung'), equipment).map((s) => s.option.org)).not.toContain('water')
+    expect(availableStarts(types, vehicles, []).map((s) => s.option.org)).not.toContain('sea')
+    const practice = availableStarts(types, vehicles, equipment, true).map((s) => s.option.org)
     expect(START_OPTIONS.map((o) => o.org).filter((o) => !practice.includes(o))).toEqual(['mountain', 'sea'])
   })
 

@@ -12,7 +12,7 @@ import OrgIcon from './OrgIcon.vue'
 const emit = defineEmits<{ close: [] }>()
 const game = useGame()
 const credits = computed(() => game.funds)
-const starts = computed(() => availableStarts(game.buildingTypes, !!game.me?.practice).map(({ option, type }) => {
+const starts = computed(() => availableStarts(game.buildingTypes, game.vehicleTypes, game.equipmentTypes, !!game.me?.practice).map(({ option, type }) => {
   const areas = startAreas(type, game.vehicleTypes, ![...game.buildings.values()].some((b) => !b.allianceId && b.typeId === type.id))
   const vehicles = type.capacity.startAreas.length ? areas.flatMap((a) => a.vehicles) : starterVehicles(type, game.vehicleTypes)
   const extras = startEquipment(type, game.equipmentTypes)

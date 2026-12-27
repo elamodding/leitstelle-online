@@ -33,7 +33,7 @@ const type = computed(() => {
 })
 const option = computed(() => START_OPTIONS.find((o) => o.org === type.value?.org))
 const firstVehicle = computed(() => (type.value && starterVehicles(type.value, game.vehicleTypes)[0]?.name) ?? 'ein erstes Fahrzeug')
-const choices = computed(() => availableStarts(game.buildingTypes, !!game.me?.practice).length)
+const choices = computed(() => availableStarts(game.buildingTypes, game.vehicleTypes, game.equipmentTypes, !!game.me?.practice).length)
 /** Wasser-, Berg- und Seenotrettung gehen nicht überall. */
 const terrain = computed(() => (type.value?.capacity.terrain ? ` Wichtig: ${type.value.name} geht nur ${TERRAIN_HINTS[type.value.capacity.terrain]}.` : ''))
 const volunteers = computed(() => station.value?.volunteer)
