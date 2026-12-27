@@ -1872,6 +1872,7 @@ Alles unter `/api/v1/alliance/board`. `GET` liefert Termine, Umfragen und Themen
 | `GET /api/v1/buildings/{id}/extensions/{key}/removal` | was der Rückbau einer Erweiterung zurückbringt oder warum er nicht geht |
 | `DELETE /api/v1/buildings/{id}/extensions/{key}?refund=…` | zurückbauen oder Bau abbrechen; `refund` ist der gesehene Betrag |
 | `PUT /api/v1/vehicles/{id}/partner` | `{ "partnerId" }`: fest koppeln, ohne `partnerId` lösen |
+| `PUT /api/v1/vehicles/{id}/reserve` | `{ "reserve" }`: Reserve, fährt nur, wenn der Spieler das Fahrzeug selbst auswählt |
 | `PUT /api/v1/vehicles/{id}/standby` | `{ "standby" }`: Sofortbereitschaft bei der Bundeswehr |
 
 ## Interne Schnittstelle (/internal)

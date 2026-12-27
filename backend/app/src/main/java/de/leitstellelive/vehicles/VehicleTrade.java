@@ -335,7 +335,7 @@ public class VehicleTrade {
         db.sql("UPDATE vehicles SET partner_id = NULL, version = version + 1 WHERE partner_id = :id").param("id", vehicle.id()).update();
         db.sql("DELETE FROM notes WHERE vehicle_id = :id").param("id", vehicle.id()).update();
         db.sql("""
-                        UPDATE vehicles v SET user_id = :user, building_id = b.id, geom = b.geom, partner_id = NULL, standby = false, duty_json = NULL, out_of_service = false,
+                        UPDATE vehicles v SET user_id = :user, building_id = b.id, geom = b.geom, partner_id = NULL, standby = false, reserve = false, duty_json = NULL, out_of_service = false,
                             doctor_pickup = false, unavailable_until = NULL, crew = 0, crew_trainings_json = '{}', version = v.version + 1
                         FROM buildings b WHERE b.id = :building AND v.id = :id""")
                 .param("user", toUser).param("building", toBuilding).param("id", vehicle.id()).update();

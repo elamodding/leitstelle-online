@@ -122,6 +122,7 @@ async function saveDuty() {
 }
 const fitAirHorn = () => run(() => api.fitAirHorn(props.id))
 const military = computed(() => type.value?.org === 'bundeswehr' && type.value.capabilities.callsign !== 'sar')
+const toggleReserve = () => run(() => api.reserve(props.id, !vehicle.value?.reserve))
 const toggleStandby = () => run(() => api.standby(props.id, !vehicle.value?.standby))
 /** Eigene Fahrzeuge zum Koppeln, nach Wachen geordnet, die eigene Wache zuerst. */
 const partners = computed(() => {
@@ -227,6 +228,14 @@ const STATES: Record<VehicleMission['state'], string> = { OPEN: 'läuft', DONE: 
         <DroneSwitch :vehicle="vehicle" @changed="draft = undefined; reload()" />
         <span class="muted">{{ vehicle.drone === false ? 'Zählt als normales MTF, die Drohne bleibt auf der Wache.' : 'Zählt als Drohneneinheit. Die Drohnensteuerer fahren zuerst mit, wer keinen Platz hat, bleibt auf der Wache.' }}</span>
       </div>
+    </template>
+
+    <template v-if="!viewedPlayer">
+      <h3>Reserve</h3>
+      <label class="text doctor">
+        <input type="checkbox" :checked="vehicle.reserve" :disabled="busy" @change="toggleReserve" /> Als Reserve zurückhalten
+        <span class="muted">Es bleibt auf der Wache, bis du es selbst für einen Einsatz auswählst. Disponenten, Vorlagen und gekoppelte Fahrzeuge nehmen es nicht mit.</span>
+      </label>
     </template>
 
     <template v-if="military">

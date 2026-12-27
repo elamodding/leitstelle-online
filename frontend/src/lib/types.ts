@@ -827,6 +827,8 @@ export interface Vehicle {
   drone?: boolean
   /** Sofortbereitschaft bei der Bundeswehr. */
   standby?: boolean
+  /** Fährt nur, wenn der Spieler es selbst auswählt. */
+  reserve?: boolean
   /** Fest gekoppeltes Fahrzeug, wird beim Auswählen mit ausgewählt. */
   partnerId?: number
   /** Umrüstungen aus dem Feuerwehrtechnischen Zentrum, Stufe je Art. */

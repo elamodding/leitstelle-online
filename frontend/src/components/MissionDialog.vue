@@ -128,7 +128,7 @@ function toggle(vehicle: Vehicle) {
 
 /** Was für diesen Einsatz schon eingeplant ist. */
 const planned = computed(() => [...chosen.value, ...onSite.value, ...enroute.value, ...queued.value, ...queuedOthers.value])
-const freeOnes = computed(() => candidates.value.filter((v) => game.me && availability(v, props.id) === 'free' && !selected.value.has(v.id)
+const freeOnes = computed(() => candidates.value.filter((v) => game.me && !v.reserve && availability(v, props.id) === 'free' && !selected.value.has(v.id)
   && inRange(game.typeOf(v), times.value.get(v.id), game.me.settings)))
 const pickFor = (preset: AaoPreset) => chooseVehicles(preset, freeOnes.value, times.value, game.typeOf, preset.fillUp ? planned.value : [])
 

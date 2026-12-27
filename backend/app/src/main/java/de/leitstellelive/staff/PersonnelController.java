@@ -194,6 +194,15 @@ class PersonnelController {
         return personnel.setDoctorPickup(user.id(), id, body.pickup);
     }
 
+    record ReserveRequest(boolean reserve) {
+    }
+
+    /** Als Reserve fährt es nur noch, wenn der Spieler es selbst auswählt. */
+    @PutMapping("/vehicles/{id}/reserve")
+    Vehicle reserve(@AuthenticationPrincipal SessionUser user, @PathVariable long id, @RequestBody ReserveRequest body) {
+        return vehicles.setReserve(user.id(), id, body.reserve);
+    }
+
     record StandbyRequest(boolean standby) {
     }
 
