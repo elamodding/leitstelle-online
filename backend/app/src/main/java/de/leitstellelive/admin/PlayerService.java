@@ -20,6 +20,7 @@ import de.leitstellelive.staff.PersonnelService;
 import de.leitstellelive.users.ExternalLogins;
 import de.leitstellelive.users.LoginLog;
 import de.leitstellelive.users.Role;
+import de.leitstellelive.realtime.Presence;
 import de.leitstellelive.rewards.BoosterService;
 import de.leitstellelive.vehicles.VehicleRepository.Vehicle;
 import de.leitstellelive.vehicles.VehicleRepository;
@@ -27,6 +28,7 @@ import de.leitstellelive.vehicles.VehicleTrade;
 import java.time.Instant;
 import java.util.List;
 import java.util.Set;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -83,11 +85,14 @@ public class PlayerService {
     private final BoosterService boosters;
     private final VehicleTrade trade;
     private final ApplicationEventPublisher events;
+    /** Fehlt in den Befehlen der Konsole, dort ist niemand verbunden. */
+    private final ObjectProvider<Presence> presence;
 
     PlayerService(JdbcClient db, BuildingService buildings, VehicleRepository vehicles, PersonnelService personnel,
                   MissionService missions, GlobalMissions globals, EconomyService economy, LoginLog logins,
                   ExternalLogins external, Memberships memberships,
-                  AllianceAdminService alliances, BoosterService boosters, VehicleTrade trade, ApplicationEventPublisher events) {
+                  AllianceAdminService alliances, BoosterService boosters, VehicleTrade trade, ApplicationEventPublisher events, ObjectProvider<Presence> presence) {
+        this.presence = presence;
         this.db = db;
         this.buildings = buildings;
         this.vehicles = vehicles;
@@ -105,7 +110,31 @@ public class PlayerService {
     }
 
     /** @param query Teil von Name oder E-Mail-Adresse, genaue Nummer oder IP-Adresse */
-    List<Row> search(String query, int page) {
+    enum Filter {
+        ALL("true"), ONLINE("u.id = ANY (:online)"), ACTIVE("u.last_seen > now() - interval '7 days'"), AWAY("coalesce(u.last_seen, u.created_at) < now() - interval '30 days'"),
+        NEW("u.created_at > now() - interval '7 days'"), TEAM("u.role <> 'PLAYER'"), BANNED("u.banned_until > now()"), MUTED("u.muted_until > now()"),
+        WARNED("EXISTS (SELECT 1 FROM warnings w WHERE w.user_id = u.id)"), SOCIAL("u.social"), LONELY("m.user_id IS NULL AND NOT u.social"),
+        EMPTY("NOT EXISTS (SELECT 1 FROM buildings b WHERE b.user_id = u.id)"), UNCONFIRMED("u.email IS NOT NULL AND u.email_verified_at IS NULL");
+
+        private final String condition;
+
+        Filter(String condition) {
+            this.condition = condition;
+        }
+    }
+
+    enum Sort {
+        SEEN("u.last_seen"), NAME("lower(u.name)"), CREATED("u.created_at"), CREDITS("u.credits"), RANK("u.rank_points"), BUILDINGS("buildings"), VEHICLES("vehicles"),
+        ALLIANCE("lower(a.name)"), NUMBER("u.id");
+
+        private final String column;
+
+        Sort(String column) {
+            this.column = column;
+        }
+    }
+
+    List<Row> search(String query, int page, Filter filter, Sort sort, boolean ascending) {
         return db.sql("""
                         SELECT u.*, a.name AS alliance,
                                (SELECT count(*) FROM buildings b WHERE b.user_id = u.id) AS buildings,
@@ -114,7 +143,8 @@ public class PlayerService {
                             LEFT JOIN alliances a ON a.id = m.alliance_id
                         WHERE u.session_owner_id IS NULL AND (strpos(lower(u.name), :query) > 0 OR strpos(lower(u.email), :query) > 0
                             OR u.id::text = :query OR u.id IN (SELECT l.user_id FROM login_log l WHERE l.ip = :query))
-                        ORDER BY u.last_seen DESC, u.id LIMIT :limit OFFSET :offset""")
+                            AND """ + " " + filter.condition + " ORDER BY " + sort.column + (ascending ? " ASC" : " DESC") + " NULLS LAST, u.id LIMIT :limit OFFSET :offset")
+                .param("online", presence.stream().flatMap(p -> p.online().stream()).toArray(Long[]::new))
                 .param("query", query.trim().toLowerCase()).param("limit", PAGE).param("offset", page * PAGE)
                 .query((rs, i) -> new Row(rs.getLong("id"), rs.getString("name"), rs.getString("email"),
                         Role.valueOf(rs.getString("role")), rs.getLong("credits"), rs.getLong("rank_points"), rs.getString("alliance"),

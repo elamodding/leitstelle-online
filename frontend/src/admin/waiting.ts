@@ -1,14 +1,16 @@
-import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { playAlert } from '@/lib/sound'
 import { adminApi } from './api'
 import { useAdmin } from './store'
+import type { AdminTask } from './types'
 
 const ASK_MS = 20_000
 
-/** Wie viel in der Moderation wartet. Neues meldet sich auf jeder Seite des Admin-Bereichs, auch im Titel des Browsertabs. */
+/** Was auf das Team wartet. Neues in der Moderation meldet sich auf jeder Seite des Admin-Bereichs, die Summe steht auch im Titel des Browsertabs. */
 export function useWaiting() {
   const admin = useAdmin()
-  const open = ref(0)
+  const tasks = ref<AdminTask[]>([])
+  const open = computed(() => tasks.value.filter((t) => t.badge).reduce((sum, t) => sum + t.count, 0))
   const title = document.title
   let latest: number | undefined
   let timer: ReturnType<typeof setTimeout> | undefined
@@ -16,19 +18,21 @@ export function useWaiting() {
 
   async function ask() {
     clearTimeout(timer)
-    if (admin.phase === 'ready' && admin.can('MODERATION')) {
-      const now = await adminApi.waiting(latest).catch(() => undefined)
+    if (admin.phase === 'ready') {
+      const [list, news] = await Promise.all([adminApi.tasks().catch(() => undefined),
+        admin.can('MODERATION') ? adminApi.waiting(latest).catch(() => undefined) : undefined])
       if (closed) return
-      if (now) {
-        open.value = now.open
-        latest = now.latest
-        if (now.fresh.length) {
-          now.fresh.slice(0, 3).reverse().forEach((item) => admin.notify(item.text))
-          if (now.fresh.length > 3) admin.notify(`und ${now.fresh.length - 3} weitere in der Moderation`)
+      if (list) tasks.value = list
+      if (news) {
+        latest = news.latest
+        if (news.fresh.length) {
+          news.fresh.slice(0, 3).reverse().forEach((item) => admin.notify(item.text))
+          if (news.fresh.length > 3) admin.notify(`und ${news.fresh.length - 3} weitere in der Moderation`)
           playAlert()
         }
       }
     }
+    clearTimeout(timer)
     if (!closed) timer = setTimeout(ask, ASK_MS)
   }
   watch(open, (count) => (document.title = count ? `(${count}) ${title}` : title))
@@ -40,5 +44,5 @@ export function useWaiting() {
     clearTimeout(timer)
     document.title = title
   })
-  return { open, ask }
+  return { tasks, open, ask }
 }

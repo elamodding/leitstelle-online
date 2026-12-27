@@ -1,20 +1,28 @@
 <script setup lang="ts">
-import { computed, defineAsyncComponent, onMounted, provide, type Component } from 'vue'
+import { computed, defineAsyncComponent, onMounted, provide, ref, type Component } from 'vue'
 import AuthPage from '@/components/AuthPage.vue'
 import MessagePage from '@/components/MessagePage.vue'
+import UiIcon from '@/components/UiIcon.vue'
 import { MISSION_CHOICES } from '@/lib/missionChoices'
 import './admin.css'
+import AdminNav from './components/AdminNav.vue'
+import GlobalSearch from './components/GlobalSearch.vue'
 import FactorPage from './FactorPage.vue'
+import { PAGES } from './pages'
 import { useAdmin, type PageKey } from './store'
 import { useWaiting } from './waiting'
 
 const admin = useAdmin()
 onMounted(admin.load)
-const { open: waiting } = useWaiting()
+const { tasks, open } = useWaiting()
+/** Ausgeklapptes Menü auf schmalen Bildschirmen. */
+const menu = ref(false)
+const here = computed(() => PAGES.find((p) => p.key === admin.page)?.label)
 provide(MISSION_CHOICES, computed(() => admin.missionChoices))
 
 const VIEWS: Record<PageKey, Component> = {
   dashboard: defineAsyncComponent(() => import('./pages/DashboardPage.vue')),
+  statistik: defineAsyncComponent(() => import('./pages/StatisticsPage.vue')),
   live: defineAsyncComponent(() => import('./pages/LivePage.vue')),
   spieler: defineAsyncComponent(() => import('./pages/PlayersPage.vue')),
   verbuende: defineAsyncComponent(() => import('./pages/AlliancesPage.vue')),
@@ -51,42 +59,49 @@ const VIEWS: Record<PageKey, Component> = {
   <MessagePage v-else-if="admin.phase === 'offline'" title="Keine Verbindung">
     Der Server ist gerade nicht erreichbar. Lade die Seite gleich noch einmal.
   </MessagePage>
-  <div v-else-if="admin.phase === 'ready'" class="admin">
+  <div v-else-if="admin.phase === 'ready'" class="admin" :class="{ unfolded: menu }" @keydown.esc="menu = false">
     <aside>
-      <p class="wordmark">Leitstelle-<b>Live</b></p>
-      <nav aria-label="Verwaltung">
-        <a
-          v-for="item in admin.pages" :key="item.key" :href="`/admin/${item.key}`"
-          :aria-current="admin.page === item.key ? 'page' : undefined" @click.exact.prevent="admin.go(item.key)"
-        >{{ item.label }} <b v-if="item.key === 'moderation' && waiting" class="count" :aria-label="`${waiting} offen`">{{ waiting }}</b></a>
-      </nav>
-      <div class="foot">
-        <span class="muted">{{ admin.session?.name }}</span>
-        <button class="btn btn-small" @click="admin.leave">Zum Spiel</button>
+      <div class="top">
+        <button type="button" class="btn burger" :aria-expanded="menu" :aria-label="menu ? 'Menü schließen' : 'Menü öffnen'" @click="menu = !menu">
+          <UiIcon :name="menu ? 'close' : 'grip'" :size="18" /><b v-if="open && !menu" class="count">{{ open }}</b>
+        </button>
+        <p class="wordmark">Leitstelle-<b>Live</b></p>
+        <strong class="here">{{ here }}</strong>
+        <GlobalSearch />
+      </div>
+      <div class="fold">
+        <AdminNav :tasks="tasks" @opened="menu = false" />
+        <div class="foot">
+          <span class="muted">{{ admin.session?.name }}<br />{{ admin.session ? admin.roleName(admin.session.role) : '' }}</span>
+          <button class="btn btn-small" @click="admin.leave">Zum Spiel</button>
+        </div>
       </div>
     </aside>
-    <main><component :is="VIEWS[admin.page]" v-if="admin.page" :key="admin.page" /></main>
+    <main @click="menu = false"><component :is="VIEWS[admin.page]" v-if="admin.page" :key="admin.page" /></main>
   </div>
   <MessagePage v-else title="Verbindung wird aufgebaut" />
 </template>
 
 <style scoped>
-.admin { display: grid; grid-template-columns: 190px minmax(0, 1fr); height: 100%; }
+.admin { display: grid; grid-template-columns: 222px minmax(0, 1fr); height: 100%; }
 aside { display: flex; flex-direction: column; min-height: 0; background: var(--brand-black); border-right: 1px solid var(--line); }
-.wordmark { padding: 12px; font: italic 800 19px var(--font-logo); color: #fff; }
+.top { display: grid; }
+.fold { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+.wordmark { padding: 12px 12px 10px; font: italic 800 19px var(--font-logo); color: #fff; }
 .wordmark b { color: var(--brand-red); font-weight: inherit; }
-nav { flex: 1; overflow: auto; }
-nav a { display: block; padding: 9px 12px; border-left: 3px solid transparent; color: var(--text); text-decoration: none; }
-nav a:hover { background: var(--surface-2); }
-nav a[aria-current] { border-color: var(--accent); background: var(--surface-3); color: #fff; font-weight: 600; }
-.count { float: right; min-width: 21px; margin-left: 6px; padding: 0 6px; border-radius: 11px; background: var(--brand-red); color: #fff; font: 700 13px/21px var(--font-body); text-align: center; }
-.foot { display: grid; gap: 6px; padding: 12px; }
+.burger, .here { display: none; }
+.foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px; border-top: 1px solid var(--line); font-size: 13px; }
+.foot .btn { flex: none; }
 main { min-width: 0; min-height: 0; overflow: auto; background: var(--surface-1); }
 @media (max-width: 800px) {
-  .admin { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); }
-  aside { flex-direction: row; align-items: center; border-right: 0; border-bottom: 1px solid var(--line); }
-  .wordmark, .foot .muted { display: none; }
-  nav { display: flex; }
-  nav a { border-left: 0; border-bottom: 3px solid transparent; white-space: nowrap; }
+  .admin { position: relative; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); }
+  aside { border-right: 0; border-bottom: 1px solid var(--line); }
+  .top { display: flex; align-items: center; gap: 10px; padding: 7px 10px; }
+  .wordmark { display: none; }
+  .burger { display: inline-flex; align-items: center; padding: 8px 10px; }
+  .here { display: block; margin-right: auto; color: #fff; }
+  .fold { display: none; }
+  .unfolded aside { position: absolute; inset: 0; z-index: 1000; }
+  .unfolded .fold { display: flex; }
 }
 </style>

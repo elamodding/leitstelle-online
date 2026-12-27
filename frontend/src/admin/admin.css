@@ -29,3 +29,5 @@ textarea.input { resize: vertical; min-height: 64px; font: inherit; color: inher
 .tabbar button { padding: 8px 12px; background: none; border: 0; border-bottom: 3px solid transparent; }
 .tabbar button[aria-pressed='true'] { border-color: var(--accent); color: #fff; font-weight: 600; }
 .btn[aria-pressed='true'] { border-color: #fff; background: var(--hover); color: #fff; }
+.count { display: inline-block; min-width: 20px; margin-left: 6px; padding: 0 6px; border-radius: 10px; background: var(--brand-red); color: #fff; font: 700 12px/20px var(--font-body); text-align: center; }
+.count.soft { background: var(--surface-3); box-shadow: inset 0 0 0 1px var(--border); }

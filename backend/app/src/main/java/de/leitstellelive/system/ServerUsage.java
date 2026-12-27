@@ -38,7 +38,7 @@ public class ServerUsage {
     public record Usage(Sample now, List<Sample> samples, List<Table> tables) {
     }
 
-    private static final int KEEP_DAYS = 90;
+    private static final int KEEP_DAYS = 800;
     private static final int POINTS = 300;
     private static final int TABLES = 8;
     private static final Path MEMORY = Path.of("/proc/meminfo");

@@ -32,6 +32,7 @@ Pakete unter `backend/app/src/main/java/de/leitstellelive`:
 | `core` | Event-Bus (`GameEvents`), Fehlerformat, Spieleinstellungen (`GameSettings`), JSON- und SQL-Hilfen |
 | `users` | Konten, Anmeldung, Rollen, Sicherheit, IP-Sperren, Rate-Limits, Anmeldeprotokoll, Postfach, `--create-admin`, `--reset-password`, `--reset-2fa` |
 | `admin` | REST unter `/api/v1/admin`, Rechte, zweiter Faktor, Audit-Log, Spielerverwaltung, Massenaktionen, Dashboard |
+| `insights` | Auswertungen für das Team: je Thema eine Klasse `…Sheet`, die Kennzahlen, Diagramme und Tabellen beschreibt; `PlayerDays` zählt Spielminuten je Tag |
 | `content` | Katalog (Gebäude, Fahrzeuge, Lehrgänge, Einsatzvorlagen), Laden der Startdaten, Bearbeiten der Inhalte (`ContentService`), Symbole (`IconService`) |
 | `buildings` | Gebäude bauen, Bauzeiten, Ausbaustufen, Erweiterungen und Abriss (`ConstructionService`, Job `building.construction`), Betten und Zellen, Dienste der Freiwilligen (`DutyPlan`, `DutyService`) |
 | `vehicles` | Fahrwege und Fahrzeiten (`Journeys`), Ausrückzeit der Freiwilligen (`Turnout`), Fahrzeuge kaufen, umbenennen, verlegen, freigeben, Rückfahrt, Einsatzhistorie, Funkrufnamen |
@@ -488,8 +489,17 @@ Paket `admin`; Eingriffe in Spielobjekte liegen in den Fachpaketen (`missions/Mi
 
 `AdminGuard` ist ein Interceptor auf `/api/v1/admin/**`: Teamrolle (sonst 404), bestätigter zweiter Faktor
 (sonst 428), Recht aus `@Requires` an Methode oder Klasse (sonst 403). Ohne `@Requires` darf nur der Owner.
+`@Requires(team = true)` lässt jede Teamrolle zu, die Antwort richtet sich dann nach ihren Rechten (`OverviewController`).
 Die Ausnahme vom zweiten Faktor ist `AdminSessionController`. Rechte je Rolle stehen in `role_permissions`,
 `OWNER` hat alle. Änderungen erhöhen `session_version` und beenden damit die Sitzungen der Rolle.
+
+### Seiten, Reiter und Statistiken
+
+`admin/pages.ts` ist die eine Liste aller Seiten, Gruppen und Reiter. Navigation und Suche lesen daraus. `useTab` liest den Reiter aus der Adresse
+(`/admin/<Seite>/<Reiter>`), Aufgaben und Treffer der Suche verweisen auf dieselben Schlüssel.
+
+Ein neues Diagramm braucht nur eine Zeile in der passenden `…Sheet`-Klasse: Das Frontend zeichnet jeden `Report`, ohne die Themen zu kennen. Die Farben in
+`admin/insights.ts` sind in dieser Reihenfolge auf Unterscheidbarkeit geprüft.
 
 ### Zweiter Faktor
 

@@ -23,20 +23,28 @@ class RequestStats extends OncePerRequestFilter {
     private final long[] minute = new long[MINUTES];
     private final long[] requests = new long[MINUTES];
     private final long[] errors = new long[MINUTES];
+    /** Seit der letzten Messung für den Verlauf. */
+    private long total;
+    private long failures;
+    private long millis;
 
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
         boolean failed = true;
+        long start = System.nanoTime();
         try {
             chain.doFilter(request, response);
             failed = response.getStatus() >= 500;
         } finally {
-            count(failed);
+            count(failed, (System.nanoTime() - start) / 1_000_000);
         }
     }
 
-    private synchronized void count(boolean failed) {
+    private synchronized void count(boolean failed, long duration) {
+        total++;
+        millis += duration;
+        failures += failed ? 1 : 0;
         long now = System.currentTimeMillis() / 60_000;
         int slot = (int) (now % MINUTES);
         if (minute[slot] != now) {
@@ -48,6 +56,15 @@ class RequestStats extends OncePerRequestFilter {
         if (failed) {
             errors[slot]++;
         }
+    }
+
+    /** Anfragen, Fehler und Dauer seit dem letzten Aufruf, danach beginnt die Zählung neu. */
+    synchronized long[] drain() {
+        long[] result = {total, failures, millis};
+        total = 0;
+        failures = 0;
+        millis = 0;
+        return result;
     }
 
     synchronized Numbers last15Minutes() {

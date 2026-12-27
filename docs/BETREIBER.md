@@ -2,6 +2,22 @@
 
 Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 
+## 0.83.0
+
+Das Admin-Panel ist neu aufgebaut. Alle bisherigen Funktionen sind noch da, manche an einem anderen Platz.
+
+- **Navigation in Gruppen** mit Symbolen und roten Zahlen, wo etwas wartet. Auf dem Handy ein ausklappbares Menü
+- **Suche mit Strg+K** über Seiten, alle Einstellungen, Spieler, Verbünde und Tickets
+- **Übersicht** statt Dashboard: was zu erledigen ist, was ansteht, heute gegen gestern, wer online ist
+- **Statistiken:** neun Themen, Zeiträume bis zwei Jahre, Vergleich mit dem Zeitraum davor, Tabellen und CSV. Neues Recht „Statistiken …“, nach dem Update bei allen Rängen
+  mit „Wirtschaft“. Namen, Team und Server sehen sie darin nur mit den Rechten dafür
+- **Spieleinstellungen** nach Gruppen, mit Suche, Standardwert und „zurücksetzen“
+- **Spielerliste** mit Filtern, Sortierung und CSV ohne E-Mail-Adressen
+- **System** in Reitern: Spieleinstellungen, Wartungsmodus, Warteschlange, Backups und Straßendaten, Zurücksetzen
+- **Datenschutz:** Der Server speichert neu je Spieler und Tag die verbundenen Minuten. Ergänzt eure Datenschutzerklärung
+- **Aufbewahrung:** Die Messwerte alle fünf Minuten bleiben jetzt 800 statt 90 Tage, damit Vergleiche über Jahre möglich sind. Das sind höchstens rund 230.000 kleine Zeilen
+- Die Datenbankmigration V140 läuft automatisch
+
 ## 0.82.0
 
 - **Reserve:** Spieler können Fahrzeuge zurückhalten, einzustellen gibt es nichts. Die Datenbankmigration V139 läuft automatisch

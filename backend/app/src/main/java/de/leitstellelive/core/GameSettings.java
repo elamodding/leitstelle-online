@@ -21,6 +21,7 @@ public class GameSettings {
 
     private final JdbcClient db;
     private final Json json;
+    private volatile JsonNode standards;
     private final ShortCache<Map<String, JsonNode>> cache = new ShortCache<>(this::load);
 
     public GameSettings(JdbcClient db, Json json) {
@@ -34,12 +35,27 @@ public class GameSettings {
      */
     @PostConstruct
     void addNew() throws IOException {
-        try (InputStream in = new ClassPathResource("seed/settings.json").getInputStream()) {
-            json.read(new String(in.readAllBytes(), StandardCharsets.UTF_8), JsonNode.class).fields()
-                    .forEachRemaining(e -> db.sql("INSERT INTO game_settings (key, value_json) VALUES (:key, :value::jsonb) ON CONFLICT DO NOTHING")
-                            .param("key", e.getKey()).param("value", e.getValue().toString()).update());
-        }
+        standards().fields().forEachRemaining(e -> db.sql("INSERT INTO game_settings (key, value_json) VALUES (:key, :value::jsonb) ON CONFLICT DO NOTHING")
+                .param("key", e.getKey()).param("value", e.getValue().toString()).update());
         forget();
+    }
+
+    private JsonNode standards() throws IOException {
+        if (standards == null) {
+            try (InputStream in = new ClassPathResource("seed/settings.json").getInputStream()) {
+                standards = json.read(new String(in.readAllBytes(), StandardCharsets.UTF_8), JsonNode.class);
+            }
+        }
+        return standards;
+    }
+
+    /** Vorgabe des Spiels, unabhängig davon, was das Team eingestellt hat. */
+    public JsonNode standard(String key) {
+        try {
+            return standards().get(key);
+        } catch (IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
     }
 
     public long getLong(String key) {

@@ -29,7 +29,7 @@ public class TicketService {
             this.label = label;
         }
 
-        String label() {
+        public String label() {
             return label;
         }
     }

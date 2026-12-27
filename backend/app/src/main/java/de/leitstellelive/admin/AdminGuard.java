@@ -51,7 +51,7 @@ class AdminGuard implements WebMvcConfigurer, HandlerInterceptor {
             requires = AnnotatedElementUtils.findMergedAnnotation(method.getBeanType(), Requires.class);
         }
         if (user.role() != Role.OWNER && (requires == null
-                || Collections.disjoint(access.permissions(user.role()), List.of(requires.value())))) {
+                || !requires.team() && Collections.disjoint(access.permissions(user.role()), List.of(requires.value())))) {
             throw ApiException.forbidden("Dafür fehlt dir das Recht.");
         }
         return true;

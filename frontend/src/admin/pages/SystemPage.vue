@@ -5,7 +5,9 @@ import { adminApi } from '../api'
 import SettingsForm from '../components/SettingsForm.vue'
 import { formatStamp, fromLocalInput } from '../dates'
 import { JOB_LABEL } from '../labels'
+import TabBar from '../components/TabBar.vue'
 import { useAdmin } from '../store'
+import { useTab } from '../tabs'
 import type { SystemOverview } from '../types'
 import HardReset from './system/HardReset.vue'
 import ServerTasks from './system/ServerTasks.vue'
@@ -15,6 +17,10 @@ const admin = useAdmin()
 const data = ref<SystemOverview>()
 const at = ref('')
 const busy = ref(false)
+const { tabs, tab, rest, open } = useTab('system')
+/** Zurücksetzen darf nur der Owner. */
+const shownTabs = computed(() => tabs.filter((t) => !t.owner || admin.isOwner))
+const counts = computed(() => ({ warteschlange: data.value?.stuck.length }))
 let timer: ReturnType<typeof setInterval> | undefined
 
 async function load() {
@@ -50,8 +56,9 @@ async function restart() {
 <template>
   <section class="page">
     <div class="page-head"><h1>System</h1></div>
+    <TabBar :tabs="shownTabs" :tab="tab" :counts="counts" @open="open($event as typeof tab)" />
     <template v-if="data">
-      <div class="boxes">
+      <div v-if="tab === 'wartung'" class="boxes">
         <section class="box">
           <h2>Wartungsmodus</h2>
           <p role="status">{{ maintenance }}</p>
@@ -64,6 +71,8 @@ async function restart() {
             <button class="btn" :disabled="busy">Planen</button>
           </form>
         </section>
+      </div>
+      <div v-else-if="tab === 'warteschlange'" class="boxes">
         <section class="box">
           <h2>Warteschlange</h2>
           <div class="scroll">
@@ -83,10 +92,9 @@ async function restart() {
           <div class="actions"><button class="btn" :disabled="!data.stuck.length" @click="restart">Hängende Aufgaben neu starten</button></div>
         </section>
       </div>
-      <ServerTasks :tasks="data.tasks" :routing="data.routing" @changed="load" />
-      <HardReset v-if="admin.isOwner" :parts="data.resetParts" :available="data.tasks.available" :busy="data.tasks.busy" @changed="load" />
-      <h2>Spieleinstellungen</h2>
-      <SettingsForm :settings="data.settings" :save="adminApi.saveSystem" @saved="data.settings = $event" />
+      <ServerTasks v-else-if="tab === 'backups'" :tasks="data.tasks" :routing="data.routing" @changed="load" />
+      <HardReset v-else-if="tab === 'zuruecksetzen' && admin.isOwner" :parts="data.resetParts" :available="data.tasks.available" :busy="data.tasks.busy" @changed="load" />
+      <SettingsForm v-else :settings="data.settings" :focus="rest" :save="adminApi.saveSystem" @saved="data.settings = $event" />
     </template>
   </section>
 </template>

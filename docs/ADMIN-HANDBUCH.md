@@ -67,7 +67,8 @@ Die Ränge mit vielen Rechten im Einzelnen:
 
 | Recht | Admin | Moderator | Content-Team | Supporter |
 |---|---|---|---|---|
-| Dashboard und Systemzustand ansehen | ja | ja | ja | ja |
+| Übersicht und Systemzustand ansehen | ja | ja | ja | ja |
+| Statistiken ansehen, ab Werk auch die Content-Leitung | ja | | | |
 | Live-Leitstand ansehen | ja | ja | | ja |
 | Einsätze erzeugen und steuern, Fahrzeuge zurückholen | ja | | | |
 | Spieler ansehen | ja | ja | | ja |
@@ -102,7 +103,8 @@ Nach dem Wiedereinschalten sehen Spieler die Schilder im Verbund, sobald sie neu
 
 | Seite | Recht | Aufgaben |
 |---|---|---|
-| Dashboard | Dashboard | Kennzahlen, Verläufe, Systemzustand |
+| Übersicht | Dashboard | Was zu erledigen ist, Termine, Kennzahlen, Verläufe, Systemzustand |
+| Statistiken | Statistiken | Neun Themen mit Kennzahlen, Diagrammen und Tabellen |
 | Live-Leitstand | Leitstand ansehen | Lage aller Spieler, Einsätze erzeugen und steuern |
 | Spieler | Spieler ansehen | Suche, Spielerakte, Eingriffe |
 | Verbünde | Verbünde verwalten | Profil, Mitglieder, Kasse, Zusammenlegen, Auflösen |
@@ -125,16 +127,46 @@ Nach dem Wiedereinschalten sehen Spieler die Schilder im Verbund, sobald sie neu
 
 Die Navigation zeigt nur Seiten, für die das Recht vorliegt.
 
-## Dashboard
+- **Gruppen:** Überblick, Spieler, Spielinhalte, Wirtschaft und Belohnungen, Betrieb. Ein Klick auf den Namen klappt eine Gruppe zu, das merkt
+  sich der Browser. Auf dem Handy öffnet der Knopf oben links das Menü
+- **Rote Zahlen** neben einer Seite: So viel wartet dort, etwa Meldungen oder offene Tickets. Jeder sieht nur, was er selbst bearbeiten darf
+- **Suchen** (oben links oder Strg+K): findet Seiten, Reiter, jede Einstellung, Spieler (Name, E-Mail, Nummer), Verbünde und Tickets. Pfeiltasten
+  und Eingabe genügen. Ein Treffer bei den Einstellungen führt genau zu diesem Feld
+- **Reiter stehen in der Adresse.** Du kannst einen Link auf „System“ → „Warteschlange“ also kopieren und im Team weitergeben
 
+## Übersicht
+
+- **Zu erledigen:** Meldungen, eingereichte Grafiken, Töne und Einsätze, Tickets, hängende Aufgaben, volle Festplatte und Ähnliches, Dringendes zuerst.
+  Ein Klick führt zur richtigen Stelle
+- **Läuft und steht an:** Events, geplante Lagen, Verbandsevents, geplante Updates und Wartungen der nächsten 30 Tage
+- **Neue Version:** Der Owner sieht oben, wenn ein Update bereitliegt
+- **Heute, verglichen mit gestern um diese Zeit:** neue und aktive Spieler, Einsätze, Alarmierungen, Chat, Tickets
+- **Gerade online:** Namen mit Rang und Verbund, ein Klick öffnet die Spielerakte (nur mit dem Recht „Spieler ansehen“)
 - Kacheln: Spieler online, Registrierungen (heute, 7 Tage), offene Einsätze, Alarmierungen je Minute (Mittel
   der letzten 5 Minuten), Verbünde, offene Meldungen (Chatnachrichten und Profile), offene Tickets, Credits im
   Umlauf
 - Diagramme (24 Stunden oder 7 Tage): Spieler online, neue Einsätze je Stunde, Credits im Umlauf
-- Messwerte alle 5 Minuten, Aufbewahrung 90 Tage. Direkt nach dem Update sind die Verläufe noch leer
+- Messwerte alle 5 Minuten, Aufbewahrung 800 Tage. Direkt nach dem Update sind die Verläufe noch leer
 - Systemzustand: Version, Laufzeit, Prozessor, Arbeitsspeicher, Datenbank- und Live-Verbindungen,
   überfällige Aufgaben, Antwortzeit Routing, Fehlerrate der letzten 15 Minuten
 - Karte: Schwerpunkte der offenen Einsätze
+
+## Statistiken
+
+Eigenes Recht „Statistiken …“. Nach dem Update haben es alle Ränge, die schon „Wirtschaft“ hatten.
+Manches braucht ein weiteres Recht: Namen und Listen einzelner Spieler das Recht, Spieler anzusehen, das Thema „Support und Team“ das Protokoll, das Thema „Server“ die
+Systemeinstellungen.
+
+- **Themen:** Spieler, Einsätze, Wirtschaft, Gebäude und Fahrzeuge, Personal, Verbünde, Community, Support und Team, Server
+- **Zeitraum:** 24 Stunden bis 2 Jahre. Jede Kennzahl zeigt die Veränderung zum gleich langen Zeitraum davor: Grün ist gut, Rot ist schlecht, Grau ist neutral
+- **Diagramme:** Fahre mit der Maus darüber oder tippe darauf, um die Werte zu sehen. „Tabelle“ zeigt dieselben Zahlen als Liste, „CSV“ speichert sie für Excel
+- **Tabellen:** Ein Klick auf einen Spaltenkopf sortiert. Spieler und Verbünde führen zu ihrem Eintrag
+- **Stand:** Die Zahlen werden kurz zwischengespeichert, „Neu berechnen“ holt sie frisch. Der Server rechnet immer nur ein Thema zugleich, damit das Spiel nichts davon merkt.
+  Dauert eine Abfrage länger als eine Minute, bricht er sie ab
+- **Gelöschte Daten:** Chatnachrichten bewahrt der Server 30 Tage auf, Anmeldungen 90 Tage. Reicht der Vergleich weiter zurück, fehlt er bei diesen Zahlen
+- **Spielzeit** misst der Server erst seit diesem Update. Davor zählen nur die Tage, an denen jemand sich angemeldet oder Fahrzeuge alarmiert hat, höchstens 90 Tage zurück. Anfragen, Fehler und Antwortzeiten des Servers
+  gibt es ebenfalls erst ab jetzt
+- Social-Media-Accounts zählen nirgends mit
 
 ## Live-Leitstand
 
@@ -247,6 +279,9 @@ für hängende Fahrzeuge, ein laufender Transport endet).
 - Geänderte Inhalte, Gebäude oder Fahrzeuge erscheinen ohne Neuladen
 
 ## Spielerverwaltung
+
+**Liste:** Neben der Suche wählst du, wen du sehen willst: gerade online, neu, seit 30 Tagen weg, ohne Gebäude, ohne Verbund, Team, verwarnt, gesperrt und mehr.
+Ein Klick auf einen Spaltenkopf sortiert. „Als CSV speichern“ sichert die ganze Auswahl.
 
 Suche nach Teil von Name oder E-Mail-Adresse, genauer Nummer oder genauer IP-Adresse, 50 Treffer je Seite.
 
@@ -798,9 +833,17 @@ Ticket wieder.
 
 ## System
 
+### Spieleinstellungen
+
+- Links stehen die Gruppen, rechts die Felder der gewählten Gruppe. Das Suchfeld durchsucht alle Gruppen auf einmal
+- **Vom Standard abgewichen:** Neben der Gruppe steht, wie viele Werte ihr geändert habt. Am Feld steht der Standard, „zurücksetzen“ trägt ihn wieder ein.
+  „Nur vom Standard abweichende“ zeigt alle auf einen Blick
+- Gespeichert wird erst mit „Speichern“. Geänderte Felder sind bis dahin gelb markiert
+- Unter „Wirtschaft“ sieht das Formular genauso aus
+
 ### Wartung ankündigen
 
-1. „System“, Kasten „Wartungsmodus“, bei „Beginn planen“ Datum und Uhrzeit wählen (höchstens 30 Tage voraus),
+1. „System“ → „Wartungsmodus“, bei „Beginn planen“ Datum und Uhrzeit wählen (höchstens 30 Tage voraus),
    „Planen“
 2. Spieler sehen „Wartung ab … Uhr“, in der letzten Stunde mit Countdown
 3. Zum Zeitpunkt schaltet sich der Wartungsmodus ein. Teammitglieder können weiterspielen und prüfen
@@ -1133,6 +1176,12 @@ und werden nicht automatisch gelöscht. Nicht protokolliert: Ansehen, Anmeldunge
 über die Kommandozeile.
 
 ## Datenschutz
+
+### Spielzeit
+
+- Gespeichert: je Spieler und Tag, wie viele Minuten er verbunden war. Uhrzeiten, Orte und Inhalte nicht
+- Nötig für die Statistiken über Spielzeit und wiederkehrende Spieler. Mit dem Konto verschwinden die Einträge. Nimm das in deine Datenschutzerklärung auf
+- Die CSV-Datei der Spielerliste enthält keine E-Mail-Adressen
 
 ### Echte Stimmen
 

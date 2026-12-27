@@ -53,7 +53,7 @@ class DashboardController {
                      SystemState system) {
     }
 
-    private static final int KEEP_DAYS = 90;
+    private static final int KEEP_DAYS = 800;
 
     /** Einsätze {@code m} von Social-Media-Konten zählen nirgends mit. */
     private static final String COUNTED = "NOT EXISTS (SELECT 1 FROM users s WHERE s.id = m.user_id AND s.social)";
@@ -139,8 +139,10 @@ class DashboardController {
     @Scheduled(cron = "0 */5 * * * *")
     void sample() {
         long slot = Instant.now().getEpochSecond() / 300 * 300;
-        db.sql("INSERT INTO stats_samples SELECT :at, :online, (SELECT count(*) FROM missions m WHERE state = 'OPEN' AND " + COUNTED + "), "
-                        + "(SELECT coalesce(sum(credits), 0) FROM users WHERE NOT social) ON CONFLICT DO NOTHING")
+        long[] load = requests.drain();
+        db.sql("INSERT INTO stats_samples (at, online, open_missions, credits_total, requests, errors, millis) SELECT :at, :online, (SELECT count(*) FROM missions m WHERE state = 'OPEN' AND " + COUNTED + "), "
+                        + "(SELECT coalesce(sum(credits), 0) FROM users WHERE NOT social), :requests, :errors, :millis ON CONFLICT DO NOTHING")
+                .param("requests", load[0]).param("errors", load[1]).param("millis", load[2])
                 .param("at", Sql.ts(Instant.ofEpochSecond(slot))).param("online", presence.onlineCount()).update();
         db.sql("DELETE FROM stats_samples WHERE at < :limit")
                 .param("limit", Sql.ts(Instant.now().minus(Duration.ofDays(KEEP_DAYS)))).update();

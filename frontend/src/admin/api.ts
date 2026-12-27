@@ -1,6 +1,7 @@
 import { request, requestFile, upload } from '@/lib/api'
 import type { OwnMissionEntry, AllianceBoard, EarnedMedal, ForumPost, HolidayKey, Medal, AllianceAd, AllianceEvents, AllianceImageKind, AllianceProfile as OwnProfile, RankDraft as AllianceRankDraft, Article, Booster, Building, CreatorPlan, DutyHours, GalleryEntry, SoundGalleryEntry, GameEvent, GlobalSchool, Gift, PersonKind, Ticket, TicketState, SpecialReward, StagingArea, TicketThread, Transaction, RefitKind, Vehicle } from '@/lib/types'
-import type { OwnMissionWork,
+import type { InsightChoices, Report } from './insights'
+import type { AdminOverview, AdminTask, PlayerSearch, SearchHit, OwnMissionWork,
   Account, Address, AdminSession, HolidayOverview, HolidayPlan, GlobalArea, GlobalSchoolDraft, AiAttempt, AiState, SpeechChoices, SpeechState, LoginsState, SiteState, MailState, MilestoneOverview, MilestonePlan, MedalOverview, QuestAdminOverview, QuestPlan, NewsletterAdmin, RadioLines, DiscordGiveaway, DiscordQuestion, QuestionTrial, DiscordMode, DiscordOptions, DiscordPortal, DiscordState, DiscordTikTok, ServerUsage, UsageSample, AllianceDetail, AllianceImage, AllianceRow, Announcement, AuditEntry, BoosterGrant, BoosterOverview, CreatorAdminCode, CreatorOverview, CreatorPlayer, BulkOverview, BulkRequest,
   Callsigns, CallsignScheme, Choices, Communication, ContentData, ContentItem, ContentKind, ContentVersion, DashboardData,
   DeployRequest, Deployment, Economy, EventDraft, EventRow, EventTemplate, GraphicsWork, SoundsWork, Icon, IpBlock, Login, LoginKind,
@@ -33,6 +34,12 @@ export const adminApi = {
   choices: () => get<Choices>('/choices'),
   targets: (q: string) => get<{ players: Named[]; alliances: Named[] }>(`/targets${query({ q })}`),
   dashboard: () => get<DashboardData>('/dashboard'),
+  overview: () => get<AdminOverview>('/overview'),
+  tasks: () => get<AdminTask[]>('/tasks'),
+  search: (q: string) => get<SearchHit[]>(`/search${query({ q })}`),
+  insights: () => get<InsightChoices>('/insights'),
+  /** `undefined`, solange der Server noch rechnet. */
+  insight: (topic: string, days: number, fresh: boolean) => get<Report | undefined>(`/insights/${topic}${query({ days, fresh: fresh || undefined })}`),
 
   live: () => get<Situation>('/live'),
   deployments: () => get<Deployment[]>('/deployments'),
@@ -51,7 +58,7 @@ export const adminApi = {
   finishMission: (id: number, reward: boolean) => post(`/missions/${id}/finish`, { reward }),
   deleteMission: (id: number) => remove(`/missions/${id}`),
 
-  players: (q: string, page: number) => get<PlayerRow[]>(`/players${query({ q, page })}`),
+  players: (search: PlayerSearch) => get<PlayerRow[]>(`/players${query({ ...search })}`),
   player: (id: number) => get<PlayerDetail>(`/players/${id}`),
   playerTransactions: (id: number, before: number) =>
     get<Transaction[]>(`/players/${id}/transactions${query({ before })}`),

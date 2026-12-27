@@ -19,7 +19,7 @@ public class LoginLog {
     public record Entry(Kind kind, String ip, String userAgent, Instant createdAt) {
     }
 
-    private static final int KEEP_DAYS = 90;
+    public static final int KEEP_DAYS = 90;
 
     private final JdbcClient db;
 
