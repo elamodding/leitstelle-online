@@ -7,9 +7,15 @@ import de.leitstellelive.core.ApiException;
 import de.leitstellelive.core.GameEvents.CatalogChanged;
 import de.leitstellelive.core.GameEvents.WorldChanged;
 import de.leitstellelive.core.GameSettings;
+import de.leitstellelive.help.KnowledgeSource;
+import de.leitstellelive.help.Piece;
+import java.text.NumberFormat;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
+import java.util.stream.Collectors;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -17,7 +23,10 @@ import org.springframework.transaction.annotation.Transactional;
 
 /** Spieleinstellungen, die sich im Admin-Bereich ändern lassen, mit ihren erlaubten Werten. */
 @Service
-class SettingsService {
+class SettingsService implements KnowledgeSource {
+
+    /** Gruppen, die nur das Team etwas angehen. */
+    private static final Set<String> INTERNAL = Set.of("E-Mail", "Newsletter", "Funksprüche durch die KI", "Fehlalarme", "Kartengrenzen", "Updates");
 
     enum Page { ECONOMY, SYSTEM }
 
@@ -388,6 +397,31 @@ class SettingsService {
 
     private static Definition system(String group, String key, String label, Kind kind, double min, double max) {
         return new Definition(Page.SYSTEM, group, key, label, kind, min, max);
+    }
+
+    /** Damit beantwortet der Fragen-Kanal auf Discord Fragen nach Zahlen. Technisches und die KI selbst bleiben außen vor. */
+    @Override
+    public List<Piece> pieces() {
+        return DEFINITIONS.stream().filter(d -> !INTERNAL.contains(d.group)).map(d -> new Piece(Piece.Source.SETTING, d.group, d.label + ": " + shown(d), 1)).toList();
+    }
+
+    /** Eine abgeschaltete Funktion hebt alles auf, was das Handbuch über sie sagt. */
+    @Override
+    public String always() {
+        String off = DEFINITIONS.stream().filter(d -> d.group.equals("Funktionen") && !settings.getBoolean(d.key)).map(Definition::label)
+                .collect(Collectors.joining("; "));
+        return off.isEmpty() ? "" : "Diese Funktionen sind zurzeit abgeschaltet: " + off;
+    }
+
+    private String shown(Definition d) {
+        JsonNode value = settings.get(d.key);
+        NumberFormat format = NumberFormat.getInstance(Locale.GERMANY);
+        return switch (d.kind) {
+            case BOOLEAN -> value.asBoolean() ? "ja" : "nein";
+            case FACTOR -> format.format(Math.round(value.asDouble() * 100)) + " Prozent";
+            case CHOICE -> d.options.get(value.asInt());
+            case INTEGER, DECIMAL -> format.format(value.asDouble());
+        };
     }
 
     List<Setting> of(Page page) {

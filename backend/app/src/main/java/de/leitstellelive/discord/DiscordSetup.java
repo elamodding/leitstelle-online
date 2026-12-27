@@ -94,6 +94,7 @@ final class DiscordSetup {
     static final String LINK = "channel:link";
     static final String HALL = "channel:hall";
     static final String QUIZ = "channel:quiz";
+    static final String QUESTIONS = "channel:questions";
     static final String GIVEAWAYS = "channel:giveaways";
     /** Wer ihn betritt, bekommt einen eigenen Sprachkanal. */
     static final String ROOM_DOOR = "voice:door";
@@ -103,6 +104,7 @@ final class DiscordSetup {
             Permission.MESSAGE_ATTACH_FILES, Permission.MESSAGE_EMBED_LINKS);
     static final Set<Permission> WRITE = EnumSet.of(Permission.MESSAGE_SEND, Permission.CREATE_PUBLIC_THREADS,
             Permission.CREATE_PRIVATE_THREADS, Permission.MESSAGE_SEND_IN_THREADS);
+    static final Set<Permission> THREADS = EnumSet.of(Permission.CREATE_PUBLIC_THREADS, Permission.CREATE_PRIVATE_THREADS);
     private static final Set<Permission> SEE = EnumSet.of(Permission.VIEW_CHANNEL, Permission.VOICE_CONNECT);
 
     /** Ohne diese Rechte richtet der Bot nichts ein. Rechte kann er nur vergeben, wenn er sie selbst hat. */
@@ -207,6 +209,9 @@ final class DiscordSetup {
             message("text:tickets", tickets, "tickets", intro, ActionRow.partitionOf(options.topics().stream()
                     .map(t -> Button.primary("ticket:open:" + DiscordLayout.plain(t.label()), t.label())).toList()));
             links.add(link("🎫", "Ticket", tickets));
+        }
+        if (options.life().questions().on()) {
+            links.add(link("🤖", "Frag die KI", channel(QUESTIONS, start, DiscordQuestions.NAME, DiscordQuestions.TOPIC, Access.ASK, true)));
         }
         news(split ? category("category:news", "📰 Neuigkeiten", Access.READ, true) : start);
         fun();
@@ -663,8 +668,9 @@ final class DiscordSetup {
         }
         channel.upsertPermissionOverride(guild.getSelfMember()).grant(allowed()).complete();
         staff.forEach(role -> channel.upsertPermissionOverride(role).grant(allowed()).complete());
-        channel.upsertPermissionOverride(guild.getPublicRole()).deny(wanted).complete();
-        log.accept(name + (access == Access.TEAM ? " ist jetzt nur für das Team sichtbar" : access == Access.SHOW ? " zeigt jetzt nur noch eine Zahl" : " kann jetzt nur das Team beschreiben"));
+        channel.upsertPermissionOverride(guild.getPublicRole()).grant(access == Access.ASK ? Set.of(Permission.MESSAGE_SEND) : Set.of()).deny(wanted).complete();
+        log.accept(name + (access == Access.TEAM ? " ist jetzt nur für das Team sichtbar" : access == Access.SHOW ? " zeigt jetzt nur noch eine Zahl"
+                : access == Access.ASK ? " nimmt jetzt Fragen an" : " kann jetzt nur das Team beschreiben"));
     }
 
     /** Setzt die Rechte eines Kanals genau so, wie der Bot ihn neu anlegen würde. */
@@ -690,12 +696,12 @@ final class DiscordSetup {
         Map<IPermissionHolder, List<Set<Permission>>> result = new LinkedHashMap<>();
         result.put(guild.getSelfMember(), List.of(allowed(), Set.of()));
         staff.forEach(role -> result.put(role, List.of(allowed(), Set.of())));
-        result.put(guild.getPublicRole(), List.of(Set.of(), closed(access)));
+        result.put(guild.getPublicRole(), List.of(access == Access.ASK ? EnumSet.of(Permission.MESSAGE_SEND) : Set.of(), closed(access)));
         return result;
     }
 
     private static Set<Permission> closed(Access access) {
-        return access == Access.TEAM ? SEE : access == Access.SHOW ? EnumSet.of(Permission.VOICE_CONNECT) : WRITE;
+        return access == Access.TEAM ? SEE : access == Access.ASK ? THREADS : access == Access.SHOW ? EnumSet.of(Permission.VOICE_CONNECT) : WRITE;
     }
 
     private Category category(String key, String plain, Access access, boolean adopt) {

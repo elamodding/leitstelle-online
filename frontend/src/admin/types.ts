@@ -970,8 +970,23 @@ export interface DiscordOptions {
     weekly: boolean
     polls: boolean
     creators: boolean
+    /** Kanal, in dem die KI Fragen beantwortet, dazu eigene Hinweise des Teams. */
+    questions: { on: boolean; perHour: number; perDay: number; notes: string[] }
   }
 }
+
+/** Eine Frage an die KI auf Discord, ohne answer hat sie nicht geantwortet. */
+export interface DiscordQuestion {
+  id: number
+  name: string
+  question: string
+  answer?: string
+  sure?: boolean
+  helpful?: boolean
+  createdAt: string
+}
+
+export interface QuestionTrial { answer: string; sure: boolean; sources: string[] }
 
 export interface DiscordGiveaway {
   id: number

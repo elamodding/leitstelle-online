@@ -10,6 +10,7 @@ import DiscordLife from './discord/DiscordLife.vue'
 import DiscordLook from './discord/DiscordLook.vue'
 import DiscordMembers from './discord/DiscordMembers.vue'
 import DiscordPortal from './discord/DiscordPortal.vue'
+import DiscordQuestions from './discord/DiscordQuestions.vue'
 import DiscordRights from './discord/DiscordRights.vue'
 import DiscordStructure from './discord/DiscordStructure.vue'
 import DiscordTikTok from './discord/DiscordTikTok.vue'
@@ -18,7 +19,7 @@ import DiscordTikTok from './discord/DiscordTikTok.vue'
 const PAGES = [
   { key: 'bot', label: 'Bot und Aufbau' }, { key: 'portal', label: 'Überblick' }, { key: 'struktur', label: 'Kanäle und Texte' },
   { key: 'rechte', label: 'Rollen und Rechte' }, { key: 'aussehen', label: 'Aussehen' }, { key: 'mitglieder', label: 'Verknüpfen und Begrüßen' },
-  { key: 'leben', label: 'Leben und Spiele' }, { key: 'gewinne', label: 'Gewinnspiele' }, { key: 'tiktok', label: 'TikTok' }, { key: 'moderation', label: 'Moderation' },
+  { key: 'leben', label: 'Leben und Spiele' }, { key: 'fragen', label: 'Fragen-Kanal' }, { key: 'gewinne', label: 'Gewinnspiele' }, { key: 'tiktok', label: 'TikTok' }, { key: 'moderation', label: 'Moderation' },
 ] as const
 const FAST_MS = 1_500
 const SLOW_MS = 10_000
@@ -103,6 +104,7 @@ async function save() {
       <DiscordLook v-else-if="page === 'aussehen'" v-model="form" />
       <DiscordMembers v-else-if="page === 'mitglieder'" v-model="form" :members="!active || bot.members" />
       <DiscordLife v-else-if="page === 'leben'" v-model="form" />
+      <DiscordQuestions v-else-if="page === 'fragen'" v-model="form" />
       <DiscordTikTok v-else-if="page === 'tiktok'" v-model="form" :ready="bot.status === 'ONLINE' && !!bot.server" :saved="state.options.tiktok" />
       <DiscordGuard v-else v-model="form" :content="!active || bot.content" />
       <div class="actions sticky">

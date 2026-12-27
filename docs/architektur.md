@@ -56,6 +56,7 @@ Pakete unter `backend/app/src/main/java/de/leitstellelive`:
 | `jobs` | zeitgesteuerte Ereignisse |
 | `routing` | Client für den Routing-Dienst, Routen mit Zeitstempeln |
 | `geo` | Deutschlandgrenze, Kartengrenzen (`PlayArea`), Bundesländer, Ortssuche, Adressen, Import |
+| `help` | Wissen über das Spiel für Antworten der KI (`Knowledge`), Texte in `handbuch.md` |
 | `discord` | Discord-Bot: Verbindung, Einrichtung und Gestaltung des Servers, Tickets, Verknüpfung, Moderation, Meldungen |
 | `realtime` | WebSocket, Live-Updates, Anwesenheit, Trennen ungültiger Verbindungen (`LiveSessions`) |
 | `statistics` | Hilfsfrist, Auslastung, Rangliste (`StatisticsService`), Gebietsabdeckung (`CoverageService`) |
@@ -800,6 +801,14 @@ Jede Funktion hat eine eigene Klasse, `DiscordBot` verteilt nur Ereignisse und d
 eigene des Bots), `DiscordRooms` (Sprachkanäle auf Zeit), `DiscordLevels` (Punkte und Stufen), `DiscordGames` (Quiz und Blitzalarm),
 `DiscordGiveaways`, `DiscordPulse` (Adresse und Zahlen oben in der Kanalliste, Vorschläge). `DiscordLife` hält ihre Einstellungen. Credits bucht immer
 `EconomyService`; wer schon bekommen hat, entscheidet eine Zeile in der Datenbank, nicht der Bot, so zahlt ein Neustart nichts doppelt.
+
+## Fragen an die KI auf Discord
+
+`help/Knowledge` sucht zu einer Frage heraus, was das Spiel über sich weiß, höchstens 9.000 Zeichen. Quellen sind alle `KnowledgeSource`: `Handbook`
+(`handbuch.md`, Platzhalter wie `{missions.perStation}` füllt es aus den Einstellungen), `ContentKnowledge` (Inhalte mit geltenden Preisen),
+`ChangeKnowledge` (Changelog) und `admin/SettingsService` (Einstellungen in Worten). Abgeschaltete Funktionen stehen immer dabei. Die Suche vergleicht
+Wortstämme (`Words`) ohne fremden Dienst, der Index hält fünf Minuten und entsteht nach jeder Änderung neu. `discord/DiscordQuestions` schickt Frage und Auswahl
+an den eingerichteten Anbieter, ohne Namen. **Wer eine Funktion ändert, die im Handbuch vorkommt, ändert `handbuch.md` mit.**
 
 ## Verknüpfen über Discord
 

@@ -1,7 +1,7 @@
 import { request, upload } from '@/lib/api'
 import type { AllianceBoard, EarnedMedal, ForumPost, HolidayKey, Medal, AllianceAd, AllianceEvents, AllianceImageKind, AllianceProfile as OwnProfile, RankDraft as AllianceRankDraft, Article, Booster, Building, CreatorPlan, DutyHours, GalleryEntry, GameEvent, GlobalSchool, Gift, PersonKind, Ticket, TicketState, SpecialReward, StagingArea, TicketThread, Transaction, Vehicle } from '@/lib/types'
 import type {
-  Account, Address, AdminSession, HolidayOverview, HolidayPlan, GlobalArea, GlobalSchoolDraft, AiAttempt, AiState, LoginsState, MailState, MilestoneOverview, MilestonePlan, MedalOverview, QuestAdminOverview, QuestPlan, NewsletterAdmin, RadioLines, DiscordGiveaway, DiscordMode, DiscordOptions, DiscordPortal, DiscordState, DiscordTikTok, ServerUsage, UsageSample, AllianceDetail, AllianceImage, AllianceRow, Announcement, AuditEntry, BoosterGrant, BoosterOverview, CreatorAdminCode, CreatorOverview, CreatorPlayer, BulkOverview, BulkRequest,
+  Account, Address, AdminSession, HolidayOverview, HolidayPlan, GlobalArea, GlobalSchoolDraft, AiAttempt, AiState, LoginsState, MailState, MilestoneOverview, MilestonePlan, MedalOverview, QuestAdminOverview, QuestPlan, NewsletterAdmin, RadioLines, DiscordGiveaway, DiscordQuestion, QuestionTrial, DiscordMode, DiscordOptions, DiscordPortal, DiscordState, DiscordTikTok, ServerUsage, UsageSample, AllianceDetail, AllianceImage, AllianceRow, Announcement, AuditEntry, BoosterGrant, BoosterOverview, CreatorAdminCode, CreatorOverview, CreatorPlayer, BulkOverview, BulkRequest,
   CallsignScheme, Choices, Communication, ContentData, ContentItem, ContentKind, ContentVersion, DashboardData,
   DeployRequest, Deployment, Economy, EventDraft, EventRow, EventTemplate, GraphicsWork, Icon, IpBlock, Login, LoginKind,
   MeasureRequest, MessageCase, MissionContent, MissionDetail, ModerationWaiting, Named, Permission, PlayerDetail, PlayerRow,
@@ -290,6 +290,9 @@ export const adminApi = {
   discordTikTok: () => get<DiscordTikTok>('/discord/tiktok'),
   discordTikTokCheck: () => post<DiscordTikTok>('/discord/tiktok/check'),
   discordTikTokPost: (link: string) => post<DiscordTikTok>('/discord/tiktok/posts', { link }),
+  discordQuestions: () => get<DiscordQuestion[]>('/discord/questions'),
+  tryDiscordQuestion: (question: string) => post<QuestionTrial>('/discord/questions/trial', { question }),
+  deleteDiscordQuestion: (id: number) => remove<DiscordQuestion[]>(`/discord/questions/${id}`),
   discordGiveaways: () => get<DiscordGiveaway[]>('/discord/giveaways'),
   startGiveaway: (draft: { title: string; text: string; credits: number; booster?: Gift; winners: number; endsAt: string }) =>
     post<DiscordGiveaway[]>('/discord/giveaways', draft),

@@ -275,6 +275,7 @@
     "counters": true,
     "weekly": true,
     "polls": true,
-    "creators": true
+    "creators": true,
+    "questions": { "on": true, "perHour": 10, "perDay": 400, "notes": [] }
   }
 }

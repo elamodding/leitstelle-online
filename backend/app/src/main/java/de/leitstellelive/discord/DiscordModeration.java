@@ -121,6 +121,12 @@ public class DiscordModeration {
         return verdict.isEmpty();
     }
 
+    /** Für Text aus einem Formular, den der Bot selbst im Kanal zeigt. */
+    boolean decent(String text) {
+        Guard rules = settings.options().guard();
+        return !rules.on() || !badWord(rules, text);
+    }
+
     private void act(Message message, Member member, Guard rules, Verdict verdict) {
         Guild guild = message.getGuild();
         Map<Long, List<String>> byChannel = verdict.messages().stream().collect(Collectors.groupingBy(Sent::channel,

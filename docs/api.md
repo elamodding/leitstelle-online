@@ -2268,6 +2268,9 @@ Nur der Owner. Die Aufträge (`POST /server/…`) verhalten sich wie die unter [
 | `GET /discord/giveaways` | Gewinnspiele, neueste zuerst: `id`, `title`, `text`, `credits`, `booster`, `winners`, `createdBy`, `createdAt`, `endsAt`, `endedAt`, `cancelled`, `entries`, `won` (Namen) |
 | `POST /discord/giveaways` | `{ "title", "text", "credits", "booster", "winners", "endsAt" }`: starten, `booster` wie beim Vergeben oder weglassen. Ohne Preis: 400, ohne Kanal: 409, Antwort wie `GET` |
 | `DELETE /discord/giveaways/{id}` | absagen, niemand gewinnt. Schon vorbei: 409, Antwort wie `GET` |
+| `GET /discord/questions` | die letzten 200 Fragen an die KI, neueste zuerst: `id`, `name`, `question`, `answer` und `sure` (fehlen ohne Antwort), `helpful` (fehlt ohne Bewertung), `createdAt` |
+| `POST /discord/questions/trial` | `{ "question" }`: Probe, erscheint nicht auf Discord. Antwort: `answer`, `sure`, `sources` (verwendetes Wissen). Kein Schlüssel oder keine Antwort der KI: 409 |
+| `DELETE /discord/questions/{id}` | Frage aus der Liste löschen, Antwort wie `GET` |
 | `DELETE /discord/links/{spieler}` | Verknüpfung lösen, Antwort wie `GET /discord/portal` |
 | `DELETE /discord/incidents/{id}` | Eintrag der Moderation löschen, Antwort wie `GET /discord/portal` |
 | `GET /server/usage?days=1` | `now`, `samples` (Mittelwerte, höchstens rund 300), `tables` (`name`, `size`); 1 bis 90 Tage. Je Messung `at`, `cpu` (Prozent), `memory`, `memoryTotal`, `heap`, `heapMax`, `disk`, `diskTotal`, `database` in Byte |
