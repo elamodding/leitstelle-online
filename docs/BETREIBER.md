@@ -8,7 +8,10 @@ Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
   „Zu erledigen“, neue melden sich wie Grafikpacks von selbst. Löscht das Team ein Bild, verschwinden auch die Kopien. Worauf zu achten ist, steht im
   [Admin-Handbuch](ADMIN-HANDBUCH.md#bilder-für-die-bildersuche-freigeben). Schalter: „System“ → „Spieleinstellungen“ → „Funktionen“ → „Bildersuche“
 - Schon jetzt durchsuchbar sind alle Bilder aus freigegebenen Packs. Wollt ihr das nicht, schaltet die Bildersuche ab
-- Die Datenbankmigration V145 läuft automatisch
+- **Video-Fenster:** Unter „Texte und Symbole“ → „Video-Fenster“ ladet ihr ein Video hoch, das Spieler als verschiebbares Fenster einblenden. MP4 (H.264) oder WebM, höchstens 40 MB, am besten 4:5.
+  Es liegt in der Datenbank und damit auch in jedem Backup. Ohne Video fehlt der Menüpunkt. Nehmt nur Videos, an denen ihr die Rechte habt: Aufnahmen fremder Spiele oder Filme gehören deren Herstellern,
+  auch wenn „No Copyright“ dabeisteht. Schalter: „System“ → „Spieleinstellungen“ → „Funktionen“ → „Video-Fenster über der Karte“
+- Die Datenbankmigrationen V145 und V146 laufen automatisch
 
 ## 0.85.0
 

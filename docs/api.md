@@ -1653,6 +1653,11 @@ erledigte Tickets (409). Bei abgeschalteten Tickets sind nur neue gesperrt (403)
 `{ "reason": "..." }`, höchstens 500 Zeichen, Antwort 204. Eine weitere Meldung zum selben Spieler wird
 verworfen, solange die erste offen ist. Sich selbst: 400, unbekannt: 404.
 
+## Video-Fenster
+
+`world.video` ist die Nummer des Videos, das Spieler über die Karte legen können, sonst fehlt es. `GET /api/v1/videos/{id}` liefert es, auch in Abschnitten (`Range`), dauerhaft im Cache.
+Schalter `videoWindow`.
+
 ## Grafikpacks
 
 Eigene Bilder für Fahrzeuge, Anhänger, Abrollbehälter, Kartensymbole und Banner. Schalter `graphicPacks` und `graphicGallery`, Grenzen in `limits`
@@ -2248,6 +2253,10 @@ Recht `MODERATION`.
 | `POST /moderation/profiles/{userId}/resolve` | Meldungen zu einem Profil abschließen |
 | `POST /moderation/players/{userId}` | Maßnahme ohne Meldung (nicht `NONE`) |
 | `DELETE /moderation/players/{userId}/warnings/{id}` | Verwarnung zurücknehmen |
+| `GET /video`, `DELETE /video` | Video für das Fenster über der Karte: `video`, `maxBytes`, `partBytes`. Löschen |
+| `POST /video?name=&bytes=` | neues Video beginnen, Antwort: `{ "id" }` |
+| `POST /video/{id}/parts?offset=` | nächster Teil als `application/octet-stream`, höchstens `partBytes`. `offset` ist, was schon da ist, sonst 409 |
+| `POST /video/{id}/finish` | prüfen und statt des bisherigen zeigen |
 | `GET /moderation/graphics` | Grafikpacks: `pending` (eingereicht), `images` (Bilder für die Bildersuche), `reports`, `usage` |
 | `GET /moderation/graphics/packs?q=&page=` | Galerie, 24 je Seite |
 | `POST /moderation/graphics/packs/{id}/approve` | freigeben |

@@ -3,6 +3,7 @@
 ## 0.86.0
 
 Mit der neuen Bildersuche schaust du nach, ob jemand das Logo oder Wappen, das du brauchst, schon hochgeladen hat. Gefundene Bilder übernimmst du mit einem Klick.
+Dazu kannst du ein Video in Endlosschleife neben deinen Einsätzen laufen lassen.
 
 Stand 2026-12-27.
 
@@ -19,6 +20,15 @@ Stand 2026-12-27.
   Dabei gibst du dem Bild den Namen, unter dem andere es finden, zum Beispiel „Wappen Musterstadt“. Das Team sieht sich
   das Bild an, danach finden es alle. Du bekommst die Antwort ins Postfach und kannst die Freigabe jederzeit beenden
 - **Nur mit Rechten:** Gib nur Bilder frei, die du selbst gemacht hast oder weitergeben darfst
+
+**Video-Fenster**
+
+- **Einblenden:** Unter „Einstellungen“ → „Video“ legst du ein Video über das Spiel. Es läuft im Hochformat 4:5 und fängt am Ende von selbst wieder an. Welches Video läuft, legt das Team fest.
+  Den Punkt siehst du, sobald eines hochgeladen ist
+- **Verschieben:** Zieh das Fenster mit der Maus oder dem Finger dorthin, wo es dich nicht stört
+- **Größe ändern:** Zieh an der Ecke unten rechts. Das Format bleibt dabei gleich
+- **Ton:** Am Anfang ist das Video stumm. Den Ton schaltest du oben im Fenster ein und aus
+- **Merkt sich alles:** Platz, Größe und Ton gelten auf diesem Gerät auch beim nächsten Mal. Mit dem Kreuz blendest du das Video aus
 
 ## 0.85.0
 

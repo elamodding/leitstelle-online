@@ -110,7 +110,7 @@ Nach dem Wiedereinschalten sehen Spieler die Schilder im Verbund, sobald sie neu
 | Verbünde | Verbünde verwalten | Profil, Mitglieder, Kasse, Zusammenlegen, Auflösen |
 | Massenaktionen | Massenaktionen | Credits, Ausbildung oder Nachricht für viele, offene Einsätze beenden |
 | Inhalte | Inhalte bearbeiten | Einsatzvorlagen, Fahrzeug-, Gebäude- und Lehrgangstypen |
-| Texte und Symbole | Inhalte bearbeiten | Textbausteine, Funkrufnamen, eigene Symbole |
+| Texte und Symbole | Inhalte bearbeiten | Textbausteine, Funkrufnamen, eigene Symbole, Video-Fenster |
 | Wirtschaft | Wirtschaft | Preise und Vergütung, Auswertung |
 | Ränge | Wirtschaft | Ränge der Spieler, Schwellen und Prämien |
 | Events | Events | zeitlich begrenzte Aktionen |
@@ -462,6 +462,8 @@ geleert wurde, bleibt leer.
   - Änderungen gelten für neue Fahrzeuge. „Für alle Spieler neu vergeben“ benennt auch vorhandene um, außer den Namen, die Spieler selbst geschrieben haben
 - **Symbole:** PNG oder JPEG bis 1 MB, wird quadratisch auf höchstens 96 Pixel gerechnet. Zuweisen unter
   „Inhalte“ beim Fahrzeug- oder Gebäudetyp. Verwendete Symbole lassen sich nicht löschen
+- **Video-Fenster:** MP4 (H.264) oder WebM bis 40 MB, das Spieler unter „Einstellungen“ → „Video“ als verschiebbares Fenster einblenden. Ein neues ersetzt das alte bei allen sofort. Nur Videos, an denen ihr die
+  Rechte habt
 
 ## Wirtschaft
 

@@ -1167,6 +1167,13 @@ export interface UploadedImage {
   createdAt: string
 }
 
+/** Video für das Fenster über der Karte. */
+export interface VideoState {
+  video?: { id: string; name: string; mediaType: string; bytes: number; createdAt: string } | null
+  maxBytes: number
+  partBytes: number
+}
+
 export interface SoundsWork {
   pending: SoundGalleryEntry[]
   reports: { packId: number; name: string; reporters: { name: string; reason: string; at: string }[] }[]

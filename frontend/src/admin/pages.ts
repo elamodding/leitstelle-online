@@ -40,7 +40,7 @@ export const GROUPS: { key: string; label: string; pages: Page[] }[] = [
   {
     key: 'inhalte', label: 'Spielinhalte', pages: [
       { key: 'inhalte', label: 'Inhalte', icon: 'missions', permission: 'CONTENT', words: 'fahrzeuge gebäude einsätze vorlagen lehrgänge ausrüstung import export' },
-      { key: 'texte', label: 'Texte und Symbole', icon: 'rules', permission: 'CONTENT', words: 'icons namen' },
+      { key: 'texte', label: 'Texte und Symbole', icon: 'rules', permission: 'CONTENT', words: 'icons namen video film' },
       { key: 'schulen', label: 'Globale Schulen', icon: 'school', permission: 'CONTENT', words: 'lehrgang ausbildung' },
       { key: 'events', label: 'Events', icon: 'calendar', permission: 'EVENTS', words: 'aktion rabatt gemeinschaftsziel' },
       { key: 'feiertage', label: 'Feiertage', icon: 'star', permission: 'BOOSTERS', words: 'weihnachten silvester schnee' },
@@ -79,7 +79,7 @@ export const TABS = {
   kommunikation: [
     { key: 'ankuendigungen', label: 'Ankündigungen' }, { key: 'neuigkeiten', label: 'Neuigkeiten' }, { key: 'nachrichten', label: 'Nachrichten' }, { key: 'newsletter', label: 'Newsletter' },
   ],
-  texte: [{ key: 'bausteine', label: 'Textbausteine' }, { key: 'funkrufnamen', label: 'Funkrufnamen' }, { key: 'symbole', label: 'Symbole' }],
+  texte: [{ key: 'bausteine', label: 'Textbausteine' }, { key: 'funkrufnamen', label: 'Funkrufnamen' }, { key: 'symbole', label: 'Symbole' }, { key: 'video', label: 'Video-Fenster' }],
   sicherheit: [
     { key: 'auffaelligkeiten', label: 'Auffälligkeiten' }, { key: 'adressen', label: 'Adressen' }, { key: 'anmeldungen', label: 'Anmeldungen' }, { key: 'sperrliste', label: 'Sperrliste' },
   ],

@@ -10,6 +10,7 @@ import { api, viewedPlayer } from '@/lib/api'
 import { firstLook } from '@/creator'
 import { isRinging } from '@/lib/call'
 import { WINDOWS, type Splitter } from '@/lib/layout'
+import { videoPlace } from '@/lib/videoWindow'
 import { useRinging } from '@/ringing'
 import AaoDialog from './AaoDialog.vue'
 import AccountDialog from './AccountDialog.vue'
@@ -82,6 +83,7 @@ import TransportDialog from './TransportDialog.vue'
 import VehicleDialog from './VehicleDialog.vue'
 import VehicleShop from './VehicleShop.vue'
 import UiIcon from './UiIcon.vue'
+import VideoWindow from './VideoWindow.vue'
 import WindowFrame from './WindowFrame.vue'
 
 /** Neue Fenster brauchen einen Eintrag in `lib/layout.ts` und ihren Inhalt unten im Raster. */
@@ -289,6 +291,7 @@ const badges = computed<Partial<Record<string, number>>>(() => ({
       </button>
     </nav>
 
+    <VideoWindow v-if="!secondRole && videoPlace.open && game.world.video" />
     <DialogOverlay />
     <template v-if="!secondRole"><RankUpCard /><CheerCard /></template>
     <SetupDialog v-if="setup" />

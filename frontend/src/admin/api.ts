@@ -1,7 +1,7 @@
 import { request, requestFile, upload } from '@/lib/api'
 import type { OwnMissionEntry, AllianceBoard, EarnedMedal, ForumPost, HolidayKey, Medal, AllianceAd, AllianceEvents, AllianceImageKind, AllianceProfile as OwnProfile, RankDraft as AllianceRankDraft, Article, Booster, Building, CreatorPlan, DutyHours, GalleryEntry, SoundGalleryEntry, GameEvent, GlobalSchool, Gift, PersonKind, Ticket, TicketState, SpecialReward, StagingArea, TicketThread, Transaction, RefitKind, Vehicle } from '@/lib/types'
 import type { InsightChoices, Report } from './insights'
-import type { AdminOverview, AdminTask, PlayerSearch, SearchHit, OwnMissionWork,
+import type { VideoState, AdminOverview, AdminTask, PlayerSearch, SearchHit, OwnMissionWork,
   Account, Address, AdminSession, HolidayOverview, HolidayPlan, GlobalArea, GlobalSchoolDraft, AiAttempt, AiState, SpeechChoices, SpeechState, LoginsState, SiteState, MailState, MilestoneOverview, MilestonePlan, MedalOverview, QuestAdminOverview, QuestPlan, NewsletterAdmin, RadioLines, DiscordGiveaway, DiscordQuestion, QuestionTrial, DiscordMode, DiscordOptions, DiscordPortal, DiscordState, DiscordTikTok, ServerUsage, UsageSample, AllianceDetail, AllianceImage, AllianceRow, Announcement, AuditEntry, BoosterGrant, BoosterOverview, CreatorAdminCode, CreatorOverview, CreatorPlayer, BulkOverview, BulkRequest,
   Callsigns, CallsignScheme, Choices, Communication, ContentData, ContentItem, ContentKind, ContentVersion, DashboardData,
   DeployRequest, Deployment, Economy, EventDraft, EventRow, EventTemplate, GraphicsWork, SoundsWork, Icon, IpBlock, Login, LoginKind,
@@ -263,6 +263,12 @@ export const adminApi = {
   icons: () => get<Icon[]>('/icons'),
   uploadIcon: (name: string, file: File) => upload<Icon[]>(`${ROOT}/icons${query({ name })}`, file),
   deleteIcon: (id: number) => remove<Icon[]>(`/icons/${id}`),
+
+  video: () => get<VideoState>('/video'),
+  beginVideo: (name: string, bytes: number) => post<{ id: string }>(`/video${query({ name, bytes })}`),
+  appendVideo: (id: string, offset: number, part: File) => upload<void>(`${ROOT}/video/${id}/parts${query({ offset })}`, part),
+  finishVideo: (id: string) => post<VideoState>(`/video/${id}/finish`),
+  deleteVideo: () => remove<VideoState>('/video'),
 
   suspicions: () => get<Suspicion[]>('/security/suspicions'),
   addresses: () => get<Address[]>('/security/addresses'),
