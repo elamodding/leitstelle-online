@@ -105,7 +105,7 @@ const missionMarkers = new Map<number, MissionMarker>()
 const flightLayer = L.layerGroup()
 const flightMarkers = new Map<number, VehicleMarker>()
 /** `heading` läuft der Fahrtrichtung weich hinterher. */
-type VehicleMarker = L.Marker & { heading?: number; tow?: Tow; rig?: Rig }
+type VehicleMarker = L.Marker & { heading?: number; tow?: Tow; rig?: Rig; air?: boolean }
 let vehicleScale = 1
 const vehicleMarkers = new Map<number, VehicleMarker>()
 /** Dieses Fahrzeug bleibt in der Kartenmitte. */
@@ -546,6 +546,7 @@ function syncVehicles() {
         marker.closeTooltip()
       })
     marker.rig = rig
+    marker.air = !!type?.capabilities.air
     vehicleMarkers.set(vehicle.id, marker)
     layers[vehicleLayer(vehicle.id)].addLayer(marker)
   }
@@ -600,6 +601,8 @@ watch(followed, (id) => {
 function scaleVehicles() {
   vehicleScale = Math.min(2.2, Math.max(1, 1 + (map.getZoom() - 14) * 0.3))
   container.value?.style.setProperty('--vehicle-scale', String(vehicleScale))
+  // Von weit weg stehen Staus aus ganz Deutschland dicht beieinander.
+  container.value?.style.setProperty('--sign-scale', String(Math.min(1, Math.max(0.45, 0.45 + (map.getZoom() - 6) * 0.14))))
 }
 
 function drawRoute() {
@@ -782,6 +785,7 @@ function moveMarker(marker: VehicleMarker, vehicle: Vehicle, now: number, passed
   const element = marker.getElement()
   element?.classList.toggle('emergency', elapsed >= 0 && isEmergency(vehicle))
   element?.classList.toggle('braking', drive.braking)
+  if (marker.air) element?.classList.toggle('flying', elapsed >= 0)
   turnMarker(marker, drive.bearing, passed)
   if (marker.rig && element) poseMarker(marker, marker.rig, element, elapsed < 0 && loadingMs ? loadingAt(1 + elapsed / loadingMs) : LOADED)
   return elapsed >= 0 ? drive : undefined
@@ -909,7 +913,8 @@ const showTraffic = () => {
       .bindTooltip(() => {
         const text = document.createElement('span')
         const minutes = Math.max(1, Math.ceil((new Date(o.endsAt).getTime() - game.now) / 60_000))
-        text.textContent = `${jam ? 'Stau' : 'Gesperrt'}: ${o.street}, noch etwa ${minutes} min`
+        const length = jam ? `, ${o.motorway ? `${formatNumber(Math.round(o.radius / 50) / 10)} km` : `${Math.round(o.radius / 50) * 100} m`} lang` : ''
+        text.textContent = `${jam ? 'Stau' : 'Gesperrt'}: ${o.street}${length}, noch etwa ${minutes} min`
         return text
       }))
   }

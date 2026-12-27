@@ -13,6 +13,8 @@ import java.net.URI;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.util.HashMap;
+import java.util.Collections;
+import java.util.UUID;
 import java.util.List;
 import java.util.Map;
 import javax.imageio.ImageIO;
@@ -494,5 +496,53 @@ class GraphicsTest extends AdminFixtures {
         ok(delete(owner, ADMIN + "/players/" + artist.id));
         assertThat(designs(fan).get("players")).isEmpty();
         assertThat(value("SELECT count(*) FROM graphic_images WHERE user_id = :id", artist.id, Long.class)).isZero();
+    }
+
+    /** Hubschrauber: Rotoren und Bildfolge bleiben erhalten, ein gelöschtes Bild fällt nur aus der Bewegung. */
+    @Test
+    void helicoptersMoveInFlight() throws Exception {
+        Client player = player();
+        long pack = pack(player);
+        String body = uploaded(player, "VEHICLE");
+        String second = uploaded(player, "VEHICLE");
+        Map<String, Object> rotor = Map.of("x", 0.5, "y", 0.25, "size", 1.6, "blades", 4, "color", "#1b1b1d", "turnMs", 500, "flat", false);
+        Map<String, Object> own = new HashMap<>(rotor);
+        own.put("image", second);
+        ok(save(player, pack, flight(body, Map.of("rotors", List.of(rotor, own), "frames", List.of(second), "frameMs", 120))));
+        JsonNode motion = motion(pack);
+        assertThat(motion.get("rotors")).hasSize(2);
+        assertThat(motion.get("frames").get(0).asText()).isEqualTo(second);
+
+        for (Map<String, Object> bad : List.<Map<String, Object>>of(
+                Map.of("rotors", List.of(with(rotor, "turnMs", 5)), "frames", List.of(), "frameMs", 120),
+                Map.of("rotors", List.of(with(rotor, "color", "red")), "frames", List.of(), "frameMs", 120),
+                Map.of("rotors", List.of(with(rotor, "image", UUID.randomUUID().toString())), "frames", List.of(), "frameMs", 120),
+                Map.of("rotors", List.of(), "frames", List.of(second), "frameMs", 1),
+                Map.of("rotors", Collections.nCopies(5, rotor), "frames", List.of(), "frameMs", 120),
+                Map.of("rotors", List.of(), "frames", Collections.nCopies(9, second), "frameMs", 120))) {
+            assertThat(save(player, pack, flight(body, bad)).status()).as("%s", bad).isEqualTo(400);
+        }
+
+        assertThat(player.send("DELETE", "/api/v1/graphics/images/" + second, null, true).status()).isEqualTo(409);
+        ok(admin(Role.MODERATOR).post(TEAM + "/images/" + second + "/delete", Map.of("reason", "Beschwerde")));
+        assertThat(motion(pack).get("rotors")).hasSize(1);
+        assertThat(motion(pack).path("frames")).isEmpty();
+        ok(save(player, pack, flight(body, Map.of("rotors", List.of(), "frames", List.of(), "frameMs", 120))));
+        assertThat(motion(pack)).isNull();
+    }
+
+    private static Map<String, Object> with(Map<String, Object> source, String key, Object value) {
+        Map<String, Object> result = new HashMap<>(source);
+        result.put(key, value);
+        return result;
+    }
+
+    private static Map<String, Object> flight(String image, Map<String, Object> motion) {
+        return Map.of("vehicles", Map.of("rth", Map.of("top", with(picture(image, List.of()), "motion", motion))));
+    }
+
+    private JsonNode motion(long pack) throws IOException {
+        return new com.fasterxml.jackson.databind.ObjectMapper().readTree(value("SELECT content_json::text FROM graphic_packs WHERE id = :id", pack, String.class))
+                .at("/vehicles/rth/top").get("motion");
     }
 }

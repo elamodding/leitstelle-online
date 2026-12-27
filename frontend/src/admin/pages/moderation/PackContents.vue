@@ -1,19 +1,21 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import PackPicture from '@/components/PackPicture.vue'
-import { imageUrl } from '@/lib/graphics'
+import { imagesOf, imageUrl } from '@/lib/graphics'
 import type { PackContent } from '@/lib/types'
 
 /** Alle Bilder eines Packs, damit vor der Freigabe nichts übersehen wird. */
 const props = defineProps<{ content: PackContent }>()
 const vehicles = computed(() => [...Object.entries(props.content.vehicles), ...Object.entries(props.content.equipment)].flatMap(([key, look]) =>
   [look.side, look.top].flatMap((picture) => (picture ? [{ key, picture }] : []))))
-const images = computed(() => [...Object.entries(props.content.icons), ...Object.entries(props.content.banners)])
+/** Bilder, die nur im Flug kurz zu sehen sind, stehen auch einzeln da. */
+const inFlight = computed(() => vehicles.value.flatMap((v) => imagesOf(v.picture).slice(1).map((image) => [`${v.key} im Flug`, image] as [string, string])))
+const images = computed(() => [...inFlight.value, ...Object.entries(props.content.icons), ...Object.entries(props.content.banners)])
 </script>
 
 <template>
   <div class="contents">
-    <figure v-for="(v, i) in vehicles" :key="i"><PackPicture :picture="v.picture" :height="150" lit /><figcaption>{{ v.key }}</figcaption></figure>
+    <figure v-for="(v, i) in vehicles" :key="i"><PackPicture :picture="v.picture" :height="150" lit flying /><figcaption>{{ v.key }}</figcaption></figure>
     <figure v-for="([key, image], i) in images" :key="`i${i}`"><img :src="imageUrl(image)" alt="" loading="lazy" /><figcaption>{{ key }}</figcaption></figure>
   </div>
 </template>

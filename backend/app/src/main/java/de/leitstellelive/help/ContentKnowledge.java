@@ -93,6 +93,7 @@ class ContentKnowledge implements KnowledgeSource {
 
     private Stream<String> extension(Extension e, Names names) {
         return Stream.of("Preis " + credits(prices.building(e.cost())), "Bauzeit " + building(e.minutes()), e.slots() > 0 ? "Bringt " + e.slots() + " Stellplätze" : "",
+                e.series() == null ? "" : "Steht im Ausbau als Stufe im Block „" + e.series() + "“",
                 e.refitPlaces() > 0 ? "Rüstet " + e.refitPlaces() + " Fahrzeug der Feuerwehr zugleich um" : "",
                 e.care() == Care.HOSES ? "Eigene Feuerwehreinsätze in der Umgebung gehen schneller" : e.care() == Care.BREATHING ? "Eigene Feuerwehreinsätze in der Umgebung bringen mehr Credits" : "",
                 e.clinic() == null ? "" : clinic(e.clinic()), e.control() == null ? "" : control(e.control()),

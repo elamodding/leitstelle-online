@@ -719,11 +719,15 @@ nach denen keine passende Wache da wäre oder das Geld für das Grundfahrzeug fe
 Ändert den Funkrufnamen (höchstens 60 Zeichen, ohne gefilterte Wörter). Antwort: Fahrzeug.
 
 Beim Kauf vergibt der Server den Namen nach dem Schema des Bundeslands der Wache oder nach
-`settings.callsignScheme`. Vorhandene Fahrzeuge behalten ihren Namen.
+`settings.callsignScheme`, mit der Kennung, die dieses Land für den Fahrzeugtyp vorsieht.
 
 ```json
 { "callsign": "Florian Bremen 1/44-1" }
 ```
+
+### POST /api/v1/vehicles/callsigns
+
+`{ "all": false }` vergibt die Namen der eigenen Fahrzeuge neu, selbst geschriebene bleiben. Mit `true` auch diese. Antwort: `{ "changed": 12 }`.
 
 ### PUT /api/v1/vehicles/{id}/station
 
@@ -1681,6 +1685,9 @@ antworten mit der Übersicht.
   nach hinten und nach oben, in Bildpunkten der Karte, -20 bis 20
 - `ratio`: Höhe durch Breite, setzt der Server. `right`: Die Seitenansicht schaut nach rechts. `size` auf der Karte 0,5 bis 2,5
 - `x`, `y`, `size` einer Leuchte sind Anteile der Bildbreite und -höhe. `pattern` sind 16 Takte, `cycle` deren Dauer zusammen in ms
+- `motion` an einem Bild bewegt es im Flug, nur bei Luftfahrzeugen zu sehen: `{ "rotors": [ { "image", "x", "y", "size", "blades", "color", "turnMs", "flat" } ], "frames": [ ], "frameMs": 120 }`.
+  Ohne `image` zeichnet das Spiel den Rotor. `size` ist der Durchmesser (0,03 bis 3, Anteil der Bildbreite), `flat` heißt genau von der Seite gesehen. `frames` sind weitere Bilder, die sich mit
+  dem ersten abwechseln. Grenzen in `limits`: `graphicRotors`, `graphicFrames`
 - Vorrang: Einstellung der Wache, Pack der Wache, Pack des Kontos, mitgelieferte Grafik
 
 ## Soundpacks
@@ -2463,8 +2470,9 @@ Recht `CONTENT`.
 |---|---|
 | `GET /texts` | `[{ "key", "label", "placeholder", "maxLength", "optional", "values" }]` |
 | `PUT /texts/{key}` | `{ "values": [ ] }`, höchstens 2000; Antwort: alle Listen |
-| `GET /callsigns` | `[{ "key", "name", "patterns" }]` |
-| `PUT /callsigns/{key}` | `{ "patterns": { "fire", "ems", "police", "thw", "water", "mountain", "sea", "seg", "air", "police-air" } }`, alle Pflicht; Antwort: alle Schemata |
+| `GET /callsigns` | `{ "schemes": [{ "key", "name", "patterns", "codes" }], "standards" }`. `codes`: Kennung je Fahrzeugtyp, `standards`: dasselbe je Land, wie es mitgeliefert wird |
+| `PUT /callsigns/{key}` | `{ "patterns": { "fire", "ems", "police", "thw", "water", "mountain", "sea", "seg", "air", "police-air" }, "codes": { "hlf-20": "49/1" } }`, alle Muster Pflicht. Ein Fahrzeugtyp ohne Eintrag in `codes` nimmt seine allgemeine Kennung. Antwort wie `GET` |
+| `POST /callsigns/renumber` | vergibt automatische Namen aller Spieler neu, selbst geschriebene bleiben. Antwort: `{ "changed": 120 }` |
 | `GET /icons` | `[{ "id", "ref", "name", "used", "createdAt" }]` |
 | `POST /icons?name=` | Bild als Anfragekörper, `Content-Type` `image/png` oder `image/jpeg`; Antwort: Liste |
 | `DELETE /icons/{id}` | nur unbenutzte Symbole (409); Antwort: Liste |

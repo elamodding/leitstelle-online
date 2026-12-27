@@ -202,6 +202,8 @@ export interface BuildingExtension {
   teaches?: string
   /** Macht die Wache zur Leitstelle mit Disponenten. */
   controlCenter?: boolean
+  /** Erweiterungen mit demselben Namen stehen im Ausbau als ein Block mit Stufen. */
+  series?: string
   /** Um so viele Meter reicht das Einsatzgebiet weiter. */
   extraRadius?: number
   /** So viele Einsätze mehr zugleich. */
@@ -1377,6 +1379,8 @@ export interface Obstacle {
   lon: number
   radius: number
   street: string
+  /** Auf der Autobahn, der Stau reicht dann `radius` nach beiden Seiten. */
+  motorway: boolean
   endsAt: string
 }
 
@@ -1579,6 +1583,28 @@ export interface Picture {
   /** Dauer eines Durchgangs durch das Blitzmuster in Millisekunden. */
   cycle: number
   lights: Light[]
+  /** Bewegung im Flug, nur bei Hubschraubern. */
+  motion?: Motion
+}
+
+export interface Motion {
+  rotors: Rotor[]
+  /** Weitere Bilder, die sich im Flug mit dem ersten abwechseln, und wie lange jedes steht. */
+  frames: string[]
+  frameMs: number
+}
+
+/** Lage und Durchmesser im Verhältnis zum Bild. Ohne `image` ein gezeichneter Rotor. */
+export interface Rotor {
+  image?: string
+  x: number
+  y: number
+  size: number
+  blades: number
+  color: string
+  turnMs: number
+  /** Genau von der Seite gesehen: Die Blätter werden kürzer und länger. */
+  flat: boolean
 }
 
 /** `side`: von der Seite, `top`: von oben mit der Front nach oben, dreht sich auf der Karte mit. */
@@ -1761,6 +1787,8 @@ export interface Limits {
   graphicImages: number
   graphicMegabytes: number
   graphicLights: number
+  graphicRotors: number
+  graphicFrames: number
   /** Gleichzeitige Einsätze je Wache und die Zahl der Fahrzeuge, die einen mehr erlaubt (0 = nie). */
   missionsPerStation: number
   vehiclesPerExtra: number

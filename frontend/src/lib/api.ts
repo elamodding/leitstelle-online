@@ -323,6 +323,7 @@ export const api = {
   deletePatrol: (id: number) => request<void>('DELETE', `/api/v1/patrols/${id}`),
   startPatrol: (id: number, vehicleIds: number[], rounds: number) => request<{ sent: number }>('POST', `/api/v1/patrols/${id}/start`, { vehicleIds, rounds }),
   stopPatrol: (vehicleIds: number[]) => request<void>('POST', '/api/v1/patrols/stop', { vehicleIds }),
+  renumberCallsigns: (all: boolean) => request<{ changed: number }>('POST', '/api/v1/vehicles/callsigns', { all }),
   fitAirHorn: (vehicleId: number) => request<Vehicle>('POST', `/api/v1/vehicles/${vehicleId}/air-horn`),
   buyEquipment: (buildingId: number, type: string, count = 1) =>
     request<Building>('POST', `/api/v1/buildings/${buildingId}/equipment`, { type, count }),

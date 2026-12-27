@@ -458,7 +458,7 @@ public class VehicleRepository {
     }
 
     public boolean rename(long id, long userId, String callsign) {
-        return db.sql("UPDATE vehicles SET callsign = :callsign, version = version + 1 "
+        return db.sql("UPDATE vehicles SET callsign = :callsign, callsign_own = true, version = version + 1 "
                         + "WHERE id = :id AND user_id = :user")
                 .param("callsign", callsign).param("id", id).param("user", userId).update() == 1;
     }

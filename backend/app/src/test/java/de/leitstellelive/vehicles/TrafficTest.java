@@ -7,6 +7,9 @@ import de.leitstellelive.routing.Route;
 import de.leitstellelive.vehicles.Traffic.Kind;
 import de.leitstellelive.vehicles.Traffic.Obstacle;
 import java.time.Instant;
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
 
 class TrafficTest {
@@ -14,7 +17,7 @@ class TrafficTest {
     private static final double KM = 1 / 111.32;
 
     private static Obstacle jam(double lat, double lon, int radius) {
-        return new Obstacle(1, Kind.JAM, lat, lon, radius, "B 6", Instant.EPOCH);
+        return new Obstacle(1, Kind.JAM, lat, lon, radius, "B 6", false, Instant.EPOCH);
     }
 
     @Test
@@ -35,5 +38,26 @@ class TrafficTest {
         assertThat(Traffic.inside(a, b, jam(50.0045, 10, 5000))).isEqualTo(1);
         assertThat(Traffic.inside(a, b, jam(50 - KM, 10, 250))).isZero();
         assertThat(Traffic.inside(a, a, jam(50, 10, 250))).isZero();
+    }
+
+    /** Neben der Autobahn läuft oft eine Landstraße. Wer dort fährt, steht nicht im Stau. */
+    @Test
+    void aMotorwayJamLeavesTheRoadNextToItAlone() {
+        Obstacle jam = new Obstacle(1, Kind.JAM, 50 + KM, 10, 500, "A 9", true, Instant.EPOCH);
+        double[][] points = {{10, 50}, {10, 50 + 2 * KM}};
+        Route country = new Route(2000, 144_000, points, new long[] {0, 144_000});
+        assertThat(Traffic.slowed(country, jam, 3)).isSameAs(country);
+        Route motorway = new Route(2000, 60_000, points, new long[] {0, 60_000});
+        assertThat(Traffic.slowed(motorway, jam, 3).timeMs()).isCloseTo(150_000L, within(500L));
+    }
+
+    @Test
+    void theNumberOfJamsFollowsTheDayAndMeetsTheAverage() {
+        ZonedDateTime monday = ZonedDateTime.of(2027, 1, 4, 0, 0, 0, 0, ZoneId.of("Europe/Berlin"));
+        assertThat(Traffic.expected(55, monday.plusHours(16))).isBetween(140, 200);
+        assertThat(Traffic.expected(55, monday.plusHours(3))).isLessThan(10);
+        assertThat(Traffic.expected(55, monday.plusDays(4).plusHours(16))).isGreaterThan(Traffic.expected(55, monday.plusHours(16)));
+        assertThat(Traffic.expected(0, monday.plusHours(16))).isZero();
+        assertThat(IntStream.range(0, 168).map(h -> Traffic.expected(55, monday.plusHours(h))).average().orElseThrow()).isCloseTo(55, within(1.0));
     }
 }

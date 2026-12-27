@@ -46,7 +46,7 @@ async function toggle(entry: GalleryEntry) {
     </form>
     <ul v-if="entries?.length">
       <li v-for="entry in entries" :key="entry.id">
-        <div class="pictures"><PackPicture v-for="(p, i) in previewOf(entry.content)" :key="i" :picture="p" :height="130" lit /></div>
+        <div class="pictures"><PackPicture v-for="(p, i) in previewOf(entry.content)" :key="i" :picture="p" :height="130" lit flying /></div>
         <h3>{{ entry.name }}</h3>
         <p class="muted">von {{ entry.author }} · {{ summaryOf(entry.content) }} · {{ entry.users }}-mal übernommen</p>
         <p v-if="entry.description" class="text">{{ entry.description }}</p>

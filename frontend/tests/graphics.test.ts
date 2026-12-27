@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { fieldsOf } from '@/lib/call'
-import { looksOf, mapWidth, mergePacks, mirrored, opposite, packHitch, pictureOf, PRESETS, previewOf, STEPS, summaryOf } from '@/lib/graphics'
+import { imagesOf, looksOf, mapWidth, mergePacks, mirrored, opposite, packHitch, pictureOf, PRESETS, previewOf, STEPS, summaryOf } from '@/lib/graphics'
 import { boundsOf, erase } from '@/lib/imaging'
 import type { Designs, PackContent, Picture } from '@/lib/types'
 
@@ -136,5 +136,22 @@ describe('Notrufgespräch', () => {
   it('trägt eine Antwort in die passenden Felder ein', () => {
     expect(fieldsOf(['AGE', 'BREATHING', 'CONSCIOUSNESS'])).toEqual(['AGE', 'CONDITION'])
     expect(fieldsOf([])).toEqual(['NOTES'])
+  })
+})
+
+describe('Bewegung im Flug', () => {
+  const picture: Picture = { image: 'a', ratio: 1, right: false, size: 1, cycle: 1000, lights: [], motion: { rotors: [{ image: 'r', x: 0, y: 0, size: 1, blades: 2, color: '#000000', turnMs: 500, flat: false }], frames: ['b', 'c'], frameMs: 100 } }
+  it('knows every image a view needs', () => {
+    expect(imagesOf(picture)).toEqual(['a', 'b', 'c', 'r'])
+    expect(imagesOf({ ...picture, motion: undefined })).toEqual(['a'])
+  })
+  it('drops only the images of an own change that are gone', () => {
+    const state = (side: Picture) => ({ name: '', description: '', content: { equipment: {}, icons: {}, banners: {}, vehicles: { rth: { side } } } })
+    const still = { ...picture, motion: undefined }
+    const without = (gone: string) => mergePacks(state(still), state(picture), state(still), (id) => id !== gone).content.vehicles.rth!.side!.motion
+    expect(without('a')).toBeUndefined()
+    expect(without('c')).toMatchObject({ frames: ['b'], rotors: [{ image: 'r' }] })
+    expect(without('r')).toMatchObject({ frames: ['b', 'c'], rotors: [{ blades: 2, image: undefined }] })
+    expect(mergePacks(state(still), state(picture), state(still)).content.vehicles.rth!.side!.motion?.frames).toHaveLength(2)
   })
 })

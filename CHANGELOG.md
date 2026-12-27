@@ -1,5 +1,48 @@
 # Changelog
 
+## 0.75.0
+
+Deine Fahrzeuge melden sich so, wie es in ihrem Bundesland üblich ist. Das Ausbaumenü zeigt auf einen Blick, wie weit eine Wache ist, auf den Autobahnen staut es sich wie in echt, und Hubschrauber
+fliegen mit drehendem Rotor.
+
+Stand 2026-12-27.
+
+### Für Spieler
+
+**Funkrufnamen nach Bundesland**
+
+- **Was ist neu?** Bisher bekam ein Fahrzeug in ganz Deutschland fast dieselbe Kennzahl. Jetzt hat jedes Bundesland seine eigenen Kennzahlen für Feuerwehr und Rettungsdienst. Ein HLF 20 in Bayern
+  heißt also anders als eines in Hessen oder Niedersachsen
+- **Länder ohne Kennzahlen:** In Nordrhein-Westfalen, Berlin und Hamburg steht statt einer Zahl der Fahrzeugtyp im Namen
+- **Hubschrauber:** Dein RTH meldet sich als „Christoph“
+- **Was passiert mit meinen Fahrzeugen?** Namen, die das Spiel vergeben hat, werden beim Update einmal erneuert. Namen, die du selbst geschrieben hast, bleiben
+- **Später noch einmal umbenennen:** Unter „Einstellungen“ → „Spiel und Konto“ wählst du ein Bundesland oder „nach der Wache“ und drückst „Vorhandene Fahrzeuge umbenennen“. Mit „Auch meine eigenen
+  Namen ersetzen“ bekommen wirklich alle Fahrzeuge einen neuen Namen
+
+**Ausbaumenü**
+
+- **Ein Block statt vieler Zeilen:** Erweiterungen, die es mehrmals gibt, stehen jetzt zusammen, zum Beispiel Lagerraum, Stellplätze für Anhänger und Stellplätze für Abrollbehälter
+- **Wie oft noch?** Jede Stufe hat ein kleines Bild. Du siehst, was gebaut ist, was gerade gebaut wird und was noch kommt. Darunter steht zum Beispiel „2 von 5 gebaut, noch 3-mal erweiterbar“
+- **Was bringt es mir?** Der Block zeigt, was du bisher hast und was du voll ausgebaut bekommst. Die nächste Stufe baust du direkt dort, die letzte kannst du auch dort zurückbauen
+- **Ausbaustufe der Wache:** Statt eines Balkens siehst du jetzt Garagentore, für jede Stufe eins
+
+**Staus**
+
+- **Mehr Staus:** Auf der Karte gibt es jetzt so viele Staus wie auf den echten Autobahnen. Grundlage ist die Staubilanz des ADAC für 2025: Im Schnitt sind es in ganz Deutschland rund 55 zugleich
+- **Berufsverkehr:** Morgens und vor allem nachmittags an Werktagen staut es sich am meisten, nachts kaum. Die Staus sind unterschiedlich lang, die Karte nennt dir die Länge
+- **Nur wo es passt:** Staus entstehen nur noch auf Autobahnen und in Innenstädten, nicht mehr auf der Landstraße im Dorf. Sperrungen gibt es nur in Innenstädten
+- **Fahrzeuge daneben:** Fährt dein Fahrzeug auf einer Straße neben der Autobahn, bremst es der Stau nicht
+
+**Grafikpacks: Hubschrauber mit Animation**
+
+- **Was ist neu?** Hubschrauber bewegen sich jetzt, wenn sie fliegen. Schon der mitgelieferte dreht auf der Karte seinen Rotor. Steht er, ist auch der Rotor still
+- **Eigene Rotoren:** Öffne unter „Einstellungen“ → „Grafikpacks“ einen Hubschrauber in deinem Pack. Unter dem Blaulicht steht neu „Animation im Flug“. Mit „Hauptrotor dazu“ und „Heckrotor dazu“
+  setzt du Rotoren auf dein Bild, ziehst sie an die richtige Stelle und stellst Größe, Farbe, Zahl der Blätter und Tempo ein. Du kannst auch ein eigenes Bild als Rotor nehmen
+- **Bildfolge:** Du kannst mehrere Bilder hochladen, die sich im Flug abwechseln, und einstellen, wie lange jedes zu sehen ist
+- **Probeflug:** Über dem Bild fliegt dein Hubschrauber eine Runde, genau so wie später auf der Karte. Eine fertige Animation übernimmst du mit einem Klick für den nächsten Hubschrauber
+- **Dein bisheriges Pack** funktioniert weiter wie vorher. Am besten lädst du für die Animation ein Bild ohne Rotorblätter hoch
+- **Lieber ruhig?** Schaltest du in den Einstellungen die Animationen aus, stehen auch die Rotoren still
+
 ## 0.74.0
 
 Am Telefon wird jetzt gesprochen: Anrufer schildern dir ihren Notfall, und deine Besatzungen rufen dich hörbar an. Dazu gibt es mehr Grenzen auf der Karte und einen Rückblick auf die letzten

@@ -14,6 +14,7 @@ defineProps<{ beds?: boolean; center?: boolean }>()
 const extensions = defineModel<ExtensionData[]>({ required: true })
 const admin = useAdmin()
 const sameList = computed(() => extensions.value.map((e) => ({ value: e.key, label: e.name || e.key })))
+const series = computed(() => [...new Set(extensions.value.flatMap((e) => e.series ?? []))])
 const schools = computed(() => (admin.choices?.buildingTypes ?? []).filter((b) => b.capacity.classrooms > 0))
 const addBay = (extension: ExtensionData) => (extension.bays ??= []).push({ count: 1, types: [] })
 function removeBay(extension: ExtensionData, index: number) {
@@ -30,6 +31,10 @@ const add = () => extensions.value.push({ key: '', name: '', cost: 0 })
     <legend>{{ extension.name || 'Neue Erweiterung' }}</legend>
     <label class="field">Schlüssel <input v-model="extension.key" class="input" /></label>
     <label class="field">Name <input v-model="extension.name" class="input" /></label>
+    <label class="field">Block im Ausbau
+      <input :value="extension.series" class="input" maxlength="60" list="extension-series" placeholder="steht einzeln" @input="extension.series = ($event.target as HTMLInputElement).value.trim() || undefined" />
+      <small>Erweiterungen mit demselben Blocknamen sind die Stufen eines Blocks, in der Reihenfolge dieser Liste.</small>
+    </label>
     <NumberField v-model="extension.cost" label="Kosten" :min="0" />
     <NumberField v-model="extension.minutes" label="Bauzeit in Minuten" :min="0" />
     <NumberField v-model="extension.slots" label="Stellplätze" :min="0" />
@@ -84,6 +89,7 @@ const add = () => extensions.value.push({ key: '', name: '', cost: 0 })
     </div>
     <div class="actions full"><button type="button" class="btn btn-small" @click="addBay(extension)">Eigene Plätze hinzufügen</button><button type="button" class="btn btn-small" @click="extensions.splice(i, 1)">Erweiterung entfernen</button></div>
   </fieldset>
+  <datalist id="extension-series"><option v-for="name in series" :key="name" :value="name" /></datalist>
   <div class="actions"><button type="button" class="btn btn-small" @click="add">Erweiterung hinzufügen</button></div>
 </template>
 

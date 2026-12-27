@@ -165,9 +165,9 @@ public class SocialAccounts {
                         FROM copied_buildings c JOIN dispatchers d ON d.building_id = c.old""").update();
         // Was gerade unterwegs ist, steht in der Kopie auf der Wache.
         db.sql("""
-                        INSERT INTO vehicles (id, user_id, building_id, type_id, callsign, crew, status, geom, crew_trainings_json, out_of_service,
+                        INSERT INTO vehicles (id, user_id, building_id, type_id, callsign, callsign_own, crew, status, geom, crew_trainings_json, out_of_service,
                             bought_at, duty_json, air_horn, drone, standby, refits_json)
-                        SELECT c.id, :copy, b.id, v.type_id, v.callsign, v.crew, CASE WHEN c.settled THEN v.status ELSE 2 END, s.geom, v.crew_trainings_json,
+                        SELECT c.id, :copy, b.id, v.type_id, v.callsign, v.callsign_own, v.crew, CASE WHEN c.settled THEN v.status ELSE 2 END, s.geom, v.crew_trainings_json,
                             v.out_of_service, v.bought_at, v.duty_json, v.air_horn, v.drone, v.standby, v.refits_json
                         FROM copied_vehicles c JOIN vehicles v ON v.id = c.old JOIN copied_buildings b ON b.old = v.building_id
                             JOIN buildings s ON s.id = v.building_id""").param("copy", copy).update();

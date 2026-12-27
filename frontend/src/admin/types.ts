@@ -721,6 +721,14 @@ export interface CallsignScheme {
   key: string
   name: string
   patterns: Record<Org | keyof typeof CALLSIGN_GROUPS, string>
+  /** Funkkennung je Fahrzeugtyp, leer oder ohne Eintrag gilt die allgemeine des Typs. */
+  codes: Record<string, string>
+}
+
+export interface Callsigns {
+  schemes: CallsignScheme[]
+  /** So, wie sie ausgeliefert werden. */
+  standards: CallsignScheme[]
 }
 
 export interface Icon {

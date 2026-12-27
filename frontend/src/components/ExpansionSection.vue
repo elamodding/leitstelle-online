@@ -4,10 +4,11 @@ import { controlGains } from '@/lib/dispatchers'
 import { computed, ref } from 'vue'
 import { useGame } from '@/game'
 import { api } from '@/lib/api'
-import { blocked, isUnfinished, missionRadius, PARALLEL_WORKS, progress, remaining } from '@/lib/construction'
+import { blocked, blocks, isUnfinished, missionRadius, PARALLEL_WORKS, progress, remaining, together, type ExtensionBlock, type ExtensionState as State } from '@/lib/construction'
 import { formatDuration, formatNumber, formatSpan } from '@/lib/format'
 import { nameList } from '@/lib/shop'
 import type { Building, BuildingExtension, BuildingType } from '@/lib/types'
+import ExpansionStages from './ExpansionStages.vue'
 import UiIcon from './UiIcon.vue'
 
 /** Ausbaustufen und Erweiterungen eines Gebäudes. */
@@ -52,7 +53,6 @@ const toggle = (key: string) => (opened.value.has(key) ? opened.value.delete(key
 const icon = (e: BuildingExtension) => (e.flexible ? 'stations' : e.controlCenter || e.control ? 'radio' : e.departments.length || e.beds || e.clinic ? 'person' : e.classrooms || e.teaches ? 'school'
   : e.extraRadius ? 'target' : e.refitPlaces ? 'wrench' : e.specialization ? 'filter' : e.cells ? 'shield' : e.countsAs ? 'missions' : e.unlocks.length ? 'bolt' : e.slots || e.bays.length || e.storage ? 'stations' : 'people')
 
-type State = 'building' | 'open' | 'locked' | 'built'
 const stateOf = (e: BuildingExtension): State => (props.building.extensions.includes(e.key) ? 'built' : inProgress(e) ? 'building' : reason(e) ? 'locked' : 'open')
 const GROUPS: { key: State; title: string; text: string }[] = [
   { key: 'building', title: 'Im Bau', text: 'Wird gerade gebaut' },
@@ -60,13 +60,20 @@ const GROUPS: { key: State; title: string; text: string }[] = [
   { key: 'locked', title: 'Noch gesperrt', text: 'Dafür fehlt noch etwas' },
   { key: 'built', title: 'Gebaut', text: 'Schon fertig' },
 ]
-const groups = computed(() => GROUPS.map((g) => ({ ...g, items: props.type.extensions.filter((e) => stateOf(e) === g.key) })).filter((g) => g.items.length))
+const cards = computed(() => blocks(props.type.extensions, stateOf))
+const groups = computed(() => GROUPS.map((g) => ({ ...g, items: cards.value.filter((b) => b.state === g.key) })).filter((g) => g.items.length))
+/** Was die gebauten Stufen eines Blocks zusammen bringen und was am Ende möglich ist. */
+const sofar = (b: ExtensionBlock) => { const all = together(b.stages.filter((s) => s.state === 'built').map((s) => s.extension)); return all ? gains(all) : [] }
+const atLast = (b: ExtensionBlock) => gains(together(b.stages.map((s) => s.extension))!)
+const isSeries = (b: ExtensionBlock) => b.stages.length > 1
+const stage = (b: ExtensionBlock, e: BuildingExtension) => b.stages.findIndex((s) => s.extension.key === e.key) + 1
 const only = ref<State | undefined>()
 const shown = computed(() => {
   const chosen = groups.value.filter((g) => g.key === only.value)
   return chosen.length ? chosen : groups.value
 })
 const work = (e: BuildingExtension) => props.building.constructions.find((c) => c.key === e.key)
+const inWork = (b: ExtensionBlock) => b.stages.map((s) => s.extension).filter(work)
 const missing = (price: number) => Math.max(0, price - funds.value)
 const price = computed(() => (levels.value ? game.levelPrice(levels.value, next.value) : 0))
 
@@ -123,37 +130,51 @@ const specialize = (e: BuildingExtension) =>
 
     <div v-if="type.extensions.length" data-guide="expansion-list" class="lists">
       <div v-if="groups.length > 1" class="filter" role="group" aria-label="Erweiterungen filtern">
-        <button :aria-pressed="!only || !groups.some((g) => g.key === only)" @click="only = undefined">Alle <b>{{ type.extensions.length }}</b></button>
+        <button :aria-pressed="!only || !groups.some((g) => g.key === only)" @click="only = undefined">Alle <b>{{ cards.length }}</b></button>
         <button v-for="g in groups" :key="g.key" :aria-pressed="only === g.key" @click="only = g.key">{{ g.title }} <b>{{ g.items.length }}</b></button>
       </div>
       <section v-for="g in shown" :key="g.key" :class="g.key">
         <h3>{{ g.title }} <span class="muted">{{ g.text }}</span></h3>
         <ul class="cards-grid">
-          <li v-for="e in g.items" :key="e.key" class="ext">
-            <div class="title"><span class="sign"><UiIcon :name="icon(e)" :size="18" /></span><strong>{{ e.name }}</strong></div>
-            <ul v-if="gains(e).length" class="gains"><li v-for="gain in gains(e)" :key="gain">{{ gain }}</li></ul>
-            <p v-for="text in abilities(e)" :key="text">{{ text }}</p>
-            <button v-if="e.unlocks.length > 6" class="more" :aria-expanded="opened.has(e.key)" @click="toggle(e.key)">{{ opened.has(e.key) ? 'Weniger anzeigen' : `Alle ${e.unlocks.length} anzeigen` }}</button>
-            <p v-if="g.key === 'locked'" class="why">{{ reason(e) }}</p>
-            <template v-if="g.key === 'building' && work(e)">
-              <progress :value="progress(work(e)!, game.now)" max="1" :aria-label="`Fortschritt: ${e.name}`" />
-              <p class="muted">{{ remaining(work(e)!, game.now) ? `fertig in ${formatDuration(remaining(work(e)!, game.now))}` : 'gleich fertig' }}</p>
-              <button v-if="removable && removing?.key !== e.key" class="more" :disabled="busy" @click="askRemoval(e)">Bau abbrechen</button>
+          <li v-for="{ block, e } in g.items.map((b) => ({ block: b, e: b.current }))" :key="block.key" class="ext" :class="{ series: isSeries(block) }">
+            <div class="title"><span class="sign"><UiIcon :name="icon(e)" :size="18" /></span><strong>{{ block.title }}</strong></div>
+            <template v-if="isSeries(block)">
+              <ExpansionStages :block="block" :progress="work(e) && progress(work(e)!, game.now)" />
+              <dl class="sum">
+                <div v-if="sofar(block).length"><dt>Bisher</dt><dd>{{ sofar(block).join(', ') }}</dd></div>
+                <div v-if="block.state !== 'built' && atLast(block).length"><dt>Voll ausgebaut</dt><dd>{{ atLast(block).join(', ') }}</dd></div>
+              </dl>
+              <p v-if="block.state !== 'built'" class="stage-name"><strong>{{ block.state === 'building' ? 'Im Bau' : 'Nächste Stufe' }}:</strong> {{ e.name }}</p>
             </template>
-            <div v-else-if="g.key === 'built'" class="foot">
-              <span class="state">✓ gebaut</span>
+            <template v-if="!isSeries(block) || block.state !== 'built'">
+              <ul v-if="gains(e).length" class="gains"><li v-for="gain in gains(e)" :key="gain">{{ gain }}</li></ul>
+              <p v-for="text in abilities(e)" :key="text">{{ text }}</p>
+              <button v-if="e.unlocks.length > 6" class="more" :aria-expanded="opened.has(e.key)" @click="toggle(e.key)">{{ opened.has(e.key) ? 'Weniger anzeigen' : `Alle ${e.unlocks.length} anzeigen` }}</button>
+            </template>
+            <p v-if="g.key === 'locked'" class="why">{{ reason(e) }}</p>
+            <!-- Zwei Stufen können zugleich im Bau sein. -->
+            <div v-for="w in inWork(block)" :key="w.key" class="work">
+              <p v-if="inWork(block).length > 1"><strong>{{ w.name }}</strong></p>
+              <progress :value="progress(work(w)!, game.now)" max="1" :aria-label="`Fortschritt: ${w.name}`" />
+              <p class="muted">{{ remaining(work(w)!, game.now) ? `fertig in ${formatDuration(remaining(work(w)!, game.now))}` : 'gleich fertig' }}</p>
+              <button v-if="removable && removing?.key !== w.key" class="more" :disabled="busy" :aria-label="`Bau abbrechen: ${w.name}`" @click="askRemoval(w)">Bau abbrechen</button>
+            </div>
+            <div v-if="g.key === 'built'" class="foot">
+              <span class="state">✓ {{ isSeries(block) ? 'voll ausgebaut' : 'gebaut' }}</span>
               <button v-if="e.specialization" class="btn btn-small" :disabled="busy" :aria-pressed="building.specialization === e.key" @click="specialize(e)">
                 {{ building.specialization === e.key ? 'Aufheben' : 'Aktivieren' }}
               </button>
-              <button v-if="removable && removing?.key !== e.key" class="more" :disabled="busy" :aria-label="`${e.name} zurückbauen`" @click="askRemoval(e)">Zurückbauen</button>
+              <button v-if="removable && !isSeries(block) && removing?.key !== e.key" class="more" :disabled="busy" :aria-label="`${e.name} zurückbauen`" @click="askRemoval(e)">Zurückbauen</button>
             </div>
-            <div v-else class="foot">
-              <span><span class="price">{{ formatNumber(game.extensionPrice(e)) }} Credits</span><br><span class="muted">{{ formatSpan(game.buildSeconds(e.minutes, !!building.allianceId)) }} Bauzeit</span></span>
-              <button v-if="editable && g.key === 'open'" class="btn btn-small btn-primary" :disabled="busy || waiting || !!missing(game.extensionPrice(e))" :aria-label="`${e.name} bauen`" @click="extend(e)">Bauen</button>
-              <small v-if="editable && g.key === 'open' && missing(game.extensionPrice(e))" class="short">Dir fehlen {{ formatNumber(missing(game.extensionPrice(e))) }} Credits</small>
+            <!-- Im selben Block kann eine zweite Stufe schon mitgebaut werden. -->
+            <div v-if="g.key === 'open' || g.key === 'locked' || block.next" class="foot">
+              <span><span class="price">{{ formatNumber(game.extensionPrice(block.next ?? e)) }} Credits</span><br><span class="muted">{{ formatSpan(game.buildSeconds((block.next ?? e).minutes, !!building.allianceId)) }} Bauzeit</span></span>
+              <button v-if="editable && block.next" class="btn btn-small btn-primary" :disabled="busy || waiting || !!missing(game.extensionPrice(block.next))" :aria-label="`${block.next.name} bauen`" @click="extend(block.next)">{{ isSeries(block) ? `Stufe ${stage(block, block.next)} bauen` : 'Bauen' }}</button>
+              <small v-if="editable && block.next && missing(game.extensionPrice(block.next))" class="short">Dir fehlen {{ formatNumber(missing(game.extensionPrice(block.next))) }} Credits</small>
             </div>
-            <div v-if="removing?.key === e.key" class="removal" role="alert">
-              <p>{{ removing.running ? 'Den Bau abbrechen?' : `„${e.name}“ zurückbauen?` }} Du bekommst <strong>{{ formatNumber(removing.refund) }} Credits</strong> zurück{{ removing.running ? ', also alles' : '' }}.</p>
+            <button v-if="removable && isSeries(block) && block.last && removing?.key !== block.last.key" class="more" :disabled="busy" @click="askRemoval(block.last)">{{ block.last.name }} zurückbauen</button>
+            <div v-if="removing && block.stages.some((s) => s.extension.key === removing!.key)" class="removal" role="alert">
+              <p>{{ removing.running ? 'Den Bau abbrechen?' : `„${block.stages.find((s) => s.extension.key === removing!.key)!.extension.name}“ zurückbauen?` }} Du bekommst <strong>{{ formatNumber(removing.refund) }} Credits</strong> zurück{{ removing.running ? ', also alles' : '' }}.</p>
               <button class="btn btn-small btn-primary" :disabled="busy" @click="removeExtension">{{ removing.running ? 'Bau abbrechen' : 'Ja, zurückbauen' }}</button>
               <button class="btn btn-small" :disabled="busy" @click="removing = undefined">Behalten</button>
             </div>
@@ -177,9 +198,10 @@ dd { margin: 0; font-weight: 600; }
 .level { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; padding: 14px; border: 1px solid var(--line); border-left: 3px solid var(--accent); border-radius: var(--radius); background: var(--surface-2); }
 .level-text { display: grid; gap: 8px; flex: 1 1 240px; }
 .steps { display: flex; gap: 4px; max-width: 340px; }
-.steps i { flex: 1; height: 8px; border-radius: 2px; background: var(--surface-3); }
-.steps .done { background: var(--accent); }
-.steps .now { background: #e0a526; }
+/* Je Stufe ein Tor der Fahrzeughalle. */
+.steps i { flex: 1; height: 24px; border: 1px solid var(--line); border-radius: 3px 3px 0 0; background: repeating-linear-gradient(var(--surface-3) 0 5px, transparent 5px 6px); }
+.steps .done { border-color: var(--accent); background: repeating-linear-gradient(var(--accent) 0 5px, var(--surface-2) 5px 6px); }
+.steps .now { border-color: #e0a526; background: repeating-linear-gradient(#e0a526 0 5px, var(--surface-2) 5px 6px); }
 .deal { display: grid; gap: 4px; justify-items: end; text-align: right; }
 .deal .btn { margin-top: 4px; }
 .price { font-weight: 600; font-variant-numeric: tabular-nums; }
@@ -194,6 +216,10 @@ dd { margin: 0; font-weight: 600; }
 .ext { display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface-2); font-size: 14px; }
 .ext > p { color: var(--text-muted); }
 .ext > .why { color: var(--fms-3); }
+.sum { display: grid; gap: 4px; margin: 0; }
+.sum div { display: grid; grid-template-columns: 7.5em 1fr; gap: 8px; align-items: baseline; }
+.sum dd { font-size: 13px; }
+.ext > .stage-name { color: var(--text); }
 .title { display: flex; align-items: center; gap: 10px; font-size: 15px; line-height: 1.25; }
 .sign { display: grid; flex: none; place-items: center; width: 34px; height: 34px; border-radius: var(--radius); background: var(--surface-3); }
 .open .sign { background: var(--accent); color: #fff; }
@@ -201,6 +227,7 @@ dd { margin: 0; font-weight: 600; }
 .locked .ext { background: none; border-style: dashed; }
 .more { align-self: start; padding: 0; border: 0; background: none; color: inherit; text-decoration: underline; cursor: pointer; }
 .foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; margin-top: auto; padding-top: 10px; border-top: 1px solid var(--line); }
+.work { display: grid; gap: 4px; }
 .removal { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px; border: 1px solid var(--brand-red); border-radius: var(--radius); }
 .removal p { flex-basis: 100%; }
 .short { flex-basis: 100%; }

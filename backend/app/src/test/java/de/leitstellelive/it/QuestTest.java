@@ -146,6 +146,8 @@ class QuestTest extends AdminFixtures {
         long home = home(player);
         vehicle(player, home);
         assertThat(progress(player, "DAY")).isEqualTo(1);
+        // Fertig wird der Bau in einem anderen Thread, die Meldung kann einen Moment später kommen.
+        counted(player, "WEEK");
         assertThat(progress(player, "WEEK")).as("ohne Bauzeit ist es sofort fertig").isEqualTo(1);
         ok(player.send("DELETE", "/api/v1/buildings/" + home + "?fee=0", null, true));
         assertThat(progress(player, "DAY")).isZero();

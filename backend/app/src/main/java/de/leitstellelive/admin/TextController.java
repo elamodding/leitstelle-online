@@ -8,6 +8,7 @@ import de.leitstellelive.core.GameSettings;
 import de.leitstellelive.tutorial.PracticeSites;
 import de.leitstellelive.users.SessionUser;
 import de.leitstellelive.vehicles.CallsignService;
+import de.leitstellelive.vehicles.VehicleService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -18,6 +19,7 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.MediaType;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -51,7 +53,8 @@ public class TextController {
                          List<@NotNull(message = "Ungültiger Eintrag.") String> values) {
     }
 
-    record PatternsRequest(@NotNull(message = "Die Muster fehlen.") Map<String, String> patterns) {
+    record PatternsRequest(@NotNull(message = "Die Muster fehlen.") Map<String, String> patterns,
+                           @NotNull(message = "Die Funkkennungen fehlen.") Map<String, String> codes) {
     }
 
     private static final List<Definition> DEFINITIONS = List.of(
@@ -111,17 +114,21 @@ public class TextController {
 
     private final GameSettings settings;
     private final CallsignService callsigns;
+    private final VehicleService vehicles;
     private final IconService icons;
     private final AuditService audit;
     private final ApplicationEventPublisher events;
+    private final TransactionTemplate tx;
 
-    TextController(GameSettings settings, CallsignService callsigns, IconService icons, AuditService audit,
-                   ApplicationEventPublisher events) {
+    TextController(GameSettings settings, CallsignService callsigns, VehicleService vehicles, IconService icons, AuditService audit,
+                   ApplicationEventPublisher events, TransactionTemplate tx) {
         this.settings = settings;
         this.callsigns = callsigns;
+        this.vehicles = vehicles;
         this.icons = icons;
         this.audit = audit;
         this.events = events;
+        this.tx = tx;
     }
 
     @GetMapping("/texts")
@@ -156,21 +163,36 @@ public class TextController {
         return texts();
     }
 
+    /** @param standards so, wie sie ausgeliefert werden */
+    record Callsigns(List<CallsignService.Scheme> schemes, List<CallsignService.Scheme> standards) {
+    }
+
     @GetMapping("/callsigns")
-    List<CallsignService.Scheme> callsigns() {
-        return callsigns.schemes();
+    Callsigns callsigns() {
+        return new Callsigns(callsigns.schemes(), callsigns.standards());
     }
 
     @PutMapping("/callsigns/{key}")
     @Transactional
-    public List<CallsignService.Scheme> saveCallsigns(@AuthenticationPrincipal SessionUser admin,
-                                                      @PathVariable String key,
-                                                      @Valid @RequestBody PatternsRequest body) {
+    public Callsigns saveCallsigns(@AuthenticationPrincipal SessionUser admin, @PathVariable String key,
+                                   @Valid @RequestBody PatternsRequest body) {
         var before = callsigns.schemes().stream().filter(s -> s.key().equals(key)).findFirst().orElse(null);
-        callsigns.save(key, body.patterns);
+        callsigns.save(key, body.patterns, body.codes);
         audit.log(admin, "Funkrufnamen geändert", new Target("callsigns", key, before == null ? null : before.name()),
-                null, before == null ? null : before.patterns(), body.patterns);
-        return callsigns.schemes();
+                null, before == null ? null : Map.of("patterns", before.patterns(), "codes", before.codes()), body);
+        return callsigns();
+    }
+
+    record Renumbered(int changed) {
+    }
+
+    /** Vergibt die von selbst vergebenen Funkrufnamen aller Spieler nach den heutigen Regeln neu. Eigene Namen bleiben. */
+    @PostMapping("/callsigns/renumber")
+    Renumbered renumber(@AuthenticationPrincipal SessionUser admin) {
+        int changed = vehicles.renumberAll();
+        tx.executeWithoutResult(status -> audit.log(admin, "Funkrufnamen neu vergeben", new Target("callsigns", "all", "alle Spieler"), null, null,
+                Map.of("changed", changed)));
+        return new Renumbered(changed);
     }
 
     @GetMapping("/icons")

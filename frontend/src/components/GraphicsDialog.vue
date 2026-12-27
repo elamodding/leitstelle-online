@@ -102,7 +102,7 @@ const stateOf = (pack: OwnPack) => [
         </form>
         <ul>
           <li v-for="pack in overview.packs" :key="pack.id">
-            <div class="pictures"><PackPicture v-for="(p, i) in previewOf(pack.content)" :key="i" :picture="p" :height="130" lit /></div>
+            <div class="pictures"><PackPicture v-for="(p, i) in previewOf(pack.content)" :key="i" :picture="p" :height="130" lit flying /></div>
             <h3>{{ pack.name }}</h3>
             <p class="muted">{{ summaryOf(pack.content) }}</p>
             <p v-if="stateOf(pack)" class="state">{{ stateOf(pack) }}</p>
@@ -127,14 +127,14 @@ const stateOf = (pack: OwnPack) => [
             <PackMembers :pack="pack" own />
           </li>
           <li v-for="pack in overview.shared" :key="pack.id">
-            <div class="pictures"><PackPicture v-for="(p, i) in previewOf(pack.content)" :key="i" :picture="p" :height="130" lit /></div>
+            <div class="pictures"><PackPicture v-for="(p, i) in previewOf(pack.content)" :key="i" :picture="p" :height="130" lit flying /></div>
             <h3>{{ pack.name }}</h3>
             <p class="muted">von {{ pack.author }}, du arbeitest mit · {{ summaryOf(pack.content) }}</p>
             <div class="row"><button class="btn" :disabled="overview.blocked" @click="edit(pack.id)">Bearbeiten</button></div>
             <PackMembers :pack="pack" />
           </li>
           <li v-for="pack in overview.adopted" :key="pack.id">
-            <div class="pictures"><PackPicture v-for="(p, i) in previewOf(pack.content)" :key="i" :picture="p" :height="130" lit /></div>
+            <div class="pictures"><PackPicture v-for="(p, i) in previewOf(pack.content)" :key="i" :picture="p" :height="130" lit flying /></div>
             <h3>{{ pack.name }}</h3>
             <p class="muted">von {{ pack.author }}, aus der Galerie · {{ summaryOf(pack.content) }}</p>
             <div class="row"><button class="btn btn-quiet" :disabled="busy" @click="run(() => api.dropPack(pack.id))">Nicht mehr verwenden</button></div>

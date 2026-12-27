@@ -1,4 +1,4 @@
-import type { Designs, EquipmentLook, Light, PackContent, Picture, VehicleLook } from './types'
+import type { Designs, EquipmentLook, Light, PackContent, Picture, Rotor, VehicleLook } from './types'
 
 /** So viele Takte hat ein Blitzmuster. */
 export const STEPS = 16
@@ -42,7 +42,12 @@ export function mergePacks(base: PackState, mine: PackState, theirs: PackState, 
       })) as unknown as T] as const
     }).filter(([, look]) => look.side || look.top)) as Record<string, T>
   const image = (mine: string, their: string | undefined) => (usable(mine) ? mine : their)
-  const view = (mine: Picture | undefined, their: Picture | undefined) => (!mine || usable(mine.image) ? mine : their)
+  // Fehlt das Hauptbild, gilt die andere Ansicht. Fehlt nur ein Bild der Animation, fällt nur das weg.
+  const view = (mine: Picture | undefined, their: Picture | undefined) => {
+    if (!mine || imagesOf(mine).every(usable)) return mine
+    if (!usable(mine.image) || !mine.motion) return their
+    return { ...mine, motion: { ...mine.motion, frames: mine.motion.frames.filter(usable), rotors: mine.motion.rotors.map((r) => (r.image && !usable(r.image) ? { ...r, image: undefined } : r)) } }
+  }
   return {
     name: mine.name === base.name ? theirs.name : mine.name,
     description: mine.description === base.description ? theirs.description : mine.description,
@@ -91,10 +96,49 @@ export const lightStyle = (light: Light, cycle: number) =>
   + `animation:${animationOf(light.pattern)} ${cycle}ms steps(1) infinite`
 export const lightClass = (light: Light) => `light light-${light.shape.toLowerCase()}`
 
+/** Alle Bilder, aus denen eine Ansicht besteht. */
+export const imagesOf = (picture: Picture) =>
+  [picture.image, ...(picture.motion?.frames ?? []), ...(picture.motion?.rotors ?? []).flatMap((r) => r.image ?? [])]
+
+/** Legt für jede Zahl von Bildern einmal die Animation an, in der eins nach dem anderen zu sehen ist. */
+function framesOf(count: number): string {
+  const name = `frames-${count}`
+  if (!known.has(name)) {
+    known.add(name)
+    sheet ??= document.head.appendChild(document.createElement('style')).sheet!
+    sheet.insertRule(`@keyframes ${name} { 0% { opacity: 1 } ${(100 / count).toFixed(3)}%, 100% { opacity: 0 } }`)
+  }
+  return name
+}
+/** Erst im Flug läuft die Bildfolge, am Boden ist nur das erste Bild zu sehen. */
+function frameStyle(picture: Picture, index: number): string {
+  const { frames, frameMs } = picture.motion!
+  const count = frames.length + 1
+  return `--frames:${framesOf(count)} ${count * frameMs}ms steps(1) ${(index - count) * frameMs}ms infinite`
+}
+
+/** Gezeichneter Rotor, von oben als Stern, genau von der Seite als Strich. */
+function rotorSvg(rotor: Rotor): string {
+  if (rotor.flat) return '<svg viewBox="0 0 100 100"><path d="M2 49h96v2H2z" fill="currentColor"/><path d="M45 46h10v8H45z" fill="currentColor"/></svg>'
+  const blades = Array.from({ length: rotor.blades }, (_, i) => `<path d="M48.4 50 47.2 4q2.8-3 5.6 0L51.6 50z" transform="rotate(${((360 * i) / rotor.blades).toFixed(2)} 50 50)"/>`).join('')
+  return `<svg viewBox="0 0 100 100"><g fill="currentColor">${blades}<circle cx="50" cy="50" r="5"/></g></svg>`
+}
+
+/** Was sich im Flug bewegt. Alle Werte sind Zahlen oder vom Server geprüft. */
+export function motionHtml(picture: Picture): string {
+  const motion = picture.motion
+  if (!motion) return ''
+  return motion.frames.map((id, i) => `<img class="frame" src="${imageUrl(id)}" alt="" draggable="false" style="${frameStyle(picture, i + 1)}">`).join('')
+    + motion.rotors.map((r) => `<span class="rotor${r.flat ? ' flat' : ''}" style="left:${r.x * 100}%;top:${r.y * 100}%;width:${r.size * 100}%;color:${r.color};--turn:${r.turnMs}ms">`
+      + `${r.flat ? '' : '<i class="disc"></i>'}${r.image ? `<img src="${imageUrl(r.image)}" alt="" draggable="false">` : rotorSvg(r)}</span>`).join('')
+}
+/** Das erste Bild macht bei einer Bildfolge mit. */
+export const baseStyle = (picture: Picture) => (picture.motion?.frames.length ? frameStyle(picture, 0) : '')
+
 /** @param inside liegt auf dem Bild und wird mit ihm gespiegelt */
 export const pictureHtml = (picture: Picture, width: number, inside = '') =>
-  `<div class="pack-picture" style="width:${width.toFixed(1)}px;aspect-ratio:1/${picture.ratio}"><img src="${imageUrl(picture.image)}" alt="" draggable="false">`
-  + `${picture.lights.map((l) => `<i class="${lightClass(l)}" style="${lightStyle(l, picture.cycle)}"></i>`).join('')}${inside}</div>`
+  `<div class="pack-picture" style="width:${width.toFixed(1)}px;aspect-ratio:1/${picture.ratio}"><img src="${imageUrl(picture.image)}" alt="" draggable="false" class="base" style="${baseStyle(picture)}">`
+  + `${motionHtml(picture)}${picture.lights.map((l) => `<i class="${lightClass(l)}" style="${lightStyle(l, picture.cycle)}"></i>`).join('')}${inside}</div>`
 
 /** Breite auf der Karte. Falsch herum fotografierte Bilder werden nicht größer als ein Fahrzeug lang ist. */
 export const mapWidth = (picture: Picture, view: keyof VehicleLook, size = { top: TOP_LENGTH, side: SIDE_WIDTH }) =>
