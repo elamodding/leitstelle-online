@@ -185,7 +185,7 @@ public class TransportService {
     List<Destination> destinations(long userId, Vehicle vehicle, List<Person> aboard) {
         Person person = aboard.get(0);
         LatLon start = vehicle.positionAt(Sql.now());
-        Catalog.VehicleType type = catalog.vehicleType(vehicle.typeId());
+        Catalog.VehicleType type = catalog.typeOf(vehicle);
         return places(userId, person).stream()
                 .filter(b -> capacity(b, person.kind()) > 0)
                 .sorted(Comparator.comparing((Building b) -> isFull(b, person.kind()))
@@ -287,7 +287,7 @@ public class TransportService {
                     : "Dort gibt es keine Zellen.");
         }
         LatLon start = known.positionAt(Sql.now());
-        Route route = journeys.route(userId, catalog.vehicleType(known.typeId()), start, target.position(),
+        Route route = journeys.route(userId, catalog.typeOf(known), start, target.position(),
                         person.kind() == Kind.PATIENT)
                 .orElseThrow(() -> ApiException.conflict("Dorthin gibt es keine Straßenverbindung."));
         tx.executeWithoutResult(status -> {

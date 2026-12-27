@@ -1,5 +1,5 @@
 import { request, upload } from '@/lib/api'
-import type { OwnMissionEntry, AllianceBoard, EarnedMedal, ForumPost, HolidayKey, Medal, AllianceAd, AllianceEvents, AllianceImageKind, AllianceProfile as OwnProfile, RankDraft as AllianceRankDraft, Article, Booster, Building, CreatorPlan, DutyHours, GalleryEntry, GameEvent, GlobalSchool, Gift, PersonKind, Ticket, TicketState, SpecialReward, StagingArea, TicketThread, Transaction, Vehicle } from '@/lib/types'
+import type { OwnMissionEntry, AllianceBoard, EarnedMedal, ForumPost, HolidayKey, Medal, AllianceAd, AllianceEvents, AllianceImageKind, AllianceProfile as OwnProfile, RankDraft as AllianceRankDraft, Article, Booster, Building, CreatorPlan, DutyHours, GalleryEntry, GameEvent, GlobalSchool, Gift, PersonKind, Ticket, TicketState, SpecialReward, StagingArea, TicketThread, Transaction, RefitKind, Vehicle } from '@/lib/types'
 import type { OwnMissionWork,
   Account, Address, AdminSession, HolidayOverview, HolidayPlan, GlobalArea, GlobalSchoolDraft, AiAttempt, AiState, LoginsState, MailState, MilestoneOverview, MilestonePlan, MedalOverview, QuestAdminOverview, QuestPlan, NewsletterAdmin, RadioLines, DiscordGiveaway, DiscordQuestion, QuestionTrial, DiscordMode, DiscordOptions, DiscordPortal, DiscordState, DiscordTikTok, ServerUsage, UsageSample, AllianceDetail, AllianceImage, AllianceRow, Announcement, AuditEntry, BoosterGrant, BoosterOverview, CreatorAdminCode, CreatorOverview, CreatorPlayer, BulkOverview, BulkRequest,
   CallsignScheme, Choices, Communication, ContentData, ContentItem, ContentKind, ContentVersion, DashboardData,
@@ -79,6 +79,7 @@ export const adminApi = {
   renameVehicle: (id: number, callsign: string) => put<Vehicle>(`/vehicles/${id}/callsign`, { callsign }),
   relocateVehicle: (id: number, buildingId: number) => put<Vehicle>(`/vehicles/${id}/station`, { buildingId }),
   setDuty: (id: number, duty: DutyHours | undefined) => put<Vehicle>(`/vehicles/${id}/duty`, { ...duty }),
+  refitVehicle: (id: number, levels: Partial<Record<RefitKind, number>>) => put<Vehicle>(`/vehicles/${id}/refits`, levels),
   recallVehicle: (id: number) => post(`/vehicles/${id}/recall`),
   resetVehicle: (id: number) => post(`/vehicles/${id}/reset`),
   deleteVehicle: (id: number) => remove(`/vehicles/${id}`),

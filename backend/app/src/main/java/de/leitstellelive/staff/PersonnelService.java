@@ -216,7 +216,7 @@ public class PersonnelService implements ApplicationRunner {
             buildings.changed(building);
         } else if (joined > 0) {
             vehicles.ofBuilding(building.id()).stream().filter(v -> v.atStation() && !v.outOfService()
-                            && (v.status() == 6 && !v.offDuty() || v.crew() < catalog.vehicleType(v.typeId(), v.drone()).minCrew()
+                            && (v.status() == 6 && !v.offDuty() && v.refitUntil() == null || v.crew() < catalog.vehicleType(v.typeId(), v.drone()).minCrew()
                             || !catalog.vehicleType(v.typeId(), v.drone()).canRespond(v.crew(), v.trainings())))
                     .forEach(v -> crewNew(v.id()));
             buildings.changed(building);
@@ -489,7 +489,7 @@ public class PersonnelService implements ApplicationRunner {
     }
 
     private void setCrew(Vehicle vehicle, int crew, Map<String, Integer> trainings, boolean canLeave) {
-        int status = !vehicle.atStation() ? vehicle.status() : canLeave && !vehicle.outOfService() && !vehicle.offDuty() ? 2 : 6;
+        int status = !vehicle.atStation() ? vehicle.status() : canLeave && vehicle.refitUntil() == null && !vehicle.outOfService() && !vehicle.offDuty() ? 2 : 6;
         if (vehicle.crew() != crew || vehicle.status() != status || !vehicle.trainings().equals(trainings)) {
             vehicles.setCrew(vehicle.id(), crew, trainings, status);
             events.publishEvent(new VehicleChanged(vehicle.userId(), vehicle.id()));
@@ -536,7 +536,7 @@ public class PersonnelService implements ApplicationRunner {
         }
         // Wen ein anderes Fahrzeug zum Ausrücken braucht, der bleibt frei, solange es ohne ihn geht.
         Set<Long> reserved = Specialists.reserve(free.stream().filter(m -> !crew.contains(m)).toList(), others.stream()
-                .filter(v -> v.status() == 6 && !v.outOfService()).flatMap(v -> catalog.vehicleType(v.typeId(), v.drone()).requiredTrainings().stream()).toList());
+                .filter(v -> v.status() == 6 && v.refitUntil() == null && !v.outOfService()).flatMap(v -> catalog.vehicleType(v.typeId(), v.drone()).requiredTrainings().stream()).toList());
         pool.stream().filter(m -> !crew.contains(m) && !reserved.contains(m.id())).limit(Math.max(0, seats - crew.size())).toList()
                 .forEach(crew::add);
         pool.stream().filter(m -> !crew.contains(m)).limit(Math.max(0, Math.min(type.minCrew(), seats) - crew.size())).toList().forEach(crew::add);
@@ -608,7 +608,7 @@ public class PersonnelService implements ApplicationRunner {
     }
 
     private boolean lacksCrew(Vehicle vehicle) {
-        return vehicle.atStation() && vehicle.status() == 6 && !vehicle.outOfService() && !vehicle.offDuty()
+        return vehicle.atStation() && vehicle.status() == 6 && vehicle.refitUntil() == null && !vehicle.outOfService() && !vehicle.offDuty()
                 && !Specialists.rare(catalog.vehicleType(vehicle.typeId(), vehicle.drone()).requiredTrainings()).isEmpty();
     }
 

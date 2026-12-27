@@ -57,6 +57,7 @@ export const breathingNeed = (type: VehicleType, minimum: number) => {
 export function notReadyReason(vehicle: Vehicle, type: VehicleType | undefined, trainings: Training[], minimum = 0): string {
   if (vehicle.status !== 6 || !type) return ''
   if (vehicle.schoolTrip) return tripText(vehicle)
+  if (vehicle.refitUntil) return `Wird umgerüstet bis ${formatClock(vehicle.refitUntil)}`
   if (vehicle.outOfService) return 'Außer Dienst'
   if (vehicle.offDuty) return offDutyText(vehicle)
   const problem = crewProblem(vehicle.crew, vehicle.trainings, type, trainings, vehicle.doctorPickup)

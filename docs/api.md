@@ -1745,6 +1745,23 @@ nicht von einem Wetterdienst geladen.
 | `POST /api/v1/market/offers/{id}/accept` | `{ "buildingId", "price" }`; `price` ist der gesehene Preis, hat er sich geändert, kommt 409 |
 | `DELETE /api/v1/market/loans/{vehicleId}` | Leihe beenden, von beiden Seiten möglich |
 
+## Umrüsten
+
+Nur für eigene Feuerwehrfahrzeuge. Alle drei antworten mit derselben Übersicht.
+
+| Aufruf | Zweck |
+|---|---|
+| `GET /api/v1/vehicles/{id}/refit` | `options` (je Art `level`, `max`, `now`, `next`, `cost`, `minutes`), `running`, Arbeitsplätze `places` und `used`, `freeAt` und `reason`, warum gerade nichts geht |
+| `POST /api/v1/vehicles/{id}/refit` | `{ "kind": "TANK" \| "PUMP" \| "LOAD" \| "SPEED", "cost" }`; `cost` ist der gesehene Preis, hat er sich geändert, kommt 409 |
+| `DELETE /api/v1/vehicles/{id}/refit` | laufende Umrüstung abbrechen, das Geld kommt ganz zurück |
+
+Fahrzeuge tragen `refits` (Stufe je Art) und `refitUntil`. Das Team setzt Stufen mit `PUT /api/v1/admin/vehicles/{id}/refits` `{ "TANK": 2, … }`.
+
+## Grenzen
+
+`GET /api/v1/borders` liefert `regions` (`kind` `STATE`, `DISTRICT` oder `CITY`, `name`, `lat`, `lon`) und `lines` (`kinds`, `path`). `path` ist eine kodierte Polylinie mit vier Nachkommastellen, gemeinsame
+Grenzen kommen nur einmal. Vor dem ersten Einlesen enthält die Antwort nur die Länder.
+
 ## Bank
 
 `GET /api/v1/bank` zeigt Kreditrahmen, Zinsen und den laufenden Kredit. `POST /api/v1/bank/credit` `{ "amount", "days" }` nimmt einen auf (7, 14 oder 30 Tage), `POST /api/v1/bank/payoff`

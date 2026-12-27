@@ -136,13 +136,15 @@ public class MissionService {
     private final Surprises surprises;
     private final Chases chases;
     private final LocationFinder locations;
+    private final FireDepot depot;
 
     MissionService(MissionRepository missions, DroppedContainers containers, VehicleRepository vehicles, VehicleService vehicleService,
                           RequirementRules rules, PersonCare care, EmergencyCalls calls, PersonRepository persons, PatientConditions conditions, Catalog catalog,
                    Journeys journeys, Turnout turnout, CrewReport crewReport, DoctorPickup doctors, VolunteerCrews crews,
                    PersonnelService personnel, BuildingService buildings, TreasuryService treasury, Memberships memberships,
                           RadioService radio, GameSettings settings, JobService jobs, BoosterService boosters, UserService users, EventService gameEvents,
-                   ApplicationEventPublisher events, TransactionTemplate tx, Phases phases, MilitaryAid aid, Surprises surprises, Chases chases, LocationFinder locations) {
+                   ApplicationEventPublisher events, TransactionTemplate tx, Phases phases, MilitaryAid aid, Surprises surprises, Chases chases, LocationFinder locations, FireDepot depot) {
+        this.depot = depot;
         this.chases = chases;
         this.locations = locations;
         this.phases = phases;
@@ -341,7 +343,7 @@ public class MissionService {
                 continue;
             }
             Optional<Route> route = routes.computeIfAbsent(
-                    new Journeys.Start(catalog.vehicleType(vehicle.typeId()), start),
+                    new Journeys.Start(catalog.typeOf(vehicle), start),
                     s -> journeys.route(userId, s.type(), s.position(), mission.position(), lights));
             if (route.isEmpty()) {
                 rejected.add(vehicle.id());
@@ -520,7 +522,7 @@ public class MissionService {
     /** Fahrzeuge derselben Wache fahren denselben Umweg. */
     private Optional<DoctorPickup.Detour> detour(Map<Journeys.Start, Optional<DoctorPickup.Detour>> known, Vehicle vehicle, LatLon start,
                                                  Mission mission, boolean lights) {
-        return known.computeIfAbsent(new Journeys.Start(catalog.vehicleType(vehicle.typeId()), start),
+        return known.computeIfAbsent(new Journeys.Start(catalog.typeOf(vehicle), start),
                 s -> doctors.route(vehicle, start, mission.position(), lights));
     }
 
@@ -956,7 +958,7 @@ public class MissionService {
                 .allMatch(s -> s.missing() == 0);
         // Eine Absicherung dauert, so lange sie angesetzt ist.
         double speed = mission.guard() ? 1 : rules.pumpSpeed(mission.requirements(), units, settings.getDouble("missions.pumpMaxFactor"))
-                * users.workTempo() * (mission.global() ? 1 : boosters.factor(mission.userId(), BoosterService.Kind.WORK));
+                * users.workTempo() * depot.workFactor(mission) * (mission.global() ? 1 : boosters.factor(mission.userId(), BoosterService.Kind.WORK));
         if (mission.flight() == null && !counting.isEmpty() && Chases.isPending(mission)) {
             jobs.scheduleUnique(CHASE_JOB, missionId, now);
         }
@@ -1126,7 +1128,7 @@ public class MissionService {
     void complete(Mission mission, Instant now) {
         long missionId = mission.id();
         long led = leadership(mission);
-        long bonus = led + extraCredits(mission) + seizure(mission, now);
+        long bonus = led + extraCredits(mission) + depot.credits(mission) + seizure(mission, now);
         Map<Long, Long> shares = boosters.boosted(shares(mission, mission.credits() + bonus, led > 0));
         for (Vehicle vehicle : vehicles.ofMission(missionId)) {
             missions.setVehicleState(missionId, vehicle.id(), "RELEASED");
@@ -1283,7 +1285,7 @@ public class MissionService {
                 .filter(v -> v.isAvailableFor(missionId) || isElsewhere(v, missionId) && v.onDutyFor(missionId))
                 .filter(v -> inReach(v, v.positionAt(now), mission)).toList();
         List<Journeys.TravelTime> times = journeys.times(userId, free.stream().map(v -> new Journeys.Start(
-                catalog.vehicleType(v.typeId()), v.positionAt(now))).toList(), mission.position(), lights);
+                catalog.typeOf(v), v.positionAt(now))).toList(), mission.position(), lights);
         Map<Long, Duration> delays = turnout.expected(free, now);
         // Ohne Antrag gilt die volle Wartezeit.
         long approval = mission.aidUntil() == null ? aid.approval(userId, mission).toSeconds()
@@ -1539,7 +1541,7 @@ public class MissionService {
     }
 
     private Catalog.VehicleType equipped(Vehicle v) {
-        return catalog.equipped(v.typeId(), v.drone(), v.equipment(), v.crew(), v.trainings());
+        return catalog.equipped(v, v.equipment(), v.crew(), v.trainings());
     }
 
     /** Zugriff haben der Besitzer, bei freigegebenen Einsätzen und Großlagen alle Mitglieder des Verbunds, bei globalen alle. */

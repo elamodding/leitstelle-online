@@ -11,6 +11,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
+import de.leitstellelive.content.Catalog.Refit;
 import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -48,11 +49,13 @@ class VehicleController {
     private final VehicleService vehicles;
     private final EquipmentService equipment;
     private final TextFilter filter;
+    private final RefitService refits;
 
-    VehicleController(VehicleService vehicles, EquipmentService equipment, TextFilter filter) {
+    VehicleController(VehicleService vehicles, EquipmentService equipment, TextFilter filter, RefitService refits) {
         this.vehicles = vehicles;
         this.equipment = equipment;
         this.filter = filter;
+        this.refits = refits;
     }
 
     @PostMapping("/api/v1/buildings/{id}/equipment")
@@ -102,6 +105,26 @@ class VehicleController {
     @PostMapping("/api/v1/vehicles/{id}/air-horn")
     Vehicle fitAirHorn(@AuthenticationPrincipal SessionUser user, @PathVariable long id) {
         return vehicles.fitAirHorn(user.id(), id);
+    }
+
+    /** @param cost Preis, den der Spieler gesehen hat */
+    record RefitRequest(@NotNull(message = "Die Art der Umrüstung fehlt.") Refit kind, @NotNull(message = "Der Preis fehlt.") Long cost) {
+    }
+
+    /** Was sich im Feuerwehrtechnischen Zentrum verbessern lässt. */
+    @GetMapping("/api/v1/vehicles/{id}/refit")
+    RefitService.Overview refits(@AuthenticationPrincipal SessionUser user, @PathVariable long id) {
+        return refits.of(user.id(), id);
+    }
+
+    @PostMapping("/api/v1/vehicles/{id}/refit")
+    RefitService.Overview refit(@AuthenticationPrincipal SessionUser user, @PathVariable long id, @Valid @RequestBody RefitRequest body) {
+        return refits.start(user.id(), id, body.kind, body.cost);
+    }
+
+    @DeleteMapping("/api/v1/vehicles/{id}/refit")
+    RefitService.Overview cancelRefit(@AuthenticationPrincipal SessionUser user, @PathVariable long id) {
+        return refits.cancel(user.id(), id);
     }
 
     record PartnerRequest(Long partnerId) {

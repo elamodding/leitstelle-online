@@ -2,6 +2,7 @@
 import { isHome } from '@/lib/courses'
 import { computed, ref } from 'vue'
 import { KIND_NAMES, loadProblem } from '@/lib/equipment'
+import { refittedType } from '@/lib/refit'
 import type { Building, Equipment, EquipmentType, Vehicle } from '@/lib/types'
 import { adminApi } from '../../api'
 import { useAdmin } from '../../store'
@@ -22,7 +23,7 @@ const carrierOf = (item: Equipment) => own.value.find((v) => v.id === item.vehic
 
 function fits(item: Equipment, vehicle: Vehicle): boolean {
   const own = typeOf(item)
-  const carrier = admin.vehicleType.get(vehicle.typeId)
+  const carrier = refittedType(admin.vehicleType.get(vehicle.typeId), vehicle, { refitTank: 0, refitPump: 0, refitSpeed: 0, refitLoad: admin.choices?.refitLoad ?? 0 })
   const loaded = props.building.equipment.filter((e) => e.vehicleId === vehicle.id && e.id !== item.id)
     .map(typeOf).filter((t): t is EquipmentType => !!t)
   return !!own && !!carrier && !loadProblem(own, carrier, loaded)

@@ -5,11 +5,13 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import de.leitstellelive.core.GameSettings;
 import de.leitstellelive.core.Json;
 import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -145,12 +147,14 @@ public class Catalog {
      * @param extraRadius um so viele Meter liegen die Einsätze der Wache weiter weg
      * @param extraMissions so viele Einsätze mehr kann die Wache zugleich haben
      * @param flexible ihre Stellplätze nehmen auch Anhänger und Abrollbehälter auf
+     * @param refitPlaces so viele Fahrzeuge lassen sich hier zugleich umrüsten, siehe {@link Refit}
+     * @param care     Pflege, von der alle Feuerwehreinsätze in der Umgebung etwas haben
      */
     public record Extension(String key, String name, long cost, int slots, int beds, int cells,
                             List<String> departments, int personnel, int classrooms, int minutes, List<String> requires,
                             int minBeds, int bonus, int perBuildings, List<String> unlocks,
                             List<Bay> bays, int storage, String countsAs, String specialization, int staff, String teaches,
-                            boolean controlCenter, int extraRadius, int extraMissions, boolean flexible) {
+                            boolean controlCenter, int extraRadius, int extraMissions, boolean flexible, int refitPlaces, Care care) {
         public Extension {
             requires = requires == null ? List.of() : requires;
             departments = departments == null ? List.of() : departments;
@@ -162,6 +166,46 @@ public class Catalog {
         public boolean station() {
             return slots > 0 || !bays.isEmpty() || countsAs != null;
         }
+    }
+
+    /** HOSES = gepflegte Schläuche, die Arbeit geht schneller. BREATHING = gewartete Atemschutzgeräte, es gibt mehr Credits. */
+    public enum Care { HOSES, BREATHING }
+
+    /** Was sich an einem Fahrzeug der Feuerwehr in Stufen verbessern lässt. */
+    public enum Refit {
+        TANK("water", "Löschwassertank"), PUMP("pump", "Pumpenleistung"), LOAD("load", "Ladefläche"), SPEED(null, "Tempo");
+
+        private final String capability;
+        private final String label;
+
+        Refit(String capability, String label) {
+            this.capability = capability;
+            this.label = label;
+        }
+
+        public String label() {
+            return label;
+        }
+
+        /** Zum Beispiel {@code refit.tank}: um so viel Prozent verbessert jede Stufe. */
+        public String setting() {
+            return "refit." + name().toLowerCase(Locale.ROOT);
+        }
+
+        /** Der Wert ohne Umrüstung, beim Tempo in Prozent. 0: Das hat dieses Fahrzeug nicht. */
+        public long value(VehicleType type) {
+            return capability == null ? Math.round(type.speedFactor * 100) : type.capabilities.path(capability).asLong();
+        }
+    }
+
+    /** Ein Fahrzeug, wie es der Spieler zusammengestellt hat. */
+    public interface Fitted {
+        long typeId();
+
+        boolean drone();
+
+        /** Stufen je Umrüstung, nur vorhandene. */
+        Map<Refit, Integer> refits();
     }
 
     /** {@code count} Plätze, auf denen nur diese Fahrzeuge und Ausrüstung stehen dürfen. */
@@ -418,11 +462,13 @@ public class Catalog {
 
     private final JdbcClient db;
     private final Json json;
+    private final GameSettings settings;
     private volatile Data data;
 
-    public Catalog(JdbcClient db, Json json) {
+    public Catalog(JdbcClient db, Json json, GameSettings settings) {
         this.db = db;
         this.json = json;
+        this.settings = settings;
     }
 
     /** Nach Änderungen an Inhalten aufrufen und wenn eine Organisation an- oder abgeschaltet wird. */
@@ -593,6 +639,30 @@ public class Catalog {
         return vehicleType(id).fitted(drone);
     }
 
+    /** Das Fahrzeug mit der Wahl des Spielers und allen Umrüstungen. */
+    public VehicleType typeOf(Fitted vehicle) {
+        VehicleType type = vehicleType(vehicle.typeId(), vehicle.drone());
+        if (vehicle.refits().isEmpty()) {
+            return type;
+        }
+        ObjectNode changed = type.capabilities.deepCopy();
+        double speed = type.speedFactor;
+        for (Map.Entry<Refit, Integer> refit : vehicle.refits().entrySet()) {
+            if (refit.getKey() == Refit.SPEED) {
+                speed *= 1 + settings.getDouble(Refit.SPEED.setting()) * refit.getValue() / 100;
+            } else if (refit.getKey().value(type) > 0) {
+                changed.put(refit.getKey().capability, improved(type, refit.getKey(), refit.getValue()));
+            }
+        }
+        return new VehicleType(type.id, type.key, type.name, type.shortName, type.org, type.minCrew, type.maxCrew, type.radioCode, changed, speed, type.cost,
+                type.allowedBuildings, type.icon, type.requiredTrainings, type.active);
+    }
+
+    /** Der Wert auf dieser Stufe, beim Tempo in Prozent. */
+    public long improved(VehicleType type, Refit refit, int level) {
+        return Math.round(refit.value(type) * (1 + settings.getDouble(refit.setting()) * level / 100));
+    }
+
     public List<EquipmentType> equipmentTypes() {
         return List.copyOf(data().equipment.values());
     }
@@ -605,8 +675,8 @@ public class Catalog {
      * Fahrzeugtyp samt der Ausrüstung, die dieses Fahrzeug dabei hat und die seine Besatzung bedienen kann: Funktionen
      * kommen dazu, Wasser und Pumpenleistung werden zusammengezählt.
      */
-    public VehicleType equipped(long typeId, boolean drone, List<Long> equipment, int crew, Map<String, Integer> trainings) {
-        VehicleType type = vehicleType(typeId, drone);
+    public VehicleType equipped(Fitted vehicle, List<Long> equipment, int crew, Map<String, Integer> trainings) {
+        VehicleType type = typeOf(vehicle);
         List<EquipmentType> usable = equipment.stream().map(this::equipmentType)
                 .filter(e -> e.usableBy(crew, trainings)).toList();
         return usable.isEmpty() ? type : merge(type, usable);

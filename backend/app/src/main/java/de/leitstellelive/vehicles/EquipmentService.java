@@ -345,7 +345,7 @@ public class EquipmentService {
 
     /** Freie Ladefläche für Rollcontainer, negativ wenn zu viel verladen ist. */
     private int freeLoad(Vehicle vehicle, List<Equipment> loaded) {
-        int free = catalog.vehicleType(vehicle.typeId()).load();
+        int free = catalog.typeOf(vehicle).load();
         for (Equipment e : loaded) {
             EquipmentType type = catalog.equipmentType(e.typeId());
             free += type.kind() == EquipmentKind.MODULE ? -type.size() : type.capabilities().path("load").asInt();

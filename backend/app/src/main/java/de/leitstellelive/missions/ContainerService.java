@@ -152,7 +152,7 @@ public class ContainerService {
         Vehicle vehicle = own(userId, vehicleId);
         requireSuitable(container, vehicle);
         LatLon start = vehicle.positionAt(Sql.now());
-        Route route = journeys.route(userId, catalog.vehicleType(vehicle.typeId()), start, container.position(), false)
+        Route route = journeys.route(userId, catalog.typeOf(vehicle), start, container.position(), false)
                 .orElseThrow(() -> ApiException.conflict("Dorthin führt keine Straße."));
         if (vehicle.atStation()) {
             turnout.prepare(List.of(vehicle));
@@ -238,7 +238,7 @@ public class ContainerService {
         Dropped container = own(containers.find(containerId), userId);
         Instant now = Sql.now();
         List<Vehicle> free = vehicles.ofBuilding(container.buildingId()).stream().filter(v -> isSuitable(container, v)).toList();
-        List<Journeys.TravelTime> times = journeys.times(userId, free.stream().map(v -> new Journeys.Start(catalog.vehicleType(v.typeId()),
+        List<Journeys.TravelTime> times = journeys.times(userId, free.stream().map(v -> new Journeys.Start(catalog.typeOf(v),
                 v.positionAt(now))).toList(), container.position(), false);
         Map<Long, Long> result = new java.util.LinkedHashMap<>();
         for (int i = 0; i < free.size(); i++) {

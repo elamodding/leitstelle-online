@@ -356,6 +356,9 @@ public class VehicleTrade {
         if (!vehicle.atStation() || vehicle.stagingId() != null || vehicles.countsElsewhere(vehicle.id())) {
             throw ApiException.conflict("„" + vehicle.callsign() + "“ ist gerade unterwegs. Versuche es, wenn es wieder auf seiner Wache steht.");
         }
+        if (vehicle.refitUntil() != null) {
+            throw ApiException.conflict("„" + vehicle.callsign() + "“ wird gerade umgerüstet. Versuche es, wenn es fertig ist.");
+        }
     }
 
     private void requireActive() {

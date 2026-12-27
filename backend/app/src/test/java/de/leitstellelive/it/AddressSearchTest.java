@@ -37,6 +37,11 @@ class AddressSearchTest extends IntegrationTest {
                     H\tHauptstraßenweg\t3\t20002\tBeburg\t50.003\t11.003
                     H\tStraße des 17. Juni\t135\t10001\tAdorf\t52.004\t10.004
                     H\tAm Markt\t5\t\t\t50.005\t11.005
+                    R\tDISTRICT\tLandkreis Muster\t0\t\t0\t0
+                    R\tCITY\tMusterstadt\t1\t\t0\t0
+                    B\t0\t11.0 52.1,11.0 52.0,11.2 52.0\t\t\t0\t0
+                    B\t0,1\t11.2 52.0,11.0 52.1\t\t\t0\t0
+                    B\t1\t11.0 52.1,11.2 52.1,11.2 52.0\t\t\t0\t0
                     """.getBytes(StandardCharsets.UTF_8));
         }
         for (ApplicationRunner runner : runners) {
@@ -55,6 +60,22 @@ class AddressSearchTest extends IntegrationTest {
         JsonNode body = player.get("/api/v1/places?q=" + URLEncoder.encode(text, StandardCharsets.UTF_8) + near).body();
         return StreamSupport.stream(body.spliterator(), false).map(p -> p.get("name").asText() + "|"
                 + p.get("kind").asText() + "|" + p.get("postcode").asText() + "|" + p.get("lat").asText()).toList();
+    }
+
+    @Test
+    void bordersComeFromTheImport() {
+        JsonNode known = player.get("/api/v1/borders").body();
+        assertThat(known.get("lines")).hasSize(3);
+        assertThat(known.get("lines").findValuesAsText("kinds")).containsExactlyInAnyOrder("DISTRICT", "CITY DISTRICT", "CITY");
+        JsonNode city = known.get("regions").get(0);
+        assertThat(city.get("name").asText()).isEqualTo("Musterstadt");
+        // Der Name steht im Gebiet, hier im oberen rechten Dreieck.
+        assertThat((city.get("lat").asDouble() - 52.0) / 0.1 + (city.get("lon").asDouble() - 11.0) / 0.2).isGreaterThan(1);
+
+        db.sql("DELETE FROM borders").update();
+        JsonNode states = player.get("/api/v1/borders").body();
+        assertThat(states.get("regions")).hasSize(16);
+        assertThat(states.get("lines").get(0).get("path").asText()).hasSizeGreaterThan(50);
     }
 
     @Test

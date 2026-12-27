@@ -109,6 +109,10 @@ public class DismantleService {
         if (!orphans.isEmpty()) {
             throw ApiException.conflict("Diese Fahrzeuge und Geräte brauchen die Erweiterung: " + orphans + ". Verkaufe oder verlege sie zuerst.");
         }
+        int places = type.extensions().stream().filter(e -> left.contains(e.key())).mapToInt(Extension::refitPlaces).sum();
+        if (extension.refitPlaces() > 0 && db.sql("SELECT count(*) FROM refits WHERE building_id = :id").param("id", building.id()).query(Integer.class).single() > places) {
+            throw ApiException.conflict("In der Werkstatt wird gerade ein Fahrzeug umgerüstet. Warte, bis es fertig ist, oder brich die Umrüstung ab.");
+        }
         if (!building.courses().isEmpty() && (extension.classrooms() > 0 || extension.teaches() != null)) {
             throw ApiException.conflict("Hier läuft noch ein Lehrgang. Warte, bis er vorbei ist.");
         }

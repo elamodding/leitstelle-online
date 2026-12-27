@@ -834,6 +834,11 @@ Damit niemand über Zweitkonten Geld verschiebt, hat der Fahrzeugmarkt eine Prei
 lassen sich nur verleihen, und wer einen Kredit hat, kann mit Mitgliedern keine Fahrzeuge handeln (Leihen geht) und nichts in die Verbundskasse einzahlen. Kreditrahmen, Zinsen und Gebühren stehen unter „Wirtschaft“ → „Bank“. Fahrzeuge oder
 Gebäude nimmt die Bank nie.
 
+### Feuerwehrtechnisches Zentrum
+
+„System“ → „Feuerwehrtechnisches Zentrum“: höchste Stufe, Wirkung je Stufe für Tank, Pumpe, Ladefläche und Tempo, Dauer sowie Umkreis und Wirkung der Schlauch- und Atemschutzwerkstatt. Den Preis in Prozent
+des Fahrzeugpreises findest du unter „Wirtschaft“ → „Kosten“. Die Stufen eines einzelnen Fahrzeugs änderst du beim Gebäude des Spielers unter „Umrüstungen“.
+
 ### Laufbahn des Personals
 
 „System“ → „Laufbahn des Personals“ legt fest, wie lange ein Lebensjahr dauert, wann der Ruhestand kommt und wie viele Einsätze eine Beförderung braucht. Die Namen der Dienstgrade je Organisation

@@ -8,6 +8,7 @@ import { droneChoice, fittedType } from '@/lib/drone'
 import { lockedBy } from '@/lib/equipment'
 import { formatDateTime, formatDuration, formatNumber } from '@/lib/format'
 import { pictureOf as packPicture } from '@/lib/graphics'
+import { refittable } from '@/lib/refit'
 import { breathingNeed, canPickUpDoctor, countTrainings, crewProblem, notReadyReason, requiredText, trainingName, understaffed } from '@/lib/staff'
 import type { DutyHours, DutyScope, Member, Vehicle, VehicleMission } from '@/lib/types'
 import { useStaff } from '@/staff'
@@ -19,6 +20,7 @@ import DutyFields from './DutyFields.vue'
 import EquipmentSection from './EquipmentSection.vue'
 import FmsBadge from './FmsBadge.vue'
 import PackPicture from './PackPicture.vue'
+import RefitSection from './RefitSection.vue'
 import ResaleSection from './ResaleSection.vue'
 import TradeSection from './TradeSection.vue'
 import { useMarket } from '@/lists'
@@ -209,6 +211,8 @@ const STATES: Record<VehicleMission['state'], string> = { OPEN: 'läuft', DONE: 
       <h3>Ausrüstung</h3>
       <EquipmentSection :building="station" :type="game.buildingType.get(station.typeId)" :vehicle="vehicle" />
     </template>
+
+    <RefitSection v-if="refittable(type) && (game.has('refits') || vehicle.refitUntil) && !viewedPlayer" :vehicle="vehicle" />
 
     <template v-if="hornChoice(type)">
       <h3>Horn <span class="muted">{{ vehicle.airHorn ? 'Presslufthorn' : 'E-Horn' }}</span></h3>

@@ -436,6 +436,9 @@ public class VehicleService implements JobHandler, ApplicationRunner {
             throw ApiException.conflict("Verkaufen geht nur, wenn das Fahrzeug auf der Wache steht.");
         }
         requireNotLent(vehicleId);
+        if (vehicle.refitUntil() != null) {
+            throw ApiException.conflict("Das Fahrzeug wird gerade umgerüstet. Warte, bis es fertig ist, oder brich die Umrüstung ab.");
+        }
         if (vehicles.countsElsewhere(vehicleId)) {
             throw ApiException.conflict("Das Fahrzeug hat jemanden aus einem laufenden Einsatz abtransportiert und zählt dort noch mit. "
                     + "Verkaufe es, wenn der Einsatz beendet ist.");
@@ -515,7 +518,7 @@ public class VehicleService implements JobHandler, ApplicationRunner {
         LatLon home = vehicle.stagingId() != null ? staging.position(vehicle.stagingId())
                 : buildings.find(vehicle.buildingId()).orElseThrow().position();
         // Rückfahrt ohne Sonderrechte.
-        Optional<Route> route = journeys.route(vehicle.userId(), catalog.vehicleType(vehicle.typeId()),
+        Optional<Route> route = journeys.route(vehicle.userId(), catalog.typeOf(vehicle),
                 new LatLon(vehicle.lat(), vehicle.lon()), home, false);
         tx.executeWithoutResult(status -> {
             if (route.isEmpty()) {

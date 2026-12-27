@@ -749,6 +749,17 @@ als eigene Route, etwas dahinter und bis zum Aufholen schneller. Browser und Ser
   Reihenfolge der Sperren: erst Gebäude, dann Spieler, jeweils nach aufsteigender Id
 - `economy/BankService` zieht die Raten täglich ein. Was fehlt, wandert mit Gebühr in die nächste Rate
 
+## Feuerwehrtechnisches Zentrum
+
+- Umrüstungen stehen als Stufen am Fahrzeug (`refits_json`). `Catalog.typeOf(fahrzeug)` liefert den Fahrzeugtyp mit eingerechneten Stufen, alles, was Tank, Pumpe, Ladefläche oder Tempo braucht, geht darüber.
+  Der Browser rechnet in `lib/refit.ts` genauso
+- `vehicles/RefitService` vergibt die Arbeitsplätze aller Zentren eines Spielers. Eine laufende Umrüstung ist eine Zeile in `refits` und ein Auftrag `refit.finish`
+- `missions/FireDepot` rechnet Schlauch- und Atemschutzpflege ein. Mehrere Zentren wirken nicht mehrfach
+
+## Kreisgrenzen
+
+`routing/BoundaryScan` liest beim Aufbereiten der Ortsdaten die Grenzrelationen der Ebenen 4 und 6, `geo/GeodataImporter` vereinfacht sie und legt sie fertig für den Browser in `borders` ab.
+
 ## Zweites Fenster
 
 `?fenster=karte` und `?fenster=listen` öffnen dieselbe Anwendung mit nur einem Teil der Oberfläche. Beide Fenster haben ihre eigene Verbindung zum Server und reden über einen `BroadcastChannel`

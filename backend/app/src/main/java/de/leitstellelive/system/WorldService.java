@@ -18,6 +18,7 @@ import de.leitstellelive.tutorial.PracticeSites;
 import de.leitstellelive.vehicles.CallsignService;
 import java.time.Instant;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.TreeMap;
 import org.springframework.stereotype.Service;
@@ -161,6 +162,9 @@ public class WorldService {
         limits.put("graphicMegabytes", settings.getLong("graphics.maxMegabytes"));
         limits.put("graphicLights", settings.getLong("graphics.maxLights"));
         limits.put("plannedSites", settings.getLong("sites.max"));
+        for (String kind : List.of("Tank", "Pump", "Load", "Speed")) {
+            limits.put("refit" + kind, settings.getDouble("refit." + kind.toLowerCase(Locale.ROOT)));
+        }
         limits.put("loanDays", settings.getLong("trade.loanDays"));
         limits.put("stagingAreas", settings.getLong("staging.max"));
         limits.put("globalStagingHours", settings.getLong("global.stagingHours"));
@@ -175,7 +179,7 @@ public class WorldService {
         limits.put("salaryPerHour", settings.getLong("staff.salaryPerHour"));
         Map<String, Boolean> features = new TreeMap<>();
         for (String key : List.of("chat", "allianceBuildings", "allianceMap", "majorMissions", "allianceEvents", "globalMissions", "allianceAds", "tickets", "emergencyCalls",
-                "graphicPacks", "graphicGallery", "callTalk", "dailyRewards", "boosters", "dispatchCenter", "radioVoice", "onlineList", "quests", "staging", "weather", "checkpoints", "exercises", "patrols", "traffic", "allianceBoard", "medals", "friends", "sitePlans", "vehicleTrade", "bank", "ownMissions")) {
+                "graphicPacks", "graphicGallery", "callTalk", "dailyRewards", "boosters", "dispatchCenter", "radioVoice", "onlineList", "quests", "staging", "weather", "checkpoints", "exercises", "patrols", "traffic", "allianceBoard", "medals", "friends", "sitePlans", "vehicleTrade", "bank", "refits", "ownMissions")) {
             features.put(key, settings.getBoolean("feature." + key));
         }
         features.put("aiRating", ai.active());

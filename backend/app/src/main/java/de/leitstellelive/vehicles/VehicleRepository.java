@@ -4,6 +4,8 @@ import java.util.Set;
 import static de.leitstellelive.core.Sql.ts;
 
 import com.fasterxml.jackson.core.type.TypeReference;
+import de.leitstellelive.content.Catalog;
+import de.leitstellelive.content.Catalog.Refit;
 import de.leitstellelive.core.GameEvents.ContainersChanged;
 import de.leitstellelive.core.GameEvents.PatrolsChanged;
 import de.leitstellelive.core.Json;
@@ -48,6 +50,8 @@ public class VehicleRepository {
      * @param schoolTrip   bringt Leute zu einem Lehrgang, wartet dort oder fährt sie heim, die ganze Zeit im Status 6
      * @param courseId     dieser Lehrgang, auf dem Heimweg {@code null}
      * @param drone        mit Drohne an Bord, nur bei Typen mit dieser Wahl von Bedeutung, siehe {@code VehicleType.fitted}
+     * @param refits       Umrüstungen aus dem Feuerwehrtechnischen Zentrum, siehe {@code Catalog.typeOf}
+     * @param refitUntil   so lange wird es gerade umgerüstet und bleibt im Status 6
      * @param standby      in Sofortbereitschaft, nur bei der Bundeswehr von Bedeutung
      * @param stagingId    gehört zu diesem Bereitstellungsraum und kehrt nach Einsätzen dorthin statt zur Wache zurück, siehe {@link StagingAreas}
      */
@@ -57,7 +61,7 @@ public class VehicleRepository {
                           List<Long> nextMissionIds, Instant unavailableUntil, List<Long> equipment,
                           DutyHours duty, boolean offDuty, boolean doctorPickup, Instant doctorDue,
                           boolean doctorAboard, boolean airHorn, boolean schoolTrip, Long courseId, boolean drone, Long stagingId,
-                          boolean standby, Long partnerId) {
+                          boolean standby, Long partnerId, Map<Refit, Integer> refits, Instant refitUntil) implements Catalog.Fitted {
 
         /** Aktuelle Position, während der Fahrt aus Route und Zeit berechnet. */
         public LatLon positionAt(Instant now) {
@@ -67,7 +71,7 @@ public class VehicleRepository {
         public Vehicle withCrew(int people, Map<String, Integer> trained) {
             return new Vehicle(id, userId, buildingId, typeId, callsign, people, status, missionId, route, departAt,
                     arriveAt, lat, lon, version, trained, outOfService, nextMissionIds, unavailableUntil,
-                    equipment, duty, offDuty, doctorPickup, doctorDue, doctorAboard, airHorn, schoolTrip, courseId, drone, stagingId, standby, partnerId);
+                    equipment, duty, offDuty, doctorPickup, doctorDue, doctorAboard, airHorn, schoolTrip, courseId, drone, stagingId, standby, partnerId, refits, refitUntil);
         }
 
         /**
@@ -78,7 +82,7 @@ public class VehicleRepository {
         public Vehicle forMembers(LongPredicate visible) {
             return new Vehicle(id, userId, buildingId, typeId, callsign, 0, status, null, route, departAt, arriveAt,
                     lat, lon, version, Map.of(), false, List.of(), null,
-                    equipment.stream().filter(visible::test).toList(), null, false, false, null, false, airHorn, schoolTrip, null, drone, stagingId, false, null);
+                    equipment.stream().filter(visible::test).toList(), null, false, false, null, false, airHorn, schoolTrip, null, drone, stagingId, false, null, refits, null);
         }
 
         /**
@@ -90,7 +94,7 @@ public class VehicleRepository {
         public Vehicle forEveryone(LongPredicate visible) {
             return new Vehicle(id, userId, buildingId, typeId, callsign, crew, status, missionId,
                     route == null ? null : route.thinned(SHARED_ROUTE_POINTS), departAt, arriveAt, lat, lon, version, trainings,
-                    false, List.of(), null, equipment.stream().filter(visible::test).toList(), null, false, false, null, false, airHorn, schoolTrip, null, drone, stagingId, false, null);
+                    false, List.of(), null, equipment.stream().filter(visible::test).toList(), null, false, false, null, false, airHorn, schoolTrip, null, drone, stagingId, false, null, refits, null);
         }
 
         /** Letzter fester Standort. */
@@ -133,7 +137,8 @@ public class VehicleRepository {
             SELECT id, user_id, building_id, type_id, callsign, crew, status, current_mission_id, route_json,
                    depart_at, arrive_at, ST_Y(geom::geometry) AS lat, ST_X(geom::geometry) AS lon, version,
                    crew_trainings_json, out_of_service, unavailable_until, duty_json,
-                   doctor_pickup, doctor_due, doctor_aboard, air_horn, school_trip, course_id, drone, staging_id, standby, partner_id,
+                   doctor_pickup, doctor_due, doctor_aboard, air_horn, school_trip, course_id, drone, staging_id, standby, partner_id, refits_json,
+                   (SELECT r.ends_at FROM refits r WHERE r.vehicle_id = vehicles.id) AS refit_until,
                    EXISTS (SELECT 1 FROM vehicle_loans l WHERE l.vehicle_id = vehicles.id AND l.recalled) AS recalled,
                    ARRAY(SELECT q.mission_id FROM vehicle_queue q WHERE q.vehicle_id = vehicles.id
                          ORDER BY q.position) AS next_missions,
@@ -142,6 +147,9 @@ public class VehicleRepository {
             """;
 
     private static final TypeReference<Map<String, Integer>> COUNTS = new TypeReference<>() {
+    };
+
+    private static final TypeReference<Map<Refit, Integer>> REFITS = new TypeReference<>() {
     };
 
     private final JdbcClient db;
@@ -386,6 +394,10 @@ public class VehicleRepository {
         db.sql("UPDATE vehicles SET air_horn = true, version = version + 1 WHERE id = :id").param("id", id).update();
     }
 
+    public void setRefits(long id, Map<Refit, Integer> refits) {
+        db.sql("UPDATE vehicles SET refits_json = :refits::jsonb, version = version + 1 WHERE id = :id").param("refits", json.write(refits)).param("id", id).update();
+    }
+
     public void setDrone(long id, boolean drone) {
         db.sql("UPDATE vehicles SET drone = :drone, version = version + 1 WHERE id = :id").param("drone", drone).param("id", id).update();
     }
@@ -465,6 +477,7 @@ public class VehicleRepository {
                 Sql.instant(rs, "unavailable_until"), List.of((Long[]) rs.getArray("equipment").getArray()),
                 duty, rs.getBoolean("recalled") || duty != null && staging == null && !duty.contains(Sql.now()), rs.getBoolean("doctor_pickup"),
                 Sql.instant(rs, "doctor_due"), rs.getBoolean("doctor_aboard"), rs.getBoolean("air_horn"), rs.getBoolean("school_trip"),
-                Sql.nullableLong(rs, "course_id"), rs.getBoolean("drone"), staging, rs.getBoolean("standby"), Sql.nullableLong(rs, "partner_id"));
+                Sql.nullableLong(rs, "course_id"), rs.getBoolean("drone"), staging, rs.getBoolean("standby"), Sql.nullableLong(rs, "partner_id"),
+                json.read(rs.getString("refits_json"), REFITS), Sql.instant(rs, "refit_until"));
     }
 }

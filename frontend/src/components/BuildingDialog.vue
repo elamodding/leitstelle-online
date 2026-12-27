@@ -31,6 +31,7 @@ import RelocationSection from './RelocationSection.vue'
 import RenameSection from './RenameSection.vue'
 import StaffSection from './StaffSection.vue'
 import StationStatistics from './StationStatistics.vue'
+import WorkshopSection from './WorkshopSection.vue'
 import { staffingNames } from '@/lib/volunteers'
 
 const props = defineProps<{ id: number; start?: 'statistics' }>()
@@ -152,6 +153,7 @@ const departments = computed(() => building.value?.departments
         <MusterLine :building="building" />
         <DutyOverview v-if="building.volunteer" :building="building" />
       </section>
+      <WorkshopSection v-if="type && !unfinished && game.has('refits') && building.userId === game.me?.id && !viewedPlayer && type.extensions.some((e) => e.refitPlaces)" :building="building" :type="type" />
       <CenterSection v-if="building.slots && building.userId === game.me?.id && !viewedPlayer" :building="building" />
       <section v-if="building.userId === game.me?.id || building.allianceId"><h3>Notiz</h3><NoteBox kind="BUILDING" :id="building.id" /></section>
       <RenameSection v-if="editable" :building="building" />

@@ -8,6 +8,7 @@ import { useGame } from '@/game'
 import { useGuide } from '@/guide'
 import { useSites } from '@/lists'
 import { api } from '@/lib/api'
+import { BORDER_KINDS, useBorders } from '@/lib/borders'
 import { bandOf, cornerOf, COVERAGE_COLORS, MAX_COVERAGE_MINUTES, TILE, tilesOf } from '@/lib/coverage'
 import { formatDuration, formatKm, formatNumber } from '@/lib/format'
 import { LOADED, loadingAt, type Loading } from '@/lib/container'
@@ -42,6 +43,8 @@ const LAYER_KEYS = ['buildings', 'hospitals', 'missions', 'alliance', 'vehicles'
 const hidden = (localStorage.getItem('hiddenLayers') ?? '').split(',')
 const visible = reactive(Object.fromEntries(LAYER_KEYS.map((key) => [key, !hidden.includes(key)])) as Record<(typeof LAYER_KEYS)[number], boolean>)
 const coverage = reactive({ shown: false, minutes: Math.min(MAX_COVERAGE_MINUTES, game.limits.responseMinutes), org: '' as Org | '', loading: false, empty: false, failed: false })
+
+const { shown: borders, failed: bordersFailed, incomplete: bordersIncomplete, start: startBorders } = useBorders(() => map, computed(() => game.darkMap))
 
 const GERMANY = L.latLngBounds([47.2, 5.8], [55.1, 15.1])
 let map: L.Map
@@ -126,6 +129,7 @@ onMounted(async () => {
     attribution: '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>-Mitwirkende',
   }).addTo(map)
   map.attributionControl.setPrefix('Leaflet')
+  startBorders()
   L.control.scale({ imperial: false }).addTo(map)
   eventLayer.addTo(map)
   showLayers()
@@ -997,6 +1001,12 @@ watch(visible, () => {
             <option value="off">Nicht anzeigen</option>
           </select>
         </label>
+        <fieldset class="borders">
+          <legend>Grenzen</legend>
+          <label v-for="kind in BORDER_KINDS" :key="kind.key"><input v-model="borders[kind.key]" type="checkbox" /> {{ kind.name }}</label>
+          <p v-if="bordersFailed" class="muted">Die Grenzen ließen sich nicht laden.</p>
+          <p v-else-if="bordersIncomplete && (borders.DISTRICT || borders.CITY)" class="muted">Kreise und Städte liest der Server gerade noch ein.</p>
+        </fieldset>
         <label><input v-model="game.darkMap" type="checkbox" /> Dunkle Karte</label>
         <label><input v-model="coverage.shown" type="checkbox" /> Abdeckung</label>
       </div></Transition>
@@ -1034,6 +1044,15 @@ watch(visible, () => {
 .dark .canvas { background: #1d1d1f; }
 .dark .canvas :deep(.leaflet-tile-pane) { filter: invert(1) hue-rotate(180deg) brightness(0.85) contrast(0.88) saturate(0.55); }
 .placing .canvas { cursor: crosshair; }
+.borders { margin: 4px 0; padding: 4px 0; border: 0; border-block: 1px solid var(--line); }
+.borders legend { float: left; width: 100%; padding: 0; font: 700 14px/1.6 var(--font-head); }
+.borders label { display: block; }
+.borders p { max-width: 210px; margin: 2px 0; font-size: 13px; }
+.canvas :deep(.border-label span) { position: absolute; translate: -50% -50%; color: #3c3c40; font: 600 13px/1.1 var(--font-head); text-align: center; white-space: nowrap; text-shadow: 0 0 3px #fff, 0 0 3px #fff, 0 0 5px #fff; }
+.canvas :deep(.border-label.state span) { font-size: 18px; letter-spacing: 0.04em; text-transform: uppercase; opacity: 0.8; }
+.canvas :deep(.border-label.city span) { color: #a30f18; }
+.dark .canvas :deep(.border-label span) { color: #ececee; text-shadow: 0 0 3px #000, 0 0 3px #000, 0 0 5px #000; }
+.dark .canvas :deep(.border-label.city span) { color: #ff9a9e; }
 .canvas :deep(.site) { width: auto !important; height: auto !important; }
 .canvas :deep(.site span) { position: absolute; left: 0; bottom: 0; translate: -50% 0; padding: 9px 12px; background: var(--guide); border: 2px solid #111; border-radius: var(--radius); color: #111; font: 700 16px/1 var(--font-head); white-space: nowrap; box-shadow: 0 2px 6px #0008; }
 .canvas :deep(.site span::after) { content: ''; position: absolute; left: 50%; top: 100%; width: 4px; height: 12px; translate: -50% 0; background: #111; }

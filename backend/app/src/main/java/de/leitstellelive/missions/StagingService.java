@@ -191,7 +191,7 @@ public class StagingService {
                 continue;
             }
             LatLon start = vehicle.positionAt(asked);
-            routes.computeIfAbsent(new Journeys.Start(catalog.vehicleType(vehicle.typeId()), start),
+            routes.computeIfAbsent(new Journeys.Start(catalog.typeOf(vehicle), start),
                             s -> journeys.route(userId, s.type(), s.position(), area.position(), emergency))
                     .ifPresentOrElse(r -> trips.add(new Trip(vehicle, start, r)), () -> rejected.add(vehicle.id()));
         }

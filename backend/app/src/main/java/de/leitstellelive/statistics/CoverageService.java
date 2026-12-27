@@ -43,7 +43,7 @@ class CoverageService {
         // Je Wache zählt das schnellste Fahrzeug. Leere Wachen fallen weg und hinterlassen Lücken.
         Map<Long, Double> fastest = new TreeMap<>();
         vehicles.ofUser(userId).stream().filter(v -> v.status() == 2 && v.atStation()).forEach(v -> {
-            var type = catalog.vehicleType(v.typeId());
+            var type = catalog.typeOf(v);
             // Luftfahrzeuge sind nicht an Straßen gebunden und würden die Karte nur überdecken.
             if (!type.isAirborne() && (org == null || org.equals(type.org()))) {
                 fastest.merge(v.buildingId(), type.speedFactor(), Math::max);

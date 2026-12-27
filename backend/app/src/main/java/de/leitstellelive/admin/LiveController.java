@@ -115,7 +115,7 @@ public class LiveController {
      * @param globalStagingHours so lange vorher öffnet ihr Bereitstellungsraum, 0 = erst mit dem Beginn
      */
     record Choices(List<Catalog.BuildingType> buildingTypes, List<Catalog.VehicleType> vehicleTypes,
-                   List<Catalog.EquipmentType> equipmentTypes, List<Catalog.VehicleRole> roles, List<Catalog.Training> trainings, List<TemplateRef> templates, int globalScale, long globalStagingHours) {
+                   List<Catalog.EquipmentType> equipmentTypes, List<Catalog.VehicleRole> roles, List<Catalog.Training> trainings, List<TemplateRef> templates, int globalScale, long globalStagingHours, long refitLoad) {
     }
 
     private final AdminLive live;
@@ -159,7 +159,7 @@ public class LiveController {
         return new Choices(catalog.buildingTypes(), catalog.vehicleTypes(), catalog.equipmentTypes(), catalog.roles(), catalog.trainings(),
                 Stream.concat(catalog.missionTemplates().stream().map(t -> reference(t, false)),
                         catalog.majorTemplates().stream().map(t -> reference(t, true))).toList(), globals.suggestedScale(),
-                settings.getLong("global.stagingHours"));
+                settings.getLong("global.stagingHours"), settings.getLong("refit.load"));
     }
 
     private static TemplateRef reference(Catalog.MissionTemplate t, boolean major) {

@@ -35,6 +35,11 @@
   <node id="47" lat="51.3" lon="11.1"><tag k="railway" v="station"/><tag k="name" v="Musterstadt Hbf"/></node>
   <node id="48" lat="51.3" lon="11.2"><tag k="amenity" v="recycling"/><tag k="recycling_type" v="container"/></node>
   <node id="49" lat="51.3" lon="11.3"><tag k="amenity" v="place_of_worship"/><tag k="religion" v="muslim"/><tag k="name" v="Gemeinde"/></node>
+  <!-- Zwei Kreise mit gemeinsamer Grenze (152), eine kreisfreie Stadt daneben und ein Kreis im Nachbarland -->
+  <node id="50" lat="52.0" lon="11.0"/>
+  <node id="51" lat="52.1" lon="11.0"/>
+  <node id="52" lat="52.1" lon="11.2"/>
+  <node id="53" lat="52.0" lon="11.2"/>
   <way id="100"><nd ref="1"/><nd ref="2"/><tag k="highway" v="residential"/><tag k="name" v="Teststraße"/></way>
   <way id="101"><nd ref="2"/><nd ref="3"/><tag k="highway" v="primary"/><tag k="maxspeed" v="100"/><tag k="name" v="Bundesstraße"/></way>
   <way id="102"><nd ref="1"/><nd ref="3"/><tag k="highway" v="track"/></way>
@@ -50,6 +55,12 @@
   <way id="141"><nd ref="42"/><nd ref="43"/></way>
   <way id="142"><nd ref="44"/><nd ref="45"/><tag k="landuse" v="farmland"/></way>
   <way id="144"><nd ref="44"/><nd ref="45"/><tag k="landuse" v="farmland"/><tag k="name" v="Acker"/></way>
+  <way id="150"><nd ref="51"/><nd ref="50"/><nd ref="53"/></way>
+  <way id="152"><nd ref="53"/><nd ref="51"/></way>
+  <way id="153"><nd ref="51"/><nd ref="52"/><nd ref="53"/></way>
+  <relation id="210"><member type="way" ref="150" role="outer"/><member type="way" ref="152" role="outer"/><tag k="type" v="boundary"/><tag k="boundary" v="administrative"/><tag k="admin_level" v="6"/><tag k="name" v="Landkreis Muster"/><tag k="de:amtlicher_gemeindeschluessel" v="09999"/></relation>
+  <relation id="211"><member type="way" ref="152" role="outer"/><member type="way" ref="153" role="outer"/><tag k="type" v="boundary"/><tag k="boundary" v="administrative"/><tag k="admin_level" v="6"/><tag k="name" v="Musterstadt"/><tag k="name:prefix" v="Kreisfreie Stadt"/><tag k="de:regionalschluessel" v="09998"/></relation>
+  <relation id="212"><member type="way" ref="153" role="outer"/><tag k="type" v="boundary"/><tag k="boundary" v="administrative"/><tag k="admin_level" v="6"/><tag k="name" v="Nachbarbezirk"/></relation>
   <relation id="201"><member type="way" ref="141" role="outer"/><tag k="type" v="multipolygon"/><tag k="landuse" v="forest"/><tag k="name" v="Musterwald"/></relation>
   <relation id="200"><member type="way" ref="111" role="outer"/><member type="way" ref="112" role="inner"/><tag k="type" v="multipolygon"/><tag k="natural" v="water"/><tag k="name" v="Mustersee"/></relation>
 </osm>
