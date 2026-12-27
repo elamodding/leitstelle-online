@@ -44,6 +44,7 @@ import { useMissionList } from '@/missionList'
 import MissionList from './MissionList.vue'
 import NavRail from './NavRail.vue'
 import NoticeBar from './NoticeBar.vue'
+import StagingNotice from './StagingNotice.vue'
 import RadioPanel from './RadioPanel.vue'
 import ReportDialog from './ReportDialog.vue'
 import SettingsDialog from './SettingsDialog.vue'
@@ -251,7 +252,7 @@ const badges = computed<Partial<Record<string, number>>>(() => ({
       Das Hauptfenster ist geschlossen.
       <a class="btn btn-small" href="/">Hier weiterspielen</a>
     </p>
-    <NoticeBar v-if="!secondRole" />
+    <template v-if="!secondRole"><NoticeBar /><StagingNotice /></template>
     <HolidayCatch v-if="game.holiday?.catchSeconds && !secondRole" />
     <SocialBar v-if="game.me?.session && !viewedPlayer" :session="game.me.session" />
     <p v-if="game.outdated" class="banner update" role="status">

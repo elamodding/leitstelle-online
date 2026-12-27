@@ -71,9 +71,9 @@ class CommunicationTest extends AdminFixtures {
         assertThat(banners(a.get(1))).containsExactly("Warnung", "Alle", "Verbund", "Einsteiger");
         Client other = player();
         assertThat(banners(other)).containsExactly("Warnung", "Alle", "Einsteiger");
-        db.sql("UPDATE users SET rank_points = 64999 WHERE id = :id").param("id", other.id).update();
+        db.sql("UPDATE users SET rank_points = 49999 WHERE id = :id").param("id", other.id).update();
         assertThat(banners(other)).contains("Einsteiger");
-        db.sql("UPDATE users SET rank_points = 65000 WHERE id = :id").param("id", other.id).update();
+        db.sql("UPDATE users SET rank_points = 50000 WHERE id = :id").param("id", other.id).update();
         assertThat(banners(other)).containsExactly("Warnung", "Alle");
         db.sql("UPDATE users SET rank_points = 1600000 WHERE id = :id").param("id", other.id).update();
         assertThat(banners(other)).containsExactly("Warnung", "Alle", "Profis");

@@ -9,6 +9,7 @@ import de.leitstellelive.medals.MedalPlan.Medal;
 import de.leitstellelive.medals.MedalPlan.Metal;
 import de.leitstellelive.medals.MedalPlan.Metric;
 import de.leitstellelive.medals.MedalPlan.Shape;
+import de.leitstellelive.medals.MedalPlan.Symbol;
 import de.leitstellelive.medals.MedalService;
 import de.leitstellelive.medals.MedalService.Earned;
 import de.leitstellelive.users.SessionUser;
@@ -53,13 +54,17 @@ public class MedalAdminController {
                         @NotNull(message = "Die Form fehlt.") Shape shape, @NotNull(message = "Das Metall fehlt.") Metal metal,
                         @NotNull(message = "Die Farbe des Bands fehlt.") @Pattern(regexp = "#[0-9a-fA-F]{6}", message = "Ungültige Farbe.") String ribbon,
                         @Min(value = 0, message = "Die Credits dürfen nicht negativ sein.")
-                        @Max(value = 100_000_000, message = "Das sind zu viele Credits.") long credits) {
+                        @Max(value = 100_000_000, message = "Das sind zu viele Credits.") long credits,
+                        Symbol symbol, @Pattern(regexp = "#[0-9a-fA-F]{6}", message = "Ungültige Farbe.") String stripe,
+                        @Size(max = 500, message = "Die Wörter dürfen zusammen höchstens 500 Zeichen haben.") String words) {
         Medal medal() {
-            return new Medal(key, name.strip(), text.strip(), metric, metric == Metric.MISSIONS ? org : null, target, shape, metal, ribbon.toLowerCase(Locale.ROOT), credits);
+            return new Medal(key, name.strip(), text.strip(), metric, metric == Metric.MISSIONS || metric == Metric.DUTY_DAYS ? org : null, target, shape, metal,
+                    ribbon.toLowerCase(Locale.ROOT), credits, symbol, stripe == null ? null : stripe.toLowerCase(Locale.ROOT),
+                    metric != Metric.MISSIONS || words == null || words.isBlank() ? null : words.strip());
         }
     }
 
-    record PlanRequest(@NotNull(message = "Die Auszeichnungen fehlen.") @Size(min = 1, max = 300, message = "Möglich sind 1 bis 300 Auszeichnungen.")
+    record PlanRequest(@NotNull(message = "Die Auszeichnungen fehlen.") @Size(min = 1, max = 800, message = "Möglich sind 1 bis 800 Auszeichnungen.")
                        List<@NotNull(message = "Ungültige Auszeichnung.") @Valid MedalRequest> medals) {
     }
 

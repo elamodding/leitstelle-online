@@ -2,6 +2,23 @@
 
 Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 
+## 0.77.0
+
+- **KI in Tickets:** Ist unter „Server und KI“ → „KI“ ein Schlüssel hinterlegt, antwortet die KI in neuen Tickets, bis jemand vom Team das Ticket übernimmt oder schreibt. Schalter: „System“ → „Funktionen“
+  → „KI in Tickets“. Grenzen: 12 Antworten je Ticket, 40 am Tag für einen Spieler und 300 am Tag insgesamt, alles einstellbar. Tickets, die vor dem Update entstanden sind, bleiben ohne KI
+- **Datenschutz:** Der Text des Tickets geht ohne Kontonamen an den Anbieter der KI, Erwähnungen und E-Mail-Adressen werden unkenntlich. Was jemand sonst selbst hineinschreibt, geht mit. Das gehört in deine Datenschutzerklärung
+- **Discord:** In Tickets ohne verknüpftes Konto antwortet die KI ohne „Message Content Intent“ im Entwicklerportal nur auf die erste Beschreibung
+- **Ränge:** Aus 20 werden 50. Habt ihr Namen, Punkte oder die Zahl der Ränge geändert, bleibt eure Liste, wie sie ist. Eigene Prämien, Symbole und Farben der alten Ränge bleiben in jedem Fall. Ankündigungen „bis Rang …“ enden jetzt schon beim nächsten der neuen Zwischenränge. Mit „Vorgaben wiederherstellen“ auf der Seite „Ränge“ holt ihr euch die neuen. Neu ist der Haken „Discord-Rolle“ je Rang,
+  höchstens 60 Ränge dürfen ihn haben, weil Discord nur 250 Rollen erlaubt
+- **Auszeichnungen:** Geänderte Listen bekommen die neuen einmal dazu, was ihr danach streicht, bleibt weg. Jede Auszeichnung hat jetzt ein Bild in der Mitte, eine Farbe für die Streifen und auf Wunsch Wörter,
+  die im Stichwort des Einsatzes stehen müssen. Acht neue verleiht nur das Team in der Spielerakte. Aktive Spieler bekommen nach dem Update viele auf einmal, samt Credits
+- **Notfallseelsorge:** Die reinen Betreuungseinsätze hängen jetzt an der neuen Dienststelle oder der bisherigen Erweiterung. Habt ihr einen davon selbst geändert, bleibt er, wie er ist
+- **Globale Lagen sind sofort angekündigt:** Planst du eine mit Bereitstellungsraum, sehen alle Spieler oben im Spiel gleich den Beginn. Das passiert von selbst. Ohne Bereitstellungsraum gibt es keinen
+  Hinweis, eine Überraschung planst du also besser ohne oder erst kurz vorher
+- **THW-Abrollbehälter:** Sieben Behälter ohne echtes Vorbild sind abgeschaltet (Bagger, Boot, Ortung, Pumpe, Küche, Kraftstoff, Brücke). Gekaufte werden gelöscht und mit dem gezahlten Preis erstattet (fehlt die Buchung, mit dem Preis unter „Inhalte“), auch wenn
+  sie gerade im Einsatz sind. Unter „Inhalte“ stehen sie weiter und lassen sich wieder einschalten, brauchen dann aber wieder eine Erweiterung mit Platz
+- Die Datenbankmigrationen V129 bis V133 laufen automatisch
+
 ## 0.76.0
 
 - **Google:** „Server und KI“ → „Google“ legt Titel, Beschreibung und Text der Startseite fest. Dort steht auch Schritt für Schritt, wie du das Spiel bei Google anmeldest. Der Server liefert dafür

@@ -962,7 +962,9 @@ class DiscordTest extends AdminFixtures {
                 .doesNotContain(roleId("Nicht verknüpft"), roleId("TEAM")));
         assertThat(client.get("/api/v1/discord").body().get("name").asText()).isEqualTo("Lena");
         command(LENA, List.of(), "profil");
-        expectReply(client.name);
+        expectReply("Nächster Rang");
+        command(LENA, List.of(), "auszeichnungen");
+        expectReply("Auszeichnungen von " + client.name);
         JsonNode portal = owner.get(PATH + "/portal").body();
         assertThat(portal.get("links").get(0).get("player").asText()).isEqualTo(client.name);
 
@@ -1002,7 +1004,7 @@ class DiscordTest extends AdminFixtures {
         com.fasterxml.jackson.databind.node.ArrayNode ranks = (com.fasterxml.jackson.databind.node.ArrayNode)
                 owner.get(ADMIN + "/ranks").body().get("ranks");
         ((ObjectNode) ranks.get(0)).put("name", "Azubi").put("color", "#000000");
-        ranks.remove(1);
+        ranks.remove(2);
         ok(owner.send("PUT", ADMIN + "/ranks", Map.of("ranks", ranks), true));
         ok(owner.send("PUT", ADMIN + "/team/roles/ADMIN/look", Map.of("name", "Chef vom Dienst", "color", "#123456"), true));
 
@@ -2334,6 +2336,39 @@ class DiscordTest extends AdminFixtures {
             JsonNode trial = owner.post(PATH + "/questions/trial", Map.of("question", "Was kostet ein ELW 2?")).body();
             assertThat(trial.get("sources").toString()).contains("ELW 2");
             assertThat(owner.get(PATH + "/questions").body()).hasSize(2);
+        } finally {
+            withoutAi(provider);
+        }
+    }
+
+    @Test
+    void theAiHelpsInTicketsUntilTheTeamTakesOver() throws Exception {
+        List<String> asked = new java.util.concurrent.CopyOnWriteArrayList<>();
+        var provider = provider(asked, q -> q.contains("geht wieder") ? Map.of("answer", "Schön, ich schließe das Ticket.", "solved", true)
+                : Map.of("answer", "Lade die Seite einmal neu.", "solved", false));
+        try {
+            connect();
+            setup();
+            // Ohne verknüpftes Konto gibt es das Ticket nur auf Discord.
+            openTicket("Karte leer");
+            expectReply("Dein Ticket ist offen");
+            String first = state().get("tickets").get(0).get("channelId").asText();
+            eventually().until(() -> discord.messages.get(first).toString().contains("Lade die Seite einmal neu"));
+            assertThat(asked.get(0)).contains("Betreff: Karte leer", "Es geht nicht").doesNotContain("Lena");
+            assertThat(discord.messages.get(first).toString()).contains("KI-Hilfe", "kann sich irren");
+            discord.write(first, LENA, "Danke, es geht wieder!");
+            eventually().until(() -> !discord.channels.containsKey(first));
+            assertThat(asked.get(1)).contains("Du: Lade die Seite einmal neu.", "Spieler: Danke, es geht wieder!");
+
+            openTicket("Noch etwas");
+            eventually().until(() -> state().get("tickets").size() == 1);
+            String second = state().get("tickets").get(0).get("channelId").asText();
+            eventually().until(() -> discord.messages.get(second).toString().contains("Lade die Seite einmal neu"));
+            click(MOD, List.of(roleId("Moderation")), second, "ticket:claim");
+            expectReply("übernommen");
+            discord.write(second, LENA, "Es geht wieder nicht");
+            Thread.sleep(4000);
+            assertThat(asked).hasSize(3);
         } finally {
             withoutAi(provider);
         }

@@ -61,7 +61,7 @@ class DiscordRanks {
     /** Ränge der Spieler, die höchsten zuerst. */
     Map<String, Pick> players() {
         Map<String, Pick> result = new LinkedHashMap<>();
-        List<RankService.Rank> all = new ArrayList<>(ranks.all());
+        List<RankService.Rank> all = new ArrayList<>(ranks.all().stream().filter(RankService.Rank::discord).toList());
         Collections.reverse(all);
         all.forEach(r -> result.put(PLAYER + r.id(), new Pick(r.icon() + " " + r.name(), rgb(r.color()))));
         return result;

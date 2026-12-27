@@ -53,6 +53,51 @@ class PlayerCardTest extends AdminFixtures {
     }
 
     @Test
+    void missionsCountForTopicsNightsAndHolidays() {
+        Client player = settled();
+        for (String keyword : List.of("Hochwasser in einer Ortschaft", "S-Bahn mit Rauch im Abteil", "Strohballen brennen")) {
+            for (String at : List.of("2026-12-25 23:30", "2026-12-26 04:00", "2026-12-29 12:00", "2026-12-30 12:00")) {
+                db.sql("INSERT INTO missions (user_id, org, keyword, description, requirements_json, credits, duration_seconds, geom, address, state, work_remaining_ms, created_at, finished_at) VALUES (:user, 'fire', "
+                                + ":keyword, 'Test', '[]', 100, 60, ST_SetSRID(ST_MakePoint(13, 51), 4326)::geography, 'Weg 1', 'DONE', 0, now(), (:at || ' Europe/Berlin')::timestamptz)")
+                        .param("user", player.id).param("keyword", keyword).param("at", at).update();
+            }
+        }
+        for (String kind : List.of("PATIENT", "PATIENT", "PRISONER")) {
+            db.sql("INSERT INTO mission_persons (mission_id, user_id, kind, name, role, state, treatment_ms, remaining_ms, needs_transport) SELECT id, user_id, :kind, 'Test', 'RTW', 'DONE', 0, 0, false FROM missions "
+                    + "WHERE user_id = :user").param("kind", kind).param("user", player.id).update();
+        }
+        java.util.Map<String, Long> values = new java.util.HashMap<>();
+        medals.progress(player.id).forEach(p -> values.put(p.medal().key(), p.value()));
+        assertThat(values).containsEntry("missions-1", 12L).containsEntry("fire-1", 12L).containsEntry("ems-1", 0L).containsEntry("flood-1", 4L).containsEntry("rail-1", 4L)
+                .containsEntry("farm-1", 4L).containsEntry("house-2", 8L).containsEntry("nights-1", 6L).containsEntry("weekends-1", 3L).containsEntry("holidays-1", 6L)
+                .containsEntry("variety-1", 3L).containsEntry("service-fire-1", 4L).containsEntry("service-ems-1", 0L).containsEntry("service-1", 4L).containsEntry("friends-1", 0L)
+                .containsEntry("patients-1", 24L).containsEntry("prisoners-1", 12L);
+    }
+
+    @Test
+    void aChangedPlanGetsTheNewMedalsOnce() {
+        Client owner = admin(Role.OWNER);
+        String path = "/api/v1/admin/medals";
+        JsonNode list = owner.get(path).body().path("medals");
+        List<Object> plan = new ArrayList<>();
+        list.forEach(m -> {
+            if (m.path("key").asText().startsWith("missions-")) {
+                plan.add(m);
+            }
+        });
+        int kept = plan.size();
+        ok(owner.send("PUT", path, Map.of("medals", plan), true));
+        assertThat(owner.get(path).body().path("medals")).hasSize(kept);
+        // So sieht eine Liste aus, die das Team vor den neuen Auszeichnungen geändert hat.
+        db.sql("UPDATE medal_plan SET edition = 1").update();
+        assertThat(owner.get(path).body().path("medals").findValuesAsText("key")).contains("missions-1", "missions-grand-1", "flood-1", "founder").doesNotContain("fire-1").doesNotHaveDuplicates();
+        ok(owner.send("PUT", path, Map.of("medals", plan), true));
+        assertThat(owner.get(path).body().path("medals")).hasSize(kept);
+        ok(owner.send("DELETE", path, null, true));
+        assertThat(owner.get(path).body().path("medals")).hasSize(list.size());
+    }
+
+    @Test
     void theTeamChangesAndGivesMedals() {
         Client owner = admin(Role.OWNER);
         Client player = settled();

@@ -13,6 +13,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
@@ -29,9 +30,10 @@ public class RankService {
     /**
      * @param id     0 oder {@code null} bei neuen Rängen
      * @param points ab so vielen Punkten
-     * @param reward einmalige Prämie beim ersten Erreichen, in Credits
+     * @param reward  einmalige Prämie beim ersten Erreichen, in Credits
+     * @param discord ob es dafür eine Rolle auf Discord gibt. Sonst trägt man dort die des nächstniedrigeren Rangs mit Rolle
      */
-    public record Rank(Long id, String name, String icon, String color, long points, long reward) {
+    public record Rank(Long id, String name, String icon, String color, long points, long reward, boolean discord) {
     }
 
     public record StaffRank(Role role, String name, String color) {
@@ -45,7 +47,9 @@ public class RankService {
 
     /** Diese Buchungen zählen als Punkte. */
     private static final Set<String> EARNED = Set.of("mission", "person");
-    private static final int MAX = 60;
+    private static final int MAX = 100;
+    /** Discord erlaubt 250 Rollen für alles zusammen, auch Verbünde und Team brauchen welche. */
+    private static final int MAX_ROLES = 60;
     private static final long MAX_POINTS = 1_000_000_000_000L;
     private static final long MAX_REWARD = 100_000_000L;
     private static final String COLOR = "#[0-9A-Fa-f]{6}";
@@ -53,6 +57,9 @@ public class RankService {
     /** Nummer des Rangs eines Kontos mit dem Tabellennamen {@code u}. */
     public static final String SQL =
             "(SELECT pr.id FROM player_ranks pr WHERE pr.points <= u.rank_points ORDER BY pr.points DESC LIMIT 1)";
+    /** Nummer des Rangs, dessen Rolle ein Konto mit dem Tabellennamen {@code u} auf Discord trägt, 0 ohne. */
+    public static final String ROLE =
+            "coalesce((SELECT pr.id FROM player_ranks pr WHERE pr.discord AND pr.points <= u.rank_points ORDER BY pr.points DESC LIMIT 1), 0)";
     /** Liegt das Konto {@code u} zwischen den Rängen {@code %1$s} und {@code %2$s}? Leere Grenzen sind offen, ein gestrichener Rang trifft niemanden. */
     private static final String BETWEEN = "(%1$s IS NULL OR u.rank_points >= (SELECT rf.points FROM player_ranks rf WHERE rf.id = %1$s)) "
             + "AND (%2$s IS NULL OR EXISTS (SELECT 1 FROM player_ranks rx WHERE rx.id = %2$s) AND NOT EXISTS (SELECT 1 FROM player_ranks rn "
@@ -96,18 +103,18 @@ public class RankService {
 
     /** Vom niedrigsten zum höchsten. */
     public List<Rank> all() {
-        return db.sql("SELECT id, name, icon, color, points, reward FROM player_ranks ORDER BY points").query(Rank.class).list();
+        return db.sql("SELECT id, name, icon, color, points, reward, discord FROM player_ranks ORDER BY points").query(Rank.class).list();
     }
 
     public Optional<Rank> of(long userId) {
-        return db.sql("SELECT r.id, r.name, r.icon, r.color, r.points, r.reward FROM users u JOIN player_ranks r ON r.id = " + SQL
+        return db.sql("SELECT r.id, r.name, r.icon, r.color, r.points, r.reward, r.discord FROM users u JOIN player_ranks r ON r.id = " + SQL
                 + " WHERE u.id = :id").param("id", userId).query(Rank.class).optional();
     }
 
     /** Ränge, die dieses Konto eben zum ersten Mal erreicht hat. Die Zeile des Kontos muss gesperrt sein, sonst gäbe es Prämien doppelt. */
     @Transactional(propagation = Propagation.MANDATORY)
     public List<Rank> claim(long userId) {
-        List<Rank> fresh = db.sql("SELECT r.id, r.name, r.icon, r.color, r.points, r.reward FROM users u JOIN player_ranks r "
+        List<Rank> fresh = db.sql("SELECT r.id, r.name, r.icon, r.color, r.points, r.reward, r.discord FROM users u JOIN player_ranks r "
                         + "ON r.points > u.rank_rewarded AND r.points <= u.rank_points WHERE u.id = :id ORDER BY r.points")
                 .param("id", userId).query(Rank.class).list();
         db.sql("UPDATE users SET rank_rewarded = rank_points WHERE id = :id AND rank_rewarded < rank_points").param("id", userId).update();
@@ -147,11 +154,11 @@ public class RankService {
                 throw ApiException.conflict("Die Liste der Ränge hat sich inzwischen geändert. Lade die Seite neu.");
             }
             var statement = exists
-                    ? db.sql("UPDATE player_ranks SET name = :name, icon = :icon, color = :color, points = :points, reward = :reward "
+                    ? db.sql("UPDATE player_ranks SET name = :name, icon = :icon, color = :color, points = :points, reward = :reward, discord = :discord "
                             + "WHERE id = :id").param("id", rank.id)
-                    : db.sql("INSERT INTO player_ranks (name, icon, color, points, reward) VALUES (:name, :icon, :color, :points, :reward)");
+                    : db.sql("INSERT INTO player_ranks (name, icon, color, points, reward, discord) VALUES (:name, :icon, :color, :points, :reward, :discord)");
             statement.param("name", rank.name.trim()).param("icon", rank.icon.trim()).param("color", rank.color.toUpperCase(Locale.ROOT))
-                    .param("points", rank.points).param("reward", rank.reward).update();
+                    .param("points", rank.points).param("reward", rank.reward).param("discord", rank.discord).update();
         }
         remove(before.stream().map(Rank::id).filter(id -> !kept.contains(id)).toList());
         events.publishEvent(new WorldChanged());
@@ -177,14 +184,14 @@ public class RankService {
     /** Alles wie ausgeliefert. */
     @Transactional(propagation = Propagation.MANDATORY)
     public void restore() {
-        List<Long> known = all().stream().map(Rank::id).toList();
+        Map<Long, Long> known = all().stream().collect(Collectors.toMap(Rank::points, Rank::id));
         db.sql("SELECT default_player_ranks()").query((rs, i) -> 0).list();
-        List<Rank> fresh = all().stream().filter(r -> !known.contains(r.id)).toList();
+        List<Rank> fresh = all().stream().filter(r -> !known.containsValue(r.id)).toList();
         db.sql("DELETE FROM player_ranks WHERE id IN (:ids)").param("ids", fresh.stream().map(Rank::id).toList()).update();
-        // Die Nummern bleiben, damit Zielgruppen und Rollen auf Discord weiter passen.
+        // Ein Rang mit derselben Schwelle behält seine Nummer, damit Zielgruppen und Rollen auf Discord weiter passen. Den Rest regelt remove.
         List<Rank> wanted = new ArrayList<>();
         for (Rank r : fresh) {
-            wanted.add(new Rank(wanted.size() < known.size() ? known.get(wanted.size()) : null, r.name, r.icon, r.color, r.points, r.reward));
+            wanted.add(new Rank(known.get(r.points), r.name, r.icon, r.color, r.points, r.reward, r.discord));
         }
         save(wanted);
     }
@@ -192,6 +199,9 @@ public class RankService {
     private static void check(List<Rank> ranks) {
         if (ranks.size() < 2 || ranks.size() > MAX) {
             throw ApiException.badRequest("Es gibt 2 bis " + MAX + " Ränge.");
+        }
+        if (ranks.stream().filter(Rank::discord).count() > MAX_ROLES) {
+            throw ApiException.badRequest("Höchstens " + MAX_ROLES + " Ränge haben eine Rolle auf Discord.");
         }
         Set<String> names = new HashSet<>();
         Set<Long> points = new HashSet<>();

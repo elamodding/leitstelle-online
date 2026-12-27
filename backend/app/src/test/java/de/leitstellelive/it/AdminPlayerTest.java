@@ -303,8 +303,9 @@ class AdminPlayerTest extends AdminFixtures {
 
         endMissions(admin, Map.of("action", "MISSIONS", "allianceId", alliance, "amount", 0, "text", "Störung", "reward", true), 3);
         assertThat(openMissions(alliance)).isZero();
-        assertThat(credits(group.get(0))).isEqualTo(before.get(0) + 2000);
-        assertThat(credits(group.get(1))).isEqualTo(before.get(1) + 1000);
+        // 500 davon für den ersten Aufstieg.
+        assertThat(credits(group.get(0))).isEqualTo(before.get(0) + 2500);
+        assertThat(credits(group.get(1))).isEqualTo(before.get(1) + 1500);
         assertThat(db.sql("SELECT state FROM missions WHERE id = :id").param("id", foreign).query(String.class).single()).isEqualTo("OPEN");
         assertThat(admin.post(ADMIN + "/bulk", Map.of("action", "MISSIONS", "allianceId", alliance, "amount", 0, "text", "x", "reward", true))
                 .status()).as("nichts offen").isEqualTo(409);
@@ -320,7 +321,7 @@ class AdminPlayerTest extends AdminFixtures {
         mission(group.get(1), 300, 1000);
         endMissions(admin, Map.of("action", "MISSIONS", "allianceId", alliance, "amount", 0, "text", "Störung", "reward", false), 1);
         assertThat(openMissions(alliance)).isZero();
-        assertThat(credits(group.get(1))).isEqualTo(before.get(1) + 1000);
+        assertThat(credits(group.get(1))).isEqualTo(before.get(1) + 1500);
     }
 
     private void endMissions(Client admin, Map<String, Object> request, int expected) {

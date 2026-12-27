@@ -27,6 +27,7 @@ import { useFriends } from './friends'
 import { useBank, useClinics, useMarket, useSites } from './lists'
 import { useQuests } from './quests'
 import { factorOf, giftName, giftText } from '@/lib/rewards'
+import { isOpen } from './lib/staging'
 import type {
   IgnoredPlayer,
   Note,
@@ -200,7 +201,7 @@ export const useGame = defineStore('game', () => {
   const aao = ref<AaoPreset[]>([])
   const world = shallowRef<World>({
     limits: DEFAULT_LIMITS,
-    features: { chat: true, allianceBuildings: true, allianceMap: true, majorMissions: true, allianceEvents: true, globalMissions: true, allianceAds: true, tickets: true, emergencyCalls: true, graphicPacks: true, graphicGallery: true, soundPacks: true, soundGallery: true, callTalk: true, aiRating: false, dailyRewards: true, boosters: true, dispatchCenter: true, practice: false, phoneVoice: true, realVoices: false, radioVoice: true, onlineList: true, quests: false, staging: true, weather: false, checkpoints: false, exercises: false, patrols: false, traffic: false, allianceBoard: false, medals: false, friends: false, sitePlans: false, vehicleTrade: false, bank: false, refits: false, ownMissions: false, clinics: false },
+    features: { chat: true, allianceBuildings: true, allianceMap: true, majorMissions: true, allianceEvents: true, globalMissions: true, allianceAds: true, tickets: true, emergencyCalls: true, graphicPacks: true, graphicGallery: true, soundPacks: true, soundGallery: true, callTalk: true, aiRating: false, ticketAi: false, dailyRewards: true, boosters: true, dispatchCenter: true, practice: false, phoneVoice: true, realVoices: false, radioVoice: true, onlineList: true, quests: false, staging: true, weather: false, checkpoints: false, exercises: false, patrols: false, traffic: false, allianceBoard: false, medals: false, friends: false, sitePlans: false, vehicleTrade: false, bank: false, refits: false, ownMissions: false, clinics: false },
     snippets: [], callsignSchemes: [], majorTemplates: [], events: [], banners: [], unreadTickets: 0, ranks: [], staffRanks: [], rewards: NO_REWARDS, practiceSites: [], globalSchools: [], holidays: [],
   })
   const limits = computed(() => world.value.limits)
@@ -248,6 +249,8 @@ export const useGame = defineStore('game', () => {
   const missions = shallowRef(new Map<number, Mission>())
   /** Eigene Bereitstellungsräume und offene globale. */
   const stagingAreas = shallowRef(new Map<number, StagingArea>())
+  /** Räume bevorstehender globaler Lagen, die noch keine Fahrzeuge aufnehmen. */
+  const comingAreas = shallowRef(new Map<number, StagingArea>())
   /** Eigene Abrollbehälter an Einsatzstellen. */
   const containers = shallowRef(new Map<number, DroppedContainer>())
   /** Im globalen Raum `id` hat sich ein Fahrzeug bewegt. Jede Meldung ist ein neues Objekt. */
@@ -601,7 +604,9 @@ export const useGame = defineStore('game', () => {
     buildings.value = new Map(s.buildings.map((b) => [b.id, b]))
     vehicles.value = new Map(s.vehicles.map((v) => [v.id, v]))
     missions.value = new Map(s.missions.map((m) => [m.id, m]))
-    stagingAreas.value = new Map(s.stagingAreas.map((a) => [a.id, a]))
+    const [open, coming] = [true, false].map((state) => s.stagingAreas.filter((a) => isOpen(a, serverNow()) === state))
+    stagingAreas.value = new Map(open!.map((a) => [a.id, a]))
+    comingAreas.value = new Map(coming!.map((a) => [a.id, a]))
     containers.value = new Map(s.containers.map((c) => [c.id, c]))
     setNotes(s.notes, s.ignored)
     patrols.value = s.patrols
@@ -814,6 +819,12 @@ export const useGame = defineStore('game', () => {
         void loadWorld()
         break
       case 'staging.updated':
+        if (!isOpen(event.data, serverNow())) {
+          comingAreas.value.set(event.data.id, event.data)
+          triggerRef(comingAreas)
+          break
+        }
+        if (comingAreas.value.delete(event.data.id)) triggerRef(comingAreas)
         // Ein globaler Raum öffnet sich für alle, auch mitten im Spiel.
         if (!event.data.userId && !stagingAreas.value.has(event.data.id)) toast(`„${event.data.name}“ ist offen. Du findest ihn unter „Wachen“ und auf der Karte.`)
         stagingAreas.value.set(event.data.id, event.data)
@@ -836,6 +847,7 @@ export const useGame = defineStore('game', () => {
         stagingMoved.value = event.data
         break
       case 'staging.removed':
+        if (comingAreas.value.delete(event.data.id)) triggerRef(comingAreas)
         if (stagingAreas.value.delete(event.data.id)) triggerRef(stagingAreas)
         if (dialog.value?.kind === 'staging' && dialog.value.id === event.data.id) dialog.value = null
         break
@@ -1380,7 +1392,7 @@ export const useGame = defineStore('game', () => {
   }
 
   return {
-    phase, config, holiday, connected, updating, me, buildingTypes, vehicleTypes, equipmentTypes, buildings, vehicles, missions, stagingAreas, containers, stagingMoved, radio, crewCall, adoptCrewCall, toasts, dialog,
+    phase, config, holiday, connected, updating, me, buildingTypes, vehicleTypes, equipmentTypes, buildings, vehicles, missions, stagingAreas, comingAreas, containers, stagingMoved, radio, crewCall, adoptCrewCall, toasts, dialog,
     funds, beginPractice, endPractice, placing, focus, mapCenter, selectedVehicleId, sound, now, maxMissions, stationLimit, vehicleType, equipmentType, typeOf, peopleAt, usedSlots, takenSlots, freeStorage, buildingType,
     serverNow, toast, attempt, expectLive, start, logout, setTempo, togglePause, toggleSound, loadSounds, focusOn, locate,
     setTutorial, saveSettings, changeSettings, unsaved, openTransport, closeTransport, answerReport, canListen, listen, ambience, toggleAmbience, closeAfterAlarm, toggleCloseAfterAlarm, openPatient, closePatient, closeShop, closeVehicle, apply, vehicleRoles, schoolsVersion, trainings, aao, limits,

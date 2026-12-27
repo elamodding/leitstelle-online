@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest'
 import * as ranks from '../src/lib/ranks'
 
 const list = [
-  { id: 4, name: 'Neuling', icon: '🌱', color: '#81C784', points: 0, reward: 0 },
-  { id: 2, name: 'Praktikant', icon: '📎', color: '#9CCC65', points: 2500, reward: 1000 },
-  { id: 9, name: 'Funkschüler', icon: '📻', color: '#C0CA33', points: 7500, reward: 2000 },
+  { id: 4, name: 'Neuling', icon: '🌱', color: '#81C784', points: 0, reward: 0, discord: true },
+  { id: 2, name: 'Praktikant', icon: '📎', color: '#9CCC65', points: 2500, reward: 1000, discord: true },
+  { id: 9, name: 'Funkschüler', icon: '📻', color: '#C0CA33', points: 7500, reward: 2000, discord: true },
 ]
 
 describe('Ränge', () => {

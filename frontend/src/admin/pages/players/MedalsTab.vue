@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import MedalBadge from '@/components/MedalBadge.vue'
 import { formatDate } from '@/lib/format'
 import type { EarnedMedal, Medal } from '@/lib/types'
@@ -16,7 +16,11 @@ const earned = ref<EarnedMedal[]>()
 const chosen = ref('')
 const busy = ref(false)
 const id = computed(() => props.detail.account.id)
-const free = computed(() => all.value.filter((m) => !earned.value?.some((e) => e.medal.key === m.key)))
+const search = ref('')
+/** Die des Teams zuerst, die verleiht nichts und niemand sonst. */
+const free = computed(() => all.value.filter((m) => !earned.value?.some((e) => e.medal.key === m.key) && m.name.toLowerCase().includes(search.value.trim().toLowerCase()))
+  .sort((a, b) => Number(b.metric === 'MANUAL') - Number(a.metric === 'MANUAL')))
+watch(free, () => { if (!free.value.some((m) => m.key === chosen.value)) chosen.value = '' })
 
 onMounted(async () => {
   const [plan, list] = await Promise.all([admin.attempt(adminApi.medals), admin.attempt(() => adminApi.playerMedals(id.value))])
@@ -38,7 +42,8 @@ async function change(text: string, action: () => Promise<EarnedMedal[]>) {
   <section class="box">
     <h2>Auszeichnungen</h2>
     <form class="actions" @submit.prevent="change('Auszeichnung verliehen', () => adminApi.giveMedal(id, chosen))">
-      <select v-model="chosen" class="input" aria-label="Auszeichnung"><option value="" disabled>Auszeichnung wählen</option><option v-for="m in free" :key="m.key" :value="m.key">{{ m.name }}</option></select>
+      <input v-model="search" class="input" type="search" placeholder="Suchen" aria-label="Auszeichnungen durchsuchen" />
+      <select v-model="chosen" class="input" aria-label="Auszeichnung"><option value="" disabled>{{ free.length ? 'Auszeichnung wählen' : 'Keine gefunden' }}</option><option v-for="m in free" :key="m.key" :value="m.key">{{ m.name }}</option></select>
       <button class="btn btn-primary" :disabled="busy || !chosen">Verleihen</button>
     </form>
     <p class="muted">Der Spieler bekommt sofort eine Meldung und die Credits der Auszeichnung.</p>

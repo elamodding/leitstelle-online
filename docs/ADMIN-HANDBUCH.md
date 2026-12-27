@@ -520,7 +520,9 @@ Booster und auf Wunsch ein eigener Text. Dazu kommen die Zahl je Spieler und der
 
 ## Auszeichnungen
 
-Die Seite „Auszeichnungen“ (Recht „Booster“) zeigt alle Auszeichnungen mit Ziel, Credits und Zahl der Inhaber. Das Spiel verleiht sie alle paar Minuten von selbst. Änderst du ein Ziel, behalten
+Die Seite „Auszeichnungen“ (Recht „Booster“) zeigt alle Auszeichnungen mit Ziel, Credits und Zahl der Inhaber. Das Spiel verleiht sie alle paar Minuten von selbst. Je Auszeichnung wählst du Form, Metall, Bild in der
+Mitte sowie Farbe von Band und Streifen. Bei „Eigene Einsätze“ grenzt du auf Wunsch nach Organisation und nach Wörtern im Stichwort ein: „bahn“ findet Wörter, die so beginnen, „*bahn“ auch mitten im
+Wort, „=eis“ nur das ganze Wort. Höchstens 800 Auszeichnungen sind möglich. Änderst du ein Ziel, behalten
 Spieler, was sie schon haben. Von Hand verleihst du sie in der Spielerakte unter „Auszeichnungen“. Dort nimmst du sie auch wieder, die Credits behält der Spieler und von selbst kommt sie nicht zurück. Termine, Umfragen und Forum eines Verbunds siehst du beim Verbund und kannst dort einzelne
 Einträge löschen.
 
@@ -763,6 +765,9 @@ Gesperrte Konten und nicht bestätigte Adressen bekommen nichts. In den ersten 4
 warnt, danach bieten viele Mailprogramme auch selbst einen Knopf zum Abmelden an (nur mit HTTPS).
 
 ## Tickets
+
+Solange niemand vom Team ein neues Ticket übernommen oder beantwortet hat, antwortet darin die KI-Hilfe mit dem Wissen aus Handbuch, Einstellungen und Änderungsliste. Übernimmst du das Ticket oder antwortest du dem Spieler, ist
+sie still, eine interne Notiz zählt nicht. Schreibt der Spieler, dass sein Problem gelöst ist, schließt sie das Ticket. Voraussetzung ist ein Schlüssel unter „Server und KI“ → „KI“. Schalter und Grenzen stehen unter „System“.
 
 Liste mit Filter nach Status, „Nur meine“ und Suche. Im Ticket: antworten, weitere Spieler hinzufügen und entfernen, „Antwortvorlage einfügen“, Status
 (offen, in Arbeit, erledigt) und Zuständige setzen. „Interne Notiz“ sieht nur das Team. Spieler sehen als
@@ -1034,7 +1039,7 @@ höchsten: Zieh die Rolle, die er beim Einladen bekommen hat, in den Servereinst
 
 | Befehl | Für wen |
 |---|---|
-| `/verknuepfen`, `/profil`, `/rangliste`, `/status` | alle |
+| `/verknuepfen`, `/profil`, `/auszeichnungen`, `/rangliste`, `/status` | alle |
 | `/ticket-hinzufuegen`, `/ticket-entfernen`, `/ticket-schliessen` | Team |
 | `/verwarnen`, `/verwarnungen`, `/stumm` | wer Mitglieder in eine Pause schicken darf |
 | `/aufraeumen` | wer Nachrichten verwalten darf: löscht die letzten Nachrichten im Kanal |
@@ -1084,10 +1089,13 @@ ersten Besuch von `/admin` richtet das Mitglied den zweiten Faktor ein.
 
 ## Ränge der Spieler
 
+Mitgeliefert sind 50 Ränge, möglich sind 100. Der Haken „Discord-Rolle“ legt fest, welche davon auf Discord eine eigene Rolle haben, höchstens 60. Wer einen Rang ohne Haken hat, trägt die Rolle des
+nächstniedrigeren mit Haken.
+
 Seite „Ränge“. Jeder Credit aus Einsätzen und Transporten ist ein Punkt, die Abgabe an den Verbund mindert ihn nicht. Prämien, Startkapital,
 Event-Belohnungen und Buchungen des Teams zählen nicht, Ausgaben ziehen nichts ab.
 
-- Ändern: Symbol (am besten ein Emoji), Name, Farbe, Schwelle und Prämie. 2 bis 60 Ränge, der erste beginnt bei 0 Punkten
+- Ändern: Symbol (am besten ein Emoji), Name, Farbe, Schwelle, Prämie und Discord-Rolle. Der erste beginnt bei 0 Punkten
 - Höhere Schwellen können Spieler zurückstufen. Eine Prämie gibt es für dieselben Punkte nie zweimal. Hebst du
   eine Schwelle an, bekommt sie bei der neuen auch, wer die alte schon erreicht hatte
 - Streichst du einen Rang, gelten Ankündigungen und laufende Nachrichten dafür für den nächstniedrigeren

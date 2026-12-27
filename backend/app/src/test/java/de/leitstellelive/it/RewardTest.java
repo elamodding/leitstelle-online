@@ -152,7 +152,8 @@ class RewardTest extends AdminFixtures {
 
         player.alarm(mission, vehicle);
         eventually().until(() -> missionState(mission).equals("DONE"));
-        assertThat(credits(player)).isEqualTo(before + 1400);
+        // 500 davon für den ersten Aufstieg.
+        assertThat(credits(player)).isEqualTo(before + 1900);
         assertThat(rewards(player()).get("active")).isEmpty();
     }
 

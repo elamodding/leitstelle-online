@@ -28,6 +28,7 @@ const BUILDING_PATHS: Record<string, string> = {
   'station-seg': '<path d="M3.5 19 12 5l8.5 14z"/><path d="M12 19v-5M9.5 16.5h5"/>',
   'station-ftz': '<path d="M3.5 20V10L12 5l8.5 5v10"/><path d="M14.8 11.2a2.6 2.6 0 0 0-3.4 3.2L8 17.8l1.4 1.4 3.4-3.4a2.6 2.6 0 0 0 3.2-3.4l-1.6 1.5-1.2-1.2z"/>',
   'station-balm': '<path d="M3 19h18M6 19v-3.5h12V19"/><path d="M4.5 12V6h9v6M13.5 8h3.5l2.5 2.5V12h-15"/><circle cx="8" cy="12.5" r="1.3"/><circle cx="16.5" cy="12.5" r="1.3"/>',
+  'station-care': '<path d="M3.5 11 12 3.5l8.5 7.5"/><path d="M5.5 9.5V20h13V9.5"/><path d="M12 17.5c-5.5-3.3-3.6-7 -1.5-6.5 .8.2 1.3.8 1.5 1.5 .2-.7.7-1.3 1.5-1.5 2.1-.5 4 3.2-1.5 6.5z"/>',
   'station-rail': '<rect x="6.5" y="3.5" width="11" height="12.5" rx="2.5"/><path d="M6.5 10h11M9.5 13h.01M14.5 13h.01M9 16l-3 4.5M15 16l3 4.5M7.5 18.5h9"/>',
   'station-riot': '<path d="M12 3l7.5 2.5v6c0 4.5-3 7.7-7.5 9.5-4.5-1.8-7.5-5-7.5-9.5v-6z"/><path d="M8.5 9.5h7M8.5 13h7"/>',
 }

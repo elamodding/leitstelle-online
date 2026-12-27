@@ -1488,7 +1488,7 @@ Tage, auch nach dem Auflösen des Verbunds.
 
 ## Bereitstellungsräume
 
-`stagingAreas` im Snapshot nennt die eigenen Räume und die offenen globalen: `id`, `userId` (fehlt bei globalen), `name`, `address`, `lat`, `lon`,
+`stagingAreas` im Snapshot nennt die eigenen Räume und alle globalen, die offen sind oder für die schon eine Lage geplant ist (Fahrzeuge erst ab `opensAt`): `id`, `userId` (fehlt bei globalen), `name`, `address`, `lat`, `lon`,
 `opensAt`, `startsAt` (Beginn der nächsten geplanten globalen Lage), `missionIds` (laufende globale Lagen, für die er da ist), `keep` (bleibt auch ohne Lage). Fahrzeuge nennen ihren Raum als `stagingId`. Änderungen kommen als `staging.updated` und `staging.removed`.
 
 | Aufruf | Wirkung |
@@ -1617,9 +1617,9 @@ Anfragen an das Team. Namen der Teammitglieder und interne Notizen bekommt der S
 | Aufruf | Wirkung |
 |---|---|
 | `GET /api/v1/tickets` | die 50 zuletzt geänderten Tickets, eigene und solche, zu denen der Spieler hinzugefügt wurde |
-| `GET /api/v1/tickets/{id}` | `{ "ticket", "messages", "players" }`; eine neue Antwort gilt damit als gelesen |
+| `GET /api/v1/tickets/{id}` | `{ "ticket", "messages", "players", "ai" }`, `ai` sagt, ob die KI auf die nächste Nachricht antwortet; eine neue Antwort gilt damit als gelesen |
 | `POST /api/v1/tickets` | `{ "category": "BUG", "subject": "...", "text": "..." }`, Antwort wie oben |
-| `POST /api/v1/tickets/{id}/messages` | `{ "text": "..." }`; öffnet ein erledigtes Ticket wieder |
+| `POST /api/v1/tickets/{id}/messages` | `{ "text": "..." }`; öffnet ein erledigtes Ticket wieder. Solange niemand vom Team übernommen hat, antwortet die KI als Nachricht mit `kind` `AI` |
 | `POST /api/v1/tickets/{id}/players` | `{ "name": "..." }`: Spieler hinzufügen, nur wer das Ticket eröffnet hat, höchstens zehn. Antwort wie oben |
 | `DELETE /api/v1/tickets/{id}/players/{userId}` | Spieler entfernen oder sich selbst herausnehmen, 204 |
 | `GET /api/v1/discord` | `available` (Verknüpfen möglich), `login` (auch mit einem Klick über Discord), `required` (ohne Verknüpfung antwortet das Spiel mit 403 und `"discordRequired": true`), `invite` (Link oder leer), `reward` (Credits, die das Verknüpfen diesem Konto noch bringt), `alliance` (Link in den Bereich des eigenen Verbunds auf Discord oder leer), `name` des verknüpften Discord-Kontos |
@@ -1952,7 +1952,7 @@ zählt die Spieler je Rang.
 | Aufruf | Wirkung |
 |---|---|
 | `GET /ranks` | Liste |
-| `PUT /ranks` | `{ "ranks": [ ], "loaded": [ ] }` ersetzt die ganze Liste. Ohne `id` entsteht ein neuer Rang, fehlende werden gestrichen. `loaded` ist die Liste vor dem Ändern: Passt sie nicht mehr, 409. Ungültig: 400 |
+| `PUT /ranks` | `{ "ranks": [ ], "loaded": [ ] }` ersetzt die ganze Liste. Ohne `id` entsteht ein neuer Rang, fehlende werden gestrichen. `discord`: eigene Rolle auf Discord, höchstens 60. `loaded` ist die Liste vor dem Ändern: Passt sie nicht mehr, 409. Ungültig: 400 |
 | `POST /ranks/restore` | Auslieferungszustand, die Nummern bleiben |
 
 ### Live-Leitstand
@@ -2188,7 +2188,7 @@ Recht `BOOSTERS`. Alle drei Aufrufe antworten mit `{ "enabled", "online", "playe
 
 ### Auszeichnungen
 
-`/api/v1/admin/medals`, Recht wie bei Boostern: `GET` alle mit Zahl der Inhaber, `PUT` `{ "medals" }`, `DELETE` stellt die mitgelieferten wieder her. `GET /players/{id}`,
+`/api/v1/admin/medals`, Recht wie bei Boostern: `GET` alle mit Zahl der Inhaber, `PUT` `{ "medals" }` (höchstens 800; `symbol`, `stripe` und `words` dürfen fehlen), `DELETE` stellt die mitgelieferten wieder her. `GET /players/{id}`,
 `POST /players/{id}/{key}` und `DELETE /players/{id}/{key}` zeigen, verleihen und nehmen einzelne. Die Pinnwand eines Verbunds: `GET /api/v1/admin/alliances/{id}/board`,
 `GET …/board/topics/{topic}`, `DELETE …/board/{kind}/{item}`.
 
@@ -2298,7 +2298,7 @@ Recht `TICKETS`.
 |---|---|
 | `GET /tickets?q=&state=&mine=&page=` | 50 je Seite, zuletzt geänderte zuerst; ohne `state` alle nicht erledigten, `q` sucht in Nummer, Betreff und Spielername |
 | `GET /tickets/options` | `{ "staff": [{ "id", "name" }], "answers": [ ] }` (Antwortvorlagen) |
-| `GET /tickets/{id}` | `{ "ticket", "messages", "players" }` mit `assigneeId`, `assignee` und Notizen (`kind` `NOTE`) |
+| `GET /tickets/{id}` | `{ "ticket", "messages", "players", "ai" }` mit `assigneeId`, `assignee` und Notizen (`kind` `NOTE`) |
 | `POST /tickets/{id}/messages` | `{ "text", "note": false }`, höchstens 4000 Zeichen |
 | `PUT /tickets/{id}` | `{ "state", "assigneeId" }`, was fehlt, bleibt unverändert; `assigneeId` 0 = niemand, sonst nur Teammitglieder (400) |
 | `POST /tickets/{id}/players`, `DELETE /tickets/{id}/players/{userId}` | Spieler hinzufügen (`{ "name" }`) und entfernen, beides im Protokoll |

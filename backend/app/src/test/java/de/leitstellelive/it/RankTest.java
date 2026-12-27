@@ -49,19 +49,19 @@ class RankTest extends AdminFixtures {
         long start = me(client).get("credits").asLong();
         earn(client, 2_499, "mission");
         assertThat(me(client).get("rankPoints").asLong()).isEqualTo(2_499);
-        assertThat(me(client).get("credits").asLong()).isEqualTo(start + 2_499);
+        assertThat(me(client).get("credits").asLong()).isEqualTo(start + 2_499 + 500);
 
         // Prämien und Gutschriften des Teams bringen keine Punkte.
         earn(client, 1_000_000, "admin");
         assertThat(me(client).get("rankPoints").asLong()).isEqualTo(2_499);
 
-        // Zwei Ränge auf einmal: 1.000 und 2.000 Credits Prämie.
+        // Drei Ränge auf einmal: 1.000, 1.500 und 2.000 Credits Prämie. Davor gab es 500 für den ersten.
         earn(client, 5_001, "person");
         assertThat(me(client).get("rankPoints").asLong()).isEqualTo(7_500);
-        long rich = start + 2_499 + 1_000_000 + 5_001 + 3_000;
+        long rich = start + 2_499 + 1_000_000 + 5_001 + 5_000;
         assertThat(me(client).get("credits").asLong()).isEqualTo(rich);
         assertThat(db.sql("SELECT reason FROM transactions WHERE user_id = :id AND ref_type = 'rank' ORDER BY id").param("id", client.id)
-                .query(String.class).list()).containsExactly("Beförderung: Praktikant", "Beförderung: Funkschüler");
+                .query(String.class).list()).containsExactly("Beförderung: Schnupperkraft", "Beförderung: Praktikant", "Beförderung: Telefonlehrling", "Beförderung: Funkschüler");
 
         earn(client, -500_000, "building");
         assertThat(me(client).get("rankPoints").asLong()).isEqualTo(7_500);
@@ -91,10 +91,10 @@ class RankTest extends AdminFixtures {
         long points = list.get(1).get("points").asLong();
         ((ObjectNode) list.get(1)).put("points", list.get(2).get("points").asLong());
         ((ObjectNode) list.get(2)).put("points", points);
-        list.addObject().put("name", "Ganz oben").put("icon", "🌟").put("color", "#abcdef").put("points", 999_999_999L).put("reward", 5);
+        list.addObject().put("name", "Ganz oben").put("icon", "🌟").put("color", "#abcdef").put("points", 99_999_999_999L).put("reward", 5);
         JsonNode saved = admin.send("PUT", RANKS, ranks(list), true).body();
-        assertThat(saved.get("ranks").findValuesAsText("name")).endsWith("Ganz oben").doesNotContain("Praktikant");
-        assertThat(saved.get("ranks").get(1).get("name").asText()).isEqualTo("Anrufannehmer");
+        assertThat(saved.get("ranks").findValuesAsText("name")).endsWith("Ganz oben").doesNotContain("Schnupperkraft");
+        assertThat(saved.get("ranks").get(1).get("name").asText()).isEqualTo("Telefonlehrling");
         assertThat(db.sql("SELECT rank_from FROM announcements WHERE text = 'Hallo'").query(Long.class).single()).isEqualTo(first);
         assertThat(db.sql("SELECT (request_json ->> 'rankTo')::bigint FROM bulk_actions WHERE id = :id").param("id", bulk).query(Long.class).single())
                 .isEqualTo(first);
@@ -120,9 +120,24 @@ class RankTest extends AdminFixtures {
         assertThat(admin.send("PUT", RANKS, ranks(list), true).status()).isEqualTo(409);
 
         JsonNode restored = admin.post(RANKS + "/restore", Map.of()).body();
-        assertThat(restored.get("ranks")).hasSize(20);
+        assertThat(restored.get("ranks")).hasSize(50);
+        assertThat(restored.get("ranks").findValues("discord")).filteredOn(JsonNode::asBoolean).hasSize(20);
         assertThat(restored.get("ranks").get(0).get("id").asLong()).isEqualTo(first);
-        assertThat(restored.get("ranks").get(1).get("name").asText()).isEqualTo("Praktikant");
+        assertThat(restored.get("ranks").get(1).get("name").asText()).isEqualTo("Schnupperkraft");
+    }
+
+    /** Zielgruppen meinen nach dem Wiederherstellen weiter dieselben Spieler, auch wenn vorher viel weniger Ränge da waren. */
+    @Test
+    void restoringKeepsTheNumbersOfRanksWithTheSamePoints() {
+        Client admin = admin(Role.OWNER);
+        JsonNode before = admin.get(RANKS).body().get("ranks");
+        ArrayNode few = mapper.createArrayNode().add(before.get(0)).add(before.get(20)).add(before.get(49));
+        ok(admin.send("PUT", RANKS, ranks(few), true));
+        JsonNode restored = admin.post(RANKS + "/restore", Map.of()).body().get("ranks");
+        assertThat(restored).hasSize(50);
+        for (int i : List.of(0, 20, 49)) {
+            assertThat(restored.get(i)).isEqualTo(before.get(i));
+        }
     }
 
     @Test

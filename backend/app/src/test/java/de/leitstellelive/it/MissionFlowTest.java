@@ -41,9 +41,10 @@ class MissionFlowTest extends PersonFixtures {
     /** Nur mit einem Zugführer auf dem Einsatzleitwagen und erst ab drei Fahrzeugen gibt es den Zuschlag von 10 %. */
     @Test
     void aPlatoonLeaderEarnsMoreOnLargerMissions() {
-        assertThat(earned(true, "lf-20")).isEqualTo(1100);
-        assertThat(earned(false, "lf-20")).isEqualTo(1000);
-        assertThat(earned(true)).as("nur zwei Fahrzeuge").isEqualTo(1000);
+        // Dazu jeweils 500 für den ersten Aufstieg.
+        assertThat(earned(true, "lf-20")).isEqualTo(1600);
+        assertThat(earned(false, "lf-20")).isEqualTo(1500);
+        assertThat(earned(true)).as("nur zwei Fahrzeuge").isEqualTo(1500);
     }
 
     private long earned(boolean led, String... more) {

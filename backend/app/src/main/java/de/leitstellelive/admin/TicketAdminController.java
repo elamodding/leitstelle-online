@@ -83,7 +83,7 @@ public class TicketAdminController {
 
     @GetMapping("/{id}")
     TicketService.Thread thread(@PathVariable long id) {
-        return new TicketService.Thread(ticket(id), tickets.messages(id), tickets.players(id));
+        return new TicketService.Thread(ticket(id), tickets.messages(id), tickets.players(id), tickets.answeredByAi(id));
     }
 
     @PostMapping("/{id}/messages")

@@ -200,6 +200,7 @@ public class DiscordBot extends ListenerAdapter {
 
     private final DiscordSettings settings;
     private final DiscordTickets tickets;
+    private final DiscordTicketHelp ticketHelp;
     private final DiscordLinks links;
     private final DiscordRanks ranks;
     private final DiscordMirror mirror;
@@ -262,13 +263,14 @@ public class DiscordBot extends ListenerAdapter {
     private volatile List<Video> tiktokVideos = List.of();
     private volatile int tiktokFailures;
 
-    DiscordBot(DiscordSettings settings, DiscordTickets tickets, DiscordLinks links, DiscordRanks ranks, DiscordMirror mirror,
+    DiscordBot(DiscordSettings settings, DiscordTickets tickets, DiscordTicketHelp ticketHelp, DiscordLinks links, DiscordRanks ranks, DiscordMirror mirror,
                DiscordModeration moderation, DiscordBase base, DiscordRooms rooms, DiscordLevels levels, DiscordGames games,
                DiscordGiveaways giveaways, DiscordPulse pulse, DiscordCreators creatorList, DiscordQuestions questions, DiscordAlliances alliances, DiscordAllianceChat allianceChat, GameAddress address, ModerationNews moderationNews, AllianceAds ads, MilestoneService milestones, RewardService rewards, TikTokFeed tiktok, JdbcClient db, Presence presence,
                ObjectMapper mapper, @Value("${app.discord-url}") String url,
                @Value("${app.discord-gateway}") String gateway, @Value("${app.version}") String version) {
         this.settings = settings;
         this.tickets = tickets;
+        this.ticketHelp = ticketHelp;
         this.links = links;
         this.ranks = ranks;
         this.mirror = mirror;
@@ -859,6 +861,7 @@ public class DiscordBot extends ListenerAdapter {
                 Commands.slash("frage", "Stell der KI eine Frage zum Spiel, die Antwort steht nicht im Kanal")
                         .addOptions(new OptionData(OptionType.STRING, "text", "Was willst du wissen?", true).setMaxLength(DiscordQuestions.LONGEST)),
                 Commands.slash("profil", "Zeigt dein verknüpftes Spielkonto"),
+                Commands.slash("auszeichnungen", "Zeigt deine Auszeichnungen im Spiel und welche bald kommen"),
                 Commands.slash("verknuepfen", "Verknüpft Discord mit deinem Spielkonto")
                         .addOption(OptionType.STRING, "code", "Der Code aus dem Spiel", true),
                 Commands.slash("verwarnen", "Team: verwarnt ein Mitglied").setDefaultPermissions(MODERATORS)
@@ -919,6 +922,7 @@ public class DiscordBot extends ListenerAdapter {
     @Override
     public void onChannelDelete(ChannelDeleteEvent event) {
         tickets.channelDeleted(event.getChannel().getIdLong());
+        ticketHelp.forget(event.getChannel().getIdLong());
         mirror.channelDeleted(event.getChannel().getIdLong());
         rooms.gone(event.getChannel().getIdLong());
         alliances.channelDeleted(event.getChannel().getIdLong());
@@ -963,6 +967,9 @@ public class DiscordBot extends ListenerAdapter {
             }
             games.active(event.getGuildChannel());
             pulse.suggestion(event.getMessage());
+        } else {
+            Application app = application;
+            ticketHelp.received(event.getMessage(), app != null && app.content);
         }
     }
 
@@ -1087,7 +1094,7 @@ public class DiscordBot extends ListenerAdapter {
         } else if (id.equals("link:enter")) {
             event.replyModal(links.form()).queue();
         } else if (id.equals("link:profile")) {
-            profile(event);
+            show(event, links::profile);
         } else if (id.equals("game:reply")) {
             event.replyModal(mirror.form()).queue();
         } else if (id.equals("game:claim") || id.equals("game:done")) {
@@ -1137,10 +1144,11 @@ public class DiscordBot extends ListenerAdapter {
         }
     }
 
-    private void profile(IReplyCallback event) {
+    /** Etwas zum eigenen Spielkonto, nur für den Fragenden sichtbar. */
+    private void show(IReplyCallback event, java.util.function.ObjLongConsumer<EmbedBuilder> content) {
         respond(event, () -> {
             EmbedBuilder embed = DiscordEmbeds.of(event.getJDA().getSelfUser(), settings.options().rgb());
-            links.profile(embed, event.getUser().getIdLong());
+            content.accept(embed, event.getUser().getIdLong());
             return embed.build();
         });
     }
@@ -1194,7 +1202,11 @@ public class DiscordBot extends ListenerAdapter {
                 String text = event.getValue("text").getAsString();
                 return tickets.refusal(event.getGuild(), event.getUser(), options)
                         .or(() -> mirror.open(event.getGuild(), member, t.label(), subject, text))
-                        .orElseGet(() -> tickets.create(event.getGuild(), member, options, t.label(), subject, text));
+                        .orElseGet(() -> {
+                            String answer = tickets.create(event.getGuild(), member, options, t.label(), subject, text);
+                            ticketHelp.opened(event.getGuild(), member.getIdLong());
+                            return answer;
+                        });
             })
                     .orElse("Dieses Thema gibt es nicht mehr."));
         } else if (id.equals("link:code")) {
@@ -1276,7 +1288,8 @@ public class DiscordBot extends ListenerAdapter {
             case "bestenliste" -> best(event);
             case "umfrage" -> poll(event);
             case "frage" -> questions.privately(event, event.getOption("text").getAsString());
-            case "profil" -> profile(event);
+            case "profil" -> show(event, links::profile);
+            case "auszeichnungen" -> show(event, links::medals);
             case "verknuepfen" -> answer(event, () -> link(event, event.getOption("code").getAsString()));
             case "verwarnen" -> answer(event, () -> moderation.warn(member, event.getOption("mitglied").getAsMember(),
                     event.getOption("grund").getAsString()));

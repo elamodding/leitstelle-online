@@ -328,11 +328,13 @@ class LiveUpdates {
     @TransactionalEventListener(fallbackExecution = true)
     void on(StagingChanged e) {
         StagingAreas.Area area = staging.find(e.areaId()).orElse(null);
-        String type = area == null ? "staging.removed" : "staging.updated";
-        Object data = area == null ? Map.of("id", e.areaId()) : area;
+        // Ein noch geschlossener globaler Raum ohne Lage, etwa nach einer Absage, ist für die Spieler wieder weg.
+        boolean gone = area == null || area.global() && !area.shown();
+        String type = gone ? "staging.removed" : "staging.updated";
+        Object data = gone ? Map.of("id", e.areaId()) : area;
         if (e.userId() != null) {
             send(e.userId(), type, data);
-        } else if (area == null || area.open()) {
+        } else {
             sendGlobal(type, data);
         }
     }

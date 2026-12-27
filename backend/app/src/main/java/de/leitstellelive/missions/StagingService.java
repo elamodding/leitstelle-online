@@ -335,9 +335,9 @@ public class StagingService {
     private void announce(long id, Instant opens) {
         if (opens.isAfter(Sql.now())) {
             jobs.schedule(OPEN_JOB, id, opens);
-        } else {
-            events.publishEvent(new StagingChanged(null, id));
         }
+        // Von der Lage erfahren alle sofort, auch wenn der Raum noch keine Fahrzeuge aufnimmt.
+        events.publishEvent(new StagingChanged(null, id));
     }
 
     /** Neuer Raum für eine geplante oder sofort beginnende globale Lage. */
@@ -354,8 +354,6 @@ public class StagingService {
         Instant opens = opening(start);
         areas.openBy(id, opens);
         announce(id, opens);
-        // Steht er schon offen, sehen alle gleich die neue Lage.
-        events.publishEvent(new StagingChanged(null, id));
     }
 
     void requireGlobal(long id) {

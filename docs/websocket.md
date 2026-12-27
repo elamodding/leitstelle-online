@@ -72,7 +72,7 @@ dann aktuellen Datensatz.
 | `moderation.waiting` | persönlich, nur Team mit dem Recht `MODERATION` | `{ "text": "Grafikpack gemeldet: …" }`; Neues zum Prüfen |
 | `admin.notice` | persönlich | `{ "text": "..." }`; Banner des Teams |
 | `inbox.updated` | persönlich | `{ "unread": 2 }`; Nachricht neu, gelesen oder gelöscht |
-| `staging.updated` | persönlich, beim globalen alle | ein [Bereitstellungsraum](api.md#bereitstellungsräume), neu, umbenannt oder eben geöffnet |
+| `staging.updated` | persönlich, beim globalen alle | ein [Bereitstellungsraum](api.md#bereitstellungsräume), neu, angekündigt, umbenannt oder eben geöffnet |
 | `staging.removed` | persönlich, beim globalen alle | `{ "id" }`: aufgelöst |
 | `staging.vehicles` | alle | `{ "id" }`: im globalen Raum hat sich ein Fahrzeug bewegt, höchstens einmal je Sekunde. Wer ihn offen hat, lädt die Liste nach |
 | `globalSchool.updated` | alle | eine [globale Schule](api.md#globale-schulen) nach einer Änderung, An- oder Abmeldung oder einem neuen Termin |

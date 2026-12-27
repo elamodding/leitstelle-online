@@ -200,7 +200,9 @@ class StagingTest extends AdminFixtures {
         Instant start = Instant.now().plus(Duration.ofHours(12)).plusSeconds(60);
         ok(admin.post(ADMIN + "/deployments", global(start, MUNICH)));
         long area = db.sql("SELECT id FROM staging_areas WHERE user_id IS NULL").query(Long.class).single();
-        assertThat(client.get("/api/v1/state").body().get("stagingAreas")).isEmpty();
+        JsonNode coming = shown(client, area);
+        assertThat(Instant.parse(coming.get("opensAt").asText())).as("angekündigt, aber noch zu").isAfter(Instant.now());
+        assertThat(coming.get("startsAt").asText()).isNotEmpty();
         assertThat(send(client, area, vehicle).status()).isEqualTo(404);
 
         db.sql("UPDATE staging_areas SET opens_at = now() WHERE id = :id").param("id", area).update();
