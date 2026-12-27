@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { looksOf, mergePacks } from '@/lib/graphics'
-import { rigOf, type RigParts } from '@/lib/rig'
+import { RIDE_ZOOM, rigOf, type RigParts, vehicleScaleAt } from '@/lib/rig'
 import type { EquipmentLook, Picture } from '@/lib/types'
 
 const picture = (image: string, more: Partial<Picture> = {}): Picture => ({ image, ratio: 0.5, right: true, size: 1, cycle: 1000, lights: [], ...more })
@@ -81,5 +81,21 @@ describe('Anhänger im Pack', () => {
     const looks = looksOf({ packs, players: [{ userId: 7, packId: 1, stations: [] }] }, 7, true)
     expect(looks.equipment(7, 3, 'anh')?.side?.image).toBe('konto')
     expect(looks.equipment(7, 3, 'ab')).toBeUndefined()
+  })
+})
+
+describe('Größe auf der Karte', () => {
+  /** Meter je Bildpunkt in der Mitte Deutschlands. */
+  const meters = (zoom: number) => (156_543 * Math.cos((51 * Math.PI) / 180)) / 2 ** zoom
+  /** So lange braucht ein Fahrzeug bei 100 km/h für die eigene gezeichnete Länge. */
+  const seconds = (zoom: number, large = false) => (28 * vehicleScaleAt(zoom, large) * meters(zoom)) / (100 / 3.6)
+
+  it('lässt 100 km/h beim Mitfahren schnell aussehen', () => {
+    for (const zoom of [RIDE_ZOOM, RIDE_ZOOM + 1, RIDE_ZOOM + 2]) expect(seconds(zoom)).toBeLessThan(0.5)
+    expect(seconds(RIDE_ZOOM, true)).toBeGreaterThan(0.8)
+  })
+
+  it('wird beim Heranzoomen nie kleiner', () => {
+    for (let zoom = 6; zoom < 20; zoom++) expect(vehicleScaleAt(zoom + 1)).toBeGreaterThanOrEqual(vehicleScaleAt(zoom))
   })
 })

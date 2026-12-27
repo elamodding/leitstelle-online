@@ -474,7 +474,7 @@ class UpgradeTest extends StaffFixtures {
             old.sql("INSERT INTO transactions (user_id, amount, balance_after, reason, ref_type, ref_id) SELECT user_id, -47000, 0, 'x', 'equipment', id FROM equipment")
                     .update();
 
-            Flyway.configure().dataSource(source).schemas(schema).load().migrate();
+            Flyway.configure().dataSource(source).schemas(schema).target("147").load().migrate();
 
             assertThat(old.sql("SELECT count(*) FROM equipment").query(Long.class).single()).isZero();
             assertThat(old.sql("SELECT t.key || ' ' || t.cost || ' ' || v.status || ' ' || x.amount || ' ' || b.name FROM vehicles v JOIN vehicle_types t ON t.id = v.type_id "
@@ -680,7 +680,7 @@ class UpgradeTest extends StaffFixtures {
             old.sql("UPDATE mission_templates SET unlock_json = '{\"buildings\": {\"polizeirevier\": 1}}' WHERE key = 'pol64-balm-lenkzeiten'").update();
             old.sql("UPDATE mission_templates SET unlock_json = '{\"buildings\": {\"polizeirevier\": 7}}' WHERE key = 'pol64-balm-fahrerkarte'").update();
 
-            Flyway.configure().dataSource(source).schemas(schema).load().migrate();
+            Flyway.configure().dataSource(source).schemas(schema).target("147").load().migrate();
 
             String same = "SELECT extensions_json = :expected::jsonb FROM building_types WHERE key = :key";
             assertThat(old.sql(same).param("key", "thw-ortsverband").param("expected", """
@@ -745,6 +745,36 @@ class UpgradeTest extends StaffFixtures {
                       "bays": [{"count": 3, "types": ["mlw-4"]}, {"count": 2, "types": ["thw-ab-mulde"]}, {"count": 1, "types": ["thw-ab-hochwasser"]}]}""").query(Boolean.class).single()).isTrue();
             assertThat(old.sql("SELECT capabilities_json -> 'roles' = '[\"GWL\", \"KRAFTSTOFF\"]' FROM vehicle_types WHERE key = 'mlw-4-logvg'")
                     .query(Boolean.class).single()).isTrue();
+        } finally {
+            db.sql("DROP SCHEMA IF EXISTS " + schema + " CASCADE").update();
+        }
+    }
+
+    /** V148 ergänzt den THW-Ortsverband. Vom Team selbst angelegte Ausbauten bleiben, wie sie sind. */
+    @Test
+    void reliefStationsGetTheNewUnitsOnce() {
+        String schema = "upgrade_" + uniqueName();
+        var source = new DriverManagerDataSource(url + "?currentSchema=" + schema + ",public", username, password);
+        try {
+            Flyway.configure().dataSource(source).schemas(schema).target("147").load().migrate();
+            JdbcClient old = JdbcClient.create(source);
+            copyFromPublic(old, schema, "building_types");
+            copyFromPublic(old, schema, "vehicle_types");
+            copyFromPublic(old, schema, "equipment_types");
+            old.sql("UPDATE building_types SET extensions_json = :own::jsonb WHERE key = 'thw-ortsverband'").param("own", """
+                    [{"key": "tz1-notversorgung"}, {"key": "tz1-zugtrupp"}, {"key": "fachgruppe-raeumen", "unlocks": ["lkw-k9"], "bays": [{"count": 1, "types": ["lkw-k9"]}]},
+                     {"key": "abstuetzsystem-holz", "name": "Unser Holz"}]""").update();
+            old.sql("UPDATE equipment_types SET carriers_json = '[\"mzgw\"]' WHERE key = 'thw-anh-schlb'").update();
+            old.sql("UPDATE vehicle_types SET radio_code = '79/56' WHERE key = 'tauchkraftwagen'").update();
+
+            Flyway.configure().dataSource(source).schemas(schema).load().migrate();
+
+            assertThat(old.sql("SELECT x ->> 'key' FROM building_types, jsonb_array_elements(extensions_json) WITH ORDINALITY e(x, n) WHERE key = 'thw-ortsverband' ORDER BY n")
+                    .query(String.class).list()).containsExactly("tz1-notversorgung", "tz1-zugtrupp", "fachgruppe-raeumen", "abstuetzsystem-holz", "fachgruppe-bergungstauchen", "oertliche-gefahrenabwehr");
+            assertThat(old.sql("SELECT extensions_json -> 2 ->> 'unlocks' || (extensions_json -> 3 ->> 'name') FROM building_types WHERE key = 'thw-ortsverband'").query(String.class).single())
+                    .isEqualTo("[\"lkw-k9\", \"thw-kettenbagger\", \"thw-anh-tieflader\"]Unser Holz");
+            assertThat(old.sql("SELECT carriers_json::text FROM equipment_types WHERE key = 'thw-anh-schlb'").query(String.class).single()).isEqualTo("[\"mzgw\", \"tauchkraftwagen\"]");
+            assertThat(old.sql("SELECT radio_code FROM vehicle_types WHERE key = 'tauchkraftwagen'").query(String.class).single()).isEqualTo("73/56, 79/56");
         } finally {
             db.sql("DROP SCHEMA IF EXISTS " + schema + " CASCADE").update();
         }

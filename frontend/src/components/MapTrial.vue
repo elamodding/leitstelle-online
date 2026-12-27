@@ -6,7 +6,8 @@ import { api } from '@/lib/api'
 import { LOADED, loadingAt } from '@/lib/container'
 import { isNight } from '@/lib/graphics'
 import { isStill } from '@/lib/motion'
-import { poseRig, rigOf, vehicleScaleAt } from '@/lib/rig'
+import { MAX_ZOOM, poseRig, RIDE_ZOOM, rigOf, vehicleScaleAt } from '@/lib/rig'
+import { groundTiles } from '@/lib/tiles'
 import { driveAt } from '@/lib/route'
 import { pull, type Tow } from '@/lib/trailer'
 import type { EquipmentLook, EquipmentType, Route, VehicleLook, VehicleType } from '@/lib/types'
@@ -124,7 +125,7 @@ function draw(time: number) {
   element.classList.toggle('braking', at.braking || elapsed >= end)
   element.classList.toggle('flying', !!vehicle.value?.type.capabilities.air && elapsed >= 0 && elapsed < end)
   const zoom = map.getZoom()
-  if (rig.value.hitch !== undefined) tow = pull(tow, map.project(marker.getLatLng(), zoom), heading, zoom, rig.value.hitch, vehicleScaleAt(zoom), rig.value.axle)
+  if (rig.value.hitch !== undefined) tow = pull(tow, map.project(marker.getLatLng(), zoom), heading, zoom, rig.value.hitch, vehicleScaleAt(zoom, game.largeVehicles), rig.value.axle)
   poseRig(element, rig.value, { heading, tow, loading: elapsed < 0 && rig.value.loads ? loadingAt(1 + elapsed / LOADING_MS) : LOADED })
   if (ride.value && !loading.value) {
     const offset = map.latLngToContainerPoint(marker.getLatLng()).subtract(map.getSize().divideBy(2)).round()
@@ -134,12 +135,12 @@ function draw(time: number) {
   if (Math.abs(speed - kmh.value) > 1 || !speed) kmh.value = speed
 }
 
-const scale = () => canvas.value?.style.setProperty('--vehicle-scale', String(vehicleScaleAt(map.getZoom())))
+const scale = () => canvas.value?.style.setProperty('--vehicle-scale', String(vehicleScaleAt(map.getZoom(), game.largeVehicles)))
 /** Beim Mitfahren zoomt das Mausrad auf das Fahrzeug statt auf den Mauszeiger. */
 watch(ride, (on) => (map.options.scrollWheelZoom = map.options.touchZoom = on ? 'center' : true))
 onMounted(() => {
-  map = L.map(canvas.value!, { minZoom: 6, maxZoom: 18, scrollWheelZoom: 'center', touchZoom: 'center' }).setView([home.lat, home.lon], 17)
-  L.tileLayer('/tiles/{z}/{x}/{y}.png', { maxZoom: 18, attribution: '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>-Mitwirkende' }).addTo(map)
+  map = L.map(canvas.value!, { minZoom: 6, maxZoom: MAX_ZOOM, scrollWheelZoom: 'center', touchZoom: 'center' }).setView([home.lat, home.lon], RIDE_ZOOM)
+  groundTiles().addTo(map)
   map.attributionControl.setPrefix('Leaflet')
   map.on('zoomend', scale).on('dragstart', () => (ride.value = false))
   scale()

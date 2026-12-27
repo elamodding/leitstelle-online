@@ -1,5 +1,49 @@
 # Changelog
 
+## 0.89.0
+
+Das THW wird größer: zwölf neue Fahrzeuge und Anhänger, vier neue Ausbauten und 28 Einsätze, in denen du sie brauchst. Außerdem sehen Fahrten auf der Karte endlich so schnell aus, wie sie sind.
+
+Stand 2026-12-27.
+
+### Für Spieler
+
+**Neue Ausbauten für den THW-Ortsverband**
+
+- **Fachgruppe Bergungstauchen:** Eine eigene Fachgruppe mit Tauchkraftwagen, dem Boot „Rettung und Sicherung“ und einem Schlauchboot. Für den Tauchkraftwagen brauchst du wie bisher den Lehrgang für Bergungstaucher.
+  Steht er bei dir schon in der Fachgruppe Wassergefahren, ändert sich nichts
+- **Bergungsgruppe mit Abstützsystem Holz:** Ein Anhänger voller Balken und Verbinder. Damit stützt dein GKW Wände, Decken und Gewölbe ab, die einzustürzen drohen
+- **Zugtrupp des Fachzugs Logistik:** Ein eigener MTW, der bei langen Einsätzen Verpflegung und Nachschub ordnet. Er führt auch sonst wie jeder Zugtrupp. Vorher baust du die Fachgruppe Logistik
+- **Örtliche Gefahrenabwehr:** Ein Beleuchtungs-Unimog fürs Gelände, eine Netzersatzanlage mit 300 kVA und ein Verkehrsleitanhänger
+
+**Mehr für vorhandene Fachgruppen**
+
+- **Räumen:** Kettenbagger und Tieflader. Der Bagger kommt dort voran, wo ein Radlader im weichen Boden stecken bleibt. Zum Einsatz gehört immer der Tieflader hinter dem Kipper dazu
+- **Gerüstsystem:** Das Einsatz-Gerüstsystem gibt es zusätzlich auf einem Anhänger mit Wechselbrücke
+- **Infrastruktur, Verpflegung und Materialwirtschaft:** Jede bekommt einen Stellplatz für einen eigenen MLW V. Die Verpflegung bekommt außerdem einen Feldkochherd, die Materialwirtschaft einen Gabelstapler
+- **Ohne Ausbau zu haben:** Der PKW und der Mehrzweckanhänger des Ortsverbands
+
+**28 neue Einsätze**
+
+- **Abstützen:** Giebelwand nach einem Brand, gerammte Hofdurchfahrt, durchhängende Kellerdecke, Risse im Kirchengewölbe, schiefe Scheune, gebrochener Träger an einer Tribüne
+- **Tauchen:** verklemmtes Schleusentor, Bäume vor dem Wehr, Auto im Hafenbecken, Netz in der Schiffsschraube, beschädigter Bootssteg, undichte Leitung im See
+- **Logistik:** Versorgungspunkt für Helfer, Nachschub im Hochwasser, Verpflegung bei einer Vollsperrung, Lager für eine Notunterkunft
+- **Licht, Strom und Verkehr:** Unfallstellen im Gelände und auf der Autobahn, nächtliche Suche, versperrte Waldwege, Strom für Klinik, Kühlhaus und Wasserwerk, Material für ein Stadtfest
+- **Räumen:** Hangrutsch, einsturzgefährdete Brandruine, verstopfter Bach
+- Jeder Einsatz kommt erst, wenn du den passenden Ausbau hast
+
+**Fahrten auf der Karte sehen so schnell aus, wie sie sind**
+
+- 100 km/h auf der Anzeige sind auf der Karte wirklich 100 km/h, das haben wir an echten Fahrten nachgemessen. Langsam wirkten sie, weil die Fahrzeuge viel größer gezeichnet waren als die Straße unter ihnen.
+  Aus der Nähe passen die Fahrzeuge jetzt viel besser zur Straße
+- Klickst du bei einem Fahrzeug auf „Verfolgen“, geht die Karte näher heran. Außerdem kannst du zwei Stufen weiter hineinzoomen als bisher
+- Ankunftszeiten und Tempo ändern sich nicht
+- Sind dir die Fahrzeuge zu klein, schaltest du unter „Einstellungen“ „Fahrzeuge auf der Karte größer zeichnen“ ein
+
+**Echte Wache übernehmen**
+
+- Das Spiel erkennt jetzt auch diese Fahrzeuge in einer eingefügten Liste. Ein großer Ortsverband mit zwei Zügen, Fachzug Logistik und Fachzug Führung lässt sich damit vollständig nachbauen
+
 ## 0.88.0
 
 Baue echte Wachen nach: Du fügst eine Fahrzeugliste ein, und das Spiel macht daraus einen vollständigen Bauplan.

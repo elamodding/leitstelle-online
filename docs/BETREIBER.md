@@ -2,6 +2,12 @@
 
 Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 
+## 0.89.0
+
+- **THW-Ortsverband:** Die Migration V148 ergänzt vier Ausbauten und weitere Stellplätze in vorhandenen Fachgruppen. Ausbauten, die ihr selbst unter demselben Schlüssel angelegt habt, bleiben unverändert.
+  Neue Fahrzeuge, Anhänger, Funktionen und Einsätze kommen beim Start aus den mitgelieferten Daten. Preise ändert ihr wie gewohnt unter „Spielinhalte“
+- Preise, Besatzungen und Einsatzzahlen der neuen Einheiten sind eigene Annahmen für das Spiel
+
 ## 0.88.0
 
 - **Echte Wachen übernehmen:** Spieler fügen eine Fahrzeugliste ein, vergleichen und lassen die Wache nach einem Bauplan von selbst ausbauen, zu normalen Preisen und Bauzeiten.
