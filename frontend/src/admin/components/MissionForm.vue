@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useMissionChoices } from '@/lib/missionChoices'
+import { formatDuration } from '@/lib/format'
 import type { Org } from '@/lib/types'
 import { PLACE_GROUPS } from '@/lib/places'
 import { WEATHER_LABEL } from '@/lib/weather'
 import { ORG_LABEL } from '../content-labels'
-import { useAdmin } from '../store'
-import type { MissionContent } from '../types'
+import type { MissionContent, MissionSection } from '../types'
 import KeyPicker from '../pages/content/KeyPicker.vue'
 import CallForm from './CallForm.vue'
 import PercentInput from './PercentInput.vue'
@@ -15,14 +16,16 @@ import RequirementsEditor from './RequirementsEditor.vue'
 /**
  * Alle Felder einer Einsatzvorlage außer dem Schlüssel. Ändert das übergebene Objekt direkt.
  * `single`: einmaliger Einsatz aus dem Leitstand, ohne Angaben zur zufälligen Entstehung. `major` gilt nur dafür.
+ * `community`: von einem Spieler gebaut, ohne Großlagen und Saison. `section`: nur dieser Teil ist zu sehen.
  */
-const props = defineProps<{ single?: boolean; major?: boolean }>()
+const props = defineProps<{ single?: boolean; major?: boolean; community?: boolean; section?: MissionSection }>()
+const shows = (section: MissionSection) => !props.section || props.section === section
 const model = defineModel<MissionContent>({ required: true })
-const admin = useAdmin()
+const choices = useMissionChoices()
 const orgs = Object.entries(ORG_LABEL) as [Org, string][]
 /** Eine Großlage eskaliert nur zu einer Großlage und umgekehrt. */
-const targets = computed(() => admin.choices?.templates.filter((t) =>
-  t.key !== model.value.key && t.major === (props.single ? props.major : !!model.value.major)) ?? [])
+const targets = computed(() => choices.value.templates.filter((t) =>
+  t.key !== model.value.key && !!t.major === (props.single ? !!props.major : !!model.value.major)))
 const chosenPlaces = computed(() => PLACE_GROUPS.flatMap((g) => g.places).filter((p) => model.value.locationTypes?.includes(p.key))
   .map((p) => p.name).join(', ') || 'keiner gewählt')
 
@@ -32,12 +35,12 @@ function addEscalation() {
 function addReinforcement() {
   (model.value.reinforcements ??= []).push({
     probability: 0.2, text: '', credits: 0,
-    requirements: [{ type: 'vehicle', role: admin.choices?.roles[0]?.key ?? '', count: 1 }],
+    requirements: [{ type: 'vehicle', role: choices.value.roles[0]?.key ?? '', count: 1 }],
   })
 }
 const EXTRAS = [['TOW', 'Abschleppdienst'], ['PSNV', 'Krisenintervention'], ['CARE', 'Betreuungsdienst']] as const
 const weathers = Object.entries(WEATHER_LABEL) as [keyof typeof WEATHER_LABEL, string][]
-const extensions = computed(() => (admin.choices?.buildingTypes ?? []).flatMap((t) => t.extensions.map((e) => ({ value: e.key, label: `${t.name}: ${e.name}` }))))
+const extensions = computed(() => choices.value.buildings.flatMap((t) => t.extensions.map((e) => ({ value: e.key, label: `${t.name}: ${e.name}` }))))
 function setUnlock(change: { buildings?: Record<string, number>; vehicles?: number; extensions?: string[] }) {
   model.value.unlock = { ...model.value.unlock, ...change }
 }
@@ -51,23 +54,33 @@ function toggle<K extends 'extras' | 'weather'>(field: K, key: NonNullable<Missi
   const before = (model.value[field] ?? []) as (typeof key)[]
   model.value[field] = (before.includes(key) ? before.filter((k) => k !== key) : [...before, key]) as MissionContent[K]
 }
+/** Bestehende Werte zwischen den Stufen bleiben sichtbar. */
+const RATES = [[5, 'selten'], [15, 'normal'], [30, 'oft']] as const
+const chosenBuildings = computed(() => Object.entries(model.value.unlock?.buildings ?? {})
+  .map(([key, count]) => ({ key, count, name: choices.value.buildings.find((b) => b.key === key)?.name ?? key })))
+const freeBuildings = computed(() => choices.value.buildings.filter((b) => !model.value.unlock?.buildings?.[b.key]))
+function addBuilding(event: Event) {
+  const select = event.target as HTMLSelectElement
+  if (select.value) setBuilding(select.value, 1)
+  select.value = ''
+}
 const numberOf = (event: Event) => (event.target as HTMLInputElement).valueAsNumber || 0
 </script>
 
 <template>
   <div class="mission">
-    <div class="fields">
+    <div v-show="shows('SITUATION')" class="fields">
       <label class="field">Stichwort <input v-model.trim="model.keyword" class="input" maxlength="100" required /></label>
       <label class="field">Organisation <select v-model="model.org" class="input"><option v-for="[key, label] in orgs" :key="key" :value="key">{{ label }}</option></select></label>
-      <label class="field">Credits <input v-model.number="model.credits" class="input" type="number" min="0" required /></label>
-      <label class="field">Dauer in Sekunden <input v-model.number="model.durationSeconds" class="input" type="number" min="1" required /></label>
+      <label v-if="!choices.player" class="field">Credits <input v-model.number="model.credits" class="input" type="number" min="0" required /></label>
+      <label class="field">Dauer in Sekunden <input v-model.number="model.durationSeconds" class="input" type="number" min="1" required /><small>{{ formatDuration(model.durationSeconds || 0) }} Arbeit am Einsatzort</small></label>
       <label class="field full">Lagebeschreibung <textarea v-model.trim="model.description" class="input" required /></label>
     </div>
-    <RequirementsEditor v-model="model.requirements" />
-    <PersonGroupForm v-model="model.patients" kind="patients" />
-    <PersonGroupForm v-model="model.prisoners" kind="prisoners" />
+    <RequirementsEditor v-show="shows('NEEDS')" v-model="model.requirements" />
+    <PersonGroupForm v-show="shows('PERSONS')" v-model="model.patients" kind="patients" />
+    <PersonGroupForm v-show="shows('PERSONS')" v-model="model.prisoners" kind="prisoners" />
 
-    <fieldset>
+    <fieldset v-show="shows('COURSE')">
       <legend>Ablauf</legend>
       <div class="fields">
         <label class="field">Besonderer Ablauf
@@ -80,10 +93,11 @@ const numberOf = (event: Event) => (event.target as HTMLInputElement).valueAsNum
       <div class="group"><label v-for="[key, label] in EXTRAS" :key="key" class="check"><input type="checkbox" :checked="model.extras?.includes(key)" @change="toggle('extras', key)" /> {{ label }}</label></div>
     </fieldset>
 
-    <CallForm v-if="!single && !model.major" v-model="model.call" :mission="model" />
+    <CallForm v-if="!single && !model.major" v-show="shows('CALL')" v-model="model.call" :mission="model" />
 
-    <fieldset>
+    <fieldset v-show="shows('COURSE')">
       <legend>Eskalationen</legend>
+      <p v-if="choices.player" class="muted">Bleibt Hilfe zu lange aus, wird daraus ein anderer Einsatz.</p>
       <div v-for="(item, i) in model.escalations" :key="i" class="fields entry">
         <label class="field">Wird zu <select v-model="item.template" class="input" required><option v-for="t in targets" :key="t.key" :value="t.key">{{ t.keyword }}</option></select></label>
         <PercentInput v-model="item.probability" label="Wahrscheinlichkeit" :min="1" />
@@ -93,13 +107,14 @@ const numberOf = (event: Event) => (event.target as HTMLInputElement).valueAsNum
       <button type="button" class="btn btn-small" :disabled="!targets.length" @click="addEscalation">Eskalation hinzufügen</button>
     </fieldset>
 
-    <fieldset>
+    <fieldset v-show="shows('COURSE')">
       <legend>Nachforderungen</legend>
+      <p v-if="choices.player" class="muted">Sind alle da, melden sich deine Leute und brauchen noch mehr.</p>
       <div v-for="(item, i) in model.reinforcements" :key="i" class="entry stack">
         <div class="fields">
           <label class="field full">Rückmeldung <input v-model.trim="item.text" class="input" required /></label>
           <PercentInput v-model="item.probability" label="Wahrscheinlichkeit" :min="1" />
-          <label class="field">Zusätzliche Credits <input v-model.number="item.credits" class="input" type="number" min="0" required /></label>
+          <label v-if="!choices.player" class="field">Zusätzliche Credits <input v-model.number="item.credits" class="input" type="number" min="0" required /></label>
         </div>
         <RequirementsEditor v-model="item.requirements" title="Zusätzliche Anforderungen" />
         <button type="button" class="btn btn-small remove" @click="model.reinforcements?.splice(i, 1)">Nachforderung entfernen</button>
@@ -107,16 +122,31 @@ const numberOf = (event: Event) => (event.target as HTMLInputElement).valueAsNum
       <button type="button" class="btn btn-small" @click="addReinforcement">Nachforderung hinzufügen</button>
     </fieldset>
 
-    <fieldset v-if="!single">
+    <fieldset v-if="!single" v-show="shows('ORIGIN')">
       <legend>Entstehung</legend>
       <div class="fields">
-        <label class="field">Häufigkeit (Gewicht) <input v-model.number="model.weight" class="input" type="number" min="1" required /></label>
-        <label class="field">Saison <input class="input" :value="model.season" placeholder="ganzjährig" @input="model.season = ($event.target as HTMLInputElement).value.trim() || undefined" /></label>
-        <label class="check"><input type="checkbox" :checked="model.major" @change="model.major = ($event.target as HTMLInputElement).checked || undefined" /> Großlage für Verbünde</label>
-        <label class="field">Ab Fahrzeugen <input class="input" type="number" min="0" :value="model.unlock?.vehicles ?? 0" @change="setUnlock({ vehicles: numberOf($event) || undefined })" /></label>
-        <label v-for="type in admin.choices?.buildingTypes.filter((t) => t.baseSlots > 0)" :key="type.key" class="field">Ab Anzahl {{ type.name }}
-          <input class="input" type="number" min="0" :value="model.unlock?.buildings?.[type.key] ?? 0" @change="setBuilding(type.key, numberOf($event))" />
+        <label v-if="community" class="field">Häufigkeit
+          <select v-model="model.weight" class="input"><option v-for="[value, label] in RATES" :key="value" :value="value">{{ label }}</option><option v-if="!RATES.some(([v]) => v === model.weight)" :value="model.weight">eigener Wert ({{ model.weight }})</option></select>
         </label>
+        <template v-else>
+          <label class="field">Häufigkeit (Gewicht) <input v-model.number="model.weight" class="input" type="number" min="1" required /></label>
+          <label class="field">Saison <input class="input" :value="model.season" placeholder="ganzjährig" @input="model.season = ($event.target as HTMLInputElement).value.trim() || undefined" /></label>
+          <label class="check"><input type="checkbox" :checked="model.major" @change="model.major = ($event.target as HTMLInputElement).checked || undefined" /> Großlage für Verbünde</label>
+        </template>
+        <label class="field">Ab Fahrzeugen <input class="input" type="number" min="0" :value="model.unlock?.vehicles ?? 0" @change="setUnlock({ vehicles: numberOf($event) || undefined })" /></label>
+        <div v-if="community" class="field full">Diese Gebäude muss man haben. Der Einsatz entsteht in ihrer Nähe.
+          <div v-for="b in chosenBuildings" :key="b.key" class="building">
+            <input class="input" type="number" min="1" max="50" :value="b.count" :aria-label="`Anzahl ${b.name}`" @change="setBuilding(b.key, Math.max(1, numberOf($event)))" />
+            <span>{{ b.name }}</span>
+            <button type="button" class="btn btn-small" :aria-label="`${b.name} entfernen`" @click="setBuilding(b.key, 0)">✕</button>
+          </div>
+          <select class="input" aria-label="Gebäude hinzufügen" @change="addBuilding"><option value="">Gebäude hinzufügen …</option><option v-for="b in freeBuildings" :key="b.key" :value="b.key">{{ b.name }}</option></select>
+        </div>
+        <template v-else>
+          <label v-for="type in choices.buildings" :key="type.key" class="field">Ab Anzahl {{ type.name }}
+            <input class="input" type="number" min="0" :value="model.unlock?.buildings?.[type.key] ?? 0" @change="setBuilding(type.key, numberOf($event))" />
+          </label>
+        </template>
         <KeyPicker class="full" legend="Nur an Wachen mit einer dieser Erweiterungen" :options="extensions" :model-value="model.unlock?.extensions" @update:model-value="setUnlock({ extensions: $event })" />
       </div>
       <div class="group">
@@ -135,6 +165,9 @@ const numberOf = (event: Event) => (event.target as HTMLInputElement).valueAsNum
 </template>
 
 <style scoped>
+.building { display: flex; align-items: center; gap: 8px; color: var(--text); }
+.building input { width: 76px; }
+.building span { flex: 1; }
 .mission { display: grid; gap: 12px; }
 fieldset { min-width: 0; margin: 0; padding: 8px 10px 10px; border: 1px solid var(--line); border-radius: var(--radius); }
 legend { padding: 0 5px; font-weight: 600; }

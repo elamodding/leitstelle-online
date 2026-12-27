@@ -1695,6 +1695,27 @@ Fahrzeugtyp verweist mit `"icon": "img:{id}"` darauf.
 | `POST /api/v1/patrols/{id}/start` | `{ "vehicleIds", "rounds" }`: losfahren. Die Fahrzeuge bleiben im Status 1 |
 | `POST /api/v1/patrols/stop` | `{ "vehicleIds" }`: zurück zur Wache |
 
+## Einsätze der Spieler
+
+Schalter `ownMissions`. Alle Pfade unter `/api/v1/own-missions`. Aufrufe, die etwas ändern, antworten mit der Übersicht.
+
+| Aufruf | Wirkung |
+|---|---|
+| `GET /` | Übersicht: `missions` (eigene), `adopted` (aus der Galerie), `trialsLeft`, `maxOwn`, `maxAdopted`, `maxSeconds`, `blocked` |
+| `GET /choices` | Auswahl für den Baukasten: `roles`, `trainings`, `departments`, `capabilities`, `buildings`, `templates` |
+| `POST /` | `{ "data" }`: neuer Entwurf. Antwort: `{ "id", "overview" }` |
+| `PUT /{id}` | `{ "data", "base" }`: speichern. `base` ist `updatedAt` des Stands, auf dem die Änderung beruht, sonst 409 |
+| `DELETE /{id}` | löschen, auch aus der Galerie. Im Spiel für alle bleibt der Einsatz |
+| `PUT /{id}/consent` | `{ "consent" }`: Darf ins Spiel für alle |
+| `POST /{id}/submission` | `{ "consent" }`: für die Galerie einreichen. `DELETE` zieht Einreichung und Veröffentlichung zurück |
+| `POST /{id}/trial` | `{ "buildingId", "call" }`: Probelauf ohne Credits, `special` = `TEST`. Antwort: `{ "id", "overview" }`. Beenden: `DELETE /api/v1/operations/{id}` |
+| `GET /gallery?q=&org=&page=` | freigegebene Einsätze, 24 je Seite, `missing` nennt, was dem Spieler fehlt |
+| `POST`, `DELETE /gallery/{id}/adoption` | übernehmen oder ablegen |
+| `POST /gallery/{id}/report` | `{ "reason" }`, höchstens 300 Zeichen. Antwort 204 |
+
+`data` hat die Felder einer Einsatzvorlage aus dem Admin-Bereich. Der Server behält nur Erlaubtes (keine Großlagen, keine Jahreszeit), setzt `key` und rechnet `credits` selbst aus. Entwürfe
+dürfen unvollständig sein, `problem` nennt dann den ersten Fehler.
+
 ## Abgesetzte Abrollbehälter
 
 | Endpunkt | Bedeutung |
@@ -2136,6 +2157,15 @@ Recht `MODERATION`.
 | `POST /moderation/graphics/alliance-images/{id}/delete` | `{ "reason" }`: entfernen, wer es hochgeladen hat, bekommt die Begründung ins Postfach |
 | `PUT /moderation/graphics/players/{id}/block` | `{ "blocked", "reason" }`: Gestalten sperren oder erlauben |
 | `DELETE /moderation/graphics/reports?user=` oder `?pack=` | Meldungen erledigen |
+| `GET /moderation/own-missions` | Einsätze der Spieler: `pending`, `reports`, `blocked` (gesperrte Spieler darunter) |
+| `GET /moderation/own-missions/published?q=&org=&page=` | Galerie, 24 je Seite |
+| `POST /moderation/own-missions/{id}/approve` | `{ "base", "data"? }`: freigeben, mit `data` in geänderter Fassung. `base` ist `updatedAt` des geprüften Stands |
+| `PUT /moderation/own-missions/{id}` | `{ "data" }`: freigegebenen Einsatz ändern |
+| `POST /moderation/own-missions/{id}/reject`, `…/remove` | `{ "reason" }`: ablehnen, aus der Galerie nehmen |
+| `POST /moderation/own-missions/{id}/consent` | den Spieler um sein Einverständnis bitten, höchstens alle sieben Tage |
+| `POST /moderation/own-missions/{id}/game` | ins Spiel für alle übernehmen, dazu das Recht `CONTENT` |
+| `DELETE /moderation/own-missions/{id}/reports` | Meldungen erledigen |
+| `PUT /moderation/own-missions/players/{id}/block` | `{ "blocked", "reason" }`: Bauen sperren oder erlauben |
 | `GET /moderation/words` | Wortfilter als Liste |
 | `PUT /moderation/words` | `{ "words": [ ] }`, höchstens 1000 Einträge zu 2 bis 40 Zeichen; Antwort: Liste |
 

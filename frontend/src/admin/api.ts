@@ -1,6 +1,6 @@
 import { request, upload } from '@/lib/api'
-import type { AllianceBoard, EarnedMedal, ForumPost, HolidayKey, Medal, AllianceAd, AllianceEvents, AllianceImageKind, AllianceProfile as OwnProfile, RankDraft as AllianceRankDraft, Article, Booster, Building, CreatorPlan, DutyHours, GalleryEntry, GameEvent, GlobalSchool, Gift, PersonKind, Ticket, TicketState, SpecialReward, StagingArea, TicketThread, Transaction, Vehicle } from '@/lib/types'
-import type {
+import type { OwnMissionEntry, AllianceBoard, EarnedMedal, ForumPost, HolidayKey, Medal, AllianceAd, AllianceEvents, AllianceImageKind, AllianceProfile as OwnProfile, RankDraft as AllianceRankDraft, Article, Booster, Building, CreatorPlan, DutyHours, GalleryEntry, GameEvent, GlobalSchool, Gift, PersonKind, Ticket, TicketState, SpecialReward, StagingArea, TicketThread, Transaction, Vehicle } from '@/lib/types'
+import type { OwnMissionWork,
   Account, Address, AdminSession, HolidayOverview, HolidayPlan, GlobalArea, GlobalSchoolDraft, AiAttempt, AiState, LoginsState, MailState, MilestoneOverview, MilestonePlan, MedalOverview, QuestAdminOverview, QuestPlan, NewsletterAdmin, RadioLines, DiscordGiveaway, DiscordQuestion, QuestionTrial, DiscordMode, DiscordOptions, DiscordPortal, DiscordState, DiscordTikTok, ServerUsage, UsageSample, AllianceDetail, AllianceImage, AllianceRow, Announcement, AuditEntry, BoosterGrant, BoosterOverview, CreatorAdminCode, CreatorOverview, CreatorPlayer, BulkOverview, BulkRequest,
   CallsignScheme, Choices, Communication, ContentData, ContentItem, ContentKind, ContentVersion, DashboardData,
   DeployRequest, Deployment, Economy, EventDraft, EventRow, EventTemplate, GraphicsWork, Icon, IpBlock, Login, LoginKind,
@@ -181,6 +181,17 @@ export const adminApi = {
   resolveProfile: (userId: number, body: MeasureRequest) => post(`/moderation/profiles/${userId}/resolve`, body),
   measure: (userId: number, body: MeasureRequest) => post(`/moderation/players/${userId}`, body),
   deleteWarning: (userId: number, id: number) => remove(`/moderation/players/${userId}/warnings/${id}`),
+  ownMissions: () => get<OwnMissionWork>('/moderation/own-missions'),
+  publishedMissions: (q: string, org: string, page: number) =>
+    get<{ missions: OwnMissionEntry[]; blocked: number[] }>(`/moderation/own-missions/published${query({ q, org, page })}`),
+  approveMission: (id: number, base: string, data?: MissionContent) => post(`/moderation/own-missions/${id}/approve`, { base, data }),
+  editPublishedMission: (id: number, data: MissionContent) => put(`/moderation/own-missions/${id}`, { data }),
+  rejectMission: (id: number, reason: string) => post(`/moderation/own-missions/${id}/reject`, { reason }),
+  removeMission: (id: number, reason: string) => post(`/moderation/own-missions/${id}/remove`, { reason }),
+  askMissionConsent: (id: number) => post(`/moderation/own-missions/${id}/consent`),
+  takeOverMission: (id: number) => post(`/moderation/own-missions/${id}/game`),
+  closeMissionReports: (id: number) => remove(`/moderation/own-missions/${id}/reports`),
+  blockMissionAuthor: (id: number, blocked: boolean, reason: string) => put(`/moderation/own-missions/players/${id}/block`, { blocked, reason }),
   graphics: () => get<GraphicsWork>('/moderation/graphics'),
   publishedPacks: (q: string, page: number) => get<GalleryEntry[]>(`/moderation/graphics/packs${query({ q, page })}`),
   approvePack: (id: number) => post(`/moderation/graphics/packs/${id}/approve`),

@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { useAdmin } from '../store'
+import { useMissionChoices } from '@/lib/missionChoices'
 import type { CallScript, MissionContent } from '../types'
 
 /** Meldebild für die Notrufabfrage: Was der Anrufer antwortet und womit sich der Einsatz verwechseln lässt. */
 const props = defineProps<{ mission: MissionContent }>()
 const model = defineModel<CallScript>()
-const admin = useAdmin()
-const others = computed(() => admin.choices?.templates.filter((t) => !t.major && t.key !== props.mission.key) ?? [])
+const choices = useMissionChoices()
+const others = computed(() => choices.value.templates.filter((t) => !t.major && t.key !== props.mission.key))
 const free = computed(() => others.value.filter((t) => !model.value?.similar?.includes(t.key)))
 const keywordOf = (key: string) => others.value.find((t) => t.key === key)?.keyword ?? key
 

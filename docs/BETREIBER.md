@@ -2,6 +2,16 @@
 
 Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 
+## 0.68.0
+
+- **Einsätze der Spieler:** Neue Aufgabe für Moderatoren unter „Moderation“ → „Einsätze“. Ohne Freigabe erscheint nichts in der Galerie. Neue Einreichungen und Meldungen kündigen sich wie bei den
+  Grafikpacks von selbst an, auch auf Discord
+- **Ins Spiel für alle:** Hat der Spieler zugestimmt, übernimmst du den Einsatz mit einem Klick (Recht „Inhalte“). Danach steht er unter „Inhalte“ → „Einsätze“ mit einem Schlüssel, der mit `spieler-`
+  beginnt. Der Spieler bekommt beim ersten Mal 25.000 Credits
+- **Einstellen:** „System“ → „Eigene Einsätze der Spieler“ für Zahl der Einsätze, Probeläufe, längste Dauer und Häufigkeit. Vergütung und Belohnung stehen unter „Wirtschaft“ → „Einnahmen“,
+  der Schalter unter „Funktionen“
+- Die Datenbankmigration V114 läuft automatisch
+
 ## 0.67.0
 
 - **Fragen-Kanal auf Discord:** Der Kanal „frag-die-ki“ entsteht auf eingerichteten Servern von selbst. Nötig ist ein Schlüssel unter „KI“, jede Frage ist eine Anfrage beim Anbieter

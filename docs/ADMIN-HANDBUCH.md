@@ -675,6 +675,20 @@ Pack, steht dort, wer ein Bild hochgeladen hat und wem es gehört, und die Sperr
 sperren“ nimmt nur das Gestalten, spielen geht weiter. Grenzen je Spieler (Packs, Bilder, Speicherplatz, Leuchten) und die Schalter
 „Grafikpacks“ und „Galerie“ stehen unter „System“.
 
+### Einsätze der Spieler freigeben
+
+Spieler bauen eigene Einsätze und reichen sie für die Galerie ein. Entwürfe und Probeläufe sieht nur der Spieler selbst.
+
+1. „Moderation“, Reiter „Einsätze“, „Zu erledigen“: Alle Angaben stehen auf einen Blick da
+2. „Freigeben“, „Ändern und freigeben“ oder „Ablehnen“ mit Begründung. Der Spieler bekommt die Antwort ins Postfach
+3. Eine neue Fassung durchläuft dieselbe Prüfung. Bis dahin bleibt die alte in der Galerie
+
+Nicht freigeben: echte Namen und Adressen, abgeschriebene Texte, Beleidigendes, Einsätze ohne erkennbaren Sinn. Die Vergütung rechnet das Spiel aus, nur das Team kann sie ändern.
+
+Unter „Galerie“ stehen alle freigegebenen Einsätze. „Ins Spiel übernehmen“ legt einen Einsatz für alle Spieler unter „Inhalte“ an. Der Knopf erscheint nur mit dem Recht „Inhalte“ und wenn der Spieler
+zugestimmt hat. „Um Einverständnis bitten“ schickt ihm eine Nachricht, höchstens alle sieben Tage. Übernommene Einsätze bleiben im Spiel, auch wenn der Spieler seinen löscht. Abschalten kannst du sie
+unter „Inhalte“. „Bauen sperren“ nimmt nur das Bauen und Einreichen, spielen geht weiter.
+
 ### Logos und Banner der Verbünde
 
 Sie sind sofort für alle sichtbar. Jedes neue Bild erscheint als Hinweis für das Team, unter „Moderation“, „Grafiken“ stehen alle, die neuesten zuerst.

@@ -1,7 +1,10 @@
 /** Lesbare Fassung eines Einsatzes für die Vorschau, ohne DOM. */
 import { formatDuration, formatNumber } from '@/lib/format'
-import { ORG_LABEL } from './content'
-import type { Choices, MissionContent, Requirement } from './types'
+import type { MissionChoices } from '@/lib/missionChoices'
+import { PLACE_GROUPS } from '@/lib/places'
+import { WEATHER_LABEL } from '@/lib/weather'
+import { ORG_LABEL } from './content-labels'
+import type { MissionContent, Requirement } from './types'
 
 export interface PreviewLine {
   label: string
@@ -10,7 +13,7 @@ export interface PreviewLine {
 
 const percent = (value: number) => `${formatNumber(Math.round(value * 1000) / 10)} %`
 
-function requirement(r: Requirement, choices?: Choices): string {
+function requirement(r: Requirement, choices?: MissionChoices): string {
   switch (r.type) {
     case 'vehicle': {
       const role = choices?.roles.find((x) => x.key === r.role)
@@ -25,10 +28,10 @@ function requirement(r: Requirement, choices?: Choices): string {
   }
 }
 
-const requirements = (list: Requirement[] | undefined, choices?: Choices) =>
+const requirements = (list: Requirement[] | undefined, choices?: MissionChoices) =>
   list?.map((r) => requirement(r, choices)).join(', ') || 'keine'
 
-export function describeMission(mission: MissionContent, choices?: Choices): PreviewLine[] {
+export function describeMission(mission: MissionContent, choices?: MissionChoices): PreviewLine[] {
   const lines: PreviewLine[] = [
     { label: 'Stichwort', text: mission.keyword || '–' },
     { label: 'Organisation', text: ORG_LABEL[mission.org] ?? '–' },
@@ -51,4 +54,27 @@ export function describeMission(mission: MissionContent, choices?: Choices): Pre
     lines.push({ label: 'Folgeeinsatz', text: `${percent(e.probability)} nach ${formatDuration(e.afterSeconds)}: ${target}` })
   }
   return lines
+}
+
+const PROCEDURES = { CLOSURE: 'Bahnstrecke sperren', SEARCH: 'Suche', BOMB: 'Sperrkreis, Evakuierung, Entschärfung', CHASE: 'Verfolgung eines flüchtenden Wagens', GUARD: 'Absicherung, bindet Fahrzeuge oft für Stunden' }
+const HELPERS = { TOW: 'Abschleppdienst', PSNV: 'Krisenintervention', CARE: 'Betreuungsdienst' }
+
+/** Alles Übrige: wo und wann der Einsatz entsteht, was der Anrufer sagt und wie er abläuft. */
+export function describeOrigin(mission: MissionContent, choices?: MissionChoices): PreviewLine[] {
+  const buildings = choices?.buildings ?? []
+  const needed = Object.entries(mission.unlock?.buildings ?? {}).map(([key, count]) => `${count}× ${buildings.find((b) => b.key === key)?.name ?? key}`)
+  const extensions = (mission.unlock?.extensions ?? []).map((key) => buildings.flatMap((b) => b.extensions).find((e) => e.key === key)?.name ?? key)
+  const places = PLACE_GROUPS.flatMap((g) => g.places).filter((p) => mission.locationTypes?.includes(p.key)).map((p) => p.name)
+  const call = mission.call
+  return [
+    { label: 'Entsteht bei', text: needed.join(', ') || '–' },
+    { label: 'Mit Erweiterung', text: extensions.join(' oder ') },
+    { label: 'Ab Fahrzeugen', text: mission.unlock?.vehicles ? String(mission.unlock.vehicles) : '' },
+    { label: 'Orte', text: places.join(', ') || '–' },
+    { label: 'Nur bei', text: (mission.weather ?? []).map((w) => WEATHER_LABEL[w]).join(', ') },
+    { label: 'Ablauf', text: mission.procedure ? PROCEDURES[mission.procedure] : '' },
+    { label: 'Willkommen', text: (mission.extras ?? []).map((e) => HELPERS[e]).join(', ') },
+    { label: 'Fachabteilungen', text: mission.patients?.max ? (mission.patients.departments ?? []).join(', ') : '' },
+    { label: 'Notruf', text: call ? [call.caller, `„${call.opening}“`, call.what, call.count, call.injuries].filter(Boolean).join(' · ') : '' },
+  ].filter((line) => line.text)
 }

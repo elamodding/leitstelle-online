@@ -1,4 +1,5 @@
-import type {
+import type { MissionContent } from '@/admin/types'
+import type { OwnMissionChoices, OwnMissionEntry, OwnMissionOverview,
   Bank, Market, PlannedSite, PriceRange, AllianceBoard, DateAnswer, ForumThread, Friend, MedalProgress, PlayerCard,
   NoteKind,
   PatrolRoute,
@@ -268,6 +269,21 @@ export const api = {
   ignorePlayer: (id: number, ignored: boolean) => request<void>('PUT', `/api/v1/players/${id}/ignored`, { ignored }),
   possibleMissions: (filter: PossibleFilter, org: string, text: string, offset: number) =>
     request<PossiblePage>('GET', `/api/v1/missions/possible?${new URLSearchParams({ filter, org, q: text, offset: String(offset) })}`),
+  ownMissions: () => request<OwnMissionOverview>('GET', '/api/v1/own-missions'),
+  ownMissionChoices: () => request<OwnMissionChoices>('GET', '/api/v1/own-missions/choices'),
+  createOwnMission: (data: MissionContent) => request<{ id: number; overview: OwnMissionOverview }>('POST', '/api/v1/own-missions', { data }),
+  saveOwnMission: (id: number, data: MissionContent, base: string) => request<OwnMissionOverview>('PUT', `/api/v1/own-missions/${id}`, { data, base }),
+  deleteOwnMission: (id: number) => request<OwnMissionOverview>('DELETE', `/api/v1/own-missions/${id}`),
+  consentOwnMission: (id: number, consent: boolean) => request<OwnMissionOverview>('PUT', `/api/v1/own-missions/${id}/consent`, { consent }),
+  submitOwnMission: (id: number, consent: boolean) => request<OwnMissionOverview>('POST', `/api/v1/own-missions/${id}/submission`, { consent }),
+  withdrawOwnMission: (id: number) => request<OwnMissionOverview>('DELETE', `/api/v1/own-missions/${id}/submission`),
+  tryOwnMission: (id: number, buildingId: number, call: boolean) =>
+    request<{ id: number; overview: OwnMissionOverview }>('POST', `/api/v1/own-missions/${id}/trial`, { buildingId, call }),
+  missionGallery: (q: string, org: string, page: number) =>
+    request<OwnMissionEntry[]>('GET', `/api/v1/own-missions/gallery?${new URLSearchParams({ q, org, page: String(page) })}`),
+  adoptMission: (id: number) => request<OwnMissionOverview>('POST', `/api/v1/own-missions/gallery/${id}/adoption`),
+  dropMission: (id: number) => request<OwnMissionOverview>('DELETE', `/api/v1/own-missions/gallery/${id}/adoption`),
+  reportMission: (id: number, reason: string) => request<void>('POST', `/api/v1/own-missions/gallery/${id}/report`, { reason }),
   createCheckpoint: (buildingId: number, guard: string, vehicles: number, minutes: number) =>
     request<{ id: number }>('POST', '/api/v1/operations/checkpoint', { buildingId, guard, vehicles, minutes }),
   createExercise: (buildingId: number, template: string) => request<{ id: number }>('POST', '/api/v1/operations/exercise', { buildingId, template }),

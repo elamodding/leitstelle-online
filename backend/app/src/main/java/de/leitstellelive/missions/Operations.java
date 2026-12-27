@@ -41,6 +41,8 @@ public class Operations implements JobHandler {
 
     static final String CHECKPOINT = "CHECKPOINT";
     static final String EXERCISE = "EXERCISE";
+    /** Probelauf eines selbst gebauten Einsatzes, wie ein Testeinsatz des Teams ohne Vergütung. */
+    static final String TRIAL = "TEST";
     private static final String FIND_JOB = "checkpoint.find";
     private static final int FIND_STEP_SECONDS = 60;
     private static final double RADIUS = 6000;
@@ -158,14 +160,38 @@ public class Operations implements JobHandler {
         });
     }
 
-    /** Beendet eine eigene Kontrollstelle oder Übung. Für eine angefangene Kontrolle gibt es den Anteil der gestandenen Zeit. */
+    /**
+     * Probelauf eines selbst gebauten Einsatzes mit allem, was dazugehört, nur ohne Credits.
+     *
+     * @param asCall geht als Notruf ein, wenn es ein Meldebild gibt
+     */
+    long trial(long userId, long buildingId, MissionTemplate template, boolean asCall) {
+        Building station = station(userId, buildingId);
+        Location place = place(station, template.locationTypes());
+        List<MissionTemplate> options = asCall ? EmergencyCalls.options(template, catalog.missionTemplates()) : List.of();
+        return tx.execute(status -> {
+            hold(userId);
+            requireBelow("SELECT count(*) FROM missions WHERE user_id = :user AND special = 'TEST' AND created_at >= :since", userId,
+                    settings.getLong("ownMissions.testsPerDay"), "Für heute sind genug Probeläufe gestartet. Morgen geht es weiter.");
+            long id = service.create(userId, template, place.position(), place.address(), options);
+            missions.markSpecial(id, TRIAL, 0);
+            return id;
+        });
+    }
+
+    long trialsLeft(long userId) {
+        return Math.max(0, settings.getLong("ownMissions.testsPerDay") - db.sql("SELECT count(*) FROM missions WHERE user_id = :user AND special = 'TEST' AND created_at >= :since")
+                .param("user", userId).param("since", today()).query(Long.class).single());
+    }
+
+    /** Beendet eine eigene Kontrollstelle, eine Übung oder einen Probelauf. Für eine angefangene Kontrolle gibt es den Anteil der gestandenen Zeit. */
     @Transactional
     public void end(long userId, long missionId) {
         Mission mission = missions.lock(missionId).filter(m -> m.userId() == userId && m.state() == State.OPEN && isOwn(m))
                 .orElseThrow(() -> ApiException.notFound("Diesen Einsatz gibt es nicht mehr."));
         Instant now = Sql.now();
         double share = Math.max(0, 1 - mission.remainingAt(now) / (1000.0 * mission.durationSeconds()));
-        if (share == 0 || EXERCISE.equals(mission.special())) {
+        if (share == 0 || mission.unpaid()) {
             service.abort(mission, now);
             return;
         }
@@ -174,7 +200,7 @@ public class Operations implements JobHandler {
     }
 
     static boolean isOwn(Mission mission) {
-        return CHECKPOINT.equals(mission.special()) || EXERCISE.equals(mission.special());
+        return CHECKPOINT.equals(mission.special()) || mission.unpaid();
     }
 
     @Override
@@ -234,6 +260,10 @@ public class Operations implements JobHandler {
         }
     }
 
+    private static Object today() {
+        return Sql.ts(LocalDate.now(ZONE).atStartOfDay(ZONE).toInstant());
+    }
+
     private void hold(long userId) {
         db.sql("SELECT id FROM users WHERE id = :user FOR UPDATE").param("user", userId).query(Long.class).single();
     }
@@ -241,7 +271,7 @@ public class Operations implements JobHandler {
     private void requireBelow(String count, long userId, long limit, String message) {
         var query = db.sql(count).param("user", userId);
         if (count.contains(":since")) {
-            query = query.param("since", Sql.ts(LocalDate.now(ZONE).atStartOfDay(ZONE).toInstant()));
+            query = query.param("since", today());
         }
         if (query.query(Long.class).single() >= limit) {
             throw ApiException.conflict(message);

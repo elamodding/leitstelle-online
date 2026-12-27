@@ -131,7 +131,7 @@ public class HardReset implements ApplicationRunner {
                 case CHATS -> clear("chat_reports", "chat_messages", "inbox_messages");
                 case SUPPORT -> clear("tickets", "profile_reports", "warnings", "announcements", "news",
                         "newsletters WHERE source LIKE 'news:%'");
-                case GRAPHICS -> clear("graphic_reports", "building_graphics", "graphic_adoptions", "user_graphics", "graphic_packs",
+                case GRAPHICS -> clear("own_missions", "graphic_reports", "building_graphics", "graphic_adoptions", "user_graphics", "graphic_packs",
                         "graphic_images");
                 case PLAYERS -> {
                     returnLoans();

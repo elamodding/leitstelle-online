@@ -3,6 +3,7 @@ import { computed, ref } from 'vue'
 import { useGame } from '@/game'
 import { ApiError } from '@/lib/api'
 import { adminApi } from './api'
+import type { MissionChoices } from '@/lib/missionChoices'
 import type { EquipmentType } from '@/lib/types'
 import type { AdminSession, Choices, Permission, Role } from './types'
 
@@ -172,9 +173,19 @@ export const useAdmin = defineStore('admin', () => {
   ])
   const departments = computed(() => [...new Set(choices.value?.buildingTypes.flatMap((t) =>
     [...t.capacity.departments, ...t.extensions.flatMap((e) => e.departments)]))].sort())
+  /** Auswahl für die Formulare der Einsätze. Als Ausstattung zählt jeder Zahlenwert, den ein Fahrzeug mitbringen kann. */
+  const missionChoices = computed<MissionChoices>(() => ({
+    templates: choices.value?.templates ?? [],
+    roles: choices.value?.roles ?? [],
+    trainings: choices.value?.trainings ?? [],
+    buildings: (choices.value?.buildingTypes ?? []).filter((t) => t.baseSlots > 0),
+    departments: departments.value,
+    capabilities: [...new Set((choices.value?.vehicleTypes ?? []).flatMap((t) =>
+      Object.entries(t.capabilities).filter(([, v]) => typeof v === 'number').map(([k]) => k)))].sort().map((key) => ({ key })),
+  }))
 
   return {
     phase, session, choices, page, id, unsaved, mayLeave, pages, isOwner, roles, roleName, ranks, rankName, rankSpan, patch, can, load, enter, loadChoices, go, attempt, run, notify, leave,
-    buildingType, vehicleType, equipmentType, offers, departments,
+    buildingType, vehicleType, equipmentType, offers, departments, missionChoices,
   }
 })

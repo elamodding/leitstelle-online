@@ -495,6 +495,14 @@ public class Catalog {
                 list(n.has("extras") ? n.get("extras").toString() : null, EXTRAS));
     }
 
+    /** Wie {@link #parseTemplate}, mit den Angaben, wo, wie oft und bei welchem Wetter der Einsatz entsteht. */
+    public MissionTemplate parsePlayerTemplate(JsonNode n) {
+        MissionTemplate t = parseTemplate(n);
+        return new MissionTemplate(0, t.key, t.keyword, t.description, t.org, t.requirementsJson, t.durationSeconds, t.credits, t.unlock,
+                json.read(n.path("locationTypes").toString(), STRINGS), n.path("weight").asInt(), t.escalations, t.reinforcements, t.patients,
+                t.prisoners, t.call, list(n.has("weather") ? n.get("weather").toString() : null, WEATHER), t.procedure, t.extras);
+    }
+
     private Procedure procedure(String text) {
         return text == null ? null : json.read(text, Procedure.class);
     }
