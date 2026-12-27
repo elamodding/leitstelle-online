@@ -892,7 +892,10 @@ für den Krankentransport nach dem Auflösen stehen unter „Wirtschaft“ → �
 
 „System“ → „Einsatztempo“ nennt das Höchsttempo je Fahrzeugklasse, einmal mit und einmal ohne Sonderrechte. Hat ein Fahrzeugtyp unter „Inhalte“ → „Fahrzeuge“ ein eigenes Höchsttempo, gilt dieses. Ohne Sonderrechte
 gilt der kleinere der beiden Werte und dazu das Tempolimit der Straße. „Staus und Sperrungen“ regelt, wie viel Prozent der Ampeln rot sind und wie lange Fahrzeuge ohne Blaulicht dort höchstens warten. Mit 0
-Prozent halten sie nirgends.
+Prozent halten sie nirgends. Nachts zeigt nur halb so oft eine Ampel Rot, und mehr als ein Fünftel der Fahrzeit wartet niemand.
+
+Der Schalter „Fahrzeuge fahren an, bremsen vor Kurven, Kreuzungen und Ampeln und rollen am Ziel aus“ steuert das Fahrverhalten. Ausgeschaltet fahren sie mit gleichmäßigem Tempo je Straße. Fahrten sind
+dann etwas kürzer, dafür springt der Tacho.
 
 Ebenfalls dort steht, in welchem Abstand mehrere Fahrzeuge nacheinander losfahren (Vorgabe 1 Sekunde, 0 = alle zugleich). Das entlastet den Server, wenn eine große Lage endet.
 

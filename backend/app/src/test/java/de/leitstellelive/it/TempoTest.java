@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import de.leitstellelive.missions.MissionGenerator;
+import de.leitstellelive.routing.Route;
 import de.leitstellelive.routing.RoutingClient;
 import de.leitstellelive.users.Role;
 import de.leitstellelive.vehicles.Journeys;
@@ -28,7 +29,7 @@ class TempoTest extends AdminFixtures {
 
     @AfterEach
     void restore() {
-        Map.of("weather.slowdown", 0.25, "game.maxSpeed", 5, "missions.workFactor", 1, "routing.speedFactor", 1,
+        Map.of("weather.slowdown", 0.2, "game.maxSpeed", 5, "missions.workFactor", 1, "routing.speedFactor", 1,
                 "night.missionsFactor", nightFactor).forEach(settings::set);
     }
 
@@ -160,6 +161,33 @@ class TempoTest extends AdminFixtures {
 
     private double seconds(long vehicle) {
         return value("SELECT extract(epoch FROM arrive_at - depart_at)::float8 FROM vehicles WHERE id = :id", vehicle, Double.class);
+    }
+
+    /** Mit echtem Anfahren und Bremsen passt auch die Schätzung vor dem Alarmieren zur späteren Fahrt. */
+    @Test
+    void estimatesMatchTheRealTrip() {
+        settings.set("speed.capped", true);
+        settings.set("speed.smooth", true);
+        settings.set("weather.slowdown", 0);
+        // 4 km durch die Stadt, der Routing-Dienst rechnet mit 45 km/h. Alle 250 Meter eine Kreuzung.
+        double[][] points = new double[17][];
+        long[] times = new long[17];
+        for (int i = 0; i < 17; i++) {
+            points[i] = new double[] {13.4, 52.5 + i * 250 / 111_195.0};
+            times[i] = i * 20_000L;
+        }
+        routing.routes = (from, to) -> Optional.of(new Route(4000, times[16], points, times, java.util.stream.IntStream.range(1, 16).toArray(), false));
+        routing.matrices = (from, to) -> from.stream().map(p -> new RoutingClient.TravelTime(4000, times[16])).toList();
+        for (String key : List.of("nef", "rtw", "lf-20", "dlk-23", "abs-kran")) {
+            var type = catalog.vehicleTypes().stream().filter(t -> t.key().equals(key)).findFirst().orElseThrow();
+            for (boolean lights : new boolean[] {true, false}) {
+                Route route = journeys.route(0, type, SCENE, BERLIN, lights).orElseThrow();
+                long guess = journeys.times(0, List.of(new Journeys.Start(type, SCENE)), BERLIN, lights).get(0).seconds();
+                assertThat(route.smooth()).isTrue();
+                assertThat((double) guess * 1000 / route.timeMs()).as(key + lights + " " + route.timeMs()).isBetween(0.85, 1.25);
+                assertThat(4000 * 3600.0 / route.timeMs()).as("im Schnitt " + key + lights).isBetween(lights ? 48.0 : 42.0, lights ? 75.0 : 50.0);
+            }
+        }
     }
 
     @Test

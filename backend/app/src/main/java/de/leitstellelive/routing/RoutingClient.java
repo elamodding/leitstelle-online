@@ -39,7 +39,7 @@ public class RoutingClient {
      * @param factor Tempo der Fahrzeuge an diesem Standort im Vergleich zur berechneten Fahrzeit
      * @param delay  Sekunden bis zum Ausrücken
      */
-    public record Source(double lat, double lon, double factor, int delay) {
+    public record Source(double lat, double lon, double factor, int delay, double top) {
     }
 
     /**

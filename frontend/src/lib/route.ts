@@ -53,7 +53,7 @@ export const isEmergency = (vehicle: Vehicle) => vehicle.route?.emergency ?? fal
 /** So lange vor und nach einer Kreuzung ist das Fahrzeug langsamer, in Millisekunden. */
 const BRAKE_MS = 4000
 /** Tempo mitten auf der Kreuzung im Verhältnis zum sonstigen Tempo. */
-const CROSSING = 0.3
+const CROSSING = 0.45
 /** Höchstens dieser Anteil der Zeit geht durch das Bremsen verloren, so fährt es dazwischen kaum schneller als nach Fahrplan. */
 const MAX_LOSS = 0.14
 
@@ -72,6 +72,7 @@ function crossingPace({ junctions, times }: Route, index: number): number {
  */
 export function brakeAtJunctions(route: Route, elapsed: number): { elapsed: number; pace: number } {
   const { junctions, times } = route
+  if (route.smooth) return { elapsed, pace: 1 }
   const end = times[times.length - 1]!
   if (!route.emergency || !junctions?.length || elapsed <= 0 || elapsed >= end) return { elapsed, pace: 1 }
   let low = 0
@@ -110,6 +111,7 @@ export interface Drive extends Pose {
 
 /** Wo das Fahrzeug gerade ist und wie schnell es fährt. */
 export function driveAt(route: Route, elapsed: number): Drive {
+  if (route.smooth) return smoothDrive(route, elapsed)
   const now = brakeAtJunctions(route, elapsed)
   const next = brakeAtJunctions(route, elapsed + 250)
   const pose = poseAt(route, now.elapsed)
@@ -120,6 +122,31 @@ export function driveAt(route: Route, elapsed: number): Drive {
     crossing: moving && now.pace < 0.9,
     braking: moving && next.pace < now.pace - 0.005,
   }
+}
+
+/** Die Zeiten kommen schon mit Anfahren und Bremsen vom Server, hier wird nur noch abgelesen. */
+function smoothDrive(route: Route, elapsed: number): Drive {
+  const end = route.times[route.times.length - 1]!
+  const moving = elapsed >= 0 && elapsed < end
+  const kmh = moving ? speedAt(route, elapsed) : 0
+  return {
+    ...poseAt(route, elapsed),
+    kmh,
+    crossing: moving && !!route.emergency && nearJunction(route, elapsed) && speedAt(route, elapsed - 5000) * 0.85 > kmh,
+    braking: moving && speedAt(route, Math.min(end, elapsed + 500)) < kmh - 1.5,
+  }
+}
+
+function nearJunction({ junctions, times }: Route, elapsed: number): boolean {
+  if (!junctions?.length) return false
+  let low = 0
+  let high = junctions.length
+  while (low < high) {
+    const middle = (low + high) >> 1
+    if (times[junctions[middle]!]! > elapsed) high = middle
+    else low = middle + 1
+  }
+  return [low - 1, low].some((i) => i in junctions && Math.abs(times[junctions[i]!]! - elapsed) < 2500)
 }
 
 const metersOf = (a: [number, number], b: [number, number]) => Math.hypot((b[0] - a[0]) * Math.cos((a[1] * Math.PI) / 180), b[1] - a[1]) * 111_195

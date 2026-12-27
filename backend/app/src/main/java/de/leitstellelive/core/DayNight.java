@@ -26,7 +26,7 @@ public class DayNight {
         return isNight() ? settings.getDouble("night.missionsFactor") : 1;
     }
 
-    private boolean isNight() {
+    public boolean isNight() {
         return isNight(LocalTime.now(ZONE).getHour(), (int) settings.getLong("night.from"),
                 (int) settings.getLong("night.to"));
     }

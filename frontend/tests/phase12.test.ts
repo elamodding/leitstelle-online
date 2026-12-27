@@ -64,7 +64,7 @@ describe('Blaulichtfahrt', () => {
   it('slows down at junctions and keeps the timetable', () => {
     for (const time of times) expect(brakeAtJunctions(route, time).elapsed).toBeCloseTo(time)
     expect(brakeAtJunctions(route, 10_000).pace).toBeGreaterThan(1)
-    expect(brakeAtJunctions(route, 19_999).pace).toBeLessThan(0.4)
+    expect(brakeAtJunctions(route, 19_999).pace).toBeLessThan(0.55)
     expect(driveAt(route, 18_000).braking).toBe(true)
     expect(driveAt(route, 25_000).braking).toBe(false)
     expect(driveAt(route, 20_000).kmh).toBeLessThan(driveAt(route, 10_000).kmh / 2)
