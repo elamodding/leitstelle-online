@@ -306,14 +306,22 @@ public class VehicleService implements JobHandler, ApplicationRunner {
      * Fachbereich anfangen. Dort genügt das Grundfahrzeug irgendeiner Organisation.
      */
     private void requireBasicVehicleFirst(long userId, VehicleType type) {
+        String basic = missingBasic(userId, type);
+        if (basic != null) {
+            throw ApiException.conflict("Kaufe zuerst: " + basic + ". Ohne kannst du diese Einsätze nicht abschließen.");
+        }
+    }
+
+    /** @return Name des Grundfahrzeugs, das der Spieler vor diesem Fahrzeug braucht, sonst {@code null} */
+    public String missingBasic(long userId, VehicleType type) {
         String basic = Catalog.BASIC_ROLES.get(type.org());
         boolean any = type.org().equals("thw") || type.callsignGroup().equals("seg");
         if (basic != null && !type.isBasic() && vehicles.ofUser(userId).stream()
                 .map(v -> catalog.vehicleType(v.typeId()))
                 .noneMatch(v -> v.isBasic() && (v.org().equals(type.org()) || any))) {
-            throw ApiException.conflict("Kaufe zuerst: " + catalog.role(basic).label()
-                    + ". Ohne kannst du diese Einsätze nicht abschließen.");
+            return catalog.role(basic).label();
         }
+        return null;
     }
 
     /**

@@ -1800,10 +1800,10 @@ Aus einer eingefügten Fahrzeugliste wird ein Bauplan. Schalter `blueprints`, h�
 |---|---|
 | `GET` | eigene Baupläne: `id`, `buildingId`, `paused`, `keep`, `level`, `extensions`, `items` (`key`, `count`, `left`), `cost` (was noch zu zahlen ist), `note` (worauf der Plan wartet) |
 | `POST /read` | `{ "text", "type"? }`, höchstens 40.000 Zeichen. Antwort: `name`, `type`, `staffing` (`VOLUNTEER`, `PROFESSIONAL` oder Schlüssel einer Art der Wache), `address`, `lines` (`text`, `key`, `count`, `sure`). Ohne `type` rät der Server das Gebäude |
-| `POST /draft` | `{ "type", "volunteer", "kind", "items": [{ "key", "count" }], "extensions", "lat", "lon" }`: `level`, `extensions`, `items`, `dropped` (`key`, `count`, `reason`), `first`, `works`, `goods`, `minutes`, `trainings`. Höchstens 100 Fahrzeuge und Geräte. Legt nichts an |
+| `POST /draft` | `{ "type", "volunteer", "kind", "items": [{ "key", "count" }], "extensions", "lat", "lon" }`: `level`, `extensions`, `items`, `dropped` (`key`, `count`, `reason`), `first`, `works`, `goods`, `minutes`, `trainings`, `notice` (was der Spieler vorher noch braucht). Höchstens 100 Fahrzeuge und Geräte. Legt nichts an |
 | `POST` | `{ "name", "keep", "plan" }`, `plan` wie bei `/draft` mit Position: baut das Gebäude und legt den Plan an. Antwort: Gebäude |
 | `PUT /{id}` | `{ "paused", "keep" }` |
-| `DELETE /{id}/steps/{key}` | Fahrzeug, Gerät, Erweiterung oder `level` weglassen |
+| `DELETE /{id}/steps/{key}` | Fahrzeug, Gerät, Erweiterung oder `level` weglassen. Was davon abhängt, fällt mit weg |
 | `DELETE /{id}` | Plan abbrechen, Gebautes bleibt |
 
 ## Fahrzeugmarkt im Verbund

@@ -15,8 +15,11 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 import org.springframework.stereotype.Component;
 
 /**
@@ -47,17 +50,29 @@ class StationReader {
     private record Page(String name, List<String> about, List<String> goods, String address) {
     }
 
+    /**
+     * Eine Zeile, einmal zerlegt für alle Gebäudetypen.
+     *
+     * @param likely sieht nach einem Fahrzeug aus, auch wenn keines passt
+     */
+    private record Entry(String text, List<String> words, Set<String> known, int count, boolean likely) {
+    }
+
     static final int MAX_LENGTH = 40_000;
     private static final int MAX_LINES = 80;
+    private static final int MAX_ROWS = 1500;
+    private static final int MAX_ROW = 300;
     private static final int MAX_COUNT = 20;
     private static final Pattern FRONT_COUNT = Pattern.compile("^(\\d{1,2})\\s*[x×]\\s*(?=\\S)", Pattern.CASE_INSENSITIVE);
-    private static final Pattern BACK_COUNT = Pattern.compile("\\(?[x×]\\s*(\\d{1,2})\\)?\\s*$|\\((\\d{1,2})\\s*[x×]?\\)\\s*$", Pattern.CASE_INSENSITIVE);
+    private static final Pattern BACK_COUNT = Pattern.compile("\\(?(?<![\\p{L}\\d])[x×]\\s*(\\d{1,2})\\)?\\s*$|\\((\\d{1,2})\\s*[x×]\\)\\s*$|\\((\\d)\\)\\s*$", Pattern.CASE_INSENSITIVE);
+    /** „Unimog 4x4“ sind keine vier Fahrzeuge. */
+    private static final Pattern DRIVE = Pattern.compile("\\b[468]\\s?[x×]\\s?[468]\\b", Pattern.CASE_INSENSITIVE);
     /** Überschriften einer Wachen-Seite, deren ganzer Text eingefügt wurde. */
     private static final Pattern GOODS_START = Pattern.compile("^(Fahrzeuge\\s*/\\s*Einsatzmittel|Fuhrpark|Fahrzeugliste)\\s*:?\\s*", Pattern.CASE_INSENSITIVE);
     private static final Pattern GOODS_END = Pattern.compile("^(Adresse|Anschrift|Kontakt.*|Website.*|Impressum)\\b.*", Pattern.CASE_INSENSITIVE);
     private static final Pattern NAME = Pattern.compile("^Wache:\\s*(.+)$", Pattern.CASE_INSENSITIVE);
     /** „Stapler (ehem. Radlader)“ ist ein Stapler. */
-    private static final Pattern FORMER = Pattern.compile("\\((ehem|früher|vorher|ex)\\b[^)]*\\)", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+    private static final Pattern FORMER = Pattern.compile("\\((ehem|früher|vorher|ex)\\b[^)]{0,80}\\)", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
     private static final Pattern RETIRED = Pattern.compile("\\(?\\ba\\. ?D\\.\\)?|außer Dienst", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
     /** Übliche Kürzel und Funkkennungen. Eine unbekannte Zeile ohne beides ist meistens gar kein Fahrzeug. */
     private static final Pattern VEHICLE_LIKE = Pattern.compile("\\b(H?LF|TLF|TSF|KLF|MLF|DLA?K?|RW|GW|SW|ELW|KDOW|MTW|MTF|MZF|WLF|AB|RC|ANH|FWA|LKW|PKW|RTW|NEF|KTW|ITW|NAW"
@@ -110,7 +125,7 @@ class StationReader {
 
     /** @param wanted Schlüssel des Gebäudetyps, {@code null} = selbst erkennen */
     Reading read(String text, String wanted) {
-        List<String> rows = text.lines().map(StationReader::clean).filter(r -> !r.isEmpty()).toList();
+        List<String> rows = text.lines().map(StationReader::clean).filter(r -> !r.isEmpty()).limit(MAX_ROWS).toList();
         Page page = page(rows);
         String all = String.join(" ", tokens(String.join(" ", page.about) + " " + String.join(" ", page.goods)));
         List<BuildingType> stations = catalog.buildingTypes().stream()
@@ -119,7 +134,7 @@ class StationReader {
                 : stations.stream().filter(t -> t.key().equals(wanted)).findFirst()
                         .orElseThrow(() -> ApiException.badRequest("Diese Wache kannst du nicht bauen."));
         String name = page.name == null ? name(rows, type) : page.name;
-        return new Reading(name.length() > 60 ? name.substring(0, 60).strip() : name, type.key(), staffing(type, all), page.address, lines(page.goods, aliases(type)));
+        return new Reading(name.length() > 60 ? name.substring(0, 60).strip() : name, type.key(), staffing(type, all), page.address, lines(entries(page.goods), aliases(type)));
     }
 
     /** Aus einer ganzen Seite zählen nur der Abschnitt mit den Fahrzeugen und die Angaben davor, nicht das Menü. */
@@ -173,10 +188,11 @@ class StationReader {
         String head = " " + String.join(" ", tokens(page.name + " " + String.join(" ", page.about))) + " ";
         String hinted = hint(head);
         String anywhere = hinted == null ? hint(" " + all + " ") : hinted;
+        List<Entry> entries = entries(page.goods);
         BuildingType best = null;
         double most = -1;
         for (BuildingType type : stations) {
-            double score = lines(page.goods, aliases(type)).stream().filter(l -> l.key != null).mapToDouble(l -> l.sure ? 1 : 0.6).sum();
+            double score = lines(entries, aliases(type)).stream().filter(l -> l.key != null).mapToDouble(l -> l.sure ? 1 : 0.6).sum();
             if (type.key().equals(anywhere)) {
                 score = score * 1.5 + 1;
             }
@@ -215,25 +231,32 @@ class StationReader {
                 .filter(r -> hint(" " + String.join(" ", tokens(r)) + " ") != null || r.toLowerCase(Locale.GERMAN).contains("wache")).findFirst().orElse(type.name());
     }
 
-    private List<Line> lines(List<String> rows, List<Alias> aliases) {
-        List<Line> result = new ArrayList<>();
-        for (String row : rows) {
+    private static List<Entry> entries(List<String> rows) {
+        return rows.stream().map(row -> {
             int count = 1;
-            String rest = row;
-            Matcher front = FRONT_COUNT.matcher(row);
-            Matcher back = BACK_COUNT.matcher(row);
+            String rest = DRIVE.matcher(row).replaceAll(" ").strip();
+            Matcher front = FRONT_COUNT.matcher(rest);
+            Matcher back = BACK_COUNT.matcher(rest);
             if (front.find()) {
                 count = Integer.parseInt(front.group(1));
-                rest = row.substring(front.end());
+                rest = rest.substring(front.end());
             } else if (back.find()) {
-                count = Integer.parseInt(back.group(1) == null ? back.group(2) : back.group(1));
-                rest = row.substring(0, back.start());
+                count = Integer.parseInt(Stream.of(1, 2, 3).map(back::group).filter(Objects::nonNull).findFirst().orElse("1"));
+                rest = rest.substring(0, back.start());
             }
             // Außer Dienst gestellte Fahrzeuge stehen zwar noch in der Liste, aber nicht mehr in der Halle.
-            Alias hit = RETIRED.matcher(row).find() ? null : match(tokens(FORMER.matcher(rest).replaceAll(" ")), aliases);
-            if (hit != null || VEHICLE_LIKE.matcher(row).find()) {
-                result.add(new Line(row.length() > 120 ? row.substring(0, 119) + "…" : row, hit == null ? null : hit.key,
-                        Math.max(1, Math.min(MAX_COUNT, count)), hit != null && hit.sure));
+            List<String> words = RETIRED.matcher(row).find() ? List.of() : tokens(FORMER.matcher(rest).replaceAll(" "));
+            return new Entry(row.length() > 120 ? row.substring(0, 119) + "…" : row, words, Set.copyOf(words), Math.max(1, Math.min(MAX_COUNT, count)),
+                    VEHICLE_LIKE.matcher(row).find());
+        }).toList();
+    }
+
+    private static List<Line> lines(List<Entry> entries, List<Alias> aliases) {
+        List<Line> result = new ArrayList<>();
+        for (Entry entry : entries) {
+            Alias hit = match(entry, aliases);
+            if (hit != null || entry.likely) {
+                result.add(new Line(entry.text, hit == null ? null : hit.key, entry.count, hit != null && hit.sure));
             }
             if (result.size() >= MAX_LINES) {
                 break;
@@ -243,8 +266,12 @@ class StationReader {
     }
 
     /** Die längste passende Bezeichnung, damit „LF 20 KatS“ nicht als „LF 20“ gilt. */
-    private static Alias match(List<String> words, List<Alias> aliases) {
+    private static Alias match(Entry entry, List<Alias> aliases) {
+        List<String> words = entry.words;
         for (Alias alias : aliases) {
+            if (!entry.known.contains(alias.tokens.get(0))) {
+                continue;
+            }
             for (int i = 0; i + alias.tokens.size() <= words.size(); i++) {
                 if (words.subList(i, i + alias.tokens.size()).equals(alias.tokens)) {
                     return alias;
@@ -286,7 +313,9 @@ class StationReader {
     }
 
     private static String clean(String row) {
-        return row.replaceAll("[\\p{Cntrl}\\u00a0]+", " ").replaceAll("^[\\s•·*–-]+", "").strip();
+        // Gekürzt wird zuerst, damit keine überlange Zeile die Suche ausbremst.
+        String start = row.length() > MAX_ROW ? row.substring(0, MAX_ROW) : row;
+        return start.replaceAll("[\\p{Cntrl}\\s\\u00a0]+", " ").replaceAll("^[\\s•·*–-]+", "").strip();
     }
 
     /** Kleinbuchstaben ohne Umlaute, an Sonderzeichen und zwischen Buchstaben und Ziffern getrennt: „HLF20/16“ → hlf, 20, 16. */

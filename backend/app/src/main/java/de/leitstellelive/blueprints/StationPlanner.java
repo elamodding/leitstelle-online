@@ -17,6 +17,7 @@ import de.leitstellelive.core.ApiException;
 import de.leitstellelive.core.GameSettings;
 import de.leitstellelive.economy.Prices;
 import de.leitstellelive.routing.LatLon;
+import de.leitstellelive.vehicles.VehicleService;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
@@ -48,9 +49,10 @@ class StationPlanner {
      * @param first      Preis des Gebäudes mit der Art der Wache, sofort fällig
      * @param minutes    reine Bauzeit ohne Booster, zwei Bauarbeiten laufen zugleich
      * @param trainings  Lehrgänge, ohne die Fahrzeuge und Ausrüstung des Plans nicht ausrücken
+     * @param notice     was der Spieler vorher noch tun muss, damit der Plan vorankommt, sonst {@code null}
      */
     record Draft(int level, List<String> extensions, List<Item> items, List<Dropped> dropped, long first, long works, long goods, long minutes,
-                 List<TrainingNeed> trainings) {
+                 List<TrainingNeed> trainings, String notice) {
     }
 
     static final int MAX_ITEMS = 100;
@@ -60,13 +62,15 @@ class StationPlanner {
     private final ConstructionService constructions;
     private final Prices prices;
     private final GameSettings settings;
+    private final VehicleService garage;
 
-    StationPlanner(Catalog catalog, BuildingService buildings, ConstructionService constructions, Prices prices, GameSettings settings) {
+    StationPlanner(Catalog catalog, BuildingService buildings, ConstructionService constructions, Prices prices, GameSettings settings, VehicleService garage) {
         this.catalog = catalog;
         this.buildings = buildings;
         this.constructions = constructions;
         this.prices = prices;
         this.settings = settings;
+        this.garage = garage;
     }
 
     BuildingType station(String key) {
@@ -115,6 +119,7 @@ class StationPlanner {
         }
 
         Draft draft(List<Item> wanted, List<String> extras) {
+            List<String> asked = new ArrayList<>();
             for (String key : extras) {
                 Extension extension = extension(key);
                 if (extension != null && !extension.atBuild()) {
@@ -124,12 +129,13 @@ class StationPlanner {
                     }
                 }
             }
+            asked.addAll(built);
             for (Item item : wanted) {
                 take(item);
             }
             couple();
             store();
-            park();
+            park(asked);
             return result();
         }
 
@@ -192,7 +198,7 @@ class StationPlanner {
             return equipment.stream().filter(e -> e.kind() == EquipmentKind.MODULE).mapToInt(EquipmentType::size).sum();
         }
 
-        private void park() {
+        private void park(List<String> asked) {
             // Zuerst eigene Plätze für Anhänger und Behälter, dann allgemeine Stellplätze für alles Übrige.
             while (missing() > 0) {
                 int before = missing();
@@ -212,9 +218,17 @@ class StationPlanner {
                 // Eine Erweiterung mit Stellplätzen mehr, dann noch einmal prüfen.
             }
             while (!fits(most) && !vehicles.isEmpty()) {
-                VehicleType last = vehicles.remove(vehicles.size() - 1);
+                // Zuerst, was einen allgemeinen Stellplatz braucht. Ein Fahrzeug mit eigenem Platz macht dort nichts frei.
+                int at = vehicles.size() - 1;
+                while (at > 0 && ownBay(vehicles.get(at).key())) {
+                    at--;
+                }
+                VehicleType last = vehicles.remove(ownBay(vehicles.get(at).key()) ? vehicles.size() - 1 : at);
                 drop(last.key(), 1, "Dafür gibt es hier keinen Stellplatz mehr, auch voll ausgebaut.");
                 couple();
+            }
+            if (!dropped.isEmpty()) {
+                tidy(asked, most);
             }
             while (level < most && !fits(level)) {
                 level++;
@@ -234,6 +248,31 @@ class StationPlanner {
                 } else {
                     built.clear();
                     built.addAll(before);
+                }
+            }
+        }
+
+        private boolean ownBay(String key) {
+            return bays().stream().anyMatch(b -> b.types().contains(key));
+        }
+
+        /** Nimmt Erweiterungen wieder heraus, die nur für Gestrichenes gedacht waren. */
+        private void tidy(List<String> asked, int most) {
+            boolean again = true;
+            while (again) {
+                again = false;
+                for (String key : List.copyOf(built)) {
+                    if (asked.contains(key) || extensions().anyMatch(e -> e.requires().contains(key))) {
+                        continue;
+                    }
+                    built.remove(key);
+                    boolean enough = Stream.concat(vehicles.stream().map(VehicleType::key), equipment.stream().map(EquipmentType::key)).allMatch(k -> type.offers(k, built))
+                            && missing() == 0 && stored() <= extensions().mapToInt(Extension::storage).sum() && fits(most);
+                    if (enough) {
+                        again = true;
+                    } else {
+                        built.add(key);
+                    }
                 }
             }
         }
@@ -367,7 +406,15 @@ class StationPlanner {
             return new Draft(level, works.stream().map(Extension::key).toList(), counts.entrySet().stream().map(e -> new Item(e.getKey(), e.getValue())).toList(),
                     List.copyOf(dropped.values()), constructions.price(userId, type) + (special == null ? 0 : prices.building(special.cost())), cost, goods,
                     Math.round(time(Math.max(type.capacity().buildMinutes(), special == null ? 0 : special.minutes())) + duration(works)),
-                    trainings.entrySet().stream().map(e -> new TrainingNeed(e.getKey(), e.getValue())).toList());
+                    trainings.entrySet().stream().map(e -> new TrainingNeed(e.getKey(), e.getValue())).toList(), notice());
+        }
+
+        private String notice() {
+            if (vehicles.isEmpty() || vehicles.stream().anyMatch(VehicleType::isBasic)) {
+                return null;
+            }
+            return vehicles.stream().map(v -> garage.missingBasic(userId, v)).filter(Objects::nonNull).findFirst()
+                    .map(name -> "Du hast noch kein Grundfahrzeug: " + name + ". Kaufe zuerst eines oder nimm es in die Liste auf, vorher kommen die übrigen Fahrzeuge nicht.").orElse(null);
         }
 
         /** Spielt den Ablauf durch: zwei Bauplätze, Stufen nacheinander, Voraussetzungen zuerst. */

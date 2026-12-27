@@ -286,6 +286,82 @@ class BlueprintTest extends IntegrationTest {
     }
 
     @Test
+    void driveAndTypeNumbersAreNoCounts() {
+        JsonNode lines = read("""
+                TLF 16/25 Unimog 4x4
+                HLF 20 - MAN TGM 13.290 6x6
+                WLF - MAN TGX 26
+                LF 20 (x2)
+                LF 10 x3
+                """).get("lines");
+        assertThat(lines.findValues("count").stream().map(JsonNode::asInt)).containsExactly(1, 1, 1, 2, 3);
+    }
+
+    @Test
+    void hugeTextsAreReadQuickly() {
+        long start = System.nanoTime();
+        read("(ex".repeat(13_000));
+        read("Wache: a" + " ".repeat(39_000) + "b\nFuhrpark");
+        read("LF 20 x\n".repeat(4_900));
+        assertThat(System.nanoTime() - start).isLessThan(5_000_000_000L);
+    }
+
+    @Test
+    void skippingAnExtensionTakesEverythingWithItThatNeedsIt() {
+        money(50_000_000);
+        begin(0, plan(item("lf-20", 1), item("wlf", 1), item("ab-atemschutz", 1)));
+        JsonNode plan = ok(player.get("/api/v1/blueprints")).get(0);
+        assertThat(plan.get("items").findValuesAsText("key")).contains("ab-atemschutz");
+        plan = ok(player.send("DELETE", "/api/v1/blueprints/" + plan.get("id").asLong() + "/steps/abroll-stellplatz-1", null, true)).get(0);
+        assertThat(plan.get("items").findValuesAsText("key")).doesNotContain("ab-atemschutz").contains("lf-20");
+        work(5);
+        // Für das WLF fehlt jetzt der Platz. Das steht am Plan, bis der Spieler auch das weglässt.
+        plan = ok(player.get("/api/v1/blueprints")).get(0);
+        assertThat(plan.get("note").asText()).contains("Stellplätze");
+        ok(player.send("DELETE", "/api/v1/blueprints/" + plan.get("id").asLong() + "/steps/wlf", null, true));
+        work(1);
+        assertThat(ok(player.get("/api/v1/blueprints"))).isEmpty();
+        assertThat(count("lf-20")).isEqualTo(1);
+    }
+
+    @Test
+    void aPlanWithoutAnyWayForwardSaysSo() {
+        money(50_000_000);
+        begin(0, plan(item("lf-20", 1)));
+        db.sql("UPDATE blueprints SET content_json = jsonb_set(content_json, '{extensions}', '[\"gibt-es-nicht\"]') WHERE user_id = :id").param("id", player.id).update();
+        work(4);
+        assertThat(ok(player.get("/api/v1/blueprints")).get(0).get("note").asText()).contains("Lass es weg");
+    }
+
+    @Test
+    void saysWhenTheBasicVehicleIsMissing() {
+        assertThat(ok(player.post("/api/v1/blueprints/draft", plan(item("dlk-23", 1)))).get("notice").asText()).contains("Grundfahrzeug");
+        assertThat(ok(player.post("/api/v1/blueprints/draft", plan(item("dlk-23", 1), item("lf-20", 1)))).path("notice").isTextual()).isFalse();
+    }
+
+    @Test
+    void plansOfBannedPlayersRest() {
+        money(50_000_000);
+        begin(0, plan(item("lf-20", 1)));
+        db.sql("UPDATE users SET banned_until = now() + interval '1 day' WHERE id = :id").param("id", player.id).update();
+        work(3);
+        assertThat(count("lf-20")).isZero();
+    }
+
+    /** Personal kommt nicht mit dem Bauplan, es wird wie bei jeder anderen Wache gewonnen. */
+    @Test
+    void theStationStartsWithTheUsualStaffOnly() {
+        money(50_000_000);
+        long planned = begin(0, plan(item("lf-20", 3), item("dlk-23", 1)));
+        long usual = ok(player.post("/api/v1/buildings", Map.of("type", "feuerwache", "name", "Vergleich", "volunteer", true, "lat", BERLIN.lat() + 0.01, "lon", BERLIN.lon()))).get("id").asLong();
+        work(6);
+        String staff = "SELECT count(*) FROM personnel WHERE building_id = :id";
+        assertThat(count("lf-20")).isEqualTo(3);
+        assertThat(value(staff, usual, Long.class)).isPositive();
+        assertThat(value(staff, planned, Long.class)).isEqualTo(value(staff, usual, Long.class));
+    }
+
+    @Test
     void theFeatureCanBeSwitchedOff() {
         settings.set("feature.blueprints", false);
         try {

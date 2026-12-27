@@ -27,6 +27,7 @@ const levels = computed(() => {
       </ul>
       <p v-else class="muted">Keine, alles passt in das Gebäude, wie es ist.</p>
     </section>
+    <p v-if="draft.notice" class="notice" role="alert">{{ draft.notice }}</p>
     <section v-if="draft.dropped.length" class="dropped">
       <h3>Das geht nicht mit</h3>
       <ul><li v-for="d in draft.dropped" :key="d.key"><strong>{{ d.count > 1 ? `${d.count} × ` : '' }}{{ nameOf(d.key) }}</strong> {{ d.reason }}</li></ul>
@@ -55,4 +56,5 @@ ul, dl { margin: 0; padding: 0; list-style: none; }
 .dropped ul { display: grid; gap: 6px; }
 .dropped li { padding: 6px 10px; background: var(--surface-2); border-left: 3px solid var(--fms-3); }
 p { margin: 8px 0 0; }
+.notice { margin: 0; padding: 8px 10px; background: var(--surface-2); border-left: 3px solid var(--fms-3); }
 </style>

@@ -4,6 +4,7 @@ import de.leitstellelive.blueprints.StationPlanner.Draft;
 import de.leitstellelive.blueprints.StationPlanner.Item;
 import de.leitstellelive.buildings.BuildingService;
 import de.leitstellelive.buildings.BuildingService.Building;
+import de.leitstellelive.buildings.BuildingService.Construction;
 import de.leitstellelive.buildings.BuildingService.Work;
 import de.leitstellelive.buildings.ConstructionService;
 import de.leitstellelive.content.Catalog;
@@ -27,9 +28,11 @@ import java.sql.Types;
 import java.text.NumberFormat;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.Set;
 import java.util.function.UnaryOperator;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -67,7 +70,15 @@ public class BlueprintService {
         }
     }
 
-    private record Step(String label, long price, Runnable action, Order order) {
+    /**
+     * @param extension Erweiterung, die gebaut wird, sonst {@code null}
+     * @param level     Ausbaustufe, die gebaut wird, sonst 0
+     * @param order     was gekauft wird, sonst {@code null}
+     */
+    private record Step(String label, long price, Runnable action, String extension, int level, Order order) {
+        static Step buy(String label, long price, Runnable action, Order order) {
+            return new Step(label, price, action, null, 0, order);
+        }
     }
 
     private static final Logger log = LoggerFactory.getLogger(BlueprintService.class);
@@ -136,21 +147,27 @@ public class BlueprintService {
         if (users.isPracticing(userId)) {
             throw ApiException.conflict("In der Übungsstadt geht das nicht. Beende zuerst die Übung.");
         }
+        Draft draft = planner.draft(userId, type, kind, volunteer, items, extras, position);
+        Content content = new Content(draft.level(), draft.extensions(), draft.items().stream().map(i -> new Order(i.key(), i.count(), i.count())).toList());
+        // Gebäude und Plan entstehen zusammen oder gar nicht.
+        return tx.execute(status -> {
+            db.sql("SELECT pg_advisory_xact_lock(7802, CAST(:id AS int))").param("id", userId).query(rs -> { });
+            requireSpace(userId);
+            Building building = constructions.build(userId, type.key(), name, position, volunteer, kind, null);
+            if (content.level > 0 || !content.extensions.isEmpty() || !content.items.isEmpty()) {
+                db.sql("INSERT INTO blueprints (user_id, building_id, keep, content_json) VALUES (:user, :building, :keep, CAST(:content AS jsonb))")
+                        .param("user", userId).param("building", building.id()).param("keep", keep).param("content", json.write(content)).update();
+                changed(userId);
+            }
+            return building;
+        });
+    }
+
+    private void requireSpace(long userId) {
         long most = settings.getLong("blueprints.max");
         if (of(userId).size() >= most) {
             throw ApiException.conflict("Mehr als " + most + " Baupläne gehen nicht zugleich. Warte, bis einer fertig ist, oder brich einen ab.");
         }
-        Draft draft = planner.draft(userId, type, kind, volunteer, items, extras, position);
-        Building building = constructions.build(userId, type.key(), name, position, volunteer, kind, null);
-        Content content = new Content(draft.level(), draft.extensions(), draft.items().stream().map(i -> new Order(i.key(), i.count(), i.count())).toList());
-        if (content.level > 0 || !content.extensions.isEmpty() || !content.items.isEmpty()) {
-            tx.executeWithoutResult(status -> {
-                db.sql("INSERT INTO blueprints (user_id, building_id, keep, content_json) VALUES (:user, :building, :keep, CAST(:content AS jsonb))")
-                        .param("user", userId).param("building", building.id()).param("keep", keep).param("content", json.write(content)).update();
-                changed(userId);
-            });
-        }
-        return building;
     }
 
     void change(long userId, long id, boolean paused, long keep) {
@@ -163,14 +180,35 @@ public class BlueprintService {
         });
     }
 
-    /** Lässt ein Fahrzeug, eine Ausrüstung, eine Erweiterung oder mit {@code level} die übrigen Ausbaustufen weg. */
+    /** Lässt ein Fahrzeug, eine Ausrüstung, eine Erweiterung oder mit {@code level} die übrigen Ausbaustufen weg, dazu alles, was darauf aufbaut. */
     void skip(long userId, long id, String key) {
         tx.executeWithoutResult(status -> {
-            edit(id, userId, c -> new Content("level".equals(key) ? 0 : c.level, c.extensions.stream().filter(e -> !e.equals(key)).toList(),
-                    c.items.stream().filter(i -> !i.key.equals(key)).toList()));
+            Building building = buildings.find(db.sql("SELECT building_id FROM blueprints WHERE id = :id AND user_id = :user").param("id", id).param("user", userId)
+                    .query(Long.class).optional().orElseThrow(BlueprintService::notFound)).orElseThrow(BlueprintService::notFound);
+            edit(id, userId, c -> without(c, building, key));
             db.sql("UPDATE blueprints SET note = NULL, next_at = now() WHERE id = :id").param("id", id).update();
             changed(userId);
         });
+    }
+
+    /** Ohne den Schritt fehlt manchen Erweiterungen die Voraussetzung und manchen Fahrzeugen der Platz, sie kämen nie. */
+    private Content without(Content content, Building building, String key) {
+        BuildingType type = catalog.buildingType(building.typeId());
+        Set<String> there = new HashSet<>(building.extensions());
+        building.constructions().stream().map(Construction::key).filter(Objects::nonNull).forEach(there::add);
+        List<String> kept = new ArrayList<>(content.extensions);
+        kept.remove(key);
+        there.addAll(kept);
+        boolean again = true;
+        while (again) {
+            List<String> lost = kept.stream().filter(k -> !building.extensions().contains(k)
+                    && type.extensions().stream().anyMatch(e -> e.key().equals(k) && !there.containsAll(e.requires()))).toList();
+            kept.removeAll(lost);
+            lost.forEach(there::remove);
+            again = !lost.isEmpty();
+        }
+        return new Content("level".equals(key) ? 0 : content.level, List.copyOf(kept),
+                content.items.stream().filter(i -> !i.key.equals(key) && (i.left == 0 || type.offers(i.key, there))).toList());
     }
 
     /** Was schon gebaut und gekauft ist, bleibt. */
@@ -201,10 +239,12 @@ public class BlueprintService {
 
     /** Bringt alle fälligen Pläne einen Schritt weiter. */
     public synchronized void advance() {
-        if (!settings.getBoolean("feature.blueprints")) {
+        if (!settings.getBoolean("feature.blueprints") || settings.getBoolean("system.maintenance")) {
             return;
         }
-        for (long id : db.sql("SELECT id FROM blueprints WHERE NOT paused AND next_at <= now() ORDER BY next_at LIMIT 100").query(Long.class).list()) {
+        // Gesperrte Spieler könnten ihren Plan nicht anhalten, er ruht deshalb.
+        for (long id : db.sql("SELECT p.id FROM blueprints p JOIN users u ON u.id = p.user_id WHERE NOT p.paused AND p.next_at <= now() "
+                + "AND (u.banned_until IS NULL OR u.banned_until < now()) ORDER BY p.next_at LIMIT 100").query(Long.class).list()) {
             try {
                 advance(id);
             } catch (RuntimeException e) {
@@ -238,6 +278,10 @@ public class BlueprintService {
                     shortage = step.label + ": Es fehlen noch " + NumberFormat.getIntegerInstance(Locale.GERMANY).format(missing) + " Credits.";
                     break;
                 }
+                if (step.order != null && vehicle(step.order.key) != null && !buildings.hasRoomFor(buildings.find(plan.buildingId).orElse(building), step.order.key)) {
+                    failure = failure == null ? "Alle Stellplätze dieser Wache sind belegt." : failure;
+                    break;
+                }
                 try {
                     run(plan, step);
                     done++;
@@ -248,7 +292,8 @@ public class BlueprintService {
             }
         }
         boolean working = done > 0 || !buildings.find(plan.buildingId).map(Building::constructions).orElse(List.of()).isEmpty();
-        rest(plan, shortage != null ? shortage : working ? null : failure, done > 0);
+        String stuck = failure == null ? "Was noch fehlt, geht hier nicht mehr. Lass es weg oder brich den Plan ab." : failure;
+        rest(plan, shortage != null ? shortage : working ? null : stuck, done > 0);
     }
 
     /** Ein Schritt ganz oder gar nicht. Wurde der Plan gerade angehalten oder abgebrochen, wird auch nichts gekauft. */
@@ -256,19 +301,22 @@ public class BlueprintService {
         tx.executeWithoutResult(status -> {
             // Reihenfolge der Sperren: erst das Gebäude, dann der Plan.
             buildings.lock(plan.buildingId).orElseThrow(BlueprintService::notFound);
-            if (db.sql("SELECT paused FROM blueprints WHERE id = :id FOR UPDATE").param("id", plan.id).query(Boolean.class).optional().orElse(true)) {
+            boolean open = db.sql("SELECT NOT paused AND keep = :keep FROM blueprints WHERE id = :id FOR UPDATE").param("keep", plan.keep).param("id", plan.id)
+                    .query(Boolean.class).optional().orElse(false);
+            Blueprint now = open ? find("id = :id", plan.id).stream().findFirst().orElseThrow(BlueprintService::notFound) : null;
+            if (now == null || step.extension != null && !now.extensions.contains(step.extension) || step.level > now.level) {
                 throw notFound();
             }
             if (step.order != null) {
-                boolean[] open = new boolean[1];
+                boolean[] missing = new boolean[1];
                 edit(plan.id, plan.userId, c -> c.with(c.items.stream().map(i -> {
                     if (!i.key.equals(step.order.key) || i.left == 0) {
                         return i;
                     }
-                    open[0] = true;
+                    missing[0] = true;
                     return new Order(i.key, i.count, i.left - 1);
                 }).toList()));
-                if (!open[0]) {
+                if (!missing[0]) {
                     throw notFound();
                 }
             }
@@ -308,12 +356,12 @@ public class BlueprintService {
         for (Extension e : type.extensions()) {
             if (works.size() < free && plan.extensions.contains(e.key()) && !building.extensions().contains(e.key()) && building.extensions().containsAll(e.requires())
                     && building.constructions().stream().noneMatch(c -> e.key().equals(c.key()))) {
-                works.add(new Step(e.name(), prices.building(e.cost()), () -> constructions.extend(plan.userId, building.id(), e.key()), null));
+                works.add(new Step(e.name(), prices.building(e.cost()), () -> constructions.extend(plan.userId, building.id(), e.key()), e.key(), 0, null));
             }
         }
         if (works.size() < free && building.level() < plan.level && type.capacity().levels() != null && building.constructions().stream().noneMatch(c -> c.kind() == Work.LEVEL)) {
             works.add(new Step("Ausbaustufe " + (building.level() + 1), prices.building(type.capacity().levels().cost() * (building.level() + 1)),
-                    () -> constructions.raise(plan.userId, building.id()), null));
+                    () -> constructions.raise(plan.userId, building.id()), null, building.level() + 1, null));
         }
         List<Step> goods = new ArrayList<>();
         for (Order order : plan.items) {
@@ -323,17 +371,17 @@ public class BlueprintService {
             VehicleType vehicle = vehicle(order.key);
             EquipmentType thing = thing(order.key);
             if (vehicle != null) {
-                goods.add(new Step(vehicle.shortName(), prices.vehicle(vehicle.cost()), () -> vehicles.buy(plan.userId, building.id(), order.key, false), order));
+                goods.add(Step.buy(vehicle.shortName(), prices.vehicle(vehicle.cost()), () -> vehicles.buy(plan.userId, building.id(), order.key, false), order));
             } else if (thing != null) {
-                goods.add(new Step(thing.shortName(), prices.vehicle(thing.cost()), () -> equipment.buy(plan.userId, building.id(), order.key), order));
+                goods.add(Step.buy(thing.shortName(), prices.vehicle(thing.cost()), () -> equipment.buy(plan.userId, building.id(), order.key), order));
             }
         }
         List<Step> result = new ArrayList<>();
         if (!goods.isEmpty() && plan.items.stream().allMatch(i -> i.left == i.count)) {
             Step first = goods.remove(0);
-            result.add(new Step(first.label, first.price, first.action, new Order(first.order.key, 1, 1)));
+            result.add(Step.buy(first.label, first.price, first.action, new Order(first.order.key, 1, 1)));
             if (first.order.left > 1) {
-                goods.add(0, new Step(first.label, first.price, first.action, new Order(first.order.key, first.order.count, first.order.left - 1)));
+                goods.add(0, Step.buy(first.label, first.price, first.action, new Order(first.order.key, first.order.count, first.order.left - 1)));
             }
         }
         result.addAll(works);

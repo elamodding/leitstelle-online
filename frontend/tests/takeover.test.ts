@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { choicesFor, fromReading, newLine, totalOf, wishOf } from '../src/lib/takeover'
+import { choicesFor, dependsOn, fromReading, isLink, missingOf, newLine, reportText, totalOf, wishOf } from '../src/lib/takeover'
 import type { BuildingType, EquipmentType, StationReading, VehicleType } from '../src/lib/types'
 
 const reading: StationReading = {
@@ -26,6 +26,28 @@ describe('Echte Wache übernehmen', () => {
     expect(t).toMatchObject({ name: 'Meine Wache', keep: 5000, type: 'rettungswache' })
     t.lines[0].count = '' as unknown as number
     expect(wishOf(t).items).toEqual([{ key: 'lf-16', count: 1 }])
+  })
+  it('meldet unbekannte Fahrzeuge auch, wenn ein Ersatz gewählt ist', () => {
+    const t = fromReading('Liste', reading)
+    t.lines.push(newLine())
+    expect(missingOf(t).map((l) => l.text)).toEqual(['Sonderwagen'])
+    t.lines[2].key = 'mzf'
+    const text = reportText(t, 'Feuerwache', missingOf(t), () => 'MZF')
+    expect(text).toContain('- Sonderwagen (vorerst ersetzt durch: MZF)')
+    expect(text).toContain('Wache: FF Musterdorf')
+    expect(reportText(t, 'Feuerwache', Array(200).fill({ ...t.lines[2], text: 'x'.repeat(100) }), () => undefined)).toHaveLength(4000)
+  })
+  it('erkennt einen Link statt einer Liste', () => {
+    expect(isLink(' https://example.org/wache/1 ')).toBe(true)
+    expect(isLink('LF 20\nhttps://example.org')).toBe(false)
+  })
+  it('nennt alles, was mit einer Erweiterung wegfällt', () => {
+    const type = { extensions: [{ key: 'zug' }, { key: 'raeumen', requires: ['zug'], unlocks: ['bagger'] }, { key: 'bau', requires: ['raeumen'] }] } as unknown as BuildingType
+    const item = (key: string) => ({ key, count: 1, left: 1 })
+    const plan = { extensions: ['zug', 'raeumen', 'bau'], items: [item('gkw'), item('bagger')] }
+    expect(dependsOn('zug', plan, { extensions: [], constructions: [] }, type)).toEqual(['raeumen', 'bau', 'bagger'])
+    expect(dependsOn('bau', plan, { extensions: [], constructions: [] }, type)).toEqual([])
+    expect(dependsOn('gkw', plan, { extensions: ['zug'], constructions: [] }, type)).toEqual([])
   })
   it('bietet nur an, was es in diesem Gebäude gibt', () => {
     const vehicle = (key: string, building: string, active = true) => ({ key, name: key, shortName: key, active, allowedBuildings: [building], capabilities: { category: 'Löschfahrzeuge' } }) as unknown as VehicleType

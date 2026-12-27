@@ -1469,6 +1469,8 @@ export interface StationDraft {
   goods: number
   minutes: number
   trainings: { key: string; count: number }[]
+  /** Was vorher noch zu tun ist. */
+  notice?: string
 }
 /** Laufender Bauplan einer Wache. */
 export interface Blueprint {

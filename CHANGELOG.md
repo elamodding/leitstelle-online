@@ -17,6 +17,8 @@ Stand 2026-12-27.
 - **Vergleichen:** Links siehst du jede Zeile deiner Liste, daneben das Fahrzeug, das das Spiel erkannt hat. Unsichere und unbekannte Zeilen sind markiert. Du kannst jedes Fahrzeug und jede Anzahl ändern,
   Zeilen weglassen und weitere ergänzen
 - **Gebäude und Art der Wache:** Das Spiel erkennt, ob es eine Feuerwache, Rettungswache, Polizeiwache, ein THW-Ortsverband oder etwas anderes ist, und ob dort Freiwillige oder Hauptamtliche arbeiten. Auch das kannst du ändern
+- **Fehlt ein Fahrzeug im Spiel?** Dann zeigt dir der Vergleich, welche Zeilen das Spiel nicht kennt, und fragt, ob du sie melden möchtest. Sagst du ja, öffnet sich von selbst ein Ticket mit den fehlenden Fahrzeugen und dem Namen
+  der Wache. Einzelne Zeilen kannst du vorher abwählen. Die Antwort des Teams liest du unter „Hilfe“ → „Tickets“
 - **Ausbauten kommen von selbst dazu:** Rechts steht, welche Erweiterungen und wie viele Stellplätze die Fahrzeuge brauchen. Weitere Ausbauten kannst du ergänzen. Was nicht geht, steht mit Begründung darunter
 - **Kosten und Bauzeit vorher sehen:** Du siehst die Summe für Gebäude, Ausbauten und Fahrzeuge und wie lange alles mindestens dauert. Preise und Bauzeiten sind dieselben wie sonst auch
 - **Bauplatz wählen und bestätigen:** Zum Schluss klickst du auf der Karte auf die richtige Stelle. Erst wenn du dort noch einmal bestätigst, wird gebaut
@@ -26,9 +28,10 @@ Stand 2026-12-27.
 - **Baut von selbst weiter:** Sofort bezahlst du nur das Gebäude. Danach kauft und baut der Plan eins nach dem anderen, auch wenn du nicht spielst. Das erste Fahrzeug kommt zuerst, damit die Wache schnell ausrücken kann
 - **Wartet, wenn Credits fehlen:** Dann steht dabei, wofür wie viel fehlt, und es geht weiter, sobald genug da ist
 - **Credits behalten:** Lege fest, wie viele Credits immer übrig bleiben sollen, damit der Plan dir nicht alles ausgibt
-- **Alles im Blick:** Im Fenster der Wache siehst du, was fertig ist, was noch fehlt und was der Rest kostet. Du kannst den Plan anhalten, einzelne Teile weglassen oder ihn abbrechen. Was gebaut ist, bleibt dir
+- **Alles im Blick:** Im Fenster der Wache siehst du, was fertig ist, was noch fehlt und was der Rest kostet. Du kannst den Plan anhalten, einzelne Teile weglassen oder ihn abbrechen. Hängt noch etwas anderes daran, siehst du das vorher. Was gebaut ist, bleibt dir
 - **Mehrere zugleich:** Bis zu zehn Baupläne können nebeneinander laufen. Im Baufenster stehen sie unter „Echte Wache übernehmen“
 - **Fertig:** Ist alles da, bekommst du eine Nachricht ins Postfach
+- **Personal wie immer:** Die Wache beginnt mit demselben Grundpersonal wie jede neue. Alle weiteren Leute gewinnst du ganz normal
 - **Lehrgänge startest du selbst:** Für manche Fahrzeuge braucht dein Personal eine Ausbildung. Welche das sind, steht beim Vergleich
 
 **Außerdem**

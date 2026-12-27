@@ -25,6 +25,7 @@ import java.sql.Types;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -515,12 +516,25 @@ public class BuildingService {
         return hasRoom(building, false);
     }
 
+    /** Ob auf der Wache noch Platz für ein weiteres Fahrzeug dieses Typs ist, ohne etwas einzufügen. */
+    public boolean hasRoomFor(Building building, String vehicleKey) {
+        return hasRoom(building, false, vehicleKey);
+    }
+
     private boolean hasRoom(Building building, boolean strict) {
+        return hasRoom(building, strict, null);
+    }
+
+    private boolean hasRoom(Building building, boolean strict, String more) {
+        List<String> parked = new ArrayList<>(db.sql("SELECT t.key FROM vehicles v JOIN vehicle_types t ON t.id = v.type_id "
+                        // Der Stellplatz eines verliehenen Fahrzeugs bleibt für seine Rückkehr frei.
+                        + "WHERE v.building_id = :id OR v.id IN (SELECT l.vehicle_id FROM vehicle_loans l WHERE l.home_id = :id)")
+                .param("id", building.id()).query(String.class).list());
+        if (more != null) {
+            parked.add(more);
+        }
         return Parking.fits(building.slots(), built(building).filter(Catalog.Extension::flexible).mapToInt(Catalog.Extension::slots).sum(), built(building).flatMap(e -> e.bays().stream()).toList(),
-                db.sql("SELECT t.key FROM vehicles v JOIN vehicle_types t ON t.id = v.type_id "
-                                // Der Stellplatz eines verliehenen Fahrzeugs bleibt für seine Rückkehr frei.
-                                + "WHERE v.building_id = :id OR v.id IN (SELECT l.vehicle_id FROM vehicle_loans l WHERE l.home_id = :id)")
-                        .param("id", building.id()).query(String.class).list(),
+                parked,
                 equipmentTypes(building).filter(catalog.buildingType(building.typeId())::needsBay)
                         .map(Catalog.EquipmentType::key).toList(), strict);
     }

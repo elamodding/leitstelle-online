@@ -6,10 +6,11 @@ import { blockedBy } from '@/lib/build'
 import { isUnfinished } from '@/lib/construction'
 import { formatNumber } from '@/lib/format'
 import { ORG_NAMES } from '@/lib/orgs'
-import { choicesFor, fromReading, MAX_ITEMS, newLine, takeover, totalOf, wishOf } from '@/lib/takeover'
+import { choicesFor, fromReading, isLink, MAX_ITEMS, newLine, takeover, totalOf, wishOf } from '@/lib/takeover'
 import type { Org, StationDraft } from '@/lib/types'
 import { staffingNames } from '@/lib/volunteers'
 import BaseDialog from './BaseDialog.vue'
+import TakeoverReport from './TakeoverReport.vue'
 import TakeoverSummary from './TakeoverSummary.vue'
 import UiIcon from './UiIcon.vue'
 
@@ -19,6 +20,8 @@ const game = useGame()
 const text = ref(takeover.value?.text ?? '')
 const busy = ref(false)
 const plan = takeover
+
+const link = computed(() => isLink(text.value))
 
 async function read(type?: string) {
   busy.value = true
@@ -81,6 +84,10 @@ function restart() {
   text.value = plan.value?.text ?? ''
   plan.value = undefined
 }
+function showTicket() {
+  emit('close')
+  game.dialog = { kind: 'help', tab: 'tickets' }
+}
 function choosePlace() {
   if (!plan.value || !type.value) return
   emit('close')
@@ -95,6 +102,7 @@ function choosePlace() {
       <label>Fahrzeugliste
         <textarea v-model="text" class="input" rows="12" maxlength="40000" required placeholder="Freiwillige Feuerwehr Musterstadt&#10;ELW 1&#10;HLF 20&#10;DLK 23/12&#10;2x LF 10&#10;WLF&#10;AB-Atemschutz" />
       </label>
+      <p v-if="link" class="check" role="alert">Ein Link allein genügt nicht, das Spiel darf fremde Seiten nicht abrufen. Öffne die Seite, markiere alles, kopiere es und füge den Text hier ein.</p>
       <p class="muted">Danach vergleichst du in Ruhe, ob alles richtig erkannt wurde. Gebaut wird erst, wenn du zum Schluss bestätigst.</p>
     </form>
     <div v-else class="body compare">
@@ -135,6 +143,7 @@ function choosePlace() {
         </div>
       </div>
       <div class="right">
+        <TakeoverReport v-if="type && game.has('tickets')" :type="type" @open="showTicket" />
         <TakeoverSummary v-if="draft && type" :type="type" :draft="draft" :extra="plan.extensions" @drop="(key) => (plan!.extensions = plan!.extensions.filter((e) => e !== key))" />
         <p v-else-if="total > MAX_ITEMS" class="check">Mehr als {{ MAX_ITEMS }} Fahrzeuge und Geräte gehen nicht in einen Plan.</p>
         <p v-else class="muted" role="status">{{ problem || 'Wird berechnet …' }}</p>
@@ -142,7 +151,7 @@ function choosePlace() {
       </div>
     </div>
     <template #footer>
-      <button v-if="!plan" class="btn btn-primary" form="takeover" :disabled="busy || !text.trim()">Liste auswerten</button>
+      <button v-if="!plan" class="btn btn-primary" form="takeover" :disabled="busy || link || !text.trim()">Liste auswerten</button>
       <template v-else>
         <button class="btn" @click="restart">Andere Liste</button>
         <button class="btn btn-primary" :disabled="busy || !draft || !draft.items.length || !!blocked" @click="choosePlace">Bauplatz auf der Karte wählen</button>
