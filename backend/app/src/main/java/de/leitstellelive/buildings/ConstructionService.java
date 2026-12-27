@@ -120,7 +120,11 @@ public class ConstructionService implements JobHandler {
      */
     public Building build(long userId, String typeKey, String name, LatLon position, boolean volunteer, String kind,
                           Function<BuildingType, Start> first) {
-        Plan plan = buildings.plan(typeKey, position, false);
+        return build(userId, buildings.plan(typeKey, position, false), name, volunteer, kind, first);
+    }
+
+    /** Wie oben, der Bauplatz ist schon geprüft. Nur so darf der Aufruf in einer Transaktion stehen, denn das Prüfen fragt den Routing-Dienst. */
+    public Building build(long userId, Plan plan, String name, boolean volunteer, String kind, Function<BuildingType, Start> first) {
         if (volunteer) {
             BuildingService.requireVolunteerOption(plan.type());
         }

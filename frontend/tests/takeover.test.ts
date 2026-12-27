@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { choicesFor, dependsOn, fromReading, isLink, missingOf, newLine, reportText, totalOf, wishOf } from '../src/lib/takeover'
+import { choicesFor, dependsOn, fromReading, givesRoom, isLink, missingOf, newLine, reportText, totalOf, wishOf } from '../src/lib/takeover'
 import type { BuildingType, EquipmentType, StationReading, VehicleType } from '../src/lib/types'
 
 const reading: StationReading = {
@@ -55,5 +55,16 @@ describe('Echte Wache übernehmen', () => {
     const groups = choicesFor({ key: 'feuerwache' } as BuildingType, [vehicle('lf', 'feuerwache'), vehicle('rtw', 'rettungswache'), vehicle('alt', 'feuerwache', false)], [trailer])
     expect(groups.flatMap((g) => g.types.map((t) => t.key))).toEqual(['lf', 'anh'])
     expect(groups.at(-1)?.name).toBe('Anhänger')
+  })
+})
+
+describe('Weglassen von Stellplätzen', () => {
+  const type = { extensions: [{ key: 'halle', slots: 5, bays: [], storage: 0 }, { key: 'zug', slots: 0, bays: [], storage: 0 }] } as unknown as BuildingType
+  const plan = (left: number) => ({ items: [{ key: 'lf', count: 1, left }] })
+  it('warnt nur, wenn noch etwas einen Platz braucht', () => {
+    expect(givesRoom('level', plan(1), type)).toBe(true)
+    expect(givesRoom('halle', plan(1), type)).toBe(true)
+    expect(givesRoom('zug', plan(1), type)).toBe(false)
+    expect(givesRoom('level', plan(0), type)).toBe(false)
   })
 })

@@ -149,11 +149,13 @@ public class BlueprintService {
         }
         Draft draft = planner.draft(userId, type, kind, volunteer, items, extras, position);
         Content content = new Content(draft.level(), draft.extensions(), draft.items().stream().map(i -> new Order(i.key(), i.count(), i.count())).toList());
+        // Vor der Transaktion, denn das fragt den Routing-Dienst.
+        BuildingService.Plan site = buildings.plan(type.key(), position, false);
         // Gebäude und Plan entstehen zusammen oder gar nicht.
         return tx.execute(status -> {
-            db.sql("SELECT pg_advisory_xact_lock(7802, CAST(:id AS int))").param("id", userId).query(rs -> { });
+            db.sql("SELECT pg_advisory_xact_lock(7803, CAST(:id AS int))").param("id", userId).query(rs -> { });
             requireSpace(userId);
-            Building building = constructions.build(userId, type.key(), name, position, volunteer, kind, null);
+            Building building = constructions.build(userId, site, name, volunteer, kind, null);
             if (content.level > 0 || !content.extensions.isEmpty() || !content.items.isEmpty()) {
                 db.sql("INSERT INTO blueprints (user_id, building_id, keep, content_json) VALUES (:user, :building, :keep, CAST(:content AS jsonb))")
                         .param("user", userId).param("building", building.id()).param("keep", keep).param("content", json.write(content)).update();
@@ -191,7 +193,7 @@ public class BlueprintService {
         });
     }
 
-    /** Ohne den Schritt fehlt manchen Erweiterungen die Voraussetzung und manchen Fahrzeugen der Platz, sie kämen nie. */
+    /** Ohne den Schritt fehlt manchen Erweiterungen die Voraussetzung und manchen Fahrzeugen die Freischaltung, sie kämen nie. Ob der Platz noch reicht, zeigt sich erst beim Kauf, davor warnt die Oberfläche. */
     private Content without(Content content, Building building, String key) {
         BuildingType type = catalog.buildingType(building.typeId());
         Set<String> there = new HashSet<>(building.extensions());

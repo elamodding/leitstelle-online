@@ -3,7 +3,7 @@ import { computed, ref, watch } from 'vue'
 import { useGame } from '@/game'
 import { api } from '@/lib/api'
 import { formatNumber } from '@/lib/format'
-import { dependsOn } from '@/lib/takeover'
+import { dependsOn, givesRoom } from '@/lib/takeover'
 import type { Building } from '@/lib/types'
 import { useBlueprints } from '@/lists'
 
@@ -42,8 +42,10 @@ const working = ref(false)
 const asking = ref<{ key: string; also: string }>()
 function skip(key: string) {
   const lost = plan.value && type.value ? dependsOn(key, plan.value, props.building, type.value) : []
-  if (lost.length && asking.value?.key !== key) {
-    asking.value = { key, also: lost.map((k) => type.value!.extensions.some((e) => e.key === k) ? extensionName(k) : nameOf(k)).join(', ') }
+  const names = lost.map((k) => type.value!.extensions.some((e) => e.key === k) ? extensionName(k) : nameOf(k)).join(', ')
+  const also = [names && `Damit fällt auch weg: ${names}.`, plan.value && type.value && givesRoom(key, plan.value, type.value) && 'Danach fehlen vielleicht Stellplätze. Fahrzeuge ohne Platz lässt du dann auch weg.'].filter(Boolean).join(' ')
+  if (also && asking.value?.key !== key) {
+    asking.value = { key, also }
     return
   }
   asking.value = undefined
@@ -71,7 +73,7 @@ const save = (paused: boolean) => act(() => api.changeBlueprint(plan.value!.id, 
     <details>
       <summary>Was noch fehlt</summary>
       <ul>
-        <li v-for="o in open" :key="o.key"><span>{{ o.name }} <small class="muted">{{ o.state }}</small><small v-if="asking?.key === o.key" class="also" role="alert">Damit fällt auch weg: {{ asking.also }}</small></span>
+        <li v-for="o in open" :key="o.key"><span>{{ o.name }} <small class="muted">{{ o.state }}</small><small v-if="asking?.key === o.key" class="also" role="alert">{{ asking.also }}</small></span>
           <button v-if="!o.busy" class="btn btn-small btn-quiet" :disabled="working" :aria-label="`${o.name} weglassen`" @click="skip(o.key)" @blur="asking = undefined">{{ asking?.key === o.key ? 'Trotzdem weglassen' : 'Weglassen' }}</button></li>
       </ul>
       <form @submit.prevent="save(plan.paused)"><label>Diese Credits sollen immer übrig bleiben <input v-model.number="keep" class="input" type="number" min="0" step="1000" /></label><button class="btn btn-small" :disabled="working || keep === plan.keep">Speichern</button></form>

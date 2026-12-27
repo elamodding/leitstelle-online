@@ -83,6 +83,12 @@ export function dependsOn(key: string, plan: Pick<Blueprint, 'extensions' | 'ite
   return [...lost, ...plan.items.filter((i) => i.left && i.key !== key && !offered(i.key)).map((i) => i.key)]
 }
 
+/** Bringt dieser Schritt Stellplätze, die für noch fehlende Fahrzeuge oder Ausrüstung gebraucht werden könnten? */
+export function givesRoom(key: string, plan: Pick<Blueprint, 'items'>, type: Pick<BuildingType, 'extensions'>): boolean {
+  const extension = type.extensions.find((e) => e.key === key)
+  return plan.items.some((i) => i.left > 0) && (key === 'level' || !!extension && (!!extension.slots || !!extension.bays?.length || !!extension.storage))
+}
+
 const KINDS = { TRAILER: 'Anhänger', CONTAINER: 'Abrollbehälter', MODULE: 'Rollcontainer' }
 /** Was es in diesem Gebäude mit allen Ausbauten gibt, für die Auswahl je Zeile. */
 export function choicesFor(type: BuildingType, vehicles: VehicleType[], equipment: EquipmentType[]): { name: string; types: Offer[] }[] {
