@@ -15,7 +15,7 @@ import org.springframework.stereotype.Service;
 class TestDrives {
 
     private static final double METERS_PER_DEGREE = 111_195;
-    private static final int ATTEMPTS = 6;
+    private static final int ATTEMPTS = 4;
     private static final long TURN_MS = 1500;
 
     private final Catalog catalog;

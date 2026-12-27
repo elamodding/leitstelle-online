@@ -1397,6 +1397,7 @@ export const useGame = defineStore('game', () => {
   }
 
   return {
+    ownStations,
     phase, config, holiday, connected, updating, me, buildingTypes, vehicleTypes, equipmentTypes, buildings, vehicles, missions, stagingAreas, comingAreas, containers, stagingMoved, radio, crewCall, adoptCrewCall, toasts, dialog,
     funds, beginPractice, endPractice, placing, focus, mapCenter, selectedVehicleId, sound, now, maxMissions, stationLimit, vehicleType, equipmentType, typeOf, peopleAt, usedSlots, takenSlots, freeStorage, buildingType,
     serverNow, toast, attempt, expectLive, start, logout, setTempo, togglePause, toggleSound, loadSounds, focusOn, locate,

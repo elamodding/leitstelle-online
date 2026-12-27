@@ -6,7 +6,7 @@ Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 
 - **Grafikpacks:** Neu sind Farben, Strecken, Drehen, Leuchten mit eigenem Anlass und die Probefahrt auf der Karte. Beim Prüfen in der Moderation siehst du die Bilder mit diesen Einstellungen und mit allen Leuchten.
   Gedreht sind sie nur auf der Karte
-- **Probefahrt:** Sie fragt den Routing-Dienst, höchstens 60-mal in 10 Minuten je Spieler. Im Spiel legt sie nichts an
+- **Probefahrt:** Sie fragt den Routing-Dienst, höchstens 30-mal in 10 Minuten je Spieler, meist mit zwei Strecken. Im Spiel legt sie nichts an
 - **Schreitbagger:** Erweiterung, Anhänger und der Einsatz „Abgerutschtes Ufer sichern“ wechseln zur Fachgruppe Schwere Bergung. Habt ihr Namen, Voraussetzung oder Bedarf selbst geändert, bleibt eure Fassung
 - Die Datenbankmigration V137 läuft automatisch
 

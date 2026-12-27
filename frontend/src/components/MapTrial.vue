@@ -22,6 +22,7 @@ const REST_MS = 1500
 const TEMPOS = [1, 2, 4]
 
 const game = useGame()
+const home = game.ownStations[0] ?? BERLIN
 const canvas = useTemplateRef<HTMLElement>('canvas')
 const vehicleKey = ref(props.vehicles[0]?.type.key)
 /** `bare`: Ein Fahrzeug fährt zuerst allein. */
@@ -103,7 +104,7 @@ watch(rig, (now, before) => {
 // Andere Fahrzeuge fahren anders schnell, Hubschrauber sogar geradeaus.
 watch(vehicleKey, () => {
   const first = route.value?.points[0]
-  if (first) void drive(first[1], first[0])
+  void drive(first?.[1] ?? home.lat, first?.[0] ?? home.lon)
 })
 
 function draw(time: number) {
@@ -119,7 +120,7 @@ function draw(time: number) {
   marker.setLatLng([at.lat, at.lon])
   const turn = ((at.bearing - (heading ?? at.bearing) + 540) % 360) - 180
   heading = (heading ?? at.bearing) + turn * (1 - Math.exp((-passed * tempo.value) / 120))
-  element.classList.toggle('emergency', blue.value && elapsed >= 0)
+  element.classList.toggle('emergency', blue.value && !!route.value.emergency && elapsed >= 0)
   element.classList.toggle('braking', at.braking || elapsed >= end)
   element.classList.toggle('flying', !!vehicle.value?.type.capabilities.air && elapsed >= 0 && elapsed < end)
   const zoom = map.getZoom()
@@ -137,7 +138,6 @@ const scale = () => canvas.value?.style.setProperty('--vehicle-scale', String(ve
 /** Beim Mitfahren zoomt das Mausrad auf das Fahrzeug statt auf den Mauszeiger. */
 watch(ride, (on) => (map.options.scrollWheelZoom = map.options.touchZoom = on ? 'center' : true))
 onMounted(() => {
-  const home = [...game.buildings.values()][0] ?? BERLIN
   map = L.map(canvas.value!, { minZoom: 6, maxZoom: 18, scrollWheelZoom: 'center', touchZoom: 'center' }).setView([home.lat, home.lon], 17)
   L.tileLayer('/tiles/{z}/{x}/{y}.png', { maxZoom: 18, attribution: '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>-Mitwirkende' }).addTo(map)
   map.attributionControl.setPrefix('Leaflet')
@@ -168,7 +168,7 @@ onBeforeUnmount(() => {
         <button v-for="t in TEMPOS" :key="t" type="button" class="btn" :class="{ 'btn-primary': tempo === t }" :aria-pressed="tempo === t" :aria-label="`${t}-faches Tempo`" @click="tempo = t">{{ t }}×</button>
         <button type="button" class="btn" :disabled="loading" title="Neue Strecke ab der Mitte der Karte" @click="here">Hier fahren</button>
         <label class="check"><input v-model="ride" type="checkbox" /> Mitfahren</label>
-        <label class="check"><input v-model="blue" type="checkbox" /> Blaulicht</label>
+        <label v-if="route?.emergency !== false" class="check"><input v-model="blue" type="checkbox" /> Blaulicht</label>
         <label class="check"><input v-model="night" type="checkbox" /> Nacht</label>
         <label class="check"><input v-model="original" type="checkbox" /> Zum Vergleich: ohne dein Pack</label>
       </div>

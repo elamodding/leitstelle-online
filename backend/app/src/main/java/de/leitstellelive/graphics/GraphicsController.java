@@ -105,7 +105,7 @@ class GraphicsController {
     /** Strecke für die Simulation auf der Karte: von hier los und wieder zurück, wie es dieses Fahrzeug mit Blaulicht fährt. */
     @GetMapping("/drive")
     Route drive(@AuthenticationPrincipal SessionUser user, @RequestParam double lat, @RequestParam double lon, @RequestParam String vehicle) {
-        limiter.check("graphicdrive:" + user.id(), 60, Duration.ofMinutes(10));
+        limiter.check("graphicdrive:" + user.id(), 30, Duration.ofMinutes(10));
         return drives.around(user.id(), new LatLon(lat, lon), vehicle);
     }
 

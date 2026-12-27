@@ -61,6 +61,7 @@ watch([name, description, content], () => {
 const past = ref<PackContent[]>([])
 const future = ref<PackContent[]>([])
 const MAX_STEPS = 50
+const EMPTY: PackState = { name: '', description: '', content: { vehicles: {}, equipment: {}, icons: {}, banners: {} } }
 let changedAt = 0
 let travelling = false
 watch(content, (_, before) => {
@@ -75,7 +76,13 @@ function travel(from: typeof past, to: typeof past) {
   if (!next) return
   from.value = from.value.slice(0, -1)
   to.value = [...to.value, content.value]
-  replace(next)
+  // Inzwischen gelöschte Bilder nähme der Server nicht mehr an.
+  replace(mergePacks(EMPTY, { ...EMPTY, content: copy(next) }, EMPTY, usable()).content)
+}
+/** Bilder, die es für dieses Pack noch gibt. */
+function usable() {
+  const ids = new Set(imagesFor(props.pack.id).map((i) => i.id))
+  return (image: string) => ids.has(image)
 }
 const undo = () => travel(past, future)
 const redo = () => travel(future, past)
@@ -166,8 +173,6 @@ function adopt(next: PackState, server: OwnPack | SharedPack) {
   base = stand(server)
   name.value = next.name
   description.value = next.description
-  // Danach enthält der Inhalt auch Änderungen anderer, ein Schritt zurück nähme sie mit weg.
-  if (JSON.stringify(next.content) !== JSON.stringify(content.value)) past.value = future.value = []
   replace(copy(next.content))
 }
 /** Hat inzwischen jemand anderes gespeichert, kommen dessen Änderungen dazu. */
@@ -179,8 +184,9 @@ async function refresh() {
     return false
   }
   if (newest.updatedAt !== base.updatedAt) {
-    const usable = new Set(imagesFor(props.pack.id).map((i) => i.id))
-    adopt(mergePacks(base, copy(state()), newest, (image) => usable.has(image)), newest)
+    adopt(mergePacks(base, copy(state()), newest, usable()), newest)
+    // Der Inhalt enthält jetzt auch Änderungen anderer, ein Schritt zurück nähme sie mit weg.
+    past.value = future.value = []
   }
   return true
 }

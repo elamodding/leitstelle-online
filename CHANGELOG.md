@@ -18,7 +18,7 @@ Stand 2026-12-27.
 
 **Auf der Karte ansehen**
 
-- **Probefahrt auf echten Straßen:** Der Knopf „Auf der Karte ansehen“ lässt deinen Entwurf bei deiner ersten Wache losfahren, eine Runde hin und zurück, so schnell wie eine Einsatzfahrt. Hubschrauber fliegen
+- **Probefahrt auf echten Straßen:** Der Knopf „Auf der Karte ansehen“ lässt deinen Entwurf bei deiner ersten eigenen Wache losfahren, eine Runde hin und zurück, so schnell wie eine Einsatzfahrt. Hubschrauber fliegen
 - **Vor dem Speichern:** Du siehst sofort, was du gerade änderst. Bei Anhängern und Behältern stehen die Regler für Größe und Sitz unter der Karte und wirken während der Fahrt
 - **Einstellbar:** Blaulicht an oder aus, Tag oder Nacht, einfaches bis vierfaches Tempo, mitfahren oder die Karte frei bewegen. „Hier fahren“ sucht eine neue Strecke ab der Mitte der Karte
 - **Vergleichen:** Ein Haken zeigt dasselbe Fahrzeug ohne dein Pack. Fahrzeuge probierst du allein, mit Anhänger oder mit Abrollbehälter aus
@@ -32,11 +32,11 @@ Stand 2026-12-27.
 
 **Leuchten für jede Gelegenheit**
 
-- Jede Leuchte hat jetzt eine Auswahl „Leuchtet“: mit Blaulicht wie bisher, beim Bremsen, nachts von 19 bis 7 Uhr oder immer, sobald das Fahrzeug fährt. So baust du Bremslichter, Scheinwerfer und gelbe Warnleuchten
+- Jede Leuchte hat jetzt eine Auswahl „Leuchtet“: mit Blaulicht wie bisher, beim Bremsen auf Blaulichtfahrten, nachts von 19 bis 7 Uhr oder immer, sobald das Fahrzeug fährt. So baust du Bremslichter, Scheinwerfer und gelbe Warnleuchten
 
 **Rückgängig**
 
-- „Rückgängig“ und „Wiederholen“ oben im Editor nehmen bis zu 50 Schritte zurück, solange der Editor offen ist. Haben Mitarbeiter inzwischen etwas geändert, beginnt die Liste beim Speichern von vorn
+- „Rückgängig“ und „Wiederholen“ oben im Editor nehmen bis zu 50 Änderungen an Bildern und Einstellungen zurück, solange der Editor offen ist. Haben Mitarbeiter inzwischen etwas geändert, beginnt die Liste beim Speichern von vorn
 
 **Schreitbagger**
 
