@@ -351,6 +351,7 @@
   "ownMissions.reward": 25000,
   "feature.graphicPacks": true,
   "feature.graphicGallery": true,
+  "feature.imageSearch": true,
   "graphics.maxPacks": 10,
   "graphics.maxImages": 100,
   "graphics.maxMegabytes": 25,

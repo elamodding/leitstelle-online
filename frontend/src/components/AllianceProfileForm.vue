@@ -31,7 +31,7 @@ async function save() {
   <div v-if="game.alliance" class="pane">
     <h3>So sieht euer Verbund aus</h3>
     <AllianceHeader large :item="{ ...profile, logo: game.alliance.logo, banner: game.alliance.banner }" />
-    <AlliancePictures :logo="game.alliance.logo" :banner="game.alliance.banner" :busy="busy" @upload="(kind, file) => update(() => api.uploadAllianceImage(kind, file))" @remove="(kind) => update(() => api.removeAllianceImage(kind))" @fail="game.toast($event, 'error')" />
+    <AlliancePictures :search="game.has('imageSearch')" :logo="game.alliance.logo" :banner="game.alliance.banner" :busy="busy" @upload="(kind, file) => update(() => api.uploadAllianceImage(kind, file))" @remove="(kind) => update(() => api.removeAllianceImage(kind))" @fail="game.toast($event, 'error')" />
     <form class="fields" @submit.prevent="save">
       <label class="field">Name <input v-model="profile.name" class="input" required minlength="3" maxlength="40" /></label>
       <label class="field">Kürzel <input v-model="profile.tag" class="input" required pattern="[\p{L}\p{N}]{2,6}" maxlength="6" title="2 bis 6 Buchstaben oder Ziffern" /></label>

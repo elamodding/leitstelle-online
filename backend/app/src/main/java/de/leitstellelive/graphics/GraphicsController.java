@@ -58,6 +58,11 @@ class GraphicsController {
     record MemberRequest(@NotBlank(message = "Der Name fehlt.") @Size(max = 50, message = "Diesen Spieler gibt es nicht.") String name) {
     }
 
+    /** @param name wonach andere suchen, ohne Angabe bleibt der bisherige Name */
+    record ShareRequest(@AssertTrue(message = "Bestätige, dass du die Rechte an dem Bild hast.") boolean rights,
+                        @Size(max = 60, message = "Der Name darf höchstens 60 Zeichen haben.") String name) {
+    }
+
     record SubmitRequest(@AssertTrue(message = "Bestätige, dass du die Rechte an allen Bildern hast.") boolean rights) {
     }
 
@@ -83,8 +88,10 @@ class GraphicsController {
     private final ImageStore images;
     private final RateLimiter limiter;
     private final TestDrives drives;
+    private final SharedImages shared;
 
-    GraphicsController(GraphicsService graphics, GalleryService gallery, ImageStore images, RateLimiter limiter, TestDrives drives) {
+    GraphicsController(GraphicsService graphics, GalleryService gallery, ImageStore images, RateLimiter limiter, TestDrives drives, SharedImages shared) {
+        this.shared = shared;
         this.drives = drives;
         this.graphics = graphics;
         this.gallery = gallery;
@@ -130,6 +137,35 @@ class GraphicsController {
         Images.Encoded encoded = ImageStore.encode(kind, body);
         UUID id = graphics.upload(user.id(), pack, kind, title, encoded);
         return new Created(id, graphics.of(user.id()));
+    }
+
+    /** Bilder, die andere Spieler freigegeben haben. */
+    @GetMapping("/search")
+    List<SharedImages.Found> search(@AuthenticationPrincipal SessionUser user, @RequestParam Kind kind, @RequestParam(defaultValue = "") String q,
+                                    @RequestParam(defaultValue = "0") int page) {
+        limiter.check("graphicsearch:" + user.id(), 120, Duration.ofMinutes(10));
+        graphics.requireActive();
+        return shared.search(kind, q.length() > 60 ? q.substring(0, 60) : q, Math.min(1000, Math.max(0, page)));
+    }
+
+    /** Übernimmt ein Bild aus der Bildersuche. */
+    @PostMapping("/search/{id}/copy")
+    Created take(@AuthenticationPrincipal SessionUser user, @PathVariable UUID id, @RequestParam(required = false) Long pack) {
+        limiter.check("graphics:" + user.id(), 120, Duration.ofHours(1));
+        return new Created(graphics.take(user.id(), pack, id), graphics.of(user.id()));
+    }
+
+    /** Gibt ein eigenes Bild für alle frei, das Team sieht es sich vorher an. */
+    @PostMapping("/images/{id}/share")
+    Overview share(@AuthenticationPrincipal SessionUser user, @PathVariable UUID id, @Valid @RequestBody ShareRequest request) {
+        graphics.share(user.id(), id, request.name);
+        return graphics.of(user.id());
+    }
+
+    @DeleteMapping("/images/{id}/share")
+    Overview unshare(@AuthenticationPrincipal SessionUser user, @PathVariable UUID id) {
+        graphics.unshare(user.id(), id);
+        return graphics.of(user.id());
     }
 
     @DeleteMapping("/images/{id}")

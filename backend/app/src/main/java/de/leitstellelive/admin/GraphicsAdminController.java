@@ -5,6 +5,7 @@ import de.leitstellelive.admin.PlayerService.Account;
 import de.leitstellelive.alliances.AllianceImages;
 import de.leitstellelive.core.ApiException;
 import de.leitstellelive.graphics.GalleryService.Entry;
+import de.leitstellelive.graphics.SharedImages;
 import de.leitstellelive.graphics.GalleryService;
 import de.leitstellelive.users.Role;
 import de.leitstellelive.users.SessionUser;
@@ -41,16 +42,18 @@ public class GraphicsAdminController {
                         @Size(max = 300, message = "Die Begründung darf höchstens 300 Zeichen haben.") String reason) {
     }
 
-    /** @param pending noch nicht entschiedene Einreichungen, die ältesten zuerst */
-    record Work(List<Entry> pending, List<GalleryService.ReportCase> reports, GalleryService.Usage usage) {
+    /** @param pending noch nicht entschiedene Einreichungen, die ältesten zuerst. @param images Bilder für die Bildersuche */
+    record Work(List<Entry> pending, List<SharedImages.Request> images, List<GalleryService.ReportCase> reports, GalleryService.Usage usage) {
     }
 
     private final GalleryService gallery;
     private final AllianceImages allianceImages;
     private final PlayerService players;
     private final AuditService audit;
+    private final SharedImages shared;
 
-    GraphicsAdminController(GalleryService gallery, AllianceImages allianceImages, PlayerService players, AuditService audit) {
+    GraphicsAdminController(GalleryService gallery, AllianceImages allianceImages, PlayerService players, AuditService audit, SharedImages shared) {
+        this.shared = shared;
         this.gallery = gallery;
         this.allianceImages = allianceImages;
         this.players = players;
@@ -59,7 +62,7 @@ public class GraphicsAdminController {
 
     @GetMapping
     Work work(@AuthenticationPrincipal SessionUser admin) {
-        return new Work(gallery.pending(admin.id()), gallery.reports(ModerationService.below(admin.role())), gallery.usage());
+        return new Work(gallery.pending(admin.id()), shared.waiting(), gallery.reports(ModerationService.below(admin.role())), gallery.usage());
     }
 
     @GetMapping("/packs")
@@ -95,6 +98,25 @@ public class GraphicsAdminController {
     List<GalleryService.UploadedImage> images(@RequestParam(defaultValue = "") String q, @RequestParam(defaultValue = "0") long user,
                                               @RequestParam(defaultValue = "0") int page) {
         return gallery.images(q, user, Math.max(0, page));
+    }
+
+    @PostMapping("/images/{id}/approve")
+    @Transactional
+    public void approveImage(@AuthenticationPrincipal SessionUser admin, @PathVariable UUID id) {
+        SharedImages.Request image = shared.find(id);
+        requireOther(admin, image.userId());
+        shared.decide(image, null);
+        audit.log(admin, "Bild für die Bildersuche freigegeben", new Target("player", image.userId(), image.user()), image);
+    }
+
+    /** Lehnt die Freigabe ab oder nimmt das Bild wieder aus der Bildersuche. Der Spieler behält es. */
+    @PostMapping("/images/{id}/reject")
+    @Transactional
+    public void rejectImage(@AuthenticationPrincipal SessionUser admin, @PathVariable UUID id, @Valid @RequestBody ReasonRequest body) {
+        SharedImages.Request image = shared.find(id);
+        requireMayJudge(admin, image.userId());
+        shared.decide(image, body.reason.trim());
+        audit.log(admin, "Bild nicht für die Bildersuche freigegeben", new Target("player", image.userId(), image.user()), body.reason.trim(), image, null);
     }
 
     @PostMapping("/images/{id}/delete")

@@ -478,6 +478,61 @@ class GraphicsTest extends AdminFixtures {
     }
 
     @Test
+    void sharedPicturesCanBeFoundAndCopied() throws Exception {
+        Client artist = settled();
+        Client other = settled();
+        Client moderator = admin(Role.MODERATOR);
+        String image = uploaded(artist, "ICON");
+        String tag = "Wappen" + artist.id;
+        String find = API + "/search?kind=ICON&q=leipzig%20" + tag;
+        assertThat(other.get(find).body()).as("nicht freigegeben").isEmpty();
+        assertThat(other.post(API + "/search/" + image + "/copy", null).status()).isEqualTo(404);
+        assertThat(other.post(API + "/images/" + image + "/share", Map.of("rights", true)).status()).as("fremdes Bild").isEqualTo(409);
+
+        ok(artist.post(API + "/images/" + image + "/share", Map.of("rights", true, "name", tag + " Leipzig")));
+        assertThat(other.get(find).body()).as("noch nicht geprüft").isEmpty();
+        assertThat(moderator.get(TEAM).body().get("images").toString()).contains(image);
+        ok(moderator.post(TEAM + "/images/" + image + "/approve", null));
+        assertThat(other.get(find).body()).singleElement().satisfies(f -> assertThat(f.get("author").asText()).isEqualTo(artist.name));
+        assertThat(other.get(find + "%20Dresden").body()).as("jedes Wort zählt").isEmpty();
+        assertThat(other.get(API + "/search?kind=BANNER&q=" + tag).body()).isEmpty();
+
+        Response taken = other.post(API + "/search/" + image + "/copy", null);
+        ok(taken);
+        String copy = taken.body().get("id").asText();
+        assertThat(copy).isNotEqualTo(image);
+        assertThat(other.post(API + "/search/" + image + "/copy", null).body().get("id").asText()).as("nur eine Kopie").isEqualTo(copy);
+        assertThat(other.post(API + "/images/" + copy + "/share", Map.of("rights", true)).status()).as("Kopien bleiben privat").isEqualTo(409);
+        assertThat(other.get(find).body()).hasSize(1);
+
+        ok(delete(artist, API + "/images/" + image + "/share"));
+        assertThat(other.get(find).body()).isEmpty();
+        assertThat(value("SELECT count(*) FROM graphic_images WHERE user_id = :id", other.id, Long.class)).as("Übernommenes bleibt").isEqualTo(1);
+
+        ok(moderator.post(TEAM + "/images/" + image + "/delete", Map.of("reason", "Echtes Logo")));
+        assertThat(value("SELECT count(*) FROM graphic_images WHERE user_id = :id", other.id, Long.class)).as("Kopien verschwinden mit").isZero();
+    }
+
+    @Test
+    void picturesOfPublishedPacksAreFoundByTheNameOfThePack() throws Exception {
+        Client artist = settled();
+        Client moderator = admin(Role.MODERATOR);
+        long pack = filled(artist);
+        db.sql("UPDATE graphic_packs SET name = :name WHERE id = :id").param("name", "Kreis" + artist.id).param("id", pack).update();
+        String find = API + "/search?kind=VEHICLE&q=kreis" + artist.id;
+        ok(submit(artist, pack));
+        assertThat(artist.get(find).body()).isEmpty();
+        ok(moderator.post(TEAM + "/packs/" + submission(pack) + "/approve", null));
+        assertThat(artist.get(find).body()).hasSize(1);
+        settings.set("feature.imageSearch", false);
+        try {
+            assertThat(artist.get(find).status()).isEqualTo(409);
+        } finally {
+            settings.set("feature.imageSearch", true);
+        }
+    }
+
+    @Test
     void moderatorsDoNotApproveTheirOwnPacks() throws Exception {
         Client admin = admin(Role.MODERATOR);
         long pack = filled(admin);

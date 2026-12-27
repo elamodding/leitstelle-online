@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.86.0
+
+Mit der neuen Bildersuche schaust du nach, ob jemand das Logo oder Wappen, das du brauchst, schon hochgeladen hat. Gefundene Bilder übernimmst du mit einem Klick.
+
+Stand 2026-12-27.
+
+### Für Spieler
+
+**Bildersuche für Logos, Wappen und Fahrzeuge**
+
+- **Erst suchen, dann hochladen:** Überall, wo du ein Bild auswählst, gibt es neben „Meine Bilder“ jetzt die „Bildersuche“. Das gilt für Fahrzeuge, Symbole der Wachen und Banner in den Grafikpacks
+- **Auch für Verbünde:** Wer das Logo oder das Banner des Verbunds ändern darf, findet daneben den Knopf „Bildersuche“. Nach der Auswahl schneidest du das Bild wie gewohnt zu
+- **So suchst du:** Gib zum Beispiel den Ort oder die Organisation ein. Durchsucht werden die Namen der Bilder, der Grafikpacks und der Spieler. Mehrere Wörter grenzen die Suche ein
+- **Übernehmen:** Ein Klick genügt, und du hast eine eigene Kopie. Sie bleibt dir, auch wenn der andere Spieler sein Bild später löscht oder die Freigabe beendet. Sie zählt zu deinem Speicherplatz für Bilder
+- **Was du findest:** Bilder aus Grafikpacks in der Galerie und Bilder, die jemand einzeln für alle freigegeben hat. Alles andere bleibt privat und taucht nicht auf
+- **Eigene Bilder teilen:** In „Grafikpacks“ → „Meine Bilder“ gibt es den Knopf „Für alle freigeben“. Beim Hochladen kannst du auch gleich ein Häkchen dafür setzen.
+  Dabei gibst du dem Bild den Namen, unter dem andere es finden, zum Beispiel „Wappen Musterstadt“. Das Team sieht sich
+  das Bild an, danach finden es alle. Du bekommst die Antwort ins Postfach und kannst die Freigabe jederzeit beenden
+- **Nur mit Rechten:** Gib nur Bilder frei, die du selbst gemacht hast oder weitergeben darfst
+
 ## 0.85.0
 
 Beim Bau einer Feuerwache wählst du jetzt zwischen Freiwilliger, Berufs- und Werkfeuerwehr. Das THW bekommt den Schreitbagger als eigenes Fahrzeug und die Fachgruppen Sprengen und Infrastruktur.

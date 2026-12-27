@@ -451,6 +451,7 @@ class SettingsService implements KnowledgeSource {
             number("Einnahmen", "ownMissions.reward", "Belohnung, wenn ein Einsatz eines Spielers ins Spiel für alle kommt", 10_000_000),
             system("Funktionen", "feature.ownMissions", "Eigene Einsätze der Spieler mit Galerie", Kind.BOOLEAN, 0, 1),
             system("Funktionen", "feature.graphicPacks", "Grafikpacks, eigene Symbole und Banner", Kind.BOOLEAN, 0, 1),
+            system("Funktionen", "feature.imageSearch", "Bildersuche: freigegebene Bilder anderer Spieler übernehmen", Kind.BOOLEAN, 0, 1),
             system("Funktionen", "feature.graphicGallery", "Galerie der Grafikpacks", Kind.BOOLEAN, 0, 1),
             system("Funktionen", "feature.emergencyCalls", "Notrufabfrage", Kind.BOOLEAN, 0, 1),
             system("Funktionen", "crewCalls.recorded", "Einzelruf: Besatzung antwortet mit den aufgenommenen Sätzen. Ist das aus, formuliert die KI frei, und ohne eigene "

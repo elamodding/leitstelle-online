@@ -737,6 +737,16 @@ Pack, steht dort, wer ein Bild hochgeladen hat und wem es gehört, und die Sperr
 sperren“ nimmt nur das Gestalten, spielen geht weiter. Grenzen je Spieler (Packs, Bilder, Speicherplatz, Leuchten, Rotoren und Bilder für den Flug) und die Schalter
 „Grafikpacks“ und „Galerie“ stehen unter „System“.
 
+### Bilder für die Bildersuche freigeben
+
+Spieler suchen bei der Auswahl eines Bildes auch in den Bildern der anderen. Zu finden sind Bilder aus Packs in der Galerie und einzelne Bilder, die ein Spieler für alle freigeben möchte.
+
+1. „Moderation“, Reiter „Grafiken“, „Zu erledigen“, „Bilder für die Bildersuche“: Bild und Namen ansehen, der Name entscheidet, wer es findet
+2. „Freigeben“ oder „Ablehnen“ mit Begründung. Der Spieler bekommt die Antwort ins Postfach und kann das Bild in jedem Fall selbst weiter benutzen
+
+Es gelten dieselben Regeln wie bei Grafikpacks. Unter „Alle Bilder“ steht „in der Bildersuche“ bei jedem einzeln freigegebenen Bild, „Aus der Suche nehmen“ beendet die Freigabe. Wer ein Bild übernimmt, bekommt
+eine eigene Kopie. „Löschen“ entfernt auch alle Kopien und sagt den Spielern Bescheid. Der Schalter „Bildersuche“ steht unter „System“ → „Funktionen“.
+
 ### Soundpacks freigeben
 
 Spieler geben ihrem Spiel eigene Klingeltöne, Hinweistöne und Hörner. Ohne Freigabe hört sie nur der Spieler selbst.

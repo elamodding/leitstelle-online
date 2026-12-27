@@ -2,6 +2,14 @@
 
 Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 
+## 0.86.0
+
+- **Bildersuche:** Spieler finden Bilder aus Packs in der Galerie und einzeln freigegebene Bilder und übernehmen sie als Kopie. Einzelne Bilder prüft das Team unter „Moderation“ → „Grafiken“ →
+  „Zu erledigen“, neue melden sich wie Grafikpacks von selbst. Löscht das Team ein Bild, verschwinden auch die Kopien. Worauf zu achten ist, steht im
+  [Admin-Handbuch](ADMIN-HANDBUCH.md#bilder-für-die-bildersuche-freigeben). Schalter: „System“ → „Spieleinstellungen“ → „Funktionen“ → „Bildersuche“
+- Schon jetzt durchsuchbar sind alle Bilder aus freigegebenen Packs. Wollt ihr das nicht, schaltet die Bildersuche ab
+- Die Datenbankmigration V145 läuft automatisch
+
 ## 0.85.0
 
 - **Arten von Wachen:** Jede Erweiterung einer Wache kann unter „Inhalte“ → „Gebäude“ den Haken „Art der Wache“ bekommen. Dann steht sie beim Bau zur Wahl und nicht mehr im Ausbau. Ab Werk ist das

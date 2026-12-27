@@ -48,7 +48,7 @@ public class GalleryService {
      *                 das Konto nicht mehr gibt
      * @param used     steckt in einem Pack oder in der Gestaltung einer Wache
      */
-    public record UploadedImage(UUID id, String kind, String name, long userId, String user, Long uploaderId, String uploader, int bytes, boolean used, boolean blocked,
+    public record UploadedImage(UUID id, String kind, String name, long userId, String user, Long uploaderId, String uploader, int bytes, boolean used, boolean blocked, String share,
                                 Instant createdAt) {
     }
 
@@ -209,7 +209,7 @@ public class GalleryService {
 
     /** Offene Einreichungen und gemeldete Fälle. @param roles Rollen der Betroffenen, die zählen */
     public long countOpen(List<String> roles) {
-        return db.sql("SELECT (SELECT count(*) FROM graphic_packs WHERE state = 'PENDING') + (SELECT count(*) FROM (SELECT DISTINCT r.user_id, "
+        return db.sql("SELECT (SELECT count(*) FROM graphic_packs WHERE state = 'PENDING') + (SELECT count(*) FROM graphic_images WHERE share_state = 'PENDING') + (SELECT count(*) FROM (SELECT DISTINCT r.user_id, "
                         + "r.pack_id" + REPORTS + ") c)").param("roles", roles).query(Long.class).single();
     }
 
@@ -316,7 +316,7 @@ public class GalleryService {
                 .param("query", query.trim().toLowerCase()).param("user", user).param("limit", IMAGE_PAGE)
                 .param("offset", (long) IMAGE_PAGE * page)
                 .query((rs, i) -> new UploadedImage(rs.getObject("id", UUID.class), rs.getString("kind"), rs.getString("name"),
-                        rs.getLong("user_id"), rs.getString("owner"), Sql.nullableLong(rs, "uploader"), rs.getString("uploader_name"), rs.getInt("bytes"), rs.getBoolean("used"), rs.getBoolean("blocked"),
+                        rs.getLong("user_id"), rs.getString("owner"), Sql.nullableLong(rs, "uploader"), rs.getString("uploader_name"), rs.getInt("bytes"), rs.getBoolean("used"), rs.getBoolean("blocked"), rs.getString("share_state"),
                         Sql.instant(rs, "created_at"))).list();
     }
 
@@ -345,11 +345,24 @@ public class GalleryService {
     public UploadedImage deleteImage(UUID id, String reason) {
         long owner = ownerOf(id);
         graphics.lock(owner);
+        // Danach kann niemand mehr eine Kopie davon anlegen.
+        db.sql("SELECT 1 FROM graphic_images WHERE id = :id FOR UPDATE").param("id", id).query(Integer.class).optional();
         UploadedImage image = db.sql("SELECT i.kind, i.name, i.bytes, i.created_at, u.name AS owner, x.id AS uploader, x.name AS uploader_name "
                         + "FROM graphic_images i JOIN users u ON u.id = i.user_id LEFT JOIN users x ON x.id = i.uploader_id WHERE i.id = :id").param("id", id)
                 .query((rs, i) -> new UploadedImage(id, rs.getString("kind"), rs.getString("name"), owner, rs.getString("owner"),
-                        Sql.nullableLong(rs, "uploader"), rs.getString("uploader_name"), rs.getInt("bytes"), false, false, Sql.instant(rs, "created_at"))).optional()
+                        Sql.nullableLong(rs, "uploader"), rs.getString("uploader_name"), rs.getInt("bytes"), false, false, null, Sql.instant(rs, "created_at"))).optional()
                 .orElseThrow(() -> ApiException.notFound("Dieses Bild gibt es nicht mehr."));
+        record Copy(UUID id, long userId) {
+        }
+        db.sql("SELECT id, user_id FROM graphic_images WHERE origin_id = :id ORDER BY user_id, id").param("id", id)
+                .query((rs, i) -> new Copy(rs.getObject(1, UUID.class), rs.getLong(2))).list().forEach(copy -> {
+                    graphics.lock(copy.userId);
+                    images.purge(copy.userId, copy.id);
+                    if (copy.userId != owner) {
+                        inbox.send(copy.userId, "Bild gelöscht", "Das Team hat das Bild „" + image.name + "“ gelöscht, das du aus der Bildersuche "
+                                + "übernommen hast, auch aus deinen Grafikpacks. Begründung: " + reason);
+                    }
+                });
         images.purge(owner, id);
         inbox.send(owner, "Bild gelöscht", "Das Team hat dein Bild „" + image.name + "“ gelöscht, auch aus deinen Grafikpacks. Begründung: "
                 + reason);

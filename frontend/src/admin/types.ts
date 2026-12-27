@@ -1132,6 +1132,8 @@ export interface DiscordState {
 /** Offene Arbeit an Grafikpacks. */
 export interface GraphicsWork {
   pending: GalleryEntry[]
+  /** Bilder, die in die Bildersuche sollen. */
+  images: { id: string; kind: ImageKind; name: string; userId: number; user: string; createdAt: string }[]
   reports: { userId?: number | null; packId?: number | null; name: string; reporters: { name: string; reason: string; at: string }[] }[]
   usage: { images: number; bytes: number; packs: number; published: number }
 }
@@ -1160,6 +1162,8 @@ export interface UploadedImage {
   used: boolean
   /** Wer es hochgeladen hat, darf gerade nichts gestalten. */
   blocked: boolean
+  /** Freigabe für die Bildersuche. */
+  share?: 'PENDING' | 'APPROVED' | 'REJECTED' | null
   createdAt: string
 }
 
