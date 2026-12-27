@@ -608,7 +608,7 @@ Das Grundpersonal ist im Preis enthalten:
 { "type": "feuerwache", "name": "Wache Nord", "lat": 53.08, "lon": 8.80, "volunteer": true, "vehicle": "lf-20" }
 ```
 
-`volunteer`, `vehicle`, `area` und `control` (`ILS` oder `IRLS`, nur Leitstelle) sind optional. `volunteer` geht nur bei Gebäudetypen mit `volunteerOption`. `vehicle`
+`volunteer`, `kind`, `vehicle`, `area` und `control` (`ILS` oder `IRLS`, nur Leitstelle) sind optional. `kind` ist die Art der Wache: der Schlüssel einer Erweiterung mit `atBuild`, z. B. `werkfeuerwehr` (sonst 400). Ihr Preis kommt dazu, die Bauzeit ist die längere von beiden. Im Ausbau (409) und beim Rückbau (409) gibt es sie nicht. `volunteer` geht nur bei Gebäudetypen mit `volunteerOption`. `vehicle`
 ist der Schlüssel eines Fahrzeugtyps mit `starter`; Bau und Kauf gelingen nur zusammen. Hat der Gebäudetyp `startAreas`,
 gehört zum Fahrzeug immer `area`, der Schlüssel eines Fachbereichs, der es anbietet (sonst 400). Seine `extension` ist
 dann sofort gebaut, aber nur im ersten eigenen Gebäude dieses Typs (sonst 409).

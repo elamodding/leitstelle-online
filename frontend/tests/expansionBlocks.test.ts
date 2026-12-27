@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { blocks, stageArt, together, type ExtensionState } from '@/lib/construction'
-import type { BuildingExtension } from '@/lib/types'
+import { blocks, offered, stageArt, together, type ExtensionState } from '@/lib/construction'
+import type { Building, BuildingExtension, BuildingType } from '@/lib/types'
 
 const extension = (key: string, more: Partial<BuildingExtension> = {}) =>
   ({ key, name: key, slots: 0, beds: 0, cells: 0, personnel: 0, staff: 0, classrooms: 0, storage: 0, bays: [], unlocks: [], requires: [], departments: [], ...more }) as unknown as BuildingExtension
@@ -36,5 +36,13 @@ describe('Ausbau in Blöcken', () => {
     const art = (more: Partial<BuildingExtension>) => stageArt(extension('x', more))
     expect([art({ storage: 1 }), art({ cells: 1 }), art({ bays: [{ count: 1, types: ['wlf'] }, { count: 3, types: ['ab-l'] }] }), art({ bays: [{ count: 1, types: ['anh-th', 'anh-mzb'] }] }), art({ slots: 3 })])
       .toEqual(['shelf', 'cell', 'container', 'trailer', 'garage'])
+  })
+
+  it('hides what can only be chosen when building, unless the station has it', () => {
+    const type = { extensions: [extension('werk', { atBuild: true }), extension('nur-werk', { requires: ['werk'] }), extension('drohne')] } as unknown as BuildingType
+    const station = (extensions: string[], constructions: object[] = []) => offered({ extensions, constructions } as unknown as Building, type).map((e) => e.key)
+    expect(station([])).toEqual(['drohne'])
+    expect(station(['werk'])).toEqual(['werk', 'nur-werk', 'drohne'])
+    expect(station([], [{ key: 'werk' }])).toEqual(['werk', 'nur-werk', 'drohne'])
   })
 })
