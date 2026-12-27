@@ -12,6 +12,7 @@ export const RIGHTS: { key: Right; label: string; hint: string }[] = [
   { key: 'EVENTS', label: 'Events', hint: 'Verbandsevents starten und beenden' },
   { key: 'CHAT', label: 'Chat', hint: 'Nachrichten anderer im Chat und im Forum löschen' },
   { key: 'BOARD', label: 'Termine und Umfragen', hint: 'Termine und Umfragen anlegen, Themen im Forum anheften und schließen' },
+  { key: 'RADIO', label: 'Sprechwünsche', hint: 'Sprechwünsche der anderen Mitglieder beantworten, außer jemand möchte das nicht' },
 ]
 /** Seiten des Verbundfensters. */
 export const PAGES = [

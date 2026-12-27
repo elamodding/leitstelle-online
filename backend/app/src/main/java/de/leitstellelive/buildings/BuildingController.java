@@ -88,9 +88,11 @@ class BuildingController {
     private final VehicleService vehicles;
     private final SalaryService salaries;
     private final TextFilter filter;
+    private final DismantleService dismantling;
 
     BuildingController(BuildingService buildings, ConstructionService constructions, VehicleService vehicles,
-                       SalaryService salaries, TextFilter filter) {
+                       SalaryService salaries, TextFilter filter, DismantleService dismantling) {
+        this.dismantling = dismantling;
         this.buildings = buildings;
         this.constructions = constructions;
         this.vehicles = vehicles;
@@ -130,6 +132,18 @@ class BuildingController {
     BuildingService.Building extend(@AuthenticationPrincipal SessionUser user, @PathVariable long id,
                                     @Valid @RequestBody ExtendRequest body) {
         return constructions.extend(user.id(), id, body.key);
+    }
+
+    /** Was es beim Rückbau oder beim Abbruch des Baus zurückgibt. */
+    @GetMapping("/{id}/extensions/{key}/removal")
+    DismantleService.Removal removal(@AuthenticationPrincipal SessionUser user, @PathVariable long id, @PathVariable String key) {
+        return dismantling.removal(user.id(), id, key);
+    }
+
+    /** @param refund Erstattung, die dem Spieler angezeigt wurde */
+    @DeleteMapping("/{id}/extensions/{key}")
+    BuildingService.Building removeExtension(@AuthenticationPrincipal SessionUser user, @PathVariable long id, @PathVariable String key, @RequestParam long refund) {
+        return dismantling.remove(user.id(), id, key, refund);
     }
 
     @PutMapping("/{id}/specialization")

@@ -25,7 +25,11 @@ import de.leitstellelive.vehicles.VehicleRepository.Vehicle;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.TreeSet;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.ApplicationArguments;
@@ -130,6 +134,45 @@ public class VehicleService implements JobHandler, ApplicationRunner {
         vehicles.lock(vehicleId);
         vehicles.setStandby(vehicleId, standby);
         events.publishEvent(new VehicleChanged(userId, vehicleId));
+        return vehicles.find(vehicleId).orElseThrow();
+    }
+
+    /**
+     * Koppelt zwei eigene Fahrzeuge fest aneinander, etwa RTW und NEF: Wird eins ausgewählt, kommt das andere mit. Ein
+     * Fahrzeug hat höchstens einen Partner, eine frühere Kopplung endet auf beiden Seiten.
+     *
+     * @param partnerId {@code null} löst die Kopplung
+     */
+    @Transactional
+    public Vehicle pair(long userId, long vehicleId, Long partnerId) {
+        if (partnerId != null && partnerId == vehicleId) {
+            throw ApiException.badRequest("Ein Fahrzeug lässt sich nicht mit sich selbst koppeln.");
+        }
+        Set<Long> ids = new TreeSet<>(Set.of(vehicleId));
+        if (partnerId != null) {
+            ids.add(partnerId);
+        }
+        Map<Long, Long> before = new TreeMap<>();
+        for (Vehicle vehicle : vehicles.findAll(ids)) {
+            if (vehicle.userId() == userId) {
+                before.put(vehicle.id(), vehicle.partnerId());
+            }
+        }
+        if (!before.keySet().equals(ids)) {
+            throw ApiException.notFound("Fahrzeug nicht gefunden.");
+        }
+        Set<Long> all = new TreeSet<>(ids);
+        before.values().stream().filter(Objects::nonNull).forEach(all::add);
+        all.forEach(vehicles::lock);
+        for (Vehicle vehicle : vehicles.findAll(ids)) {
+            if (!Objects.equals(vehicle.partnerId(), before.get(vehicle.id()))) {
+                throw ApiException.conflict("Die Kopplung hat sich gerade geändert. Bitte versuche es noch einmal.");
+            }
+        }
+        for (long id : all) {
+            vehicles.setPartner(id, partnerId == null || !ids.contains(id) ? null : id == vehicleId ? partnerId : Long.valueOf(vehicleId));
+            events.publishEvent(new VehicleChanged(userId, id));
+        }
         return vehicles.find(vehicleId).orElseThrow();
     }
 

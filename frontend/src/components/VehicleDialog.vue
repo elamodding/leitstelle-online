@@ -118,6 +118,15 @@ async function saveDuty() {
 const fitAirHorn = () => run(() => api.fitAirHorn(props.id))
 const military = computed(() => type.value?.org === 'bundeswehr' && type.value.capabilities.callsign !== 'sar')
 const toggleStandby = () => run(() => api.standby(props.id, !vehicle.value?.standby))
+/** Eigene Fahrzeuge zum Koppeln, nach Wachen geordnet, die eigene Wache zuerst. */
+const partners = computed(() => {
+  const own = [...game.vehicles.values()].filter((v) => v.id !== props.id && v.userId === vehicle.value?.userId)
+  const groups = new Map<number, Vehicle[]>()
+  own.forEach((v) => groups.set(v.buildingId, [...(groups.get(v.buildingId) ?? []), v]))
+  return [...groups].map(([id, list]) => ({ id, name: game.buildings.get(id)?.name ?? 'Wache', list: list.sort((a, b) => a.callsign.localeCompare(b.callsign, 'de', { numeric: true })) }))
+    .sort((a, b) => Number(b.id === vehicle.value?.buildingId) - Number(a.id === vehicle.value?.buildingId) || a.name.localeCompare(b.name, 'de'))
+})
+const pair = (event: Event) => run(() => api.pair(props.id, Number((event.target as HTMLSelectElement).value) || undefined))
 const toggleDoctor = () => run(() => api.setDoctorPickup(props.id, !vehicle.value?.doctorPickup), true)
 const toggleService = () => run(() => api.setOutOfService(props.id, !vehicle.value?.outOfService))
 async function rename() {
@@ -218,6 +227,19 @@ const STATES: Record<VehicleMission['state'], string> = { OPEN: 'läuft', DONE: 
       <label class="text doctor">
         <input type="checkbox" :checked="vehicle.standby" :disabled="busy" @change="toggleStandby" /> Sofortbereitschaft
         <span class="muted">Rückt deutlich schneller aus als der Rest der Kaserne. Das geht für {{ game.limits.standbyVehicles }} Fahrzeuge, in großen Kasernen für die Hälfte.</span>
+      </label>
+    </template>
+
+    <template v-if="partners.length">
+      <h3>Fest gekoppelt</h3>
+      <label class="text doctor">
+        <select :value="vehicle.partnerId ?? ''" :disabled="busy" aria-label="Fest gekoppeltes Fahrzeug" @change="pair">
+          <option value="">Mit keinem Fahrzeug</option>
+          <optgroup v-for="group in partners" :key="group.id" :label="group.name">
+            <option v-for="v in group.list" :key="v.id" :value="v.id">{{ v.callsign }}{{ v.partnerId && v.partnerId !== vehicle.id ? ' (schon gekoppelt)' : '' }}</option>
+          </optgroup>
+        </select>
+        <span class="muted">Wählst du eins von beiden für einen Einsatz aus, ist das andere gleich mit ausgewählt, wenn es frei ist. Disponenten schicken auch beide.</span>
       </label>
     </template>
 

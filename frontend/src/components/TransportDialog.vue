@@ -16,12 +16,12 @@ const options = ref<TransportOptions>()
 const failed = ref(false)
 const busy = ref(false)
 
-const vehicle = computed(() => game.vehicles.get(props.vehicleId))
+const vehicle = computed(() => game.findVehicle(props.vehicleId))
 const patient = computed(() => options.value?.person.kind !== 'PRISONER')
 const wanted = computed(() => [...new Set(options.value?.persons.map((p) => p.department).filter(Boolean))].join(', '))
 const place = computed(() => (patient.value ? 'Betten' : 'Zellen'))
 /** Nur Leichtverletzte: Das kann die Besatzung künftig allein entscheiden. */
-const light = computed(() => patient.value && !!options.value?.persons.every((p) => p.severity === 3 || !p.condition))
+const light = computed(() => !!vehicle.value && game.isMine(vehicle.value) && patient.value && !!options.value?.persons.every((p) => p.severity === 3 || !p.condition))
 const autoTransport = () => game.changeSettings({ autoTransport: !game.me?.settings.autoTransport })
 
 async function load() {

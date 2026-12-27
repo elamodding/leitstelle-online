@@ -27,6 +27,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Collectors;
@@ -302,6 +303,17 @@ public class Dispatchers implements JobHandler, ApplicationRunner {
         Set<Long> more = missionService.reinforcements(userId, missionId, stations, false);
         if (!more.isEmpty()) {
             missionService.alarm(userId, missionId, more, Busy.REJECT);
+            bringPartners(userId, missionId, more);
+        }
+    }
+
+    /** Fest gekoppelte Fahrzeuge kommen mit, soweit sie gerade frei sind. Fehlt eins, hält das den Einsatz nicht auf. */
+    private void bringPartners(long userId, long missionId, Set<Long> alarmed) {
+        Set<Long> partners = new TreeSet<>(db.sql("SELECT p.id FROM vehicles v JOIN vehicles p ON p.id = v.partner_id WHERE v.id IN (:ids) AND v.current_mission_id = :mission "
+                        + "AND p.status IN (1, 2) AND p.current_mission_id IS NULL AND p.staging_id IS NULL").param("ids", alarmed).param("mission", missionId)
+                .query(Long.class).list());
+        if (!partners.isEmpty()) {
+            missionService.alarm(userId, missionId, partners, Busy.REJECT);
         }
     }
 
@@ -397,6 +409,7 @@ public class Dispatchers implements JobHandler, ApplicationRunner {
                 + Math.round(factor * 100) + " % der Credits.", now);
         db.sql("UPDATE dispatchers SET handled = CASE WHEN shift_day = :day THEN handled + 1 ELSE 1 END, shift_day = :day "
                 + "WHERE id = :id").param("day", LocalDate.now(ZONE)).param("id", worker.id).update();
+        bringPartners(userId, id, chosen);
         missionService.changed(mission);
         buildings.find(worker.buildingId).ifPresent(buildings::changed);
         return true;

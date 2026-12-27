@@ -30,9 +30,11 @@ const away = (m: Member) => {
 }
 const { sorted, sortBy, ariaSort } = useSorting(
   computed(() => props.members),
-  { name: (m) => m.name, trainings: trainingsOf, vehicle: (m) => vehicleOf(m)?.callsign ?? '' },
+  { name: (m) => m.name, rank: (m) => m.missions, age: (m) => m.age ?? 0, trainings: trainingsOf, vehicle: (m) => vehicleOf(m)?.callsign ?? '' },
   'name',
 )
+/** Dienstgrad und Alter, falls das Spiel eine Laufbahn kennt. */
+const careers = computed(() => props.members.some((m) => m.rank))
 const chosen = computed(() => props.members.filter((m) => selected.value.has(m.id) && !away(m)))
 
 function toggle(member: Member) {
@@ -64,11 +66,14 @@ async function dismiss() {
     <button type="button" class="btn dismiss" :disabled="busy || !chosen.length" @click="dismiss" @blur="confirming = false">{{ confirming ? `${chosen.length} wirklich entlassen?` : `Ausgewählte entlassen (${chosen.length})` }}</button>
   </div>
   <p v-if="minimum" class="text muted">Entlassen geht nur, solange danach mindestens {{ minimum }} Personen hier bleiben.</p>
+  <p v-if="careers" class="text muted">Mit jedem Einsatz sammelt dein Personal Erfahrung und steigt im Dienstgrad auf. Wer in den Ruhestand geht, arbeitet vorher seine Nachfolge ein: Ausbildungen und Platz im Fahrzeug bleiben.</p>
   <table class="table" data-guide="staff-list">
     <thead>
       <tr>
         <th scope="col"><span class="sr">Auswahl</span></th>
         <SortHeader :sort="ariaSort('name')" @sort="sortBy('name')">Name</SortHeader>
+        <SortHeader v-if="careers" :sort="ariaSort('rank')" @sort="sortBy('rank')">Dienstgrad</SortHeader>
+        <SortHeader v-if="careers" :sort="ariaSort('age')" @sort="sortBy('age')">Alter</SortHeader>
         <SortHeader :sort="ariaSort('trainings')" @sort="sortBy('trainings')">Ausbildungen</SortHeader>
         <SortHeader :sort="ariaSort('vehicle')" @sort="sortBy('vehicle')">Einteilung</SortHeader>
       </tr>
@@ -79,6 +84,8 @@ async function dismiss() {
           <input type="checkbox" :checked="selected.has(member.id) && !away(member)" :disabled="away(member)" :aria-label="`${member.name} auswählen`" @change="toggle(member)" />
         </td>
         <td>{{ member.name }}</td>
+        <td v-if="careers">{{ member.rank ?? '–' }} <small class="muted count">{{ member.missions }} {{ member.missions === 1 ? 'Einsatz' : 'Einsätze' }}</small></td>
+        <td v-if="careers">{{ member.age }}</td>
         <td>
           {{ trainingsOf(member) || '–' }}
           <small v-if="member.course && member.courseEndsAt" class="course">
@@ -97,6 +104,7 @@ async function dismiss() {
 .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 0 10px 8px; }
 .dismiss { margin-left: auto; }
 .text { padding: 0 10px 8px; }
+.count { display: block; }
 .course { display: block; color: var(--fms-3); }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 h3 { padding: 14px 10px 8px; font-size: 15px; }

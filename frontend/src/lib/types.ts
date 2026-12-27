@@ -87,6 +87,8 @@ export interface PlayerSettings {
   situationReports: boolean
   /** Leichtverletzte bringt die Besatzung selbst ins nächste passende Krankenhaus. */
   autoTransport: boolean
+  /** Wer im Verbund das Recht dazu hat, darf meine Sprechwünsche beantworten. */
+  leaderRadio?: boolean
   /** Steht namentlich in der Liste, wer gerade spielt. */
   showOnline?: boolean
   /** Die Einführung für neue Spieler läuft. */
@@ -524,6 +526,10 @@ export interface Member {
   courseId?: number
   /** Fahrzeug, das die Person zur Schule bringt und wieder heim. */
   tripVehicleId?: number
+  /** Beides fehlt, wenn die Laufbahn abgeschaltet ist. */
+  age?: number
+  rank?: string
+  missions: number
 }
 
 /** `role`: beliebiges Fahrzeug mit dieser Funktion, `type`: genau dieser Fahrzeugtyp. */
@@ -631,6 +637,8 @@ export interface Vehicle {
   drone?: boolean
   /** Sofortbereitschaft bei der Bundeswehr. */
   standby?: boolean
+  /** Fest gekoppeltes Fahrzeug, wird beim Auswählen mit ausgewählt. */
+  partnerId?: number
   /** Bringt Leute zu einem Lehrgang, wartet dort oder fährt sie heim, die ganze Zeit im Status 6. */
   schoolTrip?: boolean
   /** Dieser Lehrgang, fehlt auf dem Heimweg. */
@@ -948,7 +956,7 @@ export interface CrewCall {
   createdAt: string
 }
 
-export type Right = 'PROFILE' | 'NOTICE' | 'MEMBERS' | 'RANKS' | 'FINANCE' | 'SCHOOLS' | 'MAJOR' | 'EVENTS' | 'CHAT' | 'BOARD'
+export type Right = 'PROFILE' | 'NOTICE' | 'MEMBERS' | 'RANKS' | 'FINANCE' | 'SCHOOLS' | 'MAJOR' | 'EVENTS' | 'CHAT' | 'BOARD' | 'RADIO'
 
 /** Rang im Verbund, jeder Verbund legt seine selbst fest. */
 export interface Rank {

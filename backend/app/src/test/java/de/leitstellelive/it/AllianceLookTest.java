@@ -73,7 +73,7 @@ class AllianceLookTest extends AdminFixtures {
         JsonNode ranks = saved.body().get("ranks");
         assertThat(ranks.findValuesAsText("name")).containsExactly("Wehrführung", "Zugführung", "Schatzmeister", "Anwärter");
         assertThat(ranks.at("/1/color").asText()).isEqualTo("#12b886");
-        assertThat(ranks.at("/0/rights")).hasSize(10);
+        assertThat(ranks.at("/0/rights")).hasSize(11);
         assertThat(rankOf(a.get(2))).isEqualTo("Schatzmeister");
         assertThat(rankOf(a.get(1))).as("Rang gestrichen").isEqualTo("Anwärter");
         assertThat(state(a.get(3)).at("/alliance/rights/0").asText()).as("Rechte gelten auch unten").isEqualTo("MAJOR");

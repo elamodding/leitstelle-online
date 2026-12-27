@@ -243,6 +243,8 @@ export const api = {
   /** `fee`: Kosten, die dem Spieler angezeigt wurden. */
   renameBuilding: (building: Building, name: string) => request<Building>('PUT', `${site(building)}/name`, { name }),
   moveBuilding: (building: Building, lat: number, lon: number, fee: number) => request<Building>('PUT', `${site(building)}/position`, { lat, lon, fee }),
+  extensionRemoval: (id: number, key: string) => request<{ refund: number; running: boolean }>('GET', `/api/v1/buildings/${id}/extensions/${key}/removal`),
+  removeExtension: (id: number, key: string, refund: number) => request<Building>('DELETE', `/api/v1/buildings/${id}/extensions/${key}?refund=${refund}`),
   demolition: (building: Building) => request<Demolition>('GET', `${site(building)}/demolition`),
   /** `fee`: Kosten, die der Spieler gesehen und bestätigt hat. */
   demolish: (building: Building, fee: number) => request<void>('DELETE', `${site(building)}?fee=${fee}`),
@@ -427,6 +429,7 @@ export const api = {
   /** Schickt eigene Fahrzeuge heim, die am Einsatz niemand mehr braucht. */
   recallSurplus: (missionId: number) => request<{ vehicles: number }>('POST', `/api/v1/missions/${missionId}/recall-surplus`),
   weather: (at: { lat: number; lon: number }) => request<WeatherNow>('GET', `/api/v1/weather?lat=${at.lat}&lon=${at.lon}`),
+  pair: (vehicleId: number, partnerId?: number) => request<Vehicle>('PUT', `/api/v1/vehicles/${vehicleId}/partner`, { partnerId }),
   standby: (vehicleId: number, standby: boolean) => request<Vehicle>('PUT', `/api/v1/vehicles/${vehicleId}/standby`, { standby }),
   answerCall: (missionId: number) => request<void>('POST', `/api/v1/missions/${missionId}/call/answer`),
   saveProtocol: (missionId: number, fields: Protocol) =>

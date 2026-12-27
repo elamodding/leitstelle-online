@@ -415,6 +415,8 @@ export const useGame = defineStore('game', () => {
   /** Schulen darf auch die Ausbildungsleitung bauen, alles andere nur die Finanzen. */
   const canBuild = (type?: BuildingType) => can(type?.capacity.classrooms ? 'SCHOOLS' : 'FINANCE')
   const isMine = (item: { userId: number }) => item.userId === me.value?.id
+  /** Eigene Sprechwünsche und mit dem Recht dazu auch die der anderen Mitglieder. */
+  const mayAnswer = (item: { userId: number }) => isMine(item) || (can('RADIO') && !viewedPlayer)
   const memberName = (id: number) => alliance.value?.members.find((m) => m.id === id)?.name ?? 'Unbekannt'
 
   function serverNow() {
@@ -934,7 +936,7 @@ export const useGame = defineStore('game', () => {
         } else if (!radio.value.some((r) => r.id === event.data.id)) {
           const list = [event.data, ...radio.value].sort((a, b) => b.id - a.id)
           // Offene Sprechwünsche bleiben stehen, auch wenn viele neue Meldungen kommen.
-          radio.value = list.filter((r, i) => i < RADIO_LIMIT || (r.status === 5 && isMine(r)))
+          radio.value = list.filter((r, i) => i < RADIO_LIMIT || (r.status === 5 && mayAnswer(r)))
           if (isMine(event.data)) hearRadio(event.data)
         }
         break
@@ -1264,7 +1266,7 @@ export const useGame = defineStore('game', () => {
     funds, beginPractice, endPractice, placing, focus, mapCenter, selectedVehicleId, sound, now, maxMissions, stationLimit, vehicleType, equipmentType, typeOf, peopleAt, usedSlots, takenSlots, freeStorage, buildingType,
     serverNow, toast, attempt, expectLive, start, logout, setTempo, togglePause, toggleSound, focusOn, locate,
     setTutorial, saveSettings, changeSettings, unsaved, openTransport, closeTransport, answerReport, canListen, listen, ambience, toggleAmbience, closeAfterAlarm, toggleCloseAfterAlarm, openPatient, closePatient, closeShop, closeVehicle, apply, vehicleRoles, schoolsVersion, trainings, aao, limits,
-    alliance, allianceRequests, majorTemplates, chat, inboxUnread, promotion, reward, cheer, simple, notice, comrades, memberBuildings, comradeVehicles, looks, designs, loadDesigns, findVehicle, vehiclesAt, shownMissions, can, canBuild, isMine, memberName,
+    alliance, allianceRequests, majorTemplates, chat, inboxUnread, promotion, reward, cheer, simple, notice, comrades, memberBuildings, comradeVehicles, looks, designs, loadDesigns, findVehicle, vehiclesAt, shownMissions, can, canBuild, isMine, mayAnswer, memberName,
     outdated, checkVersion, chatSound, toggleChatSound, voice, toggleVoice, toggleAllianceRadio, world, has, buildingPrice, extensionPrice, removeBuilding, levelPrice, buildSeconds, vehiclePrice, newsUnread,
     setRewards, reportOf, statusOf, markNewsRead, ticketChange, banners, hideBanner, runningEvents, notes, noteOf, writeNote, ignored, ignorePlayer, shownChat, darkMap, patrols, traffic,
   }

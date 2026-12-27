@@ -104,6 +104,15 @@ class VehicleController {
         return vehicles.fitAirHorn(user.id(), id);
     }
 
+    record PartnerRequest(Long partnerId) {
+    }
+
+    /** Koppelt es fest an ein anderes, ohne {@code partnerId} endet die Kopplung. */
+    @PutMapping("/api/v1/vehicles/{id}/partner")
+    Vehicle pair(@AuthenticationPrincipal SessionUser user, @PathVariable long id, @RequestBody PartnerRequest body) {
+        return vehicles.pair(user.id(), id, body.partnerId);
+    }
+
     @PatchMapping("/api/v1/vehicles/{id}")
     Vehicle rename(@AuthenticationPrincipal SessionUser user, @PathVariable long id,
                    @Valid @RequestBody RenameRequest body) {

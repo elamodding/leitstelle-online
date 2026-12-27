@@ -8,7 +8,7 @@ import { ORG_KEYS, ORGS } from '@/lib/orgs'
 import { lackText, needRows, suggest } from '@/lib/needs'
 import { chooseVehicles, describePreset } from '@/lib/aao'
 import type { AaoPreset, PlayerSettings, TravelTime, Vehicle } from '@/lib/types'
-import { availability, DISTANCES, inRange, inReach, type Availability } from '@/lib/vehicles'
+import { availability, DISTANCES, inRange, inReach, partnersOf, type Availability } from '@/lib/vehicles'
 import { useMissionList } from '@/missionList'
 import AaoBar, { type AaoPreview } from './AaoBar.vue'
 import AlarmTray from './AlarmTray.vue'
@@ -114,11 +114,15 @@ watch(timesKey, () => {
   void loadTimes()
 }, { immediate: true })
 
-function toggle(vehicle: Vehicle) {
-  const state = availability(vehicle, props.id)
-  if (!selected.value.delete(vehicle.id) && state) {
-    selected.value.set(vehicle.id, { state, missionId: vehicle.missionId })
+/** Wählt Fahrzeuge aus. Fest gekoppelte kommen mit, solange sie frei sind, und lassen sich einzeln wieder abwählen. */
+function add(wanted: Vehicle[]) {
+  for (const vehicle of [...wanted, ...partnersOf(wanted, candidates.value, props.id)]) {
+    const state = availability(vehicle, props.id)
+    if (state && !selected.value.has(vehicle.id)) selected.value.set(vehicle.id, { state, missionId: vehicle.missionId })
   }
+}
+function toggle(vehicle: Vehicle) {
+  if (!selected.value.delete(vehicle.id)) add([vehicle])
 }
 
 /** Was für diesen Einsatz schon eingeplant ist. */
@@ -146,7 +150,7 @@ function choosePreset(preset: AaoPreset) {
   }
   const untouched = !selected.value.size
   const { vehicles: found, missing: short } = pickFor(preset)
-  found.forEach(toggle)
+  add(found)
   if (short.length) {
     game.toast(`${preset.name}, nicht verfügbar: ${describePreset(short, game.vehicleRoles, game.vehicleTypes, (id) => game.buildings.get(id)?.name)}`, 'error')
   } else if (!found.length) {
@@ -169,7 +173,7 @@ function chooseSuitable() {
   const seconds = (v: Vehicle) => times.value.get(v.id)?.seconds ?? 0
   const pool = candidates.value.filter((v) => availability(v, props.id) === 'free' && (timesFailed.value || times.value.has(v.id)) && inRange(game.typeOf(v), times.value.get(v.id), settings))
     .sort((a, b) => seconds(a) - seconds(b) || a.id - b.id)
-  suggest(mission.value, chosen.value, pool, game).forEach(toggle)
+  add(suggest(mission.value, chosen.value, pool, game))
   const open = needRows(mission.value, chosen.value, game).filter((r) => r.missing > 0)
   if (open.length) game.toast(`Das haben deine freien Fahrzeuge nicht: ${lackText(open.map((r) => ({ ...r.need, label: r.label, required: r.missing, present: 0 })))}`, 'error')
 }

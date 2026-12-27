@@ -18,6 +18,7 @@ const scheme = ref(game.me?.settings.callsignScheme ?? '')
 const allianceRadio = ref(game.me?.settings.allianceRadio ?? true)
 const calls = ref(game.me?.settings.calls ?? 'SOME')
 const reports = ref(game.me?.settings.situationReports ?? false)
+const leaderRadio = ref(game.me?.settings.leaderRadio ?? true)
 const autoTransport = ref(game.me?.settings.autoTransport ?? false)
 const foreignDesigns = ref(game.me?.settings.foreignDesigns ?? true)
 const showOnline = ref(game.me?.settings.showOnline ?? true)
@@ -43,7 +44,7 @@ async function save() {
   const profile = await game.attempt(async () => {
     // Der Funk braucht danach einen neuen Stand, das übernimmt der Schalter im Spiel.
     if (radioChanged) await game.toggleAllianceRadio()
-    return game.saveSettings({ allianceRadio: allianceRadio.value, calls: calls.value, situationReports: reports.value, autoTransport: autoTransport.value, showOnline: showOnline.value, simple: simple.value, callsignScheme: scheme.value, foreignDesigns: foreignDesigns.value })
+    return game.saveSettings({ allianceRadio: allianceRadio.value, calls: calls.value, situationReports: reports.value, autoTransport: autoTransport.value, leaderRadio: leaderRadio.value, showOnline: showOnline.value, simple: simple.value, callsignScheme: scheme.value, foreignDesigns: foreignDesigns.value })
   })
   busy.value = false
   if (!profile) return
@@ -68,6 +69,7 @@ async function save() {
         <small class="muted">Vorhandene Fahrzeuge behalten ihren Namen. In den Fahrzeugdetails kannst du jeden Namen ändern.</small>
       </label>
       <label class="check"><input v-model="allianceRadio" type="checkbox" /> Funk der Verbundsmitglieder mithören</label>
+      <label v-if="game.alliance" class="check"><input v-model="leaderRadio" type="checkbox" /><span>Die Verbandsleitung darf meine Sprechwünsche beantworten <small class="muted">Dann stehen deine Fahrzeuge nicht herum, wenn du gerade nicht da bist. Wer das darf, legt der Verband bei den Rängen fest.</small></span></label>
       <label v-if="game.has('graphicPacks')" class="check"><input v-model="foreignDesigns" type="checkbox" /> Symbole, Banner und Fahrzeugbilder der Verbundsmitglieder zeigen</label>
       <PlayStyleFields v-model:calls="calls" v-model:reports="reports" />
       <label class="check"><input v-model="autoTransport" type="checkbox" /> Leichtverletzte und Krankentransporte fahren ohne Sprechwunsch ins nächste passende Krankenhaus</label>

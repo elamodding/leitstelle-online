@@ -15,14 +15,16 @@ import org.springframework.web.bind.annotation.RestController;
 class RadioController {
 
     private final SituationReports reports;
+    private final RadioDuty duty;
 
-    RadioController(SituationReports reports) {
+    RadioController(SituationReports reports, RadioDuty duty) {
+        this.duty = duty;
         this.reports = reports;
     }
 
     @PostMapping("/{id}/answer")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void answer(@AuthenticationPrincipal SessionUser user, @PathVariable long id) {
-        reports.answer(user.id(), id);
+        reports.answer(duty.ofMessage(user.id(), id), id);
     }
 }
