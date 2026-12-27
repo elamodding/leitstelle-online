@@ -32,6 +32,8 @@ import de.leitstellelive.routing.Route;
 import de.leitstellelive.staff.PersonnelService;
 import de.leitstellelive.staff.VolunteerCrews;
 import de.leitstellelive.vehicles.CrewReport;
+import de.leitstellelive.vehicles.DroppedContainers.Dropped;
+import de.leitstellelive.vehicles.DroppedContainers;
 import de.leitstellelive.vehicles.Journeys;
 import de.leitstellelive.vehicles.Turnout;
 import de.leitstellelive.vehicles.VehicleRepository.Vehicle;
@@ -100,6 +102,7 @@ public class MissionService {
     }
 
     private final MissionRepository missions;
+    private final DroppedContainers containers;
     private final VehicleRepository vehicles;
     private final VehicleService vehicleService;
     private final RequirementRules rules;
@@ -126,13 +129,14 @@ public class MissionService {
     private final ApplicationEventPublisher events;
     private final TransactionTemplate tx;
 
-    MissionService(MissionRepository missions, VehicleRepository vehicles, VehicleService vehicleService,
+    MissionService(MissionRepository missions, DroppedContainers containers, VehicleRepository vehicles, VehicleService vehicleService,
                           RequirementRules rules, PersonCare care, EmergencyCalls calls, PersonRepository persons, PatientConditions conditions, Catalog catalog,
                    Journeys journeys, Turnout turnout, CrewReport crewReport, DoctorPickup doctors, VolunteerCrews crews,
                    PersonnelService personnel, BuildingService buildings, TreasuryService treasury, Memberships memberships,
                           RadioService radio, GameSettings settings, JobService jobs, BoosterService boosters, UserService users, EventService gameEvents,
                           ApplicationEventPublisher events, TransactionTemplate tx) {
         this.missions = missions;
+        this.containers = containers;
         this.vehicles = vehicles;
         this.vehicleService = vehicleService;
         this.rules = rules;
@@ -704,7 +708,8 @@ public class MissionService {
         List<Vehicle> counting = new ArrayList<>(vehicles.ofMission(missionId).stream().filter(Vehicle::atScene)
                 .toList());
         counting.addAll(without(vehicles.transportedFrom(missionId), counting));
-        List<Unit> units = units(counting);
+        List<Unit> units = new ArrayList<>(units(counting));
+        units.addAll(standing(missionId, counting));
         boolean fulfilled = !counting.isEmpty() && rules.evaluate(mission.requirements(), units).stream()
                 .allMatch(s -> s.missing() == 0);
         double speed = rules.pumpSpeed(mission.requirements(), units, settings.getDouble("missions.pumpMaxFactor"))
@@ -773,7 +778,8 @@ public class MissionService {
     /** Haben fremde Fahrzeuge die Arbeit miterledigt oder schon jemanden weggebracht? Dann steht ihnen ein Anteil zu. */
     boolean isOwedToOthers(Mission mission) {
         return (isWorkDone(mission) ? present(mission.id()) : vehicles.transportedFrom(mission.id())).stream()
-                .anyMatch(v -> v.userId() != mission.userId());
+                .anyMatch(v -> v.userId() != mission.userId())
+                || isWorkDone(mission) && containers.ofMission(mission.id()).stream().anyMatch(c -> c.userId() != mission.userId());
     }
 
     /**
@@ -828,20 +834,25 @@ public class MissionService {
         Map<String, Integer> needs = PersonCare.allNeeds(persons.ofMission(mission.id()));
         Map<Long, Integer> counts = new TreeMap<>();
         // Social-Media-Konten helfen mit, nehmen den anderen aber nichts weg.
-        Set<Long> social = users.social(present.stream().map(Vehicle::userId).collect(Collectors.toSet()));
+        List<Dropped> dropped = containers.ofMission(mission.id());
+        Set<Long> social = users.social(Stream.concat(present.stream().map(Vehicle::userId), dropped.stream().map(Dropped::userId))
+                .collect(Collectors.toSet()));
         List<Unit> used = new ArrayList<>();
         long before = 0;
         boolean leaderOpen = led;
-        for (Vehicle vehicle : present) {
-            used.addAll(units(List.of(vehicle)));
+        List<Helper> helpers = new ArrayList<>(present.stream().map(v -> new Helper(v.userId(), units(List.of(v)).get(0))).toList());
+        // Ein abgesetzter Behälter zählt wie ein Fahrzeug. Zuletzt, damit niemand mit ihm andere verdrängt.
+        dropped.forEach(c -> helpers.add(new Helper(c.userId(), standing(c))));
+        for (Helper helper : helpers) {
+            used.add(helper.unit);
             long after = rules.evaluate(mission.requirements(), used).stream()
                     .mapToLong(s -> Math.min(s.present(), s.required())).sum()
                     + PersonCare.covered(needs, used.stream().map(Unit::type).toList());
             boolean leads = leaderOpen && isCommand(used.get(used.size() - 1));
             leaderOpen &= !leads;
             if (after > before || leads) {
-                if (!social.contains(vehicle.userId())) {
-                    counts.merge(vehicle.userId(), 1, Integer::sum);
+                if (!social.contains(helper.userId)) {
+                    counts.merge(helper.userId, 1, Integer::sum);
                 }
                 before = after;
             } else {
@@ -854,6 +865,9 @@ public class MissionService {
         }
         return split(credits, mission.major() ? 0 : settings.getDouble("alliance.ownerShare"),
                 mission.userId(), counts);
+    }
+
+    private record Helper(long userId, Unit unit) {
     }
 
     /** Rundungsreste gehen an den Besitzer, bei Großlagen ({@code fixed} 0) an den ersten Beteiligten. */
@@ -1001,18 +1015,19 @@ public class MissionService {
         return new MissionView(m.id(), m.version(), chosen == null ? "call" : chosen.org(), m.knownKeyword(), null,
                 EmergencyCalls.opening(m.call()), EmergencyCalls.knowsLocation(m) ? m.address() : "", position.lat(), position.lon(),
                 credits, duration, duration * 1000L, null, 1, m.createdAt(), assigned.size(), 0, Map.of(),
-                status(requirements.size(), requirements, Map.of(), List.of(), List.of(), List.of()),
-                status(requirements.size(), requirements, Map.of(), List.of(), join(assigned, followers), List.of()),
+                status(requirements.size(), requirements, Map.of(), List.of(), List.of(), List.of(), List.of()),
+                status(requirements.size(), requirements, Map.of(), List.of(), join(assigned, followers), List.of(), List.of()),
                 rules.helpfulTypes(requirements, catalog.vehicleTypes()),
                 rules.helpfulEquipment(requirements, catalog.equipmentTypes()), List.of(), missions.reports(m.id()),
                 m.userId(), m.ownerName(), m.allianceId(), m.major(), false, null, Map.of(), m.special(),
                 assigned.stream().map(Vehicle::id).toList(), queued(followers), EmergencyCalls.view(m),
-                m.call().protocol(), m.dispatcher());
+                m.call().protocol(), m.dispatcher(), List.of());
     }
 
     private MissionView toFullView(Mission m) {
         List<Vehicle> assigned = vehicles.ofMission(m.id());
         List<Vehicle> followers = vehicles.followersOf(m.id());
+        List<Dropped> dropped = containers.ofMission(m.id());
         List<Vehicle> onSite = assigned.stream().filter(Vehicle::atScene).toList();
         List<PersonRepository.Person> people = persons.ofMission(m.id());
         // Ohne Personen kann auch niemand abtransportiert worden sein.
@@ -1028,23 +1043,38 @@ public class MissionService {
         return new MissionView(m.id(), m.version(), m.org(), m.keyword(), m.previousKeyword(), m.description(),
                 m.address(), m.position().lat(), m.position().lon(), m.credits(), m.durationSeconds(),
                 m.workRemainingMs(), m.workEndsAt(), m.workSpeed(), m.createdAt(), assigned.size() - onSite.size(), onSite.size(),
-                personnel, status(m.requirements().size(), requirements, needs, atScene, onSite, transported),
+                personnel, status(m.requirements().size(), requirements, needs, atScene, onSite, transported,
+                        standing(m.id(), join(onSite, transported))),
                 status(m.requirements().size(), requirements, needs, atScene,
-                        join(assigned, followers), transported),
+                        join(assigned, followers), transported, standing(m.id(), join(join(assigned, followers), transported))),
                 rules.helpfulTypes(requirements, catalog.vehicleTypes()),
                 rules.helpfulEquipment(requirements, catalog.equipmentTypes()),
                 people.stream().map(p -> p.visible(conditions)).toList(), missions.reports(m.id()), m.userId(),
                 m.ownerName(), m.allianceId(), m.major(), m.global(), m.expiresAt(), m.global() ? missions.helpers(
-                Stream.concat(assigned.stream(), followers.stream()).map(Vehicle::userId).collect(Collectors.toSet()))
+                Stream.concat(Stream.concat(assigned.stream(), followers.stream()).map(Vehicle::userId), dropped.stream().map(Dropped::userId))
+                        .collect(Collectors.toSet()))
                 : Map.of(), m.special(), assigned.stream().map(Vehicle::id).toList(),
                 queued(followers), m.isUnclear() ? EmergencyCalls.view(m) : null,
-                m.call() == null ? Map.of() : m.call().protocol(), m.dispatcher());
+                m.call() == null ? Map.of() : m.call().protocol(), m.dispatcher(),
+                dropped.stream().map(c -> new MissionView.Container(c.id(), c.userId(), c.typeId())).toList());
+    }
+
+    /** Abgesetzte Abrollbehälter helfen mit, solange irgendjemand vor Ort ist, der sie bedient. */
+    private List<Unit> standing(long missionId, List<Vehicle> here) {
+        return here.stream().noneMatch(v -> v.crew() > 0) ? List.of()
+                : containers.ofMission(missionId).stream().map(this::standing).toList();
+    }
+
+    private Unit standing(Dropped container) {
+        return new Unit(catalog.standalone(container.usable()), 0, Map.of());
     }
 
     /** @param template so viele der Anforderungen stehen in der Vorlage */
     private List<RequirementRule.Status> status(int template, JsonNode requirements, Map<String, Integer> needs,
-                                                List<PersonRepository.Person> atScene, List<Vehicle> here, List<Vehicle> transported) {
+                                                List<PersonRepository.Person> atScene, List<Vehicle> here, List<Vehicle> transported,
+                                                List<Unit> standing) {
         List<Unit> counting = new ArrayList<>(units(here));
+        counting.addAll(standing);
         counting.addAll(units(without(transported, here)));
         return PersonCare.addNeeds(template, requirements, rules.evaluate(requirements, counting), needs,
                 here.stream().map(v -> PersonCare.carrier(v, equipped(v), atScene)).toList(), catalog);
@@ -1094,10 +1124,11 @@ public class MissionService {
         }).orElse(false)).toList();
     }
 
-    /** Was in einem Bereitstellungsraum steht, hat der Spieler für etwas anderes vorgesehen, Disponenten lassen es dort. */
+    /** Was in einem Bereitstellungsraum steht oder einen Abrollbehälter holt, hat der Spieler für etwas anderes vorgesehen, Disponenten lassen es in Ruhe. */
     private List<Vehicle> inReach(List<Vehicle> fleet, Mission mission) {
         Instant now = Sql.now();
-        return fleet.stream().filter(v -> v.isAvailable() && v.stagingId() == null && inReach(v, v.positionAt(now), mission)).toList();
+        Set<Long> fetching = fleet.isEmpty() ? Set.of() : containers.busyVehicles(fleet.get(0).userId());
+        return fleet.stream().filter(v -> v.isAvailable() && v.stagingId() == null && !fetching.contains(v.id()) && inReach(v, v.positionAt(now), mission)).toList();
     }
 
     private List<Vehicle> deployable(long userId, Mission mission, Set<Long> stations) {
@@ -1159,7 +1190,7 @@ public class MissionService {
         List<PersonRepository.Person> atScene = persons.atScene(m.id());
         Map<String, Integer> needs = PersonCare.needs(atScene);
         return status(m.requirements().size(), PersonCare.withNeeds(m.requirements(), needs), needs, atScene, join(there, more),
-                atScene.isEmpty() && there.isEmpty() ? List.of() : vehicles.transportedFrom(m.id())).stream()
+                atScene.isEmpty() && there.isEmpty() ? List.of() : vehicles.transportedFrom(m.id()), standing(m.id(), join(there, more))).stream()
                 .filter(s -> s.missing() > 0).mapToDouble(s -> (double) s.missing() / Math.max(1, s.required())).sum();
     }
 

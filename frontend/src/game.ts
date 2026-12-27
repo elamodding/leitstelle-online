@@ -36,7 +36,7 @@ import type {
   Profile,
   PublicConfig,
   RadioMessage,
-  StagingArea,
+  StagingArea, DroppedContainer,
   Rewards,
   Right,
   Snapshot,
@@ -75,6 +75,8 @@ type Dialog =
   | { kind: 'shop'; id: number }
   | { kind: 'aao' }
   | { kind: 'staging'; id: number }
+  /** Abgesetzter Abrollbehälter. */
+  | { kind: 'container'; id: number }
   | { kind: 'crewCall' }
   | { kind: 'goals' }
   | { kind: 'practice'; finished?: boolean }
@@ -212,6 +214,8 @@ export const useGame = defineStore('game', () => {
   const missions = shallowRef(new Map<number, Mission>())
   /** Eigene Bereitstellungsräume und offene globale. */
   const stagingAreas = shallowRef(new Map<number, StagingArea>())
+  /** Eigene Abrollbehälter an Einsatzstellen. */
+  const containers = shallowRef(new Map<number, DroppedContainer>())
   /** Im globalen Raum `id` hat sich ein Fahrzeug bewegt. Jede Meldung ist ein neues Objekt. */
   const stagingMoved = shallowRef<{ id: number }>()
   const radio = ref<RadioMessage[]>([])
@@ -548,6 +552,7 @@ export const useGame = defineStore('game', () => {
     vehicles.value = new Map(s.vehicles.map((v) => [v.id, v]))
     missions.value = new Map(s.missions.map((m) => [m.id, m]))
     stagingAreas.value = new Map(s.stagingAreas.map((a) => [a.id, a]))
+    containers.value = new Map(s.containers.map((c) => [c.id, c]))
     // Ein gerade beendetes Gespräch bleibt im offenen Fenster lesbar.
     if (s.crewCall || dialog.value?.kind !== 'crewCall') crewCall.value = s.crewCall
     radio.value = [...s.radio, ...s.allianceRadio].sort((a, b) => b.id - a.id)
@@ -732,6 +737,10 @@ export const useGame = defineStore('game', () => {
         if (!event.data.userId && !stagingAreas.value.has(event.data.id)) toast(`„${event.data.name}“ ist offen. Du findest ihn unter „Wachen“ und auf der Karte.`)
         stagingAreas.value.set(event.data.id, event.data)
         triggerRef(stagingAreas)
+        break
+      case 'containers.updated':
+        containers.value = new Map(event.data.map((c) => [c.id, c]))
+        if (dialog.value?.kind === 'container' && !containers.value.has(dialog.value.id)) dialog.value = null
         break
       case 'staging.vehicles':
         stagingMoved.value = event.data
@@ -1179,7 +1188,7 @@ export const useGame = defineStore('game', () => {
   }
 
   return {
-    phase, config, holiday, connected, updating, me, buildingTypes, vehicleTypes, equipmentTypes, buildings, vehicles, missions, stagingAreas, stagingMoved, radio, crewCall, adoptCrewCall, toasts, dialog,
+    phase, config, holiday, connected, updating, me, buildingTypes, vehicleTypes, equipmentTypes, buildings, vehicles, missions, stagingAreas, containers, stagingMoved, radio, crewCall, adoptCrewCall, toasts, dialog,
     funds, beginPractice, endPractice, placing, focus, mapCenter, selectedVehicleId, sound, now, maxMissions, stationLimit, vehicleType, equipmentType, typeOf, peopleAt, usedSlots, takenSlots, freeStorage, buildingType,
     serverNow, toast, attempt, expectLive, start, logout, setTempo, togglePause, toggleSound, focusOn, locate,
     setTutorial, saveSettings, changeSettings, unsaved, openTransport, closeTransport, answerReport, canListen, listen, ambience, toggleAmbience, closeAfterAlarm, toggleCloseAfterAlarm, openPatient, closePatient, closeShop, closeVehicle, apply, vehicleRoles, schoolsVersion, trainings, aao, limits,

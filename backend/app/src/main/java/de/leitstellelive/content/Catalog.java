@@ -3,6 +3,7 @@ package de.leitstellelive.content;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import de.leitstellelive.core.Json;
 import java.util.Collection;
@@ -180,7 +181,7 @@ public class Catalog {
     public record EquipmentType(long id, String key, String name, String shortName, EquipmentKind kind, long cost,
                                 int size, List<String> carriers, JsonNode capabilities, int minCrew,
                                 List<TrainingNeed> requiredTrainings, List<String> allowedBuildings, boolean active) {
-        boolean usableBy(int crew, Map<String, Integer> trainings) {
+        public boolean usableBy(int crew, Map<String, Integer> trainings) {
             return crew >= minCrew && requiredTrainings.stream()
                     .allMatch(n -> trainings.getOrDefault(n.key(), 0) >= n.count());
         }
@@ -325,6 +326,8 @@ public class Catalog {
             "thw", "GKW");
     private static final double DEFAULT_AIR_SPEED = 220;
     /** Zahlen, die nichts über die Leistung aussagen und sich deshalb nicht addieren. */
+    private static final VehicleType NO_VEHICLE = new VehicleType(0, "", "", "", "", 0, 0, "", JsonNodeFactory.instance.objectNode(), 1, 0, List.of(), "",
+            List.of(), true);
     private static final Set<String> DESCRIPTIVE = Set.of("order", "load", "persons", "droneSeats");
 
     public record MissionTemplate(long id, String key, String keyword, String description, String org,
@@ -537,6 +540,11 @@ public class Catalog {
         List<EquipmentType> usable = equipment.stream().map(this::equipmentType)
                 .filter(e -> e.usableBy(crew, trainings)).toList();
         return usable.isEmpty() ? type : merge(type, usable);
+    }
+
+    /** Ausrüstung, die ohne Fahrzeug an der Einsatzstelle steht. */
+    public VehicleType standalone(List<Long> equipment) {
+        return merge(NO_VEHICLE, equipment.stream().map(this::equipmentType).toList());
     }
 
     private static VehicleType merge(VehicleType type, List<EquipmentType> equipment) {

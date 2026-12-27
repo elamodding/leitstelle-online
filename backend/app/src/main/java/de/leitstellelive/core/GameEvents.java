@@ -85,6 +85,10 @@ public final class GameEvents {
     public record StagingChanged(Long userId, long areaId) {
     }
 
+    /** An den abgesetzten Abrollbehältern eines Spielers hat sich etwas geändert. */
+    public record ContainersChanged(long userId) {
+    }
+
     public record CourseFinished(long userId, long courseId, String training, int participants) {
     }
 

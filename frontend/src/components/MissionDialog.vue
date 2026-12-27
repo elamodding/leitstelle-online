@@ -345,6 +345,15 @@ function onClick(event: MouseEvent) {
         <MissionVehicles v-if="onSite.length" :mission-id="id" :vehicles="onSite" :busy="busy" :dismissable="mission.ownerId === game.me?.id && !mission.major" @recall="recall" />
         <p v-else-if="!game.simple" class="muted">Noch kein Fahrzeug vor Ort.</p>
 
+        <template v-if="mission.containers.length">
+          <h4>Abgesetzte Abrollbehälter <b>{{ mission.containers.length }}</b></h4>
+          <p v-for="container in mission.containers" :key="container.id" class="other">
+            {{ game.equipmentType.get(container.typeId)?.name }} <span v-if="container.userId !== game.me?.id" class="muted">{{ mission.helpers[container.userId] ?? game.memberName(container.userId) }}</span>
+            <span v-else-if="game.containers.get(container.id)?.fetchedBy" class="muted">wird abgeholt</span>
+            <button v-if="game.containers.has(container.id)" class="btn btn-small" @click="game.dialog = { kind: 'container', id: container.id }">{{ game.containers.get(container.id)?.fetchedBy ? 'Details' : 'Abholen' }}</button>
+          </p>
+        </template>
+
         <h4 v-if="!game.simple || enroute.length">Auf Anfahrt <b>{{ enroute.length }}</b></h4>
         <MissionVehicles v-if="enroute.length" data-guide="mission-enroute" :mission-id="id" :vehicles="enroute" enroute :busy="busy" :dismissable="mission.ownerId === game.me?.id && !mission.major" @recall="recall" />
         <p v-else-if="!game.simple" class="muted">Kein Fahrzeug auf Anfahrt.</p>

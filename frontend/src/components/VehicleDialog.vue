@@ -80,6 +80,7 @@ async function cancel(mission: number) {
 }
 
 const area = computed(() => game.stagingAreas.get(vehicle.value?.stagingId ?? 0))
+const fetching = computed(() => [...game.containers.values()].find((c) => c.fetchedBy === props.id))
 async function sendHome() {
   busy.value = true
   await game.attempt(() => api.recallFromStaging(area.value!.id, [props.id]))
@@ -141,6 +142,7 @@ const STATES: Record<VehicleMission['state'], string> = { OPEN: 'läuft', DONE: 
       <span>{{ vehicle.status === 2 ? 'Steht einsatzbereit bei' : vehicle.missionId ? 'Fährt nach dem Einsatz zu' : 'Fährt zu' }} <button class="link" @click="game.dialog = { kind: 'staging', id: area.id }">{{ area.name }}</button>.</span>
       <button class="btn" :disabled="busy" @click="sendHome">{{ vehicle.missionId ? 'Danach zur Wache' : 'Zurück zur Wache' }}</button>
     </div>
+    <p v-if="fetching" class="bar">Holt {{ game.equipmentType.get(fetching.typeId)?.shortName }} in {{ fetching.address }} ab.</p>
     <form class="bar" @submit.prevent="rename">
       <label>Funkrufname <input v-model="callsign" class="input" maxlength="60" required /></label>
       <button class="btn" :disabled="busy || !callsign.trim() || callsign.trim() === vehicle.callsign">Umbenennen</button>

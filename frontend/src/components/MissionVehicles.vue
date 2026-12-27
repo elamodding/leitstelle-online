@@ -6,6 +6,7 @@ import { useSorting } from '@/lib/sorting'
 import { BREATHING, isLed } from '@/lib/staff'
 import type { Vehicle } from '@/lib/types'
 import { isWaiting } from '@/lib/volunteers'
+import ContainerDrop from './ContainerDrop.vue'
 import FmsBadge from './FmsBadge.vue'
 import SortBar from './SortBar.vue'
 
@@ -21,6 +22,9 @@ const owner = (v: Vehicle) => (game.isMine(v) ? game.me?.name ?? '' : game.missi
 const keyword = (id?: number) => game.missions.get(id ?? 0)?.keyword ?? 'anderer Einsatz'
 /** Woher ein weiteralarmiertes Fahrzeug kommt: der Einsatz vor diesem in seiner Reihe. */
 const before = (v: Vehicle) => keyword([v.missionId, ...v.nextMissionIds][v.nextMissionIds.indexOf(props.missionId)])
+/** Der Abrollbehälter eines eigenen Fahrzeugs, das am Einsatzort steht. */
+const containerOn = (v: Vehicle) => (game.isMine(v) && v.status === 4 && !props.enroute && !props.queued
+  ? v.equipment.map((id) => game.equipmentType.get(id)).find((t) => t?.kind === 'CONTAINER') : undefined)
 const arrival = (v: Vehicle) => new Date(v.arriveAt ?? 0).getTime()
 const answering = ref(false)
 async function answer(vehicle: Vehicle) {
@@ -57,6 +61,7 @@ const { sorted, sortBy, ariaSort } = useSorting(
         <div class="actions">
           <span v-if="enroute" class="time" title="Ankunft in">{{ formatDuration((arrival(vehicle) - game.now) / 1000) }}</span>
           <button v-if="game.reportOf(vehicle.id)" class="btn btn-small btn-primary" title="Lagemeldung anhören" :disabled="busy || answering" @click="answer(vehicle)">Kommen</button>
+          <ContainerDrop v-if="containerOn(vehicle)" :vehicle="vehicle" :container="containerOn(vehicle)!" />
           <button v-if="game.isMine(vehicle)" class="btn btn-small btn-quiet" :disabled="busy" @click="emit('recall', [vehicle])">{{ queued ? 'Abbestellen' : 'Rückalarmieren' }}</button>
           <button v-else-if="dismissable" class="btn btn-small btn-quiet" :disabled="busy" @click="emit('recall', [vehicle])">Entlassen</button>
         </div>

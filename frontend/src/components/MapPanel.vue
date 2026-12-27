@@ -59,6 +59,7 @@ type LookMarker = L.Marker & { look?: string }
 const buildingMarkers = new Map<number, LookMarker>()
 const schoolMarkers = new Map<number, LookMarker>()
 const stagingMarkers = new Map<number, LookMarker>()
+const containerMarkers = new Map<number, LookMarker>()
 const memberMarkers = new Map<number, LookMarker>()
 type MissionMarker = L.Marker & { look?: string; phase?: MissionPhase }
 const missionMarkers = new Map<number, MissionMarker>()
@@ -146,6 +147,7 @@ onMounted(async () => {
   syncBuildings()
   syncSchools()
   syncStaging()
+  syncContainers()
   syncMemberBuildings()
   syncMissions()
   syncVehicles()
@@ -272,6 +274,31 @@ function syncStaging() {
     marker.look = look
     stagingMarkers.set(area.id, marker)
     layers.buildings.addLayer(marker)
+  }
+}
+
+/** Eigene abgesetzte Abrollbehälter. Stehen mehrere an derselben Stelle, rücken sie nebeneinander. */
+function syncContainers() {
+  removeMissing(containerMarkers, game.containers, layers.vehicles)
+  const spots = new Map<string, number>()
+  for (const container of game.containers.values()) {
+    const spot = `${container.lat.toFixed(4)},${container.lon.toFixed(4)}`
+    const place = spots.get(spot) ?? 0
+    spots.set(spot, place + 1)
+    const name = game.equipmentType.get(container.typeId)?.shortName ?? 'Abrollbehälter'
+    const look = [container.lat, container.lon, place, name, container.fetchedBy].join('|')
+    const old = containerMarkers.get(container.id)
+    if (old?.look === look) continue
+    if (old) layers.vehicles.removeLayer(old)
+    const title = `${name}, ${container.fetchedBy ? 'wird abgeholt' : 'zum Abholen anklicken'}`
+    const marker: LookMarker = L.marker([container.lat, container.lon], {
+      icon: L.divIcon({ className: 'marker', html: '<div class="marker-container"></div>', iconSize: [34, 18], iconAnchor: [17 - place * 38, -14] }), title,
+    })
+      .bindTooltip(label(title), { direction: 'bottom', offset: [place * 38, 32] })
+      .on('click', () => (game.dialog = { kind: 'container', id: container.id }))
+    marker.look = look
+    containerMarkers.set(container.id, marker)
+    layers.vehicles.addLayer(marker)
   }
 }
 
@@ -795,6 +822,7 @@ watch(() => game.looks, () => {
 watch(() => [[...game.memberBuildings.values()], game.alliance?.members], syncMemberBuildings)
 watch(() => game.world.globalSchools, syncSchools)
 watch(() => [[...game.stagingAreas.values()], [...game.vehicles.values()].filter((v) => v.stagingId).map((v) => `${v.stagingId}:${v.status}`).join()], syncStaging)
+watch(() => game.containers, syncContainers)
 watch(() => [...game.shownMissions.values()], syncMissions)
 watch(() => [...game.vehicles.values(), ...game.comrades.values(), ...(onlyShared.value ? game.comradeVehicles.keys() : [])], () => {
   syncVehicles()

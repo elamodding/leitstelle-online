@@ -179,6 +179,9 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
 /* Kein Gebäude, deshalb eine eigene Form. */
 .marker-staging { width: 34px; height: 34px; border-radius: 50%; background: #2b2b2e; }
 .marker-staging b { position: absolute; top: -8px; right: -8px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; background: #fff; color: #111; font: 700 12px/18px var(--font-body); text-align: center; }
+/* Abgesetzter Abrollbehälter: Mulde mit Haken und Rippen, von der Seite. */
+.marker-container { width: 34px; height: 18px; border: 2px solid #fff; border-radius: 2px; background: repeating-linear-gradient(90deg, #7a1a1c 0 4px, #a3262a 4px 8px); box-shadow: 0 1px 4px rgb(0 0 0 / 60%); cursor: pointer; }
+.marker-container::before { content: ''; position: absolute; top: 2px; left: -4px; width: 4px; height: 8px; border: 2px solid #fff; border-right: 0; }
 /* Schulen des Teams gehören allen. */
 .marker-global { outline: 2px solid #fff; outline-offset: 2px; }
 .marker-mission { border-radius: 50% 50% 50% 4px; background: var(--phase); color: var(--phase-text); }

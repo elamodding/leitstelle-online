@@ -98,8 +98,11 @@ public class BuildingService {
     public record Dispatcher(long id, String name, Instant hiredAt, Instant trainedAt, LocalDate day, int handled) {
     }
 
-    /** @param vehicleId Fahrzeug, auf das sie verladen ist, sonst {@code null} */
-    public record Equipment(long id, long typeId, Long vehicleId) {
+    /**
+     * @param vehicleId Fahrzeug, auf das sie verladen ist, sonst {@code null}
+     * @param dropped   steht an einer Einsatzstelle, selbst oder auf einem abgesetzten Abrollbehälter
+     */
+    public record Equipment(long id, long typeId, Long vehicleId, boolean dropped) {
     }
 
     public enum Work { BUILDING, LEVEL, EXTENSION }
@@ -165,7 +168,8 @@ public class BuildingService {
                         'trainedAt', d.trained_at, 'day', d.shift_day, 'handled', d.handled) ORDER BY d.id), '[]')
                     FROM dispatchers d WHERE d.building_id = b.id) AS dispatchers,
                    (SELECT coalesce(jsonb_agg(jsonb_build_object('id', e.id, 'typeId', e.type_id, 'vehicleId',
-                        e.vehicle_id) ORDER BY e.id), '[]')
+                        e.vehicle_id, 'dropped', e.container_id IS NOT NULL OR EXISTS (SELECT 1 FROM dropped_containers x
+                        WHERE x.equipment_id = e.id)) ORDER BY e.id), '[]')
                     FROM equipment e WHERE e.building_id = b.id) AS equipment
             FROM buildings b
             """;

@@ -48,6 +48,7 @@ import SocialBar from './SocialBar.vue'
 import SocialDialog from './SocialDialog.vue'
 import StagingCreate from './StagingCreate.vue'
 import StagingDialog from './StagingDialog.vue'
+import ContainerDialog from './ContainerDialog.vue'
 import StartDialog from './StartDialog.vue'
 import RankDialog from './RankDialog.vue'
 import BoosterDialog from './BoosterDialog.vue'
@@ -268,6 +269,7 @@ const badges = computed<Partial<Record<string, number>>>(() => ({
     <VehicleDialog v-else-if="game.dialog?.kind === 'vehicle'" :id="game.dialog.id" :key="`v${game.dialog.id}`" @close="game.closeVehicle" />
     <CrewCallDialog v-else-if="game.dialog?.kind === 'crewCall' && game.crewCall" :key="`c${game.crewCall.id}`" :call="game.crewCall" @close="closeCrewCall" />
     <StagingDialog v-else-if="game.dialog?.kind === 'staging'" :id="game.dialog.id" :key="`a${game.dialog.id}`" @close="game.dialog = null" />
+    <ContainerDialog v-else-if="game.dialog?.kind === 'container'" :id="game.dialog.id" :key="`d${game.dialog.id}`" @close="game.dialog = null" />
     <AaoDialog v-else-if="game.dialog?.kind === 'aao'" @close="game.dialog = null" />
     <AllianceDialog v-else-if="game.dialog?.kind === 'alliance'" :initial="game.dialog.tab" :join="game.dialog.join" @close="game.dialog = null" />
     <HelpDialog v-else-if="game.dialog?.kind === 'help'" :initial="game.dialog.tab" @close="game.dialog = null" />

@@ -233,6 +233,8 @@ export interface Equipment {
   typeId: number
   /** Fahrzeug, auf das es verladen ist. */
   vehicleId?: number
+  /** Steht an einer Einsatzstelle, selbst oder auf einem abgesetzten Abrollbehälter. */
+  dropped: boolean
 }
 
 export interface Capabilities {
@@ -632,6 +634,26 @@ export interface Vehicle {
   version: number
 }
 
+/** Eigener Abrollbehälter, der an einer Einsatzstelle steht. `id` ist die der Ausrüstung. */
+export interface DroppedContainer {
+  id: number
+  userId: number
+  typeId: number
+  buildingId: number
+  /** Fehlt, sobald der Einsatz beendet ist. */
+  missionId?: number
+  lat: number
+  lon: number
+  address: string
+  /** Typen der Rollcontainer darauf. */
+  modules: number[]
+  /** Typen, die ohne das Fahrzeug weiter eingesetzt werden. */
+  usable: number[]
+  droppedAt: string
+  /** Fahrzeug, das ihn gerade abholt. */
+  fetchedBy?: number
+}
+
 /** Hier stehen Fahrzeuge einsatzbereit, egal wie weit es zu ihrer Wache ist. */
 export interface StagingArea {
   id: number
@@ -847,6 +869,8 @@ export interface Mission {
   protocol: Protocol
   /** Disponent, der ihn übernommen hat. Dann gibt es weniger Credits. */
   dispatcher?: string
+  /** Abgesetzte Abrollbehälter aller Beteiligten. */
+  containers: { id: number; userId: number; typeId: number }[]
   /** Zugeordnete Fahrzeuge aller Beteiligten. */
   vehicleIds: number[]
   /** Weiteralarmierte Fahrzeuge aller Beteiligten, sie kommen nach ihrem jetzigen Einsatz. */
@@ -1112,6 +1136,7 @@ export interface Snapshot {
   crewCall?: CrewCall
   /** Eigene und offene globale. */
   stagingAreas: StagingArea[]
+  containers: DroppedContainer[]
 }
 
 export interface InboxMessage {
@@ -1757,6 +1782,7 @@ export type LiveEvent =
   | { type: 'inbox.updated'; at: string; data: { unread: number } }
   | { type: 'staging.updated'; at: string; data: StagingArea }
   | { type: 'staging.removed'; at: string; data: { id: number } }
+  | { type: 'containers.updated'; at: string; data: DroppedContainer[] }
   | { type: 'staging.vehicles'; at: string; data: { id: number } }
   | { type: 'globalSchool.updated'; at: string; data: GlobalSchool }
   | { type: 'globalSchool.removed'; at: string; data: { id: number } }

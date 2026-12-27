@@ -73,6 +73,13 @@ export function equippedType(base: VehicleType | undefined, vehicle: Vehicle, eq
   return { ...type, capabilities: { ...type.capabilities, roles: [...roles] } }
 }
 
+/** Abrollbehälter, die frei auf der Wache stehen und auf dieses Fahrzeug passen. */
+export const storedContainers = (building: Building, carrier: VehicleType, equipment: ReadonlyMap<number, EquipmentType>) =>
+  building.equipment.flatMap((item) => {
+    const type = equipment.get(item.typeId)
+    return type?.kind === 'CONTAINER' && !item.vehicleId && !item.dropped && type.carriers.includes(carrier.key) ? [{ item, type }] : []
+  })
+
 /** Warum sich die Ausrüstung nicht auf dieses Fahrzeug verladen lässt. Leer, wenn es geht. */
 export function loadProblem(item: EquipmentType, carrier: VehicleType, loaded: EquipmentType[]): string {
   if (![carrier.key, ...loaded.map((l) => l.key)].some((key) => item.carriers.includes(key))) return 'passt nicht'

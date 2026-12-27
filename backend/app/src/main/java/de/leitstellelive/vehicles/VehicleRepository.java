@@ -4,6 +4,7 @@ import java.util.Set;
 import static de.leitstellelive.core.Sql.ts;
 
 import com.fasterxml.jackson.core.type.TypeReference;
+import de.leitstellelive.core.GameEvents.ContainersChanged;
 import de.leitstellelive.core.Json;
 import de.leitstellelive.core.Sql;
 import de.leitstellelive.routing.LatLon;
@@ -18,6 +19,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.LongPredicate;
 import java.util.Optional;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
@@ -140,10 +142,12 @@ public class VehicleRepository {
 
     private final JdbcClient db;
     private final Json json;
+    private final ApplicationEventPublisher events;
 
-    public VehicleRepository(JdbcClient db, Json json) {
+    public VehicleRepository(JdbcClient db, Json json, ApplicationEventPublisher events) {
         this.db = db;
         this.json = json;
+        this.events = events;
     }
 
     /** Bereitstellungsraum je Fahrzeug, das zu einem gehört. */
@@ -290,7 +294,20 @@ public class VehicleRepository {
         } else if (updated && status == 3 && missionId != null) {
             dequeue(old.id, missionId);
         }
+        if (updated) {
+            stopFetching(old, status == 3);
+        }
         return updated;
+    }
+
+    /** Jede neue Fahrt beendet den Auftrag, einen abgesetzten Abrollbehälter abzuholen. Ein Alarm streicht auch den nächsten Behälter. */
+    private void stopFetching(Vehicle vehicle, boolean alarmed) {
+        if (alarmed) {
+            db.sql("DELETE FROM container_errands WHERE vehicle_id = :id").param("id", vehicle.id).update();
+        }
+        if (db.sql("UPDATE dropped_containers SET fetched_by = NULL WHERE fetched_by = :id").param("id", vehicle.id).update() == 1) {
+            events.publishEvent(new ContainersChanged(vehicle.userId));
+        }
     }
 
     /** Wie {@link #tryUpdate}, löst bei einem Konflikt aber eine Ausnahme aus (Transaktion wird zurückgerollt). */

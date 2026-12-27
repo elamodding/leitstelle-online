@@ -29,7 +29,7 @@ const idle = (item: Equipment) => !!carrierOf(item) && !usable(typeOf(item)!, ca
 const away = (item: Equipment) => !!carrierOf(item) && !home(carrierOf(item)!)
 const choices = (item: Equipment) => stationed.value.filter((v) => v.id === item.vehicleId || (home(v) && problem(item, v) !== 'passt nicht'))
 const items = computed(() => props.building.equipment.filter((item) => typeOf(item)
-  && (!props.vehicle || item.vehicleId === props.vehicle.id || (!item.vehicleId && !problem(item, props.vehicle))))
+  && (!props.vehicle || !item.dropped && ( item.vehicleId === props.vehicle.id || (!item.vehicleId && !problem(item, props.vehicle)))))
   .sort((a, b) => (typeOf(a)?.capabilities.order ?? 0) - (typeOf(b)?.capabilities.order ?? 0) || a.id - b.id))
 const stored = computed(() => props.building.equipment.reduce((sum, e) => sum + (typeOf(e)?.size ?? 0), 0))
 const storage = computed(() => storageOf(props.building, props.type))
@@ -70,12 +70,16 @@ const select = (item: Equipment, event: Event) => load(item, Number((event.targe
           {{ item.vehicleId ? 'Abladen' : 'Verladen' }}
         </button>
         <template v-else>
-          <span v-if="away(item)" class="muted">unterwegs mit {{ carrierOf(item)?.callsign }}</span>
+          <template v-if="item.dropped">
+            <span class="muted">{{ game.containers.has(item.id) ? `steht in ${game.containers.get(item.id)?.address}` : 'steht auf einem abgesetzten Abrollbehälter' }}</span>
+            <button v-if="game.containers.has(item.id)" class="btn btn-small" @click="game.dialog = { kind: 'container', id: item.id }">{{ game.containers.get(item.id)?.fetchedBy ? 'Wird abgeholt' : 'Abholen' }}</button>
+          </template>
+          <span v-else-if="away(item)" class="muted">unterwegs mit {{ carrierOf(item)?.callsign }}</span>
           <select v-else class="input" :value="item.vehicleId ?? ''" :disabled="busy" :aria-label="`${typeOf(item)!.shortName} verladen auf`" @change="select(item, $event)">
             <option value="">steht auf der Wache</option>
             <option v-for="v in choices(item)" :key="v.id" :value="v.id" :disabled="!!problem(item, v)">{{ v.callsign }} · {{ game.vehicleType.get(v.typeId)?.shortName }}{{ problem(item, v) ? ` (${problem(item, v)})` : '' }}</option>
           </select>
-          <button class="btn btn-small" :disabled="busy || away(item)" :aria-label="`${typeOf(item)!.shortName} verkaufen`" @click="sell(item)" @blur="selling = undefined">
+          <button v-if="!item.dropped" class="btn btn-small" :disabled="busy || away(item)" :aria-label="`${typeOf(item)!.shortName} verkaufen`" @click="sell(item)" @blur="selling = undefined">
             {{ selling?.id === item.id ? `Für ${formatNumber(selling.price)} Credits verkaufen?` : 'Verkaufen' }}
           </button>
         </template>

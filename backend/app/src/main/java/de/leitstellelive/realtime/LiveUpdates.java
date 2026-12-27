@@ -40,6 +40,7 @@ import de.leitstellelive.core.GameEvents.RewardsChanged;
 import de.leitstellelive.core.GameEvents.GlobalSchoolChanged;
 import de.leitstellelive.core.GameEvents.SchoolsChanged;
 import de.leitstellelive.core.GameEvents.SettingsChanged;
+import de.leitstellelive.core.GameEvents.ContainersChanged;
 import de.leitstellelive.core.GameEvents.StagingChanged;
 import de.leitstellelive.core.GameEvents.StateReset;
 import de.leitstellelive.core.GameEvents.TicketChanged;
@@ -62,6 +63,7 @@ import de.leitstellelive.moderation.ModerationNews;
 import de.leitstellelive.users.InboxService;
 import de.leitstellelive.users.Role;
 import de.leitstellelive.users.UserService;
+import de.leitstellelive.vehicles.DroppedContainers;
 import de.leitstellelive.vehicles.StagingAreas;
 import de.leitstellelive.vehicles.VehicleRepository;
 import de.leitstellelive.vehicles.VehicleRepository.Vehicle;
@@ -114,6 +116,7 @@ class LiveUpdates {
     private final RewardService rewards;
     private final GlobalSchools schools;
     private final StagingAreas staging;
+    private final DroppedContainers containers;
     private final Set<Long> changedSchools = ConcurrentHashMap.newKeySet();
     /** Räume mit Bewegung seit der letzten Meldung und der letzte bekannte Raum jedes Fahrzeugs. */
     private final Set<Long> changedAreas = ConcurrentHashMap.newKeySet();
@@ -126,12 +129,13 @@ class LiveUpdates {
                 BuildingService buildings, RadioService radio, CrewCalls crewCalls, UserService users, AaoService aao,
                 Memberships memberships, AllianceService alliances, TreasuryService treasury, ChatService chat,
                 InboxService inbox, EventService gameEvents, TicketService tickets,
-                AllianceMap allianceMap, RewardService rewards, GlobalSchools schools, StagingAreas staging, ModerationNews news, AdminAccess access, JdbcClient db) {
+                AllianceMap allianceMap, RewardService rewards, GlobalSchools schools, StagingAreas staging, DroppedContainers containers, ModerationNews news, AdminAccess access, JdbcClient db) {
         this.news = news;
         this.access = access;
         this.db = db;
         this.schools = schools;
         this.staging = staging;
+        this.containers = containers;
         this.messaging = messaging;
         this.missions = missions;
         this.vehicles = vehicles;
@@ -313,6 +317,11 @@ class LiveUpdates {
         } else if (area == null || area.open()) {
             sendGlobal(type, data);
         }
+    }
+
+    @TransactionalEventListener(fallbackExecution = true)
+    void on(ContainersChanged e) {
+        send(e.userId(), "containers.updated", containers.ofUser(e.userId()));
     }
 
     @TransactionalEventListener(fallbackExecution = true)

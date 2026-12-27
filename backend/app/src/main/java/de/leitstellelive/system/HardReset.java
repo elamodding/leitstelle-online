@@ -155,7 +155,7 @@ public class HardReset implements ApplicationRunner {
     }
 
     private void missions() {
-        clear("deployments", "radio_messages", "radio_talks", "vehicle_queue", "missions", "global_missions_state", "alliance_events", "event_progress", "quest_rounds",
+        clear("container_errands", "dropped_containers", "deployments", "radio_messages", "radio_talks", "vehicle_queue", "missions", "global_missions_state", "alliance_events", "event_progress", "quest_rounds",
                 "jobs WHERE type LIKE 'mission.%' AND type NOT IN ('mission.generate', 'mission.dispatch') OR type LIKE 'person.%' "
                         + "OR type = 'alliance.event' OR type LIKE 'vehicle.%' OR type LIKE 'deployment.%' OR type = 'radio.talk'");
         List<Long> borrowed = db.sql("SELECT id FROM vehicles WHERE doctor_aboard OR school_trip ORDER BY id").query(Long.class).list();
