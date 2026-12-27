@@ -2,6 +2,14 @@
 
 Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 
+## 0.63.0
+
+- **Echte Orte:** Beim Update liest der Installer die vorhandenen OSM-Daten einmal neu ein. Das dauert je nach Server eine Weile, das Spiel läuft dabei schon wieder. Bis es fertig ist,
+  entstehen die Einsätze wie bisher an gewöhnlichen Adressen
+- **Namen:** Schulen, Bahnhöfe, Wälder und andere öffentliche Orte erscheinen mit Namen, Geschäfte und Betriebe nur als „Geschäft“ oder „Lagerhalle“, weil die Einsätze erfunden sind
+- **Einstellbar:** Unter „Inhalte“ → „Einsätze“ wählst du bei jeder Vorlage unter „Orte“, wo sie entsteht. Vorlagen, bei denen du den Ort selbst geändert hattest, bleiben, wie sie sind
+- Die Datenbankmigration V98 läuft automatisch
+
 ## 0.62.0
 
 - **Gebäudekomplex:** 500.000 Credits, 12 Stunden Bauzeit, 15 Stellplätze. Alles davon änderst du unter „Inhalte“ → „Gebäude“ bei der Erweiterung. Neu ist dort der Haken „Ihre Stellplätze nehmen

@@ -360,6 +360,8 @@ Im Formular einer Einsatzvorlage unter „Notruf“. Ist es ausgefüllt, kann de
   genannte Erweiterung ist nur im ersten Gebäude dieser Art kostenlos dabei. Die Fahrzeuge brauchen den Haken „Als erstes
   Fahrzeug beim Bau wählbar“. Fachkräfte dafür bringt das Grundpersonal mit
 - Gebäudetyp, „Nötiges Gelände“: Gewässer, Berge oder Meeresküste im Umkreis von 10 km
+- Einsatzvorlage, „Orte“: Schule, Tankstelle, Bahnhof, Wald und über 50 weitere Arten echter Orte aus OpenStreetMap. Der Einsatz
+  entsteht an einem davon, ist keiner in der Nähe, entsteht er nicht. „Beliebige Adresse“ und „Beliebige Straße“ gehen überall
 - Einsatzvorlage, Ort „Ufer“, „Berg oder Fels“, „Küste“: Der Einsatz entsteht nur, wo es solches Gelände nahe einer
   Wache gibt. Verlange dafür in der Freischaltung ein Gebäude, das dasselbe Gelände braucht
 - Fahrzeugtyp, „Luftfahrzeug“: fliegt in gerader Linie mit der angegebenen Geschwindigkeit. Der

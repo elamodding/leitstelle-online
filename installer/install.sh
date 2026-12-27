@@ -710,18 +710,19 @@ setup_routing() {
 }
 
 # Versionen vor 0.9.0 haben kein Gelände (Ufer, Berge, Küste) eingelesen, Versionen vor 0.21.0 keine Straßen für die
-# Adresssuche. Das holt ein Update nach, während das Spiel schon läuft. Ein Fehler ist kein Grund für ein Rollback.
+# Adresssuche, Versionen vor 0.63.0 keine Schulen, Bahnhöfe und anderen Orte für Einsätze. Das holt ein Update nach,
+# während das Spiel schon läuft. Ein Fehler ist kein Grund für ein Rollback.
 refresh_geodata() {
   step "Ortsdaten"
-  if [[ $(sql -d "$DB" -c 'SELECT EXISTS (SELECT 1 FROM terrain) AND EXISTS (SELECT 1 FROM streets)') == t ]]; then
+  if [[ $(sql -d "$DB" -c 'SELECT EXISTS (SELECT 1 FROM terrain) AND EXISTS (SELECT 1 FROM streets) AND EXISTS (SELECT 1 FROM pois)') == t ]]; then
     ok "Ortsdaten sind vorhanden"
     return
   fi
-  info "Lese Adressen, Ufer, Berge und Küste aus den OSM-Daten. Das Spiel läuft dabei weiter."
+  info "Lese Adressen, Gelände, Schulen, Bahnhöfe und weitere Orte aus den OSM-Daten. Das Spiel läuft dabei weiter."
   if (load_geodata); then
     ok "Orte, Adressen und Gelände importiert"
   else
-    warn "Die Ortsdaten sind noch nicht vollständig. Bis dahin findet die Suche keine Adressen, und nach einem Update von einer Version vor 0.9.0 fehlt das Gelände für Wasser-, Berg- und Seenotrettung. Führe das Update erneut aus."
+    warn "Die Ortsdaten sind noch nicht vollständig. Bis dahin entstehen Einsätze an beliebigen Adressen statt an passenden Orten, und nach einem Update von einer älteren Version können Adresssuche und Gelände fehlen. Führe das Update erneut aus."
   fi
 }
 

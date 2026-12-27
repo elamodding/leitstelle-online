@@ -24,6 +24,17 @@
   <node id="35" lat="49.99" lon="11.04"/>
   <node id="36" lat="50.0" lon="11.05"><tag k="amenity" v="hospital"/><tag k="name" v="Musterklinik"/></node>
   <node id="37" lat="50.0" lon="11.06"><tag k="amenity" v="hospital"/><tag k="name" v="Kurklinik"/><tag k="emergency" v="no"/></node>
+  <!-- Echte Orte für Einsätze: Schulgelände, Wald als Relation, Autobahn mit Brückenpunkt, Tankstelle, Laden -->
+  <node id="40" lat="51.0" lon="11.0"/>
+  <node id="41" lat="51.0" lon="11.1"/>
+  <node id="42" lat="51.1" lon="11.0"/>
+  <node id="43" lat="51.1" lon="11.1"/>
+  <node id="44" lat="51.2" lon="11.0"/>
+  <node id="45" lat="51.2" lon="11.1"/>
+  <node id="46" lat="51.3" lon="11.0"><tag k="amenity" v="fuel"/><tag k="name" v="Tankstelle Mustermann"/></node>
+  <node id="47" lat="51.3" lon="11.1"><tag k="railway" v="station"/><tag k="name" v="Musterstadt Hbf"/></node>
+  <node id="48" lat="51.3" lon="11.2"><tag k="amenity" v="recycling"/><tag k="recycling_type" v="container"/></node>
+  <node id="49" lat="51.3" lon="11.3"><tag k="amenity" v="place_of_worship"/><tag k="religion" v="muslim"/><tag k="name" v="Gemeinde"/></node>
   <way id="100"><nd ref="1"/><nd ref="2"/><tag k="highway" v="residential"/><tag k="name" v="Teststraße"/></way>
   <way id="101"><nd ref="2"/><nd ref="3"/><tag k="highway" v="primary"/><tag k="maxspeed" v="100"/><tag k="name" v="Bundesstraße"/></way>
   <way id="102"><nd ref="1"/><nd ref="3"/><tag k="highway" v="track"/></way>
@@ -35,5 +46,10 @@
   <way id="111"><nd ref="22"/><nd ref="23"/></way>
   <way id="112"><nd ref="24"/><nd ref="25"/></way>
   <way id="113"><nd ref="26"/><nd ref="27"/><tag k="natural" v="water"/><tag k="water" v="pond"/><tag k="name" v="Gartenteich"/></way>
+  <way id="140"><nd ref="40"/><nd ref="41"/><tag k="amenity" v="school"/><tag k="name" v="Grundschule Musterstadt"/></way>
+  <way id="141"><nd ref="42"/><nd ref="43"/></way>
+  <way id="142"><nd ref="44"/><nd ref="45"/><tag k="landuse" v="farmland"/></way>
+  <way id="144"><nd ref="44"/><nd ref="45"/><tag k="landuse" v="farmland"/><tag k="name" v="Acker"/></way>
+  <relation id="201"><member type="way" ref="141" role="outer"/><tag k="type" v="multipolygon"/><tag k="landuse" v="forest"/><tag k="name" v="Musterwald"/></relation>
   <relation id="200"><member type="way" ref="111" role="outer"/><member type="way" ref="112" role="inner"/><tag k="type" v="multipolygon"/><tag k="natural" v="water"/><tag k="name" v="Mustersee"/></relation>
 </osm>

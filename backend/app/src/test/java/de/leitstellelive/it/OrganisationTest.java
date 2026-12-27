@@ -165,6 +165,29 @@ class OrganisationTest extends StaffFixtures {
         assertThat(mission).containsEntry("org", "water").containsEntry("address", "Testsee");
     }
 
+    /** Eine reine Autobahnwache fern jeder Autobahn bekäme sonst nie einen Einsatz. */
+    @Test
+    void specializedStationWithoutItsPlacesNearbyStillGetsMissions() {
+        Client player = player();
+        long station = building(player, "polizeirevier", "Autobahnwache");
+        db.sql("UPDATE buildings SET extensions_json = '[\"autobahnpolizei\", \"spezialisierung-autobahnpolizei\"]', "
+                + "specialization = 'spezialisierung-autobahnpolizei' WHERE id = :id").param("id", station).update();
+        db.sql("UPDATE vehicles SET type_id = (SELECT id FROM vehicle_types WHERE key = 'fustw-ap') WHERE id = :id")
+                .param("id", vehicle(player, station, "fustw")).update();
+        db.sql("UPDATE users SET last_seen = now() WHERE id = :id").param("id", player.id).update();
+        routing.matrices = (from, to) -> from.stream().map(f -> new RoutingClient.TravelTime(100, 1000)).toList();
+        routing.snaps = p -> Optional.of(new RoutingClient.SnappedPoint(p.lat(), p.lon(), "Teststraße", 5));
+        db.sql("INSERT INTO pois (kind, name, geom) VALUES ('MOTORWAY', 'Fern', ST_SetSRID(ST_MakePoint(8, 48), 4326)::geography)").update();
+        try {
+            assertThat(generator.possibleAt(player.id, buildings.ofUser(player.id).get(0))).isNotEmpty()
+                    .allMatch(t -> t.locationTypes().equals(List.of("MOTORWAY")));
+            generator.run(player.id);
+        } finally {
+            db.sql("DELETE FROM pois").update();
+        }
+        assertThat(value("SELECT count(*) FROM missions WHERE user_id = :id", player.id, Integer.class)).isEqualTo(1);
+    }
+
     @Test
     void teamDeploymentsPickTheStationWithTheRightTerrain() {
         Client player = experienced(3);
@@ -191,6 +214,7 @@ class OrganisationTest extends StaffFixtures {
         try (Writer out = new OutputStreamWriter(new GZIPOutputStream(Files.newOutputStream(file)),
                 StandardCharsets.UTF_8)) {
             out.write("T\tMOUNTAIN\tTestspitze\t\t\t47.5\t11.1\n");
+            out.write("O\tSCHOOL\tTestschule\t\t\t47.5\t11.1\n");
         }
         try (var reader = dataSource.getConnection(); var sql = reader.createStatement()) {
             reader.setAutoCommit(false);
@@ -204,6 +228,8 @@ class OrganisationTest extends StaffFixtures {
             }).get(10, TimeUnit.SECONDS);
         }
         assertThat(db.sql("SELECT name FROM terrain").query(String.class).list()).containsExactly("Testspitze");
+        assertThat(db.sql("SELECT kind || ' ' || name FROM pois").query(String.class).list()).containsExactly("SCHOOL Testschule");
+        db.sql("DELETE FROM pois").update();
     }
 
     @Test

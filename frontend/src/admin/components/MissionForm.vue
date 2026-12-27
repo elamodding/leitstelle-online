@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import type { Org } from '@/lib/types'
+import { PLACE_GROUPS } from '@/lib/places'
 import { ORG_LABEL } from '../content-labels'
 import { useAdmin } from '../store'
 import type { MissionContent } from '../types'
@@ -21,6 +22,8 @@ const orgs = Object.entries(ORG_LABEL) as [Org, string][]
 /** Eine Großlage eskaliert nur zu einer Großlage und umgekehrt. */
 const targets = computed(() => admin.choices?.templates.filter((t) =>
   t.key !== model.value.key && t.major === (props.single ? props.major : !!model.value.major)) ?? [])
+const chosenPlaces = computed(() => PLACE_GROUPS.flatMap((g) => g.places).filter((p) => model.value.locationTypes?.includes(p.key))
+  .map((p) => p.name).join(', ') || 'keiner gewählt')
 
 function addEscalation() {
   (model.value.escalations ??= []).push({ template: targets.value[0]?.key ?? '', probability: 0.2, afterSeconds: 300 })
@@ -89,13 +92,6 @@ const numberOf = (event: Event) => (event.target as HTMLInputElement).valueAsNum
       <div class="fields">
         <label class="field">Häufigkeit (Gewicht) <input v-model.number="model.weight" class="input" type="number" min="1" required /></label>
         <label class="field">Saison <input class="input" :value="model.season" placeholder="ganzjährig" @input="model.season = ($event.target as HTMLInputElement).value.trim() || undefined" /></label>
-        <div class="field">Ort
-          <label class="check"><input v-model="model.locationTypes" type="checkbox" value="ADDRESS" /> Adresse</label>
-          <label class="check"><input v-model="model.locationTypes" type="checkbox" value="ROAD" /> Straße</label>
-          <label class="check"><input v-model="model.locationTypes" type="checkbox" value="WATER" /> Ufer</label>
-          <label class="check"><input v-model="model.locationTypes" type="checkbox" value="MOUNTAIN" /> Berg oder Fels</label>
-          <label class="check"><input v-model="model.locationTypes" type="checkbox" value="COAST" /> Küste</label>
-        </div>
         <label class="check"><input type="checkbox" :checked="model.major" @change="model.major = ($event.target as HTMLInputElement).checked || undefined" /> Großlage für Verbünde</label>
         <label class="field">Ab Fahrzeugen <input class="input" type="number" min="0" :value="model.unlock?.vehicles ?? 0" @change="setUnlock({ vehicles: numberOf($event) || undefined })" /></label>
         <label v-for="type in admin.choices?.buildingTypes.filter((t) => t.baseSlots > 0)" :key="type.key" class="field">Ab Anzahl {{ type.name }}
@@ -103,6 +99,13 @@ const numberOf = (event: Event) => (event.target as HTMLInputElement).valueAsNum
         </label>
         <KeyPicker class="full" legend="Nur an Wachen mit einer dieser Erweiterungen" :options="extensions" :model-value="model.unlock?.extensions" @update:model-value="setUnlock({ extensions: $event })" />
       </div>
+      <details class="places">
+        <summary>Orte: {{ chosenPlaces }}</summary>
+        <div v-for="group in PLACE_GROUPS" :key="group.name" class="group">
+          <strong>{{ group.name }}</strong>
+          <label v-for="place in group.places" :key="place.key" class="check"><input v-model="model.locationTypes" type="checkbox" :value="place.key" /> {{ place.name }}</label>
+        </div>
+      </details>
     </fieldset>
   </div>
 </template>
@@ -113,5 +116,9 @@ fieldset { min-width: 0; margin: 0; padding: 8px 10px 10px; border: 1px solid va
 legend { padding: 0 5px; font-weight: 600; }
 .entry { margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
 .stack { display: grid; gap: 8px; }
+.places { margin-top: 10px; }
+.places summary { cursor: pointer; font-weight: 600; }
+.group { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 10px; }
+.group strong { flex-basis: 100%; }
 .remove { align-self: end; justify-self: start; }
 </style>

@@ -720,7 +720,13 @@ fragt den Routing-Dienst.
 (Gipfel ab 400 m, Felsen) und die Meeresküste, höchstens zwei je Art und Quadratkilometer. Der Import schreibt sie in die
 Tabelle `terrain`. `BuildingService` prüft damit den Standort, `LocationFinder` legt die Einsätze dorthin: Umkreis der
 Wache mal 2,5, mindestens 10 km, höchstens 1 km von einer erreichbaren Straße. Ohne passenden Punkt entsteht kein solcher Einsatz.
-`--geodata <osm.pbf> <ziel>` erzeugt nur Orte und Gelände, ohne den Graphen neu zu berechnen.
+Dazu kommen echte Einrichtungen und Landschaften (Schulen, Tankstellen, Bahnhöfe, Wälder …): `PoiKinds` ordnet die OSM-Tags
+den Arten aus `Poi` zu, der Import schreibt sie in die Tabelle `pois`. Nennt eine Vorlage solche Arten in `locationTypes`,
+sucht `LocationFinder` sie zuerst im Einsatzradius und dann so weit wie Gelände. Gibt es keine, fällt der Einsatz aus und der
+Generator nimmt eine andere Vorlage. Solange `pois` leer ist, entsteht er an einer gewöhnlichen Adresse. Namen behalten nur
+öffentliche Einrichtungen und Landschaften, Geschäfte und Betriebe heißen „Geschäft“ oder „Lagerhalle“.
+
+`--geodata <osm.pbf> <ziel>` erzeugt nur Orte, Gelände und Einrichtungen, ohne den Graphen neu zu berechnen.
 
 ## Einführung
 
@@ -829,7 +835,7 @@ ganzen aktuellen Datensatz mit `version`; der Client verwirft ältere Versionen.
 | `equipment-types.json` | Anhänger, Abrollbehälter und Rollcontainer mit Zugfahrzeugen (`carriers`) und Fähigkeiten |
 | `building-types.json` | Gebäudetypen mit Grundausstattung (`capacity`, auch Personal und Lehrsäle) und Erweiterungen (`extensions`) |
 | `trainings.json` | Lehrgänge mit Dauer, Kosten und Schule |
-| `mission-templates.json` | Einsatzvorlagen; `unlock` (Gebäude, Fahrzeugzahl), `locationTypes` (`ADDRESS`, `ROAD`, `WATER`, `MOUNTAIN`, `COAST`), `weight`, `escalations`, `reinforcements`, `patients`, `prisoners`, `call` (Meldebild für den Notruf) |
+| `mission-templates.json` | Einsatzvorlagen; `unlock` (Gebäude, Fahrzeugzahl), `locationTypes` (`ADDRESS`, `ROAD`, `WATER`, `MOUNTAIN`, `COAST` und die Arten aus `Poi`), `weight`, `escalations`, `reinforcements`, `patients`, `prisoners`, `call` (Meldebild für den Notruf) |
 | `settings.json` | Spieleinstellungen |
 | `patient-details.json` | Angaben des Anrufers zum Patienten |
 | `situation-reports.json` | Sätze für Lagemeldungen |

@@ -181,4 +181,17 @@ class RouteEngineTest {
                             "T\tMOUNTAIN\tHoher Kopf\t\t\t50.5\t11.0", "T\tHOSPITAL\tMusterklinik\t\t\t50.0\t11.05");
         }
     }
+
+    @Test
+    void placesForMissionsKeepOnlyPublicNames() throws Exception {
+        Path target = dir.resolve("orte.tsv.gz");
+        GeodataExtractor.extract(osm, target, phase -> { });
+        try (var in = new GZIPInputStream(Files.newInputStream(target))) {
+            assertThat(new String(in.readAllBytes(), StandardCharsets.UTF_8).lines().filter(l -> l.startsWith("O")))
+                    .containsExactlyInAnyOrder("O\tSCHOOL\tGrundschule Musterstadt\t\t\t51.0\t11.0", "O\tFOREST\tMusterwald\t\t\t51.1\t11.0",
+                            "O\tFIELD\t\t\t\t51.2\t11.0", "O\tFUEL\t\t\t\t51.3\t11.0",
+                            "O\tSTATION\tMusterstadt Hbf\t\t\t51.3\t11.1", "O\tHOSPITAL_SITE\tMusterklinik\t\t\t50.0\t11.05",
+                            "O\tHOSPITAL_SITE\tKurklinik\t\t\t50.0\t11.06");
+        }
+    }
 }

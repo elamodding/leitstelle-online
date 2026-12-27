@@ -174,7 +174,8 @@ export interface MissionContent {
   durationSeconds: number
   credits: number
   unlock?: { buildings?: Record<string, number>; vehicles?: number; extensions?: string[] }
-  locationTypes?: ('ADDRESS' | 'ROAD' | 'WATER' | 'MOUNTAIN' | 'COAST')[]
+  /** Schlüssel aus lib/places.ts. */
+  locationTypes?: string[]
   weight?: number
   season?: string
   major?: boolean
