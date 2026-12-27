@@ -611,7 +611,7 @@ in Frage kommt (Gebäudetyp, `countsAs`, Erweiterungen, Spezialisierung).
 aus der Einstellung des Spielers oder aus der Lage der Wache (`geo/FederalStates`, vereinfachte Grenzen aus
 `seed/geo/states.geojson`). Das THW hat bundesweit ein Muster nach seiner Funk-Rufnamen-Regelung (Stand 12.10.2021): `{ov}` zählt die Ortsverbände
 eines Orts über alle Spieler (`buildings.radio_number`), eine Sperre hält die Namen eindeutig. Ohne Schema gilt `Florian {ort} {wache}/{kennung}-{nr}`. Die 16 Schemata stehen in
-`callsign_schemes`; `seed/callsigns.json` füllt nur fehlende. Ortsverbände des Rettungsdienstes (`seg`) und Hubschrauber haben eigene Muster, die
+`callsign_schemes`, `codes_json` hält die Kennung je Fahrzeugtyp; `seed/callsigns.json` füllt nur fehlende. `vehicles.callsign_own` merkt sich, dass ein Spieler den Namen selbst geschrieben hat. Ortsverbände des Rettungsdienstes (`seg`) und Hubschrauber haben eigene Muster, die
 `capabilities.callsign` des Fahrzeugtyps wählt.
 
 ## Symbole
@@ -637,6 +637,7 @@ wird einmal als CSS-Animation angelegt, deshalb kostet Blaulicht im Spiel keine 
 
 Fahrzeug, Anhänger und Abrollbehälter zeichnet und bewegt `frontend/src/lib/rig.ts`: `rigOf` baut das Bild, `poseRig` bringt es in jedem Bild in seine Lage. Karte und Probefahrt im Packeditor
 (`RigPreview.vue`) nutzen beides, deshalb zeigt die Probefahrt genau das, was später auf der Karte fährt.
+Hubschrauber bewegen sich über `Picture.motion`: Rotoren und Bildfolgen laufen als CSS-Animation, sobald die Karte dem Zeichen die Klasse `flying` gibt.
 
 ## Soundpacks
 
@@ -748,7 +749,8 @@ fragt den Routing-Dienst.
 
 ### Staus, Sperrungen und Wetter
 
-`vehicles/Traffic` legt jede Minute Störungen in der Nähe anwesender Spieler an (`traffic_events`). Sie wirken nur auf Fahrten, die danach beginnen: Im Stau dauert der betroffene Teil der
+`vehicles/Traffic` füllt jede Minute die Autobahnen ganz Deutschlands auf die Zahl auf, die zu Wochentag und Uhrzeit passt (`traffic_events`, Orte aus den POIs der Art `MOTORWAY`), und legt Störungen in Innenstädten in
+der Nähe anwesender Spieler an. Woanders entsteht nichts. Staus auf der Autobahn bremsen nur schnelle Abschnitte, nicht die Straße daneben. Sie wirken nur auf Fahrten, die danach beginnen: Im Stau dauert der betroffene Teil der
 Strecke länger, um eine Sperrung wird mit `/detour` eine echte Umleitung gerechnet, sonst hält das Fahrzeug drei Minuten. `/matrix` und damit die Zeiten vor dem Alarmieren kennen Störungen nicht.
 Das Wetter (`content/WeatherService`) berechnet jeder Server aus Ort und Zeit, ohne Speicher und ohne fremden Dienst.
 
@@ -926,7 +928,7 @@ ganzen aktuellen Datensatz mit `version`; der Client verwirft ältere Versionen.
 | `patient-details.json` | Angaben des Anrufers zum Patienten |
 | `situation-reports.json` | Sätze für Lagemeldungen |
 | `recruiting-rules.json` | Stichwörter für die Bewertung der Öffentlichkeitsarbeit ohne KI |
-| `callsigns.json` | Funkrufnamen-Schema je Bundesland |
+| `callsigns.json` | Funkrufnamen-Schema und Kennung je Fahrzeugtyp für jedes Bundesland |
 | `geo/germany.geojson`, `geo/states.geojson` | Landesgrenze und Grenzen der Bundesländer |
 
 Vorlagen mit `major: true` sind Großlagen (bis 20 Patienten bzw. Gefangene statt 10).

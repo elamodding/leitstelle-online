@@ -289,7 +289,7 @@ public class GraphicsService {
                 catalog.equipmentTypes().stream().filter(t -> t.kind() != Catalog.EquipmentKind.MODULE).map(Catalog.EquipmentType::key)
                         .collect(Collectors.toSet()),
                 catalog.buildingTypes().stream().map(Catalog.BuildingType::key).collect(Collectors.toSet()),
-                owner == userId ? images.known(userId) : images.knownOf(packId), settings.getLong("graphics.maxLights"));
+                owner == userId ? images.known(userId) : images.knownOf(packId), new PackContent.Limits(settings.getLong("graphics.maxLights"), settings.getLong("graphics.maxRotors"), settings.getLong("graphics.maxFrames")));
         db.sql("UPDATE graphic_packs SET name = :name, description = :description, content_json = :content::jsonb, updated_at = now() "
                         + "WHERE id = :id").param("id", packId).param("name", name).param("description", description)
                 .param("content", json.write(checked)).update();

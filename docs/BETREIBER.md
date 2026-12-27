@@ -2,6 +2,19 @@
 
 Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 
+## 0.75.0
+
+- **Funkrufnamen:** Jedes Bundesland hat jetzt eine Kennung je Fahrzeugtyp. Alles lässt sich unter „Texte und Symbole“ → „Funkrufnamen“ ändern, dort steht auch „Für alle Spieler neu vergeben“. Der erste
+  Start nach dem Update vergibt alle automatischen Namen einmal neu, selbst geschriebene bleiben. Habt ihr das Muster eines Landes selbst geändert, bleibt eure Fassung
+- **Woher die Kennungen kommen:** Bayern, Baden-Württemberg, Hessen, Niedersachsen, Rheinland-Pfalz, Saarland und Mecklenburg-Vorpommern nach amtlichen oder örtlichen Regelungen. Thüringen, Sachsen,
+  Sachsen-Anhalt, Schleswig-Holstein und Brandenburg nach anderen Quellen, dort können einzelne Zahlen abweichen. Bremen nutzt die allgemeine Kennung. Nordrhein-Westfalen, Berlin und Hamburg
+  sagen den Fahrzeugtyp an, die Schreibweise folgt Beispielen
+- **Staus:** Unter „System“ → „Staus und Sperrungen“ stehen neue Werte für Autobahnen (Zahl, Länge, Dauer) und Innenstädte (ab welcher Einwohnerzahl). Vorhandene Staus löscht das Update einmal.
+  Staus auf Autobahnen brauchen die eingelesenen Ortsdaten
+- **Ausbau in Blöcken:** Unter „Inhalte“ → „Gebäude“ hat jede Erweiterung das Feld „Block im Ausbau“. Erweiterungen mit demselben Namen dort stehen zusammen
+- **Grafikpacks:** Beim Freigeben laufen die Rotoren mit, Bilder für den Flug stehen zusätzlich einzeln da. Neue Grenzen unter „System“ → „Grafikpacks“: Rotoren je Bild (4) und Bilder für den Flug (8)
+- Die Datenbankmigrationen V122 bis V124 laufen automatisch
+
 ## 0.74.0
 
 - **Stimmen am Telefon:** Anrufer und Besatzungen sprechen von selbst, ohne dass du etwas einrichten musst. Ohne weiteren Dienst liest der Browser der Spieler vor, mit den Stimmen ihres Geräts. Schalter:

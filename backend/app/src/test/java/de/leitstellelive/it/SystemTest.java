@@ -242,17 +242,26 @@ class SystemTest extends AdminFixtures {
         assertThat(settings.text("texts.radio.escalated", "lage", "Vollbrand")).isEqualTo("Jetzt Vollbrand!");
         ok(editor.send("PUT", path, Map.of("values", before), true));
 
-        JsonNode scheme = editor.get(ADMIN + "/callsigns").body().get(0);
+        JsonNode scheme = editor.get(ADMIN + "/callsigns").body().get("schemes").get(0);
         String callsigns = ADMIN + "/callsigns/" + scheme.get("key").asText();
         Map<String, String> patterns = new java.util.HashMap<>();
         scheme.get("patterns").fields().forEachRemaining(e -> patterns.put(e.getKey(), e.getValue().asText()));
-        ok(editor.send("PUT", callsigns, Map.of("patterns", patterns), true));
+        Map<String, String> codes = new java.util.HashMap<>();
+        scheme.get("codes").fields().forEachRemaining(e -> codes.put(e.getKey(), e.getValue().asText()));
+        ok(editor.send("PUT", callsigns, Map.of("patterns", patterns, "codes", codes), true));
         for (String bad : List.of("Florian {ort}", "Florian {stadt} {nr}", "Florian {nr", "{nr:9}")) {
             Map<String, String> changed = new java.util.HashMap<>(patterns);
             changed.put("fire", bad);
-            assertThat(editor.send("PUT", callsigns, Map.of("patterns", changed), true).status()).as(bad).isEqualTo(400);
+            assertThat(editor.send("PUT", callsigns, Map.of("patterns", changed, "codes", codes), true).status()).as(bad).isEqualTo(400);
         }
-        assertThat(editor.send("PUT", callsigns, Map.of("patterns", Map.of("fire", "{nr}")), true).status()).isEqualTo(400);
+        Map<String, String> withDeleted = new java.util.HashMap<>(codes);
+        withDeleted.put("raumschiff", "1");
+        JsonNode saved = editor.send("PUT", callsigns, Map.of("patterns", patterns, "codes", withDeleted), true).body();
+        assertThat(saved.get("schemes").get(0).get("codes").has("raumschiff")).as("Kennung eines gelöschten Typs fällt weg").isFalse();
+        for (Map<String, String> bad : List.of(Map.of("lf-20", "<b>"), Map.of("lf-20", "1".repeat(21)))) {
+            assertThat(editor.send("PUT", callsigns, Map.of("patterns", patterns, "codes", bad), true).status()).isEqualTo(400);
+        }
+        assertThat(editor.send("PUT", callsigns, Map.of("patterns", Map.of("fire", "{nr}"), "codes", codes), true).status()).isEqualTo(400);
     }
 
     @Test

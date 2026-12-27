@@ -163,12 +163,12 @@ class ExtensionAndFleetTest extends PersonFixtures {
         long police = building(player, "polizeirevier", "Revier");
         long fire = station(player);
 
-        assertThat(player.buy(ems, "rtw").body().get("callsign").asText()).matches("Rettung .+ 01 RTW 1");
-        assertThat(player.buy(police, "fustw").body().get("callsign").asText()).matches("Polizei .+ 2/30-1");
-        assertThat(player.buy(fire, "lf-20").body().get("callsign").asText()).matches("Florian .+ 03 LF 20 1");
+        assertThat(player.buy(ems, "rtw").body().get("callsign").asText()).matches("Rettung .+ RTW 0100/1");
+        assertThat(player.buy(police, "fustw").body().get("callsign").asText()).matches("Polizei .+ 1/30-1");
+        assertThat(player.buy(fire, "lf-20").body().get("callsign").asText()).matches("Florian .+ LHF 0100/1");
 
         assertThat(player.send("PUT", "/api/v1/me/settings", Map.of("callsignScheme", "SH"), true).status()).isEqualTo(200);
-        assertThat(player.buy(fire, "lf-20").body().get("callsign").asText()).matches("Florian .+ 03-44-02");
+        assertThat(player.buy(fire, "lf-20").body().get("callsign").asText()).matches("Florian .+ 01-46-01");
     }
 
     @Test

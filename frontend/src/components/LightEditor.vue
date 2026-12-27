@@ -70,9 +70,10 @@ function key(event: KeyboardEvent, index: number) {
 const toggle = (index: number, step: number) =>
   setLight(index, { pattern: [...lights.value[index]!.pattern].map((on, i) => (i === step ? (on === '1' ? '0' : '1') : on)).join('') })
 
+const lamps = computed(() => props.others.filter((o) => o.picture.lights.length))
 const source = ref<number>()
 function copy() {
-  const from = props.others[source.value ?? -1]
+  const from = lamps.value[source.value ?? -1]
   if (from) change({ lights: from.picture.lights.slice(0, game.limits.graphicLights), cycle: from.picture.cycle })
   source.value = undefined
   chosen.value = -1
@@ -124,8 +125,8 @@ const number = (event: Event) => Number((event.target as HTMLInputElement).value
           <button type="button" class="btn btn-small" @click="remove(chosen)">Leuchte löschen</button>
         </div>
       </fieldset>
-      <div v-if="others.length" class="row">
-        <select v-model="source" class="input" aria-label="Blaulicht übernehmen von"><option :value="undefined">Blaulicht übernehmen von …</option><option v-for="(o, i) in others" :key="i" :value="i">{{ o.name }}</option></select>
+      <div v-if="lamps.length" class="row">
+        <select v-model="source" class="input" aria-label="Blaulicht übernehmen von"><option :value="undefined">Blaulicht übernehmen von …</option><option v-for="(o, i) in lamps" :key="i" :value="i">{{ o.name }}</option></select>
         <button type="button" class="btn" :disabled="source === undefined" @click="copy">Übernehmen</button>
       </div>
     </div>

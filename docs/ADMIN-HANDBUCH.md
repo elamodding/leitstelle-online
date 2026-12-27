@@ -414,10 +414,11 @@ geleert wurde, bleibt leer.
   einen Platzhalter, zum Beispiel `{lage}` bei der Eskalation; die Seite nennt ihn. Dazu gehören auch die
   Antworten des Anrufers zu Ort und Verletzten, die fünf Sätze im Funk mit der Leitstelle, Fragen und Antworten beim Einzelruf und die
   Bauplätze der Übungsstadt, je Zeile „Name; Breite; Länge“. Eigene Sätze im Funk haben keine Stimme und bleiben stumm
-- **Funkrufnamen:** je Bundesland ein Muster für Feuerwehr, Rettungsdienst, Polizei,
-  Katastrophenschutz, Wasser-, Berg- und Seenotrettung, Ortsverband Rettungsdienst und Hubschrauber. Platzhalter
-  `{ort}`, `{wache}`, `{kennung}`, `{typ}`, `{nr}`, `{nr:2}` füllt auf zwei Stellen auf. Pflicht ist `{nr}` oder `{ov}`. Mit `{ov}` teilen
-  sich alle Spieler die Namen, wie beim THW: Er steht für die Nummer des Ortsverbands am Ort. Gilt nur für neu gekaufte Fahrzeuge
+- **Funkrufnamen:** Oben wählst du das Bundesland. „Kennung je Fahrzeugtyp“ enthält die Zahl, die im Funkrufnamen für `{kennung}` steht, mit Suche und Beispiel. Länder ohne Kennzahlen sagen den
+  Fahrzeugtyp an. Ist ein Feld leer, gilt die allgemeine Funkkennung aus „Inhalte“ → „Fahrzeuge“. „Aufbau je Organisation“ ist das Muster mit den Platzhaltern `{ort}`, `{wache}`, `{kennung}`,
+  `{typ}`, `{nr}`, `{nr:2}` füllt auf zwei Stellen auf. Pflicht ist `{nr}` oder `{ov}`. Mit `{ov}` teilen sich alle Spieler die Namen, wie beim THW: Er steht für die Nummer des Ortsverbands am Ort
+  - „Vorlage dieses Landes einsetzen“ holt die mitgelieferten Werte zurück, erst „Speichern“ übernimmt sie
+  - Änderungen gelten für neue Fahrzeuge. „Für alle Spieler neu vergeben“ benennt auch vorhandene um, außer den Namen, die Spieler selbst geschrieben haben
 - **Symbole:** PNG oder JPEG bis 1 MB, wird quadratisch auf höchstens 96 Pixel gerechnet. Zuweisen unter
   „Inhalte“ beim Fahrzeug- oder Gebäudetyp. Verwendete Symbole lassen sich nicht löschen
 
@@ -681,7 +682,7 @@ nur höhere Ränge, über sich selbst entscheidet niemand.
 Spieler gestalten Fahrzeuge, Kartensymbole und Banner mit eigenen Bildern. Ohne Freigabe sieht das nur ihr Verbund. In die Galerie für
 alle kommt ein Pack erst durch das Team.
 
-1. Reiter „Grafiken“, „Zu erledigen“: alle Bilder des eingereichten Packs ansehen
+1. Reiter „Grafiken“, „Zu erledigen“: alle Bilder des eingereichten Packs ansehen. Bilder, die nur im Flug zu sehen sind, stehen einzeln am Ende
 2. „Freigeben“ oder „Ablehnen“ mit Begründung. Der Spieler bekommt die Antwort ins Postfach
 3. Eine neue Fassung eines Packs durchläuft dieselbe Prüfung. Bis dahin bleibt die alte in der Galerie
 
@@ -690,7 +691,7 @@ Anstößige. Der Spieler hat beim Einreichen bestätigt, dass er die Rechte hat.
 
 Gemeldete Gestaltungen stehen auf derselben Seite. Auch hier gilt der Rangschutz: Über Teammitglieder entscheiden nur höhere Ränge. Unter „Alle Bilder“ löschst du einzelne Bilder, sie verschwinden sofort überall. Arbeiten mehrere Spieler an einem
 Pack, steht dort, wer ein Bild hochgeladen hat und wem es gehört, und die Sperre trifft den, der es hochgeladen hat. „Spieler
-sperren“ nimmt nur das Gestalten, spielen geht weiter. Grenzen je Spieler (Packs, Bilder, Speicherplatz, Leuchten) und die Schalter
+sperren“ nimmt nur das Gestalten, spielen geht weiter. Grenzen je Spieler (Packs, Bilder, Speicherplatz, Leuchten, Rotoren und Bilder für den Flug) und die Schalter
 „Grafikpacks“ und „Galerie“ stehen unter „System“.
 
 ### Soundpacks freigeben
@@ -854,7 +855,8 @@ Alles auf der Seite „System“, die Preise und Prämien dazu unter „Wirtscha
 - In der Live-Leitstand-Karte steht ein Einsatz während der Verfolgung noch am Startpunkt, er zieht erst um, wenn der Wagen hält
 - **Fehlalarme:** Anteile der Einsätze, die harmloser, schlimmer oder gar keine sind
 - **Wetter:** wie stark es bremst und wie viel häufiger passende Einsätze kommen. „Wetter für alle“ legt es für ganz Deutschland fest
-- **Staus und Sperrungen:** Häufigkeit, Dauer, Anteil der Sperrungen und wie langsam es im Stau wird
+- **Staus und Sperrungen:** für Autobahnen die Zahl der Staus zugleich in ganz Deutschland, ihre mittlere Länge und Dauer. Das Spiel verteilt sie nach Wochentag und Uhrzeit, im Berufsverkehr sind es am meisten.
+  Für Innenstädte Häufigkeit, Dauer, Anteil der Sperrungen und ab welcher Einwohnerzahl ein Ort zählt. Für beide, wie langsam es im Stau wird. Voreingestellt sind Werte nach der ADAC-Staubilanz 2025
 
 Unter „Funktionen“ schaltest du jeden dieser Bereiche ganz ab.
 

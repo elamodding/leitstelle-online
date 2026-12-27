@@ -142,8 +142,11 @@ Unter „Übersicht“, „Bank“ leihst du dir ab {bank.minStations} Gebäuden
 ## Fahrzeugmarkt, Fahrzeuge verleihen, verkaufen im Verbund
 Im Verbandsmenü unter „Fahrzeugmarkt“ und im Fenster eines Fahrzeugs bietest du es Mitgliedern an. Der Preis liegt zwischen {trade.minPercent} und {trade.maxPercent} Prozent des heutigen Kaufpreises, aber nie über dem, was du bezahlt hast. Beide müssen {trade.minDays} Tage im Verbund sein. Verleihen ist kostenlos, höchstens {trade.loanDays} Tage, danach kommt das Fahrzeug von selbst zurück.
 
+## Funkrufnamen, Funkkennung, Florian, Bundesland, Fahrzeuge umbenennen
+Der Funkrufname richtet sich nach dem Bundesland der Wache, mit den Kennzahlen, die dort für das Fahrzeug üblich sind. Unter „Einstellungen“, „Spiel und Konto“ legst du ein festes Bundesland fest und benennst vorhandene Fahrzeuge um. Namen, die du selbst geschrieben hast, bleiben, außer du wählst „Auch meine eigenen Namen ersetzen“.
+
 ## Grafikpacks, eigene Bilder, Symbole, Banner
-Unter „Einstellungen“, „Grafikpacks“ gestaltest du Fahrzeuge, Anhänger, Abrollbehälter, Symbole der Wachen und Banner mit eigenen Bildern, auch mit blinkenden Leuchten. Du kannst Packs aus der Galerie benutzen, eigene einreichen und bis zu 10 Mitarbeiter einladen. Je Spieler sind {graphics.maxPacks} Packs und {graphics.maxMegabytes} MB Bilder möglich.
+Unter „Einstellungen“, „Grafikpacks“ gestaltest du Fahrzeuge, Anhänger, Abrollbehälter, Symbole der Wachen und Banner mit eigenen Bildern, auch mit blinkenden Leuchten. Hubschrauber bekommen drehende Rotoren oder eine Bildfolge, die nur im Flug läuft. Du kannst Packs aus der Galerie benutzen, eigene einreichen und bis zu 10 Mitarbeiter einladen. Je Spieler sind {graphics.maxPacks} Packs und {graphics.maxMegabytes} MB Bilder möglich.
 
 ## Soundpacks, eigene Töne, Klingelton, Sirene, Martinshorn ändern
 Unter „Einstellungen“, „Soundpacks“ gibst du dem Spiel eigene Töne: für neue Einsätze, Notrufe, Sprechwünsche, Chat, Alarmieren und das Ende eines Einsatzes, dazu Hörner je Hornart, Organisation und Fahrzeugtyp. Du lädst eine Aufnahme hoch und schneidest sie zu oder baust einen Ton selbst, höchstens {sounds.maxSeconds} Sekunden lang. Nur du hörst dein Pack. Fremde Packs gibt es in der Galerie, eigene kannst du nach Prüfung durch das Team dort anbieten und mit bis zu 10 Mitarbeitern bearbeiten. Je Spieler sind {sounds.maxPacks} Packs und {sounds.maxFiles} Töne möglich.
@@ -173,7 +176,7 @@ Die Bundeswehr hilft in zivilen Einsätzen erst nach genehmigter Amtshilfe. Das 
 Beim ersten Ortsverband wählst du eine Fachgruppe, sie ist gleich gebaut. Weitere baust du auf der Seite „Ausbau“. Den MTW-TZ gibt es nur mit der Erweiterung „Zugtrupp“ des 1. oder 2. Technischen Zuges, den MTW-OV immer. THW-Fahrzeuge helfen bundesweit.
 
 ## Wetter, Staus und Sperrungen, Nacht
-Das Wetter wechselt je Region, macht Straßen langsamer und bringt passende Einsätze. Staus und Sperrungen stehen auf der Karte. Um Sperrungen fahren deine Fahrzeuge herum, im Stau kommst du mit Blaulicht viel besser durch. Betroffen sind nur Fahrten, die danach beginnen. Nachts von {night.from} bis {night.to} Uhr kommen weniger Einsätze.
+Das Wetter wechselt je Region, macht Straßen langsamer und bringt passende Einsätze. Staus und Sperrungen stehen auf der Karte. Sie entstehen nur auf Autobahnen und in Innenstädten, im Berufsverkehr am meisten. Um Sperrungen fahren deine Fahrzeuge herum, im Stau kommst du mit Blaulicht viel besser durch. Betroffen sind nur Fahrten, die danach beginnen. Nachts von {night.from} bis {night.to} Uhr kommen weniger Einsätze.
 
 ## Streifenfahrt, Kontrollstelle, Übung selbst ansetzen
 Unter „Ansetzen“ in der linken Leiste schickst du Fahrzeuge auf eigene Strecken, richtest mit Polizei, Bundespolizei oder Zoll Kontrollstellen ein oder setzt Übungen an. Kontrollstellen bringen {checkpoint.creditsPerMinute} Credits je Fahrzeug und Minute. Übungen gibt es {exercise.perDay} am Tag, sie bringen keine Credits.

@@ -65,3 +65,73 @@ export function missionRadius(type: BuildingType | undefined, building: Building
   const extra = type.extensions.reduce((sum, e) => sum + (building?.extensions.includes(e.key) ? (e.extraRadius ?? 0) : 0), 0)
   return (type.capacity.terrain ? limits.terrainRadius : limits.missionRadius) + extra
 }
+
+export type ExtensionState = 'building' | 'open' | 'locked' | 'built'
+
+/** Eine Karte im Ausbau: eine einzelne Erweiterung oder mehrere Stufen derselben Reihe. */
+export interface ExtensionBlock {
+  key: string
+  title: string
+  stages: { extension: BuildingExtension; state: ExtensionState }[]
+  state: ExtensionState
+  /** Um diese Stufe geht es gerade: die im Bau, sonst die nächste, zuletzt die letzte gebaute. */
+  current: BuildingExtension
+  /** Die Stufe, die sich jetzt bauen lässt, auch während eine andere im Bau ist. */
+  next?: BuildingExtension
+  /** Die Stufe, die als erste wieder zurückgebaut wird. */
+  last?: BuildingExtension
+}
+
+/** Fasst Stufen derselben Reihe zusammen. Der Block steht, wo seine erste Stufe steht. */
+export function blocks(extensions: BuildingExtension[], stateOf: (extension: BuildingExtension) => ExtensionState): ExtensionBlock[] {
+  const rows = new Map<string, BuildingExtension[]>()
+  for (const e of extensions) {
+    const key = e.series ? `series:${e.series}` : e.key
+    rows.set(key, [...(rows.get(key) ?? []), e])
+  }
+  return [...rows].map(([key, list]) => {
+    const stages = list.map((extension) => ({ extension, state: stateOf(extension) }))
+    const first = (state: ExtensionState) => stages.find((s) => s.state === state)?.extension
+    const last = stages.filter((s) => s.state === 'built').at(-1)?.extension
+    const state = (['building', 'open', 'locked', 'built'] as const).find((s) => first(s))!
+    return { key, title: list.length > 1 ? list[0]!.series! : list[0]!.name, stages, state, current: state === 'built' ? last! : first(state)!, next: first('open'), last }
+  })
+}
+
+const NUMBERS = ['slots', 'beds', 'cells', 'personnel', 'staff', 'classrooms', 'storage', 'extraRadius', 'extraMissions', 'refitPlaces'] as const
+
+/** Was mehrere Stufen zusammen an Zahlen bringen. Gleiche Plätze zählen als einer. */
+export function together(stages: BuildingExtension[]): BuildingExtension | undefined {
+  if (!stages.length) return undefined
+  const sum = { ...stages[0]!, bays: [] as BuildingExtension['bays'], clinic: undefined, bonus: 0 }
+  for (const n of NUMBERS) sum[n] = stages.reduce((all, e) => all + (e[n] ?? 0), 0)
+  for (const bay of stages.flatMap((e) => e.bays)) {
+    const same = sum.bays.find((b) => b.types.join() === bay.types.join())
+    if (same) same.count += bay.count
+    else sum.bays.push({ ...bay })
+  }
+  const controls = stages.flatMap((e) => e.control ?? [])
+  const add = (key: 'desks' | 'perDay' | 'speed' | 'credits' | 'training' | 'turnout') => controls.reduce((all, c) => all + (c[key] ?? 0), 0)
+  sum.control = controls.length ? { desks: add('desks'), perDay: add('perDay'), speed: add('speed'), credits: add('credits'), training: add('training'), turnout: add('turnout'), courses: controls.some((c) => c.courses) } : undefined
+  return sum
+}
+
+export type StageArt = 'shelf' | 'cell' | 'bed' | 'class' | 'desk' | 'radius' | 'lift' | 'boat' | 'container' | 'trailer' | 'power' | 'garage' | 'house'
+
+/** Welches Bild zu einer Stufe passt. */
+export function stageArt(e: BuildingExtension): StageArt {
+  const types = [...e.bays.flatMap((b) => b.types), ...e.unlocks]
+  const some = (test: RegExp) => types.some((t) => test.test(t))
+  if (e.extraRadius) return 'radius'
+  if (e.storage) return 'shelf'
+  if (e.cells) return 'cell'
+  if (e.beds) return 'bed'
+  if (e.classrooms) return 'class'
+  if (e.control) return 'desk'
+  if (e.refitPlaces) return 'lift'
+  if (types.length && types.every((t) => /nea-/.test(t))) return 'power'
+  if (some(/boot/)) return 'boat'
+  if (some(/^ab-/)) return 'container'
+  if (e.bays.length && some(/^anh-/)) return 'trailer'
+  return e.slots || e.bays.length ? 'garage' : 'house'
+}

@@ -172,6 +172,7 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
 .moment-arrival i { position: absolute; left: -22px; top: -22px; width: 44px; height: 44px; border: 3px solid #f2c80f; border-radius: 50%; animation: moment-arrival 0.8s ease-out 2 both; }
 @keyframes moment-arrival { from { opacity: 1; transform: scale(0.3); } to { opacity: 0; transform: scale(1.7); } }
 /* Ausrückende Fahrzeuge tauchen auf, statt aufzublitzen. */
+.traffic-sign > * { scale: var(--sign-scale, 1); }
 .marker-vehicle > div { animation: roll-out 0.45s ease-out; }
 @keyframes roll-out { from { opacity: 0; } }
 @keyframes marker-new { from { opacity: 0; transform: translateY(-16px); } }
@@ -290,6 +291,19 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
 .pack-image { display: block; width: 100%; object-fit: contain; }
 .pack-picture { position: relative; container-type: inline-size; }
 .pack-picture img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.pack-picture .motion { display: contents; }
+/* Im Flug wechseln sich die Bilder ab und die Rotoren drehen sich, am Boden steht alles still. */
+.pack-picture .frame { position: absolute; inset: 0; opacity: 0; }
+.flying .pack-picture .base, .flying .pack-picture .frame, .pack-picture.flying .base, .pack-picture.flying .frame { animation: var(--frames, none); }
+.rotor { position: absolute; aspect-ratio: 1; translate: -50% -50%; pointer-events: none; }
+.leaflet-container .leaflet-marker-pane .pack-picture .rotor > *, .rotor > * { position: absolute; inset: 0; width: 100%; height: 100%; }
+.rotor .disc { display: none; border-radius: 50%; background: currentColor; opacity: 0.14; }
+.flying .rotor .disc { display: block; }
+.flying .rotor > :not(.disc) { animation: rotor-turn var(--turn) linear infinite; }
+.flying .rotor.flat > :not(.disc) { animation-name: rotor-side; animation-timing-function: ease-in-out; }
+.flying .heli-rotor { animation: rotor-turn 0.6s linear infinite; transform-origin: 12px 10px; }
+@keyframes rotor-turn { to { transform: rotate(360deg); } }
+@keyframes rotor-side { 0%, 50%, 100% { transform: scaleX(1); } 25%, 75% { transform: scaleX(0.12); } }
 .pack-picture .light { position: absolute; display: none; aspect-ratio: 1; translate: -50% -50%; min-width: 3px; border-radius: 50%; background: radial-gradient(#fff 10%, currentColor 70%); box-shadow: 0 0 max(6px, var(--size) * 90cqw) max(2.5px, var(--size) * 35cqw) currentColor; pointer-events: none; }
 .pack-picture .light-bar { aspect-ratio: 3.2; border-radius: 25%; }
 .pack-picture .light-flash { aspect-ratio: 1.8; border-radius: 20%; }
@@ -298,7 +312,7 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
 .rig-part { position: absolute; left: 50%; top: 50%; }
 .marker-vehicle > .pack > .mirrored { transform: scaleX(-1); }
 .leaflet-container .leaflet-marker-pane .pack-picture img { width: 100%; }
-@media (prefers-reduced-motion: reduce) { .pack-picture .light { animation: none !important; opacity: 0.75; } }
+@media (prefers-reduced-motion: reduce) { .pack-picture .light { animation: none !important; opacity: 0.75; } .flying .rotor > *, .flying .heli-rotor, .flying .base, .flying .frame { animation: none !important; } }
 /* Ein eigenes Symbol ersetzt das ganze Kartenzeichen. */
 .marker-custom, .marker-member.marker-custom { width: 36px; height: 36px; border: 0; border-radius: 0; background: none; box-shadow: none; filter: drop-shadow(0 1px 2px rgb(0 0 0 / 70%)); }
 .marker-member.marker-custom { width: 28px; height: 28px; opacity: 1; }

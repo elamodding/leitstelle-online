@@ -152,6 +152,11 @@
             "controlCenter": {
               "type": "boolean"
             },
+            "series": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 60
+            },
             "extraRadius": {
               "type": "integer",
               "minimum": 0,

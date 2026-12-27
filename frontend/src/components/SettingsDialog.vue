@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
 import { useGame } from '@/game'
+import { api } from '@/lib/api'
 import { motionOn, setMotion } from '@/lib/motion'
 import { notices, setNotices, supported } from '@/lib/desktop'
 import { secondMode, setSecondMode, type SecondMode } from '@/lib/second'
@@ -39,6 +40,20 @@ async function toggleNotices(event: Event) {
   }
 }
 
+/** Nimmt gleich das hier gewählte Bundesland, sonst wunderte man sich über die alten Namen. */
+async function renumber(all: boolean) {
+  if (!confirm(all
+    ? 'Alle Fahrzeuge neu benennen, auch die mit einem Namen von dir? Deine eigenen Namen sind dann weg.'
+    : 'Alle Fahrzeuge nach den Regeln des Bundeslands neu benennen? Namen, die du selbst geschrieben hast, bleiben.')) return
+  busy.value = true
+  const result = await game.attempt(async () => {
+    if (scheme.value !== game.me?.settings.callsignScheme) await game.saveSettings({ callsignScheme: scheme.value })
+    return api.renumberCallsigns(all)
+  })
+  busy.value = false
+  if (result) game.toast(result.changed ? `${result.changed} ${result.changed === 1 ? 'Fahrzeug heißt' : 'Fahrzeuge heißen'} jetzt anders` : 'Alle Namen passen schon', 'success')
+}
+
 async function save() {
   const settings = game.me?.settings
   if (!settings) return
@@ -69,8 +84,12 @@ async function save() {
           <option value="">Nach dem Bundesland der Wache</option>
           <option v-for="s in game.world.callsignSchemes" :key="s.key" :value="s.key">{{ s.name }}</option>
         </select>
-        <small class="muted">Vorhandene Fahrzeuge behalten ihren Namen. In den Fahrzeugdetails kannst du jeden Namen ändern.</small>
+        <small class="muted">Vorhandene Fahrzeuge behalten ihren Namen, bis du sie hier neu benennst. In den Fahrzeugdetails kannst du jeden Namen selbst ändern.</small>
       </label>
+      <div class="renumber">
+        <button type="button" class="btn btn-small" :disabled="busy" @click="renumber(false)">Vorhandene Fahrzeuge umbenennen</button>
+        <button type="button" class="btn btn-small" :disabled="busy" @click="renumber(true)">Auch meine eigenen Namen ersetzen</button>
+      </div>
       <label class="check"><input v-model="allianceRadio" type="checkbox" /> Funk der Verbundsmitglieder mithören</label>
       <label v-if="game.alliance" class="check"><input v-model="leaderRadio" type="checkbox" /><span>Die Verbandsleitung darf meine Sprechwünsche beantworten <small class="muted">Dann stehen deine Fahrzeuge nicht herum, wenn du gerade nicht da bist. Wer das darf, legt der Verband bei den Rängen fest.</small></span></label>
       <label v-if="game.has('graphicPacks')" class="check"><input v-model="foreignDesigns" type="checkbox" /> Symbole, Banner und Fahrzeugbilder der Verbundsmitglieder zeigen</label>
@@ -103,6 +122,7 @@ async function save() {
 </template>
 
 <style scoped>
+.renumber { display: flex; flex-wrap: wrap; gap: 6px; }
 @media (max-width: 1199px) { .wide-only { display: none !important; } }
 .form { display: grid; gap: 14px; padding: 16px; }
 .form > label:not(.check) { display: grid; gap: 5px; }

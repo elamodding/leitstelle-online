@@ -242,7 +242,7 @@ class OrganisationTest extends StaffFixtures {
         vehicle(player, ems, "rtw");
         long helicopter = vehicle(player, base, "rth");
         assertThat(value("SELECT callsign FROM vehicles WHERE id = :id", helicopter, String.class))
-                .startsWith("Rettungshubschrauber");
+                .startsWith("Christoph ");
         long mission = mission(player, 60, 100);
         // Keine Straße führt zum Ziel, und Sonderrechte beschleunigen den Flug nicht.
         routing.routes = (from, to) -> Optional.empty();

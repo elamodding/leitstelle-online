@@ -72,7 +72,7 @@ const CAR_SVG = topView(CAR_BODY, CAR_GLASS, [10, 14, 11], 19.8)
 
 /** Hubschrauber von oben, ebenfalls mit der Front nach Norden. */
 export const HELICOPTER_SVG =
-  '<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><circle cx="12" cy="10" r="9.5" fill="#fff" fill-opacity=".55" stroke="#111" stroke-width=".6"/><path d="M12 3.5c2.6 0 4 2.4 4 5.5 0 3-1.2 5-2.7 5.6L13 21h2.2v2H8.8v-2H11l-.3-6.4C9.2 14 8 12 8 9c0-3.1 1.4-5.5 4-5.5z" fill="var(--org)" stroke="#fff" stroke-width=".9" stroke-linejoin="round"/><path d="M5.5 3.5l13 13M18.5 3.5l-13 13" stroke="#111" stroke-width="1.3" stroke-linecap="round"/></svg>'
+  '<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><circle cx="12" cy="10" r="9.5" fill="#fff" fill-opacity=".55" stroke="#111" stroke-width=".6"/><path d="M12 3.5c2.6 0 4 2.4 4 5.5 0 3-1.2 5-2.7 5.6L13 21h2.2v2H8.8v-2H11l-.3-6.4C9.2 14 8 12 8 9c0-3.1 1.4-5.5 4-5.5z" fill="var(--org)" stroke="#fff" stroke-width=".9" stroke-linejoin="round"/><path class="heli-rotor" d="M5.5 3.5l13 13M18.5 3.5l-13 13" stroke="#111" stroke-width="1.3" stroke-linecap="round"/></svg>'
 
 /** Wechsellader ohne Behälter: Führerhaus, Rahmen mit Rollen und der Hakenarm, der sich ausfahren lässt. */
 const SWAP_SVG = topView('<rect x="7.5" y="1.5" width="9" height="6.5" rx="1.6"/>',

@@ -8,6 +8,7 @@ import { ORG_NAMES } from '@/lib/orgs'
 import type { EquipmentLook, ImageKind, OwnPack, SharedPack, PackContent, Picture, VehicleLook } from '@/lib/types'
 import ImagePicker from './ImagePicker.vue'
 import LightEditor from './LightEditor.vue'
+import MotionEditor from './MotionEditor.vue'
 import RigPreview from './RigPreview.vue'
 
 /** Bearbeitet ein Grafikpack, das eigene oder das eines anderen, an dem man mitarbeitet: Fahrzeuge mit Blaulicht, Anhänger, Abrollbehälter, Symbole und Banner. */
@@ -76,6 +77,8 @@ const buildings = computed(() => game.buildingTypes.filter((t) => matches(t.name
 const gear = computed(() => (section.value === 'equipment' ? game.equipmentTypes.find((t) => t.key === chosen.value) : undefined))
 const gearKind = computed(() => (gear.value?.kind === 'CONTAINER' ? 'CONTAINER' : 'TRAILER'))
 const selected = computed(() => gear.value ?? (section.value === 'vehicles' ? game.vehicleTypes.find((t) => t.key === chosen.value) : undefined))
+/** Hubschrauber bewegen sich im Flug. */
+const aircraft = computed(() => (section.value === 'vehicles' ? game.vehicleTypes.find((t) => t.key === chosen.value && t.capabilities.air) : undefined))
 const look = computed<VehicleLook & Partial<EquipmentLook>>(() => content.value[section.value][chosen.value] ?? {})
 const gearLook = computed(() => (gear.value ? content.value.equipment[gear.value.key] : undefined))
 /** Für die Probefahrt, was im Pack gestaltet ist zuerst. */
@@ -86,7 +89,7 @@ const picture = computed(() => look.value[view.value])
 /** Andere Bilder derselben Ansicht, deren Blaulicht sich übernehmen lässt. */
 const others = computed(() => Object.entries(content.value[section.value] as Record<string, VehicleLook>).flatMap(([key, l]) => {
   const other = l[view.value]
-  return key !== chosen.value && other?.lights.length ? [{ name: [...game.vehicleTypes, ...game.equipmentTypes].find((t) => t.key === key)?.shortName ?? key, picture: other }] : []
+  return key !== chosen.value && (other?.lights.length || other?.motion) ? [{ name: [...game.vehicleTypes, ...game.equipmentTypes].find((t) => t.key === key)?.shortName ?? key, picture: other }] : []
 }))
 
 function setPicture(next: Picture | undefined) {
@@ -209,7 +212,10 @@ async function save() {
             </template>
           </div>
         </template>
-        <LightEditor v-if="picture" :key="section + chosen + view" :model-value="picture" :view="view" :others="others" :equipment="gear && gearKind" @update:model-value="setPicture" />
+        <template v-if="picture">
+          <LightEditor :key="section + chosen + view" :model-value="picture" :view="view" :others="others" :equipment="gear && gearKind" @update:model-value="setPicture" />
+          <MotionEditor v-if="aircraft" :key="chosen + view" :model-value="picture" :type="aircraft" :view="view" :others="others" @update:model-value="setPicture" @pick="(title, use) => (picking = { kind: 'VEHICLE', title, use })" />
+        </template>
         <div v-else class="blank"><button class="btn btn-primary" @click="pickVehicle">Bild auswählen</button></div>
       </section>
       <p v-else class="empty">Wähle links aus, was du gestalten möchtest.</p>

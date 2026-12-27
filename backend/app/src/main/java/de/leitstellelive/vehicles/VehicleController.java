@@ -136,6 +136,18 @@ class VehicleController {
         return vehicles.pair(user.id(), id, body.partnerId);
     }
 
+    record RenumberRequest(boolean all) {
+    }
+
+    record Renumbered(int changed) {
+    }
+
+    /** Vergibt die Funkrufnamen aller eigenen Fahrzeuge neu, mit {@code all} auch die selbst geschriebenen. */
+    @PostMapping("/api/v1/vehicles/callsigns")
+    Renumbered renumber(@AuthenticationPrincipal SessionUser user, @RequestBody RenumberRequest body) {
+        return new Renumbered(vehicles.renumber(user.id(), body.all));
+    }
+
     @PatchMapping("/api/v1/vehicles/{id}")
     Vehicle rename(@AuthenticationPrincipal SessionUser user, @PathVariable long id,
                    @Valid @RequestBody RenameRequest body) {

@@ -17,4 +17,13 @@ describe('PackPicture', () => {
   it('behält mit Blaulicht den Rahmen für die Leuchten', async () => {
     expect(await html({ lit: true })).toMatch(/^<div class="pack-picture lit"/)
   })
+  it('zeigt Rotoren auch am Boden und lässt sie erst im Flug drehen', async () => {
+    const heli: Picture = { ...picture, motion: { rotors: [{ x: 0.5, y: 0.25, size: 1.5, blades: 3, color: '#101010', turnMs: 400, flat: false }], frames: [], frameMs: 100 } }
+    const render = (props: object) => renderToString(createSSRApp(PackPicture, { picture: heli, ...props }))
+    const ground = await render({})
+    expect(ground).toMatch(/^<div class="pack-picture"/)
+    expect(ground).toContain('--turn:400ms')
+    expect(ground.match(/<path /g)).toHaveLength(3)
+    expect(await render({ flying: true })).toContain('class="pack-picture flying"')
+  })
 })

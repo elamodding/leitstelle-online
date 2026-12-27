@@ -170,6 +170,8 @@ public class WorldService {
         limits.put("graphicImages", settings.getLong("graphics.maxImages"));
         limits.put("graphicMegabytes", settings.getLong("graphics.maxMegabytes"));
         limits.put("graphicLights", settings.getLong("graphics.maxLights"));
+        limits.put("graphicRotors", settings.getLong("graphics.maxRotors"));
+        limits.put("graphicFrames", settings.getLong("graphics.maxFrames"));
         limits.put("plannedSites", settings.getLong("sites.max"));
         for (String kind : List.of("Tank", "Pump", "Load", "Speed")) {
             limits.put("refit" + kind, settings.getDouble("refit." + kind.toLowerCase(Locale.ROOT)));

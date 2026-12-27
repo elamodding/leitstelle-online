@@ -7,7 +7,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.UUID;
-import java.util.function.Predicate;
+import java.util.function.UnaryOperator;
 import java.util.regex.Pattern;
 
 /**
@@ -51,8 +51,44 @@ public record PackContent(Map<String, VehicleLook> vehicles, Map<String, Equipme
      * @param size   Größe auf der Karte, 1 = wie die mitgelieferten Fahrzeuge
      * @param cycle  Dauer eines Durchgangs durch das Blitzmuster in Millisekunden
      * @param lights Leuchten auf dem Bild
+     * @param motion bewegt sich nur im Flug, {@code null} = nichts
      */
-    public record Picture(UUID image, double ratio, boolean right, double size, int cycle, List<Light> lights) {
+    public record Picture(UUID image, double ratio, boolean right, double size, int cycle, List<Light> lights, Motion motion) {
+        /** Ohne ein gelöschtes Bild in der Bewegung. Ein Rotor daraus fällt ganz weg. */
+        private Picture without(UUID gone) {
+            if (motion == null) {
+                return this;
+            }
+            Motion rest = new Motion(motion.rotors.stream().filter(r -> !gone.equals(r.image)).toList(),
+                    motion.frames.stream().filter(f -> !gone.equals(f)).toList(), motion.frameMs);
+            return new Picture(image, ratio, right, size, cycle, lights, rest.rotors.isEmpty() && rest.frames.isEmpty() ? null : rest);
+        }
+    }
+
+    /**
+     * Bewegung im Flug, für Hubschrauber.
+     *
+     * @param rotors  drehen sich auf dem Bild
+     * @param frames  weitere Bilder, die sich mit dem ersten abwechseln
+     * @param frameMs so lange steht jedes davon in Millisekunden
+     */
+    public record Motion(List<Rotor> rotors, List<UUID> frames, int frameMs) {
+        public Motion {
+            rotors = rotors == null ? List.of() : rotors;
+            frames = frames == null ? List.of() : frames;
+        }
+    }
+
+    /**
+     * @param image  eigenes Bild, {@code null} = gezeichneter Rotor
+     * @param x      Drehpunkt im Verhältnis zur Bildbreite
+     * @param y      Drehpunkt im Verhältnis zur Bildhöhe
+     * @param size   Durchmesser im Verhältnis zur Bildbreite
+     * @param blades Blätter des gezeichneten Rotors
+     * @param turnMs Dauer einer Umdrehung in Millisekunden
+     * @param flat   genau von der Seite gesehen: Die Blätter werden kürzer und länger, statt sich im Kreis zu drehen
+     */
+    public record Rotor(UUID image, double x, double y, double size, int blades, String color, int turnMs, boolean flat) {
     }
 
     /** Form einer Leuchte: rund, Balken oder kurzer Balken für Frontblitzer. */
@@ -65,6 +101,14 @@ public record PackContent(Map<String, VehicleLook> vehicles, Map<String, Equipme
      * @param pattern {@link #STEPS} Takte, 1 = leuchtet
      */
     public record Light(double x, double y, double size, Shape shape, String color, String pattern) {
+    }
+
+    /**
+     * @param lights Leuchten je Bild
+     * @param rotors drehende Teile je Bild
+     * @param frames weitere Bilder je Ansicht für den Flug
+     */
+    record Limits(long lights, long rotors, long frames) {
     }
 
     /** Ein hochgeladenes Bild, wie es zum Prüfen nötig ist. */
@@ -88,7 +132,7 @@ public record PackContent(Map<String, VehicleLook> vehicles, Map<String, Equipme
      *
      * @param images Bilder des Spielers
      */
-    PackContent checked(Set<String> vehicleTypes, Set<String> equipmentTypes, Set<String> buildingTypes, Map<UUID, Known> images, long maxLights) {
+    PackContent checked(Set<String> vehicleTypes, Set<String> equipmentTypes, Set<String> buildingTypes, Map<UUID, Known> images, Limits limits) {
         if (vehicles.size() + equipment.size() + icons.size() + banners.size() > MAX_ENTRIES) {
             throw ApiException.badRequest("Das Pack enthält zu viele Einträge.");
         }
@@ -96,14 +140,14 @@ public record PackContent(Map<String, VehicleLook> vehicles, Map<String, Equipme
         vehicles.forEach((key, look) -> {
             require(look != null, "Ein Fahrzeug im Pack ist leer.");
             if (vehicleTypes.contains(key) && (look.side != null || look.top != null)) {
-                looks.put(key, new VehicleLook(picture(look.side, images, maxLights), picture(look.top, images, maxLights)));
+                looks.put(key, new VehicleLook(picture(look.side, images, limits), picture(look.top, images, limits)));
             }
         });
         Map<String, EquipmentLook> gear = new TreeMap<>();
         equipment.forEach((key, look) -> {
             require(look != null && inReach(look.shift) && inReach(look.sideShift) && inReach(look.lift), "Der Abstand eines Anhängers oder Behälters ist ungültig.");
             if (equipmentTypes.contains(key) && (look.side != null || look.top != null)) {
-                gear.put(key, new EquipmentLook(picture(look.side, images, maxLights), picture(look.top, images, maxLights),
+                gear.put(key, new EquipmentLook(picture(look.side, images, limits), picture(look.top, images, limits),
                         round(look.shift), round(look.sideShift), round(look.lift)));
             }
         });
@@ -127,17 +171,37 @@ public record PackContent(Map<String, VehicleLook> vehicles, Map<String, Equipme
         return image;
     }
 
-    private static Picture picture(Picture picture, Map<UUID, Known> images, long maxLights) {
+    private static Picture picture(Picture picture, Map<UUID, Known> images, Limits limits) {
         if (picture == null) {
             return null;
         }
         Known image = image(picture.image, "VEHICLE", images);
         List<Light> lights = picture.lights == null ? List.of() : picture.lights;
-        require(lights.size() <= maxLights, "Je Bild sind höchstens " + maxLights + " Leuchten möglich.");
+        require(lights.size() <= limits.lights, "Je Bild sind höchstens " + limits.lights + " Leuchten möglich.");
         require(picture.size >= 0.5 && picture.size <= 2.5, "Die Größe auf der Karte ist ungültig.");
         require(picture.cycle >= 800 && picture.cycle <= 4000, "Die Geschwindigkeit des Blaulichts ist ungültig.");
         return new Picture(picture.image, round(image.ratio), picture.right, round(picture.size), picture.cycle,
-                lights.stream().map(PackContent::light).toList());
+                lights.stream().map(PackContent::light).toList(), motion(picture.motion, images, limits));
+    }
+
+    private static Motion motion(Motion motion, Map<UUID, Known> images, Limits limits) {
+        if (motion == null || motion.rotors.isEmpty() && motion.frames.isEmpty()) {
+            return null;
+        }
+        require(motion.rotors.size() <= limits.rotors, "Je Bild sind höchstens " + limits.rotors + " Rotoren möglich.");
+        require(motion.frames.size() <= limits.frames, "Je Ansicht sind höchstens " + limits.frames + " weitere Bilder für den Flug möglich.");
+        require(motion.frameMs >= 40 && motion.frameMs <= 2000, "Die Geschwindigkeit der Bildfolge ist ungültig.");
+        motion.frames.forEach(f -> image(f, "VEHICLE", images));
+        return new Motion(motion.rotors.stream().map(r -> rotor(r, images)).toList(), motion.frames, motion.frameMs);
+    }
+
+    private static Rotor rotor(Rotor r, Map<UUID, Known> images) {
+        require(r != null && r.x >= 0 && r.x <= 1 && r.y >= 0 && r.y <= 1 && r.size >= 0.03 && r.size <= 3 && r.blades >= 2 && r.blades <= 8
+                && r.turnMs >= 100 && r.turnMs <= 5000 && r.color != null && COLOR.matcher(r.color).matches(), "Ein Rotor ist ungültig.");
+        if (r.image != null) {
+            image(r.image, "VEHICLE", images);
+        }
+        return new Rotor(r.image, round(r.x), round(r.y), round(r.size), r.blades, r.color, r.turnMs, r.flat);
     }
 
     private static Light light(Light light) {
@@ -163,20 +227,20 @@ public record PackContent(Map<String, VehicleLook> vehicles, Map<String, Equipme
 
     /** Dasselbe Pack ohne ein gelöschtes Bild. */
     PackContent without(UUID image) {
-        Predicate<Picture> keep = p -> p != null && !p.image.equals(image);
+        UnaryOperator<Picture> left = p -> p == null || p.image.equals(image) ? null : p.without(image);
         Map<String, VehicleLook> looks = new TreeMap<>();
         vehicles.forEach((key, look) -> {
-            VehicleLook left = new VehicleLook(keep.test(look.side) ? look.side : null, keep.test(look.top) ? look.top : null);
-            if (left.side != null || left.top != null) {
-                looks.put(key, left);
+            VehicleLook rest = new VehicleLook(left.apply(look.side), left.apply(look.top));
+            if (rest.side != null || rest.top != null) {
+                looks.put(key, rest);
             }
         });
         Map<String, EquipmentLook> gear = new TreeMap<>();
         equipment.forEach((key, look) -> {
-            EquipmentLook left = new EquipmentLook(keep.test(look.side) ? look.side : null, keep.test(look.top) ? look.top : null,
+            EquipmentLook rest = new EquipmentLook(left.apply(look.side), left.apply(look.top),
                     look.shift, look.sideShift, look.lift);
-            if (left.side != null || left.top != null) {
-                gear.put(key, left);
+            if (rest.side != null || rest.top != null) {
+                gear.put(key, rest);
             }
         });
         Map<String, UUID> leftIcons = new HashMap<>(icons);

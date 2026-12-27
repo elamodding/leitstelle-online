@@ -2,7 +2,7 @@ import { request, requestFile, upload } from '@/lib/api'
 import type { OwnMissionEntry, AllianceBoard, EarnedMedal, ForumPost, HolidayKey, Medal, AllianceAd, AllianceEvents, AllianceImageKind, AllianceProfile as OwnProfile, RankDraft as AllianceRankDraft, Article, Booster, Building, CreatorPlan, DutyHours, GalleryEntry, SoundGalleryEntry, GameEvent, GlobalSchool, Gift, PersonKind, Ticket, TicketState, SpecialReward, StagingArea, TicketThread, Transaction, RefitKind, Vehicle } from '@/lib/types'
 import type { OwnMissionWork,
   Account, Address, AdminSession, HolidayOverview, HolidayPlan, GlobalArea, GlobalSchoolDraft, AiAttempt, AiState, SpeechChoices, SpeechState, LoginsState, MailState, MilestoneOverview, MilestonePlan, MedalOverview, QuestAdminOverview, QuestPlan, NewsletterAdmin, RadioLines, DiscordGiveaway, DiscordQuestion, QuestionTrial, DiscordMode, DiscordOptions, DiscordPortal, DiscordState, DiscordTikTok, ServerUsage, UsageSample, AllianceDetail, AllianceImage, AllianceRow, Announcement, AuditEntry, BoosterGrant, BoosterOverview, CreatorAdminCode, CreatorOverview, CreatorPlayer, BulkOverview, BulkRequest,
-  CallsignScheme, Choices, Communication, ContentData, ContentItem, ContentKind, ContentVersion, DashboardData,
+  Callsigns, CallsignScheme, Choices, Communication, ContentData, ContentItem, ContentKind, ContentVersion, DashboardData,
   DeployRequest, Deployment, Economy, EventDraft, EventRow, EventTemplate, GraphicsWork, SoundsWork, Icon, IpBlock, Login, LoginKind,
   MeasureRequest, MessageCase, MissionContent, MissionDetail, ModerationWaiting, Named, Permission, PlayerDetail, PlayerRow,
   Position, ProfileCase, Release, Requirement, Restrictions, Role, ServerLog, ServerState, Setting, SettingValues, Situation, Suspicion, SystemOverview,
@@ -247,9 +247,10 @@ export const adminApi = {
 
   texts: () => get<TextList[]>('/texts'),
   saveTexts: (key: string, values: string[]) => put<TextList[]>(`/texts/${key}`, { values }),
-  callsigns: () => get<CallsignScheme[]>('/callsigns'),
-  saveCallsigns: (key: string, patterns: CallsignScheme['patterns']) =>
-    put<CallsignScheme[]>(`/callsigns/${key}`, { patterns }),
+  callsigns: () => get<Callsigns>('/callsigns'),
+  saveCallsigns: (key: string, patterns: CallsignScheme['patterns'], codes: CallsignScheme['codes']) =>
+    put<Callsigns>(`/callsigns/${key}`, { patterns, codes }),
+  renumberCallsigns: () => post<{ changed: number }>('/callsigns/renumber'),
   icons: () => get<Icon[]>('/icons'),
   uploadIcon: (name: string, file: File) => upload<Icon[]>(`${ROOT}/icons${query({ name })}`, file),
   deleteIcon: (id: number) => remove<Icon[]>(`/icons/${id}`),

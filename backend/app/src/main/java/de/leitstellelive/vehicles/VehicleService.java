@@ -23,6 +23,10 @@ import de.leitstellelive.routing.Route;
 import de.leitstellelive.staff.PersonnelService;
 import de.leitstellelive.vehicles.VehicleRepository.Vehicle;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -30,6 +34,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
+import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.ApplicationArguments;
@@ -309,6 +314,88 @@ public class VehicleService implements JobHandler, ApplicationRunner {
         db.sql("SELECT b.id FROM buildings b WHERE b.radio_number IS NULL AND EXISTS (SELECT 1 FROM vehicles v JOIN vehicle_types t "
                         + "ON t.id = v.type_id WHERE v.building_id = b.id AND t.org = 'thw') ORDER BY b.id").query(Long.class).list()
                 .forEach(id -> tx.executeWithoutResult(status -> renameThw(id)));
+        // Seit 0.75 gelten die Kennzahlen der Bundesländer. Von selbst vergebene Namen ziehen einmal um, eigene bleiben.
+        db.sql("SELECT DISTINCT user_id FROM vehicles WHERE callsign_own IS NULL ORDER BY user_id").query(Long.class).list().forEach(id -> {
+            // Beides zusammen: Klappt es nicht, ist der Spieler beim nächsten Start noch einmal dran.
+            try {
+                tx.executeWithoutResult(status -> {
+                    markOwnCallsigns(id);
+                    renumber(id, false);
+                });
+            } catch (RuntimeException e) {
+                log.warn("Funkrufnamen von Spieler {} nicht umgestellt, das folgt beim nächsten Start", id, e);
+            }
+        });
+    }
+
+    private void markOwnCallsigns(long userId) {
+        Set<String> places = Set.copyOf(db.sql("SELECT DISTINCT coalesce(nullif(place, ''), name) FROM buildings WHERE user_id = :user")
+                .param("user", userId).query(String.class).list());
+        Map<Boolean, List<Long>> own = vehicles.ofUser(userId).stream().collect(Collectors.partitioningBy(
+                v -> !CallsignService.givenByGame(v.callsign(), catalog.vehicleType(v.typeId()), places), Collectors.mapping(Vehicle::id, Collectors.toList())));
+        own.forEach((chosen, ids) -> {
+            if (!ids.isEmpty()) {
+                db.sql("UPDATE vehicles SET callsign_own = :own WHERE id IN (:ids) AND callsign_own IS NULL").param("own", chosen).param("ids", ids).update();
+            }
+        });
+    }
+
+    /**
+     * Vergibt die Funkrufnamen neu, zum Beispiel nach einem Wechsel des Bundeslands. Die des THW bleiben, sie sind im ganzen
+     * Spiel einmalig, ebenso die von verliehenen Fahrzeugen.
+     *
+     * @param all auch selbst geschriebene Namen ersetzen
+     * @return Zahl der geänderten Namen
+     */
+    public int renumber(long userId, boolean all) {
+        return tx.execute(status -> {
+            // Zwei gleichzeitige Durchgänge bekämen sonst dieselben Nummern.
+            db.sql("SELECT id FROM buildings WHERE user_id = :user ORDER BY id FOR UPDATE").param("user", userId).query(Long.class).list();
+            db.sql("SELECT id FROM vehicles WHERE user_id = :user ORDER BY id FOR UPDATE").param("user", userId).query(Long.class).list();
+            Set<Long> fixed = Set.copyOf(db.sql("SELECT v.id FROM vehicles v WHERE v.user_id = :user AND ((NOT :all AND v.callsign_own IS NOT FALSE) "
+                            + "OR EXISTS (SELECT 1 FROM vehicle_loans l WHERE l.vehicle_id = v.id))")
+                    .param("user", userId).param("all", all).query(Long.class).list());
+            Map<Long, Station> stations = new HashMap<>();
+            List<Vehicle> fresh = new ArrayList<>();
+            Set<String> used = new HashSet<>();
+            for (Vehicle v : vehicles.ofUser(userId)) {
+                if (fixed.contains(v.id()) || stations.computeIfAbsent(v.buildingId(), id -> station(userId, buildings.find(id).orElseThrow()))
+                        .naming.shared(catalog.vehicleType(v.typeId()))) {
+                    used.add(v.callsign());
+                } else {
+                    fresh.add(v);
+                }
+            }
+            fresh.sort(Comparator.comparingLong(Vehicle::buildingId).thenComparingLong(Vehicle::id));
+            int changed = 0;
+            for (Vehicle v : fresh) {
+                Station at = stations.get(v.buildingId());
+                String name = callsigns.suggest(at.naming, userId, v.buildingId(), catalog.vehicleType(v.typeId()), at.place, at.number, used);
+                used.add(name);
+                changed += db.sql("UPDATE vehicles SET callsign = :name, callsign_own = false, version = version + 1 WHERE id = :id AND callsign <> :name")
+                        .param("name", name).param("id", v.id()).update();
+            }
+            if (changed > 0) {
+                events.publishEvent(new StateReset(userId));
+            }
+            return changed;
+        });
+    }
+
+    /**
+     * Vergibt die von selbst vergebenen Namen aller Spieler neu, nachdem das Team die Regeln geändert hat. Jeder Spieler hat seine
+     * eigene Transaktion, sonst blieben die Fahrzeuge aller bis zum Schluss gesperrt. Darum nie aus einer Transaktion aufrufen.
+     */
+    public int renumberAll() {
+        int changed = 0;
+        for (long id : db.sql("SELECT DISTINCT user_id FROM vehicles ORDER BY user_id").query(Long.class).list()) {
+            try {
+                changed += renumber(id, false);
+            } catch (RuntimeException e) {
+                log.warn("Funkrufnamen von Spieler {} nicht neu vergeben", id, e);
+            }
+        }
+        return changed;
     }
 
     private void renameThw(long buildingId) {
@@ -326,17 +413,25 @@ public class VehicleService implements JobHandler, ApplicationRunner {
         db.sql("UPDATE buildings SET radio_number = 1 WHERE id = :id AND radio_number IS NULL").param("id", buildingId).update();
     }
 
+    /** @param number die wievielte Wache ihrer Organisation an diesem Ort */
+    private record Station(CallsignService.Naming naming, String place, long number) {
+    }
+
+    private Station station(long userId, Building building) {
+        String place = building.place().isEmpty() ? building.name() : building.place();
+        // Schulen, Krankenhäuser und Leitstellen haben keine eigene Nummer im Funk.
+        long number = db.sql("SELECT count(*) FROM buildings b JOIN building_types t ON t.id = b.type_id WHERE b.user_id = :user AND b.id <= :id "
+                        + "AND coalesce(nullif(b.place, ''), b.name) = :place AND jsonb_exists(t.properties_json, 'personnel') "
+                        + "AND t.org = (SELECT o.org FROM building_types o WHERE o.id = :type)")
+                .param("user", userId).param("id", building.id()).param("place", place).param("type", building.typeId()).query(Long.class).single();
+        return new Station(callsigns.naming(userId, building.position()), place, Math.max(1, number));
+    }
+
     /** Nach dem Schema des Bundeslands oder dem, das der Spieler gewählt hat. */
     private String suggestCallsign(long userId, Building building, VehicleType type) {
-        long stationNumber = db.sql("SELECT count(*) FROM buildings WHERE user_id = :user AND id <= :id")
-                .param("user", userId).param("id", building.id()).query(Long.class).single();
-        // Verschiedene Typen können dieselbe Kennung haben, z. B. WLF und GW-L2.
-        long sameCode = db.sql("SELECT count(*) FROM vehicles v JOIN vehicle_types t ON t.id = v.type_id "
-                        + "WHERE v.building_id = :id AND t.org = :org AND t.radio_code = :code")
-                .param("id", building.id()).param("org", type.org()).param("code", type.radioCode())
-                .query(Long.class).single();
-        String place = building.place().isEmpty() ? building.name() : building.place();
-        return callsigns.suggest(userId, building.id(), building.position(), type, place, stationNumber, sameCode + 1);
+        Station at = station(userId, building);
+        Set<String> used = Set.copyOf(db.sql("SELECT DISTINCT callsign FROM vehicles WHERE user_id = :user").param("user", userId).query(String.class).list());
+        return callsigns.suggest(at.naming, userId, building.id(), type, at.place, at.number, used);
     }
 
     public record MissionEntry(long missionId, String keyword, String address, Instant alarmedAt, String state) {
