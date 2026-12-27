@@ -5,6 +5,8 @@ import { bus, playSample, setSamples, type Sample } from './lib/sound'
 import { cut, RATE, soundUrl, type SoundState } from './lib/soundpack'
 import type { PackSound, SoundsOverview } from './lib/types'
 
+/** So viele Töne bleiben geladen, beim Stöbern in der Galerie kämen sonst immer mehr dazu. */
+const KEEP_BUFFERS = 30
 const buffers = new Map<string, Promise<AudioBuffer>>()
 /** Ein Kontext nur zum Umrechnen braucht im Gegensatz zum Abspielen keine Eingabe des Nutzers. */
 const offline = () => new OfflineAudioContext(1, 1, RATE)
@@ -17,6 +19,7 @@ async function buffer(id: string): Promise<AudioBuffer> {
       return offline().decodeAudioData(await r.arrayBuffer())
     })
     buffers.set(id, loading)
+    if (buffers.size > KEEP_BUFFERS) buffers.delete(buffers.keys().next().value!)
     loading.catch(() => buffers.delete(id))
   }
   return loading
@@ -25,19 +28,23 @@ async function buffer(id: string): Promise<AudioBuffer> {
 const sampleFor = async ({ file, volume }: PackSound): Promise<Sample> => ({ buffer: await buffer(file), gain: volume / 100 })
 
 let loads = 0
-/** Holt die Töne des gewählten Packs. Fehlt einer, klingt nur der wie üblich. */
-export async function loadSamples() {
+/** Holt die Töne des gewählten Packs. Fehlt einer, klingt nur der wie üblich. @return ob alle da sind */
+export async function loadSamples(): Promise<boolean> {
   const id = ++loads
   const { content } = await api.activeSounds()
+  let complete = true
   const all = async (part: Record<string, PackSound>) => new Map((await Promise.all(Object.entries(part).map(
-    async ([key, sound]) => [key, await sampleFor(sound).catch(() => undefined)] as const))).filter((e): e is [string, Sample] => !!e[1]))
+    async ([key, sound]) => [key, await sampleFor(sound).catch(() => void (complete = false))] as const))).filter((e): e is [string, Sample] => !!e[1]))
   const [sounds, horns] = await Promise.all([all(content.sounds), all(content.horns)])
   if (id === loads) setSamples({ sounds, horns })
+  return complete || id !== loads
 }
 
 let stopPreview: (() => void) | undefined
+let previews = 0
 /** Probehören. Das nächste löst das vorige ab. */
 export function preview(sound: Sample) {
+  previews++
   stopPreview?.()
   const stop = playSample(sound, bus('master'))
   stopPreview = () => {
@@ -46,11 +53,17 @@ export function preview(sound: Sample) {
     stop()
   }
 }
-export const endPreview = () => stopPreview?.()
+export function endPreview() {
+  previews++
+  stopPreview?.()
+}
 export async function previewFile(id: string, volume = 100) {
   // Noch im Klick, später verweigert der Browser den Ton.
   bus('master')
-  preview(await sampleFor({ file: id, volume }))
+  const asked = ++previews
+  const sample = await sampleFor({ file: id, volume })
+  // Inzwischen geschlossen oder etwas anderes gewählt.
+  if (asked === previews) preview(sample)
 }
 export function previewSamples(samples: Float32Array, gain = 1) {
   const made = new AudioBuffer({ length: Math.max(1, samples.length), sampleRate: RATE })
@@ -58,10 +71,12 @@ export function previewSamples(samples: Float32Array, gain = 1) {
   preview({ buffer: made, gain })
 }
 
+/** Mehr als die ersten zehn Minuten einer Aufnahme braucht niemand, um einen kurzen Ton daraus zu schneiden. */
+const MAX_READ = 600
 /** Liest eine Aufnahme ein, die der Browser versteht, und rechnet sie auf das Format des Spiels um. */
 export async function decode(file: File): Promise<Float32Array> {
   const decoded = await offline().decodeAudioData(await file.arrayBuffer())
-  return cut(Array.from({ length: decoded.numberOfChannels }, (_, i) => decoded.getChannelData(i)), 0, decoded.duration)
+  return cut(Array.from({ length: decoded.numberOfChannels }, (_, i) => decoded.getChannelData(i)), 0, Math.min(MAX_READ, decoded.duration))
 }
 
 const overview = ref<SoundsOverview>()

@@ -371,8 +371,8 @@ public class GalleryService {
             throw ApiException.conflict(blocked ? "Dieses Konto ist schon gesperrt." : "Dieses Konto ist nicht gesperrt.");
         }
         inbox.send(userId, blocked ? "Gestalten gesperrt" : "Gestalten wieder möglich", blocked
-                ? "Das Team hat das Hochladen von Bildern und das Ändern von Grafikpacks für dein Konto gesperrt. Begründung: " + reason
-                : "Du kannst wieder Bilder hochladen und Grafikpacks bearbeiten.");
+                ? "Das Team hat das Hochladen von Bildern und Tönen und das Ändern von Grafikpacks und Soundpacks für dein Konto gesperrt. Begründung: " + reason
+                : "Du kannst wieder Bilder und Töne hochladen und deine Packs bearbeiten.");
         events.publishEvent(new DesignChanged(userId));
     }
 }

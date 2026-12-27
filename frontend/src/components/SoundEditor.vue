@@ -20,7 +20,7 @@ const copy = <T,>(value: T) => JSON.parse(JSON.stringify(value)) as T
 const stand = (p: OwnSoundPack | SharedSoundPack) => copy({ name: p.name, description: p.description, content: p.content, updatedAt: p.updatedAt })
 const draft = soundDrafts.get(props.pack.id)
 /** Stand auf dem Server, auf dem die Änderungen hier beruhen. */
-let base: SoundState & { updatedAt: string } = draft?.base ?? stand(props.pack)
+const base: SoundState & { updatedAt: string } = draft?.base ?? stand(props.pack)
 const name = ref(draft?.name ?? props.pack.name)
 const description = ref(draft?.description ?? props.pack.description)
 const content = ref<SoundContent>(draft?.content ?? copy(props.pack.content))
@@ -79,18 +79,26 @@ async function save() {
   // Hat inzwischen jemand anderes gespeichert, kommen beide Änderungen zusammen.
   if (!await load()) return
   const theirs = current()
-  let mine = state()
   if (theirs.updatedAt !== base.updatedAt) {
-    mine = mergeSounds(base, mine, theirs)
+    const merged = mergeSounds(base, copy(state()), theirs)
     const usable = new Set(files.value.map((f) => f.id))
-    for (const part of ['sounds', 'horns'] as const) mine.content[part] = Object.fromEntries(Object.entries(mine.content[part]).filter(([, s]) => usable.has(s.file)))
+    for (const part of ['sounds', 'horns'] as const) merged.content[part] = Object.fromEntries(Object.entries(merged.content[part]).filter(([, s]) => usable.has(s.file)))
+    show(merged)
+    soundDrafts.set(props.pack.id, { ...state(), base })
   }
-  const text = { name: mine.name.trim(), description: mine.description.trim(), content: mine.content, base: theirs.updatedAt }
+  const sent = copy(state())
+  const text = { name: sent.name.trim(), description: sent.description.trim(), content: sent.content, base: base.updatedAt }
   if (!await run(() => api.saveSoundPack(props.pack.id, text))) return
-  base = stand(current())
-  show(base)
-  soundDrafts.delete(props.pack.id)
-  dirty.value = false
+  // Was während des Speicherns dazukam, bleibt offen.
+  const done = JSON.stringify(state()) === JSON.stringify(sent)
+  const saved = stand(current())
+  show(done ? saved : mergeSounds(sent, copy(state()), saved))
+  if (done) {
+    soundDrafts.delete(props.pack.id)
+    dirty.value = false
+  } else {
+    soundDrafts.set(props.pack.id, { ...state(), base })
+  }
   game.toast('Soundpack gespeichert', 'success')
 }
 </script>

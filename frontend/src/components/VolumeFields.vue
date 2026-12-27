@@ -29,7 +29,7 @@ function test(channel: Channel) {
   stop?.()
   stop = undefined
   playing.value = channel
-  if (channel === 'master' || channel === 'missions') playAlert()
+  if (channel === 'master' || channel === 'missions') playAlert(channel)
   else if (channel === 'ring') stop = startRinging(true)
   else if (channel === 'call') playCall()
   else if (channel === 'chat') playChat()

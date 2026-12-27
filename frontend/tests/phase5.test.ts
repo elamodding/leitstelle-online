@@ -8,8 +8,8 @@ import { arrangeMissions, scopesOf, type MissionScope } from '@/lib/mission'
 import { playChat } from '@/lib/sound'
 import type { Alliance, ChatMessage, Mission, RadioMessage, Rank, RankDraft, TreasuryEntry, Vehicle } from '@/lib/types'
 
-vi.mock('@/lib/sound', () => ({ playAlert: vi.fn(), playChat: vi.fn(), playEffect: vi.fn(), hornSample: vi.fn() }))
-vi.mock('@/sounds', () => ({ loadSamples: vi.fn(async () => undefined) }))
+vi.mock('@/lib/sound', () => ({ playAlert: vi.fn(), playChat: vi.fn(), playEffect: vi.fn(), hornSample: vi.fn(), hush: vi.fn() }))
+vi.mock('@/sounds', () => ({ loadSamples: vi.fn(async () => true) }))
 vi.mock('@/speech', () => ({ playCall: vi.fn(), speak: vi.fn(), silence: vi.fn(), canSpeak: () => true }))
 
 const mission = (id: number, extra: Partial<Mission> = {}) =>

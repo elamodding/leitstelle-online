@@ -35,8 +35,8 @@ async function pick(event: Event) {
   input.value = ''
   if (!file) return
   problem.value = ''
-  if (file.size > 30_000_000) {
-    problem.value = 'Die Datei ist größer als 30 MB. Schneide sie vorher kürzer.'
+  if (file.size > 20_000_000) {
+    problem.value = 'Die Datei ist größer als 20 MB. Schneide sie vorher kürzer.'
     return
   }
   reading.value = true

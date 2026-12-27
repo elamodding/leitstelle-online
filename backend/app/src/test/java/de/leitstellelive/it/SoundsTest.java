@@ -190,6 +190,40 @@ class SoundsTest extends AdminFixtures {
         assertThat(fan.get(API + "/gallery").status()).isEqualTo(409);
     }
 
+    @Test
+    void withdrawingEndsItForEveryone() throws Exception {
+        Client moderator = staff(Role.MODERATOR);
+        Client admin = admin(Role.ADMIN);
+        Client fan = player();
+        String file = uploaded(moderator);
+        long pack = pack(moderator);
+        ok(save(moderator, pack, Map.of("ring", sound(file)), Map.of(), null));
+        ok(moderator.post(API + "/packs/" + pack + "/submission", Map.of("rights", true)));
+        long pending = pending(admin, moderator);
+        assertThat(moderator.post(TEAM + "/packs/" + pending + "/approve", Map.of()).status()).as("nicht über sich selbst").isGreaterThanOrEqualTo(400);
+        ok(admin.post(TEAM + "/packs/" + pending + "/approve", Map.of()));
+        long published = fan.get(API + "/gallery?q=" + moderator.name).body().get(0).get("id").asLong();
+        ok(fan.post(API + "/gallery/" + published + "/adoption", Map.of()));
+        ok(choose(fan, published));
+        assertThat(active(fan).get("content").get("sounds")).hasSize(1);
+        ok(moderator.send("DELETE", API + "/packs/" + pack + "/submission", null, true));
+        assertThat(active(fan).get("content").get("sounds")).isEmpty();
+        assertThat(fan.get(API).body().get("adopted")).isEmpty();
+        assertThat(moderator.get(API).body().get("packs")).as("das eigene Pack bleibt").hasSize(1);
+    }
+
+    /** Safari fragt Töne nur stückweise ab. */
+    @Test
+    void filesCanBeReadInParts() throws Exception {
+        Client player = player();
+        String file = uploaded(player);
+        var request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + API + "/files/" + file)).header("Range", "bytes=0-1").build();
+        var response = player.http.send(request, HttpResponse.BodyHandlers.ofByteArray());
+        assertThat(response.statusCode()).isEqualTo(206);
+        assertThat(response.body()).isEqualTo("RI".getBytes());
+        assertThat(response.headers().firstValue("Content-Type")).hasValue("audio/wav");
+    }
+
     private long pending(Client admin, Client author) {
         for (JsonNode p : admin.get(TEAM).body().get("pending")) {
             if (p.get("authorId").asLong() == author.id) {

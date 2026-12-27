@@ -16,7 +16,7 @@ import { isInReach, isMajor, sharedReach } from './lib/mission'
 import { mentions, splitMentions } from './lib/chat'
 import { notifyHidden } from './lib/desktop'
 import { secondRole } from './lib/second'
-import { hornSample, playAlert, playChat, playEffect } from './lib/sound'
+import { hornSample, hush, playAlert, playChat, playEffect } from './lib/sound'
 import { loadSamples } from './sounds'
 import { hornOf } from './lib/siren'
 import { canSpeak, playCall, silence, speak, type Speaker } from './speech'
@@ -707,9 +707,19 @@ export const useGame = defineStore('game', () => {
     if (loaded && id === designId && JSON.stringify(loaded) !== JSON.stringify(designs.value)) designs.value = loaded
   }
 
-  /** Töne des gewählten Soundpacks. Ohne sie klingt alles wie üblich, ein Fehler stört deshalb nicht weiter. */
+  let soundTimer: ReturnType<typeof setTimeout> | undefined
+  let soundPause = DESIGN_PAUSE
+  /** Töne des gewählten Soundpacks. Bis sie da sind, klingt alles wie üblich. */
   async function loadSounds() {
-    if (!viewedPlayer) await loadSamples().catch(() => undefined)
+    if (viewedPlayer) return
+    clearTimeout(soundTimer)
+    const complete = await loadSamples().catch(() => false)
+    if (complete) soundPause = DESIGN_PAUSE
+    else if (phase.value === 'game') {
+      clearTimeout(soundTimer)
+      soundTimer = setTimeout(loadSounds, soundPause * (1 + Math.random()))
+      soundPause = Math.min(soundPause * 2, 300_000)
+    }
   }
 
   function markNewsRead() {
@@ -1103,6 +1113,7 @@ export const useGame = defineStore('game', () => {
     sound.value = !sound.value
     localStorage.setItem('sound', sound.value ? 'on' : 'off')
     if (sound.value) playAlert()
+    else ['alert', 'alarm', 'done'].forEach(hush)
   }
 
   function toggleVoice() {
@@ -1176,6 +1187,7 @@ export const useGame = defineStore('game', () => {
     chatSound.value = !chatSound.value
     localStorage.setItem('chatSound', chatSound.value ? 'on' : 'off')
     if (chatSound.value) playChat()
+    else hush('chat')
   }
 
   /** Verbundsfunk an oder aus. Danach den Zustand laden, denn die Meldungen der anderen fehlen noch. */

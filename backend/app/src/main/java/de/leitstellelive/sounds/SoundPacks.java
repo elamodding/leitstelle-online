@@ -137,7 +137,12 @@ public class SoundPacks {
 
     /** Alle, die dieses Pack gerade hören. Vor dem Löschen fragen. */
     Set<Long> listeners(Collection<Long> packs) {
-        return packs.isEmpty() ? Set.of() : new HashSet<>(db.sql("SELECT user_id FROM user_sounds WHERE pack_id IN (:packs)").param("packs", packs)
+        if (packs.isEmpty()) {
+            return Set.of();
+        }
+        // Wer eines dieser Packs gerade auswählt, wartet, sonst erführe er nichts davon.
+        db.sql("SELECT 1 FROM sound_packs WHERE id IN (:packs) ORDER BY id FOR UPDATE").param("packs", packs).query(Integer.class).list();
+        return new HashSet<>(db.sql("SELECT user_id FROM user_sounds WHERE pack_id IN (:packs)").param("packs", packs)
                 .query(Long.class).list());
     }
 

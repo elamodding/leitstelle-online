@@ -6,7 +6,7 @@ Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 
 - **Soundpacks:** Neue Aufgabe für Moderatoren unter „Moderation“ → „Töne“. Ohne Freigabe erscheint nichts in der Galerie. Neue Einreichungen und Meldungen kündigen sich wie bei den Grafikpacks von
   selbst an, auch auf Discord. Wer beim Gestalten gesperrt ist, kann auch keine Töne hochladen
-- **Einstellen:** „System“ enthält die Grenzen je Spieler: 10 Packs, 60 Töne, 25 MB und 30 Sekunden je Ton. „Soundpacks“ und „Galerie für Soundpacks“ schaltest du unter „Funktionen“ ab
+- **Einstellen:** „System“ enthält die Grenzen je Spieler: 10 Packs, 60 Töne, 25 MB und 30 Sekunden je Ton. „Soundpacks“ und „Galerie der Soundpacks“ schaltest du unter „Funktionen“ ab
 - **Speicherplatz:** Töne liegen in der Datenbank, eine Sekunde braucht etwa 48 KB. Sie sind damit auch in jedem Backup
 - **Zurücksetzen:** Der Punkt „Grafikpacks, Bilder, Gestaltung der Wachen, Soundpacks und eigene Einsätze der Spieler“ löscht auch die Töne
 - **Übersicht:** Die Zahl der offenen Fälle auf der Startseite zählt jetzt auch eingereichte Einsätze und Soundpacks mit

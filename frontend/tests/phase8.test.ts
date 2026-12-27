@@ -6,8 +6,8 @@ import { playAlert } from '@/lib/sound'
 import type { Building, Mission, RadioMessage, Vehicle } from '@/lib/types'
 import { isWaiting, musterOf } from '@/lib/volunteers'
 
-vi.mock('@/lib/sound', () => ({ playAlert: vi.fn(), playChat: vi.fn(), playEffect: vi.fn(), hornSample: vi.fn() }))
-vi.mock('@/sounds', () => ({ loadSamples: vi.fn(async () => undefined) }))
+vi.mock('@/lib/sound', () => ({ playAlert: vi.fn(), playChat: vi.fn(), playEffect: vi.fn(), hornSample: vi.fn(), hush: vi.fn() }))
+vi.mock('@/sounds', () => ({ loadSamples: vi.fn(async () => true) }))
 
 beforeEach(() => {
   setActivePinia(createPinia())

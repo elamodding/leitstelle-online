@@ -15,6 +15,8 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
+import org.springframework.core.io.ByteArrayResource;
+import org.springframework.core.io.Resource;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -96,11 +98,11 @@ class SoundController {
         return packs.active(user.id());
     }
 
-    /** Die Nummer ist zufällig, sie kennt nur, wer den Ton hören darf. Inhalte ändern sich nie. */
+    /** Die Nummer ist zufällig, sie kennt nur, wer den Ton hören darf. Inhalte ändern sich nie. Safari spielt nur, was es auch in Teilen abrufen kann. */
     @GetMapping("/files/{id}")
-    ResponseEntity<byte[]> file(@PathVariable UUID id) {
+    ResponseEntity<Resource> file(@PathVariable UUID id) {
         return ResponseEntity.ok().contentType(WAV).cacheControl(CacheControl.maxAge(Duration.ofDays(30)).cachePrivate().immutable())
-                .body(files.data(id).orElseThrow(SoundFiles::gone));
+                .body(new ByteArrayResource(files.data(id).orElseThrow(SoundFiles::gone)));
     }
 
     @PostMapping(value = "/files", consumes = "audio/wav")

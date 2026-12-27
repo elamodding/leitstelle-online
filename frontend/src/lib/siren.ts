@@ -1,4 +1,4 @@
-import { audio, bus, type Sample } from './sound'
+import { audio, bus, OWN_LEVEL, type Sample } from './sound'
 import type { VehicleType } from './types'
 import { isAirborne } from './vehicles'
 
@@ -39,31 +39,42 @@ const SOUNDS = {
   electric: { wave: 'square', tones: [[440], [585]], length: 0.62, attack: 0.008, cutoff: 1500, gain: 0.045 },
 } as const
 
-/** Aufnahmen sind meist viel lauter ausgesteuert als die erzeugten Hörner. */
-const OWN_LEVEL = 0.25
+/** So lange läuft ein eigenes Horn ohne neuen Aufruf weiter. Im Hintergrund zeichnet der Browser die Karte nicht mehr. */
+const KEEP_SECONDS = 1
 
 let output: GainNode | undefined
 let current: Horn | Sample | undefined
-let own: { sample: Sample; source: AudioBufferSourceNode; level: GainNode } | undefined
+let own: { sample: Sample; source: AudioBufferSourceNode; level: GainNode; until: number } | undefined
 let nextTone = 0
 let high = false
 
 /** Das Horn aus dem Soundpack läuft als Schleife, bis ein anderes an der Reihe ist. */
 function playOwn(sample: Sample | undefined, context: AudioContext, target: AudioNode) {
-  if (own?.sample === sample) return
+  if (own && own.sample === sample) return keep(own, context.currentTime)
   if (own) {
+    own.level.gain.cancelScheduledValues(context.currentTime)
     own.level.gain.setTargetAtTime(0, context.currentTime, 0.04)
     own.source.stop(context.currentTime + 0.25)
     own = undefined
   }
   if (!sample) return
   const level = context.createGain()
-  level.gain.value = sample.gain * OWN_LEVEL
   const source = loopOf(context, sample)
   source.connect(level).connect(target)
   source.onended = () => level.disconnect()
   source.start()
-  own = { sample, source, level }
+  own = { sample, source, level, until: 0 }
+  keep(own, context.currentTime)
+}
+
+/** Schiebt das Verstummen hinaus. */
+function keep(horn: NonNullable<typeof own>, now: number) {
+  if (horn.until - now > KEEP_SECONDS / 2) return
+  const { gain } = horn.level
+  gain.cancelScheduledValues(now)
+  gain.setValueAtTime(horn.sample.gain * OWN_LEVEL, now)
+  horn.until = now + KEEP_SECONDS
+  gain.setValueAtTime(0, horn.until)
 }
 
 function loopOf(context: BaseAudioContext, { buffer }: Sample) {
