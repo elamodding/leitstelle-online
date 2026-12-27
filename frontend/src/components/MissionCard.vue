@@ -83,6 +83,7 @@ const interrupted = computed(() => progress.value > 0 && progress.value < 1 && !
     <p v-if="interrupted" class="interrupted">Abarbeitung unterbrochen</p>
     <p v-if="waitsForTransport(mission) && phase !== 'short'" class="interrupted">Die Personen werden noch versorgt oder abtransportiert</p>
     <p v-if="missing" class="missing"><b>{{ phase === 'open' ? 'Gebraucht:' : 'Es fehlen noch:' }}</b> {{ missing }}</p>
+    <p v-if="game.noteOf('MISSION', mission.id)" class="interrupted">Notiz: {{ game.noteOf('MISSION', mission.id) }}</p>
     <PersonRows :mission="mission" />
   </article>
 </template>

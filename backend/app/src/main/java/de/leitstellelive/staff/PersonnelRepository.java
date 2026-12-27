@@ -19,9 +19,11 @@ public class PersonnelRepository {
      * @param vehicleId fest zugeteiltes Fahrzeug, bleibt auch während eines Lehrgangs bestehen
      * @param course    Schlüssel der Ausbildung, die die Person gerade macht
      * @param tripVehicleId Fahrzeug, das sie zur Schule bringt und wieder heim
+     * @param age      {@code null} wie {@code rank}, wenn die Laufbahn abgeschaltet ist
+     * @param missions so viele Einsätze hat sie mitgemacht
      */
     public record Member(long id, long userId, long buildingId, String name, Long vehicleId, List<String> trainings,
-                         String course, Instant courseEndsAt, Long tripVehicleId, Long courseId) {
+                         String course, Instant courseEndsAt, Long tripVehicleId, Long courseId, Integer age, String rank, int missions) {
         boolean inCourse() {
             return course != null;
         }
@@ -34,16 +36,19 @@ public class PersonnelRepository {
 
     private static final String SELECT = """
             SELECT p.id, p.user_id, p.building_id, p.name, p.vehicle_id, p.trainings_json, t.key AS course,
-                   c.ends_at, p.trip_vehicle_id, p.course_id
-            FROM personnel p LEFT JOIN courses c ON c.id = p.course_id LEFT JOIN trainings t ON t.id = c.training_id
+                   c.ends_at, p.trip_vehicle_id, p.course_id, p.start_age, p.hired_at, p.missions, b.volunteer, bt.org
+            FROM personnel p JOIN buildings b ON b.id = p.building_id JOIN building_types bt ON bt.id = b.type_id
+                LEFT JOIN courses c ON c.id = p.course_id LEFT JOIN trainings t ON t.id = c.training_id
             """;
     private static final TypeReference<List<String>> STRINGS = new TypeReference<>() {
     };
 
     private final JdbcClient db;
     private final Json json;
+    private final Careers careers;
 
-    PersonnelRepository(JdbcClient db, Json json) {
+    PersonnelRepository(JdbcClient db, Json json, Careers careers) {
+        this.careers = careers;
         this.db = db;
         this.json = json;
     }
@@ -129,8 +134,11 @@ public class PersonnelRepository {
     }
 
     private Member map(ResultSet rs, int row) throws SQLException {
+        boolean career = careers.active();
+        int missions = rs.getInt("missions");
         return new Member(rs.getLong("id"), rs.getLong("user_id"), rs.getLong("building_id"), rs.getString("name"),
                 Sql.nullableLong(rs, "vehicle_id"), json.read(rs.getString("trainings_json"), STRINGS),
-                rs.getString("course"), Sql.instant(rs, "ends_at"), Sql.nullableLong(rs, "trip_vehicle_id"), Sql.nullableLong(rs, "course_id"));
+                rs.getString("course"), Sql.instant(rs, "ends_at"), Sql.nullableLong(rs, "trip_vehicle_id"), Sql.nullableLong(rs, "course_id"),
+                career ? careers.age(rs.getInt("start_age"), Sql.instant(rs, "hired_at")) : null, career ? careers.rank(rs.getString("org"), rs.getBoolean("volunteer"), missions) : null, missions);
     }
 }

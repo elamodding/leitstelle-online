@@ -49,7 +49,7 @@ public class ActivityStatistics {
     }
 
     private static final int TOP = 10;
-    private static final String COUNTED = "m.user_id = :user AND NOT m.major AND m.special IS DISTINCT FROM 'TEST' ";
+    private static final String COUNTED = "m.user_id = :user AND NOT m.major AND coalesce(m.special, '') NOT IN ('TEST', 'EXERCISE') ";
     private static final String DONE = COUNTED + "AND m.state = 'DONE' ";
     private static final String EARNED = "t.user_id = :user AND t.amount > 0 AND t.ref_type IN ('mission', 'person') ";
 
@@ -108,9 +108,9 @@ public class ActivityStatistics {
     private List<Money> money(Map<String, Object> params) {
         return db.sql("""
                         SELECT CASE WHEN ref_type = 'person' AND amount < 0 THEN 'staff' WHEN ref_type IN ('mission', 'person') THEN ref_type
-                                    WHEN ref_type IN ('daily', 'special', 'event', 'creator', 'discord', 'email', 'crewcall', 'rank', 'quest') THEN 'reward'
+                                    WHEN ref_type IN ('daily', 'special', 'event', 'creator', 'discord', 'email', 'crewcall', 'rank', 'quest', 'medal', 'promotion') THEN 'reward'
                                     WHEN ref_type IN ('salary', 'course', 'dispatcher', 'doctor', 'campaign') THEN 'staff'
-                                    WHEN ref_type IN ('building', 'vehicle', 'equipment', 'vehicle-order', 'relocation', 'refund', 'demolition', 'sale') THEN 'build'
+                                    WHEN ref_type IN ('building', 'vehicle', 'equipment', 'vehicle-order', 'relocation', 'refund', 'demolition', 'sale', 'trade') THEN 'build'
                                     ELSE 'other' END AS source,
                                coalesce(sum(amount) FILTER (WHERE amount > 0), 0), coalesce(-sum(amount) FILTER (WHERE amount < 0), 0)
                         FROM transactions WHERE user_id = :user AND created_at >= :since AND created_at < :until

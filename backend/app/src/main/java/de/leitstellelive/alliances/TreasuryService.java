@@ -7,6 +7,7 @@ import de.leitstellelive.core.ApiException;
 import de.leitstellelive.core.GameEvents.AllianceChanged;
 import de.leitstellelive.core.GameEvents.TreasuryChanged;
 import de.leitstellelive.core.Sql;
+import de.leitstellelive.economy.BankService;
 import de.leitstellelive.economy.EconomyService;
 import java.sql.Types;
 import java.time.Instant;
@@ -44,14 +45,16 @@ public class TreasuryService {
     private final Memberships memberships;
     private final EconomyService economy;
     private final BuildingService buildings;
+    private final BankService bank;
     private final ApplicationEventPublisher events;
 
-    TreasuryService(JdbcClient db, Memberships memberships, EconomyService economy, BuildingService buildings,
+    TreasuryService(JdbcClient db, Memberships memberships, EconomyService economy, BuildingService buildings, BankService bank,
                     ApplicationEventPublisher events) {
         this.db = db;
         this.memberships = memberships;
         this.economy = economy;
         this.buildings = buildings;
+        this.bank = bank;
         this.events = events;
     }
 
@@ -86,6 +89,7 @@ public class TreasuryService {
     @Transactional
     public void donate(long userId, long amount) {
         Membership member = memberships.hold(userId).orElseThrow(Memberships::noAlliance);
+        bank.requireNoCredit(userId);
         economy.book(userId, -amount, "Spende an die Verbundskasse", "alliance", member.allianceId());
         buildings.requireFirstVehicleAffordable(userId);
         book(member.allianceId(), userId, amount, "Spende");

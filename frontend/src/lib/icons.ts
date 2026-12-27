@@ -10,6 +10,11 @@ const ORG_PATHS: Record<MissionOrg, string> = {
   water: '<path d="M3 8c2 0 2 1.6 4.5 1.6S10 8 12 8s2 1.6 4.5 1.6S19 8 21 8M3 13c2 0 2 1.6 4.5 1.6S10 13 12 13s2 1.6 4.5 1.6S19 13 21 13M3 18c2 0 2 1.6 4.5 1.6S10 18 12 18s2 1.6 4.5 1.6S19 18 21 18"/>',
   mountain: '<path d="M2.5 19 9 7l4 7 2.5-4 6 9z"/><path d="M7.3 10.2 9 12l1.7-1.8"/>',
   sea: '<circle cx="12" cy="5" r="2"/><path d="M12 7v13M8.5 10.5h7M4 13c.5 4 3.5 7 8 7s7.5-3 8-7"/>',
+  bundeswehr: '<path d="M9.5 3.5h5l-1.3 5.2 5.3-1.4v5l-5.3-1.3 1.3 5.5h-5l1.3-5.5L5.5 12.3v-5l5.3 1.4z"/><path d="M5 20h14"/>',
+  'federal-police': '<path d="M12 3l7.5 2.5v6c0 4.5-3 7.7-7.5 9.5-4.5-1.8-7.5-5-7.5-9.5v-6z"/><path d="M8.5 9h7M8.5 12h7M10 15h4"/>',
+  customs: '<path d="M4 20V9l8-5 8 5v11M4 20h16"/><path d="M8.5 13.5h7M8.5 16.5h7"/>',
+  eod: '<circle cx="10.5" cy="14" r="6"/><path d="M14.5 9.5 17 7M17 7c.3-2 1.5-2.8 3-2.5M8 14a2.5 2.5 0 0 1 2.5-2.5"/>',
+  towing: '<path d="M3 16.5V9h4.5L10 13h10.5v3.5"/><circle cx="7" cy="17.5" r="2"/><circle cx="17" cy="17.5" r="2"/><path d="M10 13 17 5.5l2 3.5"/>',
 }
 
 /** Gebäude mit eigenem Zeichen, alle anderen tragen das ihrer Organisation. */
@@ -82,7 +87,13 @@ const CONTAINER_LOADS = {
 }
 
 /** @param key Schlüssel des Behälters, danach richtet sich das Aussehen */
+/** Panzer auf dem Tieflader, olivgrün mit Ketten. */
+const ARMOUR = '<div class="container-load"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true">'
+  + '<path d="M7 9.4h1.8v12.4H7zM15.2 9.4H17v12.4h-1.8z" fill="#23261c" stroke="#fff" stroke-width=".7"/><rect x="8.6" y="9" width="6.8" height="13" rx=".8" fill="#5c6839" stroke="#fff" stroke-width=".9"/>'
+  + '<rect x="10" y="13" width="4" height="4.6" rx=".8" fill="#465029"/><path d="M12 13V8.4" stroke="#465029" stroke-width="1.4"/></svg></div>'
+
 export function containerIcon(key: string): string {
+  if (key.startsWith('pz-')) return ARMOUR
   const load = /tank|loesch|wasser|waldbrand/.test(key) ? 'tank' : /mzb/.test(key) ? 'boat' : /nea/.test(key) ? 'power' : /wfs/.test(key) ? 'hose'
     : /^ab-(l|schiene|telestapler|schlauch)$/.test(key) ? 'flat' : 'box'
   return `<div class="container-load"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true">${CONTAINER_LOADS[load]}${CONTAINER_FRAME}</svg></div>`
@@ -112,7 +123,7 @@ const TRAILER_LOADS = {
 
 /** @param key Schlüssel des Anhängers, danach richtet sich die Ladung */
 export function trailerIcon(key: string, org: Org): string {
-  const load = /mzb|mzab|schlb|srb/.test(key) ? 'boat' : /brmg|bagger|radlader/.test(key) ? 'flatbed' : /lima/.test(key) ? 'light' : 'box'
+  const load = /mzb|mzab|schlb|srb|boot/.test(key) ? 'boat' : /brmg|bagger|radlader/.test(key) ? 'flatbed' : /lima|strom/.test(key) ? 'light' : 'box'
   return `<div class="trailer org-${org}"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true">${TRAILER_FRAME}${TRAILER_LOADS[load]}`
     + '<path class="brake-lights" d="M8.2 21.4h2M13.8 21.4h2"/></svg></div>'
 }

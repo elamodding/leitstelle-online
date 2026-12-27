@@ -710,11 +710,14 @@ setup_routing() {
 }
 
 # Versionen vor 0.9.0 haben kein Gelände (Ufer, Berge, Küste) eingelesen, Versionen vor 0.21.0 keine Straßen für die
-# Adresssuche, Versionen vor 0.63.0 keine Schulen, Bahnhöfe und anderen Orte für Einsätze. Das holt ein Update nach,
-# während das Spiel schon läuft. Ein Fehler ist kein Grund für ein Rollback.
+# Adresssuche, Versionen vor 0.63.0 keine Schulen, Bahnhöfe und anderen Orte für Einsätze, Versionen vor 0.64.0 keine
+# Übungsplätze, Grenzübergänge, Häfen und Höhlen. Den Stand der Ortsarten vermerkt der Import (GeodataImporter.VERSION).
+# Das holt ein Update nach, während das Spiel schon läuft. Ein Fehler ist kein Grund für ein Rollback.
 refresh_geodata() {
   step "Ortsdaten"
-  if [[ $(sql -d "$DB" -c 'SELECT EXISTS (SELECT 1 FROM terrain) AND EXISTS (SELECT 1 FROM streets) AND EXISTS (SELECT 1 FROM pois)') == t ]]; then
+  local known="SELECT EXISTS (SELECT 1 FROM terrain) AND EXISTS (SELECT 1 FROM streets) AND EXISTS (SELECT 1 FROM pois)
+    AND obj_description('pois'::regclass) = 'ortsarten-2'"
+  if [[ $(sql -d "$DB" -c "$known") == t ]]; then
     ok "Ortsdaten sind vorhanden"
     return
   fi

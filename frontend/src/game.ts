@@ -12,12 +12,23 @@ import { connectLive, watchSleep, type Live } from './lib/live'
 import { looksOf } from './lib/graphics'
 import { isEmergency, poseAt } from './lib/route'
 import { isInReach, isMajor, sharedReach } from './lib/mission'
+import { mentions, splitMentions } from './lib/chat'
+import { notifyHidden } from './lib/desktop'
+import { secondRole } from './lib/second'
 import { playAlert } from './lib/sound'
 import { hornOf } from './lib/siren'
 import { canSpeak, playCall, silence, speak, type Speaker } from './speech'
+import { useBoard } from './board'
+import { useFriends } from './friends'
+import { useBank, useMarket, useSites } from './lists'
 import { useQuests } from './quests'
 import { factorOf, giftName, giftText } from '@/lib/rewards'
 import type {
+  IgnoredPlayer,
+  Note,
+  NoteKind,
+  Obstacle,
+  Patrols,
   AaoPreset,
   Alliance,
   Building,
@@ -36,7 +47,7 @@ import type {
   Profile,
   PublicConfig,
   RadioMessage,
-  StagingArea,
+  StagingArea, DroppedContainer,
   Rewards,
   Right,
   Snapshot,
@@ -54,16 +65,19 @@ export interface Toast {
   kind: 'info' | 'error' | 'success'
 }
 
-export type AllianceTab = 'overview' | 'members' | 'requests' | 'treasury' | 'buildings' | 'courses' | 'majors' | 'events' | 'ads' | 'rules' | 'profile'
+export type AllianceTab = 'overview' | 'calendar' | 'polls' | 'forum' | 'members' | 'requests' | 'treasury' | 'buildings' | 'courses' | 'majors' | 'events' | 'market' | 'ads' | 'rules' | 'profile'
 
 export type HelpTab = 'news' | 'guide' | 'tickets'
 
 /** Was gerade auf der Karte platziert wird. */
 export type Placing =
-  | { kind: 'building'; name: string; type: BuildingType; alliance: boolean }
+  /** `plan`: nur vormerken. `site`: vorgemerkter Bauplatz, der jetzt bebaut wird. */
+  | { kind: 'building'; name: string; type: BuildingType; alliance: boolean; plan?: boolean; site?: { id: number; lat: number; lon: number } }
   | { kind: 'major'; name: string; template: MajorTemplate }
   | { kind: 'event'; name: string; radius: number; minutes: number; price: number }
   | { kind: 'staging'; name: string }
+  /** Strecke für Streifenfahrten, jeder Klick setzt einen Punkt. */
+  | { kind: 'patrol'; name: string; id: number; points: { lat: number; lon: number }[] }
   | { kind: 'move'; name: string; type: BuildingType; alliance: boolean; building: Building }
 
 type Dialog =
@@ -75,6 +89,10 @@ type Dialog =
   | { kind: 'shop'; id: number }
   | { kind: 'aao' }
   | { kind: 'staging'; id: number }
+  | { kind: 'site'; id: number }
+  | { kind: 'bank' }
+  /** Abgesetzter Abrollbehälter. */
+  | { kind: 'container'; id: number }
   | { kind: 'crewCall' }
   | { kind: 'goals' }
   | { kind: 'practice'; finished?: boolean }
@@ -90,6 +108,14 @@ type Dialog =
   | { kind: 'events' }
   | { kind: 'rewards' }
   | { kind: 'quests' }
+  /** Profil eines Spielers */
+  | { kind: 'player'; id: number }
+  | { kind: 'medals' }
+  | { kind: 'friends' }
+  /** Alle Einsätze, die es gibt, mit dem, was dafür fehlt. */
+  | { kind: 'possible' }
+  /** Streifen, Kontrollstellen und Übungen */
+  | { kind: 'plan'; tab?: 'patrol' | 'checkpoint' | 'exercise' }
   /** Gesammelte Booster zum Einlösen. */
   | { kind: 'boosters' }
   /** Eigene Creator-Codes und ihre Stufen. */
@@ -135,12 +161,12 @@ const CLOCK_MS = 5_000
 
 /** Gilt, bis der Server seine Werte schickt, und für jeden, den eine andere Version nicht kennt. */
 const DEFAULT_LIMITS: World['limits'] = {
-  missionsPerStation: 0, vehiclesPerExtra: 0, salaryPerHour: 0, campaignCost: 0, campaignPlanCost: 0, campaignHours: 0, doctorCost: 0, containerSeconds: 0, maxRoadKm: 0, campaignMembers: 0, turnoutMin: 0, turnoutMax: 0,
+  checkpointMinutes: 120, checkpointCredits: 0, exercisesPerDay: 0, missionsPerStation: 0, vehiclesPerExtra: 0, salaryPerHour: 0, campaignCost: 0, campaignPlanCost: 0, campaignHours: 0, doctorCost: 0, containerSeconds: 0, maxRoadKm: 0, campaignMembers: 0, turnoutMin: 0, turnoutMax: 0,
   fireTurnoutMin: 0, fireTurnoutMax: 0, emsTurnoutMin: 0, emsTurnoutMax: 0, policeTurnoutMin: 0, policeTurnoutMax: 0, otherTurnoutMin: 0, otherTurnoutMax: 0,
   minBreathing: 2, pauseMinutes: 5, switchHours: 0, buildTimeFactor: 1, buildMaxHours: 12, skipPerMinute: 0, followUps: 5, missionRadius: 3000, terrainRadius: 10000,
-  pumpMaxFactor: 3, refundHours: 24, demolitionPercent: 10, courseFactor: 1, courseSharing: 0, courseMaxFee: 0, allianceMissionKm: 0, thwMissionKm: 0, courseMaxWait: 0, leaderBonus: 0, leaderVehicles: 0, dutyMin: 0, dutyMax: 0, foundingCost: 0, maxMembers: 0, ownerShare: 0,
+  pumpMaxFactor: 3, refundHours: 24, demolitionPercent: 10, courseFactor: 1, courseSharing: 0, courseMaxFee: 0, allianceMissionKm: 0, thwMissionKm: 0, courseMaxWait: 0, leaderBonus: 0, extraBonus: 0, standbyVehicles: 6, leaderVehicles: 0, dutyMin: 0, dutyMax: 0, foundingCost: 0, maxMembers: 0, ownerShare: 0,
   majorMinMembers: 0, eventMaxMinutes: 120, eventInterval: 60, eventMaxOpen: 60, eventMaxKm: 50, eventMinMembers: 2, eventCostPerMinute: 0, eventBonus: 0, eventLeftover: 60, maxMajors: 0, globalMaxRoadKm: 0, buildingFactor: 1, vehicleFactor: 1, freeStations: 0, graphicPacks: 0, graphicImages: 0, graphicMegabytes: 0, graphicLights: 0, maxSpeed: 5, missionSeconds: 75, responseMinutes: 12, callBonus: 0, airHornCost: 0,
-  stagingAreas: 3, globalStagingHours: 12, dispatchers: 5, dispatchPerDay: 5, dispatchTrainingMinutes: 360, dispatchCredits: 0.5, dispatcherCost: 0,
+  stagingAreas: 3, plannedSites: 100, loanDays: 14, globalStagingHours: 12, dispatchers: 5, dispatchPerDay: 5, dispatchTrainingMinutes: 360, dispatchCredits: 0.5, dispatcherCost: 0,
 }
 const NO_REWARDS: Rewards = {
   daily: { enabled: false, streak: 0, day: 1, claimed: true, nextAt: '9999-01-01T00:00:00Z', credits: [] },
@@ -164,7 +190,7 @@ export const useGame = defineStore('game', () => {
   const aao = ref<AaoPreset[]>([])
   const world = shallowRef<World>({
     limits: DEFAULT_LIMITS,
-    features: { chat: true, allianceBuildings: true, allianceMap: true, majorMissions: true, allianceEvents: true, globalMissions: true, allianceAds: true, tickets: true, emergencyCalls: true, graphicPacks: true, graphicGallery: true, callTalk: true, aiRating: false, dailyRewards: true, boosters: true, dispatchCenter: true, practice: false, radioVoice: true, onlineList: true, quests: false, staging: true },
+    features: { chat: true, allianceBuildings: true, allianceMap: true, majorMissions: true, allianceEvents: true, globalMissions: true, allianceAds: true, tickets: true, emergencyCalls: true, graphicPacks: true, graphicGallery: true, callTalk: true, aiRating: false, dailyRewards: true, boosters: true, dispatchCenter: true, practice: false, radioVoice: true, onlineList: true, quests: false, staging: true, weather: false, checkpoints: false, exercises: false, patrols: false, traffic: false, allianceBoard: false, medals: false, friends: false, sitePlans: false, vehicleTrade: false, bank: false },
     snippets: [], callsignSchemes: [], majorTemplates: [], events: [], banners: [], unreadTickets: 0, ranks: [], staffRanks: [], rewards: NO_REWARDS, practiceSites: [], globalSchools: [], holidays: [],
   })
   const limits = computed(() => world.value.limits)
@@ -212,6 +238,8 @@ export const useGame = defineStore('game', () => {
   const missions = shallowRef(new Map<number, Mission>())
   /** Eigene Bereitstellungsräume und offene globale. */
   const stagingAreas = shallowRef(new Map<number, StagingArea>())
+  /** Eigene Abrollbehälter an Einsatzstellen. */
+  const containers = shallowRef(new Map<number, DroppedContainer>())
   /** Im globalen Raum `id` hat sich ein Fahrzeug bewegt. Jede Meldung ist ein neues Objekt. */
   const stagingMoved = shallowRef<{ id: number }>()
   const radio = ref<RadioMessage[]>([])
@@ -273,7 +301,7 @@ export const useGame = defineStore('game', () => {
   const updating = computed(() => isRecent(phase.value === 'game' ? world.value.updateAt : rememberedUpdate(), now.value))
   watch(() => world.value.updateAt, (at) => phase.value === 'game' && rememberUpdate(at))
   /** Was beim Neuladen verloren ginge, zum Beispiel ein angefangener Chattext. */
-  const unsaved = reactive(new Set<'chat' | 'layout'>())
+  const unsaved = reactive(new Set<'chat' | 'layout' | 'forum'>())
   /** Neu laden, sobald gerade kein Fenster offen ist, niemand tippt und alles gespeichert ist. */
   watch([outdated, now], ([old]) => {
     const typing = document.activeElement?.matches('input, textarea, select')
@@ -324,12 +352,14 @@ export const useGame = defineStore('game', () => {
    * Belegte allgemeine Stellplätze, auf Wunsch schon mit einem weiteren Fahrzeug oder Anhänger. Wer auf einem Platz aus
    * einer Erweiterung steht, zählt nicht mit. Unendlich, wenn Ausrüstung keinen Platz findet.
    */
-  function usedSlots(building: Building, extra: { vehicle?: string; equipment?: string } = {}): number {
+  function usedSlots(building: Building, extra: { vehicle?: string; equipment?: string; count?: number } = {}): number {
     const own = [...vehicles.value.values()].filter((v) => v.buildingId === building.id).map((v) => vehicleType.value.get(v.typeId)?.key ?? '')
+      .concat(useMarket().lentFrom(building.id).map((l) => vehicleType.value.get(l.typeId)?.key ?? ''))
     const station = buildingType.value.get(building.typeId)
     const placed = building.equipment.map((e) => equipmentType.value.get(e.typeId)).filter((t) => !!t && needsBay(t, station)).map((t) => t!.key)
+    const added = (key: string) => Array<string>(extra.count ?? 1).fill(key)
     return generalSlotsNeeded(baysOf(building, station),
-      extra.vehicle ? [...own, extra.vehicle] : own, extra.equipment ? [...placed, extra.equipment] : placed, flexibleSlots(building, station))
+      extra.vehicle ? [...own, ...added(extra.vehicle)] : own, extra.equipment ? [...placed, ...added(extra.equipment)] : placed, flexibleSlots(building, station))
   }
   /** Für die Anzeige: Überzählige Anhänger aus früheren Versionen zählen nicht mit. */
   function takenSlots(building: Building): number {
@@ -391,13 +421,20 @@ export const useGame = defineStore('game', () => {
   /** Schulen darf auch die Ausbildungsleitung bauen, alles andere nur die Finanzen. */
   const canBuild = (type?: BuildingType) => can(type?.capacity.classrooms ? 'SCHOOLS' : 'FINANCE')
   const isMine = (item: { userId: number }) => item.userId === me.value?.id
+  /** Eigene Sprechwünsche und mit dem Recht dazu auch die der anderen Mitglieder. */
+  const mayAnswer = (item: { userId: number }) => isMine(item) || (can('RADIO') && !viewedPlayer)
   const memberName = (id: number) => alliance.value?.members.find((m) => m.id === id)?.name ?? 'Unbekannt'
 
   function serverNow() {
     return Date.now() + clockOffset.value
   }
 
+  /** Gerade wird eine Live-Meldung verarbeitet. */
+  let applying = false
+
   function toast(text: string, kind: Toast['kind'] = 'info') {
+    // Was der Server meldet, steht schon im Hauptfenster.
+    if (applying && secondRole) return
     const id = Date.now() + Math.random()
     toasts.value.push({ id, text, kind })
     setTimeout(() => (toasts.value = toasts.value.filter((t) => t.id !== id)), 5000)
@@ -524,7 +561,12 @@ export const useGame = defineStore('game', () => {
     if (id !== loadId) return
     const events = pending ?? []
     pending = null
-    events.forEach(apply)
+    applying = true
+    try {
+      events.forEach(apply)
+    } finally {
+      applying = false
+    }
   }
 
   /** @param took So lange hat die Antwort gedauert, in Millisekunden */
@@ -548,6 +590,10 @@ export const useGame = defineStore('game', () => {
     vehicles.value = new Map(s.vehicles.map((v) => [v.id, v]))
     missions.value = new Map(s.missions.map((m) => [m.id, m]))
     stagingAreas.value = new Map(s.stagingAreas.map((a) => [a.id, a]))
+    containers.value = new Map(s.containers.map((c) => [c.id, c]))
+    setNotes(s.notes, s.ignored)
+    patrols.value = s.patrols
+    traffic.value = s.traffic
     // Ein gerade beendetes Gespräch bleibt im offenen Fenster lesbar.
     if (s.crewCall || dialog.value?.kind !== 'crewCall') crewCall.value = s.crewCall
     radio.value = [...s.radio, ...s.allianceRadio].sort((a, b) => b.id - a.id)
@@ -569,6 +615,7 @@ export const useGame = defineStore('game', () => {
   let worldLoading = false
   /** Meldet neue Booster und die, mit denen andere den Verbund unterstützen. */
   function announce(before: Rewards) {
+    if (secondRole) return
     const { boosters, active } = world.value.rewards
     // Im geöffneten Fenster sieht man es ohnehin.
     if (dialog.value?.kind !== 'rewards' && dialog.value?.kind !== 'boosters' && dialog.value?.kind !== 'quests') {
@@ -665,7 +712,14 @@ export const useGame = defineStore('game', () => {
   function receive(event: LiveEvent) {
     lastEvent = Date.now()
     if (pending) pending.push(event)
-    else apply(event)
+    else {
+      applying = true
+      try {
+        apply(event)
+      } finally {
+        applying = false
+      }
+    }
   }
 
   function apply(event: LiveEvent) {
@@ -678,7 +732,9 @@ export const useGame = defineStore('game', () => {
           else if (event.data.special) toast(`${event.data.special === 'EVENT' ? 'Event' : 'Sondereinsatz'}: ${[event.data.keyword, event.data.address].filter(Boolean).join(', ')}`)
           else if (event.data.major) toast(`Großlage für den Verbund: ${event.data.keyword}, ${event.data.address}`)
           // Ein Notruf klingelt, bis jemand abhebt, siehe ringing.ts.
-          if (sound.value && !event.data.call) playAlert()
+          if (sound.value && !secondRole && !event.data.call) playAlert()
+          const { id, call, keyword, address } = event.data
+          notifyHidden('mission', call ? 'Ein Notruf wartet' : `Neuer Einsatz: ${keyword}`, address, () => (dialog.value = { kind: 'mission', id }))
         }
         break
       case 'mission.shared':
@@ -704,7 +760,7 @@ export const useGame = defineStore('game', () => {
           if (putNewer(missions, event.data) && concerned && before && news) {
             const what = old?.call ? 'Lage anders als gemeldet' : 'Lage verschärft'
             toast(`${what}: ${event.data.keyword}, ${event.data.address}`, 'error')
-            if (sound.value) playAlert()
+            if (sound.value && !secondRole) playAlert()
           }
         }
         break
@@ -718,7 +774,7 @@ export const useGame = defineStore('game', () => {
         break
       case 'admin.notice':
         notice.value = event.data.text
-        if (sound.value) playAlert()
+        if (sound.value && !secondRole) playAlert()
         break
       case 'inbox.updated':
         if (event.data.unread > inboxUnread.value) toast('Neue Nachricht im Postfach')
@@ -732,6 +788,19 @@ export const useGame = defineStore('game', () => {
         if (!event.data.userId && !stagingAreas.value.has(event.data.id)) toast(`„${event.data.name}“ ist offen. Du findest ihn unter „Wachen“ und auf der Karte.`)
         stagingAreas.value.set(event.data.id, event.data)
         triggerRef(stagingAreas)
+        break
+      case 'containers.updated':
+        containers.value = new Map(event.data.map((c) => [c.id, c]))
+        if (dialog.value?.kind === 'container' && !containers.value.has(dialog.value.id)) dialog.value = null
+        break
+      case 'traffic.updated':
+        traffic.value = event.data
+        break
+      case 'patrols.updated':
+        patrols.value = event.data
+        break
+      case 'notes.updated':
+        setNotes(event.data.notes, event.data.ignored)
         break
       case 'staging.vehicles':
         stagingMoved.value = event.data
@@ -759,6 +828,22 @@ export const useGame = defineStore('game', () => {
       case 'quests.changed':
         useQuests().renew()
         break
+      case 'board.changed':
+        useBoard().renew()
+        break
+      case 'list.changed':
+        ({ sites: useSites, market: useMarket, bank: useBank })[event.data.list]().renew()
+        break
+      case 'friends.changed':
+        useFriends().renew()
+        if (event.data.request) toast(`${event.data.request} möchte mit dir befreundet sein. Antworten kannst du unter „Übersicht“, „Freunde“.`)
+        break
+      case 'medals.earned': {
+        const { names, credits } = event.data
+        const title = names.length === 1 ? 'Neue Auszeichnung!' : `${names.length} neue Auszeichnungen!`
+        cheer.value = { title, text: names.slice(0, 4).join(', ') + (names.length > 4 ? ` und ${names.length - 4} weitere` : ''), credits }
+        break
+      }
       case 'ticket.updated':
         if (event.data.unread > world.value.unreadTickets) toast('In einem Ticket gibt es etwas Neues')
         world.value = { ...world.value, unreadTickets: event.data.unread }
@@ -784,7 +869,7 @@ export const useGame = defineStore('game', () => {
           else if (isMajor(mission) || mission.special !== 'ALLIANCE_EVENT' && mission.ownerId === me.value?.id) {
             toast(`${mission.keyword} ist ${success ? 'abgeschlossen' : 'beendet'}`)
           }
-          if (success && mission.ownerId === me.value?.id && me.value.settings.tutorial) {
+          if (success && mission.ownerId === me.value?.id && me.value.settings.tutorial && !secondRole) {
             void setTutorial(false)
             if (me.value.practice) dialog.value = { kind: 'practice', finished: true }
             else if (me.value.settings.simple) cheer.value = { title: 'Dein erster Einsatz ist geschafft!', text: 'So läuft jeder Einsatz: alarmieren, abarbeiten, Credits bekommen. Oben steht jetzt immer dein nächstes Ziel.', credits }
@@ -830,7 +915,7 @@ export const useGame = defineStore('game', () => {
           const started = same ? event.data.event : undefined
           if (started && started.id !== running?.id) {
             toast(`Verbandsevent „${started.name}“ hat begonnen. Bis ${formatClock(started.endsAt)} Uhr gibt es laufend Einsätze für euch alle.`, 'success')
-            if (sound.value) playAlert()
+            if (sound.value && !secondRole) playAlert()
           } else if (running && !started) toast(`Verbandsevent „${running.name}“ ist zu Ende. Offene Einsätze könnt ihr noch abarbeiten.`)
           alliance.value = treasury === undefined ? event.data : { ...event.data, treasury }
           if (changed) {
@@ -863,7 +948,12 @@ export const useGame = defineStore('game', () => {
         chat.value = chat.value.filter((m) => m.id !== event.data.id)
         if (!event.data.deleted) {
           chat.value = [...chat.value, event.data].sort((a, b) => a.id - b.id).slice(-CHAT_LIMIT)
-          if (chatSound.value && !isMine(event.data)) playAlert()
+          if (!isMine(event.data) && !ignored.value.has(event.data.userId)) {
+            if (chatSound.value && !secondRole) playAlert()
+            if (event.data.recipientId || mentions(splitMentions(event.data.text, alliance.value?.members.map((m) => m.name) ?? []), me.value?.name)) {
+              notifyHidden('chat', `${event.data.author} schreibt dir`, event.data.text)
+            }
+          }
         }
         break
       case 'alliance.radio':
@@ -873,7 +963,7 @@ export const useGame = defineStore('game', () => {
         } else if (!radio.value.some((r) => r.id === event.data.id)) {
           const list = [event.data, ...radio.value].sort((a, b) => b.id - a.id)
           // Offene Sprechwünsche bleiben stehen, auch wenn viele neue Meldungen kommen.
-          radio.value = list.filter((r, i) => i < RADIO_LIMIT || (r.status === 5 && isMine(r)))
+          radio.value = list.filter((r, i) => i < RADIO_LIMIT || (r.status === 5 && mayAnswer(r)))
           if (isMine(event.data)) hearRadio(event.data)
         }
         break
@@ -975,6 +1065,24 @@ export const useGame = defineStore('game', () => {
     me.value = profile
   }
 
+  const traffic = ref<Obstacle[]>([])
+  const patrols = ref<Patrols>({ routes: [], running: [] })
+  const notes = ref(new Map<string, string>())
+  /** Spieler, von denen der Chat nichts zeigt. */
+  const ignored = ref(new Map<number, string>())
+  function setNotes(list: Note[], players: IgnoredPlayer[]) {
+    notes.value = new Map(list.map((n) => [`${n.kind}${n.refId}`, n.text]))
+    ignored.value = new Map(players.map((p) => [p.id, p.name]))
+  }
+  const noteOf = (kind: NoteKind, id: number) => notes.value.get(`${kind}${id}`) ?? ''
+  const writeNote = (kind: NoteKind, id: number, text: string) => attempt(() => api.writeNote(kind, id, text).then(() => true))
+  const ignorePlayer = (id: number, on: boolean) => attempt(() => api.ignorePlayer(id, on).then(() => true))
+  /** Der Chat ohne die Nachrichten ignorierter Spieler. */
+  const shownChat = computed(() => chat.value.filter((m) => !ignored.value.has(m.userId)))
+
+  const darkMap = ref(localStorage.getItem('darkMap') === 'on')
+  watch(darkMap, (on) => localStorage.setItem('darkMap', on ? 'on' : 'off'))
+
   function toggleSound() {
     sound.value = !sound.value
     localStorage.setItem('sound', sound.value ? 'on' : 'off')
@@ -1014,7 +1122,9 @@ export const useGame = defineStore('game', () => {
   /** Gesprochen wird nur, was der Spieler angenommen hat. Ein neuer Sprechwunsch meldet sich bloß mit einem Ton. */
   function hearRadio(message: RadioMessage) {
     if (message.status === 5 && (message.request || vehicles.value.get(message.vehicleId)?.status !== 6)) {
-      if (sound.value && !viewedPlayer) playCall()
+      if (sound.value && !secondRole && !viewedPlayer) playCall()
+      const vehicle = vehicles.value.get(message.vehicleId)
+      if (vehicle) notifyHidden('radio', `Sprechwunsch: ${vehicle.callsign}`, message.text, message.missionId ? () => (dialog.value = { kind: 'mission', id: message.missionId! }) : undefined)
       return
     }
     const until = accepted.get(message.vehicleId)
@@ -1169,7 +1279,8 @@ export const useGame = defineStore('game', () => {
       || (before.state === 'ACTIVE' && call.state === 'RINGING'))) return
     if (before?.id === call.id) {
       const reply = call.talk.length > before.talk.length ? call.talk.at(-1)!.reply : before.opening ? undefined : call.opening
-      if (reply) say(reply, { missionId: call.missionId, vehicleId: call.vehicleId }, true)
+      // Mit zwei Fenstern spricht nur das, in dem das Gespräch offen ist.
+      if (reply && (!secondRole || dialog.value?.kind === 'crewCall')) say(reply, { missionId: call.missionId, vehicleId: call.vehicleId }, true)
     }
     crewCall.value = ended(call) && dialog.value?.kind !== 'crewCall' ? undefined : call
   }
@@ -1179,12 +1290,12 @@ export const useGame = defineStore('game', () => {
   }
 
   return {
-    phase, config, holiday, connected, updating, me, buildingTypes, vehicleTypes, equipmentTypes, buildings, vehicles, missions, stagingAreas, stagingMoved, radio, crewCall, adoptCrewCall, toasts, dialog,
+    phase, config, holiday, connected, updating, me, buildingTypes, vehicleTypes, equipmentTypes, buildings, vehicles, missions, stagingAreas, containers, stagingMoved, radio, crewCall, adoptCrewCall, toasts, dialog,
     funds, beginPractice, endPractice, placing, focus, mapCenter, selectedVehicleId, sound, now, maxMissions, stationLimit, vehicleType, equipmentType, typeOf, peopleAt, usedSlots, takenSlots, freeStorage, buildingType,
     serverNow, toast, attempt, expectLive, start, logout, setTempo, togglePause, toggleSound, focusOn, locate,
     setTutorial, saveSettings, changeSettings, unsaved, openTransport, closeTransport, answerReport, canListen, listen, ambience, toggleAmbience, closeAfterAlarm, toggleCloseAfterAlarm, openPatient, closePatient, closeShop, closeVehicle, apply, vehicleRoles, schoolsVersion, trainings, aao, limits,
-    alliance, allianceRequests, majorTemplates, chat, inboxUnread, promotion, reward, cheer, simple, notice, comrades, memberBuildings, comradeVehicles, looks, designs, loadDesigns, findVehicle, vehiclesAt, shownMissions, can, canBuild, isMine, memberName,
+    alliance, allianceRequests, majorTemplates, chat, inboxUnread, promotion, reward, cheer, simple, notice, comrades, memberBuildings, comradeVehicles, looks, designs, loadDesigns, findVehicle, vehiclesAt, shownMissions, can, canBuild, isMine, mayAnswer, memberName,
     outdated, checkVersion, chatSound, toggleChatSound, voice, toggleVoice, toggleAllianceRadio, world, has, buildingPrice, extensionPrice, removeBuilding, levelPrice, buildSeconds, vehiclePrice, newsUnread,
-    setRewards, reportOf, statusOf, markNewsRead, ticketChange, banners, hideBanner, runningEvents,
+    setRewards, reportOf, statusOf, markNewsRead, ticketChange, banners, hideBanner, runningEvents, notes, noteOf, writeNote, ignored, ignorePlayer, shownChat, darkMap, patrols, traffic,
   }
 })

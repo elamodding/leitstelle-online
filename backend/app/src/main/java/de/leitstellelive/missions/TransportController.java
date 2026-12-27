@@ -20,19 +20,23 @@ class TransportController {
     }
 
     private final TransportService transports;
+    private final RadioDuty duty;
 
-    TransportController(TransportService transports) {
+    TransportController(TransportService transports, RadioDuty duty) {
+        this.duty = duty;
         this.transports = transports;
     }
 
     @GetMapping
     TransportService.Options options(@AuthenticationPrincipal SessionUser user, @PathVariable long id) {
-        return transports.options(user.id(), id);
+        return transports.options(duty.ofVehicle(user.id(), id), id);
     }
 
     @PostMapping
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void depart(@AuthenticationPrincipal SessionUser user, @PathVariable long id, @RequestBody DepartRequest body) {
-        transports.depart(user.id(), id, body.buildingId);
+        long owner = duty.ofVehicle(user.id(), id);
+        transports.depart(owner, id, body.buildingId);
+        duty.note(user, owner, id);
     }
 }

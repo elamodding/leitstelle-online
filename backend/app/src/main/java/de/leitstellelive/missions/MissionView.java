@@ -1,5 +1,6 @@
 package de.leitstellelive.missions;
 
+import de.leitstellelive.content.Extra;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -27,6 +28,10 @@ import java.util.Map;
  * @param call            Notruf, solange die Lage nicht vor Ort geprüft ist. Alle anderen Werte folgen dann der
  *                        Einstufung des Spielers, vor ihr ist {@code org} „call“ und die Adresse leer
  * @param protocol        Einsatzprotokoll aus der Notrufabfrage, sonst leer
+ * @param containers      abgesetzte Abrollbehälter aller Beteiligten
+ * @param aidUntil        ab dann ist die Amtshilfe der Bundeswehr genehmigt, {@code null} ohne Antrag
+ * @param phases          Abschnitte vor der eigentlichen Arbeit, meist leer
+ * @param extras          Hilfe, die zusätzliche Credits bringt
  * @param dispatcher      Disponent, der ihn übernommen hat, sonst {@code null}. Dann gibt es weniger Credits
  */
 public record MissionView(long id, long version, String org, String keyword, String previousKeyword,
@@ -38,14 +43,22 @@ public record MissionView(long id, long version, String org, String keyword, Str
                           List<PersonRepository.Person> persons,
                           List<MissionRepository.Report> reports, long ownerId, String ownerName, Long allianceId,
                           boolean major, boolean global, Instant expiresAt, Map<Long, String> helpers, String special, List<Long> vehicleIds, List<Queued> queued, CallView call,
-                          Map<EmergencyCalls.Field, String> protocol, String dispatcher) {
+                          Map<EmergencyCalls.Field, String> protocol, String dispatcher, List<Container> containers,
+                          Instant aidUntil, List<Phase> phases, List<Help> extras) {
 
     /** Eine globale Lage gehört allen. Wer vom Team sie gestartet hat, geht die Spieler nichts an. */
     MissionView anonymous() {
         return new MissionView(id, version, org, keyword, previousKeyword, description, address, lat, lon, credits,
                 durationSeconds, workRemainingMs, workEndsAt, workSpeed, createdAt, vehiclesEnroute, vehiclesOnSite,
                 personnelOnSite, requirements, withEnroute, helpfulTypes, helpfulEquipment, persons, reports, 0, "",
-                allianceId, major, global, expiresAt, helpers, special, vehicleIds, queued, call, protocol, dispatcher);
+                allianceId, major, global, expiresAt, helpers, special, vehicleIds, queued, call, protocol, dispatcher, containers, aidUntil, phases, extras);
+    }
+
+    /** Willkommene Zusatzhilfe. @param there schon vor Ort @param enroute unterwegs @param types Fahrzeugtypen, die dafür in Frage kommen */
+    public record Help(Extra kind, String label, boolean there, boolean enroute, List<Long> types) {
+    }
+
+    public record Container(long id, long userId, long typeId) {
     }
 
     public record Queued(long id, long userId, long typeId, String callsign) {

@@ -1673,6 +1673,90 @@ antworten mit der Übersicht.
 Hochgeladenes Symbol, ohne Anmeldung, ein Jahr im Cache (`immutable`). Unbekannt: 404. Ein Gebäude- oder
 Fahrzeugtyp verweist mit `"icon": "img:{id}"` darauf.
 
+## Eigene Einsätze und Streifen
+
+| Endpunkt | Bedeutung |
+|---|---|
+| `GET /api/v1/missions/possible` | alle Einsätze mit dem, was dafür noch fehlt. `filter` = `READY`, `NEAR` (höchstens zwei fehlende Dinge) oder `ALL`, dazu `org`, `q` (Suche) und `offset`. Antwort `entries`, `total`, `ready`, `near`, `all` |
+| `POST /api/v1/missions/{id}/recall-surplus` | eigene Fahrzeuge heimschicken, die dort niemand mehr braucht. Antwort `{ "vehicles" }` |
+| `POST /api/v1/operations/checkpoint` | `{ "buildingId", "guard", "vehicles", "minutes" }`: Kontrollstelle in der Nähe der Wache. Antwort `{ "id" }`, ein Einsatz mit `special` = `CHECKPOINT` |
+| `POST /api/v1/operations/exercise` | `{ "buildingId", "template" }`: Übung nach einer Einsatzvorlage, ohne Credits. Antwort `{ "id" }`, `special` = `EXERCISE` |
+| `DELETE /api/v1/operations/{missionId}` | beides vorzeitig beenden, eine Kontrollstelle zahlt die gestandene Zeit |
+| `POST /api/v1/patrols/preview` | `{ "points" }`: Strecke auf echten Straßen, ohne zu speichern |
+| `POST /api/v1/patrols/{id}` | `{ "name", "points" }`: Strecke speichern, `0` = neu |
+| `DELETE /api/v1/patrols/{id}` | Strecke löschen |
+| `POST /api/v1/patrols/{id}/start` | `{ "vehicleIds", "rounds" }`: losfahren. Die Fahrzeuge bleiben im Status 1 |
+| `POST /api/v1/patrols/stop` | `{ "vehicleIds" }`: zurück zur Wache |
+
+## Abgesetzte Abrollbehälter
+
+| Endpunkt | Bedeutung |
+|---|---|
+| `POST /api/v1/vehicles/{id}/container/drop` | Wechsellader setzt seinen Behälter am Einsatzort ab. `{ "next" }` = Behälter auf der Wache, den er danach bringt, darf fehlen |
+| `GET /api/v1/containers/{id}/fetchers` | freie passende Fahrzeuge mit Fahrzeit in Sekunden |
+| `POST /api/v1/containers/{id}/fetch` | `{ "vehicleId" }`: abholen. Antwort `{ "sent" }`, `false` = zu wenige Freiwillige |
+
+## Wetter
+
+`GET /api/v1/weather?lat=…&lon=…` liefert das Wetter am Ort: `kind`, `until`, `road` und `air` (Tempo am Boden und in der Luft, 1 = wie immer). Es wird berechnet,
+nicht von einem Wetterdienst geladen.
+
+## Vorgeplante Wachen
+
+`/api/v1/planned-sites`: `GET` Liste, `POST` `{ "type", "name", "lat", "lon" }`, `PUT /{id}` `{ "name", "lat", "lon" }`, `DELETE /{id}`. Nur der Spieler selbst sieht sie, höchstens
+`limits.plannedSites`. Nach dem Bauen an dieser Stelle löscht der Client den Eintrag.
+
+## Fahrzeugmarkt im Verbund
+
+| Endpunkt | Bedeutung |
+|---|---|
+| `GET /api/v1/market` | Angebote, die der Spieler sieht, und laufende Leihen |
+| `GET /api/v1/market/range/{vehicleId}` | erlaubte Preisspanne für dieses Fahrzeug |
+| `POST /api/v1/market/offers` | `{ "vehicleId", "kind": "SALE" \| "LOAN", "buyerId", "price", "days" }`; ohne `buyerId` an alle Mitglieder. Gilt drei Tage |
+| `DELETE /api/v1/market/offers/{id}` | eigenes Angebot zurückziehen |
+| `POST /api/v1/market/offers/{id}/accept` | `{ "buildingId", "price" }`; `price` ist der gesehene Preis, hat er sich geändert, kommt 409 |
+| `DELETE /api/v1/market/loans/{vehicleId}` | Leihe beenden, von beiden Seiten möglich |
+
+## Bank
+
+`GET /api/v1/bank` zeigt Kreditrahmen, Zinsen und den laufenden Kredit. `POST /api/v1/bank/credit` `{ "amount", "days" }` nimmt einen auf (7, 14 oder 30 Tage), `POST /api/v1/bank/payoff`
+`{ "amount" }` löst ihn ab; `amount` ist der gesehene Betrag.
+
+## Termine, Umfragen und Forum im Verbund
+
+Alles unter `/api/v1/alliance/board`. `GET` liefert Termine, Umfragen und Themen. Termine und Umfragen anlegen und löschen braucht das Recht `BOARD`, fremde Beiträge löschen `CHAT`.
+
+| Endpunkt | Bedeutung |
+|---|---|
+| `POST /dates`, `DELETE /dates/{id}` | Termin anlegen, löschen |
+| `PUT /dates/{id}/answer` | `{ "answer": "YES" \| "MAYBE" \| "NO" }` |
+| `POST /polls`, `POST /polls/{id}/end`, `DELETE /polls/{id}` | Umfrage anlegen, beenden, löschen |
+| `PUT /polls/{id}/vote` | `{ "choices": [0, 2] }` |
+| `POST /topics`, `GET /topics/{id}`, `DELETE /topics/{id}` | Thema eröffnen, lesen, löschen |
+| `PUT /topics/{id}` | `{ "pinned", "closed" }` |
+| `POST /topics/{id}/posts`, `PUT /posts/{id}`, `DELETE /posts/{id}` | antworten, ändern, löschen |
+
+## Profile, Auszeichnungen und Freunde
+
+| Endpunkt | Bedeutung |
+|---|---|
+| `GET /api/v1/players/{id}` | Profil: Rang, Verbund, Zahlen, Auszeichnungen. `online` fehlt, wenn der Spieler das nicht zeigt |
+| `GET /api/v1/medals` | alle Auszeichnungen mit eigenem Stand |
+| `GET /api/v1/friends`, `POST /api/v1/friends` | Liste; Anfrage nach `{ "name" }` |
+| `POST /api/v1/friends/{id}`, `DELETE /api/v1/friends/{id}` | anfragen oder annehmen; ablehnen, zurückziehen oder entfernen |
+| `PUT /api/v1/notes` | `{ "kind", "refId", "text" }`: private Notiz zu Wache, Fahrzeug oder Einsatz, leerer Text löscht sie |
+| `PUT /api/v1/players/{id}/ignored` | `{ "ignored" }`: Chat dieses Spielers ausblenden |
+
+## Weitere Aktionen an Wachen und Fahrzeugen
+
+| Endpunkt | Bedeutung |
+|---|---|
+| `POST /api/v1/buildings/{id}/vehicles/several` | wie der Kauf eines Fahrzeugs, dazu `count` (höchstens 20): alle oder keins |
+| `GET /api/v1/buildings/{id}/extensions/{key}/removal` | was der Rückbau einer Erweiterung zurückbringt oder warum er nicht geht |
+| `DELETE /api/v1/buildings/{id}/extensions/{key}?refund=…` | zurückbauen oder Bau abbrechen; `refund` ist der gesehene Betrag |
+| `PUT /api/v1/vehicles/{id}/partner` | `{ "partnerId" }`: fest koppeln, ohne `partnerId` lösen |
+| `PUT /api/v1/vehicles/{id}/standby` | `{ "standby" }`: Sofortbereitschaft bei der Bundeswehr |
+
 ## Interne Schnittstelle (/internal)
 
 Nur für den Befehl `leitstelle-live`. Nginx leitet `/internal` nicht weiter, das Backend lauscht nur auf
@@ -1998,6 +2082,12 @@ Recht `BOOSTERS`. Alle drei Aufrufe antworten mit `{ "enabled", "online", "playe
 | `GET /milestones` | Stand, Stufen und schon Erreichtes: `id`, `kind` (`ONLINE`, `PLAYERS`), `count`, `reachedAt`, `skipped`, `rewardId`, `claims` |
 | `PUT /milestones` | `{ "days", "discord", "online", "players" }`, die letzten beiden als `{ "title", "text", "stages": [{ "count", "credits", "boosters" }] }`. Doppelte Anzahl oder Stufe ohne Belohnung: 400 |
 | `DELETE /milestones` | Auslieferungszustand |
+
+### Auszeichnungen
+
+`/api/v1/admin/medals`, Recht wie bei Boostern: `GET` alle mit Zahl der Inhaber, `PUT` `{ "medals" }`, `DELETE` stellt die mitgelieferten wieder her. `GET /players/{id}`,
+`POST /players/{id}/{key}` und `DELETE /players/{id}/{key}` zeigen, verleihen und nehmen einzelne. Die Pinnwand eines Verbunds: `GET /api/v1/admin/alliances/{id}/board`,
+`GET …/board/topics/{topic}`, `DELETE …/board/{kind}/{item}`.
 
 ### Creator-Codes
 

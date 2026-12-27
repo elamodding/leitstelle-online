@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import buildingTypes from '@seed/building-types.json'
 import equipmentTypes from '@seed/equipment-types.json'
 import vehicleTypes from '@seed/vehicle-types.json'
-import { equippedType, freeTowVehicle, generalSlotsNeeded, loadProblem, lockedBy, needsBay } from '@/lib/equipment'
+import { equippedType, freeTowVehicle, generalSlotsNeeded, loadProblem, lockedBy, needsBay, storedContainers } from '@/lib/equipment'
 import { byCategory, nameList, shopOffers, type Offer } from '@/lib/shop'
 import { usefulAt } from '@/lib/staff'
 import type { Building, BuildingType, EquipmentType, Training, Vehicle, VehicleType } from '@/lib/types'
@@ -25,6 +25,14 @@ describe('Stellplätze', () => {
     expect(generalSlotsNeeded(bays, [], ['e', 'e'])).toBe(Infinity)
     expect(generalSlotsNeeded(bays, ['x'], ['e', 'e'], 1)).toBe(2)
     expect(generalSlotsNeeded(bays, [], ['e', 'e', 'e'], 1)).toBe(Infinity)
+  })
+})
+
+describe('Abrollbehälter', () => {
+  it('offers what stands free at the station and fits', () => {
+    const types = new Map([item(1, 'CONTAINER', ['wlf']), item(2, 'CONTAINER', ['lkw']), item(3, 'TRAILER', ['wlf'])].map((t) => [t.id, t]))
+    const building = { equipment: [{ id: 1, typeId: 1 }, { id: 2, typeId: 1, vehicleId: 5 }, { id: 3, typeId: 1, dropped: { address: 'Weg 1' } }, { id: 4, typeId: 2 }, { id: 5, typeId: 3 }] } as unknown as Building
+    expect(storedContainers(building, truck, types).map((c) => c.item.id)).toEqual([1])
   })
 })
 

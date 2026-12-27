@@ -98,8 +98,11 @@ public class BuildingService {
     public record Dispatcher(long id, String name, Instant hiredAt, Instant trainedAt, LocalDate day, int handled) {
     }
 
-    /** @param vehicleId Fahrzeug, auf das sie verladen ist, sonst {@code null} */
-    public record Equipment(long id, long typeId, Long vehicleId) {
+    /**
+     * @param vehicleId Fahrzeug, auf das sie verladen ist, sonst {@code null}
+     * @param dropped   steht an einer Einsatzstelle, selbst oder auf einem abgesetzten Abrollbehälter
+     */
+    public record Equipment(long id, long typeId, Long vehicleId, boolean dropped) {
     }
 
     public enum Work { BUILDING, LEVEL, EXTENSION }
@@ -165,7 +168,8 @@ public class BuildingService {
                         'trainedAt', d.trained_at, 'day', d.shift_day, 'handled', d.handled) ORDER BY d.id), '[]')
                     FROM dispatchers d WHERE d.building_id = b.id) AS dispatchers,
                    (SELECT coalesce(jsonb_agg(jsonb_build_object('id', e.id, 'typeId', e.type_id, 'vehicleId',
-                        e.vehicle_id) ORDER BY e.id), '[]')
+                        e.vehicle_id, 'dropped', e.container_id IS NOT NULL OR EXISTS (SELECT 1 FROM dropped_containers x
+                        WHERE x.equipment_id = e.id)) ORDER BY e.id), '[]')
                     FROM equipment e WHERE e.building_id = b.id) AS equipment
             FROM buildings b
             """;
@@ -436,7 +440,9 @@ public class BuildingService {
 
     private boolean hasRoom(Building building, boolean strict) {
         return Parking.fits(building.slots(), built(building).filter(Catalog.Extension::flexible).mapToInt(Catalog.Extension::slots).sum(), built(building).flatMap(e -> e.bays().stream()).toList(),
-                db.sql("SELECT t.key FROM vehicles v JOIN vehicle_types t ON t.id = v.type_id WHERE v.building_id = :id")
+                db.sql("SELECT t.key FROM vehicles v JOIN vehicle_types t ON t.id = v.type_id "
+                                // Der Stellplatz eines verliehenen Fahrzeugs bleibt für seine Rückkehr frei.
+                                + "WHERE v.building_id = :id OR v.id IN (SELECT l.vehicle_id FROM vehicle_loans l WHERE l.home_id = :id)")
                         .param("id", building.id()).query(String.class).list(),
                 equipmentTypes(building).filter(catalog.buildingType(building.typeId())::needsBay)
                         .map(Catalog.EquipmentType::key).toList(), strict);
@@ -509,6 +515,10 @@ public class BuildingService {
                 .param("id", id).query(Integer.class).list().stream().anyMatch(s -> s != 2 && s != 6);
         if (busy) {
             throw ApiException.conflict("Fahrzeuge dieses Gebäudes sind noch unterwegs. Hole sie zuerst zurück.");
+        }
+        if (db.sql("SELECT EXISTS (SELECT 1 FROM vehicle_loans l JOIN vehicles v ON v.id = l.vehicle_id WHERE :id IN (l.home_id, v.building_id))").param("id", id)
+                .query(Boolean.class).single()) {
+            throw ApiException.conflict("Von hier ist ein Fahrzeug verliehen, oder hier steht ein geliehenes. Beende zuerst den Verleih.");
         }
         if (db.sql("SELECT EXISTS (SELECT 1 FROM mission_persons WHERE building_id = :id "
                 + "AND state IN ('TRANSPORT', 'HANDOVER'))").param("id", id).query(Boolean.class).single()) {

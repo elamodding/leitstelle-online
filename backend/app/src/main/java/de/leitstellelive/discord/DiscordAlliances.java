@@ -1,5 +1,6 @@
 package de.leitstellelive.discord;
 
+import de.leitstellelive.alliances.AllianceBoard;
 import de.leitstellelive.alliances.AllianceEventStore;
 import de.leitstellelive.alliances.AllianceImages;
 import de.leitstellelive.alliances.AllianceService;
@@ -94,6 +95,7 @@ class DiscordAlliances {
     private static final String OVERVIEW = "overview";
     private static final String MISSIONS = "missions";
     private static final String EVENTS = "event";
+    private static final String BOARD = "board";
     private static final String REQUESTS = "requests";
     private static final String VOICE = "voice";
     private static final String VOICE_ROOM = "🔊 Funkraum";
@@ -102,6 +104,7 @@ class DiscordAlliances {
             new Room(CHAT, "💬┃verbundschat", "Derselbe Chat wie im Spiel. Was hier steht, erscheint auch dort, und umgekehrt."),
             new Room(OVERVIEW, "📊┃verbundsdaten", "Mitglieder, Kasse, Gebäude und Lehrgänge."),
             new Room(MISSIONS, "🚨┃verbundseinsätze", "Freigegebene Einsätze und Großlagen."),
+            new Room(BOARD, "📅┃termine-und-umfragen", "Termine, Umfragen und die neuesten Themen aus dem Forum. Zusagen und abstimmen geht hier und im Spiel."),
             new Room(REQUESTS, "📨┃bewerbungen", "Sieht nur, wer im Verbund Bewerbungen bearbeiten darf."));
     private static final Set<Permission> READ = EnumSet.of(Permission.VIEW_CHANNEL, Permission.MESSAGE_HISTORY);
     private static final Set<Permission> SPEAK = EnumSet.of(Permission.VIEW_CHANNEL, Permission.VOICE_CONNECT);
@@ -137,6 +140,7 @@ class DiscordAlliances {
     private final Set<Long> moved = ConcurrentHashMap.newKeySet();
     /** Rollen und Bereiche, deren neuer Name noch bei Discord wartet. */
     private final Set<Long> renaming = ConcurrentHashMap.newKeySet();
+    private final AllianceBoard boards;
     private final AllianceEventStore allianceEvents;
     private final DiscordAllianceRanks ranks;
     private final DiscordBase base;
@@ -144,7 +148,8 @@ class DiscordAlliances {
     private boolean progress;
 
     DiscordAlliances(JdbcClient db, DiscordSettings settings, DiscordLinks links, AllianceImages images, AllianceService alliances,
-                     Memberships memberships, GameAddress address, AllianceEventStore allianceEvents, DiscordAllianceRanks ranks, DiscordBase base) {
+                     Memberships memberships, GameAddress address, AllianceEventStore allianceEvents, DiscordAllianceRanks ranks, DiscordBase base, AllianceBoard boards) {
+        this.boards = boards;
         this.base = base;
         this.ranks = ranks;
         this.allianceEvents = allianceEvents;
@@ -499,7 +504,7 @@ class DiscordAlliances {
         // Einzeln, damit ein Text, den Discord ablehnt, die übrigen nicht aufhält.
         List.<Runnable>of(() -> rules(rooms.get(RULES), info), () -> news(rooms.get(NEWS), info, role), () -> chat(rooms.get(CHAT), info),
                 () -> roster(rooms.get(OVERVIEW), info), () -> treasury(rooms.get(OVERVIEW), info), () -> buildings(rooms.get(OVERVIEW), info),
-                () -> events(rooms.get(MISSIONS), info), () -> missions(rooms.get(MISSIONS), info), () -> requests(rooms.get(REQUESTS), info)).forEach(part -> attempt(alliance, () -> {
+                () -> events(rooms.get(MISSIONS), info), () -> missions(rooms.get(MISSIONS), info), () -> board(rooms.get(BOARD), info), () -> requests(rooms.get(REQUESTS), info)).forEach(part -> attempt(alliance, () -> {
             int left = budget;
             try {
                 part.run();
@@ -656,6 +661,95 @@ class DiscordAlliances {
                     .addField("Gestartet von", event.byTeam() || event.starter() == null ? "Team" : plain(event.starter()), true)
                     .setTimestamp(event.startedAt()), null, over ? null : play()));
         }
+    }
+
+    /** Je Termin und Umfrage eine Nachricht mit Knöpfen, dazu die neuesten Themen des Forums. */
+    private void board(TextChannel channel, Info info) {
+        if (!boards.enabled()) {
+            return;
+        }
+        Instant now = Instant.now();
+        Map<String, Part> known = parts(info.id, BOARD + ":");
+        Set<String> kept = new HashSet<>(Set.of(BOARD + ":forum"));
+        for (AllianceBoard.Appointment date : boards.dates(info.id, 0)) {
+            String key = BOARD + ":d" + date.id();
+            kept.add(key);
+            boolean over = date.endsAt().isBefore(now);
+            if (over && !known.containsKey(key)) {
+                continue;
+            }
+            long start = date.startsAt().getEpochSecond();
+            show(channel, info.id, key, over + date.title() + date.text() + start + date.yes() + date.maybe() + date.no(), Duration.ZERO, () -> message(embed(channel, info,
+                    "📅 " + plain(date.title())).setDescription((over ? "Der Termin ist vorbei." : "<t:" + start + ":F> (<t:" + start + ":R>)")
+                    + (date.text().isBlank() ? "" : "\n\n" + DiscordTickets.cut(plain(date.text()), 1900)))
+                    .addField("✅ Dabei (" + date.yes().size() + ")", people(date.yes()), true).addField("❔ Vielleicht (" + date.maybe().size() + ")", people(date.maybe()), true)
+                    .addField("❌ Nicht dabei (" + date.no().size() + ")", people(date.no()), true), null, over ? new Button[0] : new Button[] {
+                    Button.success("ally:date:" + date.id() + ":YES", "Ich bin dabei"), Button.secondary("ally:date:" + date.id() + ":MAYBE", "Vielleicht"),
+                    Button.danger("ally:date:" + date.id() + ":NO", "Ich kann nicht")}));
+        }
+        for (AllianceBoard.Poll poll : boards.polls(info.id, 0)) {
+            String key = BOARD + ":p" + poll.id();
+            kept.add(key);
+            if (!poll.open() && !known.containsKey(key)) {
+                continue;
+            }
+            String result = java.util.stream.IntStream.range(0, poll.options().size()).mapToObj(n -> {
+                AllianceBoard.Option option = poll.options().get(n);
+                int share = poll.voters() == 0 ? 0 : Math.round(option.votes() * 100f / poll.voters());
+                return "**" + (n + 1) + ". " + plain(option.text()) + "**\n`" + "█".repeat(share / 10) + "░".repeat(10 - share / 10) + "` " + share + " % (" + option.votes() + ")";
+            }).collect(Collectors.joining("\n"));
+            Button[] buttons = !poll.open() ? new Button[0] : java.util.stream.IntStream.range(0, poll.options().size()).mapToObj(n -> Button.secondary(
+                    "ally:vote:" + poll.id() + ":" + n, (n + 1) + ". " + poll.options().get(n).text())).toArray(Button[]::new);
+            show(channel, info.id, key, poll.open() + poll.question() + result + poll.endsAt(), Duration.ZERO, () -> message(embed(channel, info, "📊 " + plain(poll.question()))
+                    .setDescription(result + "\n\n" + (poll.open() ? "Läuft bis <t:" + poll.endsAt().getEpochSecond() + ":f>. "
+                            + (poll.multiple() ? "Du kannst mehrere Antworten wählen." : "Eine Antwort je Mitglied.") : "Die Umfrage ist beendet.")), null, buttons));
+        }
+        List<AllianceBoard.Topic> topics = boards.topics(info.id, 0);
+        String list = topics.stream().limit(10).map(t -> (t.pinned() ? "📌 " : "• ") + "**" + plain(t.title()) + "** · " + (t.posts() == 1 ? "1 Beitrag" : t.posts() + " Beiträge")
+                + ", zuletzt " + (t.lastAuthor() == null ? "" : "von " + plain(t.lastAuthor()) + " ") + "<t:" + t.postedAt().getEpochSecond() + ":R>").collect(Collectors.joining("\n"));
+        if (!topics.isEmpty() || known.containsKey(BOARD + ":forum")) {
+            show(channel, info.id, BOARD + ":forum", list, Duration.ofMinutes(1), () -> message(embed(channel, info, "🗂️ Forum: neueste Themen")
+                    .setDescription(list.isEmpty() ? "Noch keine Themen." : DiscordTickets.cut(list, 4000)), null, play()));
+        }
+        for (Map.Entry<String, Part> e : known.entrySet()) {
+            if (kept.contains(e.getKey()) || budget <= 0) {
+                continue;
+            }
+            // Was nur alt ist, bleibt stehen. Was gelöscht wurde, verschwindet auch hier.
+            long id = Long.parseLong(e.getKey().substring(BOARD.length() + 2));
+            if (!boards.exists(e.getKey().charAt(BOARD.length() + 1) == 'd', id)) {
+                budget--;
+                quietly(() -> channel.deleteMessageById(e.getValue().id).complete());
+                progress = true;
+            }
+            forget(info.id, e.getKey());
+        }
+    }
+
+    private static String people(List<String> names) {
+        return names.isEmpty() ? "–" : DiscordTickets.cut(names.stream().map(DiscordAlliances::plain).collect(Collectors.joining(", ")), 1000);
+    }
+
+    /** Knopf unter einem Termin oder einer Umfrage. @param id zum Beispiel {@code ally:date:12:YES} */
+    String respond(long discordId, long channelId, String id) {
+        Long alliance = db.sql("SELECT alliance_id FROM discord_alliance_parts WHERE key = :key AND discord_id = :id").param("key", BOARD)
+                .param("id", channelId).query(Long.class).optional().orElse(null);
+        Long user = links.ofMember(discordId).map(DiscordLinks.Link::userId).orElse(null);
+        if (alliance == null || user == null || memberships.of(user).filter(m -> m.allianceId() == alliance).isEmpty() || banned(user)) {
+            return "Das kannst du in diesem Verbund nicht.";
+        }
+        String[] parts = id.split(":");
+        long item = Long.parseLong(parts[2]);
+        if (parts[1].equals("date")) {
+            AllianceBoard.Answer answer = AllianceBoard.Answer.valueOf(parts[3]);
+            boards.answer(user, item, answer);
+            return switch (answer) {
+                case YES -> "Schön, du bist dabei!";
+                case MAYBE -> "Gemerkt: Du kommst vielleicht.";
+                case NO -> "Schade, vielleicht beim nächsten Mal.";
+            };
+        }
+        return boards.toggle(user, item, Integer.parseInt(parts[3])) ? "Deine Stimme ist gezählt." : "Deine Stimme ist zurückgenommen.";
     }
 
     private void missions(TextChannel channel, Info info) {
@@ -826,7 +920,11 @@ class DiscordAlliances {
             result.setContent(mention);
         }
         List<Button> shown = java.util.Arrays.stream(buttons).filter(java.util.Objects::nonNull).toList();
-        return (shown.isEmpty() ? result : result.addComponents(ActionRow.of(shown))).build();
+        // Discord nimmt fünf Knöpfe je Reihe.
+        for (int i = 0; i < shown.size(); i += 5) {
+            result.addComponents(ActionRow.of(shown.subList(i, Math.min(i + 5, shown.size()))));
+        }
+        return result.build();
     }
 
     /** Mit Logo und auf Wunsch Banner. Die Bilder hängen an der Nachricht, denn Discord erreicht das Spiel nicht immer. */

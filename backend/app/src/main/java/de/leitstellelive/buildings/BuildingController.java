@@ -9,6 +9,8 @@ import de.leitstellelive.vehicles.VehicleService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
@@ -63,6 +65,10 @@ class BuildingController {
     record BuyRequest(@NotBlank(message = "Fahrzeugtyp fehlt.") String type, boolean airHorn) {
     }
 
+    record SeveralRequest(@NotBlank(message = "Fahrzeugtyp fehlt.") String type, boolean airHorn,
+                          @Min(value = 1, message = "Mindestens 1.") @Max(value = 20, message = "Höchstens 20 auf einmal.") int count) {
+    }
+
     /** @param fee Kosten, die dem Spieler angezeigt wurden */
     record RelocateRequest(@DecimalMin(value = "-90", message = "Ungültige Position.")
                            @DecimalMax(value = "90", message = "Ungültige Position.") double lat,
@@ -82,9 +88,11 @@ class BuildingController {
     private final VehicleService vehicles;
     private final SalaryService salaries;
     private final TextFilter filter;
+    private final DismantleService dismantling;
 
     BuildingController(BuildingService buildings, ConstructionService constructions, VehicleService vehicles,
-                       SalaryService salaries, TextFilter filter) {
+                       SalaryService salaries, TextFilter filter, DismantleService dismantling) {
+        this.dismantling = dismantling;
         this.buildings = buildings;
         this.constructions = constructions;
         this.vehicles = vehicles;
@@ -124,6 +132,18 @@ class BuildingController {
     BuildingService.Building extend(@AuthenticationPrincipal SessionUser user, @PathVariable long id,
                                     @Valid @RequestBody ExtendRequest body) {
         return constructions.extend(user.id(), id, body.key);
+    }
+
+    /** Was es beim Rückbau oder beim Abbruch des Baus zurückgibt. */
+    @GetMapping("/{id}/extensions/{key}/removal")
+    DismantleService.Removal removal(@AuthenticationPrincipal SessionUser user, @PathVariable long id, @PathVariable String key) {
+        return dismantling.removal(user.id(), id, key);
+    }
+
+    /** @param refund Erstattung, die dem Spieler angezeigt wurde */
+    @DeleteMapping("/{id}/extensions/{key}")
+    BuildingService.Building removeExtension(@AuthenticationPrincipal SessionUser user, @PathVariable long id, @PathVariable String key, @RequestParam long refund) {
+        return dismantling.remove(user.id(), id, key, refund);
     }
 
     @PutMapping("/{id}/specialization")
@@ -175,5 +195,10 @@ class BuildingController {
     Vehicle buyVehicle(@AuthenticationPrincipal SessionUser user, @PathVariable long id,
                        @Valid @RequestBody BuyRequest body) {
         return vehicles.buy(user.id(), id, body.type, body.airHorn);
+    }
+
+    @PostMapping("/{id}/vehicles/several")
+    List<Vehicle> buyVehicles(@AuthenticationPrincipal SessionUser user, @PathVariable long id, @Valid @RequestBody SeveralRequest body) {
+        return vehicles.buy(user.id(), id, body.type, body.airHorn, body.count);
     }
 }

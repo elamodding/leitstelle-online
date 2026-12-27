@@ -85,6 +85,26 @@ public final class GameEvents {
     public record StagingChanged(Long userId, long areaId) {
     }
 
+    /** Eine Liste, die der Client selbst lädt, hat sich geändert: {@code sites}, {@code market} oder {@code bank}. */
+    public record OwnListChanged(long userId, String list) {
+    }
+
+    /** Notizen oder ignorierte Spieler haben sich geändert. */
+    public record NotesChanged(long userId) {
+    }
+
+    /** Staus und Sperrungen sind entstanden oder vorbei. */
+    public record TrafficChanged() {
+    }
+
+    /** Strecken oder laufende Streifenfahrten haben sich geändert. */
+    public record PatrolsChanged(long userId) {
+    }
+
+    /** An den abgesetzten Abrollbehältern eines Spielers hat sich etwas geändert. */
+    public record ContainersChanged(long userId) {
+    }
+
     public record CourseFinished(long userId, long courseId, String training, int participants) {
     }
 
@@ -213,8 +233,20 @@ public final class GameEvents {
     public record RewardsChanged(long userId) {
     }
 
+    /** Termine, Umfragen oder Forum eines Verbunds. */
+    public record BoardChanged(long allianceId) {
+    }
+
+    /** @param names neu verliehene Auszeichnungen */
+    public record MedalsEarned(long userId, java.util.List<String> names, long credits) {
+    }
+
     /** Fortschritt, Abholung oder neue Missionen. */
     public record QuestsChanged(long userId) {
+    }
+
+    /** Freundesliste oder Anfragen haben sich geändert. {@code request}: Name, wenn eine Anfrage dazukam. */
+    public record FriendsChanged(long userId, String request) {
     }
 
     /** Neue Nachricht oder neuer Stand in einem Ticket, an dem der Spieler teilnimmt. */

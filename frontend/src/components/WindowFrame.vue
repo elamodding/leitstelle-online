@@ -50,7 +50,7 @@ function sizeByKey(event: KeyboardEvent) {
 <template>
   <div class="window" :class="{ away: layout.wide && !rect, dragged: layout.drag?.key === name && !floating, floating, moving: sizing || layout.drag?.key === name }" :style="style" @pointerdown.capture="floating && layout.front(name)">
     <slot />
-    <template v-if="floating && !layout.guided">
+    <template v-if="floating && !layout.fixed">
       <i
         v-for="edge in edges" :key="edge" class="edge" :class="edge" :role="edge === 'se' ? 'button' : undefined" :tabindex="edge === 'se' ? 0 : undefined"
         :aria-label="edge === 'se' ? 'Größe ändern, mit den Pfeiltasten oder durch Ziehen' : undefined" @pointerdown.prevent="startSizing(edge, $event)" @keydown="edge === 'se' && sizeByKey($event)"

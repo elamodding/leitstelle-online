@@ -624,7 +624,7 @@ class StationTest extends StaffFixtures {
                 .hasSize(18);
         assertThat(catalog.vehicleTypes().stream().filter(t -> t.isStarter())).allMatch(t -> t.isBasic());
         assertThat(catalog.vehicleTypes().stream().filter(t -> t.isStarter() && List.of("ems", "police")
-                .contains(t.org()))).extracting(t -> t.key()).containsExactlyInAnyOrder("rtw", "fustw");
+                .contains(t.org()))).extracting(t -> t.key()).containsExactlyInAnyOrder("rtw", "fustw", "wsp-streife");
     }
 
     private Response thw(Client client, String area, String vehicle) {

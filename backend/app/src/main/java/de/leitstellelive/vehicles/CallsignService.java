@@ -35,9 +35,16 @@ public class CallsignService {
 
     private static final Pattern PLACEHOLDER = Pattern.compile("\\{([^{}]*)}");
     private static final Pattern KNOWN = Pattern.compile("ort|ov|typ|kennung|(wache|nr)(:[1-4])?");
-    private static final Set<String> ORGS = Set.of("fire", "ems", "police", "thw", "seg", "water", "mountain", "sea",
-            "air", "police-air");
-    private static final String DEFAULT = "Florian {ort} {wache}/{kennung}-{nr}";
+    /** Muster für alles, wozu ein Schema nichts sagt, zum Beispiel weil es die Organisation damals noch nicht gab. */
+    private static final Map<String, String> DEFAULTS = Map.ofEntries(standard("fire", "Florian"), standard("ems", "Rettung"),
+            standard("police", "Polizei"), Map.entry("thw", "Heros {ort} {ov}{kennung}"), standard("seg", "Katastrophenschutz"),
+            standard("water", "Wasserrettung"), standard("mountain", "Bergrettung"), standard("sea", "Seenotrettung"),
+            Map.entry("air", "Rettungshubschrauber {ort} {nr}"), Map.entry("police-air", "Polizeihubschrauber {ort} {nr}"),
+            standard("water-police", "Wasserschutzpolizei"), standard("care", "Krisenintervention"),
+            standard("bundeswehr", "Bundeswehr"), standard("pioneers", "Pionier"), standard("military-police", "Feldjäger"),
+            Map.entry("sar", "SAR {ort} {nr}"), standard("federal-police", "Bundespolizei"),
+            Map.entry("federal-air", "Bundespolizeihubschrauber {ort} {nr}"), standard("customs", "Zoll"),
+            standard("eod", "Räumdienst"), standard("towing", "Abschleppdienst"));
     private static final int MAX_LENGTH = 60;
     private static final int LOCK = 4_920;
     /** Ziffern der Nummer in den Städten, in denen jeder Ortsverband eine hat. */
@@ -57,12 +64,22 @@ public class CallsignService {
 
     public List<Scheme> schemes() {
         return db.sql("SELECT * FROM callsign_schemes ORDER BY name").query((rs, i) -> new Scheme(rs.getString("key"),
-                rs.getString("name"), json.read(rs.getString("patterns_json"), PATTERNS))).list();
+                rs.getString("name"), complete(json.read(rs.getString("patterns_json"), PATTERNS)))).list();
+    }
+
+    private static Map<String, String> complete(Map<String, String> patterns) {
+        Map<String, String> result = new HashMap<>(DEFAULTS);
+        result.putAll(patterns);
+        return result;
+    }
+
+    private static Map.Entry<String, String> standard(String group, String name) {
+        return Map.entry(group, name + " {ort} {wache}/{kennung}-{nr}");
     }
 
     @Transactional(propagation = Propagation.MANDATORY)
     public void save(String key, Map<String, String> patterns) {
-        if (!patterns.keySet().equals(ORGS)) {
+        if (!patterns.keySet().equals(DEFAULTS.keySet())) {
             throw ApiException.badRequest("Jede Organisation braucht genau ein Muster.");
         }
         patterns.values().forEach(CallsignService::check);
@@ -93,10 +110,11 @@ public class CallsignService {
         String chosen = db.sql("SELECT coalesce(settings_json ->> 'callsignScheme', '') FROM users WHERE id = :id")
                 .param("id", userId).query(String.class).single();
         // Ein unbekanntes Schema gilt wie keines: Dann entscheidet die Lage der Wache.
-        String pattern = db.sql("SELECT patterns_json ->> :org FROM callsign_schemes WHERE key IN (:chosen, :state) "
+        String pattern = db.sql("SELECT patterns_json ->> :org FROM callsign_schemes WHERE key IN (:chosen, :state) AND jsonb_exists(patterns_json, :org) "
                         + "ORDER BY key = :chosen DESC LIMIT 1")
                 .param("org", type.callsignGroup()).param("chosen", chosen)
-                .param("state", states.at(station).orElse("")).query(String.class).optional().orElse(DEFAULT);
+                .param("state", states.at(station).orElse("")).query(String.class).optional()
+                .orElse(DEFAULTS.getOrDefault(type.callsignGroup(), DEFAULTS.get("fire")));
         String[] codes = type.radioCode().split("\\s*,\\s*");
         if (pattern.contains("{ov}")) {
             return shared(pattern, userId, buildingId, type, codes, place, stationNumber);

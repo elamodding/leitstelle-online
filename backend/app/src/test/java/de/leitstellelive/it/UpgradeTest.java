@@ -124,7 +124,7 @@ class UpgradeTest extends StaffFixtures {
                     + "jsonb_array_elements(extensions_json) e WHERE building_types.key = 'krankenhaus'")
                     .query(String.class).single()).isEqualTo("kardiologie 1, urologie 2, gynaekologie 70000, "
                     + "neurochirurgie 70000, kardiochirurgie 70000, grosskrankenhaus 200000, "
-                    + "rettungswache 60000, rettungswache-ausbau 45000");
+                    + "rettungswache 60000, rettungswache-ausbau 45000, kinderrettung 70000");
         } finally {
             db.sql("DROP SCHEMA IF EXISTS " + schema + " CASCADE").update();
         }
@@ -386,7 +386,7 @@ class UpgradeTest extends StaffFixtures {
                     .query(String.class).single()).contains("feuerwache", "wasserrettungswache");
             assertThat(old.sql("SELECT (capabilities_json ->> 'load')::int FROM vehicle_types WHERE key = 'mzf'")
                     .query(Integer.class).single()).isEqualTo(15);
-            assertThat(old.sql("SELECT key FROM equipment_types WHERE kind = 'MODULE' "
+            assertThat(old.sql("SELECT key FROM equipment_types WHERE kind = 'MODULE' AND allowed_building_types_json @> '[\"feuerwache\"]' "
                     + "AND (size <= 15) <> (carriers_json @> '[\"mzf\"]')").query(String.class).list())
                     .isEmpty();
             assertThat(old.sql("SELECT string_agg(concat_ws(' ', i ->> 'kind', i ->> 'key', i ->> 'count'), ', ') "
@@ -501,7 +501,7 @@ class UpgradeTest extends StaffFixtures {
             assertThat(old.sql("SELECT string_agg(concat_ws(' ', e ->> 'key', e ->> 'cost', e ->> 'minutes', e ->> 'premium'), ', ') "
                     + "FROM building_types, jsonb_array_elements(extensions_json) e WHERE building_types.key = 'krankenhaus'")
                     .query(String.class).single()).isEqualTo("a 1 480, b 2 720, c 3 45, "
-                    + "rettungswache 60000 120, rettungswache-ausbau 45000 180");
+                    + "rettungswache 60000 120, rettungswache-ausbau 45000 180, kinderrettung 70000 180");
             assertThat(old.sql("SELECT count(*) FROM building_types WHERE jsonb_path_exists(extensions_json, "
                     + "'$[*] ? (@.minutes > 720 || exists (@.premium))')").query(Long.class).single()).isZero();
             assertThat(old.sql("SELECT data_json::text FROM content_versions").query(String.class).single())

@@ -2,6 +2,7 @@ package de.leitstellelive.discord;
 
 import de.leitstellelive.core.GameEvents.AllianceBuildingChanged;
 import de.leitstellelive.core.GameEvents.AllianceChanged;
+import de.leitstellelive.core.GameEvents.BoardChanged;
 import de.leitstellelive.core.GameEvents.AllianceMembersRemoved;
 import de.leitstellelive.core.GameEvents.AllianceRequestsChanged;
 import de.leitstellelive.core.GameEvents.ChatMessageChanged;
@@ -752,6 +753,11 @@ public class DiscordBot extends ListenerAdapter {
     }
 
     @TransactionalEventListener(fallbackExecution = true)
+    void onBoard(BoardChanged event) {
+        alliances(event.allianceId());
+    }
+
+    @TransactionalEventListener(fallbackExecution = true)
     void onTreasury(TreasuryChanged event) {
         alliances(event.allianceId());
     }
@@ -1090,6 +1096,8 @@ public class DiscordBot extends ListenerAdapter {
         } else if (id.startsWith("ally:yes:") || id.startsWith("ally:no:")) {
             boolean yes = id.startsWith("ally:yes:");
             answer(event, () -> alliances.decide(event.getUser().getIdLong(), event.getChannel().getIdLong(), Long.parseLong(id.substring(yes ? 9 : 8)), yes));
+        } else if (id.startsWith("ally:date:") || id.startsWith("ally:vote:")) {
+            answer(event, () -> alliances.respond(event.getUser().getIdLong(), event.getChannel().getIdLong(), id));
         } else if (id.startsWith("room:") && event.getChannelType() == ChannelType.VOICE) {
             room(event, member, id);
         } else if (id.startsWith("role:")) {

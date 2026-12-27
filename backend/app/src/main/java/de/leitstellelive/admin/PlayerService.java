@@ -23,6 +23,7 @@ import de.leitstellelive.users.Role;
 import de.leitstellelive.rewards.BoosterService;
 import de.leitstellelive.vehicles.VehicleRepository.Vehicle;
 import de.leitstellelive.vehicles.VehicleRepository;
+import de.leitstellelive.vehicles.VehicleTrade;
 import java.time.Instant;
 import java.util.List;
 import java.util.Set;
@@ -80,12 +81,13 @@ public class PlayerService {
     private final Memberships memberships;
     private final AllianceAdminService alliances;
     private final BoosterService boosters;
+    private final VehicleTrade trade;
     private final ApplicationEventPublisher events;
 
     PlayerService(JdbcClient db, BuildingService buildings, VehicleRepository vehicles, PersonnelService personnel,
                   MissionService missions, GlobalMissions globals, EconomyService economy, LoginLog logins,
                   ExternalLogins external, Memberships memberships,
-                  AllianceAdminService alliances, BoosterService boosters, ApplicationEventPublisher events) {
+                  AllianceAdminService alliances, BoosterService boosters, VehicleTrade trade, ApplicationEventPublisher events) {
         this.db = db;
         this.buildings = buildings;
         this.vehicles = vehicles;
@@ -98,6 +100,7 @@ public class PlayerService {
         this.memberships = memberships;
         this.alliances = alliances;
         this.boosters = boosters;
+        this.trade = trade;
         this.events = events;
     }
 
@@ -224,6 +227,7 @@ public class PlayerService {
      */
     @Transactional
     public void delete(long id) {
+        trade.settle(id);
         // Wie beim Eingeben eines Creator-Codes: erst der Code, dann das Konto.
         db.sql("SELECT id FROM creator_codes WHERE user_id = :id ORDER BY id FOR UPDATE").param("id", id).query(Long.class).list();
         boosters.endAll(id);

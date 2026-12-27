@@ -65,7 +65,7 @@ public class StatisticsService {
     private static final int TOP = 20;
     private static final Duration RANKING_AGE = Duration.ofMinutes(1);
     private static final String OWN = "m.user_id = :user AND m.created_at >= :since AND NOT m.major "
-            + "AND m.special IS DISTINCT FROM 'TEST'";
+            + "AND coalesce(m.special, '') NOT IN ('TEST', 'EXERCISE')";
     /** Erreicht, oder die Frist ist ohne Fahrzeug verstrichen. Alles andere ist noch offen und zählt nicht. */
     private static final String MEASURED = """
             WITH measured AS (
@@ -100,7 +100,7 @@ public class StatisticsService {
         long[] counts = db.sql("SELECT count(*) FILTER (WHERE m.state = 'DONE'), "
                         + "count(*) FILTER (WHERE m.state = 'EXPIRED') FROM missions m "
                         + "WHERE m.user_id = :user AND m.finished_at >= :since AND NOT m.major "
-                        + "AND m.special IS DISTINCT FROM 'TEST'")
+                        + "AND coalesce(m.special, '') NOT IN ('TEST', 'EXERCISE')")
                 .params(params).query((rs, i) -> new long[] {rs.getLong(1), rs.getLong(2)}).single();
         long credits = db.sql("SELECT coalesce(sum(amount), 0) FROM transactions WHERE user_id = :user "
                         + "AND created_at >= :since AND amount > 0 AND ref_type IN ('mission', 'person')")
@@ -174,7 +174,7 @@ public class StatisticsService {
                                 SELECT rank() OVER (ORDER BY count(*) DESC), m.user_id, u.name, count(*), u.rank_points, u.role
                                 FROM missions m JOIN users u ON u.id = m.user_id
                                 WHERE m.state = 'DONE' AND m.finished_at >= :since AND NOT m.major AND NOT u.social
-                                    AND m.special IS DISTINCT FROM 'TEST'
+                                    AND coalesce(m.special, '') NOT IN ('TEST', 'EXERCISE')
                                 GROUP BY m.user_id, u.name, u.rank_points, u.role ORDER BY 1, lower(u.name)""")
                         .param("since", Sql.ts(now.minus(Duration.ofDays(days))))
                         .query((rs, i) -> new Rank(rs.getInt(1), rs.getLong(2), rs.getString(3), rs.getLong(4),

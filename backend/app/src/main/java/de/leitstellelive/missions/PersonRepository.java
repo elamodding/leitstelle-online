@@ -30,13 +30,14 @@ public class PersonRepository {
      * @param score       Zu- oder Abschlag auf die Vergütung in Prozent
      * @param urgent      vom Spieler vorgezogen
      * @param worsened    so oft hat sich der Zustand durch Warten verschlechtert
+     * @param detained    festgenommen und verletzt, eine Streife begleitet den Transport
      * @param targetId    vorab angemeldetes Ziel
      */
     public record Person(long id, long userId, long missionId, Kind kind, String name, String department,
                          boolean needsDoctor, boolean needsTransport, String role, State state, long treatmentMs,
                          long remainingMs, Instant treatedUntil, Long vehicleId, Long buildingId, String condition,
                          Integer severity, boolean assessed, String measures, PatientConditions.Course course, int score,
-                         boolean urgent, int worsened, Instant worsensAt, Long targetId) {
+                         boolean urgent, int worsened, Instant worsensAt, Long targetId, boolean detained) {
 
         /** Vor der Sichtung weiß niemand, was der Person fehlt. */
         Person visible(PatientConditions conditions) {
@@ -44,7 +45,7 @@ public class PersonRepository {
             // Auch die Fachabteilung ließe auf das Krankheitsbild schließen.
             return new Person(id, userId, missionId, kind, name, assessed || c == null ? department : null, needsDoctor, needsTransport, role, state,
                     treatmentMs, remainingMs, treatedUntil, vehicleId, buildingId, assessed && c != null ? c.name() : null,
-                    assessed && c != null ? severity : null, assessed, measures, course, score, urgent, worsened, worsensAt, targetId);
+                    assessed && c != null ? severity : null, assessed, measures, course, score, urgent, worsened, worsensAt, targetId, detained);
         }
 
         /** Ein Notarzt ist nur bis zum Ende der Versorgung nötig. */
@@ -56,7 +57,7 @@ public class PersonRepository {
     private static final String SELECT = """
             SELECT id, user_id, mission_id, kind, name, department, needs_doctor, needs_transport, role, state,
                    treatment_ms, remaining_ms, treated_until, vehicle_id, building_id, condition_key, severity, assessed,
-                   measures, course, score, urgent, worsened, worsens_at, target_building_id FROM mission_persons
+                   measures, course, score, urgent, worsened, worsens_at, target_building_id, detained FROM mission_persons
             """;
     private static final String AT_SCENE = " AND state IN ('WAITING', 'TREATING', 'READY') ";
 
@@ -76,6 +77,12 @@ public class PersonRepository {
                 .param("user", userId).param("mission", missionId).param("kind", kind.name()).param("name", name)
                 .param("department", department).param("doctor", needsDoctor).param("transport", needsTransport)
                 .param("role", role).param("ms", treatmentMs).param("condition", condition).param("severity", severity).update();
+    }
+
+    /** Ein Teil der Patienten, die ins Krankenhaus müssen, ist festgenommen. */
+    void detain(long missionId, double share) {
+        db.sql("UPDATE mission_persons SET detained = true WHERE mission_id = :mission AND kind = 'PATIENT' AND needs_transport "
+                + "AND state = 'WAITING' AND NOT assessed AND random() < :share").param("mission", missionId).param("share", share).update();
     }
 
     Optional<Person> find(long id) {
@@ -242,6 +249,6 @@ public class PersonRepository {
                 rs.getBoolean("assessed"), rs.getString("measures"),
                 rs.getString("course") == null ? null : PatientConditions.Course.valueOf(rs.getString("course")),
                 rs.getInt("score"), rs.getBoolean("urgent"), rs.getInt("worsened"), Sql.instant(rs, "worsens_at"),
-                Sql.nullableLong(rs, "target_building_id"));
+                Sql.nullableLong(rs, "target_building_id"), rs.getBoolean("detained"));
     }
 }

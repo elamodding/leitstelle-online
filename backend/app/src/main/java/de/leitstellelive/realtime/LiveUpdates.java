@@ -11,6 +11,7 @@ import de.leitstellelive.core.GameEvents.AaoChanged;
 import de.leitstellelive.core.GameEvents.AllianceBuildingChanged;
 import de.leitstellelive.core.GameEvents.AllianceChanged;
 import de.leitstellelive.core.GameEvents.AllianceRequestsChanged;
+import de.leitstellelive.core.GameEvents.BoardChanged;
 import de.leitstellelive.core.GameEvents.BuildingChanged;
 import de.leitstellelive.core.GameEvents.BuildingRemoved;
 import de.leitstellelive.core.GameEvents.CampaignFinished;
@@ -34,12 +35,19 @@ import de.leitstellelive.core.GameEvents.MissionWithdrawn;
 import de.leitstellelive.core.GameEvents.NoticeSent;
 import de.leitstellelive.core.GameEvents.ProfileChanged;
 import de.leitstellelive.core.GameEvents.RankReached;
+import de.leitstellelive.core.GameEvents.FriendsChanged;
+import de.leitstellelive.core.GameEvents.MedalsEarned;
 import de.leitstellelive.core.GameEvents.QuestsChanged;
 import de.leitstellelive.core.GameEvents.RadioMessageCreated;
 import de.leitstellelive.core.GameEvents.RewardsChanged;
 import de.leitstellelive.core.GameEvents.GlobalSchoolChanged;
 import de.leitstellelive.core.GameEvents.SchoolsChanged;
 import de.leitstellelive.core.GameEvents.SettingsChanged;
+import de.leitstellelive.core.GameEvents.ContainersChanged;
+import de.leitstellelive.core.GameEvents.NotesChanged;
+import de.leitstellelive.core.GameEvents.OwnListChanged;
+import de.leitstellelive.core.GameEvents.PatrolsChanged;
+import de.leitstellelive.core.GameEvents.TrafficChanged;
 import de.leitstellelive.core.GameEvents.StagingChanged;
 import de.leitstellelive.core.GameEvents.StateReset;
 import de.leitstellelive.core.GameEvents.TicketChanged;
@@ -60,9 +68,13 @@ import de.leitstellelive.admin.Permission;
 import de.leitstellelive.core.GameEvents.ModerationWaiting;
 import de.leitstellelive.moderation.ModerationNews;
 import de.leitstellelive.users.InboxService;
+import de.leitstellelive.users.NoteService;
 import de.leitstellelive.users.Role;
 import de.leitstellelive.users.UserService;
+import de.leitstellelive.vehicles.DroppedContainers;
+import de.leitstellelive.vehicles.PatrolRuns;
 import de.leitstellelive.vehicles.StagingAreas;
+import de.leitstellelive.vehicles.Traffic;
 import de.leitstellelive.vehicles.VehicleRepository;
 import de.leitstellelive.vehicles.VehicleRepository.Vehicle;
 import java.time.Instant;
@@ -114,6 +126,10 @@ class LiveUpdates {
     private final RewardService rewards;
     private final GlobalSchools schools;
     private final StagingAreas staging;
+    private final DroppedContainers containers;
+    private final NoteService notes;
+    private final PatrolRuns patrols;
+    private final Traffic traffic;
     private final Set<Long> changedSchools = ConcurrentHashMap.newKeySet();
     /** Räume mit Bewegung seit der letzten Meldung und der letzte bekannte Raum jedes Fahrzeugs. */
     private final Set<Long> changedAreas = ConcurrentHashMap.newKeySet();
@@ -126,12 +142,16 @@ class LiveUpdates {
                 BuildingService buildings, RadioService radio, CrewCalls crewCalls, UserService users, AaoService aao,
                 Memberships memberships, AllianceService alliances, TreasuryService treasury, ChatService chat,
                 InboxService inbox, EventService gameEvents, TicketService tickets,
-                AllianceMap allianceMap, RewardService rewards, GlobalSchools schools, StagingAreas staging, ModerationNews news, AdminAccess access, JdbcClient db) {
+                AllianceMap allianceMap, RewardService rewards, GlobalSchools schools, StagingAreas staging, DroppedContainers containers, NoteService notes, PatrolRuns patrols, Traffic traffic, ModerationNews news, AdminAccess access, JdbcClient db) {
         this.news = news;
         this.access = access;
         this.db = db;
         this.schools = schools;
         this.staging = staging;
+        this.containers = containers;
+        this.notes = notes;
+        this.patrols = patrols;
+        this.traffic = traffic;
         this.messaging = messaging;
         this.missions = missions;
         this.vehicles = vehicles;
@@ -316,6 +336,31 @@ class LiveUpdates {
     }
 
     @TransactionalEventListener(fallbackExecution = true)
+    void on(TrafficChanged e) {
+        sendGlobal("traffic.updated", traffic.current());
+    }
+
+    @TransactionalEventListener(fallbackExecution = true)
+    void on(PatrolsChanged e) {
+        send(e.userId(), "patrols.updated", patrols.ofUser(e.userId()));
+    }
+
+    @TransactionalEventListener(fallbackExecution = true)
+    void on(OwnListChanged e) {
+        send(e.userId(), "list.changed", Map.of("list", e.list()));
+    }
+
+    @TransactionalEventListener(fallbackExecution = true)
+    void on(NotesChanged e) {
+        send(e.userId(), "notes.updated", Map.of("notes", notes.notes(e.userId()), "ignored", notes.ignored(e.userId())));
+    }
+
+    @TransactionalEventListener(fallbackExecution = true)
+    void on(ContainersChanged e) {
+        send(e.userId(), "containers.updated", containers.ofUser(e.userId()));
+    }
+
+    @TransactionalEventListener(fallbackExecution = true)
     void on(GlobalSchoolChanged e) {
         changedSchools.add(e.schoolId());
     }
@@ -470,6 +515,22 @@ class LiveUpdates {
     }
 
     /** Jeder Client lädt seine Missionen selbst, sie entstehen erst beim Ansehen. */
+    /** Den Inhalt holt sich jeder selbst, denn die eigenen Antworten stehen darin. */
+    @TransactionalEventListener(fallbackExecution = true)
+    void on(BoardChanged e) {
+        sendAll(memberships.memberIds(e.allianceId()), "board.changed", Map.of());
+    }
+
+    @TransactionalEventListener(fallbackExecution = true)
+    void on(FriendsChanged e) {
+        send(e.userId(), "friends.changed", e.request() == null ? Map.of() : Map.of("request", e.request()));
+    }
+
+    @TransactionalEventListener(fallbackExecution = true)
+    void on(MedalsEarned e) {
+        send(e.userId(), "medals.earned", Map.of("names", e.names(), "credits", e.credits()));
+    }
+
     @TransactionalEventListener(fallbackExecution = true)
     void on(QuestsChanged e) {
         send(e.userId(), "quests.changed", Map.of());

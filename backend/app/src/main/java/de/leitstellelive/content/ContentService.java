@@ -66,6 +66,8 @@ public class ContentService {
                 Field.json("reinforcements", "reinforcements_json", "[]"),
                 Field.json("patients", "patients_json", "{}"), Field.json("prisoners", "prisoners_json", "{}"),
                 Field.json("call", "call_json", "null"),
+                Field.json("weather", "weather_json", "[]"), Field.json("procedure", "procedure_json", "null"),
+                Field.json("extras", "extras_json", "[]"),
                 new Field("major", "major", "boolean", "false")),
         VEHICLE_TYPES("vehicle-types", "vehicle_types", "vehicles", "type_id",
                 Field.of("name", "name", "text"), Field.of("shortName", "short_name", "text"),
@@ -446,8 +448,8 @@ public class ContentService {
         /** Ohne Grundfahrzeug könnte niemand mehr mit einer Organisation anfangen. */
         void overall() {
             current = "Fahrzeugtypen";
-            // Das THW lässt sich auch ganz abschalten.
-            Catalog.BASIC_ROLES.forEach((org, role) -> require(org.equals("thw") || all.get(Kind.VEHICLE_TYPES).values().stream()
+            // Die übrigen Organisationen lassen sich auch ganz abschalten.
+            Catalog.BASIC_ROLES.forEach((org, role) -> require(Organization.of(org).optional() || all.get(Kind.VEHICLE_TYPES).values().stream()
                             .anyMatch(d -> d.active && org.equals(d.data.path("org").asText())
                                     && stream(d.data.path("capabilities").path("roles"))
                                     .anyMatch(r -> role.equals(r.asText()))),

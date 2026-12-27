@@ -1,10 +1,11 @@
 /** Datentypen der Admin-API. Gegenstück: die Java-Records im Paket `admin`. */
-import type { Booster, Quest, QuestBonus, QuestPeriod, CreatorPlan, Gift, SpecialReward,
+import type { Medal, Booster, Quest, QuestBonus, QuestPeriod, CreatorPlan, Gift, SpecialReward,
   Article, Building, BuildingType, GameEvent, Member, Mission, Org, PlayerRank, AllianceImageKind, AllianceLook, Rank, Route, Training, Transaction, Vehicle, VehicleRole, EquipmentType, VehicleType,
   GalleryEntry, ImageKind, LoginProvider,
   GlobalPlan, HolidayKey,
-  StagingArea, StagingGuest,
+  StagingArea, StagingGuest, WeatherKind,
 } from '@/lib/types'
+import type { CALLSIGN_GROUPS } from './content-labels'
 
 /** Von unten nach oben wie in Role.java. */
 export type Role =
@@ -184,6 +185,9 @@ export interface MissionContent {
   patients?: PersonGroup
   prisoners?: PersonGroup
   call?: CallScript
+  weather?: WeatherKind[]
+  procedure?: 'CLOSURE' | 'SEARCH' | 'BOMB'
+  extras?: ('TOW' | 'PSNV' | 'CARE')[]
 }
 
 /** Was der Anrufer sagt. Ohne diese Angaben entsteht der Einsatz nie als Notruf. */
@@ -437,10 +441,12 @@ export interface Setting {
   group: string
   key: string
   label: string
-  kind: 'INTEGER' | 'DECIMAL' | 'FACTOR' | 'BOOLEAN'
+  kind: 'INTEGER' | 'DECIMAL' | 'FACTOR' | 'BOOLEAN' | 'CHOICE'
   min: number
   max: number
   value: number | boolean
+  /** Nur bei CHOICE, die Nummer ist der Wert. */
+  options: string[]
 }
 
 /** Geänderte Einstellungen, Schlüssel → neuer Wert. */
@@ -709,7 +715,7 @@ export interface TextList {
 export interface CallsignScheme {
   key: string
   name: string
-  patterns: Record<Org | 'seg' | 'air' | 'police-air', string>
+  patterns: Record<Org | keyof typeof CALLSIGN_GROUPS, string>
 }
 
 export interface Icon {
@@ -1083,4 +1089,11 @@ export interface ModerationWaiting {
   open: number
   latest: number
   fresh: { id: number; kind: string; text: string }[]
+}
+
+export interface MedalOverview {
+  enabled: boolean
+  medals: Medal[]
+  /** So viele Spieler haben sie, nach Schlüssel. */
+  holders: Record<string, number>
 }

@@ -86,11 +86,10 @@ public class GlobalMissions {
         PersonGroup patients = new PersonGroup(Math.min(MAX_PERSONS, p.min() * factor), Math.min(MAX_PERSONS, p.max() * factor),
                 p.probability(), p.role(), p.departments(), p.doctorProbability(), p.transportProbability(),
                 p.treatmentSeconds());
-        return new MissionTemplate(t.id(), t.key(), t.keyword(), t.description(), t.org(),
-                scaled(parse(t.requirementsJson()), factor).toString(), t.durationSeconds(), t.credits() * factor,
-                t.unlock(), t.locationTypes(), t.weight(), t.escalations(), t.reinforcements().stream()
+        return t.resized(scaled(parse(t.requirementsJson()), factor).toString(), t.credits() * factor,
+                t.escalations(), t.reinforcements().stream()
                         .map(r -> new Reinforcement(r.probability(), r.text(), scaled(r.requirements(), factor),
-                                r.credits() * factor)).toList(), patients, PersonGroup.NONE, t.call());
+                                r.credits() * factor)).toList(), patients, PersonGroup.NONE);
     }
 
     private static JsonNode parse(String text) {

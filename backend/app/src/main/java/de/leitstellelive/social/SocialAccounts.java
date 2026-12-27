@@ -165,14 +165,16 @@ public class SocialAccounts {
         // Was gerade unterwegs ist, steht in der Kopie auf der Wache.
         db.sql("""
                         INSERT INTO vehicles (id, user_id, building_id, type_id, callsign, crew, status, geom, crew_trainings_json, out_of_service,
-                            bought_at, duty_json, air_horn, drone)
+                            bought_at, duty_json, air_horn, drone, standby)
                         SELECT c.id, :copy, b.id, v.type_id, v.callsign, v.crew, CASE WHEN c.settled THEN v.status ELSE 2 END, s.geom, v.crew_trainings_json,
-                            v.out_of_service, v.bought_at, v.duty_json, v.air_horn, v.drone
+                            v.out_of_service, v.bought_at, v.duty_json, v.air_horn, v.drone, v.standby
                         FROM copied_vehicles c JOIN vehicles v ON v.id = c.old JOIN copied_buildings b ON b.old = v.building_id
                             JOIN buildings s ON s.id = v.building_id""").param("copy", copy).update();
+        db.sql("UPDATE vehicles n SET partner_id = p.id FROM copied_vehicles c JOIN vehicles v ON v.id = c.old JOIN copied_vehicles p ON p.old = v.partner_id "
+                + "WHERE n.id = c.id").update();
         db.sql("""
-                        INSERT INTO personnel (user_id, building_id, vehicle_id, name, trainings_json)
-                        SELECT :copy, b.id, c.id, p.name, p.trainings_json FROM personnel p JOIN copied_buildings b ON b.old = p.building_id
+                        INSERT INTO personnel (user_id, building_id, vehicle_id, name, trainings_json, start_age, hired_at, missions)
+                        SELECT :copy, b.id, c.id, p.name, p.trainings_json, p.start_age, p.hired_at, p.missions FROM personnel p JOIN copied_buildings b ON b.old = p.building_id
                             LEFT JOIN copied_vehicles c ON c.old = p.vehicle_id WHERE p.user_id = :source ORDER BY p.id""")
                 .param("copy", copy).param("source", sourceId).update();
         db.sql("""

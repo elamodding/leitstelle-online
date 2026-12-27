@@ -3,6 +3,9 @@ import { computed, onBeforeUnmount, provide, ref, useTemplateRef, watch } from '
 import { useGame } from '@/game'
 import { useGuide } from '@/guide'
 import { useLayout } from '@/layout'
+import { secondRole } from '@/lib/second'
+import { useSites } from '@/lists'
+import { useSecond } from '@/second'
 import { api, viewedPlayer } from '@/lib/api'
 import { firstLook } from '@/creator'
 import { isRinging } from '@/lib/call'
@@ -48,9 +51,17 @@ import SocialBar from './SocialBar.vue'
 import SocialDialog from './SocialDialog.vue'
 import StagingCreate from './StagingCreate.vue'
 import StagingDialog from './StagingDialog.vue'
+import ContainerDialog from './ContainerDialog.vue'
 import StartDialog from './StartDialog.vue'
 import RankDialog from './RankDialog.vue'
 import BoosterDialog from './BoosterDialog.vue'
+import PlanDialog from './PlanDialog.vue'
+import PossibleDialog from './PossibleDialog.vue'
+import FriendsDialog from './FriendsDialog.vue'
+import MedalDialog from './MedalDialog.vue'
+import PlayerDialog from './PlayerDialog.vue'
+import SiteDialog from './SiteDialog.vue'
+import BankDialog from './BankDialog.vue'
 import QuestDialog from './QuestDialog.vue'
 import HolidayCatch from './HolidayCatch.vue'
 import RewardDialog from './RewardDialog.vue'
@@ -70,11 +81,12 @@ import WindowFrame from './WindowFrame.vue'
 
 /** Neue Fenster brauchen einen Eintrag in `lib/layout.ts` und ihren Inhalt unten im Raster. */
 const PANELS = [{ key: 'map' as const, label: 'Karte' }, ...WINDOWS]
-const panels = computed(() => PANELS.filter((p) => p.key === 'map' || layout.windows.includes(p.key)))
+const panels = computed(() => PANELS.filter((p) => p.key === 'map' ? second.parts.map : layout.windows.includes(p.key)))
 
 const game = useGame()
 const guide = useGuide()
 const layout = useLayout()
+const second = useSecond()
 useRinging()
 provide('dialogOverlay', DialogOverlay)
 /** Ein beendetes Gespräch ist nach dem Schließen erledigt, ein laufendes wartet in der Leitung. */
@@ -83,9 +95,13 @@ function closeCrewCall() {
   game.dialog = null
 }
 /** Neue Konten beantworten zuerst die Fragen zur Spielweise. */
-const setup = computed(() => game.me?.settings.setup && !viewedPlayer)
+const setup = computed(() => game.me?.settings.setup && !viewedPlayer && !secondRole)
 /** Sichtbares Panel auf schmalen Bildschirmen. */
-const tab = ref<(typeof PANELS)[number]['key']>('map')
+const chosenTab = ref<(typeof PANELS)[number]['key']>('map')
+const tab = computed({
+  get: () => (panels.value.some((p) => p.key === chosenTab.value) ? chosenTab.value : panels.value[0]?.key ?? 'map'),
+  set: (key) => (chosenTab.value = key),
+})
 /** Einsatzfenster, auch wenn darüber gerade ein Sprechwunsch aus diesem Einsatz bearbeitet wird. */
 const missionId = computed(() =>
   game.dialog?.kind === 'mission' ? game.dialog.id
@@ -104,7 +120,21 @@ const buildAt = ref<{ lat: number; lon: number }>()
 // Wird das Platzieren abgebrochen (z. B. Verbund verloren), verfällt auch die gewählte Stelle.
 watch(() => game.placing, (placing) => {
   if (!placing) buildAt.value = undefined
+  // Der Bauplatz steht schon fest, es fehlt nur noch die Bestätigung.
+  else if (placing.kind === 'building' && placing.site) buildAt.value = { lat: placing.site.lat, lon: placing.site.lon }
 })
+const sites = useSites()
+async function place(at: { lat: number; lon: number }) {
+  const placing = game.placing
+  if (placing?.kind !== 'building' || !placing.plan) return void (buildAt.value = at)
+  game.placing = null
+  const count = (sites.data?.filter((s) => s.typeId === placing.type.id).length ?? 0) + [...game.buildings.values()].filter((b) => !b.allianceId && b.typeId === placing.type.id).length
+  if (await sites.change(() => api.planSite(placing.type.key, `${placing.type.name} ${count + 1}`, at.lat, at.lon))) game.toast('Bauplatz vorgemerkt. Klicke ihn auf der Karte an, um dort zu bauen.', 'success')
+}
+function closeBuild() {
+  buildAt.value = undefined
+  if (game.placing?.kind === 'building' && game.placing.site) game.placing = null
+}
 
 // Karte zeigen, wenn dort etwas platziert oder zentriert werden soll.
 watch([() => game.placing, () => game.focus], ([placing, focus], [, oldFocus]) => {
@@ -127,7 +157,7 @@ async function nextQuestion() {
   return (await api.askDiscord().catch(() => undefined))?.ask ? 'discordAsk' : undefined
 }
 watch([() => setup.value || game.me?.settings.tutorial || game.me?.practice || game.me?.session || game.placing || game.dialog || invited.value, () => game.me], async ([occupied, me]) => {
-  if (occupied || !me || viewedPlayer) return
+  if (occupied || !me || viewedPlayer || secondRole) return
   if (!question.value && firstLook()) question.value = await nextQuestion()
   // Hat sich inzwischen ein anderes Fenster geöffnet, wartet die Frage, bis es zu ist.
   if (!question.value || game.dialog || game.placing) return
@@ -189,12 +219,12 @@ const splitterValue = (s: Splitter) => Math.round(100 * (s.vertical ? s.rect.x /
 
 /** Neue Nachrichten, während der Chat eingeklappt ist. */
 const chatSeen = ref(0)
-const lastChat = computed(() => game.chat.at(-1)?.id ?? 0)
+const lastChat = computed(() => game.shownChat.at(-1)?.id ?? 0)
 const chatHidden = computed(() => layout.wide ? layout.isCollapsed('chat') : tab.value !== 'chat')
 watch([chatHidden, lastChat], ([hidden, last], [wasHidden]) => {
   if (!hidden || !wasHidden) chatSeen.value = last
 }, { immediate: true })
-const chatNew = computed(() => game.chat.filter((m) => m.id > chatSeen.value && !game.isMine(m)).length)
+const chatNew = computed(() => game.shownChat.filter((m) => m.id > chatSeen.value && !game.isMine(m)).length)
 /** Offene Sprechwünsche, damit sie auch bei eingeklapptem Funk auffallen. */
 const calling = computed(() => game.radio.filter((m) => m.status === 5 && !m.handled && game.isMine(m) && (!!m.request || (game.findVehicle(m.vehicleId)?.status ?? 0) !== 6)).length)
 const list = useMissionList()
@@ -212,24 +242,28 @@ const badges = computed<Partial<Record<string, number>>>(() => ({
       {{ game.notice }}
       <button class="btn btn-small" @click="game.notice = ''">Schließen</button>
     </p>
-    <NoticeBar />
-    <HolidayCatch v-if="game.holiday?.catchSeconds" />
+    <p v-if="second.orphan" class="banner update" role="status">
+      Das Hauptfenster ist geschlossen.
+      <a class="btn btn-small" href="/">Hier weiterspielen</a>
+    </p>
+    <NoticeBar v-if="!secondRole" />
+    <HolidayCatch v-if="game.holiday?.catchSeconds && !secondRole" />
     <SocialBar v-if="game.me?.session && !viewedPlayer" :session="game.me.session" />
     <p v-if="game.outdated" class="banner update" role="status">
       Das Spiel wurde aktualisiert.
       <button class="btn btn-small" @click="reload">Neu laden</button>
     </p>
-    <TopBar v-model:open="menu" />
-    <TutorialBar v-if="guide.running || guide.lesson || guide.next || (game.me?.practice && !viewedPlayer)" />
-    <div class="middle" :class="{ mirrored: layout.layout.menu === 'right' }">
-      <NavRail v-model:open="menu" />
+    <TopBar v-if="!secondRole" v-model:open="menu" />
+    <TutorialBar v-if="!secondRole && (guide.running || guide.lesson || guide.next || (game.me?.practice && !viewedPlayer))" />
+    <div class="middle" :class="{ mirrored: layout.layout.menu === 'right', alone: secondRole }">
+      <NavRail v-if="!secondRole" v-model:open="menu" />
       <main ref="stage" class="stage" :class="{ sizing }" :data-tab="tab">
-        <div class="map-place" :style="mapStyle"><MapPanel data-guide="map" @place="buildAt = $event" /></div>
+        <div v-if="second.parts.map" class="map-place" :style="mapStyle"><MapPanel data-guide="map" @place="place" /></div>
         <WindowFrame name="missions" class="area-missions" :badge="badges.missions"><MissionList data-guide="missions" /></WindowFrame>
         <WindowFrame name="stations" class="area-stations"><StationPanel data-guide="stations" /></WindowFrame>
         <WindowFrame name="radio" class="area-radio" :badge="badges.radio"><RadioPanel data-guide="radio" /></WindowFrame>
         <WindowFrame name="chat" class="area-chat" :badge="badges.chat"><ChatPanel /></WindowFrame>
-        <template v-if="layout.wide && !layout.guided">
+        <template v-if="layout.wide && !layout.fixed">
           <div
             v-for="s in layout.arrangement.splitters" :key="s.id" class="splitter" :class="{ vertical: s.vertical }" :style="boxStyle(s.rect)"
             role="separator" tabindex="0" :aria-orientation="s.vertical ? 'vertical' : 'horizontal'" :aria-label="splitterLabel(s)" aria-valuemin="0" aria-valuemax="100" :aria-valuenow="splitterValue(s)" title="Ziehen oder mit den Pfeiltasten verschieben"
@@ -242,7 +276,7 @@ const badges = computed<Partial<Record<string, number>>>(() => ({
         </template>
       </main>
     </div>
-    <nav class="tabs" aria-label="Bereiche">
+    <nav v-if="panels.length > 1" class="tabs" aria-label="Bereiche">
       <button v-for="panel in panels" :key="panel.key" :data-guide="tab === panel.key ? undefined : `panel-${panel.key}`" :aria-current="tab === panel.key" @click="tab = panel.key">
         <UiIcon :name="panel.key" :size="21" /><span>{{ panel.label }}</span>
         <b v-if="badges[panel.key] && tab !== panel.key" :aria-label="`${badges[panel.key]} offen`">{{ badges[panel.key] }}</b>
@@ -250,14 +284,13 @@ const badges = computed<Partial<Record<string, number>>>(() => ({
     </nav>
 
     <DialogOverlay />
-    <RankUpCard />
-    <CheerCard />
+    <template v-if="!secondRole"><RankUpCard /><CheerCard /></template>
     <SetupDialog v-if="setup" />
     <MajorDialog v-if="game.placing?.kind === 'major' && buildAt" :template="game.placing.template" :position="buildAt" @close="buildAt = undefined" />
     <AllianceEventDialog v-else-if="game.placing?.kind === 'event' && buildAt" :plan="game.placing" :position="buildAt" @close="buildAt = undefined" />
     <StagingCreate v-else-if="game.placing?.kind === 'staging' && buildAt" :position="buildAt" @close="buildAt = undefined" />
     <MoveDialog v-else-if="game.placing?.kind === 'move' && buildAt" :building="game.placing.building" :position="buildAt" @close="buildAt = undefined" />
-    <BuildDialog v-else-if="game.placing?.kind === 'building' && buildAt" :type="game.placing.type" :alliance="game.placing.alliance" :position="buildAt" @close="buildAt = undefined" />
+    <BuildDialog v-else-if="game.placing?.kind === 'building' && buildAt" :type="game.placing.type" :alliance="game.placing.alliance" :position="buildAt" :site="game.placing.site?.id" @close="closeBuild" />
     <!-- Bleibt unter dem Sprechwunsch geöffnet, damit die angehakten Fahrzeuge erhalten bleiben. -->
     <CallDialog v-if="call" :key="`c${call.id}`" :mission="call" @close="closeMission" />
     <MissionDialog v-else-if="missionId !== undefined" :id="missionId" @close="closeMission" />
@@ -267,7 +300,10 @@ const badges = computed<Partial<Record<string, number>>>(() => ({
     <TransportDialog v-else-if="game.dialog?.kind === 'transport'" :key="`t${game.dialog.id}`" :vehicle-id="game.dialog.id" @close="game.closeTransport" />
     <VehicleDialog v-else-if="game.dialog?.kind === 'vehicle'" :id="game.dialog.id" :key="`v${game.dialog.id}`" @close="game.closeVehicle" />
     <CrewCallDialog v-else-if="game.dialog?.kind === 'crewCall' && game.crewCall" :key="`c${game.crewCall.id}`" :call="game.crewCall" @close="closeCrewCall" />
+    <SiteDialog v-else-if="game.dialog?.kind === 'site'" :id="game.dialog.id" :key="`e${game.dialog.id}`" @close="game.dialog = null" />
+    <BankDialog v-else-if="game.dialog?.kind === 'bank'" @close="game.dialog = null" />
     <StagingDialog v-else-if="game.dialog?.kind === 'staging'" :id="game.dialog.id" :key="`a${game.dialog.id}`" @close="game.dialog = null" />
+    <ContainerDialog v-else-if="game.dialog?.kind === 'container'" :id="game.dialog.id" :key="`d${game.dialog.id}`" @close="game.dialog = null" />
     <AaoDialog v-else-if="game.dialog?.kind === 'aao'" @close="game.dialog = null" />
     <AllianceDialog v-else-if="game.dialog?.kind === 'alliance'" :initial="game.dialog.tab" :join="game.dialog.join" @close="game.dialog = null" />
     <HelpDialog v-else-if="game.dialog?.kind === 'help'" :initial="game.dialog.tab" @close="game.dialog = null" />
@@ -282,6 +318,11 @@ const badges = computed<Partial<Record<string, number>>>(() => ({
     <SocialDialog v-else-if="game.dialog?.kind === 'social'" @close="game.dialog = null" />
     <DiscordAsk v-else-if="game.dialog?.kind === 'discordAsk'" @close="game.dialog = null" />
     <CreatorAsk v-else-if="game.dialog?.kind === 'creatorAsk'" @close="game.dialog = null" />
+    <PlanDialog v-else-if="game.dialog?.kind === 'plan'" :start="game.dialog.tab" @close="game.dialog?.kind === 'plan' && (game.dialog = null)" />
+    <PossibleDialog v-else-if="game.dialog?.kind === 'possible'" @close="game.dialog = null" />
+    <PlayerDialog v-else-if="game.dialog?.kind === 'player'" :id="game.dialog.id" @close="game.dialog = null" />
+    <MedalDialog v-else-if="game.dialog?.kind === 'medals'" @close="game.dialog = null" />
+    <FriendsDialog v-else-if="game.dialog?.kind === 'friends'" @close="game.dialog = null" />
     <QuestDialog v-else-if="game.dialog?.kind === 'quests'" @close="game.dialog = null" />
     <RewardDialog v-else-if="game.dialog?.kind === 'rewards'" @close="game.dialog = null" />
     <TempoDialog v-else-if="game.dialog?.kind === 'tempo'" @close="game.dialog = null" />
@@ -308,6 +349,7 @@ const badges = computed<Partial<Record<string, number>>>(() => ({
 
 @media (min-width: 1200px) {
   .stage { margin: 6px 6px 6px 0; }
+  .alone .stage { margin: 6px; }
   .mirrored { flex-direction: row-reverse; }
   .mirrored .stage { margin: 6px 0 6px 6px; }
   /* Untermenüs klappen zur Karte hin auf. */

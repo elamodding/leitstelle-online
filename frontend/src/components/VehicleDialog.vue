@@ -12,6 +12,7 @@ import { breathingNeed, canPickUpDoctor, countTrainings, crewProblem, notReadyRe
 import type { DutyHours, DutyScope, Member, Vehicle, VehicleMission } from '@/lib/types'
 import { useStaff } from '@/staff'
 import { hornChoice } from '@/lib/siren'
+import NoteBox from './NoteBox.vue'
 import BaseDialog from './BaseDialog.vue'
 import DroneSwitch from './DroneSwitch.vue'
 import DutyFields from './DutyFields.vue'
@@ -19,11 +20,14 @@ import EquipmentSection from './EquipmentSection.vue'
 import FmsBadge from './FmsBadge.vue'
 import PackPicture from './PackPicture.vue'
 import ResaleSection from './ResaleSection.vue'
+import TradeSection from './TradeSection.vue'
+import { useMarket } from '@/lists'
 
 const props = defineProps<{ id: number }>()
 const emit = defineEmits<{ close: [] }>()
 const game = useGame()
 const { members, loaded, reload } = useStaff()
+const market = useMarket()
 const busy = ref(false)
 const history = ref<VehicleMission[]>()
 const target = ref<number>()
@@ -80,6 +84,7 @@ async function cancel(mission: number) {
 }
 
 const area = computed(() => game.stagingAreas.get(vehicle.value?.stagingId ?? 0))
+const fetching = computed(() => [...game.containers.values()].find((c) => c.fetchedBy === props.id))
 async function sendHome() {
   busy.value = true
   await game.attempt(() => api.recallFromStaging(area.value!.id, [props.id]))
@@ -114,6 +119,17 @@ async function saveDuty() {
   busy.value = false
 }
 const fitAirHorn = () => run(() => api.fitAirHorn(props.id))
+const military = computed(() => type.value?.org === 'bundeswehr' && type.value.capabilities.callsign !== 'sar')
+const toggleStandby = () => run(() => api.standby(props.id, !vehicle.value?.standby))
+/** Eigene Fahrzeuge zum Koppeln, nach Wachen geordnet, die eigene Wache zuerst. */
+const partners = computed(() => {
+  const own = [...game.vehicles.values()].filter((v) => v.id !== props.id && v.userId === vehicle.value?.userId)
+  const groups = new Map<number, Vehicle[]>()
+  own.forEach((v) => groups.set(v.buildingId, [...(groups.get(v.buildingId) ?? []), v]))
+  return [...groups].map(([id, list]) => ({ id, name: game.buildings.get(id)?.name ?? 'Wache', list: list.sort((a, b) => a.callsign.localeCompare(b.callsign, 'de', { numeric: true })) }))
+    .sort((a, b) => Number(b.id === vehicle.value?.buildingId) - Number(a.id === vehicle.value?.buildingId) || a.name.localeCompare(b.name, 'de'))
+})
+const pair = (event: Event) => run(() => api.pair(props.id, Number((event.target as HTMLSelectElement).value) || undefined))
 const toggleDoctor = () => run(() => api.setDoctorPickup(props.id, !vehicle.value?.doctorPickup), true)
 const toggleService = () => run(() => api.setOutOfService(props.id, !vehicle.value?.outOfService))
 async function rename() {
@@ -141,6 +157,8 @@ const STATES: Record<VehicleMission['state'], string> = { OPEN: 'läuft', DONE: 
       <span>{{ vehicle.status === 2 ? 'Steht einsatzbereit bei' : vehicle.missionId ? 'Fährt nach dem Einsatz zu' : 'Fährt zu' }} <button class="link" @click="game.dialog = { kind: 'staging', id: area.id }">{{ area.name }}</button>.</span>
       <button class="btn" :disabled="busy" @click="sendHome">{{ vehicle.missionId ? 'Danach zur Wache' : 'Zurück zur Wache' }}</button>
     </div>
+    <p v-if="fetching" class="bar">Holt {{ game.equipmentType.get(fetching.typeId)?.shortName }} in {{ fetching.address }} ab.</p>
+    <NoteBox kind="VEHICLE" :id="vehicle.id" class="text" />
     <form class="bar" @submit.prevent="rename">
       <label>Funkrufname <input v-model="callsign" class="input" maxlength="60" required /></label>
       <button class="btn" :disabled="busy || !callsign.trim() || callsign.trim() === vehicle.callsign">Umbenennen</button>
@@ -207,6 +225,27 @@ const STATES: Record<VehicleMission['state'], string> = { OPEN: 'läuft', DONE: 
       </div>
     </template>
 
+    <template v-if="military">
+      <h3>Bereitschaft</h3>
+      <label class="text doctor">
+        <input type="checkbox" :checked="vehicle.standby" :disabled="busy" @change="toggleStandby" /> Sofortbereitschaft
+        <span class="muted">Rückt deutlich schneller aus als der Rest der Kaserne. Das geht für {{ game.limits.standbyVehicles }} Fahrzeuge, in großen Kasernen für die Hälfte.</span>
+      </label>
+    </template>
+
+    <template v-if="partners.length">
+      <h3>Fest gekoppelt</h3>
+      <label class="text pair">
+        <select class="input" :value="vehicle.partnerId ?? ''" :disabled="busy" aria-label="Fest gekoppeltes Fahrzeug" @change="pair">
+          <option value="">Mit keinem Fahrzeug</option>
+          <optgroup v-for="group in partners" :key="group.id" :label="group.name">
+            <option v-for="v in group.list" :key="v.id" :value="v.id">{{ v.callsign }}{{ v.partnerId && v.partnerId !== vehicle.id ? ' (schon gekoppelt)' : '' }}</option>
+          </optgroup>
+        </select>
+        <span class="muted">Wählst du eins von beiden für einen Einsatz aus, ist das andere gleich mit ausgewählt, wenn es frei ist. Disponenten schicken auch beide.</span>
+      </label>
+    </template>
+
     <template v-if="canPickUpDoctor(type)">
       <h3>Notarzt</h3>
       <label v-if="canPickUpDoctor(type)" class="text doctor">
@@ -259,11 +298,13 @@ const STATES: Record<VehicleMission['state'], string> = { OPEN: 'läuft', DONE: 
     </table>
     <p v-else class="empty">{{ history ? 'Noch keine Einsätze.' : 'Einsätze werden geladen …' }}</p>
 
-    <ResaleSection v-if="!viewedPlayer" :vehicle="vehicle" :home="home" @sold="emit('close')" />
+    <TradeSection v-if="market.available && (market.loanOf(vehicle.id) || game.alliance && game.has('vehicleTrade'))" :vehicle="vehicle" />
+    <ResaleSection v-if="!viewedPlayer && !market.loanOf(vehicle.id)" :vehicle="vehicle" :home="home" @sold="emit('close')" />
   </BaseDialog>
 </template>
 
 <style scoped>
+.pair { display: grid; gap: 6px; justify-items: start; }
 .picture { display: grid; place-items: center; padding: 14px; background: linear-gradient(var(--surface-3) 0 78%, var(--track) 78%); }
 .picture > * { width: 340px; }
 h3 { padding: 14px 10px 8px; font-size: 15px; }

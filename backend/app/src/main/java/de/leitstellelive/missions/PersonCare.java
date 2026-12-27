@@ -45,12 +45,14 @@ class PersonCare {
     static final String TREATED_JOB = "person.treated";
     static final String WORSEN_JOB = "person.worsen";
     static final String DOCTOR = "NEF";
-    private static final String PATIENT_ROLE = "RTW";
+    static final String PATIENT_ROLE = "RTW";
     /** Sie verlegen Patienten, die schon in Behandlung sind. */
     private static final Set<String> TRANSFERS = Set.of("KTW", "ITW");
+    /** Bei ihnen kann ein Patient zugleich festgenommen sein. */
+    private static final Set<String> POLICE_ORGS = Set.of("police", "federal-police", "customs");
     private static final int MAX_WORSENED = 2;
     static final List<String> SEVERITIES = List.of("rot", "gelb", "grün");
-    private static final String PRISONER_ROLE = "FUSTW";
+    static final String PRISONER_ROLE = "FUSTW";
 
     private final PersonRepository persons;
     private final VehicleRepository vehicles;
@@ -149,6 +151,9 @@ class PersonCare {
                         roles.contains(DOCTOR) && random.nextDouble() < patients.doctorProbability(),
                         hospital && random.nextDouble() < patients.transportProbability(), role, treatment(patients, tempo), i > 1);
             }
+        }
+        if (POLICE_ORGS.contains(template.org()) && template.prisoners().max() > 0) {
+            persons.detain(missionId, settings.getDouble("transport.detainedShare") / 100);
         }
         PersonGroup prisoners = template.prisoners();
         role = prisoners.roleOr(PRISONER_ROLE);

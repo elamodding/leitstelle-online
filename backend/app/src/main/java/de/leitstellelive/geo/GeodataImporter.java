@@ -22,6 +22,9 @@ import org.springframework.stereotype.Component;
 @Order(10)
 class GeodataImporter implements ApplicationRunner {
 
+    /** Hochzählen, sobald neue Ortsarten dazukommen, auch in installer/install.sh. Dann liest jedes Update sie einmal nach. */
+    static final String VERSION = "ortsarten-2";
+
     private final DataSource dataSource;
 
     GeodataImporter(DataSource dataSource) {
@@ -80,6 +83,8 @@ class GeodataImporter implements ApplicationRunner {
                     + "string_agg(replace(translate(b, ';,', '//'), ' ', '') || ',' || round(lat * 100000)::int || ',' "
                     + "|| round(lon * 100000)::int, ';') "
                     + "FROM geo_import WHERE k = 'H' AND street_key(a) <> '' GROUP BY street_key(a), c, d");
+            // Daran erkennt der Installer, ob die Ortsarten dieser Version schon eingelesen sind.
+            sql.execute("COMMENT ON TABLE pois IS '" + VERSION + "'");
             connection.commit();
             sql.execute("ANALYZE places, addresses, terrain, pois, streets");
             connection.commit();

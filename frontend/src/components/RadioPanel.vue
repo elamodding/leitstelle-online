@@ -8,10 +8,10 @@ import BasePanel from './BasePanel.vue'
 import FmsBadge from './FmsBadge.vue'
 
 const game = useGame()
-const HELP = 'Verbundsfunk: Du hörst auch die Funkmeldungen der anderen Mitglieder deines Verbunds. Sprechwünsche bearbeitest du nur bei deinen eigenen Fahrzeugen.'
+const HELP = 'Verbundsfunk: Du hörst auch die Funkmeldungen der anderen Mitglieder deines Verbunds. Ihre Sprechwünsche beantwortest du nur, wenn dein Rang das erlaubt.'
 const busy = ref(false)
-/** Sprechwünsche anderer kann man nicht bearbeiten, sie zählen hier nicht als offen. */
-const isOpenRequest = (m: RadioMessage) => m.status === 5 && !m.handled && game.isMine(m)
+/** Sprechwünsche anderer zählen nur als offen, wenn der eigene Rang sie beantworten darf. */
+const isOpenRequest = (m: RadioMessage) => m.status === 5 && !m.handled && game.mayAnswer(m)
   // „Nicht ausrückefähig“ ist nur eine Meldung, da gibt es nichts zu entscheiden.
   && (!!m.request || (game.findVehicle(m.vehicleId)?.status ?? 0) !== 6)
 // Ohne das Verzeichnis der Aufnahmen ist nicht bekannt, was sich anhören lässt.
@@ -56,7 +56,7 @@ async function toggleAllianceRadio() {
         <span v-else class="desk" aria-hidden="true">LS</span>
         <button v-if="game.findVehicle(message.vehicleId)" class="link" :aria-label="`${message.callsign} auf der Karte zeigen`" title="Auf der Karte zeigen" @click="locate(message)">⊙</button>
         <button v-if="isOpenRequest(message)" class="link text request" data-guide="radio-request" :disabled="busy" :title="message.request ? 'Mit „Kommen“ antworten' : 'Transportziel wählen'" @click="open(message)">
-          <strong>{{ message.callsign }}</strong> {{ message.text }}
+          <strong>{{ message.callsign }}</strong><span v-if="!game.isMine(message)" class="muted"> ({{ game.memberName(message.userId) }})</span> {{ message.text }}
         </button>
         <span v-else class="text">
           <strong>{{ message.control ? 'Leitstelle' : message.callsign }}</strong>

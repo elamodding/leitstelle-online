@@ -1,5 +1,6 @@
 package de.leitstellelive.aao;
 
+import de.leitstellelive.content.Organization;
 import de.leitstellelive.aao.AaoService.Item;
 import de.leitstellelive.aao.AaoService.Kind;
 import de.leitstellelive.aao.AaoService.Preset;
@@ -55,7 +56,7 @@ class AaoController {
                                  @Pattern(regexp = "\\P{Cntrl}*", message = "Steuerzeichen sind nicht erlaubt.") String> words,
                          @Size(max = 10, message = "Zu viele Organisationen.")
                          List<@NotNull(message = "Ungültige Organisation.")
-                                 @Pattern(regexp = "fire|ems|police|thw|water|mountain|sea", message = "Ungültige Organisation.") String> orgs,
+                                 @Pattern(regexp = Organization.PATTERN, message = "Ungültige Organisation.") String> orgs,
                          boolean fillUp, boolean direct) {
         Preset toPreset(long id) {
             return new Preset(id, name, hotkey, color, items.stream().map(i -> new Item(i.kind, i.key, i.count,

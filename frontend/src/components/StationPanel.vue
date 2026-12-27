@@ -8,6 +8,7 @@ import { api, viewedPlayer } from '@/lib/api'
 import { formatDuration, formatNumber } from '@/lib/format'
 import { imageUrl } from '@/lib/graphics'
 import { notReadyReason } from '@/lib/staff'
+import { ORG_KEYS, ORGS } from '@/lib/orgs'
 import type { Building, Org, StationSummary } from '@/lib/types'
 import BasePanel from './BasePanel.vue'
 import BuildMenu from './BuildMenu.vue'
@@ -22,13 +23,7 @@ const search = ref('')
 type Filter = Org | 'school' | 'alliance'
 const filters = ref(new Set<Filter>())
 const TABS: { key: Filter; label: string }[] = [
-  { key: 'fire', label: 'Feuerwehr' },
-  { key: 'ems', label: 'Rettung' },
-  { key: 'police', label: 'Polizei' },
-  { key: 'thw', label: 'Katastrophenschutz' },
-  { key: 'water', label: 'Wasserrettung' },
-  { key: 'mountain', label: 'Bergrettung' },
-  { key: 'sea', label: 'Seenotrettung' },
+  ...ORG_KEYS.map((key) => ({ key, label: ORGS[key].name })),
   { key: 'school', label: 'Schulen' },
   { key: 'alliance', label: 'Verbund' },
 ]

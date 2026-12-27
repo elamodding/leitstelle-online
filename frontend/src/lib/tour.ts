@@ -20,6 +20,11 @@ const NEXT: Partial<Record<Org, TourChapter['points']>> = {
   fire: ['Baue eine Ausbaustufe für den nächsten Stellplatz. Danach passen eine Drehleiter (DLK) und ein Einsatzleitwagen (ELW). Der ELW braucht einen Zugführer, den bildest du an einer Feuerwehrschule aus.', 'Schicke Leute auf den Lehrgang für Atemschutz (AGT), sobald du neues Personal hast.', 'Eine Rettungswache in der Nähe hilft bei Einsätzen mit Verletzten.'],
   ems: ['Baue eine Ausbaustufe und kaufe einen zweiten Rettungswagen, dann schaffst du mehrere Einsätze zugleich.', 'Ein Notarztstandort mit NEF bringt schwerere und besser bezahlte Fälle.', 'Ein eigenes Krankenhaus kannst du mit Fachabteilungen ausbauen.'],
   police: ['Baue eine Ausbaustufe und kaufe einen zweiten Streifenwagen, viele Einsätze brauchen zwei.', 'Baue den Zellentrakt, wenn deine Zellen oft voll sind.', 'Mit Lehrgängen kommen Diensthunde und Führungsfahrzeuge dazu.'],
+  bundeswehr: ['Baue an der Kaserne einen Zug aus, etwa Pioniere, Sanität oder Transport. Jeder bringt eigene Fahrzeuge und Einsätze.', 'Bei zivilen Einsätzen läuft erst ein Antrag auf Amtshilfe. Ein Verbindungskommando verkürzt die Wartezeit.', 'Ein SAR-Kommando bringt Such- und Rettungshubschrauber.'],
+  'federal-police': ['Baue eine Ausbaustufe und kaufe einen zweiten Streifenwagen, viele Einsätze brauchen zwei.', 'Mit eigenen Leuten an der Bahn kannst du Strecken schneller sperren.', 'Unter „Ansetzen“ richtest du Kontrollstellen ein.'],
+  customs: ['Kaufe einen zweiten Streifenwagen und bilde Hundeführer aus.', 'Unter „Ansetzen“ richtest du Kontrollstellen ein. Findet der Zoll etwas, gibt es eine Prämie.', 'Ein Polizeirevier in der Nähe bringt mehr Abwechslung.'],
+  eod: ['Kaufe Transport- und Bergungsfahrzeug, damit größere Funde kommen.', 'Bilde an der Kampfmittelschule Entschärfer aus.', 'Feuerwehr und Polizei helfen beim Absperren und Räumen.'],
+  towing: ['Kaufe einen Plateauwagen, er nimmt zwei Fahrzeuge zugleich mit.', 'Mit Lkw-Abschleppwagen und Kran kommen besser bezahlte Aufträge.', 'Eine Feuerwache in der Nähe bringt mehr Unfälle.'],
   thw: ['Baue Ausbaustufen für neue Stellplätze. GKW und MzGW zusammen öffnen viele weitere Einsätze.', 'Mit Zugtrupp und Notversorgung schaltest du weitere Fachgruppen frei.', 'Eine Feuerwache in der Nähe bringt mehr Abwechslung.'],
 }
 

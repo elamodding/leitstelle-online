@@ -334,7 +334,7 @@ public class EmergencyCalls {
             MissionDevelopment.scheduleEscalation(jobs, id, call.escalation(), now);
         } else if (call.chosen().key().equals(call.truth())) {
             missions.setCall(id, CallState.CONFIRMED, call, true);
-            long bonus = "TEST".equals(mission.special()) ? 0
+            long bonus = mission.unpaid() ? 0
                     : Math.round(mission.credits() * settings.getDouble("calls.bonus"));
             missions.addBonus(id, bonus);
             missions.addReport(id, null, "Notruf richtig eingestuft." + (bonus == 0 ? "" : " Zuschlag: "

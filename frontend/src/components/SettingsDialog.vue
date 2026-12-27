@@ -2,6 +2,8 @@
 import { ref, watch } from 'vue'
 import { useGame } from '@/game'
 import { motionOn, setMotion } from '@/lib/motion'
+import { notices, setNotices, supported } from '@/lib/desktop'
+import { secondMode, setSecondMode, type SecondMode } from '@/lib/second'
 import { decoration, snow } from '@/lib/season'
 import BaseDialog from './BaseDialog.vue'
 import AccountBox from './AccountBox.vue'
@@ -17,6 +19,7 @@ const scheme = ref(game.me?.settings.callsignScheme ?? '')
 const allianceRadio = ref(game.me?.settings.allianceRadio ?? true)
 const calls = ref(game.me?.settings.calls ?? 'SOME')
 const reports = ref(game.me?.settings.situationReports ?? false)
+const leaderRadio = ref(game.me?.settings.leaderRadio ?? true)
 const autoTransport = ref(game.me?.settings.autoTransport ?? false)
 const foreignDesigns = ref(game.me?.settings.foreignDesigns ?? true)
 const showOnline = ref(game.me?.settings.showOnline ?? true)
@@ -26,6 +29,14 @@ const motion = ref(motionOn())
 watch(motion, setMotion)
 const busy = ref(false)
 
+async function toggleNotices(event: Event) {
+  const box = event.target as HTMLInputElement
+  if (!(await setNotices(box.checked))) {
+    box.checked = notices.value
+    game.toast('Dein Browser erlaubt für diese Seite keine Hinweise. Ändern kannst du das in den Einstellungen des Browsers.', 'error')
+  }
+}
+
 async function save() {
   const settings = game.me?.settings
   if (!settings) return
@@ -34,7 +45,7 @@ async function save() {
   const profile = await game.attempt(async () => {
     // Der Funk braucht danach einen neuen Stand, das übernimmt der Schalter im Spiel.
     if (radioChanged) await game.toggleAllianceRadio()
-    return game.saveSettings({ allianceRadio: allianceRadio.value, calls: calls.value, situationReports: reports.value, autoTransport: autoTransport.value, showOnline: showOnline.value, simple: simple.value, callsignScheme: scheme.value, foreignDesigns: foreignDesigns.value })
+    return game.saveSettings({ allianceRadio: allianceRadio.value, calls: calls.value, situationReports: reports.value, autoTransport: autoTransport.value, leaderRadio: leaderRadio.value, showOnline: showOnline.value, simple: simple.value, callsignScheme: scheme.value, foreignDesigns: foreignDesigns.value })
   })
   busy.value = false
   if (!profile) return
@@ -59,12 +70,23 @@ async function save() {
         <small class="muted">Vorhandene Fahrzeuge behalten ihren Namen. In den Fahrzeugdetails kannst du jeden Namen ändern.</small>
       </label>
       <label class="check"><input v-model="allianceRadio" type="checkbox" /> Funk der Verbundsmitglieder mithören</label>
+      <label v-if="game.alliance" class="check"><input v-model="leaderRadio" type="checkbox" /><span>Die Verbandsleitung darf meine Sprechwünsche beantworten <small class="muted">Dann stehen deine Fahrzeuge nicht herum, wenn du gerade nicht da bist. Wer das darf, legt der Verband bei den Rängen fest.</small></span></label>
       <label v-if="game.has('graphicPacks')" class="check"><input v-model="foreignDesigns" type="checkbox" /> Symbole, Banner und Fahrzeugbilder der Verbundsmitglieder zeigen</label>
       <PlayStyleFields v-model:calls="calls" v-model:reports="reports" />
       <label class="check"><input v-model="autoTransport" type="checkbox" /> Leichtverletzte und Krankentransporte fahren ohne Sprechwunsch ins nächste passende Krankenhaus</label>
       <label v-if="game.has('onlineList')" class="check"><input v-model="showOnline" type="checkbox" /><span>Anderen zeigen, dass ich online bin <small class="muted">Sonst zählst du unter „Übersicht“ → „Online“ mit, dein Name steht aber nicht da.</small></span></label>
       <label class="check"><input type="checkbox" :checked="game.sound" @change="game.toggleSound" /> Ton bei neuen Einsätzen und Notrufen (nur auf diesem Gerät)</label>
       <label class="check"><input type="checkbox" :checked="game.chatSound" @change="game.toggleChatSound" /> Ton bei neuen Chatnachrichten (nur auf diesem Gerät)</label>
+      <label v-if="supported" class="check"><input type="checkbox" :checked="notices" @change="toggleNotices" /><span>Hinweise des Browsers, wenn das Spiel im Hintergrund ist (nur auf diesem Gerät) <small class="muted">Bei neuen Einsätzen, Notrufen, Sprechwünschen und wenn dir jemand schreibt.</small></span></label>
+      <label class="check"><input v-model="game.darkMap" type="checkbox" /> Dunkle Karte (nur auf diesem Gerät)</label>
+      <label class="wide-only">Zweiter Monitor (nur auf diesem Gerät)
+        <select class="input" :value="secondMode" @change="setSecondMode(($event.target as HTMLSelectElement).value as SecondMode)">
+          <option value="off">Alles in einem Fenster</option>
+          <option value="map">Karte im zweiten Fenster</option>
+          <option value="lists">Einsätze, Wachen, Funk und Chat im zweiten Fenster</option>
+        </select>
+        <small class="muted">Öffnen kannst du es links unter „Einstellungen“ → „Zweites Fenster“. Ist es zu, zeigt dieses hier wieder alles.</small>
+      </label>
       <label v-if="game.has('radioVoice')" class="check"><input type="checkbox" :checked="game.voice" @change="game.toggleVoice" /><span>Angenommene Sprechwünsche mit Stimme hören (nur auf diesem Gerät) <small class="muted">Orte, Rufnamen und Fahrzeuge werden nicht gesprochen, sie stehen im Text.</small></span></label>
       <label v-if="game.has('radioVoice') && game.voice" class="check"><input type="checkbox" :checked="game.ambience" @change="game.toggleAmbience" /><span>Hintergrundgeräusche im Funk (nur auf diesem Gerät) <small class="muted">Feuer, Pumpen, Verkehr oder das Horn eines Fahrzeugs, das gleich eintrifft.</small></span></label>
     </form>
@@ -76,6 +98,7 @@ async function save() {
 </template>
 
 <style scoped>
+@media (max-width: 1199px) { .wide-only { display: none !important; } }
 .form { display: grid; gap: 14px; padding: 16px; }
 .form > label:not(.check) { display: grid; gap: 5px; }
 .check { display: flex; align-items: center; gap: 8px; }

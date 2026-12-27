@@ -12,7 +12,11 @@ import de.leitstellelive.missions.MissionService;
 import de.leitstellelive.missions.MissionView;
 import de.leitstellelive.radio.RadioService;
 import de.leitstellelive.users.InboxService;
+import de.leitstellelive.users.NoteService;
 import de.leitstellelive.users.UserService;
+import de.leitstellelive.vehicles.DroppedContainers;
+import de.leitstellelive.vehicles.PatrolRuns;
+import de.leitstellelive.vehicles.Traffic;
 import de.leitstellelive.vehicles.StagingAreas;
 import de.leitstellelive.vehicles.VehicleRepository;
 import java.time.Instant;
@@ -33,6 +37,11 @@ public class SnapshotService {
      * @param allianceVehicles Fahrzeuge anderer Mitglieder, die unterwegs oder in Einsätzen des Verbunds sind
      * @param allianceBuildings fertige Gebäude anderer Mitglieder
      * @param stagingAreas     eigene Bereitstellungsräume und offene globale
+     * @param containers       eigene Abrollbehälter, die an einer Einsatzstelle stehen
+     * @param notes            eigene Notizen, für die Leseansicht des Teams leer
+     * @param traffic          Staus und Sperrungen
+     * @param patrols          Strecken für Streifenfahrten und wer gerade eine fährt
+     * @param ignored          Spieler, deren Chat ausgeblendet ist
      * @param allianceRadio    leer, wenn der Verbundsfunk aus ist
      */
     public record Snapshot(Instant serverTime, UserService.Profile me, List<Catalog.BuildingType> buildingTypes,
@@ -45,7 +54,10 @@ public class SnapshotService {
                     List<VehicleRepository.Vehicle> allianceVehicles,
                     List<BuildingService.MemberBuilding> allianceBuildings,
                     List<RadioService.RadioMessage> allianceRadio, List<ChatService.ChatMessage> chat,
-                    long inboxUnread, CrewCalls.View crewCall, List<StagingAreas.Area> stagingAreas) {
+                    long inboxUnread, CrewCalls.View crewCall, List<StagingAreas.Area> stagingAreas,
+                    List<DroppedContainers.Dropped> containers, List<NoteService.Note> notes,
+                    List<NoteService.Ignored> ignored, PatrolRuns.Patrols patrols,
+                    List<Traffic.Obstacle> traffic) {
     }
 
     private final UserService users;
@@ -62,11 +74,19 @@ public class SnapshotService {
     private final AllianceMap allianceMap;
     private final CrewCalls crewCalls;
     private final StagingAreas staging;
+    private final DroppedContainers containers;
+    private final NoteService notes;
+    private final PatrolRuns patrols;
+    private final Traffic traffic;
 
     SnapshotService(UserService users, Catalog catalog, BuildingService buildings, VehicleRepository vehicles,
                     MissionService missions, RadioService radio, AaoService aao,
                     AllianceService alliances, ChatService chat, WorldService world,
-                    InboxService inbox, AllianceMap allianceMap, CrewCalls crewCalls, StagingAreas staging) {
+                    InboxService inbox, AllianceMap allianceMap, CrewCalls crewCalls, StagingAreas staging,
+                    DroppedContainers containers, NoteService notes, PatrolRuns patrols, Traffic traffic) {
+        this.traffic = traffic;
+        this.patrols = patrols;
+        this.notes = notes;
         this.users = users;
         this.catalog = catalog;
         this.buildings = buildings;
@@ -81,20 +101,21 @@ public class SnapshotService {
         this.allianceMap = allianceMap;
         this.crewCalls = crewCalls;
         this.staging = staging;
+        this.containers = containers;
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public Snapshot of(long userId) {
-        return build(userId, chat.latest(userId));
+        return build(userId, chat.latest(userId), notes.notes(userId));
     }
 
-    /** Für die Leseansicht des Teams: Geflüstertes geht nur die beiden Beteiligten etwas an. */
+    /** Für die Leseansicht des Teams: Geflüstertes geht nur die beiden Beteiligten etwas an, Notizen nur den Spieler. */
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public Snapshot withoutWhispers(long userId) {
-        return build(userId, chat.latest(userId).stream().filter(m -> m.recipientId() == null).toList());
+        return build(userId, chat.latest(userId).stream().filter(m -> m.recipientId() == null).toList(), List.of());
     }
 
-    private Snapshot build(long userId, List<ChatMessage> messages) {
+    private Snapshot build(long userId, List<ChatMessage> messages, List<NoteService.Note> own) {
         var profile = users.profile(userId);
         AllianceMap.View others = allianceMap.of(userId);
         return new Snapshot(Sql.now(), profile, catalog.buildingTypes(), catalog.vehicleTypes(),
@@ -104,6 +125,7 @@ public class SnapshotService {
                 alliances.view(userId).orElse(null), alliances.requestsOf(userId),
                 others.vehicles(), others.buildings(),
                 profile.settings().allianceRadio() ? radio.latestOfComrades(userId) : List.of(),
-                messages, inbox.unread(userId), crewCalls.open(userId), staging.visibleTo(userId));
+                messages, inbox.unread(userId), crewCalls.open(userId), staging.visibleTo(userId), containers.ofUser(userId),
+                own, notes.ignored(userId), patrols.ofUser(userId), traffic.current());
     }
 }

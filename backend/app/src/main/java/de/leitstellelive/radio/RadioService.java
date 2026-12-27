@@ -99,7 +99,7 @@ public class RadioService {
                 .query(RadioService::map).list();
     }
 
-    /** Verbundsfunk: die neuesten Meldungen der anderen Mitglieder. */
+    /** Verbundsfunk: die neuesten Meldungen der anderen Mitglieder, dazu ihre offenen Sprechwünsche, wenn der Spieler sie beantworten darf. */
     public List<RadioMessage> latestOfComrades(long userId) {
         return db.sql(SELECT + """
                         WHERE r.id IN (
@@ -108,6 +108,10 @@ public class RadioService {
                                 CROSS JOIN LATERAL (SELECT id FROM radio_messages
                                     WHERE user_id = o.user_id AND NOT handled ORDER BY id DESC LIMIT 50) x
                             WHERE me.user_id = :user ORDER BY x.id DESC LIMIT 50)
+                            OR r.id IN (SELECT q.id FROM alliance_members me JOIN alliance_ranks k ON k.id = me.rank_id
+                                JOIN alliance_members o ON o.alliance_id = me.alliance_id AND o.user_id <> me.user_id
+                                JOIN radio_messages q ON q.user_id = o.user_id AND q.status = 5 AND NOT q.handled
+                            WHERE me.user_id = :user AND (k.kind = 'LEADER' OR 'RADIO' = ANY (k.rights)) ORDER BY q.id DESC LIMIT 100)
                         ORDER BY r.id DESC""").param("user", userId)
                 .query(RadioService::map).list();
     }

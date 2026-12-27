@@ -4,8 +4,9 @@ import 'leaflet.markercluster'
 import { onBeforeUnmount, onMounted, useTemplateRef, watch } from 'vue'
 import { buildingIcon, orgIcon } from '@/lib/icons'
 import { poseAt } from '@/lib/route'
-import type { Org } from '@/lib/types'
+
 import { isMajor } from '@/lib/mission'
+import { ORGS } from '@/lib/orgs'
 import { useAdmin } from '../store'
 import type { GlobalArea, LiveMission, LiveVehicle, Position } from '../types'
 import type { Drawing, Shapes } from './shapes'
@@ -22,9 +23,6 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ mission: [id: number]; vehicle: [id: number]; area: []; click: [position: Position] }>()
 
-/** Die Karte zeichnet Fahrzeuge auf eine Leinwand, dort gelten keine CSS-Variablen. */
-const ORG_COLOR: Record<Org, string> = { fire: '#c92a2a', ems: '#d9480f', police: '#1b7a3d', thw: '#1864ab',
-  water: '#0b7285', mountain: '#7f5539', sea: '#1b3a6b' }
 const FRAME_MS = 200
 
 const admin = useAdmin()
@@ -112,7 +110,7 @@ function syncVehicles() {
     }
     const org = admin.vehicleType.get(vehicle.typeId)?.org ?? 'fire'
     vehicleMarkers.set(vehicle.id, L.circleMarker(positionOf(vehicle), {
-      renderer, radius: 6, color: '#fff', weight: 1.5, fillColor: ORG_COLOR[org], fillOpacity: 1,
+      renderer, radius: 6, color: '#fff', weight: 1.5, fillColor: ORGS[org].color, fillOpacity: 1,
       bubblingMouseEvents: false,
     })
       .bindTooltip(label(`${vehicle.callsign} (${vehicle.owner})`), { direction: 'top', offset: [0, -6] })

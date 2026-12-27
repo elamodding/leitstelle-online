@@ -22,6 +22,7 @@ const VIEWS: Record<PageKey, Component> = {
   wirtschaft: defineAsyncComponent(() => import('./pages/EconomyPage.vue')),
   raenge: defineAsyncComponent(() => import('./pages/RanksPage.vue')),
   booster: defineAsyncComponent(() => import('./pages/BoostersPage.vue')),
+  auszeichnungen: defineAsyncComponent(() => import('./pages/MedalsPage.vue')),
   missionen: defineAsyncComponent(() => import('./pages/QuestsPage.vue')),
   feiertage: defineAsyncComponent(() => import('./pages/HolidaysPage.vue')),
   meilensteine: defineAsyncComponent(() => import('./pages/MilestonesPage.vue')),

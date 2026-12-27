@@ -214,7 +214,7 @@ class PersonCareTest {
 
     private static Person person(String role, boolean doctor) {
         return new Person(1, 1, 1, Kind.PATIENT, "n", null, doctor, false, role, State.WAITING, 10, 10, null, null,
-                null, null, 3, false, null, null, 0, false, 0, null, null);
+                null, null, 3, false, null, null, 0, false, 0, null, null, false);
     }
 
     private static JsonNode json(String text) throws Exception {

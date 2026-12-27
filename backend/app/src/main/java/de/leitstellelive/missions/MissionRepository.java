@@ -3,10 +3,12 @@ package de.leitstellelive.missions;
 import java.util.stream.Collectors;
 import static de.leitstellelive.core.Sql.ts;
 
+import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
 import de.leitstellelive.content.Catalog.Escalation;
 import de.leitstellelive.content.Catalog.MissionTemplate;
 import de.leitstellelive.content.Catalog.Reinforcement;
+import de.leitstellelive.content.Extra;
 import de.leitstellelive.core.Json;
 import de.leitstellelive.core.Sql;
 import de.leitstellelive.missions.EmergencyCalls.Call;
@@ -41,6 +43,10 @@ class MissionRepository {
      * @param workSpeed  Tempo der laufenden Abarbeitung, 2 = doppelt so schnell. {@code workRemainingMs} gilt für Tempo 1
      * @param creditsFactor Anteil der Vergütung, den es gibt. In {@code credits} ist er schon eingerechnet
      * @param dispatcher Disponent, der ihn übernommen hat, sonst {@code null}
+     * @param aidUntil   Amtshilfe der Bundeswehr genehmigt ab, {@code null} ohne Antrag
+     * @param phases     Abschnitte vor der Arbeit, meist leer
+     * @param extras     Hilfe, die zusätzliche Credits bringt
+     * @param surprise   was sich erst vor Ort zeigt, siehe {@link Surprises.Surprise}, sonst {@code null}
      * @param callState  Stand der Notrufabfrage, {@code null} bei gewöhnlichen Einsätzen
      */
     record Mission(long id, long userId, String org, String keyword, String previousKeyword, String description,
@@ -48,7 +54,18 @@ class MissionRepository {
                    State state, long workRemainingMs, Instant workEndsAt, double workSpeed, Instant createdAt, long version,
                    String escalatesTo, Reinforcement reinforcement, String ownerName, Long allianceId,
                    boolean major, boolean global, int scale, Instant expiresAt, String special, CallState callState,
-                   Call call, double creditsFactor, String dispatcher) {
+                   Call call, double creditsFactor, String dispatcher, Instant aidUntil, List<Phase> phases,
+                   List<Extra> extras, String surprise) {
+
+        /** Vor der eigentlichen Arbeit ist noch etwas zu tun, siehe {@link Phases}. */
+        /** Testeinsätze und Übungen bringen keine Credits. */
+        boolean unpaid() {
+            return "TEST".equals(special) || "EXERCISE".equals(special);
+        }
+
+        boolean inPhases() {
+            return phases.stream().anyMatch(p -> !p.isDone());
+        }
 
         /** Restliche Arbeit bei Tempo 1. */
         long remainingAt(Instant now) {
@@ -76,6 +93,10 @@ class MissionRepository {
     record Report(long id, String author, String text, Instant createdAt) {
     }
 
+    private static final TypeReference<List<Phase>> PHASES = new TypeReference<>() {
+    };
+    private static final TypeReference<List<Extra>> EXTRAS = new TypeReference<>() {
+    };
     private static final int REPORT_LIMIT = 30;
 
     private static final String SELECT = """
@@ -84,7 +105,7 @@ class MissionRepository {
                    work_remaining_ms, work_ends_at, work_speed, created_at, version, escalates_to, reinforcement_json,
                    (SELECT u.name FROM users u WHERE u.id = missions.user_id) AS owner_name, alliance_id, major, global, scale,
                    expires_at, special,
-                   call_state, call_json, credits_factor, dispatcher
+                   call_state, call_json, credits_factor, dispatcher, aid_until, phases_json, extras_json, surprise
             FROM missions
             """;
 
@@ -125,7 +146,7 @@ class MissionRepository {
     /** Eigene und Verbundseinsätze dieser Spieler, die gerade abgearbeitet werden, ohne globale Lagen. */
     public List<Long> inWork(Collection<Long> userIds) {
         return userIds.isEmpty() ? List.of() : db.sql("SELECT id FROM missions WHERE state = 'OPEN' AND NOT global "
-                        + "AND work_ends_at IS NOT NULL AND user_id IN (:users) ORDER BY id")
+                        + "AND (work_ends_at IS NOT NULL OR jsonb_path_exists(phases_json, '$[*] ? (@.endsAt != null)')) AND user_id IN (:users) ORDER BY id")
                 .param("users", userIds).query(Long.class).list();
     }
 
@@ -256,6 +277,44 @@ class MissionRepository {
                 .query(Long.class).single();
     }
 
+    /** Abschnitte vor der Arbeit und wie viel danach noch zu tun ist. */
+    void plan(long id, List<Phase> phases, long workMs) {
+        db.sql("UPDATE missions SET phases_json = :phases::jsonb, work_remaining_ms = :work WHERE id = :id")
+                .param("phases", json.write(phases)).param("work", workMs).param("id", id).update();
+    }
+
+    void setPhases(long id, List<Phase> phases) {
+        db.sql("UPDATE missions SET phases_json = :phases::jsonb, started_at = coalesce(started_at, :now), version = version + 1 WHERE id = :id")
+                .param("phases", json.write(phases)).param("now", ts(Sql.now())).param("id", id).update();
+    }
+
+    void setExtras(long id, Collection<Extra> extras) {
+        db.sql("UPDATE missions SET extras_json = :extras::jsonb WHERE id = :id").param("extras", json.write(extras)).param("id", id).update();
+    }
+
+    void setAid(long id, Instant until) {
+        db.sql("UPDATE missions SET aid_until = :until, version = version + 1 WHERE id = :id").param("until", ts(until)).param("id", id).update();
+    }
+
+    /** {@code null} streicht die Überraschung. */
+    void setSurprise(long id, String surprise) {
+        db.sql("UPDATE missions SET surprise = :surprise WHERE id = :id").param("surprise", surprise, Types.VARCHAR).param("id", id).update();
+    }
+
+    /** Die Lage ist harmloser als gemeldet. */
+    void ease(long id, String keyword, String description, String requirements, double credits, int durationSeconds) {
+        db.sql("""
+                        UPDATE missions SET previous_keyword = CASE WHEN keyword = :keyword THEN previous_keyword ELSE keyword END,
+                            keyword = :keyword, description = :description, requirements_json = :requirements::jsonb,
+                            credits = round(credits * :credits), bonus_credits = round(bonus_credits * :credits),
+                            credits_factor = credits_factor * :credits, duration_seconds = :duration,
+                            work_remaining_ms = 1000 * :duration, phases_json = NULL, escalates_to = NULL,
+                            reinforcement_json = NULL, surprise = NULL, version = version + 1
+                        WHERE id = :id""")
+                .param("keyword", keyword).param("description", description).param("requirements", requirements)
+                .param("credits", credits).param("duration", durationSeconds).param("id", id).update();
+    }
+
     void setStation(long id, long buildingId) {
         db.sql("UPDATE missions SET building_id = :building WHERE id = :id").param("building", buildingId)
                 .param("id", id).update();
@@ -292,7 +351,7 @@ class MissionRepository {
     /** Kennzeichnet einen vom Team erzeugten Einsatz und erhöht seine Vergütung. Testeinsätze bringen keine. */
     void markSpecial(long id, String special, long bonus) {
         db.sql("UPDATE missions SET special = :special, bonus_credits = :bonus, "
-                        + "credits = CASE WHEN :special = 'TEST' THEN 0 ELSE credits + :bonus END WHERE id = :id")
+                        + "credits = CASE WHEN :special IN ('TEST', 'EXERCISE') THEN 0 ELSE credits + :bonus END WHERE id = :id")
                 .param("special", special).param("bonus", bonus).param("id", id).update();
     }
 
@@ -347,6 +406,10 @@ class MissionRepository {
         db.sql("DELETE FROM missions WHERE id = :id").param("id", id).update();
     }
 
+    void setEscalation(long id, String template) {
+        db.sql("UPDATE missions SET escalates_to = :template WHERE id = :id").param("template", template).param("id", id).update();
+    }
+
     void cancelEscalation(long id) {
         db.sql("UPDATE missions SET escalates_to = NULL WHERE id = :id").param("id", id).update();
     }
@@ -356,7 +419,7 @@ class MissionRepository {
         db.sql("""
                         UPDATE missions SET previous_keyword = keyword, template_id = :template, org = :org,
                             keyword = :keyword, description = :description, requirements_json = :requirements::jsonb,
-                            credits = CASE WHEN special = 'TEST' THEN 0 ELSE round(:credits * credits_factor) + bonus_credits END,
+                            credits = CASE WHEN special IN ('TEST', 'EXERCISE') THEN 0 ELSE round(:credits * credits_factor) + bonus_credits END,
                             duration_seconds = :duration, work_remaining_ms = :remaining,
                             escalates_to = :next, reinforcement_json = :reinforcement::jsonb, version = version + 1
                         WHERE id = :id""")
@@ -374,7 +437,7 @@ class MissionRepository {
 
     void reinforce(long id, String requirements, long extraCredits) {
         db.sql("UPDATE missions SET requirements_json = :requirements::jsonb, "
-                        + "credits = CASE WHEN special = 'TEST' THEN 0 ELSE credits + round(:credits * credits_factor) END, "
+                        + "credits = CASE WHEN special IN ('TEST', 'EXERCISE') THEN 0 ELSE credits + round(:credits * credits_factor) END, "
                         + "reinforcement_json = NULL, version = version + 1 WHERE id = :id")
                 .param("requirements", requirements).param("credits", extraCredits).param("id", id).update();
     }
@@ -402,10 +465,10 @@ class MissionRepository {
 
     void assign(long missionId, long vehicleId, Instant alarmedAt, Instant arriveAt) {
         db.sql("""
-                        INSERT INTO mission_vehicles (mission_id, vehicle_id, building_id, state, alarmed_at, arrive_at)
-                        SELECT :mission, id, building_id, 'ENROUTE', :alarmed, :arrive FROM vehicles WHERE id = :vehicle
+                        INSERT INTO mission_vehicles (mission_id, vehicle_id, user_id, building_id, state, alarmed_at, arrive_at)
+                        SELECT :mission, id, user_id, building_id, 'ENROUTE', :alarmed, :arrive FROM vehicles WHERE id = :vehicle
                         ON CONFLICT (mission_id, vehicle_id) DO UPDATE
-                        SET state = 'ENROUTE', released_at = NULL, building_id = excluded.building_id, alarmed_at = excluded.alarmed_at, arrive_at = excluded.arrive_at""")
+                        SET state = 'ENROUTE', released_at = NULL, user_id = excluded.user_id, building_id = excluded.building_id, alarmed_at = excluded.alarmed_at, arrive_at = excluded.arrive_at""")
                 .param("mission", missionId).param("vehicle", vehicleId).param("alarmed", ts(alarmedAt))
                 .param("arrive", ts(arriveAt)).update();
     }
@@ -430,6 +493,10 @@ class MissionRepository {
                 .param("now", ts(Sql.now())).param("mission", missionId).param("vehicle", vehicleId).update();
     }
 
+    private <T> List<T> list(String text, TypeReference<List<T>> type) {
+        return text == null ? List.of() : json.read(text, type);
+    }
+
     private Mission map(ResultSet rs, int row) throws SQLException {
         return new Mission(rs.getLong("id"), rs.getLong("user_id"), rs.getString("org"), rs.getString("keyword"),
                 rs.getString("previous_keyword"), rs.getString("description"),
@@ -441,6 +508,8 @@ class MissionRepository {
                 rs.getString("owner_name"), Sql.nullableLong(rs, "alliance_id"), rs.getBoolean("major"),
                 rs.getBoolean("global"), rs.getInt("scale"), Sql.instant(rs, "expires_at"), rs.getString("special"),
                 rs.getString("call_state") == null ? null : CallState.valueOf(rs.getString("call_state")),
-                json.read(rs.getString("call_json"), Call.class), rs.getDouble("credits_factor"), rs.getString("dispatcher"));
+                json.read(rs.getString("call_json"), Call.class), rs.getDouble("credits_factor"), rs.getString("dispatcher"),
+                Sql.instant(rs, "aid_until"), list(rs.getString("phases_json"), PHASES), list(rs.getString("extras_json"), EXTRAS),
+                rs.getString("surprise"));
     }
 }

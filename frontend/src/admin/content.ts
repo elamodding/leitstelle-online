@@ -79,6 +79,7 @@ export interface BuildingData extends ContentData {
   capacity: {
     owner?: 'PLAYER' | 'ALLIANCE' | 'BOTH'
     minBuildings?: number
+    needs?: string
     terrain?: Terrain
     beds?: number
     cells?: number

@@ -3,7 +3,7 @@ import { openDecisions, personStatus, usable } from '@/lib/persons'
 import type { Person, TransportDestination } from '@/lib/types'
 
 const person = (extra: Partial<Person> = {}): Person => ({
-  id: 1, kind: 'PATIENT', name: 'Anna Test', needsDoctor: false, needsTransport: true, role: 'RTW', state: 'TREATING', treatmentMs: 1, remainingMs: 1,
+  id: 1, kind: 'PATIENT', name: 'Anna Test', needsDoctor: false, detained: false, needsTransport: true, role: 'RTW', state: 'TREATING', treatmentMs: 1, remainingMs: 1,
   condition: 'Schnittwunde', severity: 3, assessed: true, score: 0, urgent: false, worsened: 0, ...extra,
 })
 

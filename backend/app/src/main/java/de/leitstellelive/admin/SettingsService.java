@@ -1,7 +1,10 @@
 package de.leitstellelive.admin;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import de.leitstellelive.content.Catalog;
+import de.leitstellelive.content.Organization;
 import de.leitstellelive.core.ApiException;
+import de.leitstellelive.core.GameEvents.CatalogChanged;
 import de.leitstellelive.core.GameEvents.WorldChanged;
 import de.leitstellelive.core.GameSettings;
 import java.util.List;
@@ -18,13 +21,18 @@ class SettingsService {
 
     enum Page { ECONOMY, SYSTEM }
 
-    /** FACTOR zeigt die Oberfläche als Prozentwert. */
-    enum Kind { INTEGER, DECIMAL, FACTOR, BOOLEAN }
+    /** FACTOR zeigt die Oberfläche als Prozentwert, CHOICE als Auswahlliste. */
+    enum Kind { INTEGER, DECIMAL, FACTOR, BOOLEAN, CHOICE }
 
-    record Definition(Page page, String group, String key, String label, Kind kind, double min, double max) {
+    /** @param options Texte der Auswahl, ihre Nummer ist der Wert */
+    record Definition(Page page, String group, String key, String label, Kind kind, double min, double max, List<String> options) {
+        Definition(Page page, String group, String key, String label, Kind kind, double min, double max) {
+            this(page, group, key, label, kind, min, max, List.of());
+        }
     }
 
-    record Setting(String group, String key, String label, Kind kind, double min, double max, JsonNode value) {
+    record Setting(String group, String key, String label, Kind kind, double min, double max, JsonNode value,
+                   List<String> options) {
     }
 
     static final List<Definition> DEFINITIONS = List.of(
@@ -39,6 +47,7 @@ class SettingsService {
                     720),
             number("Bauen", "construction.skipPerMinute", "Bauzeit überspringen: Credits je restlicher Minute", 1_000_000),
             number("Bauen", "demolition.refundHours", "Abriss mit voller Erstattung in den ersten Stunden", 720),
+            number("Bauen", "demolition.extensionPercent", "Rückbau einer Erweiterung: Prozent des Baupreises zurück", 100),
             number("Bauen", "demolition.feePercent", "Abriss danach: Prozent des Baupreises je Ausbau", 100),
             number("Kosten", "economy.resalePercent", "Verkauf von Fahrzeugen und Ausrüstung: Prozent des bezahlten Preises", 100),
             number("Bauen", "relocation.freeHours", "Gebäude kostenlos verschieben in den ersten Stunden", 720),
@@ -48,6 +57,7 @@ class SettingsService {
             number("Kosten", "economy.doctorCost", "Notarzt vom Krankenhaus, Credits je Abholung", 100_000),
             new Definition(Page.SYSTEM, "Transport", "transport.doctorSeconds", "Halt am Krankenhaus zum Abholen des Notarztes in Sekunden",
                     Kind.INTEGER, 0, 600),
+            new Definition(Page.SYSTEM, "Transport", "transport.detainedShare", "Bei Polizeieinsätzen ist so viel Prozent der Patienten festgenommen, eine Streife fährt mit ins Krankenhaus", Kind.INTEGER, 0, 100),
             new Definition(Page.SYSTEM, "Transport", "transport.escort", "Notarzt begleitet schwer Verletzte ins Krankenhaus", Kind.BOOLEAN, 0, 1),
             new Definition(Page.SYSTEM, "Transport", "transport.handoverSeconds", "Übergabe am Transportziel in Sekunden", Kind.INTEGER, 1, 3600),
             new Definition(Page.SYSTEM, "Transport", "transport.bedMinutes", "So viele Minuten bleibt ein Bett belegt", Kind.INTEGER, 1, 10_000),
@@ -159,14 +169,61 @@ class SettingsService {
                     Kind.INTEGER, 0, 900),
             system("Ausrückzeit hauptamtlicher Wachen", "turnout.emsMaxSeconds", "Rettungsdienst: längste in Sekunden",
                     Kind.INTEGER, 0, 900),
-            system("Ausrückzeit hauptamtlicher Wachen", "turnout.policeMinSeconds", "Polizei: kürzeste in Sekunden",
+            system("Ausrückzeit hauptamtlicher Wachen", "turnout.policeMinSeconds", "Polizei, Bundespolizei und Zoll: kürzeste in Sekunden",
                     Kind.INTEGER, 0, 900),
-            system("Ausrückzeit hauptamtlicher Wachen", "turnout.policeMaxSeconds", "Polizei: längste in Sekunden",
+            system("Ausrückzeit hauptamtlicher Wachen", "turnout.policeMaxSeconds", "Polizei, Bundespolizei und Zoll: längste in Sekunden",
                     Kind.INTEGER, 0, 900),
-            system("Ausrückzeit hauptamtlicher Wachen", "turnout.otherMinSeconds", "THW, Wasser-, Berg- und Seenotrettung: kürzeste in Sekunden",
+            system("Ausrückzeit hauptamtlicher Wachen", "turnout.otherMinSeconds", "THW, Wasser-, Berg- und Seenotrettung, Kampfmittelräumdienst, Abschleppdienst: kürzeste in Sekunden",
                     Kind.INTEGER, 0, 900),
-            system("Ausrückzeit hauptamtlicher Wachen", "turnout.otherMaxSeconds", "THW, Wasser-, Berg- und Seenotrettung: längste in Sekunden",
+            system("Ausrückzeit hauptamtlicher Wachen", "turnout.otherMaxSeconds", "THW, Wasser-, Berg- und Seenotrettung, Kampfmittelräumdienst, Abschleppdienst: längste in Sekunden",
                     Kind.INTEGER, 0, 900),
+            system("Ausrückzeit hauptamtlicher Wachen", "turnout.bundeswehrMinSeconds", "Bundeswehr: kürzeste in Sekunden", Kind.INTEGER, 0, 3600),
+            system("Ausrückzeit hauptamtlicher Wachen", "turnout.bundeswehrMaxSeconds", "Bundeswehr: längste in Sekunden", Kind.INTEGER, 0, 3600),
+            system("Ausrückzeit hauptamtlicher Wachen", "turnout.standbyMinSeconds", "Bundeswehr, Sofortbereitschaft und Rettungsflieger: kürzeste in Sekunden", Kind.INTEGER, 0, 3600),
+            system("Ausrückzeit hauptamtlicher Wachen", "turnout.standbyMaxSeconds", "Bundeswehr, Sofortbereitschaft und Rettungsflieger: längste in Sekunden", Kind.INTEGER, 0, 3600),
+            system("Bundeswehr", "aid.seconds", "Amtshilfe: Sekunden bis zur Genehmigung", Kind.INTEGER, 0, 3600),
+            system("Bundeswehr", "aid.liaisonSeconds", "Amtshilfe mit eigenem Verbindungskommando in Sekunden", Kind.INTEGER, 0, 3600),
+            system("Bundeswehr", "aid.majorSeconds", "Amtshilfe bei Großlagen und Verbundseinsätzen in Sekunden", Kind.INTEGER, 0, 3600),
+            system("Bundeswehr", "aid.standby", "Sofortbereitschaft: so viele Fahrzeuge je Kaserne, mindestens aber die Hälfte aller", Kind.INTEGER, 0, 100),
+            system("Bundeswehr", "aid.convoySpeed", "Kolonne mit Feldjägern: Tempo im Vergleich zum langsamsten Fahrzeug, 100 % = keine Kolonnen", Kind.FACTOR, 1, 3),
+            system("Kontrollen, Streifen, Übungen", "checkpoint.maxMinutes", "Kontrollstelle: längste Dauer in Minuten", Kind.INTEGER, 30, 480),
+            system("Kontrollen, Streifen, Übungen", "checkpoint.maxOpen", "Kontrollstelle: so viele darf ein Spieler zugleich haben", Kind.INTEGER, 1, 20),
+            system("Kontrollen, Streifen, Übungen", "checkpoint.findMinutes", "Kontrollstelle: im Mittel ein Fund alle so viele Minuten, 0 = nie", Kind.INTEGER, 0, 240),
+            system("Kontrollen, Streifen, Übungen", "checkpoint.findMaxCredits", "Funde und Beobachtungen: höchste Vergütung des neuen Einsatzes", Kind.INTEGER, 0, 100000),
+            system("Kontrollen, Streifen, Übungen", "patrol.findMinutes", "Streifenfahrt: im Mittel fällt alle so viele Minuten etwas auf, 0 = nie", Kind.INTEGER, 0, 240),
+            system("Kontrollen, Streifen, Übungen", "exercise.perDay", "Übungen je Spieler und Tag", Kind.INTEGER, 1, 50),
+            number("Einnahmen", "checkpoint.creditsPerMinute", "Kontrollstelle: Credits je Fahrzeug und Minute", 1000),
+            system("Staus und Sperrungen", "traffic.perHour", "Neue Störungen je anwesendem Spieler und Stunde", Kind.DECIMAL, 0, 60),
+            system("Staus und Sperrungen", "traffic.maxNearby", "Höchstens so viele Störungen zugleich in einer Gegend", Kind.INTEGER, 0, 50),
+            system("Staus und Sperrungen", "traffic.closureShare", "Davon Sperrungen in Prozent, der Rest sind Staus", Kind.INTEGER, 0, 100),
+            system("Staus und Sperrungen", "traffic.maxMinutes", "Eine Störung dauert höchstens so viele Minuten", Kind.INTEGER, 5, 720),
+            system("Staus und Sperrungen", "traffic.jamFactor", "Im Stau dauert die Strecke so viel länger, mit Blaulicht deutlich weniger", Kind.DECIMAL, 1, 20),
+            system("Besondere Abläufe", "procedure.closureSeconds", "Bahnstrecke sperren ohne Polizei in Sekunden, 0 = nie sperren", Kind.INTEGER, 0, 3600),
+            system("Besondere Abläufe", "procedure.closurePoliceSeconds", "Bahnstrecke sperren mit der Polizei in Sekunden", Kind.INTEGER, 1, 3600),
+            system("Besondere Abläufe", "procedure.closureRailSeconds", "Bahnstrecke sperren mit Bundespolizei oder Notfallmanager in Sekunden", Kind.INTEGER, 1, 3600),
+            system("Besondere Abläufe", "procedure.searchShare", "Suche: Anteil an der Dauer des Einsatzes", Kind.FACTOR, 0, 0.9),
+            system("Besondere Abläufe", "procedure.secureShare", "Bombe: Anteil für den Sperrkreis", Kind.FACTOR, 0, 0.9),
+            system("Besondere Abläufe", "procedure.evacuateShare", "Bombe: Anteil für die Evakuierung", Kind.FACTOR, 0, 0.9),
+            system("Besondere Abläufe", "procedure.defuseShare", "Bombe: Anteil für die Entschärfung", Kind.FACTOR, 0, 0.9),
+            system("Fehlalarme", "surprises.falseShare", "Anteil der Einsätze, die sich als Fehlalarm herausstellen", Kind.FACTOR, 0, 1),
+            system("Fehlalarme", "surprises.mildShare", "Anteil der Einsätze, die harmloser sind als gemeldet", Kind.FACTOR, 0, 1),
+            system("Fehlalarme", "surprises.worseShare", "Anteil der Einsätze, die schlimmer sind als gemeldet", Kind.FACTOR, 0, 1),
+            factor("Einnahmen", "surprises.falseCredits", "Fehlalarm: Anteil der Vergütung", 0, 1),
+            factor("Einnahmen", "surprises.mildCredits", "Harmloser als gemeldet: Anteil der Vergütung", 0, 1),
+            factor("Einnahmen", "missions.extraBonus", "Zuschlag je willkommener Hilfe (Abschleppdienst, Krisenintervention, Betreuung)", 0, 2),
+            factor("Einnahmen", "customs.findShare", "Zoll: Wahrscheinlichkeit einer Sicherstellung", 0, 1),
+            factor("Einnahmen", "customs.findBonus", "Zoll: Prämie dafür im Verhältnis zur Vergütung", 0, 5),
+            system("Wetter", "weather.slowdown", "So viel langsamer wird es bei Glatteis oder Sturmflug höchstens", Kind.FACTOR, 0, 0.7),
+            system("Wetter", "weather.missionFactor", "Passende Einsätze kommen bei ihrem Wetter so viel häufiger vor", Kind.FACTOR, 1, 20),
+            new Definition(Page.SYSTEM, "Wetter", "weather.fixed", "Wetter für alle", Kind.CHOICE, 0, 9,
+                    List.of("wechselt von selbst", "klar", "bewölkt", "Regen", "Sturm", "Gewitter", "Schnee", "Glatteis", "Nebel", "Hitze")),
+            system("Funktionen", "feature.weather", "Wetter", Kind.BOOLEAN, 0, 1),
+            system("Funktionen", "feature.traffic", "Staus und Sperrungen", Kind.BOOLEAN, 0, 1),
+            system("Funktionen", "feature.checkpoints", "Kontrollstellen, die Spieler selbst einrichten", Kind.BOOLEAN, 0, 1),
+            system("Funktionen", "feature.exercises", "Übungen, die Spieler selbst ansetzen", Kind.BOOLEAN, 0, 1),
+            system("Funktionen", "feature.patrols", "Streifenfahrten auf eigenen Strecken", Kind.BOOLEAN, 0, 1),
+            system("Funktionen", "feature.surprises", "Fehlalarme und Lagen, die anders sind als gemeldet", Kind.BOOLEAN, 0, 1),
+            system("Funktionen", "feature.procedures", "Bahnstrecken sperren, Suchgebiete, Bombenentschärfung in Abschnitten", Kind.BOOLEAN, 0, 1),
             system("Ausrückzeit hauptamtlicher Wachen", "turnout.containerSeconds", "Abrollbehälter aufziehen, auf jeder Wache, in Sekunden",
                     Kind.INTEGER, 0, 300),
             system("Ehrenamtliche Wachen", "volunteer.turnoutMinSeconds", "Kürzeste Ausrückzeit in Sekunden",
@@ -226,16 +283,51 @@ class SettingsService {
             system("Globale Großschadenslagen", "global.stagingHours", "Bereitstellungsraum so viele Stunden vor Beginn offen, 0 = erst mit dem Beginn",
                     Kind.INTEGER, 0, 72),
             system("Spielablauf", "staging.max", "Eigene Bereitstellungsräume je Spieler", Kind.INTEGER, 1, 20),
+            system("Spielablauf", "sites.max", "Vorgemerkte Bauplätze je Spieler", Kind.INTEGER, 1, 1000),
+            system("Fahrzeugmarkt", "trade.minPercent", "Niedrigster Preis in Prozent des heutigen Kaufpreises", Kind.INTEGER, 0, 100),
+            system("Fahrzeugmarkt", "trade.maxPercent", "Höchster Preis in Prozent des heutigen Kaufpreises, nie mehr als selbst bezahlt", Kind.INTEGER, 1, 100),
+            system("Fahrzeugmarkt", "trade.minDays", "So viele Tage muss ein Mitglied im Verbund sein", Kind.INTEGER, 0, 90),
+            system("Fahrzeugmarkt", "trade.perWeek", "Käufe und Verkäufe je Spieler in 7 Tagen", Kind.INTEGER, 0, 1000),
+            system("Fahrzeugmarkt", "trade.loans", "Gleichzeitig geliehene oder verliehene Fahrzeuge je Spieler", Kind.INTEGER, 0, 100),
+            system("Fahrzeugmarkt", "trade.loanDays", "Längster Verleih in Tagen", Kind.INTEGER, 1, 90),
+            number("Bank", "bank.maxCredit", "Höchster Kredit", 1_000_000_000),
+            number("Bank", "bank.perStation", "Kreditrahmen je fertigem Gebäude, bis zum höchsten Kredit", 1_000_000_000),
+            new Definition(Page.ECONOMY, "Bank", "bank.interest7", "Zinsen in Prozent für 7 Tage", Kind.DECIMAL, 0, 100),
+            new Definition(Page.ECONOMY, "Bank", "bank.interest14", "Zinsen in Prozent für 14 Tage", Kind.DECIMAL, 0, 100),
+            new Definition(Page.ECONOMY, "Bank", "bank.interest30", "Zinsen in Prozent für 30 Tage", Kind.DECIMAL, 0, 100),
+            new Definition(Page.ECONOMY, "Bank", "bank.lateFee", "Gebühr in Prozent auf den nicht gedeckten Teil einer Rate", Kind.DECIMAL, 0, 100),
+            number("Bank", "bank.minStations", "Kredit erst ab so vielen Gebäuden", 100),
+            number("Bank", "bank.minDays", "Kredit erst so viele Tage nach der Registrierung", 365),
             system("Kartengrenzen", "map.south", "Süden (Breitengrad)", Kind.DECIMAL, 47, 56),
             system("Kartengrenzen", "map.north", "Norden (Breitengrad)", Kind.DECIMAL, 47, 56),
             system("Kartengrenzen", "map.west", "Westen (Längengrad)", Kind.DECIMAL, 5, 16),
             system("Kartengrenzen", "map.east", "Osten (Längengrad)", Kind.DECIMAL, 5, 16),
+            system("Organisationen", "feature.org.thw", "Katastrophenschutz (THW)", Kind.BOOLEAN, 0, 1),
+            system("Organisationen", "feature.org.water", "Wasserrettung", Kind.BOOLEAN, 0, 1),
+            system("Organisationen", "feature.org.mountain", "Bergrettung", Kind.BOOLEAN, 0, 1),
+            system("Organisationen", "feature.org.sea", "Seenotrettung", Kind.BOOLEAN, 0, 1),
+            system("Organisationen", "feature.org.bundeswehr", "Bundeswehr", Kind.BOOLEAN, 0, 1),
+            system("Organisationen", "feature.org.federal-police", "Bundespolizei", Kind.BOOLEAN, 0, 1),
+            system("Organisationen", "feature.org.customs", "Zoll", Kind.BOOLEAN, 0, 1),
+            system("Organisationen", "feature.org.eod", "Kampfmittelräumdienst", Kind.BOOLEAN, 0, 1),
+            system("Organisationen", "feature.org.towing", "Abschleppdienst", Kind.BOOLEAN, 0, 1),
             system("Funktionen", "feature.chat", "Verbundschat", Kind.BOOLEAN, 0, 1),
             system("Funktionen", "feature.allianceBuildings", "Verbundsgebäude bauen", Kind.BOOLEAN, 0, 1),
             system("Funktionen", "feature.allianceMap", "Gebäude und Fahrzeuge der Verbundsmitglieder auf der Karte",
                     Kind.BOOLEAN, 0, 1),
             system("Funktionen", "feature.majorMissions", "Großlagen starten", Kind.BOOLEAN, 0, 1),
             system("Funktionen", "feature.allianceEvents", "Verbandsevents starten", Kind.BOOLEAN, 0, 1),
+            system("Funktionen", "feature.careers", "Laufbahn: Dienstgrade, Alter und Ruhestand des Personals", Kind.BOOLEAN, 0, 1),
+            system("Laufbahn des Personals", "staff.yearDays", "Ein Lebensjahr dauert so viele Tage", Kind.INTEGER, 1, 365),
+            system("Laufbahn des Personals", "staff.retireAge", "Ruhestand mit", Kind.INTEGER, 45, 80),
+            system("Laufbahn des Personals", "staff.rankMissions", "Einsätze bis zum zweiten Dienstgrad, der dritte braucht viermal, der vierte neunmal so viele", Kind.INTEGER, 1, 1000),
+            number("Einnahmen", "staff.promotionCredits", "Prämie je Beförderung einer Einsatzkraft", 100_000),
+            system("Funktionen", "feature.allianceBoard", "Termine, Umfragen und Forum im Verbund", Kind.BOOLEAN, 0, 1),
+            system("Funktionen", "feature.medals", "Auszeichnungen im Profil", Kind.BOOLEAN, 0, 1),
+            system("Funktionen", "feature.sitePlans", "Wachen auf der Karte vorplanen", Kind.BOOLEAN, 0, 1),
+            system("Funktionen", "feature.vehicleTrade", "Fahrzeuge im Verbund verkaufen und verleihen", Kind.BOOLEAN, 0, 1),
+            system("Funktionen", "feature.bank", "Bank mit Krediten", Kind.BOOLEAN, 0, 1),
+            system("Funktionen", "feature.friends", "Freundesliste", Kind.BOOLEAN, 0, 1),
             system("Funktionen", "feature.globalMissions", "Globale Großschadenslagen für alle Spieler", Kind.BOOLEAN, 0, 1),
             system("Funktionen", "feature.allianceAds", "Verbundswerbung auf Discord", Kind.BOOLEAN, 0, 1),
             system("Grafikpacks", "graphics.maxPacks", "Eigene Packs je Spieler", Kind.INTEGER, 1, 100),
@@ -268,9 +360,11 @@ class SettingsService {
             system("Funktionen", "feature.tickets", "Neue Tickets", Kind.BOOLEAN, 0, 1));
 
     private final GameSettings settings;
+    private final Catalog catalog;
     private final ApplicationEventPublisher events;
 
-    SettingsService(GameSettings settings, ApplicationEventPublisher events) {
+    SettingsService(GameSettings settings, Catalog catalog, ApplicationEventPublisher events) {
+        this.catalog = catalog;
         this.settings = settings;
         this.events = events;
     }
@@ -289,7 +383,7 @@ class SettingsService {
 
     List<Setting> of(Page page) {
         return DEFINITIONS.stream().filter(d -> d.page == page).map(d -> new Setting(d.group, d.key, d.label, d.kind,
-                d.min, d.max, settings.get(d.key))).toList();
+                d.min, d.max, settings.get(d.key), d.options)).toList();
     }
 
     /** @return Werte vor der Änderung, nur die tatsächlich geänderten */
@@ -316,13 +410,17 @@ class SettingsService {
         if (!before.isEmpty()) {
             events.publishEvent(new WorldChanged());
         }
+        if (before.keySet().stream().anyMatch(k -> k.startsWith(Organization.SETTING))) {
+            catalog.reload();
+            events.publishEvent(new CatalogChanged());
+        }
         return before;
     }
 
     private static void check(Definition d, JsonNode value) {
         boolean valid = value != null && switch (d.kind) {
             case BOOLEAN -> value.isBoolean();
-            case INTEGER -> value.isIntegralNumber() && value.canConvertToLong();
+            case INTEGER, CHOICE -> value.isIntegralNumber() && value.canConvertToLong();
             case DECIMAL, FACTOR -> value.isNumber();
         };
         if (!valid || d.kind != Kind.BOOLEAN && (value.asDouble() < d.min || value.asDouble() > d.max)) {

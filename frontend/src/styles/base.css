@@ -32,6 +32,11 @@
   --org-water: #0b7285;
   --org-mountain: #7f5539;
   --org-sea: #1b3a6b;
+  --org-bundeswehr: #5c6239;
+  --org-federal-police: #0f5132;
+  --org-customs: #7a6a1f;
+  --org-eod: #8a3b12;
+  --org-towing: #a86f00;
   --org-call: #1a1a1a;
 
   /* Einsatzstatus */
@@ -125,6 +130,11 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
 .org-water { --org: var(--org-water); }
 .org-mountain { --org: var(--org-mountain); }
 .org-sea { --org: var(--org-sea); }
+.org-bundeswehr { --org: var(--org-bundeswehr); }
+.org-federal-police { --org: var(--org-federal-police); }
+.org-customs { --org: var(--org-customs); }
+.org-eod { --org: var(--org-eod); }
+.org-towing { --org: var(--org-towing); }
 .org-call { --org: var(--org-call); }
 .phase-open { --phase: var(--mission-open); --phase-text: #fff; }
 .phase-short { --phase: var(--mission-short); --phase-text: #111; }
@@ -179,6 +189,9 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
 /* Kein Gebäude, deshalb eine eigene Form. */
 .marker-staging { width: 34px; height: 34px; border-radius: 50%; background: #2b2b2e; }
 .marker-staging b { position: absolute; top: -8px; right: -8px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; background: #fff; color: #111; font: 700 12px/18px var(--font-body); text-align: center; }
+/* Abgesetzter Abrollbehälter: Mulde mit Haken und Rippen, von der Seite. */
+.marker-container { width: 34px; height: 18px; border: 2px solid #fff; border-radius: 2px; background: repeating-linear-gradient(90deg, #7a1a1c 0 4px, #a3262a 4px 8px); box-shadow: 0 1px 4px rgb(0 0 0 / 60%); cursor: pointer; }
+.marker-container::before { content: ''; position: absolute; top: 2px; left: -4px; width: 4px; height: 8px; border: 2px solid #fff; border-right: 0; }
 /* Schulen des Teams gehören allen. */
 .marker-global { outline: 2px solid #fff; outline-offset: 2px; }
 .marker-mission { border-radius: 50% 50% 50% 4px; background: var(--phase); color: var(--phase-text); }
@@ -186,6 +199,8 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
 .marker-mission.phase-short::before { content: '!'; position: absolute; top: -8px; right: -8px; width: 16px; height: 16px; border: 2px solid #111; border-radius: 50%; background: #fff; color: #111; font: 800 12px/12px var(--font-body); text-align: center; }
 .marker-major { outline: 3px solid var(--brand-red); outline-offset: 2px; }
 .marker-special { box-shadow: 0 0 0 3px #111, 0 0 0 5px #fff; }
+/* Vorgeplant: noch keine Wache, nur ein Umriss. */
+.marker-planned.marker-planned { background: color-mix(in srgb, var(--org) 35%, #1d1d1f); border-style: dashed; opacity: 0.85; }
 .marker-building { border-radius: 5px; background: var(--org); }
 .marker-member { width: 22px; height: 22px; opacity: 0.8; border-style: dashed; }
 .marker-site { opacity: 0.75; outline: 2px dashed #e0a526; outline-offset: 1px; }

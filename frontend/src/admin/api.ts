@@ -1,7 +1,7 @@
 import { request, upload } from '@/lib/api'
-import type { HolidayKey, AllianceAd, AllianceEvents, AllianceImageKind, AllianceProfile as OwnProfile, RankDraft as AllianceRankDraft, Article, Booster, Building, CreatorPlan, DutyHours, GalleryEntry, GameEvent, GlobalSchool, Gift, PersonKind, Ticket, TicketState, SpecialReward, StagingArea, TicketThread, Transaction, Vehicle } from '@/lib/types'
+import type { AllianceBoard, EarnedMedal, ForumPost, HolidayKey, Medal, AllianceAd, AllianceEvents, AllianceImageKind, AllianceProfile as OwnProfile, RankDraft as AllianceRankDraft, Article, Booster, Building, CreatorPlan, DutyHours, GalleryEntry, GameEvent, GlobalSchool, Gift, PersonKind, Ticket, TicketState, SpecialReward, StagingArea, TicketThread, Transaction, Vehicle } from '@/lib/types'
 import type {
-  Account, Address, AdminSession, HolidayOverview, HolidayPlan, GlobalArea, GlobalSchoolDraft, AiAttempt, AiState, LoginsState, MailState, MilestoneOverview, MilestonePlan, QuestAdminOverview, QuestPlan, NewsletterAdmin, RadioLines, DiscordGiveaway, DiscordMode, DiscordOptions, DiscordPortal, DiscordState, DiscordTikTok, ServerUsage, UsageSample, AllianceDetail, AllianceImage, AllianceRow, Announcement, AuditEntry, BoosterGrant, BoosterOverview, CreatorAdminCode, CreatorOverview, CreatorPlayer, BulkOverview, BulkRequest,
+  Account, Address, AdminSession, HolidayOverview, HolidayPlan, GlobalArea, GlobalSchoolDraft, AiAttempt, AiState, LoginsState, MailState, MilestoneOverview, MilestonePlan, MedalOverview, QuestAdminOverview, QuestPlan, NewsletterAdmin, RadioLines, DiscordGiveaway, DiscordMode, DiscordOptions, DiscordPortal, DiscordState, DiscordTikTok, ServerUsage, UsageSample, AllianceDetail, AllianceImage, AllianceRow, Announcement, AuditEntry, BoosterGrant, BoosterOverview, CreatorAdminCode, CreatorOverview, CreatorPlayer, BulkOverview, BulkRequest,
   CallsignScheme, Choices, Communication, ContentData, ContentItem, ContentKind, ContentVersion, DashboardData,
   DeployRequest, Deployment, Economy, EventDraft, EventRow, EventTemplate, GraphicsWork, Icon, IpBlock, Login, LoginKind,
   MeasureRequest, MessageCase, MissionContent, MissionDetail, ModerationWaiting, Named, Permission, PlayerDetail, PlayerRow,
@@ -111,6 +111,9 @@ export const adminApi = {
   allianceEvents: (id: number) => get<AllianceEvents>(`/alliances/${id}/events`),
   startAllianceEvent: (id: number, plan: { name: string; lat: number; lon: number; radius: number; minutes: number }) => post<AllianceEvents>(`/alliances/${id}/events`, plan),
   stopAllianceEvent: (id: number) => remove(`/alliances/${id}/events/running`),
+  allianceBoard: (id: number) => get<AllianceBoard>(`/alliances/${id}/board`),
+  alliancePosts: (id: number, topic: number) => get<ForumPost[]>(`/alliances/${id}/board/topics/${topic}`),
+  removeFromBoard: (id: number, kind: string, item: number) => remove<AllianceBoard>(`/alliances/${id}/board/${kind}/${item}`),
   setTax: (id: number, percent: number) => put(`/alliances/${id}/tax`, { percent }),
   dissolveAlliance: (id: number) => remove(`/alliances/${id}`),
   mergeAlliance: (id: number, sourceId: number) => post(`/alliances/${id}/merge`, { sourceId }),
@@ -144,6 +147,12 @@ export const adminApi = {
   saveGlobalSchool: (id: number | undefined, school: GlobalSchoolDraft) =>
     id === undefined ? post<GlobalSchool>('/global-schools', school) : put<GlobalSchool>(`/global-schools/${id}`, school),
   deleteGlobalSchool: (id: number) => remove<void>(`/global-schools/${id}`),
+  medals: () => get<MedalOverview>('/medals'),
+  saveMedals: (medals: Medal[]) => put<MedalOverview>('/medals', { medals }),
+  resetMedals: () => remove<MedalOverview>('/medals'),
+  playerMedals: (id: number) => get<EarnedMedal[]>(`/medals/players/${id}`),
+  giveMedal: (id: number, key: string) => post<EarnedMedal[]>(`/medals/players/${id}/${key}`),
+  takeMedal: (id: number, key: string) => remove<EarnedMedal[]>(`/medals/players/${id}/${key}`),
   quests: () => get<QuestAdminOverview>('/quests'),
   saveQuests: (plan: QuestPlan) => put<QuestAdminOverview>('/quests', plan),
   resetQuests: () => remove<QuestAdminOverview>('/quests'),

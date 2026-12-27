@@ -112,6 +112,7 @@ Nach dem Wiedereinschalten sehen Spieler die Schilder im Verbund, sobald sie neu
 | Wirtschaft | Wirtschaft | Preise und Vergütung, Auswertung |
 | Ränge | Wirtschaft | Ränge der Spieler, Schwellen und Prämien |
 | Events | Events | zeitlich begrenzte Aktionen |
+| Auszeichnungen | Booster | Ziele und Credits, Verleihen von Hand |
 | Booster und Belohnungen | Booster | Booster vergeben, besondere Belohnungen planen |
 | Moderation | Meldungen bearbeiten | gemeldete Nachrichten und Profile, Wortfilter |
 | Kommunikation | Ankündigungen | Banner, Neuigkeiten, Nachrichten an viele |
@@ -515,6 +516,12 @@ Booster und auf Wunsch ein eigener Text. Dazu kommen die Zahl je Spieler und der
 - Änderungen gelten ab dem nächsten Zeitraum. „Auf Vorgabe zurücksetzen“ stellt die Listen des Spiels wieder her
 - Oben in jeder Liste steht, wie viele der laufenden Missionen geschafft und abgeholt sind
 
+## Auszeichnungen
+
+Die Seite „Auszeichnungen“ (Recht „Booster“) zeigt alle Auszeichnungen mit Ziel, Credits und Zahl der Inhaber. Das Spiel verleiht sie alle paar Minuten von selbst. Änderst du ein Ziel, behalten
+Spieler, was sie schon haben. Von Hand verleihst du sie in der Spielerakte unter „Auszeichnungen“. Dort nimmst du sie auch wieder, die Credits behält der Spieler und von selbst kommt sie nicht zurück. Termine, Umfragen und Forum eines Verbunds siehst du beim Verbund und kannst dort einzelne
+Einträge löschen.
+
 ## Feiertage
 
 Recht `BOOSTERS`. Zu jedem Feiertag gehören ein Zeitraum, das Aussehen des Spiels und eigene Missionen. Er beginnt und endet von selbst um Mitternacht.
@@ -786,6 +793,32 @@ Verbundsgebäude, Großlagen, Tickets und Notrufabfrage.
 
 Der Einsatzradius legt fest, wie weit Einsätze von einer Wache entfernt liegen, voreingestellt sind 3000 m. Beim Bauen
 sehen Spieler ihn als Kreis auf der Karte. Wasser-, Berg- und Seenotrettung decken das 2,5-Fache ab, mindestens 10 km.
+
+### Organisationen, Abläufe und Verkehr
+
+Alles auf der Seite „System“, die Preise und Prämien dazu unter „Wirtschaft“:
+
+- **Organisationen:** Bundeswehr, Bundespolizei, Zoll, Kampfmittelräumdienst, Abschleppdienst, THW, Wasser-, Berg- und Seenotrettung lassen sich einzeln abschalten. Gebäude und Fahrzeuge
+  bleiben den Spielern, es gibt nur keine neuen Einsätze und Käufe. Einsätze, bei denen eine solche Organisation nur hilft, bleiben lösbar
+- **Bundeswehr:** Wartezeiten der Amtshilfe, Größe der Sofortbereitschaft und Tempo der Kolonne. Die Ausrückzeiten stehen bei den hauptamtlichen Wachen
+- **Kontrollen, Streifen, Übungen:** Dauer, Anzahl, wie oft etwas gefunden wird und wie viele Übungen es am Tag gibt
+- **Besondere Abläufe:** Dauer der Streckensperrung, Anteile für Suche und Bombenentschärfung
+- **Fehlalarme:** Anteile der Einsätze, die harmloser, schlimmer oder gar keine sind
+- **Wetter:** wie stark es bremst und wie viel häufiger passende Einsätze kommen. „Wetter für alle“ legt es für ganz Deutschland fest
+- **Staus und Sperrungen:** Häufigkeit, Dauer, Anteil der Sperrungen und wie langsam es im Stau wird
+
+Unter „Funktionen“ schaltest du jeden dieser Bereiche ganz ab.
+
+### Fahrzeugmarkt und Bank
+
+Damit niemand über Zweitkonten Geld verschiebt, hat der Fahrzeugmarkt eine Preisspanne, eine Wartezeit für neue Mitglieder und eine Grenze je Woche („System“ → „Fahrzeugmarkt“). Geschenkte Fahrzeuge
+lassen sich nur verleihen, und wer einen Kredit hat, kann mit Mitgliedern keine Fahrzeuge handeln (Leihen geht) und nichts in die Verbundskasse einzahlen. Kreditrahmen, Zinsen und Gebühren stehen unter „Wirtschaft“ → „Bank“. Fahrzeuge oder
+Gebäude nimmt die Bank nie.
+
+### Laufbahn des Personals
+
+„System“ → „Laufbahn des Personals“ legt fest, wie lange ein Lebensjahr dauert, wann der Ruhestand kommt und wie viele Einsätze eine Beförderung braucht. Die Namen der Dienstgrade je Organisation
+stehen unter „Texte und Symbole“. Wer in den Ruhestand geht, bekommt sofort einen gleich ausgebildeten Nachfolger.
 
 ## Server und KI
 

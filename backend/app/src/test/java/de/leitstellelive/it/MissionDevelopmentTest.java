@@ -238,6 +238,17 @@ class MissionDevelopmentTest extends IntegrationTest {
     }
 
     @Test
+    void whatTurnsOutWorseEscalatesEvenIfTheFirstVehicleSuffices() {
+        Client player = player();
+        long car = vehicle(player, station(player));
+        long mission = escalating(player, ONE_LF, 300, 111, SHED);
+        db.sql("UPDATE missions SET surprise = 'WORSE' WHERE id = :id").param("id", mission).update();
+        player.alarm(mission, car);
+        eventually().untilAsserted(() -> assertThat(missionView(player, mission).get("keyword").asText()).isEqualTo(template(SHED).keyword()));
+        assertThat(missionView(player, mission).get("reports")).extracting(r -> r.get("text").asText()).contains("Die Lage ist schlimmer als gemeldet.");
+    }
+
+    @Test
     void escalationKeepsAMinimumShareOfWorkOpen() {
         Client player = player();
         vehicle(player, station(player));

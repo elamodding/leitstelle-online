@@ -75,7 +75,7 @@ class SeedLoaderTest extends IntegrationTest {
     void theOwnSchoolTeachesEverythingAStationNeeds() {
         java.util.Set<String> missing = new java.util.TreeSet<>();
         for (var station : catalog.buildingTypes()) {
-            var schools = catalog.buildingTypes().stream().filter(b -> b.org().equals(station.org()) && b.key().endsWith("schule")).toList();
+            var schools = catalog.buildingTypes().stream().filter(b -> b.org().equals(station.org()) && b.key().matches(".*(schule|akademie|ausbildungszentrum)")).toList();
             for (var training : catalog.trainings()) {
                 if (training.active() && catalog.isUseful(training, station) && schools.stream().noneMatch(s -> training.isTaughtAt(s.key()))) {
                     missing.add(station.key() + " ohne " + training.key());

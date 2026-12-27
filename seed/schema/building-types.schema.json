@@ -21,7 +21,12 @@
           "thw",
           "water",
           "mountain",
-          "sea"
+          "sea",
+          "bundeswehr",
+          "federal-police",
+          "customs",
+          "eod",
+          "towing"
         ]
       },
       "cost": {
@@ -245,6 +250,10 @@
           "minBuildings": {
             "type": "integer",
             "minimum": 0
+          },
+          "needs": {
+            "type": "string",
+            "pattern": "^[a-z0-9-]+$"
           },
           "startAreas": {
             "type": "array",

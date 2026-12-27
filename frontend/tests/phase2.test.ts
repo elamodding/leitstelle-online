@@ -35,7 +35,7 @@ function mission(id: number, extra: Partial<Mission> = {}): Mission {
     vehiclesEnroute: 0,
     vehiclesOnSite: 0,
     durationSeconds: 100,
-    workRemainingMs: 100_000,
+    phases: [], workRemainingMs: 100_000,
     queued: [],
     persons: [],
     requirements: [open],

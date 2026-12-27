@@ -152,23 +152,30 @@ public class WorldService {
         limits.put("missionRadius", radius);
         limits.put("terrainRadius", PlaceService.terrainReach(radius));
         limits.put("callBonus", settings.getDouble("calls.bonus"));
+        limits.put("extraBonus", settings.getDouble("missions.extraBonus"));
+        limits.put("standbyVehicles", settings.getLong("aid.standby"));
         limits.put("leaderBonus", settings.getDouble("missions.leaderBonus"));
         limits.put("leaderVehicles", settings.getLong("missions.leaderVehicles"));
         limits.put("graphicPacks", settings.getLong("graphics.maxPacks"));
         limits.put("graphicImages", settings.getLong("graphics.maxImages"));
         limits.put("graphicMegabytes", settings.getLong("graphics.maxMegabytes"));
         limits.put("graphicLights", settings.getLong("graphics.maxLights"));
+        limits.put("plannedSites", settings.getLong("sites.max"));
+        limits.put("loanDays", settings.getLong("trade.loanDays"));
         limits.put("stagingAreas", settings.getLong("staging.max"));
         limits.put("globalStagingHours", settings.getLong("global.stagingHours"));
         limits.put("dispatchers", settings.getLong("dispatch.maxPerCenter"));
         limits.put("dispatchPerDay", settings.getLong("dispatch.perDay"));
         limits.put("dispatchTrainingMinutes", settings.getDouble("dispatch.trainingMinutes") * settings.getDouble("trainings.durationFactor"));
         limits.put("dispatchCredits", settings.getDouble("dispatch.creditsFactor"));
+        limits.put("checkpointMinutes", settings.getLong("checkpoint.maxMinutes"));
+        limits.put("checkpointCredits", settings.getDouble("checkpoint.creditsPerMinute") * settings.getDouble("economy.missionCreditsFactor"));
+        limits.put("exercisesPerDay", settings.getLong("exercise.perDay"));
         limits.put("dispatcherCost", settings.getLong("dispatch.hireCost"));
         limits.put("salaryPerHour", settings.getLong("staff.salaryPerHour"));
         Map<String, Boolean> features = new TreeMap<>();
         for (String key : List.of("chat", "allianceBuildings", "allianceMap", "majorMissions", "allianceEvents", "globalMissions", "allianceAds", "tickets", "emergencyCalls",
-                "graphicPacks", "graphicGallery", "callTalk", "dailyRewards", "boosters", "dispatchCenter", "radioVoice", "onlineList", "quests", "staging")) {
+                "graphicPacks", "graphicGallery", "callTalk", "dailyRewards", "boosters", "dispatchCenter", "radioVoice", "onlineList", "quests", "staging", "weather", "checkpoints", "exercises", "patrols", "traffic", "allianceBoard", "medals", "friends", "sitePlans", "vehicleTrade", "bank")) {
             features.put(key, settings.getBoolean("feature." + key));
         }
         features.put("aiRating", ai.active());

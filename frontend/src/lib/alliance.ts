@@ -10,11 +10,16 @@ export const RIGHTS: { key: Right; label: string; hint: string }[] = [
   { key: 'SCHOOLS', label: 'Schulen', hint: 'Schulen des Verbunds bauen und erweitern' },
   { key: 'MAJOR', label: 'Großlagen', hint: 'Großlagen starten und beenden' },
   { key: 'EVENTS', label: 'Events', hint: 'Verbandsevents starten und beenden' },
-  { key: 'CHAT', label: 'Chat', hint: 'Nachrichten anderer im Verbundschat löschen' },
+  { key: 'CHAT', label: 'Chat', hint: 'Nachrichten anderer im Chat und im Forum löschen' },
+  { key: 'BOARD', label: 'Termine und Umfragen', hint: 'Termine und Umfragen anlegen, Themen im Forum anheften und schließen' },
+  { key: 'RADIO', label: 'Sprechwünsche', hint: 'Sprechwünsche der anderen Mitglieder beantworten, außer jemand möchte das nicht' },
 ]
 /** Seiten des Verbundfensters. */
 export const PAGES = [
   { key: 'overview', label: 'Übersicht', icon: 'windows' },
+  { key: 'calendar', label: 'Kalender', icon: 'calendar' },
+  { key: 'polls', label: 'Umfragen', icon: 'chart' },
+  { key: 'forum', label: 'Forum', icon: 'radio' },
   { key: 'members', label: 'Mitglieder und Ränge', icon: 'people' },
   { key: 'requests', label: 'Bewerbungen', icon: 'mail' },
   { key: 'treasury', label: 'Kasse', icon: 'coins' },
@@ -22,6 +27,7 @@ export const PAGES = [
   { key: 'courses', label: 'Lehrgänge', icon: 'school' },
   { key: 'majors', label: 'Großlagen', icon: 'missions' },
   { key: 'events', label: 'Events', icon: 'bolt' },
+  { key: 'market', label: 'Fahrzeugmarkt', icon: 'coins' },
   { key: 'ads', label: 'Werbung', icon: 'radio' },
   { key: 'rules', label: 'Regeln', icon: 'rules' },
   { key: 'profile', label: 'Gestalten', icon: 'palette' },

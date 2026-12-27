@@ -6,6 +6,7 @@ import de.leitstellelive.buildings.BuildingService;
 import de.leitstellelive.content.Catalog.BuildingType;
 import de.leitstellelive.content.Catalog.Extension;
 import de.leitstellelive.content.Catalog.MissionTemplate;
+import de.leitstellelive.content.WeatherService;
 import de.leitstellelive.content.Catalog;
 import de.leitstellelive.core.DayNight;
 import de.leitstellelive.core.GameEvents.BuildingChanged;
@@ -20,7 +21,9 @@ import de.leitstellelive.routing.LatLon;
 import de.leitstellelive.vehicles.VehicleRepository.Vehicle;
 import de.leitstellelive.vehicles.VehicleRepository;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -52,15 +55,15 @@ public class MissionGenerator implements JobHandler {
     private record Player(double speed, Instant lastSeen, int maxWaiting, boolean pauseAway) {
     }
 
-    /** @param possible alle Vorlagen, die gerade in Frage kamen */
-    private record Pick(MissionTemplate template, List<MissionTemplate> possible) {
+    /** @param station Wache, bei der er entsteht @param possible alle Vorlagen, die gerade in Frage kamen */
+    private record Pick(MissionTemplate template, Building station, List<MissionTemplate> possible) {
     }
 
     /**
      * @param perOrg Zahl der eigenen Fahrzeuge je Organisation
      * @param units  einsatzbereite Fahrzeuge mit ihrer Besatzung
      */
-    private record Fleet(Map<String, Integer> perOrg, List<RequirementRule.Unit> units, PersonCare.Ability ability) {
+    record Fleet(Map<String, Integer> perOrg, List<RequirementRule.Unit> units, PersonCare.Ability ability) {
     }
 
     private final JdbcClient db;
@@ -77,11 +80,13 @@ public class MissionGenerator implements JobHandler {
     private final DayNight dayNight;
     private final JobService jobs;
     private final EventService gameEvents;
+    private final WeatherService weather;
 
     MissionGenerator(JdbcClient db, BuildingService buildings, VehicleRepository vehicles, MissionRepository missions,
                      MissionService missionService, PersonCare care, RequirementRules rules, Json json,
                      LocationFinder locations, Catalog catalog,
-                     GameSettings settings, DayNight dayNight, JobService jobs, EventService gameEvents) {
+                     GameSettings settings, DayNight dayNight, JobService jobs, EventService gameEvents, WeatherService weather) {
+        this.weather = weather;
         this.db = db;
         this.buildings = buildings;
         this.vehicles = vehicles;
@@ -253,7 +258,7 @@ public class MissionGenerator implements JobHandler {
             if (pick == null) {
                 return Optional.empty();
             }
-            Optional<Long> created = create(userId, pick, around, free, calls, i == ATTEMPTS);
+            Optional<Long> created = create(userId, pick, calls, i == ATTEMPTS);
             if (created.isPresent()) {
                 return created;
             }
@@ -266,16 +271,10 @@ public class MissionGenerator implements JobHandler {
      *
      * @param anywhere statt an einem Ort aus der Karte notfalls an einer Adresse
      */
-    private Optional<Long> create(long userId, Pick pick, List<Building> around, List<Building> free, DoublePredicate calls, boolean anywhere) {
+    private Optional<Long> create(long userId, Pick pick, DoublePredicate calls, boolean anywhere) {
         MissionTemplate template = pick.template;
-        ThreadLocalRandom random = ThreadLocalRandom.current();
-        boolean asCall = calls.test(random.nextDouble());
-        // Der Einsatz liegt bei einer Wache, die zu ihm passt.
-        List<Building> fitting = fitting(template, around).stream().filter(free::contains).toList();
-        // Vorlagen, die ein Event mit Gebiet nennt, kommen möglichst dort vor.
-        List<Building> inArea = fitting.stream().filter(b -> gameEvents.isBoosted(template.key(), b.position())).toList();
-        List<Building> stations = inArea.isEmpty() ? fitting : inArea;
-        Building station = stations.get(random.nextInt(stations.size()));
+        Building station = pick.station;
+        boolean asCall = calls.test(ThreadLocalRandom.current().nextDouble());
         return locations.find(station.position(), settings.getDouble("missions.radiusMeters"), extraRadius(station, template),
                         template.locationTypes(), anywhere)
                 .map(l -> missionService.createAt(station.id(), userId, template, l.position(), l.address(),
@@ -314,6 +313,15 @@ public class MissionGenerator implements JobHandler {
         List<StationProfile> usable = profiles(buildings.usableBy(userId));
         Fleet fleet = fleet(userId, v -> true);
         return catalog.missionTemplates().stream().filter(t -> isPossible(t, usable, fleet)).toList();
+    }
+
+    /** Eigene Gebäude und die des Verbunds mit allem, wofür sie zählen. */
+    List<StationProfile> usable(long userId) {
+        return profiles(buildings.usableBy(userId));
+    }
+
+    Fleet fleet(long userId) {
+        return fleet(userId, v -> true);
     }
 
     /** Vorlagen, die zurzeit bei dieser eigenen Wache entstehen können. */
@@ -397,21 +405,43 @@ public class MissionGenerator implements JobHandler {
             }
         });
         // Saisonale Vorlagen kommen nur vor, solange ein Event sie nennt.
-        List<MissionTemplate> unlocked = Stream.concat(catalog.missionTemplates().stream(),
-                        catalog.seasonalTemplates().stream().filter(t -> boost.containsKey(t.key())))
-                .filter(t -> isPossible(t, usable, fleet) && near(t, stations).stream().anyMatch(free::contains)
-                        && (!strict || fits(t, stations))).toList();
-        int total = unlocked.stream().mapToInt(t -> t.weight() * boost.getOrDefault(t.key(), 1)).sum();
-        if (total <= 0) {
+        List<MissionTemplate> unlocked = new ArrayList<>();
+        Map<Building, Map<MissionTemplate, Double>> perStation = new LinkedHashMap<>();
+        Instant now = Sql.now();
+        Stream.concat(catalog.missionTemplates().stream(), catalog.seasonalTemplates().stream().filter(t -> boost.containsKey(t.key())))
+                .filter(t -> isPossible(t, usable, fleet) && (!strict || fits(t, stations))).forEach(t -> {
+                    List<Building> near = near(t, stations).stream().filter(free::contains).filter(b -> weather.suits(t, b.position(), now)).toList();
+                    if (!near.isEmpty()) {
+                        unlocked.add(t);
+                    }
+                    near.forEach(b -> perStation.computeIfAbsent(b, k -> new LinkedHashMap<>()).put(t, t.weight() * weather.missionFactor(t)
+                            * (boost.containsKey(t.key()) && gameEvents.isBoosted(t.key(), b.position()) ? boost.get(t.key()) : 1)));
+                });
+        // Erst die Wache, dann der Einsatz: Sonst bekämen Wachen mit vielen verschiedenen Einsätzen fast alle. Wo ein Event
+        // etwas häufiger macht, entsteht entsprechend mehr.
+        Map<Building, Double> shares = new LinkedHashMap<>();
+        perStation.forEach((station, templates) -> shares.put(station, templates.values().stream().mapToDouble(w -> w).sum()
+                / templates.keySet().stream().mapToDouble(t -> t.weight() * weather.missionFactor(t)).sum()));
+        Building station = draw(shares);
+        MissionTemplate template = station == null ? null : draw(perStation.get(station));
+        return template == null ? null : new Pick(template, station, unlocked);
+    }
+
+    /** Zieht nach Gewicht, {@code null} ohne Auswahl. */
+    private static <T> T draw(Map<T, Double> weights) {
+        double total = weights.values().stream().mapToDouble(w -> w).sum();
+        if (!(total > 0)) {
             return null;
         }
-        int ticket = ThreadLocalRandom.current().nextInt(total);
-        for (MissionTemplate template : unlocked) {
-            ticket -= template.weight() * boost.getOrDefault(template.key(), 1);
+        double ticket = ThreadLocalRandom.current().nextDouble(total);
+        T last = null;
+        for (Map.Entry<T, Double> entry : weights.entrySet()) {
+            last = entry.getKey();
+            ticket -= entry.getValue();
             if (ticket < 0) {
-                return new Pick(template, unlocked);
+                break;
             }
         }
-        return null;
+        return last;
     }
 }

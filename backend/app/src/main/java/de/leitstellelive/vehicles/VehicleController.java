@@ -5,6 +5,8 @@ import de.leitstellelive.moderation.TextFilter;
 import de.leitstellelive.users.SessionUser;
 import de.leitstellelive.vehicles.VehicleRepository.Vehicle;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
@@ -35,7 +37,8 @@ class VehicleController {
     record StationRequest(@NotNull(message = "Die Wache fehlt.") Long buildingId) {
     }
 
-    record EquipmentRequest(@NotBlank(message = "Die Ausrüstung fehlt.") String type) {
+    record EquipmentRequest(@NotBlank(message = "Die Ausrüstung fehlt.") String type,
+                            @Min(value = 1, message = "Mindestens 1.") @Max(value = 20, message = "Höchstens 20 auf einmal.") Integer count) {
     }
 
     /** @param vehicleId fehlt zum Abladen */
@@ -55,7 +58,7 @@ class VehicleController {
     @PostMapping("/api/v1/buildings/{id}/equipment")
     Building buyEquipment(@AuthenticationPrincipal SessionUser user, @PathVariable long id,
                           @Valid @RequestBody EquipmentRequest body) {
-        return equipment.buy(user.id(), id, body.type);
+        return equipment.buy(user.id(), id, body.type, body.count == null ? 1 : body.count);
     }
 
     @PutMapping("/api/v1/equipment/{id}/vehicle")
@@ -99,6 +102,15 @@ class VehicleController {
     @PostMapping("/api/v1/vehicles/{id}/air-horn")
     Vehicle fitAirHorn(@AuthenticationPrincipal SessionUser user, @PathVariable long id) {
         return vehicles.fitAirHorn(user.id(), id);
+    }
+
+    record PartnerRequest(Long partnerId) {
+    }
+
+    /** Koppelt es fest an ein anderes, ohne {@code partnerId} endet die Kopplung. */
+    @PutMapping("/api/v1/vehicles/{id}/partner")
+    Vehicle pair(@AuthenticationPrincipal SessionUser user, @PathVariable long id, @RequestBody PartnerRequest body) {
+        return vehicles.pair(user.id(), id, body.partnerId);
     }
 
     @PatchMapping("/api/v1/vehicles/{id}")

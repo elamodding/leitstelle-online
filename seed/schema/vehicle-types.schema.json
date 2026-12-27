@@ -25,7 +25,12 @@
           "thw",
           "water",
           "mountain",
-          "sea"
+          "sea",
+          "bundeswehr",
+          "federal-police",
+          "customs",
+          "eod",
+          "towing"
         ]
       },
       "minCrew": {
@@ -99,10 +104,18 @@
             "enum": [
               "seg",
               "air",
-              "police-air"
+              "police-air",
+              "water-police",
+              "care",
+              "military-police",
+              "sar",
+              "federal-air"
             ]
           },
           "starter": {
+            "type": "boolean"
+          },
+          "noLights": {
             "type": "boolean"
           },
           "category": {

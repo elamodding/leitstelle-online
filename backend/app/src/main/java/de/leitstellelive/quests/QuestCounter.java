@@ -116,7 +116,7 @@ public class QuestCounter {
     private void finished(MissionFinished e, Map<Long, List<Count>> counts) {
         Finished mission = db.sql("SELECT user_id, org, alliance_id IS NOT NULL AS shared, major, alliance_event_id IS NOT NULL AS event, dispatcher IS NOT NULL AS automatic, "
                         + "coalesce(call_correct, false) AS correct, (SELECT count(*) FROM mission_persons p WHERE p.mission_id = m.id) AS persons "
-                        + "FROM missions m WHERE id = :id").param("id", e.missionId())
+                        + "FROM missions m WHERE id = :id AND coalesce(m.special, '') NOT IN ('TEST', 'EXERCISE')").param("id", e.missionId())
                 .query((rs, i) -> new Finished(rs.getLong("user_id"), rs.getString("org"), rs.getBoolean("shared"), rs.getBoolean("major"), rs.getBoolean("event"),
                         rs.getBoolean("automatic"), rs.getBoolean("correct"), rs.getInt("persons"))).optional().orElse(null);
         if (mission == null) {

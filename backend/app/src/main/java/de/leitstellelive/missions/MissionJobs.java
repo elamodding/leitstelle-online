@@ -35,11 +35,12 @@ final class MissionJobs {
         private final PersonnelService personnel;
         private final CourseService courses;
         private final ApplicationEventPublisher events;
+        private final ContainerService containers;
         private final TransactionTemplate tx;
 
         VehicleArrivalHandler(VehicleRepository vehicles, BuildingService buildings, StagingAreas staging, MissionService missions,
                               TransportService transports, PersonnelService personnel, CourseService courses,
-                              ApplicationEventPublisher events, TransactionTemplate tx) {
+                              ContainerService containers, ApplicationEventPublisher events, TransactionTemplate tx) {
             this.vehicles = vehicles;
             this.buildings = buildings;
             this.staging = staging;
@@ -47,6 +48,7 @@ final class MissionJobs {
             this.transports = transports;
             this.personnel = personnel;
             this.courses = courses;
+            this.containers = containers;
             this.events = events;
             this.tx = tx;
         }
@@ -69,7 +71,7 @@ final class MissionJobs {
                 missions.arrive(vehicle.missionId(), vehicleId);
             } else if (vehicle.status() == 7) {
                 transports.arrive(vehicle);
-            } else if (vehicle.status() == 1) {
+            } else if (vehicle.status() == 1 && !containers.arrive(vehicle)) {
                 var home = vehicle.stagingId() != null ? staging.position(vehicle.stagingId())
                         : buildings.find(vehicle.buildingId()).orElseThrow().position();
                 tx.executeWithoutResult(status -> {
@@ -82,6 +84,7 @@ final class MissionJobs {
                 }
                 // Vielleicht ist damit jemand zurück, den ein anderes Fahrzeug zum Ausrücken braucht.
                 personnel.crewWaiting(vehicle.buildingId());
+                containers.continueErrand(vehicleId);
             }
             return null;
         }
@@ -230,6 +233,27 @@ final class MissionJobs {
         @Override
         public Instant run(long missionId) {
             missions.finish(missionId);
+            return null;
+        }
+    }
+
+    @Component
+    static class PhaseHandler implements JobHandler {
+
+        private final MissionService missions;
+
+        PhaseHandler(MissionService missions) {
+            this.missions = missions;
+        }
+
+        @Override
+        public String type() {
+            return MissionService.PHASE_JOB;
+        }
+
+        @Override
+        public Instant run(long missionId) {
+            missions.phase(missionId);
             return null;
         }
     }

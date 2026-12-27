@@ -47,6 +47,18 @@ class RouteEngineTest {
         assertThat(Arrays.stream(route.points()).anyMatch(p -> p[1] > 50.009)).isTrue();
     }
 
+    /** Mitten auf der einzigen Straße gibt es keinen Weg außen herum, neben der Strecke stört die Sperrung nicht. */
+    @Test
+    void detourAvoidsClosedRoads() {
+        GHPoint from = new GHPoint(50.0, 11.0);
+        GHPoint to = new GHPoint(50.0, 11.02);
+        var direct = engine.route(from, to).orElseThrow();
+        double[] middle = direct.points()[direct.points().length / 2];
+        assertThat(engine.route(from, to, List.of(new GHPoint(middle[1], middle[0]))).map(RouteEngine.Route::timeMs))
+                .isNotEqualTo(java.util.Optional.of(direct.timeMs()));
+        assertThat(engine.route(from, to, List.of(new GHPoint(50.2, 11.3))).orElseThrow().timeMs()).isEqualTo(direct.timeMs());
+    }
+
     @Test
     void timesAreMonotonicAndFasterOnMainRoad() {
         var route = engine.route(new GHPoint(50.0, 11.0), new GHPoint(50.0, 11.02)).orElseThrow();

@@ -6,7 +6,7 @@ import type { Mission, RequirementStatus, Route } from '@/lib/types'
 
 const mission = {
   durationSeconds: 100,
-  workRemainingMs: 100_000, workSpeed: 1,
+  phases: [], workRemainingMs: 100_000, workSpeed: 1,
   vehiclesEnroute: 0,
   vehiclesOnSite: 0,
   queued: [], requirements: [], withEnroute: [], persons: [],

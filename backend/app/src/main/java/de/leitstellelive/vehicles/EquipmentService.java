@@ -41,10 +41,12 @@ public class EquipmentService {
     private final EconomyService economy;
     private final Prices prices;
     private final Resale resale;
+    private final DroppedContainers containers;
     private final ApplicationEventPublisher events;
 
     EquipmentService(JdbcClient db, VehicleRepository vehicles, BuildingService buildings, Catalog catalog,
-                     EconomyService economy, Prices prices, Resale resale, ApplicationEventPublisher events) {
+                     EconomyService economy, Prices prices, Resale resale, DroppedContainers containers,
+                     ApplicationEventPublisher events) {
         this.db = db;
         this.vehicles = vehicles;
         this.buildings = buildings;
@@ -52,6 +54,7 @@ public class EquipmentService {
         this.economy = economy;
         this.prices = prices;
         this.resale = resale;
+        this.containers = containers;
         this.events = events;
     }
 
@@ -69,6 +72,16 @@ public class EquipmentService {
         economy.book(userId, -prices.vehicle(type.cost()), "Ausrüstung: " + type.shortName(), "equipment", id);
         buildings.requireFirstVehicleAffordable(userId);
         return buildings.find(buildingId).orElseThrow();
+    }
+
+    /** Mehrmals dieselbe Ausrüstung. Reicht Geld oder Platz nicht für alle, wird nichts gekauft. */
+    @Transactional
+    public Building buy(long userId, long buildingId, String key, int count) {
+        Building building = null;
+        for (int i = 0; i < count; i++) {
+            building = buy(userId, buildingId, key);
+        }
+        return building;
     }
 
     /** Stellt Ausrüstung ohne Bezahlung in die Wache (Admin-Bereich). */
@@ -174,6 +187,7 @@ public class EquipmentService {
     public Building load(long userId, long equipmentId, Long vehicleId) {
         Building building = lockHome(userId, equipmentId);
         Equipment item = item(building, equipmentId);
+        requireNotDropped(item);
         if (Objects.equals(item.vehicleId(), vehicleId)) {
             return building;
         }
@@ -244,6 +258,69 @@ public class EquipmentService {
         }
     }
 
+    private static void requireNotDropped(Equipment item) {
+        if (item.dropped()) {
+            throw ApiException.conflict("Das steht noch an einer Einsatzstelle. Hol es zuerst ab.");
+        }
+    }
+
+    /**
+     * Setzt den Abrollbehälter eines Fahrzeugs samt seinen Rollcontainern dort ab, wo es steht. Einsatz, Gebäude und Fahrzeug müssen
+     * gesperrt sein. Was die Besatzung in Betrieb nehmen konnte, läuft auch ohne sie weiter.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void drop(Vehicle vehicle, long missionId, String address) {
+        List<Equipment> loaded = buildings.find(vehicle.buildingId()).orElseThrow().equipment().stream()
+                .filter(e -> Objects.equals(e.vehicleId(), vehicle.id())).toList();
+        Equipment container = loaded.stream().filter(e -> kind(e) == EquipmentKind.CONTAINER).findFirst()
+                .orElseThrow(() -> ApiException.conflict("Dieses Fahrzeug trägt keinen Abrollbehälter."));
+        List<Equipment> modules = loaded.stream().filter(e -> kind(e) == EquipmentKind.MODULE).toList();
+        containers.insert(container.id(), missionId, vehicle.position(), address, Stream.concat(Stream.of(container), modules.stream())
+                .map(e -> catalog.equipmentType(e.typeId())).filter(t -> t.usableBy(vehicle.crew(), vehicle.trainings()))
+                .map(EquipmentType::id).toList());
+        setVehicle(container.id(), null);
+        for (Equipment module : modules) {
+            db.sql("UPDATE equipment SET vehicle_id = NULL, container_id = :container WHERE id = :id")
+                    .param("container", container.id()).param("id", module.id()).update();
+        }
+        events.publishEvent(new BuildingChanged(vehicle.userId(), vehicle.buildingId()));
+    }
+
+    private EquipmentKind kind(Equipment item) {
+        return catalog.equipmentType(item.typeId()).kind();
+    }
+
+    /** Steht dieser Abrollbehälter frei auf der Wache des Fahrzeugs? */
+    public void requireStored(Vehicle vehicle, long equipmentId) {
+        Equipment item = item(buildings.find(vehicle.buildingId()).orElseThrow(), equipmentId);
+        requireNotDropped(item);
+        if (item.vehicleId() != null || kind(item) != EquipmentKind.CONTAINER) {
+            throw ApiException.conflict("Dieser Abrollbehälter steht nicht frei auf der Wache.");
+        }
+        requireCarrier(item.typeId(), vehicle);
+    }
+
+    /** Kann das Fahrzeug diesen Abrollbehälter tragen, und hat es gerade keinen? */
+    public void requireCarrier(long typeId, Vehicle vehicle) {
+        EquipmentType type = catalog.equipmentType(typeId);
+        VehicleType carrier = catalog.vehicleType(vehicle.typeId());
+        if (!type.carriers().contains(carrier.key())) {
+            throw ApiException.conflict(type.shortName() + " passt nicht zu " + carrier.shortName() + ".");
+        }
+        if (vehicles.find(vehicle.id()).orElseThrow().equipment().stream().anyMatch(id -> catalog.equipmentType(id).kind() == EquipmentKind.CONTAINER)) {
+            throw ApiException.conflict("Dieses Fahrzeug trägt schon einen Abrollbehälter.");
+        }
+    }
+
+    /** Verlädt einen abgesetzten Behälter samt Rollcontainern. Gebäude und Fahrzeug müssen gesperrt sein. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void pickUp(long containerId, Vehicle vehicle) {
+        db.sql("UPDATE equipment SET vehicle_id = :vehicle, container_id = NULL WHERE id = :id OR container_id = :id")
+                .param("vehicle", vehicle.id()).param("id", containerId).update();
+        containers.delete(containerId);
+        events.publishEvent(new BuildingChanged(vehicle.userId(), vehicle.buildingId()));
+    }
+
     /** Warum sich die Ausrüstung nicht auf dieses Fahrzeug verladen lässt, {@code null} wenn es geht. */
     private String problem(Building building, EquipmentType type, Vehicle vehicle) {
         VehicleType carrier = catalog.vehicleType(vehicle.typeId());
@@ -281,6 +358,7 @@ public class EquipmentService {
     public Building remove(long userId, long equipmentId) {
         Building building = lockHome(userId, equipmentId);
         Equipment item = item(building, equipmentId);
+        requireNotDropped(item);
         if (item.vehicleId() != null) {
             unload(building, item, lockAtStation(item.vehicleId(), building));
         }

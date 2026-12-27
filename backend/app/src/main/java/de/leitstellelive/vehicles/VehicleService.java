@@ -25,7 +25,11 @@ import de.leitstellelive.vehicles.VehicleRepository.Vehicle;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.TreeSet;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.ApplicationArguments;
@@ -42,6 +46,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 public class VehicleService implements JobHandler, ApplicationRunner {
 
     /** Berechnet die Rückfahrt eines freigegebenen Fahrzeugs. */
+    private static final String BUNDESWEHR = "bundeswehr";
     public static final String RETURN_JOB = "vehicle.return";
     /** Fahrt zum Folgeeinsatz. */
     public static final String NEXT_JOB = "vehicle.next";
@@ -103,11 +108,80 @@ public class VehicleService implements JobHandler, ApplicationRunner {
         return airHorn ? fitAirHorn(userId, vehicle.id()) : vehicle;
     }
 
+    /** Mehrere gleiche Fahrzeuge auf einmal. Reicht Geld oder Platz nicht für alle, wird keins gekauft. */
+    @Transactional
+    public List<Vehicle> buy(long userId, long buildingId, String typeKey, boolean airHorn, int count) {
+        List<Vehicle> result = new java.util.ArrayList<>();
+        for (int i = 0; i < count; i++) {
+            result.add(buy(userId, buildingId, typeKey, airHorn));
+        }
+        return result;
+    }
+
+    /** Nimmt ein Fahrzeug der Bundeswehr in die Sofortbereitschaft auf oder heraus. */
+    @Transactional
+    public Vehicle setStandby(long userId, long vehicleId, boolean standby) {
+        Vehicle known = vehicles.find(vehicleId).filter(v -> v.userId() == userId)
+                .orElseThrow(() -> ApiException.notFound("Fahrzeug nicht gefunden."));
+        Building station = buildings.lock(known.buildingId()).orElseThrow();
+        if (!catalog.buildingType(station.typeId()).org().equals(BUNDESWEHR)) {
+            throw ApiException.badRequest("Sofortbereitschaft gibt es nur bei der Bundeswehr.");
+        }
+        long limit = Math.max(settings.getLong("aid.standby"), vehicles.ofBuilding(station.id()).size() / 2);
+        if (standby && !known.standby() && vehicles.countStandby(station.id()) >= limit) {
+            throw ApiException.conflict("In Sofortbereitschaft können hier höchstens " + limit + " Fahrzeuge sein. Nimm zuerst ein anderes heraus.");
+        }
+        vehicles.lock(vehicleId);
+        vehicles.setStandby(vehicleId, standby);
+        events.publishEvent(new VehicleChanged(userId, vehicleId));
+        return vehicles.find(vehicleId).orElseThrow();
+    }
+
+    /**
+     * Koppelt zwei eigene Fahrzeuge fest aneinander, etwa RTW und NEF: Wird eins ausgewählt, kommt das andere mit. Ein
+     * Fahrzeug hat höchstens einen Partner, eine frühere Kopplung endet auf beiden Seiten.
+     *
+     * @param partnerId {@code null} löst die Kopplung
+     */
+    @Transactional
+    public Vehicle pair(long userId, long vehicleId, Long partnerId) {
+        if (partnerId != null && partnerId == vehicleId) {
+            throw ApiException.badRequest("Ein Fahrzeug lässt sich nicht mit sich selbst koppeln.");
+        }
+        Set<Long> ids = new TreeSet<>(Set.of(vehicleId));
+        if (partnerId != null) {
+            ids.add(partnerId);
+        }
+        Map<Long, Long> before = new TreeMap<>();
+        for (Vehicle vehicle : vehicles.findAll(ids)) {
+            if (vehicle.userId() == userId) {
+                before.put(vehicle.id(), vehicle.partnerId());
+            }
+        }
+        if (!before.keySet().equals(ids)) {
+            throw ApiException.notFound("Fahrzeug nicht gefunden.");
+        }
+        Set<Long> all = new TreeSet<>(ids);
+        before.values().stream().filter(Objects::nonNull).forEach(all::add);
+        all.forEach(vehicles::lock);
+        for (Vehicle vehicle : vehicles.findAll(ids)) {
+            if (!Objects.equals(vehicle.partnerId(), before.get(vehicle.id()))) {
+                throw ApiException.conflict("Die Kopplung hat sich gerade geändert. Bitte versuche es noch einmal.");
+            }
+        }
+        for (long id : all) {
+            vehicles.setPartner(id, partnerId == null || !ids.contains(id) ? null : id == vehicleId ? partnerId : Long.valueOf(vehicleId));
+            events.publishEvent(new VehicleChanged(userId, id));
+        }
+        return vehicles.find(vehicleId).orElseThrow();
+    }
+
     /** Rüstet ein Presslufthorn nach, zum selben Preis wie beim Kauf. */
     @Transactional
     public Vehicle fitAirHorn(long userId, long vehicleId) {
         Vehicle vehicle = vehicles.lock(vehicleId).filter(v -> v.userId() == userId)
                 .orElseThrow(() -> ApiException.notFound("Fahrzeug nicht gefunden."));
+        requireNotLent(vehicleId);
         if (!catalog.vehicleType(vehicle.typeId()).hornChoice()) {
             throw ApiException.badRequest("Bei diesem Fahrzeug lässt sich das Horn nicht wählen.");
         }
@@ -195,6 +269,9 @@ public class VehicleService implements JobHandler, ApplicationRunner {
         if (source != Source.ORDER) {
             equipment.requireVehicleRoom(building);
         }
+        if (catalog.buildingType(building.typeId()).org().equals(BUNDESWEHR) && vehicles.countStandby(buildingId) < settings.getLong("aid.standby")) {
+            vehicles.setStandby(id, true);
+        }
         equipment.coupleWaiting(buildingId, vehicles.find(id).orElseThrow());
         personnel.crewNew(id);
         events.publishEvent(new BuildingChanged(userId, buildingId));
@@ -272,7 +349,7 @@ public class VehicleService implements JobHandler, ApplicationRunner {
                                 THEN m.call_json #>> '{chosen,keyword}' ELSE m.keyword END, m.address, mv.alarmed_at, m.state
                         FROM mission_vehicles mv JOIN missions m ON m.id = mv.mission_id
                             JOIN vehicles v ON v.id = mv.vehicle_id
-                        WHERE mv.vehicle_id = :id AND v.user_id = :user ORDER BY mv.alarmed_at DESC LIMIT 20""")
+                        WHERE mv.vehicle_id = :id AND v.user_id = :user AND mv.user_id = :user ORDER BY mv.alarmed_at DESC LIMIT 20""")
                 .param("id", vehicleId).param("user", userId).query((rs, i) -> new MissionEntry(rs.getLong(1),
                         rs.getString(2), rs.getString(3), Sql.instant(rs, "alarmed_at"), rs.getString(5))).list();
     }
@@ -294,6 +371,7 @@ public class VehicleService implements JobHandler, ApplicationRunner {
         if (vehicle.buildingId() != known.buildingId() || vehicle.status() != 2 || !vehicle.atStation()) {
             throw ApiException.conflict("Verlegen geht nur einsatzbereit auf der Wache (Status 2).");
         }
+        requireNotLent(vehicleId);
         VehicleType type = catalog.vehicleType(vehicle.typeId());
         equipment.requireOffered(target, type.key(), type.allowedBuildings(), type.shortName());
         Instant now = Sql.now();
@@ -328,8 +406,18 @@ public class VehicleService implements JobHandler, ApplicationRunner {
     }
 
     private Resale.Offer offer(Vehicle vehicle) {
-        long today = prices.vehicle(catalog.vehicleType(vehicle.typeId()).cost()) + (vehicle.airHorn() ? settings.getLong("economy.airHornCost") : 0);
-        return resale.offer(vehicle.userId(), "vehicle", vehicle.id(), today);
+        return resale.offer(vehicle.userId(), "vehicle", vehicle.id(), priceToday(vehicle));
+    }
+
+    long priceToday(Vehicle vehicle) {
+        return prices.vehicle(catalog.vehicleType(vehicle.typeId()).cost()) + (vehicle.airHorn() ? settings.getLong("economy.airHornCost") : 0);
+    }
+
+    /** Geliehenes gehört einem anderen Spieler. Verkaufen, verlegen und umbauen darf es nur er. */
+    void requireNotLent(long vehicleId) {
+        if (db.sql("SELECT EXISTS (SELECT 1 FROM vehicle_loans WHERE vehicle_id = :id)").param("id", vehicleId).query(Boolean.class).single()) {
+            throw ApiException.conflict("Dieses Fahrzeug ist nur geliehen.");
+        }
     }
 
     /**
@@ -347,6 +435,7 @@ public class VehicleService implements JobHandler, ApplicationRunner {
         if (!vehicle.atStation()) {
             throw ApiException.conflict("Verkaufen geht nur, wenn das Fahrzeug auf der Wache steht.");
         }
+        requireNotLent(vehicleId);
         if (vehicles.countsElsewhere(vehicleId)) {
             throw ApiException.conflict("Das Fahrzeug hat jemanden aus einem laufenden Einsatz abtransportiert und zählt dort noch mit. "
                     + "Verkaufe es, wenn der Einsatz beendet ist.");
@@ -380,6 +469,7 @@ public class VehicleService implements JobHandler, ApplicationRunner {
 
     @Transactional
     public Vehicle rename(long userId, long vehicleId, String callsign) {
+        requireNotLent(vehicleId);
         callsigns.requireFree(vehicleId, callsign.trim());
         if (!vehicles.rename(vehicleId, userId, callsign.trim())) {
             throw ApiException.notFound("Fahrzeug nicht gefunden.");

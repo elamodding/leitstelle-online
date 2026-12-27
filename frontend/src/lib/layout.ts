@@ -203,6 +203,22 @@ export function arrange(layout: Layout, width: number, height: number): Arrangem
   return out
 }
 
+/** Die Karte steht in einem anderen Fenster: Alle übrigen Fenster teilen sich die Fläche, nebeneinander oder zu zweit übereinander. */
+export function spread(keys: WindowKey[], width: number, height: number): Arrangement {
+  const out: Arrangement = { map: { x: 0, y: 0, width: 0, height: 0 }, windows: {}, splitters: [] }
+  const columns = keys.length < 3 || width >= 1800 ? keys.length : 2
+  const rows = Math.ceil(keys.length / columns)
+  const w = (width - GAP * (columns - 1)) / columns
+  const h = (height - GAP * (rows - 1)) / rows
+  keys.forEach((key, i) => {
+    const column = i % columns
+    // Bleibt am Ende ein Platz frei, füllt das letzte Fenster die ganze Reihe.
+    const wide = i === keys.length - 1 && column === 0 && columns > 1
+    out.windows[key] = { x: Math.round(column * (w + GAP)), y: Math.round(Math.floor(i / columns) * (h + GAP)), width: Math.round(wide ? width : w), height: Math.round(h) }
+  })
+  return out
+}
+
 /**
  * Verschiebt einen Griff um `delta` Pixel nach rechts oder unten.
  * `seen` ist die Anordnung, wie sie gerade zu sehen ist, falls die einfache Ansicht Fenster weglässt.

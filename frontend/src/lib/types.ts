@@ -1,5 +1,5 @@
 /** Datentypen der API. Gegenstück: die Java-Records im Backend. */
-export type Org = 'fire' | 'ems' | 'police' | 'thw' | 'water' | 'mountain' | 'sea'
+export type Org = 'fire' | 'ems' | 'police' | 'thw' | 'water' | 'mountain' | 'sea' | 'bundeswehr' | 'federal-police' | 'customs' | 'eod' | 'towing'
 /** Ein noch nicht eingestufter Notruf gehört zu keiner Organisation. */
 export type MissionOrg = Org | 'call'
 
@@ -87,6 +87,8 @@ export interface PlayerSettings {
   situationReports: boolean
   /** Leichtverletzte bringt die Besatzung selbst ins nächste passende Krankenhaus. */
   autoTransport: boolean
+  /** Wer im Verbund das Recht dazu hat, darf meine Sprechwünsche beantworten. */
+  leaderRadio?: boolean
   /** Steht namentlich in der Liste, wer gerade spielt. */
   showOnline?: boolean
   /** Die Einführung für neue Spieler läuft. */
@@ -129,6 +131,8 @@ export interface BuildingType {
     owner: 'PLAYER' | 'ALLIANCE' | 'BOTH'
     /** So viele eigene Gebäude braucht ein Spieler vorher. */
     minBuildings: number
+    /** Schlüssel eines Gebäudetyps, von dem man vorher eines haben muss. */
+    needs?: string
     terrain?: Terrain
     /** Der Spieler wählt zwischen ehrenamtlicher und hauptamtlicher Besetzung. */
     volunteerOption: boolean
@@ -233,6 +237,8 @@ export interface Equipment {
   typeId: number
   /** Fahrzeug, auf das es verladen ist. */
   vehicleId?: number
+  /** Steht an einer Einsatzstelle, selbst oder auf einem abgesetzten Abrollbehälter. */
+  dropped: boolean
 }
 
 export interface Capabilities {
@@ -241,8 +247,12 @@ export interface Capabilities {
   water?: number
   /** Liter pro Minute. */
   pump?: number
-  /** Liter Sonderlöschmittel. */
+  /** Liter Schaummittel. */
   foam?: number
+  /** Kilogramm Löschpulver. */
+  powder?: number
+  /** Kilogramm Kohlendioxid. */
+  co2?: number
   /** So viel Prozent mehr bringt das Löschwasser aller Fahrzeuge vor Ort. */
   waterBonus?: number
   /** Ladefläche für Rollcontainer. */
@@ -516,6 +526,10 @@ export interface Member {
   courseId?: number
   /** Fahrzeug, das die Person zur Schule bringt und wieder heim. */
   tripVehicleId?: number
+  /** Beides fehlt, wenn die Laufbahn abgeschaltet ist. */
+  age?: number
+  rank?: string
+  missions: number
 }
 
 /** `role`: beliebiges Fahrzeug mit dieser Funktion, `type`: genau dieser Fahrzeugtyp. */
@@ -621,6 +635,10 @@ export interface Vehicle {
   airHorn?: boolean
   /** Mit Drohne an Bord, nur bei Typen mit `droneSeats` von Bedeutung. */
   drone?: boolean
+  /** Sofortbereitschaft bei der Bundeswehr. */
+  standby?: boolean
+  /** Fest gekoppeltes Fahrzeug, wird beim Auswählen mit ausgewählt. */
+  partnerId?: number
   /** Bringt Leute zu einem Lehrgang, wartet dort oder fährt sie heim, die ganze Zeit im Status 6. */
   schoolTrip?: boolean
   /** Dieser Lehrgang, fehlt auf dem Heimweg. */
@@ -630,6 +648,26 @@ export interface Vehicle {
   lat: number
   lon: number
   version: number
+}
+
+/** Eigener Abrollbehälter, der an einer Einsatzstelle steht. `id` ist die der Ausrüstung. */
+export interface DroppedContainer {
+  id: number
+  userId: number
+  typeId: number
+  buildingId: number
+  /** Fehlt, sobald der Einsatz beendet ist. */
+  missionId?: number
+  lat: number
+  lon: number
+  address: string
+  /** Typen der Rollcontainer darauf. */
+  modules: number[]
+  /** Typen, die ohne das Fahrzeug weiter eingesetzt werden. */
+  usable: number[]
+  droppedAt: string
+  /** Fahrzeug, das ihn gerade abholt. */
+  fetchedBy?: number
 }
 
 /** Hier stehen Fahrzeuge einsatzbereit, egal wie weit es zu ihrer Wache ist. */
@@ -691,6 +729,8 @@ export interface Person {
   name: string
   department?: string
   needsDoctor: boolean
+  /** Festgenommen: Eine Streife fährt mit ins Krankenhaus. */
+  detained: boolean
   needsTransport: boolean
   /** Funktion des Fahrzeugs, das die Person braucht, z. B. RTW. */
   role: string
@@ -796,6 +836,26 @@ export interface EmergencyCall {
   options: { key: string; keyword: string; org: Org }[]
 }
 
+export type WeatherKind = 'CLEAR' | 'CLOUDY' | 'RAIN' | 'STORM' | 'THUNDER' | 'SNOW' | 'ICE' | 'FOG' | 'HEAT'
+
+export interface WeatherNow {
+  kind: WeatherKind
+  until: string
+  /** Tempo am Boden und in der Luft, 1 = wie immer. */
+  road: number
+  air: number
+}
+
+/** Bahnsperrung, Suche oder ein Schritt der Bombenentschärfung. `remainingMs` gilt für Tempo 1. */
+export interface MissionStage {
+  kind: 'CLOSURE' | 'SEARCH' | 'SECURE' | 'EVACUATE' | 'DEFUSE'
+  totalMs: number
+  remainingMs: number
+  speed: number
+  /** Fehlt, solange der Abschnitt ruht oder schon vorbei ist. */
+  endsAt?: string
+}
+
 export interface Mission {
   id: number
   version: number
@@ -840,13 +900,21 @@ export interface Mission {
   /** Namen der Beteiligten einer globalen Großlage nach Nummer des Spielers. */
   helpers: Record<string, string>
   /** Vom Team erzeugt. */
-  special?: 'ADMIN' | 'EVENT' | 'TEST' | 'ALLIANCE_EVENT'
+  special?: 'ADMIN' | 'EVENT' | 'TEST' | 'ALLIANCE_EVENT' | 'CHECKPOINT' | 'EXERCISE'
   /** Notruf, solange die Lage nicht vor Ort bestätigt ist. */
   call?: EmergencyCall
   /** Einsatzprotokoll aus der Notrufabfrage, sonst leer. */
   protocol: Protocol
   /** Disponent, der ihn übernommen hat. Dann gibt es weniger Credits. */
   dispatcher?: string
+  /** Abgesetzte Abrollbehälter aller Beteiligten. */
+  containers: { id: number; userId: number; typeId: number }[]
+  /** Ab dann ist die Amtshilfe der Bundeswehr genehmigt, fehlt ohne Antrag. */
+  aidUntil?: string
+  /** Abschnitte vor der eigentlichen Arbeit. */
+  phases: MissionStage[]
+  /** Hilfe, die zusätzliche Credits bringt. */
+  extras: { kind: 'TOW' | 'PSNV' | 'CARE'; label: string; there: boolean; enroute: boolean; types: number[] }[]
   /** Zugeordnete Fahrzeuge aller Beteiligten. */
   vehicleIds: number[]
   /** Weiteralarmierte Fahrzeuge aller Beteiligten, sie kommen nach ihrem jetzigen Einsatz. */
@@ -888,7 +956,7 @@ export interface CrewCall {
   createdAt: string
 }
 
-export type Right = 'PROFILE' | 'NOTICE' | 'MEMBERS' | 'RANKS' | 'FINANCE' | 'SCHOOLS' | 'MAJOR' | 'EVENTS' | 'CHAT'
+export type Right = 'PROFILE' | 'NOTICE' | 'MEMBERS' | 'RANKS' | 'FINANCE' | 'SCHOOLS' | 'MAJOR' | 'EVENTS' | 'CHAT' | 'BOARD' | 'RADIO'
 
 /** Rang im Verbund, jeder Verbund legt seine selbst fest. */
 export interface Rank {
@@ -1112,6 +1180,136 @@ export interface Snapshot {
   crewCall?: CrewCall
   /** Eigene und offene globale. */
   stagingAreas: StagingArea[]
+  containers: DroppedContainer[]
+  notes: Note[]
+  /** Spieler, deren Chat ausgeblendet ist. */
+  ignored: IgnoredPlayer[]
+  patrols: Patrols
+  traffic: Obstacle[]
+}
+
+/** Stau oder Sperrung. Im Umkreis `radius` in Metern steht der Verkehr. */
+export interface Obstacle {
+  id: number
+  kind: 'JAM' | 'CLOSURE'
+  lat: number
+  lon: number
+  radius: number
+  street: string
+  endsAt: string
+}
+
+export interface PatrolRoute {
+  id: number
+  name: string
+  points: { lat: number; lon: number }[]
+}
+export interface Patrols {
+  routes: PatrolRoute[]
+  running: { vehicleId: number; routeId?: number; name: string }[]
+}
+
+/** Vorgemerkter Bauplatz, nur für seinen Spieler sichtbar. */
+export interface PlannedSite {
+  id: number
+  typeId: number
+  name: string
+  lat: number
+  lon: number
+}
+export interface Offer {
+  id: number
+  vehicleId: number
+  typeId: number
+  callsign: string
+  airHorn: boolean
+  sellerId: number
+  seller: string
+  /** Nur dieses Mitglied darf zugreifen. */
+  buyerId?: number
+  buyer?: string
+  kind: 'SALE' | 'LOAN'
+  price: number
+  days: number
+  endsAt: string
+}
+export interface VehicleLoan {
+  vehicleId: number
+  typeId: number
+  callsign: string
+  ownerId: number
+  owner: string
+  homeId: number
+  borrowerId: number
+  borrower: string
+  endsAt: string
+  /** Der Verleih ist beendet, das Fahrzeug kommt zurück, sobald es steht. */
+  recalled: boolean
+}
+export interface Market {
+  offers: Offer[]
+  loans: VehicleLoan[]
+}
+export interface PriceRange {
+  min: number
+  max: number
+  reason?: string
+}
+export interface Credit {
+  id: number
+  amount: number
+  interest: number
+  days: number
+  rate: number
+  remaining: number
+  arrears: number
+  fees: number
+  takenAt: string
+  nextAt: string
+  /** So viel kostet es, sofort alles zurückzuzahlen. */
+  payoff: number
+}
+export interface Bank {
+  credit?: Credit
+  max: number
+  reason?: string
+  terms: { days: number; percent: number }[]
+  lateFee: number
+  paidBack: number
+}
+
+export type NoteKind = 'BUILDING' | 'VEHICLE' | 'MISSION'
+export interface Note {
+  kind: NoteKind
+  refId: number
+  text: string
+}
+export interface IgnoredPlayer {
+  id: number
+  name: string
+}
+
+export type PossibleFilter = 'READY' | 'NEAR' | 'ALL'
+export interface PossibleMission {
+  key: string
+  keyword: string
+  org: Org
+  description: string
+  credits: number
+  durationSeconds: number
+  patients: number
+  prisoners: number
+  needs: string[]
+  /** Leer, wenn der Einsatz schon entstehen kann. */
+  missing: string[]
+  weather: WeatherKind[]
+}
+export interface PossiblePage {
+  entries: PossibleMission[]
+  total: number
+  ready: number
+  near: number
+  all: number
 }
 
 export interface InboxMessage {
@@ -1249,6 +1447,11 @@ export interface Designs {
 }
 
 export interface Limits {
+  /** Längste Dauer einer Kontrollstelle. */
+  checkpointMinutes: number
+  /** Credits je Fahrzeug und Minute. */
+  checkpointCredits: number
+  exercisesPerDay: number
   graphicPacks: number
   graphicImages: number
   graphicMegabytes: number
@@ -1323,6 +1526,10 @@ export interface Limits {
   courseMaxWait: number
   /** Zuschlag, wenn ein Zugführer größere Einsätze vom Einsatzleitwagen aus führt, ab `leaderVehicles` Fahrzeugen vor Ort. */
   leaderBonus: number
+  /** Zuschlag je willkommener Zusatzhilfe. */
+  extraBonus: number
+  /** So viele Fahrzeuge einer Kaserne können in Sofortbereitschaft sein, mindestens die Hälfte. */
+  standbyVehicles: number
   leaderVehicles: number
   foundingCost: number
   maxMembers: number
@@ -1358,6 +1565,9 @@ export interface Limits {
   airHornCost: number
   /** Eigene Bereitstellungsräume je Spieler. */
   stagingAreas: number
+  plannedSites: number
+  /** Längster Verleih eines Fahrzeugs in Tagen. */
+  loanDays: number
   /** So lange vor einer globalen Lage steht ihr Bereitstellungsraum offen, 0 = erst mit dem Beginn. */
   globalStagingHours: number
   /** Arbeitsplätze einer Leitstelle. */
@@ -1418,7 +1628,7 @@ export interface QuestClaim {
   quests: QuestOverview
 }
 
-export type Feature = 'chat' | 'allianceBuildings' | 'allianceMap' | 'majorMissions' | 'allianceEvents' | 'globalMissions' | 'allianceAds' | 'tickets' | 'emergencyCalls' | 'graphicPacks' | 'graphicGallery' | 'callTalk' | 'aiRating' | 'dailyRewards' | 'boosters' | 'dispatchCenter' | 'practice' | 'radioVoice' | 'onlineList' | 'quests' | 'staging'
+export type Feature = 'chat' | 'allianceBuildings' | 'allianceMap' | 'majorMissions' | 'allianceEvents' | 'globalMissions' | 'allianceAds' | 'tickets' | 'emergencyCalls' | 'graphicPacks' | 'graphicGallery' | 'callTalk' | 'aiRating' | 'dailyRewards' | 'boosters' | 'dispatchCenter' | 'practice' | 'radioVoice' | 'onlineList' | 'quests' | 'staging' | 'weather' | 'checkpoints' | 'exercises' | 'patrols' | 'traffic' | 'allianceBoard' | 'medals' | 'friends' | 'sitePlans' | 'vehicleTrade' | 'bank'
 
 export type BoosterKind = 'SPEED' | 'WORK' | 'CREDITS' | 'BUILD' | 'TRAINING' | 'STAFF'
 
@@ -1757,12 +1967,20 @@ export type LiveEvent =
   | { type: 'inbox.updated'; at: string; data: { unread: number } }
   | { type: 'staging.updated'; at: string; data: StagingArea }
   | { type: 'staging.removed'; at: string; data: { id: number } }
+  | { type: 'traffic.updated'; at: string; data: Obstacle[] }
+  | { type: 'patrols.updated'; at: string; data: Patrols }
+  | { type: 'notes.updated'; at: string; data: { notes: Note[]; ignored: IgnoredPlayer[] } }
+  | { type: 'containers.updated'; at: string; data: DroppedContainer[] }
   | { type: 'staging.vehicles'; at: string; data: { id: number } }
   | { type: 'globalSchool.updated'; at: string; data: GlobalSchool }
   | { type: 'globalSchool.removed'; at: string; data: { id: number } }
   | { type: 'events.updated'; at: string; data: PlayerEvent[] }
   | { type: 'rewards.updated'; at: string; data: Rewards }
   | { type: 'quests.changed'; at: string; data: object }
+  | { type: 'board.changed'; at: string; data: object }
+  | { type: 'list.changed'; at: string; data: { list: 'sites' | 'market' | 'bank' } }
+  | { type: 'friends.changed'; at: string; data: { request?: string } }
+  | { type: 'medals.earned'; at: string; data: { names: string[]; credits: number } }
   | { type: 'ticket.updated'; at: string; data: { id: number; unread: number } }
   | { type: 'state.reset' | 'catalog.changed' | 'world.changed'; at: string; data: Record<string, never> }
 
@@ -1883,3 +2101,123 @@ export interface DiscordAccount {
 }
 
 export interface DiscordCode { code: string; expiresAt: string }
+
+export type DateAnswer = 'YES' | 'MAYBE' | 'NO'
+
+/** Termin im Verbund. In den Listen stehen Namen. */
+export interface AllianceDate {
+  id: number
+  title: string
+  text: string
+  startsAt: string
+  endsAt: string
+  minutes: number
+  authorId?: number
+  author?: string
+  yes: string[]
+  maybe: string[]
+  no: string[]
+  mine?: DateAnswer
+}
+
+export interface AlliancePoll {
+  id: number
+  question: string
+  multiple: boolean
+  endsAt: string
+  open: boolean
+  authorId?: number
+  author?: string
+  options: { text: string; votes: number; mine: boolean }[]
+  voters: number
+}
+
+export interface ForumTopic {
+  id: number
+  title: string
+  pinned: boolean
+  closed: boolean
+  author?: string
+  posts: number
+  postedAt: string
+  lastAuthor?: string
+  unread: boolean
+}
+
+export interface ForumPost {
+  id: number
+  authorId?: number
+  author?: string
+  text: string
+  createdAt: string
+  editedAt?: string
+  mine: boolean
+}
+
+export interface ForumThread {
+  topic: ForumTopic
+  posts: ForumPost[]
+}
+
+export interface AllianceBoard {
+  dates: AllianceDate[]
+  polls: AlliancePoll[]
+  topics: ForumTopic[]
+  open: number
+}
+
+export type MedalMetric = 'MISSIONS' | 'HELPED' | 'MAJORS' | 'SHARED' | 'PERSONS' | 'CALLS' | 'BEST_DAY' | 'STREAK' | 'MEMBER_DAYS' | 'ALLIANCE_DAYS' | 'POINTS' | 'BUILDINGS' | 'VEHICLES' | 'STAFF' | 'ORGS' | 'MANUAL'
+export type MedalShape = 'CROSS' | 'STAR' | 'SHIELD' | 'ROUND'
+export type MedalMetal = 'BRONZE' | 'SILVER' | 'GOLD' | 'PLATINUM'
+
+export interface Medal {
+  key: string
+  name: string
+  text: string
+  metric: MedalMetric
+  org?: Org
+  target: number
+  shape: MedalShape
+  metal: MedalMetal
+  ribbon: string
+  credits: number
+}
+
+export interface EarnedMedal {
+  medal: Medal
+  earnedAt: string
+}
+
+export interface MedalProgress {
+  medal: Medal
+  earnedAt?: string
+  value: number
+}
+
+/** Was andere von einem Spieler sehen. `online` fehlt, wenn er es nicht zeigt. */
+export interface PlayerCard {
+  id: number
+  name: string
+  points: number
+  staff?: string
+  since: string
+  online?: boolean
+  allianceId?: number
+  alliance?: string
+  allianceTag?: string
+  missions: number
+  buildings: number
+  vehicles: number
+  medals: EarnedMedal[]
+}
+
+export interface Friend {
+  userId: number
+  name: string
+  points: number
+  alliance?: string
+  state: 'FRIEND' | 'INCOMING' | 'OUTGOING'
+  online?: boolean
+  lastSeen?: string
+  since: string
+}

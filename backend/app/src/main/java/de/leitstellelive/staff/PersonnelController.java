@@ -5,6 +5,7 @@ import de.leitstellelive.staff.PersonnelRepository.Member;
 import de.leitstellelive.users.SessionUser;
 import de.leitstellelive.vehicles.DutyHours;
 import de.leitstellelive.vehicles.VehicleRepository.Vehicle;
+import de.leitstellelive.vehicles.VehicleService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -88,8 +89,10 @@ class PersonnelController {
     private final PersonnelService personnel;
     private final CourseService courses;
     private final ShiftService shifts;
+    private final VehicleService vehicles;
 
-    PersonnelController(PersonnelService personnel, CourseService courses, ShiftService shifts) {
+    PersonnelController(PersonnelService personnel, CourseService courses, ShiftService shifts, VehicleService vehicles) {
+        this.vehicles = vehicles;
         this.personnel = personnel;
         this.courses = courses;
         this.shifts = shifts;
@@ -189,6 +192,15 @@ class PersonnelController {
     @PutMapping("/vehicles/{id}/doctor")
     Vehicle doctor(@AuthenticationPrincipal SessionUser user, @PathVariable long id, @RequestBody DoctorRequest body) {
         return personnel.setDoctorPickup(user.id(), id, body.pickup);
+    }
+
+    record StandbyRequest(boolean standby) {
+    }
+
+    /** Sofortbereitschaft bei der Bundeswehr. */
+    @PutMapping("/vehicles/{id}/standby")
+    Vehicle standby(@AuthenticationPrincipal SessionUser user, @PathVariable long id, @RequestBody StandbyRequest body) {
+        return vehicles.setStandby(user.id(), id, body.standby);
     }
 
     record DroneRequest(boolean drone) {

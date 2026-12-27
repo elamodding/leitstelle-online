@@ -10,6 +10,7 @@ import ChristmasTrim from './ChristmasTrim.vue'
 import HolidayTrim from './HolidayTrim.vue'
 import PlaceSearch from './PlaceSearch.vue'
 import RankChip from './RankChip.vue'
+import WeatherBadge from './WeatherBadge.vue'
 
 /** Auf schmalen Bildschirmen öffnet der Knopf hier das Hauptmenü. */
 const open = defineModel<boolean>('open', { required: true })
@@ -69,6 +70,7 @@ watch(() => game.me?.credits ?? 0, (target) => {
       <span v-for="b in boosts" :key="b.id">{{ KIND_SHORT[b.kind] }} <b>×{{ formatFactor(b.factor) }}</b> <i>{{ rest(b.endsAt!) }}</i></span>
     </button>
     <div class="right">
+      <WeatherBadge />
       <RankChip />
       <button class="credits" :class="{ up: gain }" data-guide="credits" title="Kontoauszug öffnen" :disabled="viewedPlayer !== undefined" @click="game.dialog = { kind: 'account' }">
         <strong :title="game.me?.social ? 'Unbegrenzt, die Zahl bleibt gleich' : undefined">{{ formatNumber(shown) }}</strong> <span class="unit">Credits</span>

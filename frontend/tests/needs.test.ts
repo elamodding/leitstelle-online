@@ -16,7 +16,7 @@ const types = {
 } as unknown as Types
 const vehicle = (id: number, typeId: number, extra: Partial<Vehicle> = {}) => ({ id, typeId, crew: 9, trainings: {}, equipment: [], ...extra }) as unknown as Vehicle
 const mission = (requirements: RequirementStatus[], withEnroute = requirements, extra: Partial<Mission> = {}) =>
-  ({ requirements, withEnroute, workRemainingMs: 1000, durationSeconds: 1, persons: [], queued: [], ...extra }) as unknown as Mission
+  ({ requirements, withEnroute, phases: [], workRemainingMs: 1000, durationSeconds: 1, persons: [], queued: [], ...extra }) as unknown as Mission
 
 describe('contribution', () => {
   it('counts vehicles, crew, trainings and tanks', () => {

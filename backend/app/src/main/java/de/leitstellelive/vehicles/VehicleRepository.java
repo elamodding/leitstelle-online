@@ -4,6 +4,8 @@ import java.util.Set;
 import static de.leitstellelive.core.Sql.ts;
 
 import com.fasterxml.jackson.core.type.TypeReference;
+import de.leitstellelive.core.GameEvents.ContainersChanged;
+import de.leitstellelive.core.GameEvents.PatrolsChanged;
 import de.leitstellelive.core.Json;
 import de.leitstellelive.core.Sql;
 import de.leitstellelive.routing.LatLon;
@@ -18,6 +20,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.LongPredicate;
 import java.util.Optional;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
@@ -37,7 +40,7 @@ public class VehicleRepository {
      * @param unavailableUntil so lange fehlt einer Wache mit Ehrenamtlichen nach einem Alarm die Besatzung
      * @param equipment    Typen der verladenen Ausrüstung
      * @param duty         Dienstzeit, {@code null} für rund um die Uhr
-     * @param offDuty      gerade außerhalb der Dienstzeit
+     * @param offDuty      gerade außerhalb der Dienstzeit oder geliehen und zurückgefordert
      * @param doctorPickup holt ohne eigenen Notarzt einen im Krankenhaus ab, siehe {@link DoctorPickup}
      * @param doctorDue    dann steigt er am Krankenhaus zu
      * @param doctorAboard ein geliehener Notarzt gehört zur Besatzung
@@ -45,6 +48,7 @@ public class VehicleRepository {
      * @param schoolTrip   bringt Leute zu einem Lehrgang, wartet dort oder fährt sie heim, die ganze Zeit im Status 6
      * @param courseId     dieser Lehrgang, auf dem Heimweg {@code null}
      * @param drone        mit Drohne an Bord, nur bei Typen mit dieser Wahl von Bedeutung, siehe {@code VehicleType.fitted}
+     * @param standby      in Sofortbereitschaft, nur bei der Bundeswehr von Bedeutung
      * @param stagingId    gehört zu diesem Bereitstellungsraum und kehrt nach Einsätzen dorthin statt zur Wache zurück, siehe {@link StagingAreas}
      */
     public record Vehicle(long id, long userId, long buildingId, long typeId, String callsign, int crew, int status,
@@ -52,7 +56,8 @@ public class VehicleRepository {
                           long version, Map<String, Integer> trainings, boolean outOfService,
                           List<Long> nextMissionIds, Instant unavailableUntil, List<Long> equipment,
                           DutyHours duty, boolean offDuty, boolean doctorPickup, Instant doctorDue,
-                          boolean doctorAboard, boolean airHorn, boolean schoolTrip, Long courseId, boolean drone, Long stagingId) {
+                          boolean doctorAboard, boolean airHorn, boolean schoolTrip, Long courseId, boolean drone, Long stagingId,
+                          boolean standby, Long partnerId) {
 
         /** Aktuelle Position, während der Fahrt aus Route und Zeit berechnet. */
         public LatLon positionAt(Instant now) {
@@ -62,7 +67,7 @@ public class VehicleRepository {
         public Vehicle withCrew(int people, Map<String, Integer> trained) {
             return new Vehicle(id, userId, buildingId, typeId, callsign, people, status, missionId, route, departAt,
                     arriveAt, lat, lon, version, trained, outOfService, nextMissionIds, unavailableUntil,
-                    equipment, duty, offDuty, doctorPickup, doctorDue, doctorAboard, airHorn, schoolTrip, courseId, drone, stagingId);
+                    equipment, duty, offDuty, doctorPickup, doctorDue, doctorAboard, airHorn, schoolTrip, courseId, drone, stagingId, standby, partnerId);
         }
 
         /**
@@ -73,7 +78,7 @@ public class VehicleRepository {
         public Vehicle forMembers(LongPredicate visible) {
             return new Vehicle(id, userId, buildingId, typeId, callsign, 0, status, null, route, departAt, arriveAt,
                     lat, lon, version, Map.of(), false, List.of(), null,
-                    equipment.stream().filter(visible::test).toList(), null, false, false, null, false, airHorn, schoolTrip, null, drone, stagingId);
+                    equipment.stream().filter(visible::test).toList(), null, false, false, null, false, airHorn, schoolTrip, null, drone, stagingId, false, null);
         }
 
         /**
@@ -85,7 +90,7 @@ public class VehicleRepository {
         public Vehicle forEveryone(LongPredicate visible) {
             return new Vehicle(id, userId, buildingId, typeId, callsign, crew, status, missionId,
                     route == null ? null : route.thinned(SHARED_ROUTE_POINTS), departAt, arriveAt, lat, lon, version, trainings,
-                    false, List.of(), null, equipment.stream().filter(visible::test).toList(), null, false, false, null, false, airHorn, schoolTrip, null, drone, stagingId);
+                    false, List.of(), null, equipment.stream().filter(visible::test).toList(), null, false, false, null, false, airHorn, schoolTrip, null, drone, stagingId, false, null);
         }
 
         /** Letzter fester Standort. */
@@ -128,7 +133,8 @@ public class VehicleRepository {
             SELECT id, user_id, building_id, type_id, callsign, crew, status, current_mission_id, route_json,
                    depart_at, arrive_at, ST_Y(geom::geometry) AS lat, ST_X(geom::geometry) AS lon, version,
                    crew_trainings_json, out_of_service, unavailable_until, duty_json,
-                   doctor_pickup, doctor_due, doctor_aboard, air_horn, school_trip, course_id, drone, staging_id,
+                   doctor_pickup, doctor_due, doctor_aboard, air_horn, school_trip, course_id, drone, staging_id, standby, partner_id,
+                   EXISTS (SELECT 1 FROM vehicle_loans l WHERE l.vehicle_id = vehicles.id AND l.recalled) AS recalled,
                    ARRAY(SELECT q.mission_id FROM vehicle_queue q WHERE q.vehicle_id = vehicles.id
                          ORDER BY q.position) AS next_missions,
                    ARRAY(SELECT e.type_id FROM equipment e WHERE e.vehicle_id = vehicles.id ORDER BY e.id) AS equipment
@@ -140,10 +146,12 @@ public class VehicleRepository {
 
     private final JdbcClient db;
     private final Json json;
+    private final ApplicationEventPublisher events;
 
-    public VehicleRepository(JdbcClient db, Json json) {
+    public VehicleRepository(JdbcClient db, Json json, ApplicationEventPublisher events) {
         this.db = db;
         this.json = json;
+        this.events = events;
     }
 
     /** Bereitstellungsraum je Fahrzeug, das zu einem gehört. */
@@ -290,7 +298,23 @@ public class VehicleRepository {
         } else if (updated && status == 3 && missionId != null) {
             dequeue(old.id, missionId);
         }
+        if (updated) {
+            stopFetching(old, status == 3);
+        }
         return updated;
+    }
+
+    /** Jede neue Fahrt beendet eine Streifenfahrt und den Auftrag, einen abgesetzten Abrollbehälter abzuholen. Ein Alarm streicht auch den nächsten Behälter. */
+    private void stopFetching(Vehicle vehicle, boolean alarmed) {
+        if (db.sql("DELETE FROM patrol_runs WHERE vehicle_id = :id").param("id", vehicle.id).update() == 1) {
+            events.publishEvent(new PatrolsChanged(vehicle.userId));
+        }
+        if (alarmed) {
+            db.sql("DELETE FROM container_errands WHERE vehicle_id = :id").param("id", vehicle.id).update();
+        }
+        if (db.sql("UPDATE dropped_containers SET fetched_by = NULL WHERE fetched_by = :id").param("id", vehicle.id).update() == 1) {
+            events.publishEvent(new ContainersChanged(vehicle.userId));
+        }
     }
 
     /** Wie {@link #tryUpdate}, löst bei einem Konflikt aber eine Ausnahme aus (Transaktion wird zurückgerollt). */
@@ -302,9 +326,31 @@ public class VehicleRepository {
     }
 
     /** Stellt den Einsatz hinten an. Ohne neue Version, damit eine gleichzeitige Ankunft nicht daran scheitert. */
-    public void enqueue(long id, long missionId) {
-        db.sql("INSERT INTO vehicle_queue (vehicle_id, mission_id) VALUES (:id, :mission) ON CONFLICT DO NOTHING")
-                .param("id", id).param("mission", missionId).update();
+    public void enqueue(long id, long missionId, boolean lights) {
+        db.sql("INSERT INTO vehicle_queue (vehicle_id, mission_id, lights) VALUES (:id, :mission, :lights) "
+                        + "ON CONFLICT (vehicle_id, mission_id) DO UPDATE SET lights = excluded.lights")
+                .param("id", id).param("mission", missionId).param("lights", lights).update();
+    }
+
+    /** Fährt es zu diesem Folgeeinsatz mit Sonderrechten? */
+    public boolean queuedWithLights(long id, long missionId) {
+        return db.sql("SELECT coalesce((SELECT lights FROM vehicle_queue WHERE vehicle_id = :id AND mission_id = :mission), true)")
+                .param("id", id).param("mission", missionId).query(Boolean.class).single();
+    }
+
+    public void setStandby(long id, boolean standby) {
+        db.sql("UPDATE vehicles SET standby = :standby, version = version + 1 WHERE id = :id").param("standby", standby).param("id", id).update();
+    }
+
+    /** Koppelt zwei Fahrzeuge oder löst die Kopplung eines Fahrzeugs ({@code partner} null). */
+    public void setPartner(long id, Long partner) {
+        db.sql("UPDATE vehicles SET partner_id = :partner, version = version + 1 WHERE id = :id").param("partner", partner, java.sql.Types.BIGINT)
+                .param("id", id).update();
+    }
+
+    /** Fahrzeuge einer Kaserne in Sofortbereitschaft. */
+    public int countStandby(long buildingId) {
+        return db.sql("SELECT count(*) FROM vehicles WHERE building_id = :id AND standby").param("id", buildingId).query(Integer.class).single();
     }
 
     /** Streicht genau diesen Folgeeinsatz. @return false, wenn er nicht (mehr) vorgemerkt ist */
@@ -395,7 +441,7 @@ public class VehicleRepository {
     }
 
     public void setBuilding(long id, long buildingId) {
-        db.sql("UPDATE vehicles SET building_id = :building, version = version + 1 WHERE id = :id")
+        db.sql("UPDATE vehicles SET building_id = :building, standby = false, version = version + 1 WHERE id = :id")
                 .param("building", buildingId).param("id", id).update();
     }
 
@@ -417,8 +463,8 @@ public class VehicleRepository {
                 rs.getLong("version"), json.read(rs.getString("crew_trainings_json"), COUNTS),
                 rs.getBoolean("out_of_service"), List.of((Long[]) rs.getArray("next_missions").getArray()),
                 Sql.instant(rs, "unavailable_until"), List.of((Long[]) rs.getArray("equipment").getArray()),
-                duty, duty != null && staging == null && !duty.contains(Sql.now()), rs.getBoolean("doctor_pickup"),
+                duty, rs.getBoolean("recalled") || duty != null && staging == null && !duty.contains(Sql.now()), rs.getBoolean("doctor_pickup"),
                 Sql.instant(rs, "doctor_due"), rs.getBoolean("doctor_aboard"), rs.getBoolean("air_horn"), rs.getBoolean("school_trip"),
-                Sql.nullableLong(rs, "course_id"), rs.getBoolean("drone"), staging);
+                Sql.nullableLong(rs, "course_id"), rs.getBoolean("drone"), staging, rs.getBoolean("standby"), Sql.nullableLong(rs, "partner_id"));
     }
 }

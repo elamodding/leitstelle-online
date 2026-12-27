@@ -3,16 +3,19 @@ import { computed, ref, watch } from 'vue'
 import { useGame } from '@/game'
 import { api } from '@/lib/api'
 import { formatNumber, formatSpan } from '@/lib/format'
+import { useSites } from '@/lists'
 import { TERRAIN_HINTS } from '@/lib/orgs'
 import { startAreas, starterVehicles } from '@/lib/tutorial'
 import type { BuildingType, ControlKind } from '@/lib/types'
 import { professionalTurnout, staffingNames } from '@/lib/volunteers'
 import BaseDialog from './BaseDialog.vue'
 
-const props = defineProps<{ type: BuildingType; alliance: boolean; position: { lat: number; lon: number } }>()
+const props = defineProps<{ type: BuildingType; alliance: boolean; position: { lat: number; lon: number }; site?: number }>()
 const emit = defineEmits<{ close: [] }>()
 const game = useGame()
-const name = ref(`${props.type.name} ${[...game.buildings.values()].filter((b) => b.typeId === props.type.id && !!b.allianceId === props.alliance).length + 1}`)
+/** Der vorgemerkte Bauplatz bringt seinen Namen mit und verschwindet, sobald gebaut wird. */
+const sites = useSites()
+const name = ref(sites.data?.find((s) => s.id === props.site)?.name ?? `${props.type.name} ${[...game.buildings.values()].filter((b) => b.typeId === props.type.id && !!b.allianceId === props.alliance).length + 1}`)
 /** Ehrenamtlich oder hauptamtlich, nur bei Wachen mit dieser Auswahl. */
 const choosable = computed(() => props.type.capacity.volunteerOption && !props.alliance)
 // Ohne Gehalt ist hauptamtlich der übliche Anfang.
@@ -63,6 +66,8 @@ async function build() {
   )
   busy.value = false
   if (building) {
+    const site = props.site
+    if (site) void sites.change(() => api.removeSite(site))
     game.apply({ type: 'building.updated', at: '', data: building })
     game.placing = null
     game.focusOn(building.lat, building.lon, 13)

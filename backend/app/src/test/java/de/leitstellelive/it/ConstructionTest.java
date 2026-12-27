@@ -410,4 +410,52 @@ class ConstructionTest extends AllianceFixtures {
         ok(leader.send("DELETE", path + "?fee=0", null, true));
         assertThat(treasury(id)).isEqualTo(200_000);
     }
+
+    private Response removal(Client client, long building, String key) {
+        return client.get("/api/v1/buildings/" + building + "/extensions/" + key + "/removal");
+    }
+
+    private Response remove(Client client, long building, String key, long refund) {
+        return client.send("DELETE", "/api/v1/buildings/" + building + "/extensions/" + key + "?refund=" + refund, null, true);
+    }
+
+    /** Der Rückbau gibt einen Teil zurück, ein Abbruch alles. Ein späterer Abriss zahlt nichts doppelt. */
+    @Test
+    void extensionsCanBeRemoved() {
+        Client player = rich();
+        long station = finished(player, "feuerwache");
+        String key = catalog.buildingTypes().stream().filter(t -> t.key().equals("feuerwache")).findFirst().orElseThrow().extensions().stream()
+                .filter(e -> e.requires().isEmpty() && e.minBeds() == 0 && e.cost() > 0 && e.beds() == 0 && e.staff() == 0 && e.personnel() == 0).findFirst().orElseThrow().key();
+        long before = credits(player);
+        assertThat(extend(player, station, key).status()).isEqualTo(200);
+        long paid = before - credits(player);
+        assertThat(removal(player, station, key).body().get("refund").asLong()).isEqualTo(paid);
+        assertThat(remove(player, station, key, paid - 1).status()).isEqualTo(409);
+        assertThat(remove(player, station, key, paid).status()).isEqualTo(200);
+        assertThat(credits(player)).isEqualTo(before);
+        assertThat(state(player, station).get("constructions")).isEmpty();
+
+        settings.set("construction.timeFactor", 0);
+        assertThat(extend(player, station, key).status()).isEqualTo(200);
+        assertThat(removal(rich(), station, key).status()).isEqualTo(404);
+        assertThat(removal(player, station, key).body().get("refund").asLong()).isEqualTo(paid / 4);
+        Response removed = remove(player, station, key, paid / 4);
+        assertThat(removed.status()).as("%s", removed.body()).isEqualTo(200);
+        assertThat(credits(player)).isEqualTo(before - paid + paid / 4);
+        assertThat(state(player, station).get("extensions")).isEmpty();
+        assertThat(remove(player, station, key, paid / 4).status()).isEqualTo(409);
+    }
+
+    /** Woran noch etwas hängt, das bleibt stehen. */
+    @Test
+    void neededExtensionsStay() {
+        Client player = rich();
+        long station = finished(player, "feuerwache");
+        settings.set("construction.timeFactor", 0);
+        assertThat(extend(player, station, "bahnrettung").status()).isEqualTo(200);
+        assertThat(extend(player, station, "notfallmanager").status()).isEqualTo(200);
+        assertThat(remove(player, station, "bahnrettung", removal(player, station, "bahnrettung").body().get("refund").asLong()).status()).isEqualTo(409);
+        assertThat(remove(player, station, "notfallmanager", removal(player, station, "notfallmanager").body().get("refund").asLong()).status()).isEqualTo(200);
+        assertThat(remove(player, station, "bahnrettung", removal(player, station, "bahnrettung").body().get("refund").asLong()).status()).isEqualTo(200);
+    }
 }

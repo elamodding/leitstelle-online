@@ -1,4 +1,10 @@
 import type {
+  Bank, Market, PlannedSite, PriceRange, AllianceBoard, DateAnswer, ForumThread, Friend, MedalProgress, PlayerCard,
+  NoteKind,
+  PatrolRoute,
+  PossibleFilter,
+  PossiblePage,
+  WeatherNow,
   AllianceEvents,
   CreatorCode,
   CreatorReward,
@@ -237,6 +243,8 @@ export const api = {
   /** `fee`: Kosten, die dem Spieler angezeigt wurden. */
   renameBuilding: (building: Building, name: string) => request<Building>('PUT', `${site(building)}/name`, { name }),
   moveBuilding: (building: Building, lat: number, lon: number, fee: number) => request<Building>('PUT', `${site(building)}/position`, { lat, lon, fee }),
+  extensionRemoval: (id: number, key: string) => request<{ refund: number; running: boolean }>('GET', `/api/v1/buildings/${id}/extensions/${key}/removal`),
+  removeExtension: (id: number, key: string, refund: number) => request<Building>('DELETE', `/api/v1/buildings/${id}/extensions/${key}?refund=${refund}`),
   demolition: (building: Building) => request<Demolition>('GET', `${site(building)}/demolition`),
   /** `fee`: Kosten, die der Spieler gesehen und bestätigt hat. */
   demolish: (building: Building, fee: number) => request<void>('DELETE', `${site(building)}?fee=${fee}`),
@@ -254,9 +262,24 @@ export const api = {
     request<void>('POST', `/api/v1/vehicles/${vehicleId}/transport`, { buildingId }),
   buyVehicle: (buildingId: number, type: string, airHorn = false) =>
     request<Vehicle>('POST', `/api/v1/buildings/${buildingId}/vehicles`, { type, airHorn }),
+  buyVehicles: (buildingId: number, type: string, airHorn: boolean, count: number) =>
+    request<Vehicle[]>('POST', `/api/v1/buildings/${buildingId}/vehicles/several`, { type, airHorn, count }),
+  writeNote: (kind: NoteKind, refId: number, text: string) => request<void>('PUT', '/api/v1/notes', { kind, refId, text }),
+  ignorePlayer: (id: number, ignored: boolean) => request<void>('PUT', `/api/v1/players/${id}/ignored`, { ignored }),
+  possibleMissions: (filter: PossibleFilter, org: string, text: string, offset: number) =>
+    request<PossiblePage>('GET', `/api/v1/missions/possible?${new URLSearchParams({ filter, org, q: text, offset: String(offset) })}`),
+  createCheckpoint: (buildingId: number, guard: string, vehicles: number, minutes: number) =>
+    request<{ id: number }>('POST', '/api/v1/operations/checkpoint', { buildingId, guard, vehicles, minutes }),
+  createExercise: (buildingId: number, template: string) => request<{ id: number }>('POST', '/api/v1/operations/exercise', { buildingId, template }),
+  endOperation: (missionId: number) => request<void>('DELETE', `/api/v1/operations/${missionId}`),
+  previewPatrol: (points: PatrolRoute['points']) => request<{ points: [number, number][]; meters: number; seconds: number }>('POST', '/api/v1/patrols/preview', { points }),
+  savePatrol: (id: number, name: string, points: PatrolRoute['points']) => request<void>('POST', `/api/v1/patrols/${id}`, { name, points }),
+  deletePatrol: (id: number) => request<void>('DELETE', `/api/v1/patrols/${id}`),
+  startPatrol: (id: number, vehicleIds: number[], rounds: number) => request<{ sent: number }>('POST', `/api/v1/patrols/${id}/start`, { vehicleIds, rounds }),
+  stopPatrol: (vehicleIds: number[]) => request<void>('POST', '/api/v1/patrols/stop', { vehicleIds }),
   fitAirHorn: (vehicleId: number) => request<Vehicle>('POST', `/api/v1/vehicles/${vehicleId}/air-horn`),
-  buyEquipment: (buildingId: number, type: string) =>
-    request<Building>('POST', `/api/v1/buildings/${buildingId}/equipment`, { type }),
+  buyEquipment: (buildingId: number, type: string, count = 1) =>
+    request<Building>('POST', `/api/v1/buildings/${buildingId}/equipment`, { type, count }),
   /** Ohne Fahrzeug wird abgeladen. */
   loadEquipment: (id: number, vehicleId?: number) =>
     request<Building>('PUT', `/api/v1/equipment/${id}/vehicle`, { vehicleId }),
@@ -309,11 +332,12 @@ export const api = {
    * `busy` regelt Fahrzeuge, die gerade in einem anderen eigenen Einsatz gebunden sind: Mit `followUp` kommen sie
    * danach, mit `redirect` verlassen sie ihn sofort.
    */
-  alarm: (missionId: number, vehicleIds: number[], busy?: 'followUp' | 'redirect') =>
+  alarm: (missionId: number, vehicleIds: number[], busy?: 'followUp' | 'redirect', lights = true) =>
     request<{ alarmed: number[]; queued: number[]; rejected: number[] }>('POST', `/api/v1/missions/${missionId}/alarm`, {
       vehicleIds,
       redirect: busy === 'redirect',
       followUp: busy === 'followUp',
+      lights,
     }),
   /** `toChat`: auch im Verbundschat posten. */
   report: (missionId: number, text: string, toChat = false) =>
@@ -368,16 +392,58 @@ export const api = {
   stagingVehicles: (id: number) => request<StagingGuest[]>('GET', `/api/v1/staging/${id}/vehicles`),
   sendToStaging: (id: number, vehicleIds: number[], emergency: boolean) => request<{ sent: number[]; unmanned: number[]; rejected: number[] }>('POST', `/api/v1/staging/${id}/send`, { vehicleIds, emergency }),
   recallFromStaging: (id: number, vehicleIds: number[]) => request<void>('POST', `/api/v1/staging/${id}/recall`, { vehicleIds }),
+  dropContainer: (vehicleId: number, next?: number) => request<void>('POST', `/api/v1/vehicles/${vehicleId}/container/drop`, { next }),
+  containerFetchers: (id: number) => request<Record<number, number>>('GET', `/api/v1/containers/${id}/fetchers`),
+  fetchContainer: (id: number, vehicleId: number) => request<{ sent: boolean }>('POST', `/api/v1/containers/${id}/fetch`, { vehicleId }),
   allianceEvents: () => request<AllianceEvents>('GET', '/api/v1/alliance/events'),
   startAllianceEvent: (plan: { name: string; lat: number; lon: number; radius: number; minutes: number; price: number }) => request<AllianceEvents>('POST', '/api/v1/alliance/events', plan),
   stopAllianceEvent: () => request<AllianceEvents>('DELETE', '/api/v1/alliance/events/running'),
+  board: () => request<AllianceBoard>('GET', '/api/v1/alliance/board'),
+  addDate: (date: { title: string; text: string; startsAt: string; minutes: number }) => request<AllianceBoard>('POST', '/api/v1/alliance/board/dates', date),
+  answerDate: (id: number, answer: DateAnswer) => request<AllianceBoard>('PUT', `/api/v1/alliance/board/dates/${id}/answer`, { answer }),
+  removeDate: (id: number) => request<AllianceBoard>('DELETE', `/api/v1/alliance/board/dates/${id}`),
+  addPoll: (poll: { question: string; options: string[]; multiple: boolean; hours: number }) => request<AllianceBoard>('POST', '/api/v1/alliance/board/polls', poll),
+  votePoll: (id: number, choices: number[]) => request<AllianceBoard>('PUT', `/api/v1/alliance/board/polls/${id}/vote`, { choices }),
+  endPoll: (id: number) => request<AllianceBoard>('POST', `/api/v1/alliance/board/polls/${id}/end`),
+  removePoll: (id: number) => request<AllianceBoard>('DELETE', `/api/v1/alliance/board/polls/${id}`),
+  addTopic: (title: string, text: string) => request<ForumThread>('POST', '/api/v1/alliance/board/topics', { title, text }),
+  topic: (id: number) => request<ForumThread>('GET', `/api/v1/alliance/board/topics/${id}`),
+  markTopic: (id: number, pinned: boolean, closed: boolean) => request<ForumThread>('PUT', `/api/v1/alliance/board/topics/${id}`, { pinned, closed }),
+  removeTopic: (id: number) => request<AllianceBoard>('DELETE', `/api/v1/alliance/board/topics/${id}`),
+  replyTopic: (id: number, text: string) => request<ForumThread>('POST', `/api/v1/alliance/board/topics/${id}/posts`, { text }),
+  editPost: (id: number, text: string) => request<ForumThread>('PUT', `/api/v1/alliance/board/posts/${id}`, { text }),
+  removePost: (id: number) => request<{ thread?: ForumThread }>('DELETE', `/api/v1/alliance/board/posts/${id}`),
+  player: (id: number) => request<PlayerCard>('GET', `/api/v1/players/${id}`),
+  medals: () => request<MedalProgress[]>('GET', '/api/v1/medals'),
+  plannedSites: () => request<PlannedSite[]>('GET', '/api/v1/planned-sites'),
+  planSite: (type: string, name: string, lat: number, lon: number) => request<PlannedSite[]>('POST', '/api/v1/planned-sites', { type, name, lat, lon }),
+  changeSite: (id: number, name: string, lat: number, lon: number) => request<PlannedSite[]>('PUT', `/api/v1/planned-sites/${id}`, { name, lat, lon }),
+  removeSite: (id: number) => request<PlannedSite[]>('DELETE', `/api/v1/planned-sites/${id}`),
+  market: () => request<Market>('GET', '/api/v1/market'),
+  priceRange: (vehicleId: number) => request<PriceRange>('GET', `/api/v1/market/range/${vehicleId}`),
+  offerVehicle: (offer: { vehicleId: number; kind: 'SALE' | 'LOAN'; buyerId: number | null; price: number; days: number }) => request<Market>('POST', '/api/v1/market/offers', offer),
+  withdrawOffer: (id: number) => request<Market>('DELETE', `/api/v1/market/offers/${id}`),
+  acceptOffer: (id: number, buildingId: number, price: number) => request<Market>('POST', `/api/v1/market/offers/${id}/accept`, { buildingId, price }),
+  endLoan: (vehicleId: number) => request<Market>('DELETE', `/api/v1/market/loans/${vehicleId}`),
+  bank: () => request<Bank>('GET', '/api/v1/bank'),
+  takeCredit: (amount: number, days: number) => request<Bank>('POST', '/api/v1/bank/credit', { amount, days }),
+  payOffCredit: (amount: number) => request<Bank>('POST', '/api/v1/bank/payoff', { amount }),
+  friends: () => request<Friend[]>('GET', '/api/v1/friends'),
+  askFriend: (name: string) => request<Friend[]>('POST', '/api/v1/friends', { name }),
+  befriend: (id: number) => request<Friend[]>('POST', `/api/v1/friends/${id}`),
+  unfriend: (id: number) => request<Friend[]>('DELETE', `/api/v1/friends/${id}`),
   abortMajor: (id: number) => request<void>('DELETE', `/api/v1/alliance/major-missions/${id}`),
   chat: (text: string, recipientId?: number) => request<void>('POST', '/api/v1/chat', { text, recipientId }),
   deleteChat: (id: number) => request<void>('DELETE', `/api/v1/chat/${id}`),
   reportChat: (id: number) => request<void>('POST', `/api/v1/chat/${id}/report`),
   recall: (missionId: number, vehicleIds: number[]) =>
     request<void>('POST', `/api/v1/missions/${missionId}/recall`, { vehicleIds }),
-  travelTimes: (missionId: number) => request<TravelTime[]>('GET', `/api/v1/missions/${missionId}/travel-times`),
+  travelTimes: (missionId: number, lights = true) => request<TravelTime[]>('GET', `/api/v1/missions/${missionId}/travel-times?lights=${lights}`),
+  /** Schickt eigene Fahrzeuge heim, die am Einsatz niemand mehr braucht. */
+  recallSurplus: (missionId: number) => request<{ vehicles: number }>('POST', `/api/v1/missions/${missionId}/recall-surplus`),
+  weather: (at: { lat: number; lon: number }) => request<WeatherNow>('GET', `/api/v1/weather?lat=${at.lat}&lon=${at.lon}`),
+  pair: (vehicleId: number, partnerId?: number) => request<Vehicle>('PUT', `/api/v1/vehicles/${vehicleId}/partner`, { partnerId }),
+  standby: (vehicleId: number, standby: boolean) => request<Vehicle>('PUT', `/api/v1/vehicles/${vehicleId}/standby`, { standby }),
   answerCall: (missionId: number) => request<void>('POST', `/api/v1/missions/${missionId}/call/answer`),
   saveProtocol: (missionId: number, fields: Protocol) =>
     request<void>('PUT', `/api/v1/missions/${missionId}/call/protocol`, { fields }),

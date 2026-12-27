@@ -50,6 +50,7 @@ public class TransportService {
     private static final Logger log = LoggerFactory.getLogger(TransportService.class);
 
     static final String HANDOVER_JOB = "person.handover";
+    private static final List<String> GUARDS = List.of("FUSTW", "BPOL", "ZOLL");
     static final String ESCORT_JOB = "vehicle.escorted";
     /** So viel später als der Patient fährt das begleitende Notarztfahrzeug los. */
     private static final int ESCORT_GAP_SECONDS = 2;
@@ -324,7 +325,8 @@ public class TransportService {
             aboard.stream().filter(p -> !leaving.contains(p)).forEach(p -> persons.interrupt(p.id(), 0));
             vehicles.update(vehicle, 7, null, start, route, now, arrive);
             missions.markTransported(person.missionId(), vehicleId);
-            escort(vehicle, leaving).ifPresent(e -> accompany(e, person.missionId(), building, route, now));
+            escort(vehicle, leaving).ifPresent(e -> accompany(e, person.missionId(), building, route, now, "texts.radio.escort"));
+            guard(vehicle, leaving).ifPresent(e -> accompany(e, person.missionId(), building, route, now, "texts.radio.guard"));
             jobs.schedule(VehicleService.ARRIVE_JOB, vehicleId, arrive);
             radio.markHandled(vehicleId);
             radio.send(userId, vehicleId, null, 7, (leaving.size() > 1
@@ -358,17 +360,29 @@ public class TransportService {
                 .min(Comparator.comparing(v -> v.userId() != carrier.userId()));
     }
 
+    /** Zu einem verletzten Festgenommenen fährt eine Streife mit, die an der Einsatzstelle gerade niemanden bewacht. */
+    private Optional<Vehicle> guard(Vehicle carrier, List<Person> leaving) {
+        // Hinter einem Hubschrauber kommt keine Streife her.
+        if (carrier.missionId() == null || catalog.vehicleType(carrier.typeId()).isAirborne() || leaving.stream().noneMatch(Person::detained)) {
+            return Optional.empty();
+        }
+        return vehicles.ofMission(carrier.missionId()).stream()
+                .filter(v -> v.atScene() && v.status() == 4 && GUARDS.stream().anyMatch(catalog.vehicleType(v.typeId())::hasRole)
+                        && persons.ofVehicle(v.id(), State.TREATING).isEmpty() && persons.ofVehicle(v.id(), State.READY).isEmpty())
+                .min(Comparator.comparing(v -> v.userId() != carrier.userId()));
+    }
+
     private boolean hasDoctor(Vehicle vehicle) {
         return catalog.vehicleType(vehicle.typeId()).hasRole(PersonCare.DOCTOR);
     }
 
-    private void accompany(Vehicle escort, long missionId, Building target, Route route, Instant now) {
+    private void accompany(Vehicle escort, long missionId, Building target, Route route, Instant now, String text) {
         Instant depart = now.plusSeconds(ESCORT_GAP_SECONDS);
         Instant arrive = depart.plusMillis(route.timeMs());
         vehicles.update(escort, 7, null, escort.position(), route, depart, arrive);
         missions.markTransported(missionId, escort.id());
         jobs.schedule(VehicleService.ARRIVE_JOB, escort.id(), arrive);
-        radio.send(escort.userId(), escort.id(), null, 7, radio.line("texts.radio.escort").replace("{ziel}", target.name()));
+        radio.send(escort.userId(), escort.id(), null, 7, radio.line(text).replace("{ziel}", target.name()));
         events.publishEvent(new VehicleChanged(escort.userId(), escort.id()));
     }
 
@@ -504,7 +518,7 @@ public class TransportService {
 
     /** Testeinsätze bringen nichts, von Disponenten übernommene nur einen Teil. */
     private static double share(Mission mission) {
-        return "TEST".equals(mission.special()) ? 0 : mission.creditsFactor();
+        return mission.unpaid() ? 0 : mission.creditsFactor();
     }
 
     private static double careFactor(Person person) {

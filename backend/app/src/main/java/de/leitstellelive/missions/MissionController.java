@@ -21,6 +21,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -39,7 +40,7 @@ class MissionController {
      * @param followUp erst nach dem jetzigen Einsatz hinfahren
      */
     record AlarmRequest(@NotNull(message = "Bitte wähle Fahrzeuge aus.")
-                        Set<@NotNull(message = "Ungültiges Fahrzeug.") Long> vehicleIds, boolean redirect, boolean followUp) {
+                        Set<@NotNull(message = "Ungültiges Fahrzeug.") Long> vehicleIds, boolean redirect, boolean followUp, Boolean lights) {
     }
 
     /** @param toChat auch im Verbundschat posten */
@@ -84,7 +85,7 @@ class MissionController {
             throw ApiException.badRequest("Entweder sofort abziehen oder nach dem jetzigen Einsatz.");
         }
         return missions.alarm(user.id(), id, body.vehicleIds,
-                body.redirect ? Busy.REDIRECT : body.followUp ? Busy.FOLLOW_UP : Busy.REJECT);
+                body.redirect ? Busy.REDIRECT : body.followUp ? Busy.FOLLOW_UP : Busy.REJECT, !Boolean.FALSE.equals(body.lights));
     }
 
     @PostMapping("/call/questions")
@@ -130,6 +131,15 @@ class MissionController {
         missions.recall(user.id(), id, body.vehicleIds);
     }
 
+    record Recalled(int vehicles) {
+    }
+
+    /** Schickt eigene Fahrzeuge heim, die hier niemand mehr braucht. */
+    @PostMapping("/recall-surplus")
+    Recalled recallSurplus(@AuthenticationPrincipal SessionUser user, @PathVariable long id) {
+        return new Recalled(missions.recallSurplus(user.id(), id));
+    }
+
     @PostMapping("/reports")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void report(@AuthenticationPrincipal SessionUser user, @PathVariable long id,
@@ -139,7 +149,8 @@ class MissionController {
     }
 
     @GetMapping("/travel-times")
-    List<MissionService.TravelTime> travelTimes(@AuthenticationPrincipal SessionUser user, @PathVariable long id) {
-        return missions.travelTimes(user.id(), id);
+    List<MissionService.TravelTime> travelTimes(@AuthenticationPrincipal SessionUser user, @PathVariable long id,
+                                                @RequestParam(defaultValue = "true") boolean lights) {
+        return missions.travelTimes(user.id(), id, lights);
     }
 }

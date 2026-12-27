@@ -4,10 +4,11 @@ import { useGame } from '@/game'
 import { api } from '@/lib/api'
 import { formatMoment } from '@/lib/format'
 import { isMajor, SPECIAL_LABEL } from '@/lib/mission'
+import { ORG_KEYS, ORGS } from '@/lib/orgs'
 import { lackText, needRows, suggest } from '@/lib/needs'
 import { chooseVehicles, describePreset } from '@/lib/aao'
-import type { AaoPreset, Org, PlayerSettings, TravelTime, Vehicle } from '@/lib/types'
-import { availability, DISTANCES, inRange, inReach, type Availability } from '@/lib/vehicles'
+import type { AaoPreset, PlayerSettings, TravelTime, Vehicle } from '@/lib/types'
+import { availability, DISTANCES, inRange, inReach, partnersOf, type Availability } from '@/lib/vehicles'
 import { useMissionList } from '@/missionList'
 import AaoBar, { type AaoPreview } from './AaoBar.vue'
 import AlarmTray from './AlarmTray.vue'
@@ -25,18 +26,8 @@ import OrgIcon from './OrgIcon.vue'
 import PersonRows from './PersonRows.vue'
 import UiIcon from './UiIcon.vue'
 
-const ORGS: { org: Org; label: string }[] = [
-  { org: 'fire', label: 'Feuerwehr' },
-  { org: 'ems', label: 'Rettung' },
-  { org: 'police', label: 'Polizei' },
-  { org: 'thw', label: 'Kat' },
-  { org: 'water', label: 'Wasser' },
-  { org: 'mountain', label: 'Berg' },
-  { org: 'sea', label: 'See' },
-]
-
 /** Spezialkräfte erscheinen erst, wenn sie da sind, sonst wird die Zeile zu lang. */
-const shownOrgs = computed(() => ORGS.filter((o, i) => (i < 3 && !game.simple) || mission.value?.personnelOnSite[o.org]))
+const shownOrgs = computed(() => ORG_KEYS.map((org) => ({ org, label: ORGS[org].short })).filter((o, i) => (i < 3 && !game.simple) || mission.value?.personnelOnSite[o.org]))
 
 const props = defineProps<{ id: number }>()
 const emit = defineEmits<{ close: [] }>()
@@ -54,6 +45,8 @@ const loadingTimes = ref(true)
 const timesFailed = ref(false)
 const busy = ref(false)
 const immediate = ref(false)
+/** Gilt nur für diesen Einsatz, beim nächsten ist das Blaulicht wieder an. */
+const lights = ref(true)
 const full = ref(false)
 
 const mission = computed(() => game.missions.get(props.id))
@@ -96,7 +89,7 @@ async function loadTimes() {
   loadingTimes.value = true
   await new Promise((resolve) => setTimeout(resolve, 150))
   if (current !== request) return
-  const result = candidates.value.length ? await game.attempt(() => api.travelTimes(props.id)) : []
+  const result = candidates.value.length ? await game.attempt(() => api.travelTimes(props.id, lights.value)) : []
   if (current !== request) return
   timesFailed.value = !result
   if (result) times.value = new Map(result.map((t) => [t.vehicleId, t]))
@@ -110,7 +103,9 @@ watch(() => props.id, () => {
   times.value = new Map()
   queue = []
   immediate.value = false
+  lights.value = true
 })
+watch(lights, () => void loadTimes())
 watch(timesKey, () => {
   selected.value = new Map([...selected.value].filter(([id, was]) => {
     const vehicle = game.vehicles.get(id)
@@ -119,11 +114,15 @@ watch(timesKey, () => {
   void loadTimes()
 }, { immediate: true })
 
-function toggle(vehicle: Vehicle) {
-  const state = availability(vehicle, props.id)
-  if (!selected.value.delete(vehicle.id) && state) {
-    selected.value.set(vehicle.id, { state, missionId: vehicle.missionId })
+/** Wählt Fahrzeuge aus. Fest gekoppelte kommen mit, solange sie frei sind, und lassen sich einzeln wieder abwählen. */
+function add(wanted: Vehicle[]) {
+  for (const vehicle of [...wanted, ...partnersOf(wanted, candidates.value, props.id)]) {
+    const state = availability(vehicle, props.id)
+    if (state && !selected.value.has(vehicle.id)) selected.value.set(vehicle.id, { state, missionId: vehicle.missionId })
   }
+}
+function toggle(vehicle: Vehicle) {
+  if (!selected.value.delete(vehicle.id)) add([vehicle])
 }
 
 /** Was für diesen Einsatz schon eingeplant ist. */
@@ -151,7 +150,7 @@ function choosePreset(preset: AaoPreset) {
   }
   const untouched = !selected.value.size
   const { vehicles: found, missing: short } = pickFor(preset)
-  found.forEach(toggle)
+  add(found)
   if (short.length) {
     game.toast(`${preset.name}, nicht verfügbar: ${describePreset(short, game.vehicleRoles, game.vehicleTypes, (id) => game.buildings.get(id)?.name)}`, 'error')
   } else if (!found.length) {
@@ -174,7 +173,7 @@ function chooseSuitable() {
   const seconds = (v: Vehicle) => times.value.get(v.id)?.seconds ?? 0
   const pool = candidates.value.filter((v) => availability(v, props.id) === 'free' && (timesFailed.value || times.value.has(v.id)) && inRange(game.typeOf(v), times.value.get(v.id), settings))
     .sort((a, b) => seconds(a) - seconds(b) || a.id - b.id)
-  suggest(mission.value, chosen.value, pool, game).forEach(toggle)
+  add(suggest(mission.value, chosen.value, pool, game))
   const open = needRows(mission.value, chosen.value, game).filter((r) => r.missing > 0)
   if (open.length) game.toast(`Das haben deine freien Fahrzeuge nicht: ${lackText(open.map((r) => ({ ...r.need, label: r.label, required: r.missing, present: 0 })))}`, 'error')
 }
@@ -194,7 +193,7 @@ async function alarm(goOn = false) {
   busy.value = true
   const asked = Date.now()
   const result = await game.attempt(() => api.alarm(id, [...selected.value.keys()],
-    bound ? (immediate.value ? 'redirect' : 'followUp') : undefined))
+    bound ? (immediate.value ? 'redirect' : 'followUp') : undefined, lights.value))
   busy.value = false
   if (!result) return
   if (result.alarmed.length) game.expectLive(asked)
@@ -250,6 +249,13 @@ async function recall(chosen: { id: number }[]) {
   busy.value = true
   await game.attempt(() => api.recall(props.id, chosen.map((v) => v.id)))
   busy.value = false
+}
+
+async function recallSurplus() {
+  busy.value = true
+  const result = await game.attempt(() => api.recallSurplus(props.id))
+  busy.value = false
+  if (result) game.toast(result.vehicles ? `${result.vehicles} ${result.vehicles === 1 ? 'Fahrzeug rückt' : 'Fahrzeuge rücken'} ein.` : 'Hier wird jedes deiner Fahrzeuge gebraucht.')
 }
 
 async function saveDistance(change: Partial<PlayerSettings>) {
@@ -327,7 +333,7 @@ function onClick(event: MouseEvent) {
         <h3 data-guide="mission-free">{{ game.simple ? 'Wen schickst du hin?' : 'Freie Fahrzeuge' }}</h3>
         <AaoBar :mission="mission" :chosen="chosen" :disabled="busy" :preview="preview" @choose="choosePreset" />
         <FreeVehicles v-model:immediate="immediate" :mission="mission" :candidates="candidates" :selected="selected" :times="times" :loading="loadingTimes" :failed="timesFailed" @toggle="toggle" />
-        <DistanceFilter v-if="game.me && (!game.simple || tooFar)" label="Maximale Entfernung der Bodenfahrzeuge, Luftfahrzeuge und THW kommen von überall" :options="DISTANCES" :model-value="game.me.settings.maxDistanceKm" @update:model-value="saveDistance({ maxDistanceKm: $event })" />
+        <DistanceFilter v-if="game.me && (!game.simple || tooFar)" label="Maximale Entfernung der Bodenfahrzeuge, Luftfahrzeuge, THW, Bundeswehr und Kampfmittelräumdienst kommen von überall" :options="DISTANCES" :model-value="game.me.settings.maxDistanceKm" @update:model-value="saveDistance({ maxDistanceKm: $event })" />
       </section>
 
       <section v-if="!game.simple || involved.length || queued.length || queuedOthers.length || mission.persons.length || mission.reports.length" class="scene">
@@ -345,6 +351,15 @@ function onClick(event: MouseEvent) {
         <MissionVehicles v-if="onSite.length" :mission-id="id" :vehicles="onSite" :busy="busy" :dismissable="mission.ownerId === game.me?.id && !mission.major" @recall="recall" />
         <p v-else-if="!game.simple" class="muted">Noch kein Fahrzeug vor Ort.</p>
 
+        <template v-if="mission.containers.length">
+          <h4>Abgesetzte Abrollbehälter <b>{{ mission.containers.length }}</b></h4>
+          <p v-for="container in mission.containers" :key="container.id" class="other">
+            {{ game.equipmentType.get(container.typeId)?.name }} <span v-if="container.userId !== game.me?.id" class="muted">{{ mission.helpers[container.userId] ?? game.memberName(container.userId) }}</span>
+            <span v-else-if="game.containers.get(container.id)?.fetchedBy" class="muted">wird abgeholt</span>
+            <button v-if="game.containers.has(container.id)" class="btn btn-small" @click="game.dialog = { kind: 'container', id: container.id }">{{ game.containers.get(container.id)?.fetchedBy ? 'Details' : 'Abholen' }}</button>
+          </p>
+        </template>
+
         <h4 v-if="!game.simple || enroute.length">Auf Anfahrt <b>{{ enroute.length }}</b></h4>
         <MissionVehicles v-if="enroute.length" data-guide="mission-enroute" :mission-id="id" :vehicles="enroute" enroute :busy="busy" :dismissable="mission.ownerId === game.me?.id && !mission.major" @recall="recall" />
         <p v-else-if="!game.simple" class="muted">Kein Fahrzeug auf Anfahrt.</p>
@@ -359,6 +374,7 @@ function onClick(event: MouseEvent) {
         </template>
 
         <p v-if="!game.simple || assigned.length > 1" class="all">
+          <button class="btn btn-small" title="Schickt alle eigenen Fahrzeuge heim, ohne die nichts fehlt" :disabled="busy || assigned.length < 2 || !!mission.call" @click="recallSurplus">Nicht benötigte heimschicken</button>
           <button class="btn btn-small" :disabled="busy || !assigned.length" @click="recall(assigned)">Alle eigenen Fahrzeuge rückalarmieren</button>
           <button v-if="!game.simple" class="btn btn-small" :disabled="busy || !ems.length" @click="recall(ems)">Eigenen Rettungsdienst rückalarmieren</button>
         </p>
@@ -370,7 +386,8 @@ function onClick(event: MouseEvent) {
     <template #footer>
       <AlarmTray v-if="chosen.length" :vehicles="chosen" :times="times" @remove="toggle" @clear="selected = new Map()" />
       <button class="btn btn-alarm" data-guide="alarm-send" title="Enter" :disabled="!selected.size || busy" @click="alarm()">Alarmieren ({{ selected.size }})</button>
-      <button v-if="several" class="btn" title="Alarmieren und zum nächsten offenen Einsatz (Leertaste)" aria-label="Alarmieren und zum nächsten offenen Einsatz" :disabled="!selected.size || busy" @click="alarm(true)"><UiIcon name="next" /></button>
+      <button v-if="several" class="btn" title="Alarmieren und zum nächsten offenen Einsatz (Leertaste)" :disabled="!selected.size || busy" @click="alarm(true)"><UiIcon name="next" /> Alarmieren und nächster</button>
+      <label class="stay" title="Ohne Blaulicht fahren sie wie der übrige Verkehr"><input v-model="lights" type="checkbox" /> Blaulicht</label>
       <label class="stay"><input type="checkbox" :checked="game.closeAfterAlarm" @change="game.toggleCloseAfterAlarm" /> Danach schließen</label>
       <button v-if="several" class="btn" title="Vorheriger Einsatz (Pfeil links)" aria-label="Vorheriger Einsatz" :disabled="list.neighbour(id, -1) === undefined" @click="show(list.neighbour(id, -1))"><UiIcon name="left" /></button>
       <button v-if="several" class="btn" title="Nächster Einsatz (Pfeil rechts)" aria-label="Nächster Einsatz" :disabled="list.neighbour(id, 1) === undefined" @click="show(list.neighbour(id, 1))"><UiIcon name="right" /></button>

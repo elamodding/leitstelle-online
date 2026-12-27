@@ -3,6 +3,7 @@ package de.leitstellelive.content;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import de.leitstellelive.core.Json;
 import java.util.Collection;
@@ -66,11 +67,12 @@ public class Catalog {
      * @param maxPerPlayer so viele darf ein Spieler davon haben, 0 = beliebig viele
      * @param controlCenter Leitstelle, in der Disponenten arbeiten
      * @param bonus      Aufschlag in Prozent auf die Vergütung für Patienten der Fachabteilungen in {@code departments}
+     * @param needs      Schlüssel eines Gebäudetyps, von dem der Spieler vorher eines fertig haben muss, {@code null} = keines
      */
     public record Capacity(int beds, int cells, List<String> departments, int personnel, List<Staff> staff,
                            int classrooms, int seats, String owner, int minBuildings, String terrain,
                            boolean volunteerOption, boolean freeStaff, List<StartArea> startAreas, int buildMinutes, Levels levels,
-                           int bonus, int maxPerPlayer, boolean controlCenter) {
+                           int bonus, int maxPerPlayer, boolean controlCenter, String needs) {
         public Capacity {
             owner = owner == null ? "PLAYER" : owner;
             departments = departments == null ? List.of() : departments;
@@ -180,7 +182,7 @@ public class Catalog {
     public record EquipmentType(long id, String key, String name, String shortName, EquipmentKind kind, long cost,
                                 int size, List<String> carriers, JsonNode capabilities, int minCrew,
                                 List<TrainingNeed> requiredTrainings, List<String> allowedBuildings, boolean active) {
-        boolean usableBy(int crew, Map<String, Integer> trainings) {
+        public boolean usableBy(int crew, Map<String, Integer> trainings) {
             return crew >= minCrew && requiredTrainings.stream()
                     .allMatch(n -> trainings.getOrDefault(n.key(), 0) >= n.count());
         }
@@ -233,9 +235,14 @@ public class Catalog {
             return capabilities.path("air").asBoolean();
         }
 
-        /** Luftfahrzeuge und das THW helfen bundesweit, alle anderen nur bis zur Grenze aus den Einstellungen. */
+        /** Luftfahrzeuge, THW und Bundeswehr helfen bundesweit, alle anderen nur bis zur Grenze aus den Einstellungen. */
         public boolean isNationwide() {
-            return isAirborne() || org.equals("thw");
+            return isAirborne() || Organization.of(org).nationwide();
+        }
+
+        /** Mit Blaulicht und Horn, damit es Sonderrechte nutzen kann. */
+        public boolean hasLights() {
+            return !capabilities.path("noLights").asBoolean();
         }
 
         /** Geschwindigkeit eines Luftfahrzeugs in km/h. */
@@ -325,13 +332,42 @@ public class Catalog {
             "thw", "GKW");
     private static final double DEFAULT_AIR_SPEED = 220;
     /** Zahlen, die nichts über die Leistung aussagen und sich deshalb nicht addieren. */
+    private static final VehicleType NO_VEHICLE = new VehicleType(0, "", "", "", "", 0, 0, "", JsonNodeFactory.instance.objectNode(), 1, 0, List.of(), "",
+            List.of(), true);
     private static final Set<String> DESCRIPTIVE = Set.of("order", "load", "persons", "droneSeats");
 
     public record MissionTemplate(long id, String key, String keyword, String description, String org,
                                   String requirementsJson, int durationSeconds, long credits, JsonNode unlock,
                                   List<String> locationTypes, int weight, List<Escalation> escalations,
                                   List<Reinforcement> reinforcements, PersonGroup patients,
-                                  PersonGroup prisoners, CallScript call) {
+                                  PersonGroup prisoners, CallScript call, List<Weather> weather, Procedure procedure,
+                                  List<Extra> extras) {
+
+        /** Ohne Bezug zum Wetter, ohne besonderen Ablauf und ohne willkommene Zusatzhilfe. */
+        public MissionTemplate(long id, String key, String keyword, String description, String org, String requirementsJson,
+                               int durationSeconds, long credits, JsonNode unlock, List<String> locationTypes, int weight,
+                               List<Escalation> escalations, List<Reinforcement> reinforcements, PersonGroup patients,
+                               PersonGroup prisoners, CallScript call) {
+            this(id, key, keyword, description, org, requirementsJson, durationSeconds, credits, unlock, locationTypes, weight,
+                    escalations, reinforcements, patients, prisoners, call, List.of(), null, List.of());
+        }
+
+        /** Dieselbe Lage in anderem Umfang. */
+        public MissionTemplate resized(String requirements, long newCredits, List<Escalation> next, List<Reinforcement> more,
+                                       PersonGroup hurt, PersonGroup arrested) {
+            return new MissionTemplate(id, key, keyword, description, org, requirements, durationSeconds, newCredits, unlock,
+                    locationTypes, weight, next, more, hurt, arrested, call, weather, procedure, extras);
+        }
+    }
+
+    /** Besonderer Ablauf vor der eigentlichen Arbeit. */
+    public enum Procedure {
+        /** Bahnstrecke sperren. */
+        CLOSURE,
+        /** Jemanden suchen. */
+        SEARCH,
+        /** Sperrkreis, Evakuierung, Entschärfung. */
+        BOMB
     }
 
     /**
@@ -369,6 +405,10 @@ public class Catalog {
     };
     private static final TypeReference<List<Escalation>> ESCALATIONS = new TypeReference<>() {
     };
+    private static final TypeReference<List<Weather>> WEATHER = new TypeReference<>() {
+    };
+    private static final TypeReference<List<Extra>> EXTRAS = new TypeReference<>() {
+    };
     private static final TypeReference<List<Reinforcement>> REINFORCEMENTS = new TypeReference<>() {
     };
 
@@ -381,41 +421,48 @@ public class Catalog {
         this.json = json;
     }
 
-    /** Nach Änderungen an Inhalten aufrufen. */
+    /** Nach Änderungen an Inhalten aufrufen und wenn eine Organisation an- oder abgeschaltet wird. */
     public synchronized void reload() {
+        // Was zu einer abgeschalteten Organisation gehört, gilt als nicht aktiv. Vorhandenes bleibt stehen.
+        Set<String> closed = Set.copyOf(db.sql("SELECT substr(key, length(:prefix) + 1) FROM game_settings "
+                        + "WHERE key LIKE :prefix || '%' AND value_json = 'false'::jsonb")
+                .param("prefix", Organization.SETTING).query(String.class).list());
         var buildings = db.sql("SELECT * FROM building_types ORDER BY id").query((rs, i) -> new BuildingType(
                 rs.getLong("id"), rs.getString("key"), rs.getString("name"), rs.getString("org"),
                 rs.getLong("base_cost"), rs.getInt("base_slots"), rs.getString("icon"),
                 json.read(rs.getString("properties_json"), Capacity.class),
-                json.read(rs.getString("extensions_json"), EXTENSIONS), rs.getBoolean("active"))).list();
+                json.read(rs.getString("extensions_json"), EXTENSIONS), rs.getBoolean("active") && !closed.contains(rs.getString("org")))).list();
         var vehicles = db.sql("SELECT * FROM vehicle_types ORDER BY id").query((rs, i) -> new VehicleType(
                 rs.getLong("id"), rs.getString("key"), rs.getString("name"), rs.getString("short_name"),
                 rs.getString("org"), rs.getInt("min_crew"), rs.getInt("max_crew"), rs.getString("radio_code"),
                 json.read(rs.getString("capabilities_json"), JsonNode.class), rs.getDouble("speed_factor"),
                 rs.getLong("cost"), json.read(rs.getString("allowed_building_types_json"), STRINGS),
                 rs.getString("icon"), list(rs.getString("required_trainings_json"), NEEDS),
-                rs.getBoolean("active"))).list();
+                rs.getBoolean("active") && !closed.contains(rs.getString("org")))).list();
         var trainings = db.sql("SELECT * FROM trainings ORDER BY id").query((rs, i) -> new Training(
                 rs.getLong("id"), rs.getString("key"), rs.getString("name"), rs.getString("org"),
                 rs.getInt("duration_minutes"), rs.getLong("cost"), rs.getString("school"), json.read(rs.getString("also_at_json"), STRINGS),
-                rs.getString("description"), json.read(rs.getString("requires_json"), STRINGS), rs.getBoolean("active"))).list();
+                rs.getString("description"), json.read(rs.getString("requires_json"), STRINGS),
+                rs.getBoolean("active") && !closed.contains(rs.getString("org")))).list();
+        Set<String> closedBuildings = buildings.stream().filter(b -> closed.contains(b.org())).map(BuildingType::key).collect(Collectors.toSet());
         var equipment = db.sql("SELECT * FROM equipment_types ORDER BY id").query((rs, i) -> new EquipmentType(
                 rs.getLong("id"), rs.getString("key"), rs.getString("name"), rs.getString("short_name"),
                 EquipmentKind.valueOf(rs.getString("kind")), rs.getLong("cost"), rs.getInt("size"),
                 json.read(rs.getString("carriers_json"), STRINGS),
                 json.read(rs.getString("capabilities_json"), JsonNode.class), rs.getInt("min_crew"),
                 json.read(rs.getString("required_trainings_json"), NEEDS),
-                json.read(rs.getString("allowed_building_types_json"), STRINGS), rs.getBoolean("active"))).list();
+                json.read(rs.getString("allowed_building_types_json"), STRINGS), rs.getBoolean("active")
+                && !closedBuildings.containsAll(json.read(rs.getString("allowed_building_types_json"), STRINGS)))).list();
         var roles = db.sql("SELECT * FROM vehicle_roles").query((rs, i) -> new VehicleRole(
                 rs.getString("key"), rs.getString("label"), rs.getString("label_plural"))).list();
-        var missions = templates("season IS NULL AND NOT major");
+        var missions = templates("season IS NULL AND NOT major", closed);
         data = new Data(byKey(buildings, BuildingType::id), byKey(vehicles, VehicleType::id),
-                byKey(roles, VehicleRole::key), missions, templates("season IS NULL AND major"),
-                templates("season IS NOT NULL AND NOT major"), byKey(trainings, Training::id),
+                byKey(roles, VehicleRole::key), missions, templates("season IS NULL AND major", closed),
+                templates("season IS NOT NULL AND NOT major", closed), byKey(trainings, Training::id),
                 byKey(equipment, EquipmentType::id));
     }
 
-    private List<MissionTemplate> templates(String condition) {
+    private List<MissionTemplate> templates(String condition, Set<String> closed) {
         return db.sql("SELECT * FROM mission_templates WHERE active AND " + condition + " ORDER BY id")
                 .query((rs, i) -> new MissionTemplate(rs.getLong("id"), rs.getString("key"), rs.getString("keyword"),
                         rs.getString("description"), rs.getString("org"), rs.getString("requirements_json"),
@@ -424,7 +471,10 @@ public class Catalog {
                         json.read(rs.getString("location_types_json"), STRINGS), rs.getInt("weight"),
                         list(rs.getString("escalations_json"), ESCALATIONS),
                         list(rs.getString("reinforcements_json"), REINFORCEMENTS), persons(rs.getString("patients_json")),
-                        persons(rs.getString("prisoners_json")), call(rs.getString("call_json")))).list();
+                        persons(rs.getString("prisoners_json")), call(rs.getString("call_json")),
+                        list(rs.getString("weather_json"), WEATHER), procedure(rs.getString("procedure_json")),
+                        list(rs.getString("extras_json"), EXTRAS))).list().stream()
+                .filter(t -> !closed.contains(t.org())).toList();
     }
 
     /** Frei definierter Einsatz im Format der Vorlagen. Er hat keine Nummer (0). */
@@ -436,7 +486,13 @@ public class Catalog {
                 list(n.has("reinforcements") ? n.get("reinforcements").toString() : null, REINFORCEMENTS),
                 persons(n.has("patients") ? n.get("patients").toString() : null),
                 persons(n.has("prisoners") ? n.get("prisoners").toString() : null),
-                call(n.has("call") ? n.get("call").toString() : null));
+                call(n.has("call") ? n.get("call").toString() : null), List.of(),
+                procedure(n.has("procedure") ? n.get("procedure").toString() : null),
+                list(n.has("extras") ? n.get("extras").toString() : null, EXTRAS));
+    }
+
+    private Procedure procedure(String text) {
+        return text == null ? null : json.read(text, Procedure.class);
     }
 
     private CallScript call(String text) {
@@ -537,6 +593,11 @@ public class Catalog {
         List<EquipmentType> usable = equipment.stream().map(this::equipmentType)
                 .filter(e -> e.usableBy(crew, trainings)).toList();
         return usable.isEmpty() ? type : merge(type, usable);
+    }
+
+    /** Ausrüstung, die ohne Fahrzeug an der Einsatzstelle steht. */
+    public VehicleType standalone(List<Long> equipment) {
+        return merge(NO_VEHICLE, equipment.stream().map(this::equipmentType).toList());
     }
 
     private static VehicleType merge(VehicleType type, List<EquipmentType> equipment) {

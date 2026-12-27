@@ -3,6 +3,7 @@ package de.leitstellelive.missions;
 import com.fasterxml.jackson.databind.JsonNode;
 import de.leitstellelive.content.Catalog.TrainingNeed;
 import de.leitstellelive.content.Catalog;
+import de.leitstellelive.content.Organization;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -96,6 +97,9 @@ public class RequirementRules {
     @Component
     static class VehicleRule implements RequirementRule {
 
+        private static final String FEDERAL_CAR = "BPOL";
+        private static final String POLICE_CAR = "FUSTW";
+
         private final Catalog catalog;
 
         VehicleRule(Catalog catalog) {
@@ -112,6 +116,11 @@ public class RequirementRules {
             String role = requirement.get("role").asText();
             long required = requirement.get("count").asLong();
             long present = units.stream().filter(u -> u.type().hasRole(role)).count();
+            if (role.equals(FEDERAL_CAR) && present < required) {
+                // Am Bahnhof und an der Grenze springt die Landespolizei für höchstens die Hälfte des Bedarfs ein.
+                long helpers = units.stream().filter(u -> u.type().hasRole(POLICE_CAR) && !u.type().hasRole(role)).count();
+                present += Math.min(Math.min(helpers, required / 2), required - present);
+            }
             long missing = Math.max(0, required - present);
             return new Status(type(), role, "Fahrzeuge", catalog.role(role).labelFor(missing == 0 ? required : missing), required,
                     present);
@@ -122,11 +131,6 @@ public class RequirementRules {
     @Component
     static class PersonnelRule implements RequirementRule {
 
-        private static final Map<String, String> LABELS = Map.of("fire", "Einsatzkräfte der Feuerwehr",
-                "ems", "Kräfte des Rettungsdienstes", "police", "Polizeikräfte", "thw", "Kräfte des Katastrophenschutzes",
-                "water", "Kräfte der Wasserrettung", "mountain", "Kräfte der Bergrettung",
-                "sea", "Kräfte der Seenotrettung");
-
         @Override
         public String type() {
             return "personnel";
@@ -136,7 +140,12 @@ public class RequirementRules {
         public Status evaluate(JsonNode requirement, List<Unit> units) {
             String org = requirement.get("org").asText();
             long present = units.stream().filter(u -> u.type().org().equals(org)).mapToLong(Unit::crew).sum();
-            return new Status(type(), org, "Personal", LABELS.getOrDefault(org, org), requirement.get("count").asLong(), present);
+            return new Status(type(), org, "Personal", label(org), requirement.get("count").asLong(), present);
+        }
+
+        private static String label(String org) {
+            Organization known = Organization.of(org);
+            return known == null ? org : known.personnel();
         }
     }
 

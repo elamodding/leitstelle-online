@@ -1,13 +1,19 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { useGame, type AllianceTab } from '@/game'
+import { useBoard } from '@/board'
+import { useMarket } from '@/lists'
 import { PAGES } from '@/lib/alliance'
 import AllianceAds from './AllianceAds.vue'
 import AllianceBuildings from './AllianceBuildings.vue'
+import AllianceCalendar from './AllianceCalendar.vue'
+import AllianceForum from './AllianceForum.vue'
+import AlliancePolls from './AlliancePolls.vue'
 import AllianceCourses from './AllianceCourses.vue'
 import AllianceEvents from './AllianceEvents.vue'
 import AllianceJoin from './AllianceJoin.vue'
 import AllianceMajors from './AllianceMajors.vue'
+import AllianceMarket from './AllianceMarket.vue'
 import AllianceMembers from './AllianceMembers.vue'
 import AllianceOverview from './AllianceOverview.vue'
 import AllianceProfileForm from './AllianceProfileForm.vue'
@@ -22,7 +28,12 @@ const props = defineProps<{ initial?: AllianceTab; join?: number }>()
 const emit = defineEmits<{ close: [] }>()
 const game = useGame()
 
-const tabs = computed(() => PAGES.filter((p) => (p.key !== 'requests' || game.can('MEMBERS')) && (p.key !== 'ads' || game.has('allianceAds'))
+const BOARD: string[] = ['calendar', 'polls', 'forum']
+const board = useBoard()
+const market = useMarket()
+const count = (key: AllianceTab) => (key === 'requests' ? applications.value : key === 'calendar' ? board.dates : key === 'polls' ? board.polls : key === 'forum' ? board.topics : key === 'market' ? market.incoming.length : 0)
+const tabs = computed(() => PAGES.filter((p) => (p.key !== 'requests' || game.can('MEMBERS')) && (p.key !== 'market' || market.available) && (p.key !== 'ads' || game.has('allianceAds'))
+  && (!BOARD.includes(p.key) || game.has('allianceBoard'))
   && (p.key !== 'profile' || game.can('PROFILE'))))
 const chosen = ref<AllianceTab>(props.initial ?? 'overview')
 /** Ohne das Recht zum gewählten Reiter bleibt die Übersicht. */
@@ -58,11 +69,14 @@ const title = computed(() => (joining.value && joining.value !== game.alliance?.
     <div v-else :key="game.alliance.id" class="shell" :style="{ '--own': game.alliance.color }">
       <nav ref="menu" aria-label="Verbundseiten">
         <button v-for="tab in tabs" :key="tab.key" :aria-current="current === tab.key" @click="chosen = tab.key">
-          <UiIcon :name="tab.icon" :size="18" /><span>{{ tab.label }}</span><b v-if="tab.key === 'requests' && applications">{{ applications }}</b>
+          <UiIcon :name="tab.icon" :size="18" /><span>{{ tab.label }}</span><b v-if="count(tab.key)">{{ count(tab.key) }}</b>
         </button>
       </nav>
       <main ref="page" tabindex="-1">
         <AllianceOverview v-if="current === 'overview'" @open="chosen = $event" />
+        <AllianceCalendar v-else-if="current === 'calendar'" />
+        <AlliancePolls v-else-if="current === 'polls'" />
+        <AllianceForum v-else-if="current === 'forum'" />
         <AllianceMembers v-else-if="current === 'members'" />
         <AllianceRequests v-else-if="current === 'requests'" />
         <AllianceTreasury v-else-if="current === 'treasury'" />
@@ -70,6 +84,7 @@ const title = computed(() => (joining.value && joining.value !== game.alliance?.
         <AllianceCourses v-else-if="current === 'courses'" />
         <AllianceMajors v-else-if="current === 'majors'" @close="emit('close')" />
         <AllianceEvents v-else-if="current === 'events'" @close="emit('close')" />
+        <AllianceMarket v-else-if="current === 'market'" />
         <AllianceAds v-else-if="current === 'ads'" />
         <AllianceProfileForm v-else-if="current === 'profile'" @saved="chosen = 'overview'" />
         <div v-else class="pane">

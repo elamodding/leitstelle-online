@@ -9,6 +9,8 @@ const reports = JSON.parse(readFileSync('../seed/situation-reports.json', 'utf8'
   openings: string[]; onePerson: string[]; severalPersons: string[]; missing: string[]; enough: string[]
   topics: { orgs: string[]; words: string[]; first: string[]; progress: string[] }[]
 }
+/** Zu diesen Themen gibt es noch keine Aufnahmen, solche Meldungen stehen nur im Text. */
+const silent = (i: number) => !voices.topics[i]!.clips.first.length
 const settings = JSON.parse(readFileSync('../seed/settings.json', 'utf8')) as Record<string, string[]>
 const clip = (template: string, voice: Voice) => voices.clips[template]![voice]!
 
@@ -23,6 +25,7 @@ describe('Gesprochene Funksprüche', () => {
     for (const text of shared) expect(Object.keys(voices.clips[text] ?? {}), text).toEqual(['a', 'b', 'd', 'e'])
     reports.topics.forEach((topic, i) => {
       expect(voices.topics[i]).toMatchObject({ orgs: topic.orgs, words: topic.words })
+      if (silent(i)) return
       for (const text of [...topic.first, ...topic.progress]) expect(clipsFor(voices, text, voices.topics[i]!.voice), text).toEqual([clip(text, voices.topics[i]!.voice)])
     })
   })
@@ -44,6 +47,7 @@ describe('Gesprochene Funksprüche', () => {
   })
   it('kennen Stimme und Geräusche einer Lagemeldung auch nach dem Einsatz', () => {
     reports.topics.forEach((topic, i) => {
+      if (silent(i)) return
       const { voice, scene } = voices.topics[i]!
       for (const text of topic.first) expect(speakerOf(voices, `Hier die Einsatzstelle Am Markt 3. ${text}`)).toEqual({ voice, scene: scene.first })
       for (const text of topic.progress) expect(speakerOf(voices, text, { org: 'ems', keyword: 'Sturz' })).toEqual({ voice, scene: scene.progress })

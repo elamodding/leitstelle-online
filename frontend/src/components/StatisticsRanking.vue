@@ -20,7 +20,7 @@ const ownBelow = computed(() => {
     <table v-if="data.ranking.length" class="table">
       <thead><tr><th class="num">Platz</th><th>Spieler</th><th class="num">Einsätze</th></tr></thead>
       <tbody>
-        <tr v-for="r in data.ranking" :key="r.userId" :class="{ own: r.userId === game.me?.id }"><td class="num">{{ r.rank }}</td><td>{{ r.name }} <RankMark :points="r.points" :staff="r.staff" named /></td><td class="num">{{ formatNumber(r.missions) }}</td></tr>
+        <tr v-for="r in data.ranking" :key="r.userId" :class="{ own: r.userId === game.me?.id }"><td class="num">{{ r.rank }}</td><td><button class="link" :title="`Profil von ${r.name}`" @click="game.dialog = { kind: 'player', id: r.userId }">{{ r.name }}</button> <RankMark :points="r.points" :staff="r.staff" named /></td><td class="num">{{ formatNumber(r.missions) }}</td></tr>
         <tr v-if="ownBelow" class="own"><td class="num">{{ ownBelow.rank }}</td><td>{{ ownBelow.name }} <RankMark :points="ownBelow.points" :staff="ownBelow.staff" named /></td><td class="num">{{ formatNumber(ownBelow.missions) }}</td></tr>
       </tbody>
     </table>

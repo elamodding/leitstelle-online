@@ -24,7 +24,18 @@
     {"orgs": ["thw"], "words": [], "voice": "e", "scene": {"first": ["engine"], "progress": ["pump"]}, "clips": {"first": ["e051", "e052", "e053"], "progress": ["e054", "e055", "e056"]}},
     {"orgs": ["mountain"], "words": [], "voice": "d", "scene": {"first": ["wind"], "progress": ["wind"]}, "clips": {"first": ["d045", "d046", "d047"], "progress": ["d048", "d049", "d050"]}},
     {"orgs": ["water", "sea"], "words": [], "voice": "a", "scene": {"first": ["boat"], "progress": ["boat"]}, "clips": {"first": ["a066", "a067", "a068"], "progress": ["a069", "a070", "a071"]}},
-    {"orgs": ["fire", "thw", "ems", "police", "water", "mountain", "sea"], "words": [], "voice": "b", "scene": {"first": ["engine"], "progress": ["engine"]}, "clips": {"first": ["b051", "b052", "b053"], "progress": ["b054", "b055", "b056"]}}
+    {"orgs": ["federal-police"], "words": ["gleis", "bahnsteig", "zug", "strecke", "bahnhof", "weiche", "oberleitung", "stellwerk"], "voice": "b", "scene": {"first": ["traffic", "crowd"], "progress": ["traffic"]}, "clips": {"first": [], "progress": []}},
+    {"orgs": ["federal-police"], "words": [], "voice": "d", "scene": {"first": ["engine"], "progress": ["wind"]}, "clips": {"first": [], "progress": []}},
+    {"orgs": ["customs"], "words": ["container", "hafen", "schiff", "boot", "kai", "kutter"], "voice": "e", "scene": {"first": ["boat", "wind"], "progress": ["boat"]}, "clips": {"first": [], "progress": []}},
+    {"orgs": ["customs"], "words": [], "voice": "a", "scene": {"first": ["engine"], "progress": ["traffic"]}, "clips": {"first": [], "progress": []}},
+    {"orgs": ["eod"], "words": ["spreng", "bombe", "zünder"], "voice": "b", "scene": {"first": ["wind"], "progress": ["wind"]}, "clips": {"first": [], "progress": []}},
+    {"orgs": ["eod"], "words": [], "voice": "e", "scene": {"first": ["wind"], "progress": ["wind"]}, "clips": {"first": [], "progress": []}},
+    {"orgs": ["towing"], "words": ["autobahn", "unfall", "lkw", "sattel", "bus", "tunnel"], "voice": "a", "scene": {"first": ["traffic", "engine"], "progress": ["engine"]}, "clips": {"first": [], "progress": []}},
+    {"orgs": ["towing"], "words": [], "voice": "d", "scene": {"first": ["engine"], "progress": ["engine"]}, "clips": {"first": [], "progress": []}},
+    {"orgs": ["bundeswehr"], "words": ["such", "vermisst", "verschüttet"], "voice": "e", "scene": {"first": ["wind"], "progress": ["wind"]}, "clips": {"first": [], "progress": []}},
+    {"orgs": ["bundeswehr"], "words": ["deich", "hochwasser", "sandsack", "flut", "wasser"], "voice": "b", "scene": {"first": ["pump", "wind"], "progress": ["pump"]}, "clips": {"first": [], "progress": []}},
+    {"orgs": ["bundeswehr"], "words": [], "voice": "a", "scene": {"first": ["engine"], "progress": ["engine"]}, "clips": {"first": [], "progress": []}},
+    {"orgs": ["fire", "thw", "ems", "police", "water", "mountain", "sea", "bundeswehr", "federal-police", "customs", "eod", "towing"], "words": [], "voice": "b", "scene": {"first": ["engine"], "progress": ["engine"]}, "clips": {"first": ["b051", "b052", "b053"], "progress": ["b054", "b055", "b056"]}}
   ],
   "clips": {
     "Lagemeldung aus {ort}:": {"a": "a001", "b": "b001", "d": "d001", "e": "e001"},

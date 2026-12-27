@@ -40,7 +40,12 @@
                 "thw",
                 "water",
                 "mountain",
-                "sea"
+                "sea",
+                "bundeswehr",
+                "federal-police",
+                "customs",
+                "eod",
+                "towing"
               ]
             },
             "count": {
@@ -132,7 +137,12 @@
           "thw",
           "water",
           "mountain",
-          "sea"
+          "sea",
+          "bundeswehr",
+          "federal-police",
+          "customs",
+          "eod",
+          "towing"
         ]
       },
       "description": {
@@ -251,7 +261,18 @@
             "HIGHRISE",
             "DYKE",
             "SQUARE",
-            "FIRE_STATION"
+            "FIRE_STATION",
+            "BARRACKS",
+            "TRAINING_AREA",
+            "MILITARY_AIRFIELD",
+            "BORDER",
+            "HARBOUR",
+            "LOCK",
+            "REST_AREA",
+            "CAVE",
+            "PRISON",
+            "THEME_PARK",
+            "CABLE_CAR"
           ]
         }
       },
@@ -457,6 +478,40 @@
           "probability",
           "treatmentSeconds"
         ]
+      },
+      "weather": {
+        "type": "array",
+        "uniqueItems": true,
+        "items": {
+          "enum": [
+            "RAIN",
+            "STORM",
+            "SNOW",
+            "ICE",
+            "HEAT",
+            "FOG",
+            "THUNDER"
+          ]
+        }
+      },
+      "procedure": {
+        "enum": [
+          "CLOSURE",
+          "SEARCH",
+          "BOMB",
+          null
+        ]
+      },
+      "extras": {
+        "type": "array",
+        "uniqueItems": true,
+        "items": {
+          "enum": [
+            "TOW",
+            "PSNV",
+            "CARE"
+          ]
+        }
       }
     },
     "if": {

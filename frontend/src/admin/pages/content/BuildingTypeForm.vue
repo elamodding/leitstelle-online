@@ -16,6 +16,9 @@ const admin = useAdmin()
 const trainings = computed(() => (admin.choices?.trainings ?? [])
   .filter((t) => t.org === data.value.org).map((t) => ({ value: t.key, label: t.name })))
 
+/** Andere Gebäude für „Braucht vorher dieses Gebäude“. */
+const others = computed(() => (admin.choices?.buildingTypes ?? []).filter((b) => b.name !== data.value.name))
+
 const addStaff = () => (data.value.capacity.staff ??= []).push({ count: 1, trainings: [] })
 
 function setVolunteerOption(on: boolean) {
@@ -66,6 +69,12 @@ function removeStaff(index: number) {
     <NumberField v-model="data.capacity.classrooms" label="Lehrsäle" :min="0" />
     <NumberField v-model="data.capacity.seats" label="Plätze je Lehrsaal" :min="1" />
     <NumberField v-model="data.capacity.minBuildings" label="Ab eigenen Gebäuden" :min="0" />
+    <label class="field">Braucht vorher dieses Gebäude
+      <select v-model="data.capacity.needs" class="input">
+        <option :value="undefined">keines</option>
+        <option v-for="b in others" :key="b.key" :value="b.key">{{ b.name }}</option>
+      </select>
+    </label>
     <NumberField v-model="data.capacity.maxPerPlayer" label="Höchstens je Spieler, 0 = beliebig viele" :min="0" />
     <label class="field">Nötiges Gelände in 10 km Umkreis
       <select v-model="data.capacity.terrain" class="input">

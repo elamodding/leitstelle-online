@@ -12,6 +12,7 @@ import UiIcon from './UiIcon.vue'
 const props = defineProps<{ building: Building; type: BuildingType; editable: boolean }>()
 const game = useGame()
 const busy = ref(false)
+const removable = computed(() => props.editable && !props.building.allianceId)
 const funds = computed(() => (props.building.allianceId ? game.alliance?.treasury ?? 0 : game.funds))
 const waiting = computed(() => isUnfinished(props.building) || props.building.constructions.length >= PARALLEL_WORKS)
 const levels = computed(() => props.type.capacity.levels)
@@ -72,6 +73,18 @@ async function run(action: () => Promise<Building>) {
 const reason = (e: BuildingExtension) => blocked(e, props.building, props.type, game.buildings.values())
 const extend = (e: BuildingExtension) =>
   run(() => (props.building.allianceId ? api.extendAllianceBuilding(props.building.id, e.key) : api.extendBuilding(props.building.id, e.key)))
+/** Rückbau oder Abbruch: Was es zurückgibt, nennt der Server. */
+const removing = ref<{ key: string; refund: number; running: boolean }>()
+async function askRemoval(e: BuildingExtension) {
+  const offer = await game.attempt(() => api.extensionRemoval(props.building.id, e.key))
+  removing.value = offer && { ...offer, key: e.key }
+}
+async function removeExtension() {
+  const offer = removing.value
+  if (!offer) return
+  await run(() => api.removeExtension(props.building.id, offer.key, offer.refund))
+  removing.value = undefined
+}
 const specialize = (e: BuildingExtension) =>
   run(() => api.specialize(props.building.id, props.building.specialization === e.key ? undefined : e.key))
 </script>
@@ -119,17 +132,24 @@ const specialize = (e: BuildingExtension) =>
             <template v-if="g.key === 'building' && work(e)">
               <progress :value="progress(work(e)!, game.now)" max="1" :aria-label="`Fortschritt: ${e.name}`" />
               <p class="muted">{{ remaining(work(e)!, game.now) ? `fertig in ${formatDuration(remaining(work(e)!, game.now))}` : 'gleich fertig' }}</p>
+              <button v-if="removable && removing?.key !== e.key" class="more" :disabled="busy" @click="askRemoval(e)">Bau abbrechen</button>
             </template>
             <div v-else-if="g.key === 'built'" class="foot">
               <span class="state">✓ gebaut</span>
               <button v-if="e.specialization" class="btn btn-small" :disabled="busy" :aria-pressed="building.specialization === e.key" @click="specialize(e)">
                 {{ building.specialization === e.key ? 'Aufheben' : 'Aktivieren' }}
               </button>
+              <button v-if="removable && removing?.key !== e.key" class="more" :disabled="busy" :aria-label="`${e.name} zurückbauen`" @click="askRemoval(e)">Zurückbauen</button>
             </div>
             <div v-else class="foot">
               <span><span class="price">{{ formatNumber(game.extensionPrice(e)) }} Credits</span><br><span class="muted">{{ formatSpan(game.buildSeconds(e.minutes, !!building.allianceId)) }} Bauzeit</span></span>
               <button v-if="editable && g.key === 'open'" class="btn btn-small btn-primary" :disabled="busy || waiting || !!missing(game.extensionPrice(e))" :aria-label="`${e.name} bauen`" @click="extend(e)">Bauen</button>
               <small v-if="editable && g.key === 'open' && missing(game.extensionPrice(e))" class="short">Dir fehlen {{ formatNumber(missing(game.extensionPrice(e))) }} Credits</small>
+            </div>
+            <div v-if="removing?.key === e.key" class="removal" role="alert">
+              <p>{{ removing.running ? 'Den Bau abbrechen?' : `„${e.name}“ zurückbauen?` }} Du bekommst <strong>{{ formatNumber(removing.refund) }} Credits</strong> zurück{{ removing.running ? ', also alles' : '' }}.</p>
+              <button class="btn btn-small btn-primary" :disabled="busy" @click="removeExtension">{{ removing.running ? 'Bau abbrechen' : 'Ja, zurückbauen' }}</button>
+              <button class="btn btn-small" :disabled="busy" @click="removing = undefined">Behalten</button>
             </div>
           </li>
         </ul>
@@ -175,6 +195,8 @@ dd { margin: 0; font-weight: 600; }
 .locked .ext { background: none; border-style: dashed; }
 .more { align-self: start; padding: 0; border: 0; background: none; color: inherit; text-decoration: underline; cursor: pointer; }
 .foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; margin-top: auto; padding-top: 10px; border-top: 1px solid var(--line); }
+.removal { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px; border: 1px solid var(--brand-red); border-radius: var(--radius); }
+.removal p { flex-basis: 100%; }
 .short { flex-basis: 100%; }
 progress { width: 100%; height: 8px; accent-color: #e0a526; }
 @media (max-width: 560px) { .deal { justify-items: start; width: 100%; text-align: left; } .deal .btn { width: 100%; } }

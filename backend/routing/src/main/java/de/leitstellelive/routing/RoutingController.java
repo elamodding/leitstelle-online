@@ -24,6 +24,9 @@ class RoutingController {
     record MatrixRequest(List<Coordinate> from, Coordinate to) {
     }
 
+    record DetourRequest(Coordinate from, Coordinate to, List<Coordinate> closed) {
+    }
+
     record CoverageRequest(List<CoverageMap.Source> sources, int seconds) {
     }
 
@@ -37,6 +40,13 @@ class RoutingController {
     ResponseEntity<RouteEngine.Route> route(@RequestParam double fromLat, @RequestParam double fromLon,
                                             @RequestParam double toLat, @RequestParam double toLon) {
         return ResponseEntity.of(engine.route(new GHPoint(fromLat, fromLon), new GHPoint(toLat, toLon)));
+    }
+
+    /** Route um gesperrte Stellen herum. */
+    @PostMapping("/detour")
+    ResponseEntity<RouteEngine.Route> detour(@RequestBody DetourRequest request) {
+        return ResponseEntity.of(engine.route(request.from().toPoint(), request.to().toPoint(),
+                request.closed().stream().map(Coordinate::toPoint).toList()));
     }
 
     @PostMapping("/matrix")

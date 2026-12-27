@@ -62,6 +62,9 @@ public class PracticeService {
             if (db.sql("SELECT social FROM users WHERE id = :id").param("id", userId).query(Boolean.class).single()) {
                 throw ApiException.conflict("Mit einem Social-Media-Account gibt es keine Übungsstadt.");
             }
+            if (db.sql("SELECT EXISTS (SELECT 1 FROM bank_credits WHERE user_id = :id AND paid_at IS NULL)").param("id", userId).query(Boolean.class).single()) {
+                throw ApiException.conflict("Solange du einen Kredit abzahlst, geht es nicht in die Übungsstadt.");
+            }
             if (db.sql("SELECT EXISTS (SELECT 1 FROM buildings WHERE user_id = :id)").param("id", userId).query(Boolean.class).single()) {
                 throw ApiException.conflict("Die Übungsstadt ist für den Anfang da. Du hast schon eigene Gebäude.");
             }

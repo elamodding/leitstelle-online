@@ -1,5 +1,6 @@
 package de.leitstellelive.system;
 
+import de.leitstellelive.medals.MedalService;
 import de.leitstellelive.ranks.RankService;
 import de.leitstellelive.rewards.RewardService;
 import de.leitstellelive.core.ApiException;
@@ -66,9 +67,10 @@ public class HardReset implements ApplicationRunner {
     private final RewardService rewards;
     private final PersonnelService personnel;
     private final ShiftService shifts;
+    private final MedalService medals;
 
     HardReset(JdbcClient db, GameSettings settings, AiSettings ai, RankService ranks, RewardService rewards,
-              PersonnelService personnel, ShiftService shifts) {
+              PersonnelService personnel, ShiftService shifts, MedalService medals) {
         this.db = db;
         this.settings = settings;
         this.ai = ai;
@@ -76,6 +78,7 @@ public class HardReset implements ApplicationRunner {
         this.rewards = rewards;
         this.personnel = personnel;
         this.shifts = shifts;
+        this.medals = medals;
     }
 
     public static List<Choice> choices() {
@@ -117,7 +120,11 @@ public class HardReset implements ApplicationRunner {
         clear("users WHERE session_owner_id IS NOT NULL");
         for (Part part : parts) {
             switch (part) {
-                case MISSIONS -> missions();
+                case MISSIONS -> {
+                    missions();
+                    clear("traffic_events", "patrol_routes");
+                    medals.forgetMissions();
+                }
                 case BUILDINGS -> buildings(startCredits);
                 case ALLIANCES -> clear("boosters WHERE alliance_id IS NOT NULL", "chat_messages WHERE alliance_id IS NOT NULL", "alliance_requests", "alliance_events", "alliances");
                 case CREDITS -> credits(startCredits);
@@ -126,8 +133,14 @@ public class HardReset implements ApplicationRunner {
                         "newsletters WHERE source LIKE 'news:%'");
                 case GRAPHICS -> clear("graphic_reports", "building_graphics", "graphic_adoptions", "user_graphics", "graphic_packs",
                         "graphic_images");
-                case PLAYERS -> clear("users WHERE role = 'PLAYER'", "email_bonus_subjects", "creator_claims", "special_rewards WHERE id IN (SELECT reward_id FROM milestones)", "milestones", "discord_link_rewards WHERE user_id IS NULL");
-                case TEAM -> clear("users WHERE role <> 'PLAYER'", "discord_link_rewards WHERE user_id IS NULL");
+                case PLAYERS -> {
+                    returnLoans();
+                    clear("users WHERE role = 'PLAYER'", "email_bonus_subjects", "creator_claims", "special_rewards WHERE id IN (SELECT reward_id FROM milestones)", "milestones", "discord_link_rewards WHERE user_id IS NULL");
+                }
+                case TEAM -> {
+                    returnLoans();
+                    clear("users WHERE role <> 'PLAYER'", "discord_link_rewards WHERE user_id IS NULL");
+                }
                 case CONTENT -> clear("aao_presets", "global_schools", "mission_templates", "equipment_types", "vehicle_types", "building_types", "trainings",
                         "vehicle_roles", "callsign_schemes", "icons", "content_versions");
                 // Inhalte und Einstellungen legt der nächste Start im Auslieferungszustand neu an.
@@ -136,7 +149,7 @@ public class HardReset implements ApplicationRunner {
                     clear("events", "newsletters WHERE source IS NULL OR source LIKE 'event:%' OR source LIKE 'update:%'", "ip_blocks", "game_settings", "mail_settings", "login_settings", "discord_settings", "discord_objects", "discord_tickets",
                             "discord_posts", "discord_links", "discord_link_codes", "discord_game_tickets", "discord_incidents",
                             "discord_members", "discord_rooms", "discord_quiz_answers", "discord_quiz", "discord_alarms",
-                            "discord_giveaway_entries", "discord_giveaways", "creator_plan", "milestone_plan", "quest_plan", "holiday_plans",
+                            "discord_giveaway_entries", "discord_giveaways", "creator_plan", "milestone_plan", "quest_plan", "medal_plan", "holiday_plans",
                             "radio_lines", "staff_ranks");
                     db.sql("UPDATE newsletter_state SET imprint = ''").update();
                     ranks.restore();
@@ -154,8 +167,21 @@ public class HardReset implements ApplicationRunner {
         settings.forget();
     }
 
+    /** Verliehenes gehört solange dem Entleiher und verschwände sonst mit ihm. Die Fahrzeuge stehen hier schon alle auf ihrer Wache. */
+    private void returnLoans() {
+        List<Long> lent = db.sql("""
+                UPDATE vehicles v SET user_id = l.owner_id, building_id = l.home_id, geom = b.geom, partner_id = NULL, crew = 0, crew_trainings_json = '{}', status = 6,
+                    version = v.version + 1 FROM vehicle_loans l JOIN buildings b ON b.id = l.home_id WHERE l.vehicle_id = v.id RETURNING v.id""").query(Long.class).list();
+        clear("vehicle_loans", "vehicle_offers");
+        if (!lent.isEmpty()) {
+            db.sql("UPDATE personnel SET vehicle_id = NULL WHERE vehicle_id IN (:ids)").param("ids", lent).update();
+            db.sql("UPDATE equipment SET vehicle_id = NULL WHERE vehicle_id IN (:ids)").param("ids", lent).update();
+            lent.stream().sorted().forEach(personnel::crewNew);
+        }
+    }
+
     private void missions() {
-        clear("deployments", "radio_messages", "radio_talks", "vehicle_queue", "missions", "global_missions_state", "alliance_events", "event_progress", "quest_rounds",
+        clear("container_errands", "dropped_containers", "deployments", "radio_messages", "radio_talks", "vehicle_queue", "missions", "global_missions_state", "alliance_events", "event_progress", "quest_rounds",
                 "jobs WHERE type LIKE 'mission.%' AND type NOT IN ('mission.generate', 'mission.dispatch') OR type LIKE 'person.%' "
                         + "OR type = 'alliance.event' OR type LIKE 'vehicle.%' OR type LIKE 'deployment.%' OR type = 'radio.talk'");
         List<Long> borrowed = db.sql("SELECT id FROM vehicles WHERE doctor_aboard OR school_trip ORDER BY id").query(Long.class).list();
@@ -175,7 +201,7 @@ public class HardReset implements ApplicationRunner {
 
     /** Wer danach zu wenig für einen neuen Anfang hätte, bekommt wieder das Startkapital. */
     private void buildings(long startCredits) {
-        clear("courses", "buildings", "jobs WHERE type IN ('mission.generate', 'mission.dispatch', 'building.construction', 'campaign.step', "
+        clear("courses", "buildings", "planned_sites", "jobs WHERE type IN ('mission.generate', 'mission.dispatch', 'building.construction', 'campaign.step', "
                 + "'course.finish', 'staff.salary', 'station.duty')");
         // Globale Schulen bleiben und setzen gleich neue Termine an.
         db.sql("UPDATE jobs SET run_at = now() WHERE type = 'course.open'").update();
@@ -188,7 +214,7 @@ public class HardReset implements ApplicationRunner {
     }
 
     private void credits(long startCredits) {
-        clear("transactions", "alliance_transactions", "boosters", "daily_rewards", "special_reward_claims", "creator_claims",
+        clear("transactions", "alliance_transactions", "bank_credits", "boosters", "daily_rewards", "special_reward_claims", "creator_claims",
                 "discord_link_rewards");
         // Diese Credits sind schon weg, beim Abbestellen gibt es nichts mehr zurückzuholen.
         db.sql("UPDATE newsletter_subscribers SET paid = 0").update();

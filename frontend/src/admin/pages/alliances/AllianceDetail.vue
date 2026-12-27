@@ -8,6 +8,7 @@ import BuildingEditor from '../../components/BuildingEditor.vue'
 import { useAdmin } from '../../store'
 import type { AllianceDetail } from '../../types'
 import AllianceHistory from './AllianceHistory.vue'
+import BoardBox from './BoardBox.vue'
 import EventBox from './EventBox.vue'
 import MemberList from './MemberList.vue'
 import MergeDissolve from './MergeDissolve.vue'
@@ -57,6 +58,7 @@ async function saveRanks(ranks: RankDraft[], known: number[]) {
         <RankEditor :key="saved" :ranks="data.ranks" :members="data.members" @save="saveRanks" />
       </div>
       <EventBox :alliance="data" @changed="load" />
+      <BoardBox :id="data.id" :key="data.id" />
       <MemberList :alliance="data" @changed="load" />
       <div class="box">
         <h2>Verbundsgebäude</h2>

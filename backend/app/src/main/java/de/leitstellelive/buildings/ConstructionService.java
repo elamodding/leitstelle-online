@@ -162,6 +162,11 @@ public class ConstructionService implements JobHandler {
             throw ApiException.conflict(type.name() + ": Dafür brauchst du zuerst " + type.capacity().minBuildings()
                     + " eigene fertige Gebäude, es fehlen noch " + missing + ".");
         }
+        String needs = type.capacity().needs();
+        if (needs != null && buildings.ofUser(userId).stream().noneMatch(b -> !b.unfinished() && catalog.buildingType(b.typeId()).key().equals(needs))) {
+            throw ApiException.conflict(type.name() + ": Dafür brauchst du zuerst: " + catalog.buildingTypes().stream()
+                    .filter(t -> t.key().equals(needs)).map(BuildingType::name).findFirst().orElse(needs) + ".");
+        }
     }
 
     /** Zahl der eigenen Gebäude mit Stellplätzen in der Grundausstattung. */
@@ -485,7 +490,8 @@ public class ConstructionService implements JobHandler {
         if (building.constructions().stream().anyMatch(c -> c.kind() == Work.BUILDING)) {
             return 0;
         }
-        int ordered = db.sql("SELECT count(*) FROM transactions WHERE user_id = :user AND ref_type = 'building' AND ref_id = :id AND reason LIKE 'Erweiterung: %'")
+        int ordered = db.sql("SELECT count(*) FILTER (WHERE reason LIKE 'Erweiterung: %') - count(*) FILTER (WHERE reason LIKE 'Bau abgebrochen: %') "
+                        + "FROM transactions WHERE user_id = :user AND ref_type = 'building' AND ref_id = :id")
                 .param("user", building.userId()).param("id", building.id()).query(Integer.class).single();
         int running = (int) building.constructions().stream().filter(c -> c.kind() == Work.EXTENSION).count();
         return 1 + building.level() + Math.max(0, ordered - running);

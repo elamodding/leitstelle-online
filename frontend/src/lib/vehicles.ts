@@ -1,3 +1,4 @@
+import { ORG_KEYS, ORGS } from './orgs'
 import type { Mission, PlayerSettings, Training, TravelTime, Vehicle, VehicleType } from './types'
 
 export const DISTANCES = [1, 5, 10, 20, 40, 50, 100, 200, 250]
@@ -13,18 +14,19 @@ export interface VehicleTab {
 const hasRole = (type: VehicleType, role: string) => type.capabilities.roles?.includes(role) ?? false
 const byOrg = (org: string) => (type: VehicleType) => type.org === org
 
-/** Reiter über den freien Fahrzeugen. Neue Organisationen brauchen hier nur einen Eintrag. */
+/** Organisationen, die sich mehrere Reiter teilen. */
+const SPLIT = new Set<string>(['fire', 'police'])
+const orgTab = (key: string): VehicleTab => ({ key, label: ORGS[key as keyof typeof ORGS].name, matches: byOrg(key) })
+
+/** Reiter über den freien Fahrzeugen. */
 export const VEHICLE_TABS: VehicleTab[] = [
   { key: 'all', label: 'Alle', matches: () => true },
   { key: 'lf', label: 'LF', matches: (t) => hasRole(t, 'LF') },
   { key: 'fire', label: 'FW Andere', matches: (t) => t.org === 'fire' && !hasRole(t, 'LF') },
-  { key: 'ems', label: 'Rettung', matches: byOrg('ems') },
+  orgTab('ems'),
   { key: 'police', label: 'Polizei', matches: (t) => t.org === 'police' && !hasRole(t, 'RIOT') },
   { key: 'riot', label: 'Bereitschaftspolizei', matches: (t) => hasRole(t, 'RIOT') },
-  { key: 'thw', label: 'Katastrophenschutz', matches: byOrg('thw') },
-  { key: 'water', label: 'Wasser', matches: byOrg('water') },
-  { key: 'mountain', label: 'Bergrettung', matches: byOrg('mountain') },
-  { key: 'sea', label: 'Seenotrettung', matches: byOrg('sea') },
+  ...ORG_KEYS.filter((key) => key !== 'ems' && !SPLIT.has(key)).map(orgTab),
 ]
 
 export const isAirborne = (type?: VehicleType) => type?.capabilities.air === true
@@ -39,15 +41,15 @@ export function availability(vehicle: Vehicle, missionId: number): Availability 
   return vehicle.missionId !== missionId && (vehicle.status === 3 || vehicle.status === 4) ? 'busy' : undefined
 }
 
-/** Luftfahrzeuge und das THW helfen bundesweit. */
-export const isNationwide = (type?: VehicleType) => isAirborne(type) || type?.org === 'thw'
+/** Luftfahrzeuge, THW und Bundeswehr helfen bundesweit. */
+export const isNationwide = (type?: VehicleType) => isAirborne(type) || (!!type && !!ORGS[type.org]?.nationwide)
 
 /** Ohne bekannte Strecke bleibt das Fahrzeug sichtbar, die Tabelle nennt dann den Grund. */
 export function withinDistance(time: TravelTime | undefined, maxKm: number): boolean {
   return !time || maxKm >= ALL || time.meters <= maxKm * 1000
 }
 
-/** Prüft die vom Spieler gewählte größte Entfernung. Luftfahrzeuge und das THW kommen von überall. */
+/** Prüft die vom Spieler gewählte größte Entfernung. Luftfahrzeuge, THW und Bundeswehr kommen von überall. */
 export function inRange(type: VehicleType | undefined, time: TravelTime | undefined, settings: PlayerSettings): boolean {
   return isNationwide(type) || withinDistance(time, settings.maxDistanceKm)
 }
@@ -74,4 +76,11 @@ export function neededTrainings(mission: Mission, trainings: Training[]): Traini
 /** Fahrzeug- oder Ausrüstungstypen, die eine auch mit den anfahrenden Kräften noch offene Anforderung erfüllen helfen. */
 export function neededTypes(mission: Mission, helpful: number[][] = mission.helpfulTypes): Set<number> {
   return new Set(mission.withEnroute.flatMap((r, i) => (r.present < r.required ? (helpful[i] ?? []) : [])))
+}
+
+/** Freie Partner fest gekoppelter Fahrzeuge, die noch nicht dabei sind. */
+export function partnersOf(wanted: Vehicle[], candidates: Vehicle[], missionId: number): Vehicle[] {
+  const ids = new Set(wanted.map((v) => v.id))
+  const partners = new Set(wanted.map((v) => v.partnerId))
+  return candidates.filter((v) => partners.has(v.id) && !ids.has(v.id) && availability(v, missionId) === 'free')
 }
