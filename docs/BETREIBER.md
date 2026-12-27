@@ -2,6 +2,14 @@
 
 Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 
+## 0.65.0
+
+- **Absicherungen:** Theaterwachen, Sanitätsdienste und ähnliche Einsätze kommen doppelt so oft. Sechs von zehn dauern 60 bis 180 Minuten und bringen 10 Credits je nötigem Fahrzeug und Minute dazu.
+  Lange dauern sie nur bei Spielern mit mindestens viermal so vielen Fahrzeugen, wie der Einsatz braucht. Einstellen unter „System“ → „Absicherungen und Krankentransporte“
+- **Krankentransporte:** ebenfalls doppelt so oft, die Dauer bleibt
+- **Verfolgungsfahrten:** Der Fluchtweg kommt vom Routing-Dienst, je Verfolgung sind das bis zu fünf Abfragen und in seltenen Fällen ein paar mehr
+- Die Datenbankmigration V112 läuft automatisch
+
 ## 0.64.0
 
 - **Kartendaten:** Beim Update liest der Installer die vorhandenen OSM-Daten noch einmal neu ein, diesmal für Kasernen, Übungsplätze, Grenzübergänge und andere neue Orte. Das Spiel läuft dabei schon

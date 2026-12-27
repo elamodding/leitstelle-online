@@ -154,6 +154,27 @@ final class MissionJobs {
     }
 
     @Component
+    static class ChaseHandler implements JobHandler {
+
+        private final MissionService missions;
+
+        ChaseHandler(MissionService missions) {
+            this.missions = missions;
+        }
+
+        @Override
+        public String type() {
+            return MissionService.CHASE_JOB;
+        }
+
+        @Override
+        public Instant run(long missionId) {
+            missions.chase(missionId);
+            return null;
+        }
+    }
+
+    @Component
     static class DoctorHandler implements JobHandler {
 
         private final MissionService missions;

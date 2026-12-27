@@ -70,9 +70,9 @@ const numberOf = (event: Event) => (event.target as HTMLInputElement).valueAsNum
     <fieldset>
       <legend>Ablauf</legend>
       <div class="fields">
-        <label class="field">Vor der Arbeit
+        <label class="field">Besonderer Ablauf
           <select class="input" :value="model.procedure ?? ''" @change="model.procedure = (($event.target as HTMLSelectElement).value || undefined) as MissionContent['procedure']">
-            <option value="">nichts Besonderes</option><option value="CLOSURE">Bahnstrecke sperren</option><option value="SEARCH">Suche</option><option value="BOMB">Sperrkreis, Evakuierung, Entschärfung</option>
+            <option value="">nichts Besonderes</option><option value="CLOSURE">Bahnstrecke sperren</option><option value="SEARCH">Suche</option><option value="BOMB">Sperrkreis, Evakuierung, Entschärfung</option><option value="CHASE">Verfolgung eines flüchtenden Wagens</option><option value="GUARD">Absicherung, bindet Fahrzeuge oft für Stunden</option>
           </select>
         </label>
       </div>

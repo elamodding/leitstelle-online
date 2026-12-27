@@ -75,6 +75,7 @@ public class MissionService {
     static final String READY_AGAIN_JOB = "vehicle.readyAgain";
     static final String EXPIRE_JOB = "mission.expire";
     static final String PHASE_JOB = "mission.phase";
+    static final String CHASE_JOB = "mission.chase";
     private static final Duration EXPIRE_CHECK = Duration.ofHours(1);
     private static final int MAX_VEHICLES_PER_ALARM = 50;
 
@@ -133,13 +134,17 @@ public class MissionService {
     private final Phases phases;
     private final MilitaryAid aid;
     private final Surprises surprises;
+    private final Chases chases;
+    private final LocationFinder locations;
 
     MissionService(MissionRepository missions, DroppedContainers containers, VehicleRepository vehicles, VehicleService vehicleService,
                           RequirementRules rules, PersonCare care, EmergencyCalls calls, PersonRepository persons, PatientConditions conditions, Catalog catalog,
                    Journeys journeys, Turnout turnout, CrewReport crewReport, DoctorPickup doctors, VolunteerCrews crews,
                    PersonnelService personnel, BuildingService buildings, TreasuryService treasury, Memberships memberships,
                           RadioService radio, GameSettings settings, JobService jobs, BoosterService boosters, UserService users, EventService gameEvents,
-                   ApplicationEventPublisher events, TransactionTemplate tx, Phases phases, MilitaryAid aid, Surprises surprises) {
+                   ApplicationEventPublisher events, TransactionTemplate tx, Phases phases, MilitaryAid aid, Surprises surprises, Chases chases, LocationFinder locations) {
+        this.chases = chases;
+        this.locations = locations;
         this.phases = phases;
         this.aid = aid;
         this.surprises = surprises;
@@ -240,6 +245,31 @@ public class MissionService {
         if (!template.extras().isEmpty()) {
             missions.setExtras(missionId, template.extras());
         }
+        if (template.procedure() == Catalog.Procedure.GUARD) {
+            bind(missionId, template);
+        }
+    }
+
+    /** Manche Absicherung bindet die Fahrzeuge über Stunden. Dafür gibt es Credits je Fahrzeug und Minute dazu. */
+    private void bind(long missionId, MissionTemplate template) {
+        long shortest = settings.getLong("guard.minMinutes");
+        long longest = Math.max(shortest, settings.getLong("guard.maxMinutes"));
+        ThreadLocalRandom random = ThreadLocalRandom.current();
+        Mission mission = missions.find(missionId).orElseThrow();
+        int needed = 0;
+        for (JsonNode need : mission.requirements()) {
+            needed += need.path("type").asText().equals("vehicle") ? need.path("count").asInt() : 0;
+        }
+        // Wer erst wenige Fahrzeuge hat, soll sie nicht über Stunden verlieren.
+        long fleet = settings.getLong("guard.fleet") * Math.max(1, needed);
+        if (longest == 0 || random.nextDouble() >= settings.getDouble("guard.longShare")
+                || fleet > 0 && vehicles.ofUser(mission.userId()).size() < fleet) {
+            missions.bind(missionId, template.durationSeconds(), reward(template.credits()));
+            return;
+        }
+        long minutes = random.nextLong(shortest, longest + 1);
+        missions.bind(missionId, (int) Math.max(60, 60 * minutes),
+                reward(template.credits() + minutes * Math.max(1, needed) * settings.getLong("guard.creditsPerMinute")));
     }
 
     long reward(long credits) {
@@ -776,7 +806,7 @@ public class MissionService {
     /** Fahrzeug erreicht die Einsatzstelle. Aufgerufen vom Ankunfts-Job. */
     @Transactional
     public void arrive(long missionId, long vehicleId) {
-        missions.lock(missionId).orElseThrow();
+        Mission mission = missions.lock(missionId).orElseThrow();
         Vehicle vehicle = vehicles.find(vehicleId).orElseThrow();
         Instant now = Sql.now();
         // Erst jetzt unter der Sperre prüfen: Das Fahrzeug kann inzwischen zurückgerufen worden sein.
@@ -789,7 +819,18 @@ public class MissionService {
             vehicle = board(vehicle);
         }
         LatLon position = vehicle.positionAt(vehicle.arriveAt());
-        vehicles.update(vehicle, 4, missionId, position, null, null, null);
+        Chases.Pursuit pursuit = mission.flight() == null ? null
+                : chases.pursue(mission.flight(), position, pursuing(missionId).size(), lights(vehicle), now).orElse(null);
+        if (pursuit != null && mission.flight().over()) {
+            // Der Wagen ist inzwischen weitergefahren und steht jetzt woanders.
+            catchUp(vehicle, missionId, position, pursuit);
+            return;
+        }
+        if (pursuit == null) {
+            vehicles.update(vehicle, 4, missionId, position, null, null, null);
+        } else {
+            vehicles.update(vehicle, 4, missionId, position, pursuit.route(), pursuit.departAt(), pursuit.arriveAt());
+        }
         missions.setVehicleState(missionId, vehicleId, "ON_SITE");
         radio.send(vehicle.userId(), vehicleId, missionId, 4, radio.line("texts.radio.arrived"));
         events.publishEvent(new VehicleChanged(vehicle.userId(), vehicleId));
@@ -799,6 +840,88 @@ public class MissionService {
         evaluate(missionId, now);
     }
 
+    private boolean lights(Vehicle vehicle) {
+        return catalog.vehicleType(vehicle.typeId()).hasLights();
+    }
+
+    private List<Vehicle> pursuing(long missionId) {
+        return vehicles.ofMission(missionId).stream().filter(v -> v.atScene() && v.route() != null).toList();
+    }
+
+    private void catchUp(Vehicle vehicle, long missionId, LatLon position, Chases.Pursuit pursuit) {
+        vehicles.update(vehicle, 3, missionId, position, pursuit.route(), pursuit.departAt(), pursuit.arriveAt());
+        jobs.schedule(VehicleService.ARRIVE_JOB, vehicle.id(), pursuit.arriveAt());
+        events.publishEvent(new VehicleChanged(vehicle.userId(), vehicle.id()));
+    }
+
+    /** Verfolgungsfahrt: Der Wagen fährt los, gibt am Ende seines Wegs auf, oder die Adresse des Halts fehlt noch. */
+    public void chase(long missionId) {
+        Mission mission = missions.find(missionId).filter(m -> m.state() == State.OPEN).orElse(null);
+        if (mission == null) {
+            return;
+        }
+        if (mission.flight() != null && mission.flight().over()) {
+            locations.at(mission.position()).ifPresent(place -> tx.executeWithoutResult(status -> missions.lock(missionId)
+                    .filter(m -> m.state() == State.OPEN).ifPresent(m -> {
+                        missions.setAddress(missionId, place.address());
+                        events.publishEvent(new MissionUpdated(m.userId(), missionId));
+                    })));
+            return;
+        }
+        if (!Chases.isPending(mission)) {
+            return;
+        }
+        // Der Weg entsteht vor der Transaktion.
+        Route way = mission.flight() == null ? chases.flee(mission.position()).orElse(null) : null;
+        tx.executeWithoutResult(status -> {
+            Instant now = Sql.now();
+            Mission current = missions.lock(missionId).filter(m -> m.state() == State.OPEN && Chases.isPending(m)).orElse(null);
+            if (current == null) {
+                return;
+            }
+            if (current.flight() == null && way != null) {
+                Flight flight = new Flight(way, now, now.plusMillis(way.timeMs()), false);
+                missions.setFlight(missionId, flight);
+                missions.addReport(missionId, null, "Der Fahrer gibt Gas und flüchtet. Die Streifen nehmen die Verfolgung auf.", now);
+                jobs.schedule(CHASE_JOB, missionId, flight.arriveAt());
+                int place = 0;
+                for (Vehicle vehicle : vehicles.ofMission(missionId).stream().filter(Vehicle::atScene).toList()) {
+                    Chases.Pursuit pursuit = chases.pursue(flight, vehicle.positionAt(now), place++, lights(vehicle), now).orElseThrow();
+                    vehicles.update(vehicle, vehicle.status(), missionId, vehicle.positionAt(now), pursuit.route(), pursuit.departAt(), pursuit.arriveAt());
+                    events.publishEvent(new VehicleChanged(vehicle.userId(), vehicle.id()));
+                }
+                events.publishEvent(new MissionUpdated(current.userId(), missionId));
+            } else if (current.flight() == null || !current.flight().arriveAt().isAfter(now)) {
+                missions.setPhases(missionId, current.phases().stream().map(p -> p.kind() == Phase.Kind.CHASE ? p.done() : p).toList());
+                missions.addReport(missionId, null, "Der Fahrer gibt auf und hält von selbst an.", now);
+                halt(current, now);
+                evaluate(missionId, now);
+            }
+        });
+    }
+
+    /** Der flüchtende Wagen steht. Wer nicht direkt hinter ihm war, fährt noch bis zu ihm. */
+    private void halt(Mission mission, Instant now) {
+        if (mission.flight() == null) {
+            return;
+        }
+        long id = mission.id();
+        Flight flight = mission.flight().stopped(now);
+        missions.setFlight(id, flight);
+        LatLon end = flight.positionAt(flight.arriveAt());
+        for (Vehicle vehicle : vehicles.ofMission(id).stream().filter(Vehicle::atScene).toList()) {
+            LatLon position = vehicle.positionAt(now);
+            Chases.Pursuit rest = vehicle.status() == 5 ? null : chases.pursue(flight, position, 0, lights(vehicle), now).orElse(null);
+            if (rest != null) {
+                catchUp(vehicle, id, position, rest);
+            } else {
+                vehicles.update(vehicle, vehicle.status(), id, end, null, null, null);
+                events.publishEvent(new VehicleChanged(vehicle.userId(), vehicle.id()));
+            }
+        }
+        jobs.schedule(CHASE_JOB, id, now);
+    }
+
     /**
      * Verteilt Fahrzeuge auf Personen und startet oder pausiert die Abarbeitung, je nachdem ob alle Anforderungen
      * vor Ort erfüllt sind. Ist sie schon fertig, endet der Einsatz, sobald niemand mehr auf den Transport wartet.
@@ -806,7 +929,9 @@ public class MissionService {
      */
     void evaluate(long missionId, Instant now) {
         Mission mission = missions.find(missionId).orElseThrow();
-        care.update(missionId, now);
+        if (!Chases.isPending(mission)) {
+            care.update(missionId, now);
+        }
         // Der Job mission.finish kann sich verspäten. Dann ist die Arbeit trotzdem getan und ruht nicht mit Rest 0.
         boolean due = mission.workEndsAt() != null && !mission.workEndsAt().isAfter(now);
         if (due || isWorkDone(mission)) {
@@ -829,10 +954,20 @@ public class MissionService {
         units.addAll(standing(missionId, counting));
         boolean fulfilled = !counting.isEmpty() && rules.evaluate(mission.requirements(), units).stream()
                 .allMatch(s -> s.missing() == 0);
-        double speed = rules.pumpSpeed(mission.requirements(), units, settings.getDouble("missions.pumpMaxFactor"))
+        // Eine Absicherung dauert, so lange sie angesetzt ist.
+        double speed = mission.guard() ? 1 : rules.pumpSpeed(mission.requirements(), units, settings.getDouble("missions.pumpMaxFactor"))
                 * users.workTempo() * (mission.global() ? 1 : boosters.factor(mission.userId(), BoosterService.Kind.WORK));
+        if (mission.flight() == null && !counting.isEmpty() && Chases.isPending(mission)) {
+            jobs.scheduleUnique(CHASE_JOB, missionId, now);
+        }
         if (mission.inPhases()) {
+            boolean chased = Chases.isPending(mission);
             mission = advance(mission, units, fulfilled, speed, now);
+            if (chased && !Chases.isPending(mission)) {
+                halt(mission, now);
+                evaluate(missionId, now);
+                return;
+            }
             if (mission.inPhases()) {
                 events.publishEvent(new MissionUpdated(mission.userId(), missionId));
                 return;
@@ -1217,7 +1352,7 @@ public class MissionService {
                 rules.helpfulEquipment(requirements, catalog.equipmentTypes()), List.of(), missions.reports(m.id()),
                 m.userId(), m.ownerName(), m.allianceId(), m.major(), false, null, Map.of(), m.special(),
                 assigned.stream().map(Vehicle::id).toList(), queued(followers), EmergencyCalls.view(m),
-                m.call().protocol(), m.dispatcher(), List.of(), m.aidUntil(), List.of(), List.of());
+                m.call().protocol(), m.dispatcher(), List.of(), m.aidUntil(), List.of(), List.of(), false, null);
     }
 
     private MissionView toFullView(Mission m) {
@@ -1253,7 +1388,8 @@ public class MissionService {
                 queued(followers), m.isUnclear() ? EmergencyCalls.view(m) : null,
                 m.call() == null ? Map.of() : m.call().protocol(), m.dispatcher(),
                 dropped.stream().map(c -> new MissionView.Container(c.id(), c.userId(), c.typeId())).toList(),
-                m.aidUntil(), m.phases(), extras(m, assigned, transported));
+                m.aidUntil(), m.phases(), extras(m, assigned, transported), m.guard(),
+                m.flight() == null || m.flight().over() ? null : m.flight());
     }
 
     private List<MissionView.Help> extras(Mission mission, List<Vehicle> assigned, List<Vehicle> transported) {

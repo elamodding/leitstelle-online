@@ -186,7 +186,7 @@ export interface MissionContent {
   prisoners?: PersonGroup
   call?: CallScript
   weather?: WeatherKind[]
-  procedure?: 'CLOSURE' | 'SEARCH' | 'BOMB'
+  procedure?: 'CLOSURE' | 'SEARCH' | 'BOMB' | 'CHASE' | 'GUARD'
   extras?: ('TOW' | 'PSNV' | 'CARE')[]
 }
 

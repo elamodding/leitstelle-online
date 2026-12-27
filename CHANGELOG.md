@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.65.0
+
+Verfolgungsjagden auf echten Straßen, dazu mehr Theaterwachen, Sanitätsdienste und Krankentransporte.
+
+Stand 2026-12-27.
+
+### Für Spieler
+
+- **Verfolgungsjagd:** Bei elf neuen Einsätzen von Polizei, Bundespolizei und Zoll gibt der Fahrer Gas, sobald die erste Streife da ist. Auf der Karte siehst du das Fluchtauto und deine Streifen
+  dahinter. Sind genug an ihm dran, ist er bald gestoppt. Verstärkung fährt ihm hinterher
+- **Absicherungen:** Theaterwachen, Sanitätsdienste, Umzüge, Regatten und mehr kommen häufiger vor, auch beim THW. Dafür gibt es über 60 neue Einsätze
+- **Lange Dienste:** Hast du genug Fahrzeuge, dauern Absicherungen auch mal ein bis drei Stunden. So lange sind die Fahrzeuge gebunden, dafür gibt es deutlich mehr Credits. Im Einsatzfenster steht,
+  bis wann. Läuft der Dienst, zählt er nicht zu deinen offenen Einsätzen
+- **Krankentransporte:** Sie kommen doppelt so oft, und es gibt sechs neue
+
 ## 0.64.0
 
 Das bisher größte Update: Bundeswehr, Bundespolizei, Zoll, Kampfmittelräumdienst und Abschleppdienst rücken aus. Dazu kommen über 2.200 neue Einsätze, Wetter, Staus, eine Bank, ein Fahrzeugmarkt

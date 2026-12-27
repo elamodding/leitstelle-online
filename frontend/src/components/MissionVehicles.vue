@@ -23,7 +23,7 @@ const keyword = (id?: number) => game.missions.get(id ?? 0)?.keyword ?? 'anderer
 /** Woher ein weiteralarmiertes Fahrzeug kommt: der Einsatz vor diesem in seiner Reihe. */
 const before = (v: Vehicle) => keyword([v.missionId, ...v.nextMissionIds][v.nextMissionIds.indexOf(props.missionId)])
 /** Der Abrollbehälter eines eigenen Fahrzeugs, das am Einsatzort steht. */
-const containerOn = (v: Vehicle) => (game.isMine(v) && v.status === 4 && !props.enroute && !props.queued
+const containerOn = (v: Vehicle) => (game.isMine(v) && v.status === 4 && !v.route && !props.enroute && !props.queued
   ? v.equipment.map((id) => game.equipmentType.get(id)).find((t) => t?.kind === 'CONTAINER') : undefined)
 const arrival = (v: Vehicle) => new Date(v.arriveAt ?? 0).getTime()
 const answering = ref(false)

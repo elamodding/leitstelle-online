@@ -116,6 +116,8 @@ Zeitabhängige Aktionen sind Zeilen in der Tabelle `jobs`; es gibt keinen Spiel-
 |---|---|
 | `mission.generate` | nächster Einsatz eines aktiven Spielers (höchstens ein Job pro Spieler) |
 | `mission.finish` | Ende der Abarbeitung |
+| `mission.phase` | Ende eines Abschnitts vor der Arbeit |
+| `mission.chase` | Verfolgungsfahrt: Beginn, spätestes Ende und danach die neue Adresse (`Chases`) |
 | `mission.escalate` | Eskalation zur ausgewürfelten Zielvorlage |
 | `mission.reinforce` | Nachforderung während der Abarbeitung |
 | `mission.booster` | Ein Booster für die Einsatzgeschwindigkeit beginnt oder endet: laufende Abarbeitungen neu berechnen |
@@ -723,7 +725,10 @@ Das Wetter (`content/WeatherService`) berechnet jeder Server aus Ort und Zeit, o
 ## Organisationen
 
 Alle Organisationen stehen an einer Stelle: `content/Organization` im Backend, `lib/orgs.ts` im Frontend. `feature.org.*` schaltet sie einzeln ab: Gebäude und Fahrzeuge bleiben, es gibt nur keine
-neuen Käufe und Einsätze. Amtshilfe steht je Einsatz in `missions.aid_until`, Abschnitte (Strecke sperren, Suche, Bombe) in `missions.phases_json`.
+neuen Käufe und Einsätze. Amtshilfe steht je Einsatz in `missions.aid_until`, Abschnitte (Strecke sperren, Suche, Verfolgung, Bombe) in `missions.phases_json`.
+
+`missions/Chases` plant Verfolgungsfahrten: Trifft die erste Streife ein, entsteht aus bis zu fünf Teilstrecken ein Fluchtweg auf echten Straßen (`missions.flight_json`). Jede Streife bekommt denselben Weg
+als eigene Route, etwas dahinter und bis zum Aufholen schneller. Browser und Server rechnen die Orte wie bei jeder Fahrt aus Route und Uhrzeit. Hält der Wagen, zieht `missions.geom` dorthin um.
 
 ## Laufbahn, Fahrzeugmarkt und Bank
 

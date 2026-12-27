@@ -802,7 +802,12 @@ Alles auf der Seite „System“, die Preise und Prämien dazu unter „Wirtscha
   bleiben den Spielern, es gibt nur keine neuen Einsätze und Käufe. Einsätze, bei denen eine solche Organisation nur hilft, bleiben lösbar
 - **Bundeswehr:** Wartezeiten der Amtshilfe, Größe der Sofortbereitschaft und Tempo der Kolonne. Die Ausrückzeiten stehen bei den hauptamtlichen Wachen
 - **Kontrollen, Streifen, Übungen:** Dauer, Anzahl, wie oft etwas gefunden wird und wie viele Übungen es am Tag gibt
-- **Besondere Abläufe:** Dauer der Streckensperrung, Anteile für Suche und Bombenentschärfung
+- **Besondere Abläufe:** Dauer der Streckensperrung, Anteile für Suche und Bombenentschärfung, dazu wie lange genug Streifen an einem flüchtenden Wagen dran sein müssen (0 schaltet
+  Verfolgungen ab) und wann der Fahrer von selbst aufgibt
+- **Absicherungen und Krankentransporte:** wie viel häufiger beide vorkommen, welcher Anteil der Absicherungen lange dauert, von wann bis wann und ab wie vielen Fahrzeugen des Spielers.
+  Die Credits je Fahrzeug und Minute stehen unter „Wirtschaft“
+- Eigene Einsatzvorlagen bekommen beides unter „Besonderer Ablauf“. Bei Absicherungen werden Verletzte immer vor Ort versorgt, damit die Fahrzeuge bleiben
+- In der Live-Leitstand-Karte steht ein Einsatz während der Verfolgung noch am Startpunkt, er zieht erst um, wenn der Wagen hält
 - **Fehlalarme:** Anteile der Einsätze, die harmloser, schlimmer oder gar keine sind
 - **Wetter:** wie stark es bremst und wie viel häufiger passende Einsätze kommen. „Wetter für alle“ legt es für ganz Deutschland fest
 - **Staus und Sperrungen:** Häufigkeit, Dauer, Anteil der Sperrungen und wie langsam es im Stau wird
