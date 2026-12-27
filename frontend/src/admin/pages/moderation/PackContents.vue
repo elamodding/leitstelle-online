@@ -6,7 +6,7 @@ import type { PackContent } from '@/lib/types'
 
 /** Alle Bilder eines Packs, damit vor der Freigabe nichts übersehen wird. */
 const props = defineProps<{ content: PackContent }>()
-const vehicles = computed(() => Object.entries(props.content.vehicles).flatMap(([key, look]) =>
+const vehicles = computed(() => [...Object.entries(props.content.vehicles), ...Object.entries(props.content.equipment)].flatMap(([key, look]) =>
   [look.side, look.top].flatMap((picture) => (picture ? [{ key, picture }] : []))))
 const images = computed(() => [...Object.entries(props.content.icons), ...Object.entries(props.content.banners)])
 </script>

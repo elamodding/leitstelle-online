@@ -1355,9 +1355,19 @@ export interface VehicleLook {
   top?: Picture
 }
 
-/** Inhalt eines Grafikpacks, jeweils je Schlüssel des Fahrzeug- oder Gebäudetyps. */
+/** Anhänger oder Abrollbehälter. Die Abstände gelten in Bildpunkten der Karte bei einfacher Größe. */
+export interface EquipmentLook extends VehicleLook {
+  /** Von oben: so viel weiter hinten. */
+  shift: number
+  /** Von der Seite: so viel weiter hinten und so viel höher. */
+  sideShift: number
+  lift: number
+}
+
+/** Inhalt eines Grafikpacks, jeweils je Schlüssel des Fahrzeug-, Ausrüstungs- oder Gebäudetyps. */
 export interface PackContent {
   vehicles: Record<string, VehicleLook>
+  equipment: Record<string, EquipmentLook>
   icons: Record<string, string>
   banners: Record<string, string>
 }

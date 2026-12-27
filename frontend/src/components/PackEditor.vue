@@ -3,25 +3,37 @@ import { computed, ref, watch } from 'vue'
 import { useGame } from '@/game'
 import { packDrafts, useGraphics } from '@/graphics'
 import { api } from '@/lib/api'
-import { imageUrl, mergePacks, type PackState } from '@/lib/graphics'
+import { imageUrl, MAX_SHIFT, mergePacks, type PackState } from '@/lib/graphics'
 import { ORG_NAMES } from '@/lib/orgs'
-import type { ImageKind, OwnPack, SharedPack, PackContent, Picture, VehicleLook } from '@/lib/types'
+import type { EquipmentLook, ImageKind, OwnPack, SharedPack, PackContent, Picture, VehicleLook } from '@/lib/types'
 import ImagePicker from './ImagePicker.vue'
 import LightEditor from './LightEditor.vue'
+import RigPreview from './RigPreview.vue'
 
-/** Bearbeitet ein Grafikpack, das eigene oder das eines anderen, an dem man mitarbeitet: Fahrzeuge mit Blaulicht, Symbole und Banner. */
+/** Bearbeitet ein Grafikpack, das eigene oder das eines anderen, an dem man mitarbeitet: Fahrzeuge mit Blaulicht, Anhänger, Abrollbehälter, Symbole und Banner. */
 const props = defineProps<{ pack: OwnPack | SharedPack }>()
 const emit = defineEmits<{ back: [] }>()
 const dirty = defineModel<boolean>('dirty', { required: true })
-type Area = 'vehicles' | 'icons' | 'banners'
+type Area = 'vehicles' | 'equipment' | 'icons' | 'banners'
 type View = keyof VehicleLook
 const AREAS: { key: Area; label: string }[] = [
-  { key: 'vehicles', label: 'Fahrzeuge' }, { key: 'icons', label: 'Symbole auf der Karte' }, { key: 'banners', label: 'Banner der Wachen' },
+  { key: 'vehicles', label: 'Fahrzeuge' }, { key: 'equipment', label: 'Anhänger und Abrollbehälter' }, { key: 'icons', label: 'Symbole auf der Karte' }, { key: 'banners', label: 'Banner der Wachen' },
 ]
 const VIEWS: { key: View; label: string; hint: string }[] = [
   { key: 'side', label: 'Von der Seite', hint: 'Steht im Fahrzeugfenster und beim Kauf. Auf der Karte steht das Fahrzeug aufrecht und schaut in Fahrtrichtung.' },
   { key: 'top', label: 'Von oben', hint: 'Dreht sich auf der Karte mit der Straße. Die Front zeigt auf dem Bild nach oben.' },
 ]
+
+const EQUIPMENT_HINTS: Record<View, Record<'TRAILER' | 'CONTAINER', string>> = {
+  side: {
+    TRAILER: 'Steht beim Kauf und in der Wache. Auf der Karte hängt er so hinter Fahrzeugen, die von der Seite zu sehen sind.',
+    CONTAINER: 'Steht beim Kauf und in der Wache. Auf der Karte liegt er so auf Fahrzeugen, die von der Seite zu sehen sind.',
+  },
+  top: {
+    TRAILER: 'Läuft auf der Karte hinter dem Zugfahrzeug her und schwenkt in Kurven aus. Die Deichsel zeigt auf dem Bild nach oben.',
+    CONTAINER: 'Dreht sich auf der Karte mit dem Fahrzeug. Der Bügel für den Haken zeigt auf dem Bild nach oben.',
+  },
+}
 
 const game = useGame()
 const { overview, busy, imagesFor, run } = useGraphics()
@@ -43,7 +55,11 @@ watch([name, description, content], () => {
 const area = ref<Area>('vehicles')
 const query = ref('')
 const onlyDesigned = ref(false)
-const vehicleKey = ref(Object.keys(props.pack.content.vehicles)[0] ?? '')
+/** Gewählt in den Bereichen mit Bildern, jeder merkt sich seine Auswahl. */
+const keys = ref({ vehicles: Object.keys(props.pack.content.vehicles)[0] ?? '', equipment: Object.keys(props.pack.content.equipment)[0] ?? '' })
+/** Fahrzeuge oder Ausrüstung, je nach Bereich. */
+const section = computed(() => (area.value === 'equipment' ? 'equipment' : 'vehicles'))
+const chosen = computed(() => keys.value[section.value])
 const view = ref<View>('side')
 const picking = ref<{ kind: ImageKind; title: string; use: (id: string) => void }>()
 
@@ -51,25 +67,41 @@ const without = <T,>(entries: Record<string, T>, key: string) => Object.fromEntr
 const matches = (text: string) => text.toLowerCase().includes(query.value.trim().toLowerCase())
 const vehicles = computed(() => game.vehicleTypes.filter((t) => (t.active || content.value.vehicles[t.key])
   && matches(`${t.shortName} ${t.name}`) && (!onlyDesigned.value || content.value.vehicles[t.key])))
-const groups = computed(() => Object.entries(ORG_NAMES).map(([org, label]) => ({ label, types: vehicles.value.filter((t) => t.org === org) })).filter((g) => g.types.length))
+const equipment = computed(() => game.equipmentTypes.filter((t) => t.kind !== 'MODULE' && (t.active || content.value.equipment[t.key])
+  && matches(`${t.shortName} ${t.name}`) && (!onlyDesigned.value || content.value.equipment[t.key])))
+const groups = computed(() => (section.value === 'equipment'
+  ? [{ label: 'Anhänger', types: equipment.value.filter((t) => t.kind === 'TRAILER') }, { label: 'Abrollbehälter', types: equipment.value.filter((t) => t.kind === 'CONTAINER') }]
+  : Object.entries(ORG_NAMES).map(([org, label]) => ({ label, types: vehicles.value.filter((t) => t.org === org) }))).filter((g) => g.types.length))
 const buildings = computed(() => game.buildingTypes.filter((t) => matches(t.name)))
-const vehicle = computed(() => game.vehicleTypes.find((t) => t.key === vehicleKey.value))
-const look = computed<VehicleLook>(() => content.value.vehicles[vehicleKey.value] ?? {})
+const gear = computed(() => (section.value === 'equipment' ? game.equipmentTypes.find((t) => t.key === chosen.value) : undefined))
+const gearKind = computed(() => (gear.value?.kind === 'CONTAINER' ? 'CONTAINER' : 'TRAILER'))
+const selected = computed(() => gear.value ?? (section.value === 'vehicles' ? game.vehicleTypes.find((t) => t.key === chosen.value) : undefined))
+const look = computed<VehicleLook & Partial<EquipmentLook>>(() => content.value[section.value][chosen.value] ?? {})
+const gearLook = computed(() => (gear.value ? content.value.equipment[gear.value.key] : undefined))
+/** Für die Probefahrt, was im Pack gestaltet ist zuerst. */
+const carriers = computed(() => game.vehicleTypes.filter((t) => t.active && gear.value?.carriers.includes(t.key))
+  .map((type) => ({ type, look: content.value.vehicles[type.key] })).sort((a, b) => Number(!!b.look) - Number(!!a.look)))
+const hint = computed(() => (gear.value ? EQUIPMENT_HINTS[view.value][gearKind.value] : VIEWS.find((v) => v.key === view.value)!.hint))
 const picture = computed(() => look.value[view.value])
 /** Andere Bilder derselben Ansicht, deren Blaulicht sich übernehmen lässt. */
-const others = computed(() => Object.entries(content.value.vehicles).flatMap(([key, l]) => {
+const others = computed(() => Object.entries(content.value[section.value] as Record<string, VehicleLook>).flatMap(([key, l]) => {
   const other = l[view.value]
-  return key !== vehicleKey.value && other?.lights.length ? [{ name: game.vehicleTypes.find((t) => t.key === key)?.shortName ?? key, picture: other }] : []
+  return key !== chosen.value && other?.lights.length ? [{ name: [...game.vehicleTypes, ...game.equipmentTypes].find((t) => t.key === key)?.shortName ?? key, picture: other }] : []
 }))
 
 function setPicture(next: Picture | undefined) {
-  const rest = without(content.value.vehicles, vehicleKey.value)
-  const changed = { ...look.value, [view.value]: next }
-  content.value = { ...content.value, vehicles: changed.side || changed.top ? { ...rest, [vehicleKey.value]: changed } : rest }
+  const entries = content.value[section.value] as Record<string, VehicleLook>
+  const rest = without(entries, chosen.value)
+  const changed = { ...(gear.value ? { shift: 0, sideShift: 0, lift: 0 } : {}), ...look.value, [view.value]: next }
+  content.value = { ...content.value, [section.value]: changed.side || changed.top ? { ...rest, [chosen.value]: changed } : rest }
 }
+function move(part: Partial<EquipmentLook>) {
+  if (gear.value && gearLook.value) content.value = { ...content.value, equipment: { ...content.value.equipment, [gear.value.key]: { ...gearLook.value, ...part } } }
+}
+const number = (event: Event) => Number((event.target as HTMLInputElement).value)
 function pickVehicle() {
   picking.value = {
-    kind: 'VEHICLE', title: `${vehicle.value?.shortName}: ${view.value === 'side' ? 'von der Seite' : 'von oben'}`,
+    kind: 'VEHICLE', title: `${selected.value?.shortName}: ${view.value === 'side' ? 'von der Seite' : 'von oben'}`,
     use: (id) => {
       const image = imagesFor(props.pack.id).find((i) => i.id === id)
       const ratio = image ? Math.round((image.height / image.width) * 10_000) / 10_000 : 0.5
@@ -139,22 +171,22 @@ async function save() {
       <button v-for="a in AREAS" :key="a.key" :aria-current="area === a.key" @click="area = a.key">{{ a.label }} ({{ Object.keys(content[a.key]).length }})</button>
     </nav>
 
-    <div v-if="area === 'vehicles'" class="vehicles">
+    <div v-if="area === 'vehicles' || area === 'equipment'" class="vehicles">
       <aside>
-        <input v-model="query" class="input" type="search" placeholder="Fahrzeug suchen" aria-label="Fahrzeug suchen" />
+        <input v-model="query" class="input" type="search" :placeholder="area === 'equipment' ? 'Anhänger oder Behälter suchen' : 'Fahrzeug suchen'" aria-label="Liste durchsuchen" />
         <label class="check"><input v-model="onlyDesigned" type="checkbox" /> nur gestaltete</label>
         <div class="list">
           <template v-for="g in groups" :key="g.label">
             <h4>{{ g.label }}</h4>
-            <button v-for="t in g.types" :key="t.key" :aria-current="t.key === vehicleKey" :title="t.name" @click="vehicleKey = t.key">
-              {{ t.shortName }}<span v-if="content.vehicles[t.key]" class="mark">gestaltet</span>
+            <button v-for="t in g.types" :key="t.key" :aria-current="t.key === chosen" :title="t.name" @click="keys[section] = t.key">
+              {{ t.shortName }}<span v-if="content[section][t.key]" class="mark">gestaltet</span>
             </button>
           </template>
           <p v-if="!groups.length" class="empty">Nichts gefunden.</p>
         </div>
       </aside>
-      <section v-if="vehicle">
-        <h3>{{ vehicle.shortName }} <span class="muted">{{ vehicle.name }}</span></h3>
+      <section v-if="selected">
+        <h3>{{ selected.shortName }} <span class="muted">{{ selected.name }}</span></h3>
         <div class="views" role="group" aria-label="Ansicht">
           <button v-for="v in VIEWS" :key="v.key" class="btn" :class="{ 'btn-primary': view === v.key }" :aria-pressed="view === v.key" @click="view = v.key">{{ v.label }}{{ look[v.key] ? '' : ' (leer)' }}</button>
           <template v-if="picture">
@@ -162,11 +194,25 @@ async function save() {
             <button class="btn" @click="setPicture(undefined)">Ansicht entfernen</button>
           </template>
         </div>
-        <p class="muted">{{ VIEWS.find((v) => v.key === view)!.hint }}</p>
-        <LightEditor v-if="picture" :key="vehicleKey + view" :model-value="picture" :view="view" :others="others" @update:model-value="setPicture" />
+        <p class="muted">{{ hint }}</p>
+        <template v-if="gear">
+          <h4>Probefahrt</h4>
+          <RigPreview :type="gear" :look="gearLook" :carriers="carriers" />
+          <div v-if="gearLook && picture" class="place">
+            <label v-if="view === 'top'">{{ gearKind === 'TRAILER' ? 'Abstand zum Fahrzeug' : 'Weiter hinten' }} ({{ gearLook.shift }})
+              <input type="range" :min="-MAX_SHIFT" :max="MAX_SHIFT" step="0.5" :value="gearLook.shift" @input="move({ shift: number($event) })" /></label>
+            <template v-else>
+              <label>{{ gearKind === 'TRAILER' ? 'Abstand zum Fahrzeug' : 'Weiter hinten' }} ({{ gearLook.sideShift }})
+                <input type="range" :min="-MAX_SHIFT" :max="MAX_SHIFT" step="0.5" :value="gearLook.sideShift" @input="move({ sideShift: number($event) })" /></label>
+              <label>Höher ({{ gearLook.lift }})
+                <input type="range" :min="-MAX_SHIFT" :max="MAX_SHIFT" step="0.5" :value="gearLook.lift" @input="move({ lift: number($event) })" /></label>
+            </template>
+          </div>
+        </template>
+        <LightEditor v-if="picture" :key="section + chosen + view" :model-value="picture" :view="view" :others="others" :equipment="gear && gearKind" @update:model-value="setPicture" />
         <div v-else class="blank"><button class="btn btn-primary" @click="pickVehicle">Bild auswählen</button></div>
       </section>
-      <p v-else class="empty">Wähle links ein Fahrzeug, das du gestalten möchtest.</p>
+      <p v-else class="empty">Wähle links aus, was du gestalten möchtest.</p>
     </div>
     <div v-else class="symbols">
       <input v-model="query" class="input" type="search" placeholder="Gebäude suchen" aria-label="Gebäude suchen" />
@@ -207,6 +253,8 @@ h4 { margin: 10px 0 4px; color: var(--text-muted); }
 section { display: grid; gap: 10px; align-content: start; padding: 14px; overflow: auto; }
 h3 .muted { font: 400 13px var(--font-body); margin-left: 6px; }
 .views { display: flex; flex-wrap: wrap; gap: 6px; }
+.place { display: flex; flex-wrap: wrap; gap: 10px 24px; }
+.place label { display: grid; flex: 1 1 200px; gap: 4px; }
 .blank { display: grid; place-items: center; min-height: 220px; border: 2px dashed var(--line); border-radius: var(--radius); }
 .symbols { display: grid; gap: 12px; padding: 14px; overflow: auto; }
 .symbols > .input { max-width: 320px; }

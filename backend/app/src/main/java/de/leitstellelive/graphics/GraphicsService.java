@@ -285,6 +285,8 @@ public class GraphicsService {
         filter.requireClean(name, description);
         PackContent checked = content.checked(
                 catalog.vehicleTypes().stream().map(Catalog.VehicleType::key).collect(Collectors.toSet()),
+                catalog.equipmentTypes().stream().filter(t -> t.kind() != Catalog.EquipmentKind.MODULE).map(Catalog.EquipmentType::key)
+                        .collect(Collectors.toSet()),
                 catalog.buildingTypes().stream().map(Catalog.BuildingType::key).collect(Collectors.toSet()),
                 owner == userId ? images.known(userId) : images.knownOf(packId), settings.getLong("graphics.maxLights"));
         db.sql("UPDATE graphic_packs SET name = :name, description = :description, content_json = :content::jsonb, updated_at = now() "

@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import { computed, ref, useTemplateRef } from 'vue'
 import { useGame } from '@/game'
-import { mapWidth, opposite, PRESETS, STEPS } from '@/lib/graphics'
+import { EQUIPMENT_WIDTHS, mapWidth, opposite, PRESETS, STEPS } from '@/lib/graphics'
 import type { Light, LightShape, Picture } from '@/lib/types'
 import PackPicture from './PackPicture.vue'
 
 /** Blaulicht auf ein Bild setzen: Leuchten platzieren und Takt für Takt festlegen, wann sie blitzen. */
 const picture = defineModel<Picture>({ required: true })
-const props = defineProps<{ view: 'side' | 'top'; others: { name: string; picture: Picture }[] }>()
+const props = defineProps<{ view: 'side' | 'top'; others: { name: string; picture: Picture }[]; equipment?: 'TRAILER' | 'CONTAINER' }>()
 const COLORS = [
   { value: '#1e6bff', name: 'Blau' }, { value: '#ffb300', name: 'Gelb' }, { value: '#ffffff', name: 'Weiß' }, { value: '#ff2a1f', name: 'Rot' },
 ]
@@ -91,16 +91,16 @@ const number = (event: Event) => Number((event.target as HTMLInputElement).value
           @pointerdown="grab($event, i)" @pointermove="drag($event, i)" @keydown="key($event, i)" @focus="chosen = i"
         />
       </div>
-      <p class="muted">{{ lights.length ? 'Tippe ins Bild für eine weitere Leuchte. Vorhandene lassen sich ziehen.' : 'Tippe im Bild auf die Stelle, an der das Blaulicht sitzt.' }} {{ lights.length }} von {{ game.limits.graphicLights }} Leuchten.</p>
+      <p class="muted">{{ lights.length ? 'Tippe ins Bild für eine weitere Leuchte. Vorhandene lassen sich ziehen.' : equipment ? 'Hat er eigene Leuchten, tippe im Bild auf ihre Stelle.' : 'Tippe im Bild auf die Stelle, an der das Blaulicht sitzt.' }} {{ lights.length }} von {{ game.limits.graphicLights }} Leuchten.</p>
       <div class="road" aria-hidden="true">
         <span class="muted">So groß auf der Karte</span>
-        <span class="mini" :style="{ width: `${mapWidth(picture, view)}px` }"><PackPicture :picture="picture" :lit="lit" /></span>
+        <span class="mini" :style="{ width: `${mapWidth(picture, view, equipment && EQUIPMENT_WIDTHS[equipment])}px` }"><PackPicture :picture="picture" :lit="lit" /></span>
       </div>
     </div>
 
     <div class="settings">
       <label class="check"><input v-model="lit" type="checkbox" /> Blaulicht in der Vorschau an</label>
-      <label v-if="view === 'side'" class="check"><input type="checkbox" :checked="picture.right" @change="change({ right: !picture.right })" /> Das Fahrzeug schaut nach rechts</label>
+      <label v-if="view === 'side'" class="check"><input type="checkbox" :checked="picture.right" @change="change({ right: !picture.right })" /> {{ equipment === 'TRAILER' ? 'Die Deichsel zeigt nach rechts' : equipment ? 'Der Bügel für den Haken ist rechts' : 'Das Fahrzeug schaut nach rechts' }}</label>
       <label>Größe auf der Karte ({{ Math.round(picture.size * 100) }} %) <input type="range" min="0.5" max="2.5" step="0.05" :value="picture.size" @input="change({ size: number($event) })" /></label>
       <label>Ein Durchgang dauert {{ (picture.cycle / 1000).toLocaleString('de-DE') }} Sekunden <input type="range" min="800" max="4000" step="50" :value="picture.cycle" @input="change({ cycle: number($event) })" /></label>
       <fieldset v-if="light">

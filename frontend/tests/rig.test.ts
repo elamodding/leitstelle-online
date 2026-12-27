@@ -1,0 +1,75 @@
+import { describe, expect, it } from 'vitest'
+import { looksOf, mergePacks } from '@/lib/graphics'
+import { rigOf, type RigParts } from '@/lib/rig'
+import type { EquipmentLook, Picture } from '@/lib/types'
+
+const picture = (image: string, more: Partial<Picture> = {}): Picture => ({ image, ratio: 0.5, right: true, size: 1, cycle: 1000, lights: [], ...more })
+const gear = (more: Partial<EquipmentLook>): EquipmentLook => ({ shift: 0, sideShift: 0, lift: 0, ...more })
+const truck = (more: Partial<RigParts>) => rigOf({ icon: 'swap', org: 'fire', ...more })
+
+describe('Gespann aus dem Grafikpack', () => {
+  it('nennt die Ansicht, die an diesem Fahrzeug fehlt', () => {
+    const above = gear({ top: picture('oben') })
+    const beside = gear({ side: picture('seite') })
+    const upright = { look: { side: picture('wlf') } }
+    expect(truck({ container: { key: 'ab', look: above } }).missing).toBeUndefined()
+    expect(truck({ container: { key: 'ab', look: beside } }).missing).toBe('top')
+    expect(truck({ ...upright, container: { key: 'ab', look: above } }).missing).toBe('side')
+    expect(truck({ ...upright, trailer: { key: 'a', look: above } }).missing).toBe('side')
+    expect(truck({ trailer: { key: 'a', look: beside } }).missing).toBeUndefined()
+    expect(truck({ icon: 'img:1', container: { key: 'ab', look: beside } }).missing).toBe('fit')
+    expect(truck({ container: { key: 'ab' } }).missing).toBeUndefined()
+  })
+
+  it('zeichnet ohne Pack die mitgelieferten Bilder', () => {
+    const rig = truck({ trailer: { key: 'anh-x' }, container: { key: 'ab-x' } })
+    expect(rig).toMatchObject({ hitch: 11.5, middle: 13, axle: 16, loads: true, upright: false })
+    expect(rig.html).not.toContain('rig-part')
+  })
+
+  it('setzt die Mitte des Anhängers nach der Länge seines Bildes und dem Abstand', () => {
+    const top = picture('anh', { ratio: 2 })
+    expect(truck({ trailer: { key: 'a', look: gear({ top }) } }).middle).toBe(13)
+    const rig = truck({ trailer: { key: 'a', look: gear({ top: { ...top, size: 2 }, shift: 4 }) } })
+    expect(rig.middle).toBe(30)
+    expect(rig.axle).toBe(33)
+    expect(rig.sideTrailer).toBeUndefined()
+  })
+
+  it('hängt ein Bild von der Seite fest hinter ein Fahrzeug von der Seite', () => {
+    const look = { side: picture('zug') }
+    const both = gear({ side: picture('seite', { right: false }), top: picture('oben'), sideShift: 2, lift: 3 })
+    const rig = truck({ look, trailer: { key: 'a', look: both } })
+    expect(rig.sideTrailer).toEqual({ right: false, behind: { x: 22 + 17 + 2, y: (22 - 17) / 2 - 3 } })
+    expect(rig.html).toContain('seite')
+    // Hinter einem Fahrzeug von oben zählt das Bild von oben.
+    expect(truck({ trailer: { key: 'a', look: both } }).html).toContain('oben')
+  })
+
+  it('legt einen Behälter nur in derselben Ansicht auf ein Bild', () => {
+    const container = { key: 'ab', look: gear({ top: picture('ab-oben') }) }
+    expect(truck({ container }).html).toContain('ab-oben')
+    expect(truck({ look: { top: picture('wlf', { ratio: 3 }) }, container }).loads).toBe(true)
+    expect(truck({ look: { side: picture('wlf') }, container }).loads).toBe(false)
+    // Auf ein eigenes Bild passt der gezeichnete Behälter nicht.
+    expect(truck({ look: { top: picture('wlf') }, container: { key: 'ab' } }).loads).toBe(false)
+  })
+})
+
+describe('Anhänger im Pack', () => {
+  const content = (equipment: Record<string, EquipmentLook>) => ({ name: 'P', description: '', content: { vehicles: {}, equipment, icons: {}, banners: {} } })
+
+  it('führt Abstände und Bilder von zwei Bearbeitern zusammen', () => {
+    const base = content({ anh: gear({ side: picture('a') }) })
+    const merged = mergePacks(base, content({ anh: gear({ side: picture('a'), shift: 5 }) }), content({ anh: gear({ side: picture('neu'), lift: 2 }) }))
+    expect(merged.content.equipment.anh).toEqual(gear({ side: picture('neu'), shift: 5, lift: 2 }))
+    expect(mergePacks(base, content({}), base).content.equipment).toEqual({})
+  })
+
+  it('findet das Aussehen über Wache und Konto', () => {
+    const packs = [{ id: 1, content: content({ anh: gear({ side: picture('konto') }) }).content }]
+    const looks = looksOf({ packs, players: [{ userId: 7, packId: 1, stations: [] }] }, 7, true)
+    expect(looks.equipment(7, 3, 'anh')?.side?.image).toBe('konto')
+    expect(looks.equipment(7, 3, 'ab')).toBeUndefined()
+  })
+})

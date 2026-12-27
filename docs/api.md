@@ -1633,7 +1633,7 @@ verworfen, solange die erste offen ist. Sich selbst: 400, unbekannt: 404.
 
 ## Grafikpacks
 
-Eigene Bilder für Fahrzeuge, Kartensymbole und Banner. Schalter `graphicPacks` und `graphicGallery`, Grenzen in `limits`
+Eigene Bilder für Fahrzeuge, Anhänger, Abrollbehälter, Kartensymbole und Banner. Schalter `graphicPacks` und `graphicGallery`, Grenzen in `limits`
 (`graphicPacks`, `graphicImages`, `graphicMegabytes`, `graphicLights`). Alle Pfade unter `/api/v1/graphics`. Aufrufe, die etwas ändern,
 antworten mit der Übersicht.
 
@@ -1662,10 +1662,13 @@ antworten mit der Übersicht.
 { "vehicles": { "rtw": { "side": { "image": "63f9…", "ratio": 0.4563, "right": true, "size": 1.0, "cycle": 1200,
       "lights": [ { "x": 0.67, "y": 0.04, "size": 0.06, "color": "#1e6bff", "shape": "ROUND",
                     "pattern": "1101100000000000" } ] } } },
+  "equipment": { "anh-schlauch": { "top": { "image": "7c1e…" }, "shift": 2.5, "sideShift": 0, "lift": 0 } },
   "icons": { "feuerwache": "5b60…" }, "banners": { } }
 ```
 
 - Schlüssel sind Fahrzeug- und Gebäudetypen, unbekannte lässt der Server weg. Ein Fahrzeug hat `side`, `top` (Front nach oben) oder beides
+- `equipment`: Anhänger und Abrollbehälter, Bilder der Art `VEHICLE` wie beim Fahrzeug, Deichsel oder Bügel zeigt nach oben. `shift` (von oben), `sideShift` und `lift` (von der Seite) verschieben sie
+  nach hinten und nach oben, in Bildpunkten der Karte, -20 bis 20
 - `ratio`: Höhe durch Breite, setzt der Server. `right`: Die Seitenansicht schaut nach rechts. `size` auf der Karte 0,5 bis 2,5
 - `x`, `y`, `size` einer Leuchte sind Anteile der Bildbreite und -höhe. `pattern` sind 16 Takte, `cycle` deren Dauer zusammen in ms
 - Vorrang: Einstellung der Wache, Pack der Wache, Pack des Kontos, mitgelieferte Grafik

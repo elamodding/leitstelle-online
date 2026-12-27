@@ -1,13 +1,17 @@
-import type { Designs, Light, PackContent, Picture, VehicleLook } from './types'
+import type { Designs, EquipmentLook, Light, PackContent, Picture, VehicleLook } from './types'
 
 /** So viele Takte hat ein Blitzmuster. */
 export const STEPS = 16
 /** Länge eines Fahrzeugs von oben und Breite der Seitenansicht auf der Karte, jeweils bei Größe 1. */
 const TOP_LENGTH = 30
 const SIDE_WIDTH = 44
+/** Dieselben Maße für Anhänger und Abrollbehälter. */
+export const EQUIPMENT_WIDTHS = { TRAILER: { top: 26, side: 34 }, CONTAINER: { top: 16, side: 27 } }
+/** So weit lassen sich Anhänger und Behälter verschieben. */
+export const MAX_SHIFT = 20
 
 export const imageUrl = (id: string) => `/api/v1/graphics/images/${id}`
-export const emptyContent = (): PackContent => ({ vehicles: {}, icons: {}, banners: {} })
+export const emptyContent = (): PackContent => ({ vehicles: {}, equipment: {}, icons: {}, banners: {} })
 
 /** Was in einem Pack auf einmal bearbeitet wird. */
 export interface PackState { name: string; description: string; content: PackContent }
@@ -27,17 +31,24 @@ export function mergePacks(base: PackState, mine: PackState, theirs: PackState, 
     }
     return Object.fromEntries(Object.entries(result).filter(([, value]) => value)) as Record<string, T>
   }
+  const views = <T extends VehicleLook>(b: Record<string, T>, m: Record<string, T>, t: Record<string, T>) =>
+    // Beide Ansichten und jeder Abstand zählen für sich.
+    Object.fromEntries([...new Set([b, m, t].flatMap((p) => Object.keys(p)))].map((key) => {
+      const fields = [...new Set([b[key], m[key], t[key]].flatMap((look) => Object.keys(look ?? {})))] as (keyof T)[]
+      return [key, Object.fromEntries(fields.map((field) => {
+        const [was, my, their] = [b[key]?.[field], m[key]?.[field], t[key]?.[field]]
+        if (same(was, my)) return [field, their]
+        return [field, field === 'side' || field === 'top' ? view(my as Picture | undefined, their as Picture | undefined) : my ?? their ?? 0]
+      })) as unknown as T] as const
+    }).filter(([, look]) => look.side || look.top)) as Record<string, T>
   const image = (mine: string, their: string | undefined) => (usable(mine) ? mine : their)
   const view = (mine: Picture | undefined, their: Picture | undefined) => (!mine || usable(mine.image) ? mine : their)
   return {
     name: mine.name === base.name ? theirs.name : mine.name,
     description: mine.description === base.description ? theirs.description : mine.description,
     content: {
-      // Bei Fahrzeugen zählen beide Ansichten für sich.
-      vehicles: Object.fromEntries([...new Set([base, mine, theirs].flatMap((p) => Object.keys(p.content.vehicles)))].map((key) => {
-        const [b, m, t] = [base.content.vehicles[key], mine.content.vehicles[key], theirs.content.vehicles[key]]
-        return [key, { side: same(b?.side, m?.side) ? t?.side : view(m?.side, t?.side), top: same(b?.top, m?.top) ? t?.top : view(m?.top, t?.top) }] as const
-      }).filter(([, look]) => look.side || look.top)),
+      vehicles: views(base.content.vehicles, mine.content.vehicles, theirs.content.vehicles),
+      equipment: views(base.content.equipment, mine.content.equipment, theirs.content.equipment),
       icons: part(base.content.icons, mine.content.icons, theirs.content.icons, image),
       banners: part(base.content.banners, mine.content.banners, theirs.content.banners, image),
     },
@@ -80,19 +91,20 @@ export const lightStyle = (light: Light, cycle: number) =>
   + `animation:${animationOf(light.pattern)} ${cycle}ms steps(1) infinite`
 export const lightClass = (light: Light) => `light light-${light.shape.toLowerCase()}`
 
-const pictureHtml = (picture: Picture, width: number) =>
+/** @param inside liegt auf dem Bild und wird mit ihm gespiegelt */
+export const pictureHtml = (picture: Picture, width: number, inside = '') =>
   `<div class="pack-picture" style="width:${width.toFixed(1)}px;aspect-ratio:1/${picture.ratio}"><img src="${imageUrl(picture.image)}" alt="" draggable="false">`
-  + `${picture.lights.map((l) => `<i class="${lightClass(l)}" style="${lightStyle(l, picture.cycle)}"></i>`).join('')}</div>`
+  + `${picture.lights.map((l) => `<i class="${lightClass(l)}" style="${lightStyle(l, picture.cycle)}"></i>`).join('')}${inside}</div>`
 
 /** Breite auf der Karte. Falsch herum fotografierte Bilder werden nicht größer als ein Fahrzeug lang ist. */
-export const mapWidth = (picture: Picture, view: keyof VehicleLook) =>
-  (view === 'top' ? TOP_LENGTH * Math.min(1, 1 / picture.ratio) : SIDE_WIDTH * Math.min(1, 1 / picture.ratio)) * picture.size
+export const mapWidth = (picture: Picture, view: keyof VehicleLook, size = { top: TOP_LENGTH, side: SIDE_WIDTH }) =>
+  size[view] * Math.min(1, 1 / picture.ratio) * picture.size
 
-/** Fahrzeug auf der Karte. Von oben dreht es sich mit, von der Seite steht es aufrecht und wird nur gespiegelt. */
-export function packVehicleIcon(look: VehicleLook): string {
-  if (look.top) return `<div class="pack">${pictureHtml(look.top, mapWidth(look.top, 'top'))}</div>`
+/** Fahrzeug auf der Karte. Von oben dreht es sich mit, von der Seite steht es aufrecht und wird nur gespiegelt. @param load Abrollbehälter darauf */
+export function packVehicleIcon(look: VehicleLook, load = ''): string {
+  if (look.top) return `<div class="pack">${pictureHtml(look.top, mapWidth(look.top, 'top'), load)}</div>`
   const side = look.side!
-  return `<div class="pack upright" data-right="${side.right ? 1 : 0}">${pictureHtml(side, mapWidth(side, 'side'))}</div>`
+  return `<div class="pack upright">${pictureHtml(side, mapWidth(side, 'side'), load)}</div>`
 }
 
 /** Abstand der Anhängerkupplung von der Mitte des Bildes. */
@@ -109,6 +121,7 @@ export function mirrored(heading: number, right: boolean, before: boolean): bool
 
 export interface Looks {
   vehicle: (userId: number, buildingId: number, type?: string) => VehicleLook | undefined
+  equipment: (userId: number, buildingId: number, type?: string) => EquipmentLook | undefined
   icon: (userId: number, buildingId: number, type?: string) => string | undefined
   banner: (userId: number, buildingId: number, type?: string) => string | undefined
 }
@@ -135,6 +148,7 @@ export function looksOf(designs: Designs, me: number | undefined, foreign: boole
   }
   return {
     vehicle: (user, building, type = '') => find(user, building, undefined, (c) => c.vehicles[type]),
+    equipment: (user, building, type = '') => find(user, building, undefined, (c) => c.equipment[type]),
     icon: (user, building, type = '') => find(user, building, 'icon', (c) => c.icons[type]),
     banner: (user, building, type = '') => find(user, building, 'banner', (c) => c.banners[type]),
   }
@@ -145,12 +159,13 @@ export const pictureOf = (look?: VehicleLook) => look?.side ?? look?.top
 
 /** Eine Handvoll Bilder, damit man ein Pack wiedererkennt. */
 export const previewOf = (content: PackContent) =>
-  Object.values(content.vehicles).map(pictureOf).filter((p) => !!p).slice(0, 4)
+  [...Object.values(content.vehicles), ...Object.values(content.equipment)].map(pictureOf).filter((p) => !!p).slice(0, 4)
 
 export function summaryOf(content: PackContent): string {
   const count = (n: number, one: string, many: string) => (n ? [`${n} ${n === 1 ? one : many}`] : [])
   return [
     ...count(Object.keys(content.vehicles).length, 'Fahrzeug', 'Fahrzeuge'),
+    ...count(Object.keys(content.equipment).length, 'Anhänger oder Behälter', 'Anhänger und Behälter'),
     ...count(Object.keys(content.icons).length, 'Symbol', 'Symbole'),
     ...count(Object.keys(content.banners).length, 'Banner', 'Banner'),
   ].join(', ') || 'noch leer'

@@ -1,12 +1,14 @@
 <script setup lang="ts">
-import type { EquipmentType } from '@/lib/types'
+import type { EquipmentType, Picture } from '@/lib/types'
+import PackPicture from './PackPicture.vue'
 
-/** Eigene Seitenansicht eines Anhängers, Abrollbehälters oder Rollcontainers. */
-defineProps<{ kind: EquipmentType['kind'] }>()
+/** Bild aus dem Grafikpack oder eigene Seitenansicht eines Anhängers, Abrollbehälters oder Rollcontainers. */
+defineProps<{ kind: EquipmentType['kind']; picture?: Picture; height?: number }>()
 </script>
 
 <template>
-  <svg viewBox="0 0 240 110" aria-hidden="true">
+  <PackPicture v-if="picture" :picture="picture" :height="height" />
+  <svg v-else viewBox="0 0 240 110" aria-hidden="true">
     <ellipse cx="120" cy="99" rx="92" ry="5" class="shadow" />
     <template v-if="kind === 'TRAILER'">
       <path class="metal" d="M20 80h44v5H20z" />

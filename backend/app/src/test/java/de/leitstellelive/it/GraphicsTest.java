@@ -171,6 +171,31 @@ class GraphicsTest extends AdminFixtures {
         assertThat(player.post(API + "/packs", Map.of("name", "Noch eins")).status()).isEqualTo(409);
     }
 
+    @Test
+    void trailersAndContainersHaveTheirOwnPictures() throws Exception {
+        Client player = player();
+        long pack = pack(player);
+        String image = uploaded(player, "VEHICLE");
+        Map<String, Object> look = Map.of("top", picture(image, List.of(light())), "shift", 3.5, "sideShift", 0, "lift", -20);
+        ok(save(player, pack, Map.of("equipment", Map.of("anh-schlauch", look, "ab-ruest", look, "rc-atemschutz", look))));
+        JsonNode saved = player.get(API).body().at("/packs/0/content/equipment");
+        assertThat(saved).as("Rollcontainer sind auf der Karte nicht zu sehen").hasSize(2);
+        assertThat(saved.at("/anh-schlauch/shift").asDouble()).isEqualTo(3.5);
+        assertThat(saved.at("/ab-ruest/top/lights")).hasSize(1);
+        for (String field : List.of("shift", "sideShift", "lift")) {
+            Map<String, Object> bad = new HashMap<>(look);
+            bad.put(field, 21);
+            assertThat(save(player, pack, Map.of("equipment", Map.of("anh-schlauch", bad))).status()).as(field).isEqualTo(400);
+        }
+        Map<String, Object> foreign = new HashMap<>(look);
+        foreign.put("top", picture(uploaded(player(), "VEHICLE"), List.of()));
+        assertThat(save(player, pack, Map.of("equipment", Map.of("anh-schlauch", foreign))).status()).as("fremdes Bild").isEqualTo(400);
+        assertThat(delete(player, API + "/images/" + image).status()).as("steckt im Pack").isEqualTo(409);
+        ok(player.post(API + "/packs/" + pack + "/submission", Map.of("rights", true)));
+        ok(choose(player, pack));
+        assertThat(designs(player).at("/packs/0/content/equipment/ab-ruest/lift").asDouble()).isEqualTo(-20);
+    }
+
     private Response uploadTo(Client client, long pack) throws Exception {
         return upload(client, "VEHICLE&pack=" + pack, image(300, 100, true, "png"));
     }

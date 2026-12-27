@@ -2,9 +2,11 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useGame } from '@/game'
 import { api } from '@/lib/api'
+import { pictureOf } from '@/lib/graphics'
 import { formatDateTime, formatDuration } from '@/lib/format'
 import BaseDialog from './BaseDialog.vue'
 import FmsBadge from './FmsBadge.vue'
+import PackPicture from './PackPicture.vue'
 
 /** Ein abgesetzter Abrollbehälter: wo er steht und welches Fahrzeug ihn abholt. */
 const props = defineProps<{ id: number }>()
@@ -14,6 +16,7 @@ const game = useGame()
 const container = computed(() => game.containers.get(props.id))
 watch(() => !container.value, (gone) => gone && emit('close'), { immediate: true })
 const type = computed(() => game.equipmentType.get(container.value?.typeId ?? 0))
+const picture = computed(() => game.me && container.value && pictureOf(game.looks.equipment(game.me.id, container.value.buildingId, type.value?.key)))
 const modules = computed(() => (container.value?.modules ?? []).map((id) => game.equipmentType.get(id)?.shortName ?? '').join(', '))
 const mission = computed(() => game.missions.get(container.value?.missionId ?? 0))
 const station = computed(() => game.buildings.get(container.value?.buildingId ?? 0))
@@ -53,6 +56,7 @@ function show() {
   <BaseDialog v-if="container && type" :title="type.name" @close="emit('close')">
     <div class="body">
       <div class="head">
+        <PackPicture v-if="picture" class="look" :picture="picture" :height="140" />
         <p>Steht seit {{ formatDateTime(container.droppedAt) }} an der Einsatzstelle {{ container.address }}. Er gehört zu {{ station?.name }}.<template v-if="modules"> Darauf: {{ modules }}.</template></p>
         <button class="btn btn-small" @click="show">Auf der Karte zeigen</button>
         <button v-if="mission" class="btn btn-small" @click="game.dialog = { kind: 'mission', id: mission.id }">Zum Einsatz „{{ mission.keyword }}“</button>
@@ -83,6 +87,7 @@ section { display: grid; gap: 8px; }
 h3, p { margin: 0; }
 .head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .head p { flex: 1 1 100%; }
+.look { margin-inline: auto; }
 .coming { display: flex; align-items: center; gap: 10px; }
 ul { margin: 0; padding: 0; list-style: none; border: 1px solid var(--line); border-radius: var(--radius); }
 li { display: flex; align-items: center; gap: 10px; padding: 8px 10px; }

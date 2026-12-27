@@ -624,6 +624,9 @@ Der Snapshot enthält keine Gestaltung. Der Client lädt `graphics/designs` getr
 `frontend/src/lib/graphics.ts` löst auf, welches Bild gilt. Zuschneiden und Freistellen (`lib/imaging.ts`) laufen im Browser. Jedes Blitzmuster
 wird einmal als CSS-Animation angelegt, deshalb kostet Blaulicht im Spiel keine Rechenzeit in JavaScript.
 
+Fahrzeug, Anhänger und Abrollbehälter zeichnet und bewegt `frontend/src/lib/rig.ts`: `rigOf` baut das Bild, `poseRig` bringt es in jedem Bild in seine Lage. Karte und Probefahrt im Packeditor
+(`RigPreview.vue`) nutzen beides, deshalb zeigt die Probefahrt genau das, was später auf der Karte fährt.
+
 ## Sperren und Gleichzeitigkeit
 
 Reihenfolge der Sperren:

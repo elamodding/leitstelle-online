@@ -117,7 +117,7 @@ public class GalleryService {
         requireGallery();
         graphics.begin(userId);
         graphics.requireOwn(userId, packId);
-        if (db.sql("SELECT content_json->'vehicles' = '{}' AND content_json->'icons' = '{}' AND content_json->'banners' = '{}' "
+        if (db.sql("SELECT content_json->'vehicles' = '{}' AND coalesce(content_json->'equipment', '{}') = '{}' AND content_json->'icons' = '{}' AND content_json->'banners' = '{}' "
                 + "FROM graphic_packs WHERE id = :id").param("id", packId).query(Boolean.class).single()) {
             throw ApiException.conflict("Das Pack ist noch leer.");
         }
