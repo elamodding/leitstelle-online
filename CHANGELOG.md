@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.61.1
+
+Bereitstellungsräume gibt es jetzt für jede Großschadenslage, auch wenn sie schon läuft. Und du siehst, wer alles kommt.
+
+Stand 2026-12-27.
+
+### Für Spieler
+
+- **Raum bei Großschadenslagen:** Im Einsatzfenster einer Großschadenslage wählst du einen vorhandenen Bereitstellungsraum aus oder richtest gleich in der Nähe einen neuen ein
+- **Fahrzeuge der anderen Spieler:** Im gemeinsamen Bereitstellungsraum einer globalen Lage siehst du, welcher Spieler welche Fahrzeuge geschickt hat und ob sie noch unterwegs sind,
+  bereitstehen oder schon im Einsatz sind
+- **Mit oder ohne Blaulicht:** Beim Losschicken entscheidest du, ob deine Fahrzeuge mit Blaulicht und Horn zum Bereitstellungsraum fahren
+
 ## 0.61.0
 
 Das THW bekommt Schreitbagger, Gerüst und zwei neue Logistik-Einheiten, die Feuerwehr den RW 3 und eigene Rettungsboote. Und jede Leitstelle kümmert sich jetzt um ihre eigenen Wachen.

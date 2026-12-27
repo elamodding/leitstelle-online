@@ -17,6 +17,7 @@ import FreeVehicles from './FreeVehicles.vue'
 import MissionInfo from './MissionInfo.vue'
 import MissionNeeds from './MissionNeeds.vue'
 import MissionOwner from './MissionOwner.vue'
+import MissionStaging from './MissionStaging.vue'
 import MissionReports from './MissionReports.vue'
 import MissionTrack from './MissionTrack.vue'
 import MissionVehicles from './MissionVehicles.vue'
@@ -319,6 +320,7 @@ function onClick(event: MouseEvent) {
       <div class="situation">
         <MissionInfo class="info" :mission="mission" :full="full" :shareable="shareable && !busy" @share="share" @refresh="loadTimes" @toggle-full="full = !full" />
         <MissionNeeds class="needs" :mission="mission" :chosen="chosen" :busy="busy" @suggest="chooseSuitable" />
+        <MissionStaging v-if="isMajor(mission)" :mission="mission" />
       </div>
 
       <section class="fleet">

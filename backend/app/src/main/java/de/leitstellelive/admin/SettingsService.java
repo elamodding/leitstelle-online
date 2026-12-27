@@ -221,7 +221,7 @@ class SettingsService {
             system("Globale Großschadenslagen", "global.expireHours", "Eine Lage endet spätestens nach so vielen Stunden", Kind.INTEGER, 1, 168),
             system("Globale Großschadenslagen", "global.maxRoadKm", "Bodenfahrzeuge höchstens so viele km weit (Luftlinie), 0 = unbegrenzt",
                     Kind.INTEGER, 0, 1000),
-            system("Globale Großschadenslagen", "global.stagingHours", "Bereitstellungsraum so viele Stunden vor Beginn offen, 0 = keiner",
+            system("Globale Großschadenslagen", "global.stagingHours", "Bereitstellungsraum so viele Stunden vor Beginn offen, 0 = erst mit dem Beginn",
                     Kind.INTEGER, 0, 72),
             system("Spielablauf", "staging.max", "Eigene Bereitstellungsräume je Spieler", Kind.INTEGER, 1, 20),
             system("Kartengrenzen", "map.south", "Süden (Breitengrad)", Kind.DECIMAL, 47, 56),

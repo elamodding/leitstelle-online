@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { computed, reactive, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import FmsBadge from '@/components/FmsBadge.vue'
 import OrgIcon from '@/components/OrgIcon.vue'
 import { api } from '@/lib/api'
 import { formatDateTime, formatNumber } from '@/lib/format'
 import { SPECIAL_LABEL } from '@/lib/mission'
 import type { Place } from '@/lib/types'
+import { adminApi } from '../api'
 import TargetSearch from '../components/TargetSearch.vue'
 import DeployForm from '../live/DeployForm.vue'
 import DeploymentList from '../live/DeploymentList.vue'
@@ -14,21 +15,32 @@ import LiveMap from '../live/LiveMap.vue'
 import MissionPanel from '../live/MissionPanel.vue'
 import type { Drawing, Shapes } from '../live/shapes'
 import { useSituation } from '../live/situation'
+import StagingPanel from '../live/StagingPanel.vue'
 import VehicleActions from '../live/VehicleActions.vue'
 import { useAdmin } from '../store'
-import type { Named, Position } from '../types'
+import type { GlobalArea, Named, Position } from '../types'
 
 /** Mehr Zeilen helfen niemandem, die Karte zeigt trotzdem alles. */
 const MAX_ROWS = 200
 
 const admin = useAdmin()
 const { missions, vehicles, connected, serverNow } = useSituation()
-const tab = ref<'situation' | 'create' | 'history'>('situation')
+const tab = ref<'situation' | 'create' | 'staging' | 'history'>('situation')
 const missionId = ref<number>()
 const vehicleId = ref<number>()
 const drawing = ref<Drawing>()
 const shapes = reactive<Shapes>({ point: undefined, staging: undefined, area: [], region: [] })
 const focus = ref<Position & { key: number }>()
+
+const AREAS_MS = 5000
+const areas = ref<GlobalArea[]>([])
+let areasTimer: ReturnType<typeof setInterval> | undefined
+const loadAreas = async () => (areas.value = await adminApi.staging().catch(() => areas.value))
+onMounted(() => {
+  void loadAreas()
+  areasTimer = setInterval(() => document.hidden || void loadAreas(), AREAS_MS)
+})
+onBeforeUnmount(() => clearInterval(areasTimer))
 
 const filter = reactive({ text: '', special: false })
 const player = ref<Named>()
@@ -74,10 +86,12 @@ function reset(shape: Drawing) {
   if (shape === 'point' || shape === 'staging') shapes[shape] = undefined
   else shapes[shape] = []
 }
-watch(tab, (value) => {
-  if (value !== 'create') drawing.value = undefined
-})
+watch(tab, () => {
+  drawing.value = undefined
+  reset('staging')
+}, { flush: 'sync' })
 function onSent() {
+  void loadAreas()
   reset('point')
   reset('staging')
   reset('area')
@@ -105,7 +119,7 @@ function goTo(target: Place) {
     <div class="map-area">
       <LiveMap
         :missions="shownMissions" :vehicles="shownVehicles" :vehicle-id="vehicleId" :drawing="drawing" :shapes="shapes"
-        :focus="focus" :server-now="serverNow" @mission="openMission" @vehicle="openVehicle" @click="onMapClick"
+        :areas="areas" :focus="focus" :server-now="serverNow" @mission="openMission" @vehicle="openVehicle" @area="tab = 'staging'" @click="onMapClick"
       />
       <div class="place" @keydown.esc="places = []">
         <input v-model="place" class="input" type="search" placeholder="Ort suchen" aria-label="Ort suchen" @keydown.enter.prevent="places[0] && goTo(places[0])" />
@@ -118,12 +132,14 @@ function goTo(target: Place) {
       <div class="tabbar">
         <button :aria-pressed="tab === 'situation'" @click="tab = 'situation'">Lage</button>
         <button v-if="admin.can('LIVE_CONTROL')" :aria-pressed="tab === 'create'" @click="tab = 'create'">Einsatz erstellen</button>
+        <button :aria-pressed="tab === 'staging'" @click="tab = 'staging'">Räume</button>
         <button :aria-pressed="tab === 'history'" @click="tab = 'history'">Erstellte Einsätze</button>
       </div>
       <div class="content">
-        <DeployForm v-if="tab === 'create'" v-model:drawing="drawing" :shapes="shapes" @reset="reset" @sent="onSent" />
+        <DeployForm v-if="tab === 'create'" v-model:drawing="drawing" :shapes="shapes" :areas="areas" @reset="reset" @sent="onSent" />
+        <StagingPanel v-else-if="tab === 'staging'" v-model:drawing="drawing" :areas="areas" :missions="missions" :shapes="shapes" :server-now="serverNow" @reset="reset" @changed="loadAreas" @focus="focusOn" @mission="openMission($event, true)" />
         <DeploymentList v-else-if="tab === 'history'" />
-        <MissionPanel v-else-if="missionId !== undefined" :id="missionId" :key="missionId" :revision="revision" @close="missionId = undefined" />
+        <MissionPanel v-else-if="missionId !== undefined" :id="missionId" :key="missionId" v-model:drawing="drawing" :revision="revision" :areas="areas" :shapes="shapes" @areas="loadAreas" @reset="reset" @close="missionId = undefined" />
         <template v-else>
           <div v-if="vehicle" class="form selected">
             <div class="actions"><FmsBadge :status="vehicle.status" /> <strong>{{ vehicle.callsign }}</strong> <button class="btn btn-small" @click="vehicleId = undefined">Schließen</button></div>

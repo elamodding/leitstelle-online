@@ -64,6 +64,7 @@ import de.leitstellelive.users.Role;
 import de.leitstellelive.users.UserService;
 import de.leitstellelive.vehicles.StagingAreas;
 import de.leitstellelive.vehicles.VehicleRepository;
+import de.leitstellelive.vehicles.VehicleRepository.Vehicle;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.HashMap;
@@ -73,6 +74,8 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.event.EventListener;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -112,6 +115,9 @@ class LiveUpdates {
     private final GlobalSchools schools;
     private final StagingAreas staging;
     private final Set<Long> changedSchools = ConcurrentHashMap.newKeySet();
+    /** Räume mit Bewegung seit der letzten Meldung und der letzte bekannte Raum jedes Fahrzeugs. */
+    private final Set<Long> changedAreas = ConcurrentHashMap.newKeySet();
+    private final Map<Long, Long> stagedVehicles = new ConcurrentHashMap<>();
     private final ModerationNews news;
     private final AdminAccess access;
     private final JdbcClient db;
@@ -201,6 +207,7 @@ class LiveUpdates {
         // Mit Route heißt das Ereignis vehicle.route, sonst vehicle.status. Der Inhalt ist gleich aufgebaut.
         vehicles.find(e.vehicleId()).ifPresent(v -> {
             send(e.userId(), v.route() == null ? "vehicle.status" : "vehicle.route", v);
+            noteStaging(v);
             if (v.missionId() != null && vehicles.isGlobal(v.missionId())) {
                 sendGlobal("alliance.vehicle", allianceMap.forEveryone(v));
                 return;
@@ -211,6 +218,33 @@ class LiveUpdates {
             partners.forEach(others::remove);
             sendAll(others, "alliance.vehicle", allianceMap.onMap(v));
         });
+    }
+
+    /** Nach einem Neustart steht noch jedes Fahrzeug in seinem Raum. */
+    @EventListener(ApplicationReadyEvent.class)
+    void rememberStaging() {
+        vehicles.staged().forEach(stagedVehicles::putIfAbsent);
+    }
+
+    /** Merkt sich, in welchem Raum sich etwas getan hat, auch wenn das Fahrzeug ihn gerade verlässt. */
+    private void noteStaging(Vehicle vehicle) {
+        Long area = vehicle.stagingId();
+        Long before = area == null ? stagedVehicles.remove(vehicle.id()) : stagedVehicles.put(vehicle.id(), area);
+        if (area != null) {
+            changedAreas.add(area);
+        }
+        if (before != null) {
+            changedAreas.add(before);
+        }
+    }
+
+    /** Beim Aufbruch bewegen sich viele zugleich. Es geht nur hinaus, dass sich etwas geändert hat, wer den Raum offen hat, lädt nach. */
+    @Scheduled(fixedDelay = 1000)
+    void sendStaging() {
+        for (long id : List.copyOf(changedAreas)) {
+            changedAreas.remove(id);
+            staging.find(id).filter(a -> a.global() && a.open()).ifPresent(a -> sendGlobal("staging.vehicles", Map.of("id", id)));
+        }
     }
 
     @TransactionalEventListener(fallbackExecution = true)

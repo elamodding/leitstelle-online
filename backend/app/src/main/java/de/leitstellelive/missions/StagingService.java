@@ -12,6 +12,7 @@ import de.leitstellelive.core.Sql;
 import de.leitstellelive.jobs.JobHandler;
 import de.leitstellelive.jobs.JobService;
 import de.leitstellelive.missions.LocationFinder.Location;
+import de.leitstellelive.missions.MissionRepository.State;
 import de.leitstellelive.routing.LatLon;
 import de.leitstellelive.routing.Route;
 import de.leitstellelive.staff.VolunteerCrews;
@@ -20,6 +21,7 @@ import de.leitstellelive.vehicles.DoctorPickup;
 import de.leitstellelive.vehicles.Journeys;
 import de.leitstellelive.vehicles.StagingAreas;
 import de.leitstellelive.vehicles.StagingAreas.Area;
+import de.leitstellelive.vehicles.StagingAreas.Guest;
 import de.leitstellelive.vehicles.Turnout;
 import de.leitstellelive.vehicles.VehicleRepository;
 import de.leitstellelive.vehicles.VehicleRepository.Vehicle;
@@ -72,6 +74,7 @@ public class StagingService {
     private final VehicleRepository vehicles;
     private final VehicleService vehicleService;
     private final MissionService missions;
+    private final MissionRepository missionRows;
     private final BuildingService buildings;
     private final VolunteerCrews crews;
     private final Turnout turnout;
@@ -85,13 +88,14 @@ public class StagingService {
     private final TransactionTemplate tx;
 
     StagingService(JdbcClient db, StagingAreas areas, VehicleRepository vehicles, VehicleService vehicleService, MissionService missions,
-                   BuildingService buildings, VolunteerCrews crews, Turnout turnout, Journeys journeys, Catalog catalog, LocationFinder locations,
+                   MissionRepository missionRows, BuildingService buildings, VolunteerCrews crews, Turnout turnout, Journeys journeys, Catalog catalog, LocationFinder locations,
                    UserService users, GameSettings settings, JobService jobs, ApplicationEventPublisher events, TransactionTemplate tx) {
         this.db = db;
         this.areas = areas;
         this.vehicles = vehicles;
         this.vehicleService = vehicleService;
         this.missions = missions;
+        this.missionRows = missionRows;
         this.buildings = buildings;
         this.crews = crews;
         this.turnout = turnout;
@@ -119,7 +123,7 @@ public class StagingService {
                 throw ApiException.conflict(max == 1 ? "Du hast schon einen Bereitstellungsraum. Löse ihn zuerst auf."
                         : "Du hast schon " + max + " Bereitstellungsräume. Löse zuerst einen auf.");
             }
-            long id = areas.insert(userId, null, name.trim(), place.address(), place.position(), Sql.now());
+            long id = areas.insert(userId, name.trim(), place.address(), place.position(), Sql.now(), false);
             events.publishEvent(new StagingChanged(userId, id));
             return areas.find(id).orElseThrow();
         });
@@ -163,8 +167,12 @@ public class StagingService {
         return area;
     }
 
-    /** Schickt eigene freie Fahrzeuge ohne Sonderrechte in den Raum, egal wie weit es ist. */
-    public SendResult send(long userId, long id, Set<Long> vehicleIds) {
+    /**
+     * Schickt eigene freie Fahrzeuge in den Raum, egal wie weit es ist.
+     *
+     * @param emergency mit Blaulicht und Horn, sonst ohne Sonderrechte
+     */
+    public SendResult send(long userId, long id, Set<Long> vehicleIds, boolean emergency) {
         if (vehicleIds.isEmpty() || vehicleIds.size() > MAX_VEHICLES) {
             throw ApiException.badRequest("Bitte wähle zwischen 1 und " + MAX_VEHICLES + " Fahrzeuge aus.");
         }
@@ -184,7 +192,7 @@ public class StagingService {
             }
             LatLon start = vehicle.positionAt(asked);
             routes.computeIfAbsent(new Journeys.Start(catalog.vehicleType(vehicle.typeId()), start),
-                            s -> journeys.route(userId, s.type(), s.position(), area.position(), false))
+                            s -> journeys.route(userId, s.type(), s.position(), area.position(), emergency))
                     .ifPresentOrElse(r -> trips.add(new Trip(vehicle, start, r)), () -> rejected.add(vehicle.id()));
         }
         turnout.prepare(trips.stream().map(Trip::vehicle).filter(Vehicle::atStation).toList());
@@ -274,9 +282,7 @@ public class StagingService {
         }
     }
 
-    /** Nicht privat, sonst ginge der Aufruf aus dem Job am Proxy vorbei. */
-    @Transactional
-    void close(long id) {
+    private void close(long id) {
         Area area = areas.lock(id).orElse(null);
         if (area == null) {
             return;
@@ -286,34 +292,168 @@ public class StagingService {
         events.publishEvent(new StagingChanged(area.userId(), id));
     }
 
-    /** So viele Stunden vor einer geplanten globalen Lage steht ihr Bereitstellungsraum offen, 0 = es gibt keinen. */
-    long globalHours() {
-        return settings.getLong("global.stagingHours");
+    /** Fahrzeuge aller Spieler in einem Raum. Bei einem eigenen sind es nur eigene. */
+    public List<Guest> guests(long userId, long id) {
+        Area area = areas.find(id).filter(a -> a.global() ? a.open() : a.userId() == userId).orElseThrow(StagingService::missing);
+        return areas.guests(area.id());
     }
 
-    /** Richtet den Raum für eine geplante globale Lage ein. */
+    /** Schließt einen globalen Raum, für den es keine Lage mehr gibt. Nicht privat, sonst ginge der Aufruf aus dem Job am Proxy vorbei. */
+    @Transactional
+    void closeIfUnused(long id) {
+        Area area = areas.lock(id).orElse(null);
+        if (area == null) {
+            return;
+        }
+        // Erst unter der Sperre steht fest, ob inzwischen eine andere Lage dazugekommen ist.
+        if (area.keep() || areas.isLinked(id)) {
+            events.publishEvent(new StagingChanged(null, id));
+        } else {
+            close(id);
+        }
+    }
+
+    /** So viele Stunden vor einer geplanten globalen Lage steht ihr Bereitstellungsraum offen, 0 = erst mit ihrem Beginn. */
+    private Instant opening(Instant start) {
+        Instant now = Sql.now();
+        Instant opens = start.minus(Duration.ofHours(settings.getLong("global.stagingHours")));
+        return opens.isBefore(now) ? now : opens;
+    }
+
+    /** Vorhandener globaler Raum, den eine Lage mitnutzen soll. Solange die Transaktion läuft, kann ihn niemand auflösen. */
+    private Area existing(long id) {
+        return areas.hold(id).filter(Area::global).orElseThrow(StagingService::missing);
+    }
+
+    /** Richtet einen neuen globalen Raum ein. */
+    private long open(String name, Location place, Instant opens, boolean keep) {
+        long id = areas.insert(null, name, place.address(), place.position(), opens, keep);
+        announce(id, opens);
+        return id;
+    }
+
+    private void announce(long id, Instant opens) {
+        if (opens.isAfter(Sql.now())) {
+            jobs.schedule(OPEN_JOB, id, opens);
+        } else {
+            events.publishEvent(new StagingChanged(null, id));
+        }
+    }
+
+    /** Neuer Raum für eine geplante oder sofort beginnende globale Lage. */
     @Transactional(propagation = Propagation.MANDATORY)
     void prepare(long deploymentId, String name, Location place, Instant start) {
-        Instant opens = start.minus(Duration.ofHours(globalHours()));
-        long id = areas.insert(null, deploymentId, name, place.address(), place.position(), opens);
-        jobs.schedule(OPEN_JOB, id, opens);
+        areas.link(open(name, place, opening(start), false), deploymentId, null);
     }
 
-    /** Die Lage ist abgesagt, gescheitert oder vorbei. Wie viele Fahrzeuge dort stehen, soll niemanden aufhalten, deshalb per Job. */
-    void closeLater(Optional<Long> area) {
+    /** Die geplante Lage nutzt einen Raum, den es schon gibt. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    void reuse(long deploymentId, long id, Instant start) {
+        existing(id);
+        areas.link(id, deploymentId, null);
+        Instant opens = opening(start);
+        areas.openBy(id, opens);
+        announce(id, opens);
+        // Steht er schon offen, sehen alle gleich die neue Lage.
+        events.publishEvent(new StagingChanged(null, id));
+    }
+
+    void requireGlobal(long id) {
+        areas.find(id).filter(Area::global).orElseThrow(StagingService::missing);
+    }
+
+    /** Die geplante Lage hat begonnen. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    void started(long deploymentId, long missionId) {
+        areas.attach(deploymentId, missionId).ifPresent(id -> {
+            areas.openBy(id, Sql.now());
+            events.publishEvent(new StagingChanged(null, id));
+        });
+    }
+
+    /** Neuer globaler Raum. Mit {@code missionId} gehört er zu dieser laufenden Lage, sonst bleibt er, bis das Team ihn auflöst. */
+    public Area createGlobal(String name, LatLon point, Long missionId) {
+        Location place = place(point);
+        return tx.execute(status -> {
+            if (missionId != null) {
+                requireRunning(missionId);
+            }
+            long id = open(name.trim(), place, Sql.now(), missionId == null);
+            if (missionId != null) {
+                replace(missionId, id);
+            }
+            return areas.find(id).orElseThrow();
+        });
+    }
+
+    /** Ordnet einer laufenden globalen Lage einen vorhandenen Raum zu, {@code null} für keinen. */
+    @Transactional
+    public void assign(long missionId, Long id) {
+        requireRunning(missionId);
+        if (id != null) {
+            Area area = existing(id);
+            if (area.missionIds().contains(missionId)) {
+                return;
+            }
+            areas.openBy(id, Sql.now());
+        }
+        replace(missionId, id);
+    }
+
+    /** Sperrt den Einsatz, damit er nicht gleichzeitig endet und der Raum übrig bleibt. */
+    private void requireRunning(long missionId) {
+        if (missionRows.lock(missionId).filter(m -> m.global() && m.state() == State.OPEN).isEmpty()) {
+            throw ApiException.conflict("Diese globale Großschadenslage läuft nicht mehr.");
+        }
+    }
+
+    private void replace(long missionId, Long id) {
+        closeLater(areas.unlinkMission(missionId));
+        if (id != null) {
+            areas.link(id, null, missionId);
+            events.publishEvent(new StagingChanged(null, id));
+        }
+    }
+
+    /** @param keep bleibt auch ohne Lage stehen */
+    @Transactional
+    public void editGlobal(long id, String name, boolean keep) {
+        existing(id);
+        areas.rename(id, name.trim());
+        areas.setKeep(id, keep);
+        // Ohne Lage schließt er jetzt, sonst erfahren alle den neuen Namen.
+        closeLater(Optional.of(id));
+    }
+
+    /** Das Team löst ihn auf, auch wenn noch Lagen dazugehören. */
+    @Transactional
+    public void dissolveGlobal(long id) {
+        existing(id);
+        areas.unlinkAll(id);
+        areas.setKeep(id, false);
+        closeLater(Optional.of(id));
+    }
+
+    /** Die geplante Lage ist abgesagt oder gescheitert. */
+    void cancelled(long deploymentId) {
+        closeLater(areas.unlinkDeployment(deploymentId));
+    }
+
+    /** Wie viele Fahrzeuge dort stehen, soll niemanden aufhalten, deshalb per Job. Er sieht auch nach, ob der Raum noch gebraucht wird. */
+    private void closeLater(Optional<Long> area) {
         area.ifPresent(id -> jobs.schedule(CLOSE_JOB, id, Sql.now()));
     }
 
     @EventListener
     void on(MissionFinished event) {
         if (event.global()) {
-            closeLater(areas.ofMission(event.missionId()));
+            closeLater(areas.unlinkMission(event.missionId()));
         }
     }
 
     @EventListener
     void on(MissionDeleted event) {
-        closeLater(areas.ofMission(event.missionId()));
+        closeLater(areas.unlinkMission(event.missionId()));
     }
 
     static ApiException missing() {
@@ -357,7 +497,7 @@ public class StagingService {
 
         @Override
         public Instant run(long id) {
-            staging.close(id);
+            staging.closeIfUnused(id);
             return null;
         }
     }

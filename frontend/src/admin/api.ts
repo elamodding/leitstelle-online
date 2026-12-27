@@ -1,7 +1,7 @@
 import { request, upload } from '@/lib/api'
-import type { HolidayKey, AllianceAd, AllianceEvents, AllianceImageKind, AllianceProfile as OwnProfile, RankDraft as AllianceRankDraft, Article, Booster, Building, CreatorPlan, DutyHours, GalleryEntry, GameEvent, GlobalSchool, Gift, PersonKind, Ticket, TicketState, SpecialReward, TicketThread, Transaction, Vehicle } from '@/lib/types'
+import type { HolidayKey, AllianceAd, AllianceEvents, AllianceImageKind, AllianceProfile as OwnProfile, RankDraft as AllianceRankDraft, Article, Booster, Building, CreatorPlan, DutyHours, GalleryEntry, GameEvent, GlobalSchool, Gift, PersonKind, Ticket, TicketState, SpecialReward, StagingArea, TicketThread, Transaction, Vehicle } from '@/lib/types'
 import type {
-  Account, Address, AdminSession, HolidayOverview, HolidayPlan, GlobalSchoolDraft, AiAttempt, AiState, LoginsState, MailState, MilestoneOverview, MilestonePlan, QuestAdminOverview, QuestPlan, NewsletterAdmin, RadioLines, DiscordGiveaway, DiscordMode, DiscordOptions, DiscordPortal, DiscordState, DiscordTikTok, ServerUsage, UsageSample, AllianceDetail, AllianceImage, AllianceRow, Announcement, AuditEntry, BoosterGrant, BoosterOverview, CreatorAdminCode, CreatorOverview, CreatorPlayer, BulkOverview, BulkRequest,
+  Account, Address, AdminSession, HolidayOverview, HolidayPlan, GlobalArea, GlobalSchoolDraft, AiAttempt, AiState, LoginsState, MailState, MilestoneOverview, MilestonePlan, QuestAdminOverview, QuestPlan, NewsletterAdmin, RadioLines, DiscordGiveaway, DiscordMode, DiscordOptions, DiscordPortal, DiscordState, DiscordTikTok, ServerUsage, UsageSample, AllianceDetail, AllianceImage, AllianceRow, Announcement, AuditEntry, BoosterGrant, BoosterOverview, CreatorAdminCode, CreatorOverview, CreatorPlayer, BulkOverview, BulkRequest,
   CallsignScheme, Choices, Communication, ContentData, ContentItem, ContentKind, ContentVersion, DashboardData,
   DeployRequest, Deployment, Economy, EventDraft, EventRow, EventTemplate, GraphicsWork, Icon, IpBlock, Login, LoginKind,
   MeasureRequest, MessageCase, MissionContent, MissionDetail, ModerationWaiting, Named, Permission, PlayerDetail, PlayerRow,
@@ -38,6 +38,11 @@ export const adminApi = {
   deployments: () => get<Deployment[]>('/deployments'),
   deploy: (body: DeployRequest) => post<{ id: number; recipients: number }>('/deployments', body),
   cancelDeployment: (id: number) => remove(`/deployments/${id}`),
+  staging: () => get<GlobalArea[]>('/staging'),
+  createStaging: (body: { name: string; position: Position; missionId?: number }) => post<StagingArea>('/staging', body),
+  editStaging: (id: number, body: { name: string; keep: boolean }) => put<void>(`/staging/${id}`, body),
+  dissolveStaging: (id: number) => remove(`/staging/${id}`),
+  assignStaging: (missionId: number, stagingId?: number) => put<void>(`/missions/${missionId}/staging`, { stagingId }),
   mission: (id: number) => get<MissionDetail>(`/missions/${id}`),
   setRequirements: (id: number, requirements: Requirement[]) => put(`/missions/${id}/requirements`, { requirements }),
   escalate: (id: number, template: string) => post(`/missions/${id}/escalate`, { template }),

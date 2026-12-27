@@ -5,15 +5,18 @@ import de.leitstellelive.moderation.TextFilter;
 import de.leitstellelive.routing.LatLon;
 import de.leitstellelive.users.SessionUser;
 import de.leitstellelive.vehicles.StagingAreas.Area;
+import de.leitstellelive.vehicles.StagingAreas.Guest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
+import java.util.List;
 import java.util.Set;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -35,6 +38,10 @@ class StagingController {
                          @Size(max = 60, message = "Der Name darf höchstens 60 Zeichen haben.")
                          @Pattern(regexp = "\\P{Cntrl}*", message = "Steuerzeichen sind nicht erlaubt.") String name,
                          @NotNull(message = "Der Ort fehlt.") LatLon position) {
+    }
+
+    /** @param emergency mit Blaulicht und Horn dorthin */
+    record SendRequest(@NotNull(message = "Die Fahrzeuge fehlen.") Set<@NotNull Long> vehicleIds, boolean emergency) {
     }
 
     record VehiclesRequest(@NotNull(message = "Die Fahrzeuge fehlen.") Set<@NotNull Long> vehicleIds) {
@@ -66,9 +73,15 @@ class StagingController {
         staging.dissolve(user.id(), id);
     }
 
+    /** Alle Fahrzeuge dort, im globalen Raum auch die der anderen Spieler. */
+    @GetMapping("/{id}/vehicles")
+    List<Guest> vehicles(@AuthenticationPrincipal SessionUser user, @PathVariable long id) {
+        return staging.guests(user.id(), id);
+    }
+
     @PostMapping("/{id}/send")
-    SendResult send(@AuthenticationPrincipal SessionUser user, @PathVariable long id, @Valid @RequestBody VehiclesRequest body) {
-        return staging.send(user.id(), id, body.vehicleIds);
+    SendResult send(@AuthenticationPrincipal SessionUser user, @PathVariable long id, @Valid @RequestBody SendRequest body) {
+        return staging.send(user.id(), id, body.vehicleIds, body.emergency);
     }
 
     @PostMapping("/{id}/recall")

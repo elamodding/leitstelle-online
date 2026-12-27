@@ -3,6 +3,7 @@ import type { Booster, Quest, QuestBonus, QuestPeriod, CreatorPlan, Gift, Specia
   Article, Building, BuildingType, GameEvent, Member, Mission, Org, PlayerRank, AllianceImageKind, AllianceLook, Rank, Route, Training, Transaction, Vehicle, VehicleRole, EquipmentType, VehicleType,
   GalleryEntry, ImageKind, LoginProvider,
   GlobalPlan, HolidayKey,
+  StagingArea, StagingGuest,
 } from '@/lib/types'
 
 /** Von unten nach oben wie in Role.java. */
@@ -68,7 +69,7 @@ export interface Choices {
   templates: TemplateRef[]
   /** Umfang einer globalen Großschadenslage, der zu den gerade aktiven Spielern passt. */
   globalScale: number
-  /** So viele Stunden vor Beginn öffnet der globale Bereitstellungsraum, 0 = es gibt keinen. */
+  /** So viele Stunden vor Beginn öffnet der globale Bereitstellungsraum, 0 = erst mit dem Beginn. */
   globalStagingHours: number
 }
 
@@ -215,8 +216,17 @@ export interface DeployRequest {
   notice?: string
   activeOnly: boolean
   at?: string
-  /** Nur bei GLOBAL: Ort des Bereitstellungsraums für alle. */
+  /** Nur bei GLOBAL: hier entsteht ein neuer Bereitstellungsraum für alle. */
   staging?: Position
+  /** Nur bei GLOBAL: stattdessen dieser vorhandene. */
+  stagingId?: number
+}
+
+/** Globaler Bereitstellungsraum mit seinen geplanten Lagen und allen Fahrzeugen. */
+export interface GlobalArea {
+  area: StagingArea
+  planned: { id: number; title: string; startsAt: string }[]
+  vehicles: StagingGuest[]
 }
 
 export interface Deployment {
