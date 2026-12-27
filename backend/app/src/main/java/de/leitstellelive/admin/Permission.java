@@ -3,6 +3,7 @@ package de.leitstellelive.admin;
 /** Einzelrechte im Admin-Bereich. Welche Rolle welche hat, legt der Owner fest. Rollen vergibt nur der Owner. */
 public enum Permission {
     DASHBOARD("Dashboard und Systemzustand ansehen"),
+    STATISTICS("Statistiken über Spieler, Einsätze, Wirtschaft und Server ansehen"),
     LIVE_VIEW("Live-Leitstand ansehen"),
     LIVE_CONTROL("Einsätze erzeugen und steuern, Fahrzeuge zurückholen"),
     PLAYERS_VIEW("Spieler ansehen"),

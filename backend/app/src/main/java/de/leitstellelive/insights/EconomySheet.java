@@ -35,9 +35,9 @@ final class EconomySheet {
         s.parts("Woher Einnahmen kommen", null, Unit.CREDITS, 5, "SELECT " + slot("t.created_at") + ", t.ref_type, sum(t.amount) " + BOOKED + " AND t.amount > 0 GROUP BY 1, 2", Names::money);
         s.parts("Wohin Ausgaben gehen", null, Unit.CREDITS, 5, "SELECT " + slot("t.created_at") + ", t.ref_type, -sum(t.amount) " + BOOKED + " AND t.amount < 0 GROUP BY 1, 2", Names::money);
         s.spread("Kontostände", "Spieler nach ihrem Kontostand", """
-                SELECT name, count(u.id) FROM (VALUES (1, 'unter 0', -9e18, 0), (2, 'bis 10.000', 0, 10000), (3, 'bis 50.000', 10000, 50000), (4, 'bis 250.000', 50000, 250000),
+                SELECT c.name, count(u.id) FROM (VALUES (1, 'unter 0', -9e18, 0), (2, 'bis 10.000', 0, 10000), (3, 'bis 50.000', 10000, 50000), (4, 'bis 250.000', 50000, 250000),
                     (5, 'bis 1 Mio.', 250000, 1000000), (6, 'bis 5 Mio.', 1000000, 5000000), (7, 'bis 25 Mio.', 5000000, 25000000), (8, 'darüber', 25000000, 9e18)) c(i, name, low, high)
-                LEFT JOIN users u ON NOT u.social AND u.credits >= low AND u.credits < high GROUP BY i, name ORDER BY i""");
+                LEFT JOIN users u ON NOT u.social AND u.credits >= low AND u.credits < high GROUP BY i, c.name ORDER BY i""");
         s.table("Alle Quellen und Ausgaben", null, "SELECT kind, sum(income), sum(expense), sum(n) FROM (SELECT CASE t.ref_type WHEN 'vehicle-order' THEN 'vehicle' ELSE t.ref_type END AS kind, coalesce(sum(t.amount) FILTER (WHERE t.amount > 0), 0) AS income, "
                         + "-coalesce(sum(t.amount) FILTER (WHERE t.amount < 0), 0) AS expense, count(*) AS n " + BOOKED + " GROUP BY 1) x GROUP BY kind ORDER BY greatest(sum(income), sum(expense)) DESC",
                 new Report.Column("Art", "MONEY"), column("Einnahmen", Unit.CREDITS), column("Ausgaben", Unit.CREDITS), column("Buchungen", Unit.NUMBER));

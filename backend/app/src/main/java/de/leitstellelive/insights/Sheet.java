@@ -99,7 +99,8 @@ final class Sheet {
     }
 
     private Double value(String sql, Period p) {
-        return ask(sql, p).query((rs, i) -> number(rs, 1)).list().stream().findFirst().orElse(null);
+        List<Double> found = ask(sql, p).query((rs, i) -> number(rs, 1)).list();
+        return found.isEmpty() ? null : found.get(0);
     }
 
     static Double number(ResultSet rs, int column) throws SQLException {

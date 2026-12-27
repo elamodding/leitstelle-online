@@ -32,8 +32,8 @@ final class StaffSheet {
         s.rank("Einsatzkräfte nach Organisation", null, Unit.NUMBER, "SELECT t.org, count(*) FROM personnel p JOIN buildings b ON b.id = p.building_id JOIN building_types t ON t.id = b.type_id "
                 + "GROUP BY 1 ORDER BY 2 DESC", Names::organization);
         s.spread("Erfahrung", "Einsatzkräfte nach Zahl ihrer Einsätze", """
-                SELECT name, count(p.id) FROM (VALUES (1, 'keiner', 0, 0), (2, '1–9', 1, 9), (3, '10–49', 10, 49), (4, '50–199', 50, 199), (5, 'ab 200', 200, 100000000)) c(i, name, low, high)
-                LEFT JOIN personnel p ON p.missions BETWEEN low AND high GROUP BY i, name ORDER BY i""");
+                SELECT c.name, count(p.id) FROM (VALUES (1, 'keiner', 0, 0), (2, '1–9', 1, 9), (3, '10–49', 10, 49), (4, '50–199', 50, 199), (5, 'ab 200', 200, 100000000)) c(i, name, low, high)
+                LEFT JOIN personnel p ON p.missions BETWEEN low AND high GROUP BY i, c.name ORDER BY i""");
         s.table("Lehrgänge", "Wie viele Einsatzkräfte einen Lehrgang haben und wie viele Kurse gerade offen sind", "SELECT t.name, t.org, (SELECT count(*) FROM personnel p WHERE p.trainings_json @> to_jsonb(t.key)), "
                         + "(SELECT count(*) FROM courses c WHERE c.training_id = t.id), t.cost, t.duration_minutes FROM trainings t WHERE t.active ORDER BY 3 DESC, 1",
                 text("Lehrgang"), organization("Organisation"), column("Ausgebildete", Unit.NUMBER), column("Offene Kurse", Unit.NUMBER), column("Preis", Unit.CREDITS), column("Dauer", Unit.MINUTES));
