@@ -17,10 +17,12 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
-/** Was Suchmaschinen vom Spiel sehen. */
+/** Was Suchmaschinen vom Spiel sehen. Der eigene Server endet danach, sonst nähme er den folgenden Tests ihre Aufgaben weg. */
+@DirtiesContext
 class SiteTest extends AdminFixtures {
 
     @DynamicPropertySource
