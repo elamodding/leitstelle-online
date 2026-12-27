@@ -87,15 +87,67 @@ public class BuildingService {
         }
     }
 
-    /** @param kind ILS oder IRLS */
-    public record Control(String kind, List<Dispatcher> dispatchers) {
+    /**
+     * @param kind  ILS oder IRLS
+     * @param gear  Ausstattung durch Erweiterungen
+     * @param rules Vorgaben des Spielers
+     */
+    public record Control(String kind, List<Dispatcher> dispatchers, Catalog.Control gear, Rules rules) {
+    }
+
+    /** AWAY = nur, wenn der Spieler nicht da ist. ANSWER = sonst nur Sprechwünsche. ALWAYS = sonst auch Einsätze, die liegen bleiben. */
+    public enum Mode { AWAY, ANSWER, ALWAYS }
+
+    /**
+     * Was eine Leitstelle übernimmt.
+     *
+     * @param waitMinutes so lange lässt sie dem Spieler bei {@link Mode#ALWAYS} Zeit, selbst zu alarmieren
+     * @param orgs        nur Einsätze dieser Organisationen, leer = alle
+     * @param reserve     so viele einsatzbereite Fahrzeuge bleiben auf jeder Wache zurück
+     * @param maxKm       weiter fährt niemand von seiner Wache, 0 = beliebig
+     * @param minCredits  Einsätze mit weniger bleiben liegen
+     * @param newMissions sind keine da, dürfen neue entstehen
+     */
+    public record Rules(Mode mode, int waitMinutes, Set<String> orgs, int reserve, int maxKm, long minCredits, boolean newMissions) {
+        public static final Rules DEFAULT = new Rules(Mode.AWAY, 5, Set.of(), 0, 0, 0, true);
+
+        public Rules {
+            mode = mode == null ? Mode.AWAY : mode;
+            orgs = orgs == null ? Set.of() : new TreeSet<>(orgs);
+        }
+    }
+
+    /** Arbeitszeit eines Disponenten nach deutscher Zeit. */
+    public enum Shift {
+        ALWAYS(0, 24), EARLY(6, 14), LATE(14, 22), NIGHT(22, 6);
+
+        private final int from;
+        private final int to;
+
+        Shift(int from, int to) {
+            this.from = from;
+            this.to = to;
+        }
+
+        public boolean covers(int hour) {
+            return from < to ? hour >= from && hour < to : hour >= from || hour < to;
+        }
+
+        public int from() {
+            return from;
+        }
     }
 
     /**
      * @param trainedAt Ende der Ausbildung
      * @param handled   so viele Einsätze hat er am Tag {@code day} übernommen
+     * @param experience so viele Einsätze hat er insgesamt übernommen
+     * @param focus     Organisation, für die er einen Fachlehrgang hat oder gerade macht
+     * @param focusUntil Ende des Fachlehrgangs, {@code null} = keiner oder lange vorbei
+     * @param lead      Schichtleiter
      */
-    public record Dispatcher(long id, String name, Instant hiredAt, Instant trainedAt, LocalDate day, int handled) {
+    public record Dispatcher(long id, String name, Instant hiredAt, Instant trainedAt, LocalDate day, int handled, int experience, String focus,
+                             Instant focusUntil, Shift shift, boolean lead) {
     }
 
     /**
@@ -147,7 +199,7 @@ public class BuildingService {
     private static final String SELECT = """
             SELECT b.id, b.user_id, b.alliance_id, b.type_id, b.name, b.place, ST_Y(b.geom::geometry) AS lat,
                    ST_X(b.geom::geometry) AS lon, b.level, b.extensions_json, b.specialization, b.bonus_slots, b.volunteer,
-                   b.volunteer_changed_at, b.shared_rooms, b.course_fee, b.duty_seed, b.muster_json, b.control_kind, b.center_id,
+                   b.volunteer_changed_at, b.shared_rooms, b.course_fee, b.duty_seed, b.muster_json, b.control_kind, b.control_rules, b.center_id,
                    (SELECT jsonb_build_object('id', c.id, 'kind', c.kind, 'strength', c.strength, 'days', c.days,
                         'reason', c.reason, 'ratedBy', c.rated_by, 'joined', c.joined, 'startedAt', c.started_at,
                         'endsAt', c.ends_at)
@@ -165,7 +217,8 @@ public class BuildingService {
                     FROM constructions c LEFT JOIN vehicle_types v ON v.id = c.vehicle_type_id
                     WHERE c.building_id = b.id) AS constructions,
                    (SELECT coalesce(jsonb_agg(jsonb_build_object('id', d.id, 'name', d.name, 'hiredAt', d.hired_at,
-                        'trainedAt', d.trained_at, 'day', d.shift_day, 'handled', d.handled) ORDER BY d.id), '[]')
+                        'trainedAt', d.trained_at, 'day', d.shift_day, 'handled', d.handled, 'experience', d.experience,
+                        'focus', d.focus, 'focusUntil', d.focus_until, 'shift', d.shift, 'lead', d.lead) ORDER BY d.id), '[]')
                     FROM dispatchers d WHERE d.building_id = b.id) AS dispatchers,
                    (SELECT coalesce(jsonb_agg(jsonb_build_object('id', e.id, 'typeId', e.type_id, 'vehicleId',
                         e.vehicle_id, 'dropped', e.container_id IS NOT NULL OR EXISTS (SELECT 1 FROM dropped_containers x
@@ -343,6 +396,21 @@ public class BuildingService {
         return find(buildingId).orElseThrow();
     }
 
+    /** Vorgaben, was die Leitstelle übernimmt. */
+    @Transactional
+    public Building setRules(long userId, long buildingId, Rules rules) {
+        Building building = lock(buildingId).filter(b -> b.userId() == userId && b.control() != null)
+                .orElseThrow(() -> ApiException.notFound("Leitstelle nicht gefunden."));
+        db.sql("UPDATE buildings SET control_rules = :rules::jsonb WHERE id = :id").param("rules", json.write(rules)).param("id", buildingId).update();
+        changed(building);
+        return find(buildingId).orElseThrow();
+    }
+
+    /** So viele Disponenten haben hier Platz. */
+    public long desks(Building center) {
+        return settings.getLong("dispatch.maxPerCenter") + center.control().gear().desks();
+    }
+
     /**
      * Ordnet Wachen einer Leitstelle zu.
      *
@@ -419,6 +487,9 @@ public class BuildingService {
         if (after.control() == null && before.control() != null && !before.control().dispatchers().isEmpty()) {
             throw ApiException.conflict("In dieser Leitstelle arbeiten noch Disponenten.");
         }
+        if (lacksDesks(before, after)) {
+            throw ApiException.conflict("In dieser Leitstelle arbeiten mehr Disponenten, als danach Platz hätten.");
+        }
         if (after.control() != null && before.control() == null) {
             if (after.allianceId() != null || after.volunteer()) {
                 throw ApiException.conflict("Eine Leitstelle gibt es nur in einer eigenen, hauptamtlich besetzten Wache.");
@@ -426,6 +497,12 @@ public class BuildingService {
         }
         changed(after);
         return after;
+    }
+
+    /** Fielen Arbeitsplätze weg, an denen noch jemand sitzt? */
+    boolean lacksDesks(Building before, Building after) {
+        return before.control() != null && after.control() != null && after.control().gear().desks() < before.control().gear().desks()
+                && after.control().dispatchers().size() > desks(after);
     }
 
     /** Haben alle Fahrzeuge, Anhänger und Abrollbehälter dieser Wache einen Platz? */
@@ -701,7 +778,9 @@ public class BuildingService {
                 constructions, ready == 0 ? Map.of() : bonuses(type, built),
                 json.read(rs.getString("equipment"), EQUIPMENT), rs.getString("specialization"),
                 !type.capacity().controlCenter() && built.stream().noneMatch(Catalog.Extension::controlCenter) ? null : new Control(Optional.ofNullable(rs.getString("control_kind")).orElse("ILS"),
-                        json.read(rs.getString("dispatchers"), DISPATCHERS)),
+                        json.read(rs.getString("dispatchers"), DISPATCHERS), built.stream().map(Catalog.Extension::control).filter(Objects::nonNull)
+                        .reduce(Catalog.Control.NONE, Catalog.Control::plus),
+                        Optional.ofNullable(rs.getString("control_rules")).map(r -> json.read(r, Rules.class)).orElse(Rules.DEFAULT)),
                 rs.getInt("shared_rooms"), rs.getLong("course_fee"), Sql.nullableLong(rs, "center_id"));
     }
 

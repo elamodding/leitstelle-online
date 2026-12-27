@@ -170,6 +170,12 @@ class MissionRepository {
                 .param("user", userId).query(Long.class).list();
     }
 
+    /** Eigene Einsätze, die schon eine Weile liegen, ohne dass jemand unterwegs ist. Der älteste zuerst. */
+    List<Long> leftAlone(long userId, Instant before) {
+        return db.sql("SELECT m.id " + UNATTENDED + " AND m.created_at <= :before ORDER BY m.id LIMIT 200").param("user", userId)
+                .param("before", ts(before)).query(Long.class).list();
+    }
+
     long unattendedSince(long userId, Instant since) {
         return db.sql("SELECT count(*) " + UNATTENDED + " AND m.created_at >= :since").param("user", userId)
                 .param("since", ts(since)).query(Long.class).single();

@@ -1,5 +1,52 @@
 # Changelog
 
+## 0.72.0
+
+Aus der Leitstelle wird ein richtiger Arbeitsplatz: Deine Disponenten sammeln Erfahrung, arbeiten in Schichten und halten sich an deine Regeln.
+
+Stand 2026-12-27.
+
+### Für Spieler
+
+**Leitstellen**
+
+- **Was ist neu?** Bisher hast du Disponenten eingestellt und sie haben jeden Tag dasselbe gemacht. Jetzt werden sie mit der Zeit besser, du legst fest, was sie übernehmen dürfen, und baust die
+  Leitstelle selbst aus
+- **Wo sehe ich das?** Unter „Übersicht“ → „Leitstellen“ stehen alle deine Leitstellen mit den Leuten im Dienst, den Einsätzen von heute und den freien Fahrzeugen auf ihren Wachen. Klick eine an, um sie
+  zu ändern. Dasselbe findest du im Gebäude auf der Seite „Disponenten“
+- **Erfahrung:** Mit jedem übernommenen Einsatz lernen deine Disponenten dazu. Nach 15, 50, 120 und 250 Einsätzen steigen sie eine Stufe auf. Jede Stufe bringt einen Einsatz mehr am Tag und 2 % mehr von
+  den Credits. Was sie bisher geschafft haben, zählt mit
+- **Fachlehrgang:** Ab Stufe 2 kann sich jemand auf eine Organisation spezialisieren, zum Beispiel auf den Rettungsdienst. Das kostet 10.000 Credits und dauert 4 Stunden. Danach übernimmt diese Person solche
+  Einsätze zuerst und du bekommst dafür 10 % mehr von den Credits. Du brauchst dafür die Erweiterung „Schulungsraum für Disponenten“
+- **Schichtleitung:** Ab Stufe 3 kann in jeder Leitstelle eine Person die Schicht leiten. Dann schaffen dort alle einen Einsatz mehr am Tag
+- **Schichten:** Teile deine Leute in Frühschicht (6 bis 14 Uhr), Spätschicht (14 bis 22 Uhr) und Nachtschicht (22 bis 6 Uhr) ein. So bleibt auch nachts jemand übrig, der noch Einsätze frei hat. Ohne
+  Einteilung arbeiten sie wie bisher rund um die Uhr
+
+**Regeln für deine Disponenten**
+
+- **Wann arbeiten sie?** Du hast die Wahl: nur wenn du weg bist (wie bisher), zusätzlich immer für Sprechwünsche, oder immer. Bei „Immer mithelfen“ übernehmen sie auch Einsätze, um die du dich einige
+  Minuten nicht kümmerst, während du spielst. Wie viele Minuten, stellst du ein
+- **Welche Einsätze?** Wähle die Organisationen aus und lege fest, ab wie vielen Credits sich ein Einsatz lohnt. Du kannst auch verhindern, dass neue Einsätze entstehen, wenn du nicht da bist
+- **Welche Fahrzeuge?** Auf Wunsch bleiben auf jeder Wache einige Fahrzeuge zurück, und du begrenzt, wie weit der Weg zum Einsatz sein darf. Braucht ein laufender Einsatz Verstärkung, schicken sie auch die
+  zurückgehaltenen Fahrzeuge
+- **Jede Leitstelle für sich:** Die Regeln gelten je Leitstelle. Eine kann zum Beispiel nur den Rettungsdienst machen, eine andere alles
+
+**Ausbau**
+
+Sieben Erweiterungen für das Leitstellengebäude und für Feuerwachen mit „Integrierter Leitstelle (ILS)“:
+
+- **Zweiter Einsatzleitraum** (150.000 Credits, 4 Stunden) und **Dritter Einsatzleitraum** (250.000 Credits, 8 Stunden): je 5 weitere Arbeitsplätze
+- **Moderner Einsatzleitrechner** (120.000 Credits, 3 Stunden): Die Pause zwischen zwei Einsätzen wird 30 % kürzer
+- **Zusätzliche Notrufabfrageplätze** (100.000 Credits, 3 Stunden): 3 Einsätze mehr am Tag für jeden Disponenten
+- **Schulungsraum für Disponenten** (100.000 Credits, 3 Stunden): Ausbildungen gehen 30 % schneller, und Fachlehrgänge werden möglich
+- **Lagezentrum** (300.000 Credits, 12 Stunden, nach dem Einsatzleitrechner): 10 % mehr von den Credits für alles, was deine Disponenten erledigen
+- **Digitalfunk und Alarmserver** (150.000 Credits, 5 Stunden): Hauptamtliche Wachen dieser Leitstelle rücken 10 % schneller aus, auch wenn du selbst alarmierst
+
+**Statistik**
+
+- Die neue Seite „Statistik“ zeigt für jede Leitstelle die letzten 14 Tage: wie viele Einsätze sie übernommen hat, was du daran verdient hast und welche Organisationen es waren. Darunter stehen die zuletzt
+  disponierten Einsätze
+
 ## 0.71.0
 
 Deine Krankenhäuser leben jetzt: Patienten kommen an, werden untersucht, operiert, verlegt und wieder entlassen.

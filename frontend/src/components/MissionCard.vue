@@ -67,7 +67,7 @@ const interrupted = computed(() => progress.value > 0 && progress.value < 1 && !
       <span class="phase">{{ label }}<template v-if="drive">, {{ formatDuration(drive.left) }}</template></span>
       <MissionOwner v-if="!tag" :mission="mission" />
       <span v-if="mission.special" class="special">{{ SPECIAL_LABEL[mission.special] }}</span>
-      <span v-if="mission.dispatcher" class="special" :title="`Alarmiert von ${mission.dispatcher}, dafür gibt es ${Math.round(game.limits.dispatchCredits * 100)} % der Credits`">Automatisch</span>
+      <span v-if="mission.dispatcher" class="special" :title="`Alarmiert von ${mission.dispatcher}, dafür gibt es nur einen Teil der Credits`">Automatisch</span>
       <p v-if="ringing" class="interrupted">{{ isUnanswered(mission) ? 'Es klingelt …' : `„${mission.description}“` }}</p>
       <div v-else-if="drive" class="road" role="img" :aria-label="`Erstes Fahrzeug in ${formatDuration(drive.left)} da`">
         <svg :class="`org-${drive.org}`" :style="{ left: `calc(${drive.share} * (100% - 46px))` }" viewBox="0 0 40 20" width="40" height="20" aria-hidden="true">

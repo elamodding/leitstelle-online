@@ -214,6 +214,8 @@ export interface BuildingExtension {
   care?: 'HOSES' | 'BREATHING'
   /** Beitrag zum Klinikbetrieb. */
   clinic?: ClinicPart
+  /** Ausstattung für Disponenten. */
+  control?: Partial<ControlGear>
 }
 
 /** Bereiche einer Klinik. Auf der Normalstation (WARD) ist immer Platz. */
@@ -482,11 +484,45 @@ export interface Building {
   /** Leitstelle, die der Spieler dieser Wache gegeben hat. Ohne Angabe ist die nächste zuständig. */
   centerId?: number
   /** Nur bei einer Leitstelle. */
-  control?: { kind: ControlKind; dispatchers: Dispatcher[] }
+  control?: { kind: ControlKind; dispatchers: Dispatcher[]; gear: ControlGear; rules: ControlRules }
 }
 
 /** Integrierte Leitstelle oder Integrierte Regionalleitstelle. */
 export type ControlKind = 'ILS' | 'IRLS'
+
+/** Was Erweiterungen einer Leitstelle bringen, alles zusammengezählt. Prozent als ganze Zahl. */
+export interface ControlGear {
+  desks: number
+  perDay: number
+  speed: number
+  credits: number
+  training: number
+  turnout: number
+  courses: boolean
+}
+
+/** AWAY = nur ohne den Spieler, ANSWER = sonst nur Sprechwünsche, ALWAYS = sonst auch Einsätze, die liegen bleiben. */
+export type ControlMode = 'AWAY' | 'ANSWER' | 'ALWAYS'
+export interface ControlRules {
+  mode: ControlMode
+  waitMinutes: number
+  /** Leer = alle. */
+  orgs: Org[]
+  reserve: number
+  /** 0 = beliebig weit. */
+  maxKm: number
+  minCredits: number
+  newMissions: boolean
+}
+
+export type Shift = 'ALWAYS' | 'EARLY' | 'LATE' | 'NIGHT'
+
+/** Zwei Wochen einer Leitstelle, nur Tage mit Einsätzen. */
+export interface CenterReport {
+  id: number
+  days: { day: string; missions: number; credits: number }[]
+  orgs: Partial<Record<Org, number>>
+}
 
 export interface Dispatcher {
   id: number
@@ -497,6 +533,13 @@ export interface Dispatcher {
   /** An diesem Tag hat er `handled` Einsätze übernommen. */
   day?: string
   handled: number
+  /** Einsätze insgesamt, daraus folgt die Stufe. */
+  experience: number
+  /** Fachgebiet, auch während der Lehrgang noch läuft. */
+  focus?: Org
+  focusUntil?: string
+  shift: Shift
+  lead: boolean
 }
 
 /** Automatisch disponierter Einsatz. */
@@ -508,6 +551,7 @@ export interface DispatchEntry {
   at: string
   state: string
   credits: number
+  centerId?: number
 }
 
 export interface Construction {
@@ -1840,6 +1884,19 @@ export interface Limits {
   /** Anteil der Credits bei automatisch disponierten Einsätzen, 0 bis 1. */
   dispatchCredits: number
   dispatcherCost: number
+  /** Minuten zwischen zwei Einsätzen einer Leitstelle. */
+  dispatchInterval: number
+  /** Ab so vielen Einsätzen gilt die Stufe. */
+  dispatchLevel2: number
+  dispatchLevel3: number
+  dispatchLevel4: number
+  dispatchLevel5: number
+  dispatchLevelMissions: number
+  dispatchLevelCredits: number
+  dispatchLeadMissions: number
+  dispatchFocusCredits: number
+  dispatchFocusCost: number
+  dispatchFocusMinutes: number
   /** So viele Minuten vorher steht ein geplantes Update oben im Spiel. */
   updateNoticeMinutes: number
 }

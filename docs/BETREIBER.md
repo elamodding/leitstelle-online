@@ -2,6 +2,14 @@
 
 Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 
+## 0.72.0
+
+- **Leitstellen:** Disponenten haben jetzt Stufen, Fachgebiete, Schichten und eine Schichtleitung, jede Leitstelle eigene Regeln. Bestehende Leitstellen arbeiten weiter wie bisher, bis der Spieler etwas
+  ändert. Die Erfahrung wird beim Update aus den bisher übernommenen Einsätzen gezählt
+- **Einstellen:** Unter „Wirtschaft“ → „Leitstellengebäude“ stehen neu die Einsätze je Stufe, was eine Stufe, die Schichtleitung und das Fachgebiet bringen, und Kosten und Dauer des Fachlehrgangs
+- **Erweiterungen:** Sieben neue für „Leitstelle“ und für Feuerwachen mit ILS. Unter „Inhalte“ → „Gebäude“ haben Erweiterungen dafür den Abschnitt „Ausstattung der Leitstelle“
+- Die Datenbankmigration V119 läuft automatisch
+
 ## 0.71.0
 
 - **Updates planen:** Unter „Server und KI“ → „Updates“ legst du Tag und Uhrzeit fest. Der Server installiert dann die Version, die zu diesem Zeitpunkt die neueste ist, mit Backup wie beim Knopf. Solange

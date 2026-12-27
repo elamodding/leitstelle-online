@@ -188,6 +188,45 @@
               "type": "string",
               "pattern": "^[a-z0-9-]+$"
             },
+            "control": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "desks": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 50
+                },
+                "perDay": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 100
+                },
+                "speed": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 90
+                },
+                "credits": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 100
+                },
+                "training": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 90
+                },
+                "turnout": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 50
+                },
+                "courses": {
+                  "type": "boolean"
+                }
+              }
+            },
             "clinic": {
               "type": "object",
               "additionalProperties": false,

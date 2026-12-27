@@ -20,7 +20,7 @@ import type { OwnMissionChoices, OwnMissionEntry, OwnMissionOverview,
   RankDraft,
   AllianceSummary,
   Article,
-  Borders, Building,
+  Borders, Building, CenterReport, ControlRules, Shift,
   CareCourse,
   CallQuestion, CrewCall,
   Designs,
@@ -226,6 +226,11 @@ export const api = {
   hireDispatcher: (id: number) => request<Building>('POST', `/api/v1/buildings/${id}/dispatchers`),
   dismissDispatcher: (id: number, dispatcher: number) =>
     request<Building>('DELETE', `/api/v1/buildings/${id}/dispatchers/${dispatcher}`),
+  specializeDispatcher: (id: number, dispatcher: number, org: Org) => request<Building>('POST', `/api/v1/buildings/${id}/dispatchers/${dispatcher}/course`, { org }),
+  rosterDispatcher: (id: number, dispatcher: number, shift: Shift, lead: boolean) => request<Building>('PUT', `/api/v1/buildings/${id}/dispatchers/${dispatcher}`, { shift, lead }),
+  setControlRules: (id: number, rules: ControlRules) => request<Building>('PUT', `/api/v1/buildings/${id}/control/rules`, rules),
+  /** Zwei Wochen aller eigenen Leitstellen. */
+  centers: () => request<CenterReport[]>('GET', '/api/v1/centers'),
   /** Ohne `centerId` ist wieder die nächste Leitstelle zuständig. */
   assignCenter: (stations: number[], centerId?: number) => request<Building[]>('PUT', '/api/v1/stations/center', { stations, centerId }),
   /** Zuletzt automatisch disponierte Einsätze. */

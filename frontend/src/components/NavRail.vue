@@ -23,6 +23,7 @@ const board = useBoard()
 const friends = useFriends()
 const bank = useBank()
 const clinics = useClinics()
+const center = computed(() => [...game.buildings.values()].some((b) => b.control && b.userId === game.me?.id))
 const hospital = computed(() => [...game.buildings.values()].some((b) => b.beds > 0))
 const second = useSecond()
 /** Einfache Ansicht: Seltenes steckt hinter „Mehr“. Lektionen, die dorthin zeigen, klappen es auf. */
@@ -107,6 +108,7 @@ onBeforeUnmount(() => document.removeEventListener('click', outside))
       <button v-if="!viewedPlayer" class="item" title="Alle Einsätze und was dir dafür noch fehlt" @click="game.dialog = { kind: 'possible' }"><UiIcon name="target" :size="20" /><span>Mögliche Einsätze</span></button>
       <button v-if="own && game.has('ownMissions') && !viewedPlayer && !game.me?.practice" class="item" title="Einsätze selbst bauen und aus der Galerie übernehmen" @click="game.dialog = { kind: 'ownMissions' }"><UiIcon name="plus" :size="20" /><span>Eigene Einsätze</span></button>
       <button v-if="game.has('onlineList') && !viewedPlayer" class="item" title="Wer gerade spielt" @click="game.dialog = { kind: 'statistics', tab: 'online' }"><UiIcon name="people" :size="20" /><span>Online</span></button>
+      <button v-if="own && center && !viewedPlayer && !game.me?.session" class="item" title="Disponenten, Regeln und Statistik deiner Leitstellen" @click="game.dialog = { kind: 'centers' }"><UiIcon name="radio" :size="20" /><span>Leitstellen</span></button>
       <button v-if="own && clinics.available && hospital" class="item" title="Wie es in deinen Krankenhäusern läuft" @click="game.dialog = { kind: 'clinics' }"><UiIcon name="stations" :size="20" /><span>Kliniken</span></button>
       <button v-if="own && bank.available" class="item" title="Kredit aufnehmen oder zurückzahlen" @click="game.dialog = { kind: 'bank' }"><UiIcon name="coins" :size="20" /><span>Bank</span></button>
       <button v-if="friends.available" class="item" title="Freunde und Anfragen" @click="game.dialog = { kind: 'friends' }"><UiIcon name="people" :size="20" /><span>Freunde</span><b v-if="friends.incoming">{{ friends.incoming }}</b></button>

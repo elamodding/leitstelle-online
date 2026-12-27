@@ -66,7 +66,7 @@ export function timeline(patient: ClinicPatient, now: number) {
 export const ratingText = (rating: number) => (rating >= 85 ? 'hervorragend' : rating >= 70 ? 'gut' : rating >= 50 ? 'mittelmäßig' : 'schlecht')
 
 /** Die letzten 14 Tage, auch solche ohne Betrieb. */
-export function lastDays(detail: ClinicDetail, now: number, value: (day: ClinicDetail['days'][number]) => number) {
+export function lastDays<D extends { day: string }>(detail: { days: D[] }, now: number, value: (day: D) => number) {
   const known = new Map(detail.days.map((d) => [d.day, value(d)]))
   return Array.from({ length: 14 }, (_, i) => {
     const day = new Date(now - (13 - i) * 86_400_000)

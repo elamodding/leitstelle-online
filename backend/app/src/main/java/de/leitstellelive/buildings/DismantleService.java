@@ -122,6 +122,9 @@ public class DismantleService {
         if (extension.controlCenter() && before.control() != null && !before.control().dispatchers().isEmpty()) {
             throw ApiException.conflict("In dieser Leitstelle arbeiten noch Disponenten. Entlasse sie zuerst.");
         }
+        if (buildings.lacksDesks(before, after)) {
+            throw ApiException.conflict("Danach hätten nicht mehr alle Disponenten einen Arbeitsplatz. Entlasse zuerst welche.");
+        }
         if (!buildings.hasRoom(after) && buildings.hasRoom(before)) {
             throw ApiException.conflict("Danach hätten nicht mehr alle Fahrzeuge, Anhänger und Abrollbehälter einen Stellplatz.");
         }

@@ -111,5 +111,5 @@ function removeStaff(index: number) {
   </div>
   <div class="actions"><button type="button" class="btn btn-small" @click="addStaff">Personalgruppe hinzufügen</button></div>
   <StartAreaFields v-model="data.capacity.startAreas" :extensions="data.extensions" />
-  <ExtensionFields :beds="!!data.capacity.beds" v-model="data.extensions" />
+  <ExtensionFields :beds="!!data.capacity.beds" :center="!!data.capacity.controlCenter" v-model="data.extensions" />
 </template>

@@ -617,7 +617,7 @@ Startgeld. Die Bauplätze stehen unter „Texte“, der Schalter unter „System
 Jeder Spieler kann ab drei eigenen Gebäuden Leitstellen bauen und dort Disponenten ausbilden. Alternativ baut er in einer Berufsfeuerwehr die
 Erweiterung „Integrierte Leitstelle (ILS)“, sie kann dasselbe. Die Zahl ist nicht begrenzt, unter „Inhalte“ → „Leitstelle“ lässt sich eine
 Grenze je Spieler setzen. Jede Leitstelle arbeitet für sich, mit eigener Pause zwischen zwei Einsätzen. Preis und Bauzeit stehen unter „Inhalte“ beim
-Gebäude „Feuerwache“, dort lässt sich „Leitstelle in der Wache“ auch bei anderen Wachen setzen. Disponenten arbeiten nur, wenn er nicht im Spiel ist,
+Gebäude „Feuerwache“, dort lässt sich „Leitstelle in der Wache“ auch bei anderen Wachen setzen. Ohne andere Regel arbeiten Disponenten nur, wenn er nicht im Spiel ist,
 und alarmieren nur Einsätze, die seine freien Fahrzeuge ganz abdecken. Zuerst nehmen sie begonnene Einsätze, denen
 etwas fehlt, dann wartende, sonst entsteht ein neuer. Sprechwünsche der Fahrzeuge ihrer Wachen beantworten sie immer, auch über das Tagespensum hinaus.
 Großlagen, freigegebene Einsätze und vom Team erzeugte bleiben liegen. Wer das Spiel pausiert hat, bekommt keine neuen.
@@ -636,6 +636,16 @@ das steht im Protokoll.
 | Beginn nach dem Verlassen des Spiels, Minuten | 5 |
 | Minuten zwischen zwei Einsätzen | 10 |
 | Ende nach Tagen ohne Besuch | 14 |
+| Stufe 2, 3, 4 und 5 ab so vielen Einsätzen | 15, 50, 120, 250 |
+| Mehr Einsätze am Tag je Stufe | 1 |
+| Mehr Anteil der Credits je Stufe | 0,02 |
+| Mehr Einsätze am Tag mit Schichtleitung | 1 |
+| Mehr Anteil der Credits im Fachgebiet | 0,1 |
+| Fachlehrgang, Credits | 10.000 |
+| Fachlehrgang, Minuten | 240 |
+
+Jede Leitstelle hat eigene Regeln, die nur der Spieler ändert: wann sie arbeitet (nur ohne ihn, zusätzlich Sprechwünsche, immer), welche Organisationen, ab wie vielen Credits, wie viele Fahrzeuge je
+Wache zurückbleiben, wie weit der Weg sein darf und ob neue Einsätze entstehen. Was Erweiterungen bringen, stellst du unter „Inhalte“ → „Gebäude“ im Abschnitt „Ausstattung der Leitstelle“ ein.
 
 Das Gehalt ist dasselbe wie bei Berufsfeuerwehr und hauptamtlichem THW. Der Schalter „Disponenten arbeiten, solange der Spieler nicht da ist“
 steht unter „System“. Abgeschaltet übernehmen sie nichts Neues, begonnene Einsätze bringen sie noch zu Ende. Gebäude und Disponenten bleiben.

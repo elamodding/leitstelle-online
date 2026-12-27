@@ -320,7 +320,8 @@ Mit `flexible` nehmen die `slots` der Erweiterung auch Anhänger und Abrollbehä
 `countsAs` ist ein Gebäudetyp, für dessen Einsätze die Wache mitzählt. Mit `specialization` (Schlüssel einer anderen
 Erweiterung) kann sich die Wache auf deren Einsätze beschränken. `teaches` ist ein Gebäudetyp: Eine Schule bietet mit der Erweiterung
 auch dessen Lehrgänge an. `controlCenter` an einer Erweiterung macht eine hauptamtliche Wache zur Leitstelle: Das Gebäude hat dann `control` wie
-ein Leitstellengebäude. Je Spieler geht nur eines von beidem.
+ein Leitstellengebäude. `control` an einer Erweiterung ist Ausstattung für Disponenten: `desks` Arbeitsplätze, `perDay` Einsätze je Disponent und Tag, `speed`, `training` und `turnout`
+Prozent kürzer (Pause, Ausbildung, Ausrücken Hauptamtlicher), `credits` Prozentpunkte, `courses` Fachlehrgänge.
 `extraRadius` vergrößert den Umkreis der Einsätze dieser Wache um so viele Meter, `extraMissions` erhöht, wie viele sie zugleich haben kann.
 `controlCenter`: Leitstelle, in der Disponenten arbeiten. `maxPerPlayer`: so viele darf ein Spieler davon haben, 0 = beliebig viele.
 `volunteerOption`: Beim Bau lässt sich zwischen ehrenamtlich und hauptamtlich wählen. `freeStaff`: Hauptamtliche Kräfte kosten
@@ -398,7 +399,9 @@ den Verbund freigegebenen Lehrsäle und ihre Gebühr je Teilnehmer.
 - `constructions`: laufende Bauarbeiten `{ "id", "kind", "key", "vehicle", "startedAt", "endsAt" }`, `kind` `BUILDING`,
   `LEVEL` oder `EXTENSION`. Solange `BUILDING` läuft, hat das Gebäude keine Ausstattung (alle Werte 0)
 - `control`: nur bei einer Leitstelle: `{ "kind": "ILS", "dispatchers": [ { "id": 3, "name": "...", "hiredAt", "trainedAt", "day": "2026-12-25",
-  "handled": 2 } ] }`. `handled` gilt für den Tag `day` nach deutscher Zeit
+  "handled": 2, "experience": 31, "focus": "fire", "focusUntil", "shift": "ALWAYS", "lead": false } ], "gear": { "desks", "perDay", "speed", "credits", "training", "turnout", "courses" },
+  "rules": { "mode": "AWAY", "waitMinutes": 5, "orgs": [], "reserve": 0, "maxKm": 0, "minCredits": 0, "newMissions": true } }`. `handled` gilt für den Tag `day` nach deutscher Zeit.
+  `experience` zählt alle übernommenen Einsätze. Liegt `focusUntil` in der Zukunft, läuft der Fachlehrgang noch. `gear` ist die Summe aus den Erweiterungen, Prozent als ganze Zahl
 - `volunteer`: Freiwillige Feuerwehr. Sie bekommt kein Gehalt, rückt aber erst aus, wenn genug Leute an der Wache sind
 - `staffingLockedUntil`: vorher ist kein [Wechsel](#put-apiv1buildingsidstaffing) möglich, fehlt ohne Sperre
 - `campaign`: laufende [Personalwerbung](#personalwerbung), `kind` `PAID` oder `PUBLIC`. `reason` und `ratedBy`
@@ -616,9 +619,13 @@ dann sofort gebaut, aber nur im ersten eigenen Gebäude dieses Typs (sonst 409).
 | `PUT /api/v1/buildings/{id}/control` | `{ "kind": "IRLS" }` ändert die Bezeichnung |
 | `POST /api/v1/buildings/{id}/dispatchers` | Disponent einstellen, die Ausbildung beginnt sofort. 409 im Bau, ohne freien Arbeitsplatz oder ohne Guthaben |
 | `DELETE /api/v1/buildings/{id}/dispatchers/{dispatcher}` | entlassen |
-| `GET /api/v1/dispatched` | die letzten 50 automatisch disponierten Einsätze: `missionId`, `keyword`, `address`, `dispatcher`, `at`, `state`, `credits` |
+| `PUT /api/v1/buildings/{id}/dispatchers/{dispatcher}` | `{ "shift": "NIGHT", "lead": true }`, `shift` ist `ALWAYS`, `EARLY` (6 bis 14 Uhr), `LATE` (14 bis 22 Uhr) oder `NIGHT`. Wer die Schicht leitet, löst die bisherige Leitung ab. 409 unter Stufe 3 |
+| `POST /api/v1/buildings/{id}/dispatchers/{dispatcher}/course` | `{ "org": "ems" }` beginnt den Fachlehrgang. 409 ohne Schulungsraum, unter Stufe 2, während einer Ausbildung oder ohne Guthaben |
+| `PUT /api/v1/buildings/{id}/control/rules` | Regeln der Leitstelle, alle Felder von `rules`. `mode`: `AWAY` nur ohne den Spieler, `ANSWER` sonst nur Sprechwünsche, `ALWAYS` sonst auch Einsätze, die `waitMinutes` (1 bis 60) liegen. Leeres `orgs` = alle, `maxKm` 0 = beliebig weit |
+| `GET /api/v1/dispatched` | die letzten 50 automatisch disponierten Einsätze: `missionId`, `keyword`, `address`, `dispatcher`, `at`, `state`, `credits`, `centerId` |
+| `GET /api/v1/centers` | je eigener Leitstelle `id`, `days` (14 Tage, nur mit Einsätzen: `day`, `missions`, `credits`) und `orgs` (Einsätze je Organisation) |
 
-Die ersten drei antworten mit dem Gebäude. Ein so disponierter Einsatz trägt `dispatcher` (Name), seine `credits` enthalten den Abzug schon.
+Alle außer den letzten beiden antworten mit dem Gebäude. Ein so disponierter Einsatz trägt `dispatcher` (Name), seine `credits` enthalten den Abzug schon.
 
 ### PUT /api/v1/buildings/{id}/staffing
 

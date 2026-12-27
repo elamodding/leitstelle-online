@@ -1456,13 +1456,13 @@ public class MissionService {
      * Diese Einsätze, soweit ihnen etwas fehlt und alle freien eigenen Fahrzeuge zusammen dafür reichen. Fragt den Routing-Dienst
      * nicht. Freiwillige zählen so, als kämen alle, genau rechnet erst {@link #reinforcements}.
      *
-     * @param stations nur Fahrzeuge dieser Wachen
+     * @param area nur Fahrzeuge dieser Wachen
      */
-    List<Long> coverable(long userId, List<Long> missionIds, Set<Long> stations) {
-        List<Vehicle> fleet = vehicles.ofUser(userId).stream().filter(v -> stations.contains(v.buildingId())).toList();
+    List<Long> coverable(long userId, List<Long> missionIds, Area area) {
+        List<Vehicle> fleet = vehicles.ofUser(userId).stream().filter(v -> area.stations.containsKey(v.buildingId())).toList();
         return missionIds.stream().filter(id -> missions.find(id).filter(m -> m.state() == State.OPEN).map(m -> {
             List<Vehicle> there = join(vehicles.ofMission(id), vehicles.followersOf(id));
-            return lacking(m, there, List.of()) > 0 && lacking(m, there, inReach(fleet, m)) == 0;
+            return lacking(m, there, List.of()) > 0 && lacking(m, there, inReach(fleet, m).stream().filter(v -> area.covers(v, m)).toList()) == 0;
         }).orElse(false)).toList();
     }
 
@@ -1473,18 +1473,32 @@ public class MissionService {
         return fleet.stream().filter(v -> v.isAvailable() && v.stagingId() == null && !fetching.contains(v.id()) && inReach(v, v.positionAt(now), mission)).toList();
     }
 
-    private List<Vehicle> deployable(long userId, Mission mission, Set<Long> stations) {
-        List<Vehicle> fleet = vehicles.ofUser(userId).stream().filter(v -> stations.contains(v.buildingId())).toList();
+    /**
+     * Womit eine Leitstelle arbeiten darf.
+     *
+     * @param stations ihre Wachen mit Standort
+     * @param reserve  so viele freie Fahrzeuge bleiben auf jeder Wache zurück
+     * @param maxKm    so weit darf der Einsatz von der Wache entfernt sein, 0 = beliebig
+     */
+    record Area(Map<Long, LatLon> stations, int reserve, int maxKm) {
+        private boolean covers(Vehicle vehicle, Mission mission) {
+            LatLon station = stations.get(vehicle.buildingId());
+            return station != null && (maxKm == 0 || LocationFinder.distance(station, mission.position()) <= maxKm * 1000.0);
+        }
+    }
+
+    private List<Vehicle> deployable(long userId, Mission mission, Area area) {
+        List<Vehicle> fleet = vehicles.ofUser(userId).stream().filter(v -> area.covers(v, mission)).toList();
         return crews.dependable(inReach(fleet, mission)).stream().filter(v -> v.crew() > 0).toList();
     }
 
     /**
      * Die nächsten freien Fahrzeuge, die ein Einsatz noch braucht, keines davon zu viel.
      *
-     * @param stations nur Fahrzeuge dieser Wachen
+     * @param area     nur Fahrzeuge dieser Wachen
      * @param complete nur wenn sich damit alles abdecken lässt, sonst leer
      */
-    Set<Long> reinforcements(long userId, long missionId, Set<Long> stations, boolean complete) {
+    Set<Long> reinforcements(long userId, long missionId, Area area, boolean complete) {
         Mission mission = missions.find(missionId).filter(m -> m.state() == State.OPEN).orElse(null);
         if (mission == null || isWorkDone(mission) && !care.anyAtScene(missionId)) {
             return Set.of();
@@ -1495,21 +1509,27 @@ public class MissionService {
             return Set.of();
         }
         double open = lacking(mission, there, List.of());
-        Map<Long, Vehicle> free = open == 0 ? Map.of() : deployable(userId, mission, stations).stream()
+        Map<Long, Vehicle> free = open == 0 ? Map.of() : deployable(userId, mission, area).stream()
                 .collect(Collectors.toMap(Vehicle::id, v -> v));
         if (free.isEmpty()) {
             return Set.of();
         }
+        // Zugesagte Verstärkung kommt immer, die Reserve gilt nur für neue Einsätze.
+        Map<Long, Integer> spare = new HashMap<>();
+        if (complete && area.reserve > 0) {
+            free.values().forEach(v -> spare.merge(v.buildingId(), 1, Integer::sum));
+        }
         List<Vehicle> chosen = new ArrayList<>();
         for (TravelTime time : travelTimes(userId, missionId, true)) {
             Vehicle vehicle = free.get(time.vehicleId());
-            if (vehicle == null || open == 0 || chosen.size() == MAX_VEHICLES_PER_ALARM) {
+            if (vehicle == null || open == 0 || chosen.size() == MAX_VEHICLES_PER_ALARM || spare.getOrDefault(vehicle.buildingId(), Integer.MAX_VALUE) <= area.reserve) {
                 continue;
             }
             chosen.add(vehicle);
             double now = lacking(mission, there, chosen);
             if (now < open) {
                 open = now;
+                spare.computeIfPresent(vehicle.buildingId(), (k, n) -> n - 1);
             } else {
                 chosen.remove(vehicle);
             }

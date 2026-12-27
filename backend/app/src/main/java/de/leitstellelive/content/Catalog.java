@@ -151,13 +151,14 @@ public class Catalog {
      * @param refitPlaces so viele Fahrzeuge lassen sich hier zugleich umrüsten, siehe {@link Refit}
      * @param care     Pflege, von der alle Feuerwehreinsätze in der Umgebung etwas haben
      * @param clinic   was sie zum Klinikbetrieb beiträgt, {@code null} = nichts
+     * @param control  womit sie eine Leitstelle besser ausstattet, {@code null} = nichts
      */
     public record Extension(String key, String name, long cost, int slots, int beds, int cells,
                             List<String> departments, int personnel, int classrooms, int minutes, List<String> requires,
                             int minBeds, int bonus, int perBuildings, List<String> unlocks,
                             List<Bay> bays, int storage, String countsAs, String specialization, int staff, String teaches,
                             boolean controlCenter, int extraRadius, int extraMissions, boolean flexible, int refitPlaces, Care care,
-                            Clinic clinic) {
+                            Clinic clinic, Control control) {
         public Extension {
             requires = requires == null ? List.of() : requires;
             departments = departments == null ? List.of() : departments;
@@ -168,6 +169,29 @@ public class Catalog {
         /** Bringt sie Platz für Fahrzeuge? Den gibt es nur in eigenen Gebäuden, der Verbund hat keine Fahrzeuge. */
         public boolean station() {
             return slots > 0 || !bays.isEmpty() || countsAs != null;
+        }
+    }
+
+    /**
+     * Ausstattung einer Leitstelle durch eine Erweiterung. Mehrere zählen zusammen.
+     *
+     * @param desks    zusätzliche Arbeitsplätze
+     * @param perDay   zusätzliche Einsätze je Disponent und Tag
+     * @param speed    um so viel Prozent kürzer ist die Pause zwischen zwei Einsätzen
+     * @param credits  so viele Prozentpunkte mehr von den Credits
+     * @param training um so viel Prozent kürzer sind Ausbildung und Fachlehrgänge
+     * @param turnout  um so viel Prozent schneller rücken hauptamtliche Wachen dieser Leitstelle aus
+     * @param courses  hier gibt es Fachlehrgänge
+     */
+    public record Control(int desks, int perDay, int speed, int credits, int training, int turnout, boolean courses) {
+
+        public static final Control NONE = new Control(0, 0, 0, 0, 0, 0, false);
+        /** Mehr als das kürzt keine Ausstattung, auch wenn das Team höhere Werte einträgt. */
+        private static final int MOST = 90;
+
+        public Control plus(Control o) {
+            return new Control(desks + o.desks, perDay + o.perDay, Math.min(MOST, speed + o.speed), Math.min(100, credits + o.credits),
+                    Math.min(MOST, training + o.training), Math.min(MOST, turnout + o.turnout), courses || o.courses);
         }
     }
 

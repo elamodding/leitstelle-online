@@ -1,5 +1,5 @@
 import { isUnfinished } from './construction'
-import type { Building, Dispatcher } from './types'
+import type { Building, ControlGear, Dispatcher, Limits, Org, Shift } from './types'
 
 const DAY = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Berlin' })
 
@@ -32,3 +32,48 @@ export function nearestCenter(station: Building, centers: Building[]): Building 
 /** Zuständige Leitstelle einer Wache. */
 export const centerOf = (station: Building, centers: Building[]) =>
   centers.find((c) => c.id === station.centerId) ?? nearestCenter(station, centers)
+
+export const SHIFTS: Record<Shift, { label: string; hours: string; from: number; to: number }> = {
+  ALWAYS: { label: 'Rund um die Uhr', hours: 'immer', from: 0, to: 24 },
+  EARLY: { label: 'Frühschicht', hours: '6 bis 14 Uhr', from: 6, to: 14 },
+  LATE: { label: 'Spätschicht', hours: '14 bis 22 Uhr', from: 14, to: 22 },
+  NIGHT: { label: 'Nachtschicht', hours: '22 bis 6 Uhr', from: 22, to: 6 },
+}
+const HOUR = new Intl.DateTimeFormat('de-DE', { timeZone: 'Europe/Berlin', hour: 'numeric', hourCycle: 'h23' })
+
+export function onShift(d: Dispatcher, now: number): boolean {
+  const { from, to } = SHIFTS[d.shift]
+  const hour = Number.parseInt(HOUR.format(now), 10)
+  return from < to ? hour >= from && hour < to : hour >= from || hour < to
+}
+
+/** Gerade auf einem Fachlehrgang. */
+export const onCourse = (d: Dispatcher, now: number) => !!d.focusUntil && new Date(d.focusUntil).getTime() > now
+
+type Rules = Pick<Limits, 'dispatchPerDay' | 'dispatchCredits' | 'dispatchLevel2' | 'dispatchLevel3' | 'dispatchLevel4' | 'dispatchLevel5' | 'dispatchLevelMissions'
+  | 'dispatchLevelCredits' | 'dispatchLeadMissions' | 'dispatchFocusCredits'>
+const steps = (r: Rules) => [r.dispatchLevel2, r.dispatchLevel3, r.dispatchLevel4, r.dispatchLevel5]
+
+/** Stufe 1 bis 5. */
+export const levelOf = (d: Dispatcher, r: Rules) => 1 + steps(r).filter((n) => d.experience >= n).length
+/** So viele Einsätze fehlen bis zur nächsten Stufe, ohne Angabe ist die höchste erreicht. */
+export function toNextLevel(d: Dispatcher, r: Rules): number | undefined {
+  const next = steps(r).filter((n) => d.experience < n).sort((a, b) => a - b)[0]
+  return next === undefined ? undefined : next - d.experience
+}
+
+/** Einsätze am Tag, wie im Backend. */
+export const quotaOf = (d: Dispatcher, control: NonNullable<Building['control']>, r: Rules) =>
+  r.dispatchPerDay + control.gear.perDay + (levelOf(d, r) - 1) * r.dispatchLevelMissions + (control.dispatchers.some((o) => o.lead) ? r.dispatchLeadMissions : 0)
+
+/** Anteil der Credits, 0 bis 1. Mit `org` für einen Einsatz dieser Organisation. */
+export const shareOf = (d: Dispatcher, gear: ControlGear, r: Rules, org?: Org) =>
+  Math.min(1, r.dispatchCredits + gear.credits / 100 + (levelOf(d, r) - 1) * r.dispatchLevelCredits + (org && d.focus === org ? r.dispatchFocusCredits : 0))
+
+/** Was eine Erweiterung der Leitstelle bringt, als kurze Schilder. */
+export function controlGains(gear?: Partial<ControlGear>): string[] {
+  if (!gear) return []
+  return [gear.desks && `+${gear.desks} Arbeitsplätze für Disponenten`, gear.perDay && `+${gear.perDay} Einsätze je Disponent und Tag`, gear.speed && `Pause zwischen Einsätzen ${gear.speed} % kürzer`,
+    gear.credits && `+${gear.credits} Prozentpunkte Credits`, gear.training && `Ausbildung ${gear.training} % kürzer`, gear.courses && 'Fachlehrgänge für Disponenten',
+    gear.turnout && `Hauptamtliche rücken ${gear.turnout} % schneller aus`].filter((t) => !!t) as string[]
+}

@@ -124,7 +124,7 @@ Zeitabhängige Aktionen sind Zeilen in der Tabelle `jobs`; es gibt keinen Spiel-
 | `mission.escalate` | Eskalation zur ausgewürfelten Zielvorlage |
 | `mission.reinforce` | Nachforderung während der Abarbeitung |
 | `mission.booster` | Ein Booster für die Einsatzgeschwindigkeit beginnt oder endet: laufende Abarbeitungen neu berechnen |
-| `mission.dispatch` | Disponenten eines Spielers, der nicht da ist: Einsatz übernehmen, nachfordern, Sprechwünsche beantworten (`Dispatchers`) |
+| `mission.dispatch` | Disponenten eines Spielers nach den Regeln ihrer Leitstelle: Einsatz übernehmen, nachfordern, Sprechwünsche beantworten (`Dispatchers`) |
 | `alliance.event` | nächster Einsatz eines Verbandsevents, sein Ende und danach das Aufräumen liegen gebliebener Einsätze (`AllianceEvents`) |
 | `mission.pace` | dasselbe für einen Spieler, etwa nach einem Verbundwechsel |
 | `mission.expire` | Einsatz ohne zugeordnete Fahrzeuge und ohne laufende Abarbeitung läuft ab, wenn seit der letzten Alarmierung, Abfahrt oder Änderung der Freigabe die Frist um ist (`missions.expireHours`, freigegeben `missions.sharedExpireHours`, Großlage `alliance.majorExpireHours`). Danach stündlich neu geprüft |
@@ -937,7 +937,7 @@ Spieleinstellungen für Personen, Transport, Personal und Verbünde:
 | `transport.bedMinutes` | 20 | so lange ist ein Bett belegt |
 | `transport.cellMinutes` | 20 | so lange ist eine Zelle belegt |
 | `staff.salaryPerHour` | 10 | Gehalt je Person und Stunde bei Berufsfeuerwehren, hauptamtlichem THW und Disponenten |
-| `dispatch.*` | | Disponenten: Kosten, Plätze, Ausbildung, Einsätze je Tag, Anteil der Credits, Abstände |
+| `dispatch.*` | | Disponenten: Kosten, Plätze, Ausbildung, Einsätze je Tag, Anteil der Credits, Abstände, Stufen, Schichtleitung, Fachlehrgang |
 | `campaigns.stepHours` | 12 | Laufzeitschritt der Werbung in Stunden, Spieler wählen einen bis drei |
 | `campaigns.costPerDay` | 400 | Preis der Werbung je Laufzeitschritt und Stärke |
 | `campaigns.planCostPerDay` | 800 | Preis einer geplanten Aktion ehrenamtlicher Wachen je Laufzeitschritt und Stärke |

@@ -467,4 +467,157 @@ class DispatcherTest extends StaffFixtures {
         dispatchers.run(player.id);
         assertThat(value("SELECT current_mission_id FROM vehicles WHERE id = :id", vehicle, Long.class)).isEqualTo(mission);
     }
+
+    private void extend(long building, String... keys) {
+        db.sql("UPDATE buildings SET extensions_json = extensions_json || to_jsonb(CAST(:keys AS text[])) WHERE id = :id").param("keys", keys).param("id", building).update();
+    }
+
+    private Response rules(Client player, long center, String mode, List<String> orgs, int reserve, int maxKm, int minCredits, boolean fresh) {
+        return player.send("PUT", "/api/v1/buildings/" + center + "/control/rules", Map.of("mode", mode, "waitMinutes", 5, "orgs", orgs, "reserve", reserve, "maxKm", maxKm,
+                "minCredits", minCredits, "newMissions", fresh), true);
+    }
+
+    private long dispatcher(long center) {
+        return value("SELECT min(id) FROM dispatchers WHERE building_id = :id", center, Long.class);
+    }
+
+    private void experienced(long center, int missions) {
+        db.sql("UPDATE dispatchers SET experience = :n WHERE building_id = :id").param("n", missions).param("id", center).update();
+    }
+
+    /** Neue Einsätze entstehen in diesen Tests nicht, sonst wäre die Pause bis zum nächsten schon verbraucht. */
+    private void again(Client player, long center) {
+        db.sql("UPDATE users SET last_seen = now() - interval '1 hour' WHERE id = :id").param("id", player.id).update();
+        db.sql("UPDATE missions SET dispatched_at = dispatched_at - interval '1 hour' WHERE center_id = :id").param("id", center).update();
+        dispatchers.run(player.id);
+    }
+
+    @Test
+    void anotherRoomHasMoreDesks() {
+        Client player = rich();
+        long center = center(player);
+        for (int i = 0; i < 5; i++) {
+            assertThat(hire(player, center).status()).isEqualTo(200);
+        }
+        assertThat(hire(player, center).status()).isEqualTo(409);
+        extend(center, "einsatzleitraum-2", "schulungsraum");
+        Response sixth = hire(player, center);
+        assertThat(sixth.status()).as("%s", sixth.body()).isEqualTo(200);
+        assertThat(sixth.body().get("control").get("gear").get("desks").asInt()).isEqualTo(5);
+        assertThat(Duration.between(Instant.now(), Instant.parse(sixth.body().get("control").get("dispatchers").get(5).get("trainedAt").asText())).toMinutes())
+                .as("30 Prozent kürzer").isCloseTo(252, within(2L));
+        Response removed = player.send("DELETE", "/api/v1/buildings/" + center + "/extensions/einsatzleitraum-2?refund=0", null, true);
+        assertThat(removed.status()).as("sechs Leute, fünf Plätze: %s", removed.body()).isEqualTo(409);
+    }
+
+    @Test
+    void rulesLimitWhatTheyTakeOver() {
+        Client player = rich();
+        vehicle(player, station(player));
+        long center = center(player);
+        hire(player, center);
+        long mission = mission(player, 600, 1000);
+        assertThat(rules(rich(), center, "AWAY", List.of(), 0, 0, 0, false).status()).isEqualTo(404);
+        assertThat(rules(player, center, "AWAY", List.of("../x"), 0, 0, 0, false).status()).isEqualTo(400);
+        assertThat(rules(player, center, "AWAY", List.of("police"), 0, 0, 0, false).body().get("control").get("rules").get("orgs").get(0).asText()).isEqualTo("police");
+        readyAndAway(player);
+        dispatchers.run(player.id);
+        assertThat(dispatcherOf(mission)).as("nur Polizei").isEmpty();
+        rules(player, center, "AWAY", List.of(), 0, 0, 5000, false);
+        again(player, center);
+        assertThat(dispatcherOf(mission)).as("zu wenig Credits").isEmpty();
+        rules(player, center, "AWAY", List.of(), 1, 0, 0, false);
+        again(player, center);
+        assertThat(dispatcherOf(mission)).as("ein Fahrzeug bleibt zurück").isEmpty();
+        db.sql("UPDATE missions SET geom = ST_SetSRID(ST_MakePoint(13.4, 53.5), 4326)::geography WHERE id = :id").param("id", mission).update();
+        rules(player, center, "AWAY", List.of(), 0, 20, 0, false);
+        again(player, center);
+        assertThat(dispatcherOf(mission)).as("zu weit").isEmpty();
+        rules(player, center, "AWAY", List.of("fire"), 0, 0, 1000, false);
+        again(player, center);
+        assertThat(dispatcherOf(mission)).isNotEmpty();
+    }
+
+    @Test
+    void onRequestTheyHelpWhileThePlayerIsThere() {
+        Client player = rich();
+        long station = station(player);
+        vehicle(player, station);
+        vehicle(player, station);
+        long center = center(player);
+        hire(player, center);
+        long old = mission(player, 600, 1000);
+        long fresh = mission(player, 600, 1000);
+        db.sql("UPDATE missions SET created_at = now() - interval '10 minutes' WHERE id = :id").param("id", old).update();
+        readyAndAway(player);
+        db.sql("UPDATE users SET last_seen = now() WHERE id = :id").param("id", player.id).update();
+        rules(player, center, "ANSWER", List.of(), 0, 0, 0, true);
+        assertThat(dispatchers.run(player.id)).as("sieht jede Minute nach").isBefore(Instant.now().plusSeconds(90));
+        assertThat(dispatcherOf(old)).isEmpty();
+        rules(player, center, "ALWAYS", List.of(), 0, 0, 0, true);
+        db.sql("UPDATE users SET last_seen = now() WHERE id = :id").param("id", player.id).update();
+        dispatchers.run(player.id);
+        assertThat(dispatcherOf(old)).as("liegt schon zehn Minuten").isNotEmpty();
+        db.sql("UPDATE missions SET dispatched_at = dispatched_at - interval '1 hour' WHERE center_id = :id").param("id", center).update();
+        dispatchers.run(player.id);
+        assertThat(dispatcherOf(fresh)).as("gerade erst gekommen").isEmpty();
+        assertThat(value("SELECT count(*) FROM missions WHERE user_id = :id", player.id, Integer.class)).as("keine neuen Einsätze").isEqualTo(2);
+    }
+
+    @Test
+    void experienceCoursesAndTheLeadPayOff() {
+        Client player = rich();
+        vehicle(player, station(player));
+        long center = center(player);
+        hire(player, center);
+        long person = dispatcher(center);
+        String path = "/api/v1/buildings/" + center + "/dispatchers/" + person;
+        Map<String, Object> lead = Map.of("shift", "ALWAYS", "lead", true);
+        assertThat(player.send("PUT", path, lead, true).status()).as("noch ohne Erfahrung").isEqualTo(409);
+        assertThat(player.post(path + "/course", Map.of("org", "fire")).status()).as("ohne Schulungsraum").isEqualTo(409);
+        experienced(center, 50);
+        extend(center, "schulungsraum", "einsatzleitrechner", "lagezentrum");
+        assertThat(player.send("PUT", path, lead, true).body().get("control").get("dispatchers").get(0).get("lead").asBoolean()).isTrue();
+        readyAndAway(player);
+        long before = credits(player);
+        Response course = player.post(path + "/course", Map.of("org", "fire"));
+        assertThat(course.status()).as("%s", course.body()).isEqualTo(200);
+        assertThat(credits(player)).isEqualTo(before - 10_000);
+        assertThat(player.post(path + "/course", Map.of("org", "ems")).status()).as("lernt schon").isEqualTo(409);
+
+        long mission = mission(player, 600, 1000);
+        away(player, "1 hour");
+        dispatchers.run(player.id);
+        assertThat(dispatcherOf(mission)).as("ist auf dem Lehrgang").isEmpty();
+        db.sql("UPDATE dispatchers SET focus_until = now() WHERE id = :id").param("id", person).update();
+        again(player, center);
+        assertThat(dispatcherOf(mission)).isNotEmpty();
+        // 50 % Grundanteil, zwei Stufen mehr, Fachgebiet und Lagezentrum
+        assertThat(value("SELECT credits_factor FROM missions WHERE id = :id", mission, Double.class)).isCloseTo(0.74, within(0.001));
+        assertThat(value("SELECT experience FROM dispatchers WHERE id = :id", person, Integer.class)).isEqualTo(51);
+        JsonNode report = player.get("/api/v1/centers").body();
+        assertThat(report).hasSize(1);
+        assertThat(report.get(0).get("days").get(0).get("missions").asInt()).isEqualTo(1);
+        assertThat(report.get(0).get("orgs").get("fire").asInt()).isEqualTo(1);
+    }
+
+    @Test
+    void nobodyWorksOutsideTheirShift() {
+        Client player = rich();
+        vehicle(player, station(player));
+        long center = center(player);
+        hire(player, center);
+        long mission = mission(player, 600, 1000);
+        readyAndAway(player);
+        int hour = Instant.now().atZone(java.time.ZoneId.of("Europe/Berlin")).getHour();
+        String other = hour >= 5 && hour < 14 ? "NIGHT" : hour >= 14 && hour < 22 ? "EARLY" : "LATE";
+        String path = "/api/v1/buildings/" + center + "/dispatchers/" + dispatcher(center);
+        assertThat(player.send("PUT", path, Map.of("shift", other, "lead", false), true).status()).isEqualTo(200);
+        away(player, "1 hour");
+        assertThat(dispatchers.run(player.id)).as("wartet auf den Beginn der Schicht").isAfter(Instant.now().plusSeconds(60));
+        assertThat(dispatcherOf(mission)).isEmpty();
+        player.send("PUT", path, Map.of("shift", "ALWAYS", "lead", false), true);
+        again(player, center);
+        assertThat(dispatcherOf(mission)).isNotEmpty();
+    }
 }
