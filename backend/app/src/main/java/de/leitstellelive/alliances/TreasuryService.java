@@ -11,6 +11,7 @@ import de.leitstellelive.economy.BankService;
 import de.leitstellelive.economy.EconomyService;
 import java.sql.Types;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -27,8 +28,13 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class TreasuryService {
 
-    /** Eine Zeile im Auszug. Die Abgabe eines Mitglieds steht je Tag in einer Zeile. */
-    public record Entry(long id, String member, long amount, String reason, Instant createdAt) {
+    /**
+     * Eine Zeile im Auszug. Die Abgabe eines Mitglieds steht je Tag in einer Zeile. Mit jeder Einnahme bekommt sie eine neue Nummer und
+     * rückt nach oben.
+     *
+     * @param taxDay Tag der Abgabe, sonst leer
+     */
+    public record Entry(long id, String member, long amount, String reason, Instant createdAt, LocalDate taxDay) {
     }
 
     /** @param version Stand des Verbunds, zu dem dieser Betrag gehört */
@@ -139,7 +145,7 @@ public class TreasuryService {
                         VALUES (:alliance, :user, :amount, 'Abgabe',
                             (now() AT TIME ZONE 'Europe/Berlin')::date)
                         ON CONFLICT (alliance_id, user_id, tax_day) DO UPDATE
-                        SET amount = alliance_transactions.amount + excluded.amount""")
+                        SET amount = alliance_transactions.amount + excluded.amount, id = excluded.id, created_at = excluded.created_at""")
                 .param("alliance", allianceId).param("user", userId).param("amount", amount).update();
     }
 
@@ -180,11 +186,11 @@ public class TreasuryService {
     }
 
     List<Entry> statementOf(long allianceId, long beforeId) {
-        return db.sql("SELECT t.id, u.name, t.amount, t.reason, t.created_at FROM alliance_transactions t "
+        return db.sql("SELECT t.id, u.name, t.amount, t.reason, t.created_at, t.tax_day FROM alliance_transactions t "
                         + "LEFT JOIN users u ON u.id = t.user_id WHERE t.alliance_id = :alliance AND t.id < :before "
                         + "ORDER BY t.id DESC LIMIT 50")
                 .param("alliance", allianceId).param("before", beforeId)
                 .query((rs, i) -> new Entry(rs.getLong(1), rs.getString(2), rs.getLong(3), rs.getString(4),
-                        Sql.instant(rs, "created_at"))).list();
+                        Sql.instant(rs, "created_at"), rs.getObject("tax_day", LocalDate.class))).list();
     }
 }

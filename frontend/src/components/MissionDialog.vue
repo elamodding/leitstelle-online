@@ -2,7 +2,7 @@
 import { computed, nextTick, onUnmounted, ref, useTemplateRef, watch } from 'vue'
 import { useGame } from '@/game'
 import { playEffect } from '@/lib/sound'
-import { api } from '@/lib/api'
+import { api, viewedPlayer } from '@/lib/api'
 import { formatMoment } from '@/lib/format'
 import { isMajor, SPECIAL_LABEL } from '@/lib/mission'
 import { ORG_KEYS, ORGS } from '@/lib/orgs'
@@ -20,6 +20,7 @@ import MissionInfo from './MissionInfo.vue'
 import MissionNeeds from './MissionNeeds.vue'
 import MissionOwner from './MissionOwner.vue'
 import MissionStaging from './MissionStaging.vue'
+import MissionRelief from './MissionRelief.vue'
 import MissionReports from './MissionReports.vue'
 import MissionTrack from './MissionTrack.vue'
 import MissionVehicles from './MissionVehicles.vue'
@@ -334,6 +335,7 @@ function onClick(event: MouseEvent) {
         <MissionNeeds class="needs" :mission="mission" :chosen="chosen" :busy="busy" @suggest="chooseSuitable" />
         <p v-if="excluded" class="excluded" role="status">Social-Media-Accounts nehmen nicht an globalen Einsätzen teil. Du kannst die Lage ansehen, aber keine Fahrzeuge schicken.</p>
         <MissionStaging v-if="isMajor(mission) && !excluded" :mission="mission" />
+        <MissionRelief v-if="!excluded && !viewedPlayer && (mission.guard || mission.major)" :key="mission.id" :mission="mission" />
       </div>
 
       <section class="fleet">

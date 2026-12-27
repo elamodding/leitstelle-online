@@ -208,12 +208,14 @@ public class WorldService {
         limits.put("dispatchFocusMinutes", settings.getDouble("dispatch.focusMinutes") * settings.getDouble("trainings.durationFactor"));
         limits.put("checkpointMinutes", settings.getLong("checkpoint.maxMinutes"));
         limits.put("checkpointCredits", settings.getDouble("checkpoint.creditsPerMinute") * settings.getDouble("economy.missionCreditsFactor"));
+        limits.put("planBonus", settings.getLong("plans.bonusPercent"));
+        limits.put("reliefBonus", settings.getLong("plans.reliefPercent"));
         limits.put("exercisesPerDay", settings.getLong("exercise.perDay"));
         limits.put("updateNoticeMinutes", settings.getLong("updates.noticeMinutes"));
         limits.put("dispatcherCost", settings.getLong("dispatch.hireCost"));
         Map<String, Boolean> features = new TreeMap<>();
         for (String key : List.of("chat", "allianceBuildings", "allianceMap", "majorMissions", "allianceEvents", "globalMissions", "allianceAds", "tickets", "emergencyCalls",
-                "graphicPacks", "graphicGallery", "imageSearch", "videoWindow", "playerVideos", "youtubeVideos", "soundPacks", "soundGallery", "callTalk", "dailyRewards", "boosters", "dispatchCenter", "radioVoice", "phoneVoice", "onlineList", "quests", "staging", "weather", "checkpoints", "exercises", "patrols", "traffic", "allianceBoard", "medals", "friends", "sitePlans", "blueprints", "vehicleTrade", "bank", "refits", "ownMissions", "clinics", "treatmentPosts")) {
+                "graphicPacks", "graphicGallery", "imageSearch", "videoWindow", "playerVideos", "youtubeVideos", "soundPacks", "soundGallery", "callTalk", "dailyRewards", "boosters", "dispatchCenter", "radioVoice", "phoneVoice", "onlineList", "quests", "staging", "weather", "checkpoints", "exercises", "patrols", "traffic", "allianceBoard", "medals", "friends", "sitePlans", "blueprints", "vehicleTrade", "bank", "refits", "ownMissions", "clinics", "treatmentPosts", "missionPlans")) {
             features.put(key, settings.getBoolean("feature." + key));
         }
         features.put("aiRating", ai.active());

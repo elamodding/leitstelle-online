@@ -25,7 +25,7 @@ import { hangUp, tell, unlock } from './telephone'
 import { callLines, crewLine, type CallLine } from './lib/callLines'
 import { useBoard } from './board'
 import { useFriends } from './friends'
-import { useBank, useBlueprints, useClinics, useMarket, useSites } from './lists'
+import { useBank, useBlueprints, useClinics, useMarket, usePlans, useSites } from './lists'
 import { useQuests } from './quests'
 import { factorOf, giftName, giftText } from '@/lib/rewards'
 import { isOpen } from './lib/staging'
@@ -129,6 +129,8 @@ type Dialog =
   | { kind: 'ownMissions' }
   /** Streifen, Kontrollstellen und Übungen */
   | { kind: 'plan'; tab?: 'patrol' | 'checkpoint' | 'exercise' }
+  /** Aufträge mit festem Beginn, `id`: gleich dieser. */
+  | { kind: 'plans'; id?: number }
   /** Gesammelte Booster zum Einlösen. */
   | { kind: 'boosters' }
   /** Eigene Creator-Codes und ihre Stufen. */
@@ -177,7 +179,7 @@ const CLOCK_MS = 5_000
 /** Gilt, bis der Server seine Werte schickt, und für jeden, den eine andere Version nicht kennt. */
 const DEFAULT_LIMITS: World['limits'] = {
   videoFiles: 3, videoMegabytes: 40, videoLinks: 30,
-  checkpointMinutes: 120, checkpointCredits: 0, exercisesPerDay: 0, missionsPerStation: 0, vehiclesPerExtra: 0, salary: 0, salaryHours: 1, campaignCost: 0, campaignPlanCost: 0, campaignHours: 0, doctorCost: 0, containerSeconds: 0, maxRoadKm: 0, campaignMembers: 0, turnoutMin: 0, turnoutMax: 0,
+  checkpointMinutes: 120, checkpointCredits: 0, exercisesPerDay: 0, planBonus: 0, reliefBonus: 0, missionsPerStation: 0, vehiclesPerExtra: 0, salary: 0, salaryHours: 1, campaignCost: 0, campaignPlanCost: 0, campaignHours: 0, doctorCost: 0, containerSeconds: 0, maxRoadKm: 0, campaignMembers: 0, turnoutMin: 0, turnoutMax: 0,
   fireTurnoutMin: 0, fireTurnoutMax: 0, emsTurnoutMin: 0, emsTurnoutMax: 0, policeTurnoutMin: 0, policeTurnoutMax: 0, otherTurnoutMin: 0, otherTurnoutMax: 0,
   minBreathing: 2, pauseMinutes: 5, switchHours: 0, buildTimeFactor: 1, buildMaxHours: 12, skipPerMinute: 0, followUps: 5, missionRadius: 3000, terrainRadius: 10000,
   pumpMaxFactor: 3, treatmentMinPatients: 5, refundHours: 24, demolitionPercent: 10, courseFactor: 1, courseSharing: 0, courseMaxFee: 0, allianceMissionKm: 0, thwMissionKm: 0, courseMaxWait: 0, leaderBonus: 0, extraBonus: 0, breathingSpeed: 0, standbyVehicles: 6, leaderVehicles: 0, dutyMin: 0, dutyMax: 0, foundingCost: 0, maxMembers: 0, ownerShare: 0,
@@ -208,7 +210,7 @@ export const useGame = defineStore('game', () => {
   const aao = ref<AaoPreset[]>([])
   const world = shallowRef<World>({
     limits: DEFAULT_LIMITS,
-    features: { chat: true, allianceBuildings: true, allianceMap: true, majorMissions: true, allianceEvents: true, globalMissions: true, allianceAds: true, tickets: true, emergencyCalls: true, graphicPacks: true, graphicGallery: true, imageSearch: true, videoWindow: true, playerVideos: false, youtubeVideos: false, soundPacks: true, soundGallery: true, callTalk: true, aiRating: false, ticketAi: false, dailyRewards: true, boosters: true, dispatchCenter: true, practice: false, phoneVoice: true, realVoices: false, radioVoice: true, onlineList: true, quests: false, staging: true, weather: false, checkpoints: false, exercises: false, patrols: false, traffic: false, allianceBoard: false, medals: false, friends: false, sitePlans: false, blueprints: false, vehicleTrade: false, bank: false, refits: false, ownMissions: false, clinics: false, treatmentPosts: false },
+    features: { chat: true, allianceBuildings: true, allianceMap: true, majorMissions: true, allianceEvents: true, globalMissions: true, allianceAds: true, tickets: true, emergencyCalls: true, graphicPacks: true, graphicGallery: true, imageSearch: true, videoWindow: true, playerVideos: false, youtubeVideos: false, soundPacks: true, soundGallery: true, callTalk: true, aiRating: false, ticketAi: false, dailyRewards: true, boosters: true, dispatchCenter: true, practice: false, phoneVoice: true, realVoices: false, radioVoice: true, onlineList: true, quests: false, staging: true, weather: false, checkpoints: false, exercises: false, patrols: false, traffic: false, allianceBoard: false, medals: false, friends: false, sitePlans: false, blueprints: false, vehicleTrade: false, bank: false, refits: false, ownMissions: false, clinics: false, treatmentPosts: false, missionPlans: false },
     snippets: [], callsignSchemes: [], majorTemplates: [], events: [], banners: [], popups: [], unreadTickets: 0, ranks: [], staffRanks: [], rewards: NO_REWARDS, practiceSites: [], globalSchools: [], holidays: [],
   })
   const limits = computed(() => world.value.limits)
@@ -900,7 +902,7 @@ export const useGame = defineStore('game', () => {
         useClinics().touched(event.data.id, event.data.trips)
         break
       case 'list.changed':
-        ({ sites: useSites, market: useMarket, bank: useBank, blueprints: useBlueprints })[event.data.list]().renew()
+        ({ sites: useSites, market: useMarket, bank: useBank, blueprints: useBlueprints, plans: usePlans })[event.data.list]().renew()
         break
       case 'friends.changed':
         useFriends().renew()

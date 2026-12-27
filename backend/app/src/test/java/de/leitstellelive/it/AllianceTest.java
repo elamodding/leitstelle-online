@@ -482,13 +482,18 @@ class AllianceTest extends AllianceFixtures {
             long mission = mission(member, 1, 1005);
             ok(member.alarm(mission, vehicle));
             eventually().until(() -> missionState(mission).equals("DONE"));
+            if (i == 0) {
+                ok(donate(a.get(0), 1));
+            }
         }
 
         // Abgerundet: 100 von 1005. Dazu 500 für den ersten Aufstieg.
         assertThat(credits(member)).isEqualTo(before + 2 * 905 + 500);
-        assertThat(treasury(id)).isEqualTo(200);
+        assertThat(treasury(id)).isEqualTo(201);
         JsonNode statement = member.get("/api/v1/alliance/transactions").body();
-        assertThat(statement).hasSize(1);
+        // Die Zeile des Tages wächst und steht nach jeder Einnahme wieder oben.
+        assertThat(statement).hasSize(2);
+        assertThat(statement.get(0).get("taxDay").asText()).isNotEmpty();
         assertThat(statement.get(0).get("amount").asLong()).isEqualTo(200);
     }
 

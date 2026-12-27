@@ -7,7 +7,7 @@ import { canClaim } from '@/lib/events'
 import { readyRewards } from '@/lib/rewards'
 import { useBoard } from '@/board'
 import { useFriends } from '@/friends'
-import { useBank, useClinics } from '@/lists'
+import { useBank, useClinics, usePlans } from '@/lists'
 import { secondMode, secondRole } from '@/lib/second'
 import { hideVideo, mayShow, videoPlace } from '@/lib/videoWindow'
 import { useQuests } from '@/quests'
@@ -24,6 +24,10 @@ const board = useBoard()
 const friends = useFriends()
 const bank = useBank()
 const clinics = useClinics()
+const plans = usePlans()
+/** Wer etwas zugesagt hat, findet es auch in der einfachen Ansicht sofort. */
+const planned = computed(() => !!plans.data?.plans.some((p) => p.accepted))
+const offers = computed(() => plans.data?.plans.filter((p) => !p.accepted).length ?? 0)
 const center = computed(() => [...game.buildings.values()].some((b) => b.control && b.userId === game.me?.id))
 const hospital = computed(() => [...game.buildings.values()].some((b) => b.beds > 0))
 const second = useSecond()
@@ -111,6 +115,12 @@ onBeforeUnmount(() => document.removeEventListener('click', outside))
       <UiIcon name="people" :size="20" /><span>Verbund</span><b v-if="pending">{{ pending }}</b>
     </button>
     <button v-if="all || game.aao.length" class="item" data-guide="aao-open" title="Alarm- und Ausrückeordnung bearbeiten" @click="game.dialog = { kind: 'aao' }"><UiIcon name="bell" :size="20" /><span>AAO</span></button>
+    <button
+      v-if="(all || planned) && !viewedPlayer && plans.available" class="item" title="Aufträge mit festem Beginn annehmen und Fahrzeuge einteilen"
+      :aria-label="offers ? `Einsatzplanung, ${offers} neue Aufträge` : 'Einsatzplanung'" @click="game.dialog = { kind: 'plans' }"
+    >
+      <UiIcon name="calendar" :size="20" /><span>Planung</span><b v-if="offers">{{ offers }}</b>
+    </button>
     <button v-if="all && !viewedPlayer && (game.has('patrols') || game.has('checkpoints') || game.has('exercises'))" class="item" title="Streifenfahrten, Kontrollstellen und Übungen" @click="game.dialog = { kind: 'plan' }"><UiIcon name="flag" :size="20" /><span>Ansetzen</span></button>
     <NavGroup v-if="all" icon="chart" label="Übersicht" :count="friends.incoming" counted="Anfragen" :open="group === 'overview'" @update:open="toggle('overview')($event)">
       <button class="item" title="Einsätze, Verdienst, Hilfsfrist und Rangliste" @click="game.dialog = { kind: 'statistics' }"><UiIcon name="chart" :size="20" /><span>Statistik</span></button>

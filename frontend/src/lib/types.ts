@@ -912,6 +912,43 @@ export interface RequirementStatus {
   present: number
 }
 
+/** Auftrag mit festem Beginn. */
+export interface MissionPlan {
+  id: number
+  keyword: string
+  description: string
+  org: MissionOrg
+  address: string
+  lat: number
+  lon: number
+  buildingId?: number | null
+  startsAt: string
+  /** 0 bei einem Krankentransport. */
+  minutes: number
+  credits: number
+  needs: RequirementStatus[]
+  accepted: boolean
+  /** Fahrzeuge der ersten Schicht und der Ablösung. */
+  shifts: number[][]
+  /** Fehlt bei kurzen Aufträgen. */
+  reliefAt?: string | null
+}
+
+/** Geplanter Wechsel in einem laufenden Einsatz. */
+export interface MissionRelief {
+  id: number
+  missionId: number
+  dueAt: string
+  leaving: number[]
+  arriving: number[]
+  coming: boolean
+}
+
+export interface PlanOverview {
+  plans: MissionPlan[]
+  reliefs: MissionRelief[]
+}
+
 /** Eintrag im Einsatzverlauf. Ohne `author` stammt er vom Spiel (Eskalation, Nachforderung). */
 export interface MissionReport {
   id: number
@@ -1335,6 +1372,8 @@ export interface TreasuryEntry {
   amount: number
   reason: string
   createdAt: string
+  /** Nur bei einer Abgabe: der Tag, für den die Zeile zählt. */
+  taxDay?: string | null
 }
 
 export interface ChatMessage {
@@ -1916,6 +1955,10 @@ export interface Limits {
   /** Credits je Fahrzeug und Minute. */
   checkpointCredits: number
   exercisesPerDay: number
+  /** Zuschlag in Prozent, wenn ein geplanter Auftrag vollständig besetzt beginnt. */
+  planBonus: number
+  /** Dasselbe für eine Ablösung ohne Lücke. */
+  reliefBonus: number
   graphicPacks: number
   soundPacks: number
   soundFiles: number
@@ -2123,7 +2166,7 @@ export interface QuestClaim {
   quests: QuestOverview
 }
 
-export type Feature = 'chat' | 'allianceBuildings' | 'allianceMap' | 'majorMissions' | 'allianceEvents' | 'globalMissions' | 'allianceAds' | 'tickets' | 'emergencyCalls' | 'graphicPacks' | 'graphicGallery' | 'imageSearch' | 'videoWindow' | 'playerVideos' | 'youtubeVideos' | 'soundPacks' | 'phoneVoice' | 'realVoices' | 'soundGallery' | 'callTalk' | 'aiRating' | 'ticketAi' | 'dailyRewards' | 'boosters' | 'dispatchCenter' | 'practice' | 'radioVoice' | 'onlineList' | 'quests' | 'staging' | 'weather' | 'checkpoints' | 'exercises' | 'patrols' | 'traffic' | 'allianceBoard' | 'medals' | 'friends' | 'sitePlans' | 'blueprints' | 'vehicleTrade' | 'bank' | 'refits' | 'ownMissions' | 'clinics' | 'treatmentPosts'
+export type Feature = 'chat' | 'allianceBuildings' | 'allianceMap' | 'majorMissions' | 'allianceEvents' | 'globalMissions' | 'allianceAds' | 'tickets' | 'emergencyCalls' | 'graphicPacks' | 'graphicGallery' | 'imageSearch' | 'videoWindow' | 'playerVideos' | 'youtubeVideos' | 'soundPacks' | 'phoneVoice' | 'realVoices' | 'soundGallery' | 'callTalk' | 'aiRating' | 'ticketAi' | 'dailyRewards' | 'boosters' | 'dispatchCenter' | 'practice' | 'radioVoice' | 'onlineList' | 'quests' | 'staging' | 'weather' | 'checkpoints' | 'exercises' | 'patrols' | 'traffic' | 'allianceBoard' | 'medals' | 'friends' | 'sitePlans' | 'blueprints' | 'vehicleTrade' | 'bank' | 'refits' | 'ownMissions' | 'clinics' | 'treatmentPosts' | 'missionPlans'
 
 export type BoosterKind = 'SPEED' | 'WORK' | 'CREDITS' | 'BUILD' | 'TRAINING' | 'STAFF'
 
@@ -2512,7 +2555,7 @@ export type LiveEvent =
   | { type: 'quests.changed'; at: string; data: object }
   | { type: 'board.changed'; at: string; data: object }
   | { type: 'clinic.changed'; at: string; data: { id: number; trips: boolean } }
-  | { type: 'list.changed'; at: string; data: { list: 'sites' | 'market' | 'bank' | 'blueprints' } }
+  | { type: 'list.changed'; at: string; data: { list: 'sites' | 'market' | 'bank' | 'blueprints' | 'plans' } }
   | { type: 'friends.changed'; at: string; data: { request?: string } }
   | { type: 'medals.earned'; at: string; data: { names: string[]; credits: number } }
   | { type: 'ticket.updated'; at: string; data: { id: number; unread: number } }

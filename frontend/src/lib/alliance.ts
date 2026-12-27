@@ -51,11 +51,17 @@ export const TREASURY_PAGE = 50
 
 /**
  * Führt geladene Zeilen des Kassenauszugs zusammen, neueste zuerst. Bei gleicher Nummer gilt die neu geladene Zeile,
- * denn die Abgabe eines Tages wächst in derselben Zeile.
+ * denn die Abgabe eines Tages wächst in derselben Zeile. Mit jeder Einnahme rückt sie nach oben und bekommt eine neue
+ * Nummer, die alte Zeile fällt dann weg.
  */
 export function mergeEntries(old: TreasuryEntry[], page: TreasuryEntry[]): TreasuryEntry[] {
   const byId = new Map([...old, ...page].map((e) => [e.id, e]))
-  return [...byId.values()].sort((a, b) => b.id - a.id)
+  const days = new Set<string>()
+  return [...byId.values()].sort((a, b) => b.id - a.id).filter((e) => {
+    const day = e.taxDay && `${e.taxDay} ${e.member ?? ''}`
+    if (!day) return true
+    return !days.has(day) && !!days.add(day)
+  })
 }
 
 /**

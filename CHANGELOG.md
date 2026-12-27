@@ -1,5 +1,43 @@
 # Changelog
 
+## 0.93.0
+
+Neu ist die Einsatzplanung: Theaterwachen, Demos, Sanitätsdienste und Krankentransporte siehst du jetzt schon Stunden vorher, teilst deine Fahrzeuge in Ruhe ein und planst gleich die Ablösung mit.
+
+Stand 2026-12-27.
+
+### Für Spieler
+
+**Einsatzplanung: Aufträge mit festem Beginn**
+
+In der Leiste links gibt es den neuen Punkt „Planung“, in der einfachen Ansicht unter „Mehr“. Dort liegen Aufträge, die erst später beginnen. Die Zahl am Knopf zeigt, wie viele neue auf dich warten.
+
+- **Vorher wissen, was kommt:** Zu jedem Auftrag siehst du Beginn, Ort, Dauer, was gebraucht wird und wie viele Credits es gibt. Es kommen nur Aufträge, die dein Fuhrpark schafft
+- **Zusagen oder ablehnen:** Beides kostet nichts, und auch absagen kannst du bis zum Beginn. Bis zu fünf Aufträge lassen sich zugleich zusagen. Was du nicht annimmst, verfällt zum Beginn
+- **Fahrzeuge selbst einteilen:** Die passenden stehen oben, das nächste zuerst. „Passende auswählen“ stellt dir alles Nötige zusammen. Darüber steht, was noch fehlt. Ist ein Fahrzeug zur selben Zeit schon woanders eingeteilt, siehst du das sofort
+- **Losfahren von selbst:** Zum Beginn rücken deine Fahrzeuge automatisch aus, auch wenn du nicht im Spiel bist. Bis dahin kannst du sie ganz normal einsetzen. Wer dann noch arbeitet, kommt direkt danach. Das gilt auch für Fahrzeuge, die gerade einen Patienten ins Krankenhaus bringen. Kann ein Fahrzeug gar nicht fahren, bekommst du eine Nachricht
+- **Mehr Credits für gute Planung:** War alles Nötige eingeteilt und ist spätestens eine halbe Stunde nach dem Beginn losgefahren, gibt es 15 % zusätzlich
+
+**Ablösung**
+
+Lange Einsätze binden Fahrzeuge jetzt nicht mehr bis zum Schluss.
+
+- **Schon beim Planen:** Dauert ein Auftrag mindestens eine Stunde, kannst du eine zweite Schicht einteilen. Sie fährt zur Hälfte der Zeit los
+- **Im laufenden Einsatz:** Bei langen Absicherungen und Großlagen steht im Einsatzfenster der neue Abschnitt „Ablösung“. Du wählst, wer geht, wer dafür kommt und wann die Neuen losfahren, sofort oder bis zu zwei Stunden später
+- **Ohne Lücke:** Die bisherigen Fahrzeuge rücken erst ein, wenn die neuen da sind. Kommt nur ein Teil, bleibt vor Ort, wer dort noch gebraucht wird. Kommt niemand, bleiben alle. In beiden Fällen bekommst du eine Nachricht
+- **Belohnung:** Klappt der erste Wechsel bei einer langen Absicherung ohne Lücke, gibt es noch einmal 10 % zusätzlich
+
+**Verbandskasse: Auszug verständlicher**
+
+- **Abgabe steht oben:** Die Abgabe eines Mitglieds steht je Tag in einer Zeile, die mitwächst. Bisher blieb sie an der Stelle der ersten Einnahme des Tages stehen und rutschte nach unten, es sah also aus, als käme nichts mehr an. Jetzt rückt sie mit jeder Einnahme nach oben und zeigt deren Uhrzeit, im Spiel und auf Discord
+- **Klarer erklärt:** Im Reiter „Kasse“ steht jetzt, wovon die Abgabe abgeht: von Einsätzen, Transporten und Kliniken. Belohnungen, Missionen und Verkäufe behält jeder ganz. Ist gar keine Abgabe eingestellt, steht das ebenfalls dort
+
+### Für das Team
+
+- **Spieleinstellungen → „Einsatzplanung“:** Anzahl und Abstand neuer Aufträge, wie viele man zusagen kann, wie weit im Voraus sie liegen und wie lange sie dauern
+- **Spieleinstellungen → „Einnahmen“:** die beiden Zuschläge
+- **Spieleinstellungen → „Funktionen“:** Einsatzplanung ganz ein- oder ausschalten. Schon zugesagte Aufträge laufen dann noch weiter
+
 ## 0.92.0
 
 „Echte Wache übernehmen“ liest jetzt auch Dienstzeiten und Reservefahrzeuge aus der Liste. Dazu kommen viele Fahrzeuge und Abrollbehälter der Feuerwehr, die ihr als fehlend gemeldet habt.
