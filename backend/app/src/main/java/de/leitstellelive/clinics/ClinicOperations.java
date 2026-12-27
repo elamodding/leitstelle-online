@@ -157,8 +157,8 @@ public class ClinicOperations {
     private long credits(Building clinic, Case c) {
         double transferred = c.transferred() ? settings.getLong("clinic.transferCredits") : 0;
         if (c.origin() == Origin.RESCUE) {
-            // Ohne eigenen Einsatz, etwa nach einem Testeinsatz, gibt es auch dafür nichts.
-            return missions.reward(Math.round(transferred));
+            // Nach einem Testeinsatz oder einer Übung gibt es auch dafür nichts.
+            return c.paid() ? missions.reward(Math.round(transferred)) : 0;
         }
         double severity = switch (c.severity()) {
             case 1 -> 2;
@@ -180,10 +180,14 @@ public class ClinicOperations {
         tx.executeWithoutResult(t -> {
             record Due(long credits, int patients) {
             }
+            // Erst das Gebäude, wie überall. Sonst wartet das Auflösen eines Verbands auf uns und wir auf das Auflösen.
+            Building clinic = buildings.lock(buildingId).orElse(null);
+            if (clinic == null) {
+                return;
+            }
             Due due = db.sql("SELECT pending, pending_count FROM clinics WHERE building_id = :id AND settle_at <= now() FOR UPDATE").param("id", buildingId)
                     .query((rs, i) -> new Due(rs.getLong(1), rs.getInt(2))).optional().orElse(null);
-            Building clinic = due == null ? null : buildings.find(buildingId).orElse(null);
-            if (clinic == null) {
+            if (due == null) {
                 return;
             }
             db.sql("UPDATE clinics SET pending = 0, pending_count = 0, settle_at = NULL WHERE building_id = :id").param("id", buildingId).update();

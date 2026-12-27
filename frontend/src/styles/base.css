@@ -176,6 +176,11 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
 @keyframes roll-out { from { opacity: 0; } }
 @keyframes marker-new { from { opacity: 0; transform: translateY(-16px); } }
 .leaflet-container { background: var(--surface-1); font: inherit; }
+/* Bei krummem Browser-Zoom oder Windows-Skalierung blieben zwischen den Kacheln Linien stehen. Sie überlappen deshalb ein wenig,
+   und ohne das Aufaddieren der Farben, das Leaflet vorgibt, sieht man die Überlappung nicht. */
+.leaflet-container img.leaflet-tile { width: 257px !important; height: 257px !important; mix-blend-mode: normal; }
+/* Stark verkleinert ist ein Bildpunkt breiter als ein CSS-Pixel. */
+@media (max-resolution: 0.95dppx) { .leaflet-container img.leaflet-tile { width: 260px !important; height: 260px !important; } }
 .marker-pin {
   position: relative;
   display: grid;

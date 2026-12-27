@@ -26,6 +26,9 @@ Stand 2026-12-27.
 
 **Außerdem**
 
+- **Karte ohne Linien:** Bei manchen Zoomstufen im Browser oder unter Windows lag ein Gitter aus feinen Linien über der Karte. Das ist behoben
+- **Alles winzig klein?** Mit Strg und dem Mausrad verstellt man leicht den Zoom des Browsers, und der merkt sich das. Ist die Seite sehr stark verkleinert, zeigt das Spiel jetzt oben einen lesbaren Hinweis:
+  Mit Strg und 0 (am Mac Cmd und 0) ist alles wieder normal groß. Willst du es so klein, klickst du auf „So lassen“
 - **NEA 200 behoben:** Der Anhänger mit dem 200-kVA-Aggregat zählt jetzt immer als Netzersatzanlage. Bisher zählte er gar nicht, wenn niemand mit dem passenden Lehrgang an Bord war. Verlangt ein Einsatz
   ausdrücklich 200 kVA, brauchst du den Lehrgang „Netzersatzanlage 200 kVA“ bei der Feuerwehr oder „Elektroversorgung“ beim THW weiterhin
 - **Updates mit Ansage:** Legt das Team eine Uhrzeit für ein Update fest, siehst du sie vorher oben im Spiel und kannst dich darauf einstellen. Den Hinweis kannst du wegklicken

@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useGame } from '@/game'
 import { formatClock, formatDateTime, formatDuration } from '@/lib/format'
+import { pageZoom, tooSmall } from '@/lib/pageZoom'
 import UiIcon from './UiIcon.vue'
 
 /** Ankündigungen des Teams und der Countdown bis zur Wartung. */
@@ -23,9 +24,26 @@ function hideUpdate(at = game.world.updateAt) {
   seenUpdate.value = at ?? null
   localStorage.setItem('updateSeen', seenUpdate.value ?? '')
 }
+
+// Mit Strg und Mausrad ist der Browser-Zoom schnell verstellt, und er merkt ihn sich für diese Seite.
+const zoom = ref(1)
+const accepted = ref(Number(localStorage.getItem('smallView')) || 0)
+const measure = () => { zoom.value = pageZoom(window.outerWidth, window.innerWidth) }
+function keepSmall() {
+  accepted.value = zoom.value
+  localStorage.setItem('smallView', String(zoom.value))
+}
+onMounted(() => { measure(); window.addEventListener('resize', measure) })
+onBeforeUnmount(() => window.removeEventListener('resize', measure))
 </script>
 
 <template>
+  <!-- Der Hinweis selbst muss trotz Verkleinerung lesbar sein. -->
+  <p v-if="tooSmall(zoom, accepted)" class="bar" role="status" :style="{ fontSize: `${1 / zoom}em` }">
+    <strong>Dein Browser zeigt die Seite stark verkleinert</strong>
+    <span class="text">Drücke Strg und 0, am Mac Cmd und 0, dann passt die Größe wieder.</span>
+    <button class="btn" :style="{ fontSize: 'inherit' }" @click="keepSmall">So lassen</button>
+  </p>
   <p v-if="game.updating && !game.connected" class="bar" role="status">
     <strong>Das Update läuft gerade</strong>
     <span>Es geht gleich von selbst weiter, dein Spielstand bleibt erhalten.</span>

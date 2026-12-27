@@ -44,10 +44,11 @@ public class ClinicService {
     /**
      * @param person   Patient eines Einsatzes, solange es den Einsatz gibt
      * @param suitable passende Fachabteilung vorhanden
+     * @param paid     {@code false} nach Testeinsätzen und Übungen
      */
     record Case(long id, long buildingId, Long person, String name, String diagnosis, String condition, int severity, String department,
                 Origin origin, boolean transferred, State state, boolean suitable, Instant arrivedAt, Instant endsAt, Instant transferDue,
-                List<Step> steps, long waited, long credits) {
+                List<Step> steps, long waited, long credits, boolean paid) {
     }
 
     /** Was ein Gebäude mit allen Erweiterungen zum Klinikbetrieb beiträgt. */
@@ -82,10 +83,11 @@ public class ClinicService {
      *
      * @param severity  {@code null} ohne Krankheitsbild, etwa bei einem Krankentransport
      * @param bedTime   übliche Liegezeit
+     * @param paid      {@code false} nach Testeinsätzen und Übungen
      * @return wann der Patient voraussichtlich geht, leer ohne Klinikbetrieb
      */
     @Transactional(propagation = Propagation.MANDATORY)
-    public Optional<Instant> admit(long buildingId, long personId, String name, String condition, String diagnosis, Integer severity, String department, Duration bedTime) {
+    public Optional<Instant> admit(long buildingId, long personId, String name, String condition, String diagnosis, Integer severity, String department, Duration bedTime, boolean paid) {
         if (!settings.getBoolean(FEATURE)) {
             return Optional.empty();
         }
@@ -93,8 +95,12 @@ public class ClinicService {
         if (clinic == null || clinic.beds() == 0) {
             return Optional.empty();
         }
-        return Optional.of(enter(clinic, personId, name, diagnosis == null ? "Krankentransport" : diagnosis, condition, severity == null ? 2 : severity, department,
-                Origin.RESCUE, bedTime));
+        Instant leaves = enter(clinic, personId, name, diagnosis == null ? "Krankentransport" : diagnosis, condition, severity == null ? 2 : severity, department,
+                Origin.RESCUE, bedTime);
+        if (!paid) {
+            db.sql("UPDATE clinic_cases SET paid = false WHERE person_id = :id").param("id", personId).update();
+        }
+        return Optional.of(leaves);
     }
 
     /** Nur mit gesperrtem Gebäude. */
@@ -134,13 +140,14 @@ public class ClinicService {
             db.sql("UPDATE clinic_cases SET steps_json = :steps, ends_at = :ends, waited = :waited WHERE id = :id").param("steps", json.write(steps))
                     .param("ends", Sql.ts(ends)).param("waited", waited).param("id", c.id).update();
             return new Case(c.id, c.buildingId, c.person, c.name, c.diagnosis, c.condition, c.severity, c.department, c.origin, c.transferred, c.state,
-                    c.suitable, c.arrivedAt, ends, c.transferDue, steps, waited, c.credits);
+                    c.suitable, c.arrivedAt, ends, c.transferDue, steps, waited, c.credits, c.paid);
         }).collect(Collectors.toMap(Case::id, Function.identity()));
     }
 
     /** Wann ein Patient aus einem Einsatz frühestens geht, leer = er ist schon entlassen oder nie aufgenommen worden. */
     public Optional<Instant> staysUntil(long personId) {
-        return db.sql("SELECT ends_at FROM clinic_cases WHERE person_id = :id AND state <> 'LEFT'").param("id", personId)
+        // Während einer Verlegung steht das Ende erst nach der Ankunft fest.
+        return db.sql("SELECT CASE WHEN state = 'TRANSFER' THEN greatest(ends_at, now() + interval '30 seconds') ELSE ends_at END AS ends_at FROM clinic_cases WHERE person_id = :id AND state <> 'LEFT'").param("id", personId)
                 .query((rs, i) -> Sql.instant(rs, "ends_at")).optional();
     }
 
@@ -184,6 +191,6 @@ public class ClinicService {
         return new Case(rs.getLong("id"), rs.getLong("building_id"), Sql.nullableLong(rs, "person_id"), rs.getString("name"), rs.getString("diagnosis"),
                 rs.getString("condition_key"), rs.getInt("severity"), rs.getString("department"), Origin.valueOf(rs.getString("origin")), rs.getBoolean("transferred"),
                 State.valueOf(rs.getString("state")), rs.getBoolean("suitable"), Sql.instant(rs, "arrived_at"), Sql.instant(rs, "ends_at"),
-                Sql.instant(rs, "transfer_due"), json.read(rs.getString("steps_json"), STEPS), rs.getLong("waited"), rs.getLong("credits"));
+                Sql.instant(rs, "transfer_due"), json.read(rs.getString("steps_json"), STEPS), rs.getLong("waited"), rs.getLong("credits"), rs.getBoolean("paid"));
     }
 }

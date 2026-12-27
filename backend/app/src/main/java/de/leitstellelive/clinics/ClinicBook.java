@@ -16,6 +16,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
@@ -99,7 +100,8 @@ class ClinicBook {
         Map<Long, List<Case>> cases = db.sql("SELECT * FROM clinic_cases WHERE building_id IN (:ids) AND state = 'STAY'").param("ids", ids).query(clinics::map).list()
                 .stream().collect(Collectors.groupingBy(Case::buildingId));
         List<Trip> trips = trips(ids);
-        return found.stream().map(b -> overview(b, cases.getOrDefault(b.id(), List.of()), trips.stream().filter(t -> t.from == b.id() || t.to == b.id() && !t.back).toList(), now)).toList();
+        Map<Long, Row> rows = rows(ids);
+        return found.stream().map(b -> overview(b, rows.get(b.id()), cases.getOrDefault(b.id(), List.of()), trips.stream().filter(t -> t.from == b.id() || t.to == b.id() && !t.back).toList(), now)).toList();
     }
 
     Detail detail(long userId, long buildingId) {
@@ -109,7 +111,7 @@ class ClinicBook {
         Equipment equipment = clinics.equipment(clinic);
         List<Patient> discharged = db.sql("SELECT * FROM clinic_cases WHERE building_id = :id AND state = 'LEFT' ORDER BY ends_at DESC, id DESC LIMIT :limit")
                 .param("id", buildingId).param("limit", DISCHARGED).query(clinics::map).list().stream().map(ClinicBook::patient).toList();
-        return new Detail(overview(clinic, cases, trips(List.of(buildingId)).stream().filter(t -> t.from == buildingId || !t.back).toList(), now), equipment.ambulances(), equipment.speed(),
+        return new Detail(overview(clinic, rows(List.of(buildingId)).get(buildingId), cases, trips(List.of(buildingId)).stream().filter(t -> t.from == buildingId || !t.back).toList(), now), equipment.ambulances(), equipment.speed(),
                 equipment.walkIns(), rooms(equipment, cases, now), incoming(buildingId), cases.stream().map(ClinicBook::patient).toList(), discharged, days(buildingId),
                 counted("diagnosis", "", buildingId), counted("department", " AND NOT suitable", buildingId));
     }
@@ -118,11 +120,20 @@ class ClinicBook {
         return buildings.usableBy(userId).stream().filter(b -> b.beds() > 0).toList();
     }
 
-    private Overview overview(Building b, List<Case> cases, List<Trip> trips, Instant now) {
-        record Row(double rating, long pending, Instant settleAt) {
-        }
-        Row row = db.sql("SELECT rating, pending, settle_at FROM clinics WHERE building_id = :id").param("id", b.id())
-                .query((rs, i) -> new Row(rs.getDouble(1), rs.getLong(2), Sql.instant(rs, "settle_at"))).optional().orElse(new Row(70, 0, null));
+    private record Row(double rating, long pending, Instant settleAt) {
+    }
+
+    private Map<Long, Row> rows(List<Long> ids) {
+        Map<Long, Row> result = new HashMap<>();
+        db.sql("SELECT building_id, rating, pending, settle_at FROM clinics WHERE building_id IN (:ids)").param("ids", ids)
+                .query(rs -> {
+                    result.put(rs.getLong(1), new Row(rs.getDouble(2), rs.getLong(3), Sql.instant(rs, "settle_at")));
+                });
+        return result;
+    }
+
+    private Overview overview(Building b, Row known, List<Case> cases, List<Trip> trips, Instant now) {
+        Row row = known == null ? new Row(70, 0, null) : known;
         List<Room> rooms = rooms(clinics.equipment(b), cases, now);
         return new Overview(b.id(), b.name(), b.allianceId() != null, (int) Math.round(row.rating), b.beds(), b.occupied(), cases.size(), rooms.stream().mapToInt(Room::waiting).sum(),
                 rooms.stream().filter(r -> r.waiting >= QUEUE && r.waiting > r.places / 2).map(Room::station).toList(), row.pending, row.settleAt, trips);

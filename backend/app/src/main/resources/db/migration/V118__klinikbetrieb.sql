@@ -29,7 +29,9 @@ CREATE TABLE clinic_cases (
     transfer_due  timestamptz,
     steps_json    text NOT NULL,
     waited        int NOT NULL DEFAULT 0,
-    credits       bigint NOT NULL DEFAULT 0
+    credits       bigint NOT NULL DEFAULT 0,
+    -- false = aus einem Testeinsatz oder einer Übung
+    paid          boolean NOT NULL DEFAULT true
 );
 CREATE INDEX clinic_cases_building_ix ON clinic_cases (building_id, state, ends_at);
 CREATE INDEX clinic_cases_ends_ix ON clinic_cases (ends_at) WHERE state = 'STAY';

@@ -62,7 +62,10 @@ final class ClinicPlan {
                 if (!step.begun(now)) {
                     Station room = room(step.station, places);
                     long seconds = Math.max(1, Math.round(step.seconds * (room == step.station ? 1 : SUBSTITUTE)));
-                    Instant from = room == Station.WARD ? ready : free(taken.getOrDefault(room, List.of()), places.getOrDefault(room, 0), ready, seconds, ready.plus(maxWait));
+                    // Wer bis jetzt gewartet hat, kommt nicht nachträglich in der Vergangenheit dran.
+                    Instant earliest = ready.isAfter(now) ? ready : now;
+                    Instant latest = ready.plus(maxWait).isAfter(earliest) ? ready.plus(maxWait) : earliest;
+                    Instant from = room == Station.WARD ? earliest : free(taken.getOrDefault(room, List.of()), places.getOrDefault(room, 0), earliest, seconds, latest);
                     next = new Step(step.station, room, step.text, step.seconds, from, from.plusSeconds(seconds));
                     book(taken, next);
                 }

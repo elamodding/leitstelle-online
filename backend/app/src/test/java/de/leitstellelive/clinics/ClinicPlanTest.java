@@ -36,6 +36,17 @@ class ClinicPlanTest {
     }
 
     @Test
+    void waitingIsNotUndoneByPlanningAgain() {
+        Map<Station, Integer> one = Map.of(Station.THEATRE, 1);
+        List<Patient> before = List.of(patient(1, 1, 0, theatre(300)), patient(2, 2, 0, theatre(300)), patient(3, 3, 0, theatre(180)));
+        Map<Long, List<Step>> first = plan(before, one, LONG, NOW);
+        Instant later = NOW.plusSeconds(360);
+        List<Patient> after = before.stream().map(p -> new Patient(p.id(), p.severity(), p.arrived(), first.get(p.id()))).toList();
+        assertThat(plan(after, one, LONG, later)).isEqualTo(first);
+        assertThat(plan(after, Map.of(Station.THEATRE, 2), LONG, later).get(3L).get(0).start()).as("ein neuer Saal hilft erst ab jetzt").isEqualTo(later);
+    }
+
+    @Test
     void shortCasesFillGapsWithoutDelayingOthers() {
         Map<Long, List<Step>> plan = plan(List.of(patient(1, 1, 0, Step.of(Station.EMERGENCY, "a", 600), theatre(600)), patient(2, 2, 0, theatre(300)), patient(3, 3, 0, theatre(400))),
                 Map.of(Station.THEATRE, 1, Station.EMERGENCY, 1), LONG, NOW);
