@@ -1,5 +1,47 @@
 # Changelog
 
+## 0.96.0
+
+Leitstelle-Live bekommt ein eigenes Forum im Web, das mit Discord Hand in Hand läuft. Dazu lassen sich echte Wachen jetzt vorplanen, und es gibt zwei neue Fahrzeuge für die Feuerwehr mit neun eigenen Einsätzen.
+
+Stand 2026-12-28.
+
+### Für Spieler
+
+**Das Forum**
+
+- **Eine eigene Seite:** Im Forum stellst du Fragen, sammelst Ideen, zeigst deine Leitstelle oder quatschst mit anderen. Den Link findest du im Spiel in der Seitenleiste, sobald das Team die Adresse eingerichtet hat. Es funktioniert am Computer und am Handy
+- **Kein neues Konto:** Drücke im Forum auf „Anmelden“. Bist du im Spiel angemeldet, bist du es danach auch im Forum
+- **Themen und Antworten:** Such dir einen Bereich aus, eröffne ein Thema oder antworte. Du kannst fett und kursiv schreiben, Listen anlegen und andere zitieren. Eigene Beiträge lassen sich ändern und löschen
+- **Nichts verpassen:** Neues ist hervorgehoben, und ein Thema öffnet sich beim ersten ungelesenen Beitrag. Folgst du einem Thema, bekommst du im Spiel eine Nachricht, wenn jemand antwortet
+- **Suche:** Durchsucht Überschriften und Beiträge in allen Bereichen
+- **Mit Discord verbunden:** Was du im Web schreibst, steht auch im Forum auf Discord, und umgekehrt. So reden alle miteinander, egal wo sie schreiben
+- **Etwas stört?** Jeden Beitrag kannst du dem Team melden. Der Wortfilter gilt auch hier
+
+**Echte Wachen vorplanen**
+
+- **Erst planen, später bauen:** Wenn du eine echte Wache übernimmst, gibt es im letzten Schritt den neuen Knopf „Nur vorplanen“. Das kostet nichts. Name, Bauplatz, alle Fahrzeuge, Dienstzeiten, Reserve und Ausbauten bleiben erhalten
+- **Auch wenn schon alle Baupläne laufen:** Bisher war dann Schluss. Jetzt planst du weitere Wachen vor und baust sie, sobald ein Bauplan fertig ist
+- **Bauen mit einem Klick:** Vorgeplante Wachen stehen auf der Karte und unter „Bauen“ bei „Vorgeplant“. Dort siehst du die Fahrzeuge, änderst die Liste, verschiebst die Wache oder baust sie
+
+**Neue Fahrzeuge der Feuerwehr**
+
+- **Kleintanklöschfahrzeug (KTLF):** Klein, wendig und mit 1.000 Litern Wasser an Bord. Es kommt dorthin, wo große Löschfahrzeuge stecken bleiben. Vier neue Einsätze brauchen es: ein brennender Traktor im Hohlweg, ein Böschungsbrand am Hang, ein Autobrand in einer niedrigen Tiefgarage und ein Laubenbrand zwischen engen Gartenwegen
+- **Logistikanhänger Wassergefahren:** Bringt Tauchpumpen, Schläuche, Sandsäcke und Strom auf einmal. Er steht auf einem Stellplatz für Anhänger. Fünf neue Einsätze brauchen ihn: vollgelaufene Keller in einer ganzen Häuserzeile, ein Trafohaus unter Wasser, ein Rohrbruch in der Turnhalle, ein steigender Bach und ein Auto in der überfluteten Unterführung
+- **Wird erkannt:** Beide kennt das Spiel jetzt auch, wenn du die Fahrzeugliste einer echten Wache einfügst
+
+**Tickets auf Discord**
+
+- Sobald jemand aus dem Team dein Ticket übernimmt, steht der Name vorn im Namen des Kanals. So siehst du sofort, dass sich jemand kümmert
+
+### Für das Team
+
+- **Kommunikation → „Forum“:** Bereiche anlegen, sortieren, ändern und löschen, festlegen, wer dort Themen eröffnet, den passenden Forenkanal auf Discord wählen, das Forum öffnen oder schließen und bestimmen, ob Gäste mitlesen
+- **Direkt im Forum:** Themen anheften, schließen, verschieben, Beiträge ändern und löschen. Alles steht im Protokoll
+- **Moderation:** Gemeldete Beiträge landen bei den anderen Meldungen, mit Verwarnen, Stummschalten und Sperren
+- **Spieleinstellungen → „Forum“:** Wie alt ein Konto zum Schreiben sein muss, wie viele Beiträge und Themen erlaubt sind und wie lange sich eigene Beiträge ändern lassen
+- **Discord-Tickets:** Der Name steht vorn, egal ob ihr das Ticket auf Discord oder im Admin-Bereich übernehmt. Discord erlaubt nur wenige Umbenennungen hintereinander, nach schnellen Wechseln kann es einige Minuten dauern
+
 ## 0.95.0
 
 Die Verbundskasse kann mehr: Euer Verbund steckt Geld in dauerhafte Projekte, startet Booster für alle, hilft beim Kauf von Fahrzeugen, begrüßt neue Mitglieder mit einem Startpaket und belohnt die Fleißigsten mit einem Wochenziel.

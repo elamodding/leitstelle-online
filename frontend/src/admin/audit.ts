@@ -40,7 +40,7 @@ export function changesOf(entry: Pick<AuditEntry, 'before' | 'after'>): Change[]
 export const TARGET_LABEL: Record<string, string> = {
   player: 'Spieler', players: 'Alle Spieler', alliance: 'Verbünde', ticket: 'Tickets', mission: 'Einsätze', content: 'Spielinhalte', texts: 'Texte', callsigns: 'Funkrufnamen', icon: 'Symbole', video: 'Video-Fenster',
   settings: 'Einstellungen', ranks: 'Ränge', event: 'Events', holiday: 'Feiertage', reward: 'Belohnungen', quests: 'Missionen', medals: 'Auszeichnungen', milestones: 'Meilensteine', creator: 'Creator-Codes',
-  announcement: 'Ankündigungen', popup: 'Pop-ups', news: 'Neuigkeiten', newsletter: 'Newsletter', bulk: 'Massenaktionen', deployment: 'Großlagen', staging: 'Bereitstellungsräume', 'global-school': 'Globale Schulen',
+  announcement: 'Ankündigungen', popup: 'Pop-ups', news: 'Neuigkeiten', newsletter: 'Newsletter', forum: 'Forum', bulk: 'Massenaktionen', deployment: 'Großlagen', staging: 'Bereitstellungsräume', 'global-school': 'Globale Schulen',
   ip: 'IP-Sperren', role: 'Team und Rechte', system: 'System und Server',
 }
 const PAGE_OF: Record<string, PageKey> = { player: 'spieler', alliance: 'verbuende', ticket: 'tickets' }

@@ -679,6 +679,22 @@ export interface MessageCase {
   }[]
 }
 
+/** Gemeldeter Beitrag im Forum. `subject` fehlt, wenn jemand ohne Spielkonto auf Discord geschrieben hat. */
+export interface PostCase { postId: number; topicId: number; title: string; board: string; subject: Subject | null; author: string | null; text: string; at: string; reporters: Reporter[] }
+
+/** Verwaltung des Forums, siehe ForumAdminController. */
+export interface ForumDraft { name: string; description: string; teamOnly: boolean; synced: boolean; channel: string }
+export interface ForumBoardAdmin { id: number; name: string; description: string; teamOnly: boolean; synced: boolean; channel: string | null; error: string | null; topics: number; posts: number; waiting: number }
+export interface SubsiteState {
+  key: string; typed: string; shown: 'AUTO' | 'ON' | 'OFF'; url: string | null; reachable: boolean | null; problem: string | null; checkedAt: string | null; linked: boolean
+}
+export interface ForumState {
+  options: { open: boolean; guests: boolean; discord: boolean; discordNames: boolean }
+  boards: ForumBoardAdmin[]
+  discord: { online: boolean; readable: boolean; ready: boolean; server: string | null; channels: { id: string; name: string }[] }
+  site: SubsiteState
+}
+
 export interface ProfileCase {
   subject: Subject
   reporters: Reporter[]

@@ -1,5 +1,5 @@
 import { ref } from 'vue'
-import type { Blueprint, Building, BuildingType, DutyHours, EquipmentType, StationReading, StationWish, VehicleMark, VehicleType } from './types'
+import type { Blueprint, Building, BuildingType, DutyHours, EquipmentType, PlannedSite, StationReading, StationWish, VehicleMark, VehicleType } from './types'
 import { byCategory, type Offer } from './shop'
 
 /** Eine Zeile im Vergleich. `key` leer = nicht übernehmen. */
@@ -27,6 +27,8 @@ export interface Takeover {
   extensions: string[]
   keep: number
   address?: string
+  /** Vorgeplante Wache, aus der diese Liste kommt. */
+  site?: { id: number; lat: number; lon: number }
   /** Damit hat der Spieler fehlende Fahrzeuge gemeldet. */
   ticket?: { id: number; lines: number[] }
 }
@@ -40,8 +42,30 @@ export const newLine = (): CompareLine => ({ id: ++next, text: '', key: '', coun
 
 export function fromReading(text: string, reading: StationReading, before?: Takeover): Takeover {
   return {
-    text, name: before?.name || reading.name, type: reading.type, staffing: reading.staffing, extensions: [], keep: before?.keep ?? 0, address: reading.address,
+    text, name: before?.name || reading.name, type: reading.type, staffing: reading.staffing, extensions: [], keep: before?.keep ?? 0, address: reading.address, site: before?.site,
     lines: reading.lines.map((l) => ({ id: ++next, text: l.text, key: l.key ?? '', count: l.count, sure: l.sure, unknown: !l.key, duty: l.duty ?? undefined, reserve: l.reserve, note: l.note ?? undefined })),
+  }
+}
+
+/** Vorgeplante Wache zurück in den Vergleich: je Fahrzeug eine Zeile, gleiche mit gleichem Dienst zusammen. */
+export function fromSite(site: PlannedSite, nameOf: (key: string) => string): Takeover | undefined {
+  if (!site.wish) return
+  const { keep, plan } = site.wish
+  const lines: CompareLine[] = []
+  for (const { key, count, marks } of plan.items) {
+    const parts = new Map<string, CompareLine>()
+    for (let i = 0; i < count; i++) {
+      const mark = marks?.[i]
+      const same = JSON.stringify([mark?.days ?? null, !!mark?.reserve])
+      const line = parts.get(same)
+      if (line) line.count++
+      else parts.set(same, { id: ++next, text: nameOf(key), key, count: 1, sure: true, duty: mark?.days ? { days: mark.days } : undefined, reserve: !!mark?.reserve })
+    }
+    lines.push(...parts.values())
+  }
+  return {
+    text: lines.map((l) => (l.count > 1 ? `${l.count}x ${l.text}` : l.text)).join('\n'), name: site.name, type: plan.type,
+    staffing: plan.volunteer ? 'VOLUNTEER' : plan.kind ?? 'PROFESSIONAL', lines, extensions: plan.extensions ?? [], keep, site: { id: site.id, lat: site.lat, lon: site.lon },
   }
 }
 

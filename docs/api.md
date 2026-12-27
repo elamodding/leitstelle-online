@@ -1859,7 +1859,7 @@ nicht von einem Wetterdienst geladen.
 ## Vorgeplante Wachen
 
 `/api/v1/planned-sites`: `GET` Liste, `POST` `{ "type", "name", "lat", "lon" }`, `PUT /{id}` `{ "name", "lat", "lon" }`, `DELETE /{id}`. Nur der Spieler selbst sieht sie, höchstens
-`limits.plannedSites`. Nach dem Bauen an dieser Stelle löscht der Client den Eintrag.
+`limits.plannedSites`. Nach dem Bauen an dieser Stelle löscht der Client den Eintrag. `wish` (`keep`, `plan`) steht nur bei einer vorgeplanten echten Wache, siehe unten.
 
 ## Echte Wachen übernehmen
 
@@ -1871,6 +1871,7 @@ Aus einer eingefügten Fahrzeugliste wird ein Bauplan. Schalter `blueprints`, h�
 | `POST /read` | `{ "text", "type"? }`, höchstens 40.000 Zeichen. Antwort: `name`, `type`, `staffing` (`VOLUNTEER`, `PROFESSIONAL` oder Schlüssel einer Art der Wache), `address`, `lines` (`text`, `key`, `count`, `sure`, `duty` = Dienstzeiten, ohne rund um die Uhr, `reserve`, `note` = Hinweis zum Dienst). Ohne `type` rät der Server das Gebäude |
 | `POST /draft` | `{ "type", "volunteer", "kind", "items": [{ "key", "count" }], "extensions", "lat", "lon" }`: `level`, `extensions`, `items`, `dropped` (`key`, `count`, `reason`), `first`, `works`, `goods`, `minutes`, `trainings`, `notice` (was der Spieler vorher noch braucht). Höchstens 100 Fahrzeuge und Geräte. Legt nichts an |
 | `POST` | `{ "name", "keep", "plan" }`, `plan` wie bei `/draft` mit Position. Je Eintrag in `items` stellt `marks` (`[{ "days", "reserve" }]`, eine Angabe je Stück) Fahrzeuge nach dem Kauf ein, `days` wie bei `PUT /vehicles/{id}/duty`; unter gleichen Fahrzeugen wird die Reserve zuletzt gekauft. Baut das Gebäude und legt den Plan an. Antwort: Gebäude |
+| `POST /sites` | `{ "start": wie bei `POST`, "replaces"? }`: merkt die ganze Wache nur als vorgeplante Wache vor, kostenlos und unabhängig von `blueprints.max`. `replaces` ist die Vormerkung, an deren Stelle sie tritt. Antwort: alle vorgeplanten Wachen |
 | `PUT /{id}` | `{ "paused", "keep" }` |
 | `DELETE /{id}/steps/{key}` | Fahrzeug, Gerät, Erweiterung oder `level` weglassen. Was davon abhängt, fällt mit weg |
 | `DELETE /{id}` | Plan abbrechen, Gebautes bleibt |
@@ -1897,6 +1898,30 @@ Nur für eigene Feuerwehrfahrzeuge. Alle drei antworten mit derselben Übersicht
 | `DELETE /api/v1/vehicles/{id}/refit` | Umrüstung abbrechen, das Geld kommt ganz zurück und das Fahrzeug fährt heim |
 
 Fahrzeuge tragen `refits` (Prozent je Art) und `refitUntil`. Das Team setzt die Werte mit `PUT /api/v1/admin/vehicles/{id}/refits` `{ "TANK": 20, … }`.
+
+## Webforum
+
+Eigene Seite unter einer Subdomain mit eigener Sitzung. Lesen dürfen Gäste nur, wenn das Team es erlaubt. Schreiben braucht ein Konto, das alt genug und nicht stummgeschaltet ist.
+
+| Endpunkt unter `/api/v1/forum` | Bedeutung |
+|---|---|
+| `GET /info` | `me` (fehlt ohne Anmeldung), `open`, `guests`, Adresse des Spiels, `title`, `text` |
+| `GET` | Startseite: Bereiche, neueste Themen, Zahlen |
+| `GET /version?topic` | Zähler, an dem die Seite erkennt, ob es Neues gibt |
+| `GET /boards/{id}?page`, `GET /topics/{id}?page` | Bereich und Thema. Seite 0 eines Themas ist die mit dem ersten ungelesenen Beitrag |
+| `GET /posts/{id}`, `GET /search?q` | Stelle eines Beitrags (`id`, `topicId`, `page`) und Suche |
+| `POST /boards/{id}/topics` | `{ "title", "text" }`, Antwort `id` |
+| `POST /topics/{id}/posts` | `{ "text" }`, Antwort ist die Stelle des Beitrags |
+| `PUT /posts/{id}`, `DELETE /posts/{id}` | eigenen Beitrag ändern oder löschen, das Team auch fremde |
+| `POST /posts/{id}/report` | `{ "text" }`, meldet dem Team |
+| `PUT /topics/{id}`, `DELETE /topics/{id}` | nur Team: `{ "title", "board", "pinned", "closed" }` |
+| `PUT /topics/{id}/follow`, `DELETE …/follow` | Thema folgen, bei Antworten kommt eine Nachricht ins Postfach |
+| `POST /topics/{id}/read/{post}`, `POST /read` | gelesen bis zu diesem Beitrag, alles gelesen |
+| `POST /code` | im Spiel: `{ "state", "path" }`, Antwort `url` zurück ins Forum mit einem Code, der einmal und 60 Sekunden gilt |
+| `POST /login` | im Forum: `{ "code", "state" }`, beginnt die Sitzung |
+
+Verwaltung unter `/api/v1/admin/forum` (Recht „Kommunikation“): `GET`, `PUT /options`, `PUT /address`, `POST /address/check`, `POST /boards`, `PUT /boards/{id}`, `POST /boards/order`, `DELETE /boards/{id}?into&topics`.
+Gemeldete Beiträge erledigt `POST /api/v1/admin/moderation/posts/{id}/resolve`.
 
 ## Suchmaschinen
 

@@ -4,6 +4,7 @@ import de.leitstellelive.blueprints.BlueprintService.Mark;
 import de.leitstellelive.blueprints.StationPlanner.Draft;
 import de.leitstellelive.blueprints.StationPlanner.Item;
 import de.leitstellelive.buildings.BuildingService.Building;
+import de.leitstellelive.buildings.PlannedSites;
 import de.leitstellelive.content.Catalog.BuildingType;
 import de.leitstellelive.core.ApiException;
 import de.leitstellelive.moderation.TextFilter;
@@ -94,15 +95,29 @@ class BlueprintController {
     record ChangeRequest(boolean paused, @Min(value = 0, message = "Der Rest darf nicht negativ sein.") @Max(1_000_000_000_000L) long keep) {
     }
 
+    /**
+     * Was eine vorgeplante Wache mitbringt, wie es die Oberfläche beim Bauen wieder einsetzt.
+     *
+     * @param plan ohne Bauplatz, denn der lässt sich noch verschieben
+     */
+    record Wish(long keep, PlanRequest plan) {
+    }
+
+    /** @param replaces Vormerkung, an deren Stelle diese tritt, {@code null} ohne */
+    record SiteRequest(@Valid @NotNull StartRequest start, Long replaces) {
+    }
+
     private final StationReader reader;
     private final StationPlanner planner;
     private final BlueprintService blueprints;
+    private final PlannedSites sites;
     private final TextFilter filter;
 
-    BlueprintController(StationReader reader, StationPlanner planner, BlueprintService blueprints, TextFilter filter) {
+    BlueprintController(StationReader reader, StationPlanner planner, BlueprintService blueprints, PlannedSites sites, TextFilter filter) {
         this.reader = reader;
         this.planner = planner;
         this.blueprints = blueprints;
+        this.sites = sites;
         this.filter = filter;
     }
 
@@ -131,6 +146,25 @@ class BlueprintController {
         }
         BuildingType type = planner.station(body.plan.type);
         return blueprints.start(user.id(), type, body.name.strip(), body.plan.position(), body.plan.volunteer, body.plan.kind, body.plan.wanted(), body.plan.extras(), body.plan.marks(), body.keep);
+    }
+
+    /** Merkt die ganze Wache nur vor. Das kostet nichts und geht auch, wenn schon so viele Baupläne laufen wie erlaubt. */
+    @PostMapping("/sites")
+    List<PlannedSites.Site> plan(@AuthenticationPrincipal SessionUser user, @Valid @RequestBody SiteRequest body) {
+        blueprints.requireOpen();
+        StartRequest start = body.start;
+        filter.requireClean(start.name);
+        PlanRequest p = start.plan;
+        if (p.position() == null) {
+            throw ApiException.badRequest("Bitte wähle einen Bauplatz.");
+        }
+        BuildingType type = planner.station(p.type);
+        // Prüft, ob es alle Fahrzeuge und Ausbauten gibt. Gebaut wird später.
+        planner.draft(user.id(), type, p.kind, p.volunteer, p.wanted(), p.extras(), p.position());
+        p.marks();
+        sites.add(user.id(), type.key(), start.name.strip(), p.position(),
+                new Wish(start.keep, new PlanRequest(p.type, p.volunteer, p.kind, p.items, p.extensions, null, null)), body.replaces);
+        return sites.of(user.id());
     }
 
     @PutMapping("/{id}")

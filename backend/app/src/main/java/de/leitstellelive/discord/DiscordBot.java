@@ -6,6 +6,7 @@ import de.leitstellelive.core.GameEvents.BoardChanged;
 import de.leitstellelive.core.GameEvents.AllianceMembersRemoved;
 import de.leitstellelive.core.GameEvents.AllianceRequestsChanged;
 import de.leitstellelive.core.GameEvents.ChatMessageChanged;
+import de.leitstellelive.core.GameEvents.ForumChanged;
 import de.leitstellelive.core.GameEvents.MembershipChanged;
 import de.leitstellelive.core.GameEvents.MissionFinished;
 import de.leitstellelive.core.GameEvents.MissionShared;
@@ -102,10 +103,15 @@ import net.dv8tion.jda.api.entities.Member;
 import net.dv8tion.jda.api.entities.Message;
 import net.dv8tion.jda.api.entities.MessageEmbed;
 import net.dv8tion.jda.api.entities.Role;
+import net.dv8tion.jda.api.entities.channel.Channel;
 import net.dv8tion.jda.api.entities.channel.ChannelType;
+import net.dv8tion.jda.api.entities.channel.concrete.ForumChannel;
 import net.dv8tion.jda.api.entities.channel.concrete.TextChannel;
+import net.dv8tion.jda.api.entities.channel.concrete.ThreadChannel;
 import net.dv8tion.jda.api.entities.channel.middleman.StandardGuildMessageChannel;
 import net.dv8tion.jda.api.events.channel.ChannelDeleteEvent;
+import net.dv8tion.jda.api.events.channel.update.ChannelUpdateLockedEvent;
+import net.dv8tion.jda.api.events.channel.update.ChannelUpdateNameEvent;
 import net.dv8tion.jda.api.events.guild.GuildJoinEvent;
 import net.dv8tion.jda.api.events.guild.GuildReadyEvent;
 import net.dv8tion.jda.api.events.interaction.ModalInteractionEvent;
@@ -215,6 +221,8 @@ public class DiscordBot extends ListenerAdapter {
     private final DiscordQuestions questions;
     private final DiscordAlliances alliances;
     private final DiscordAllianceChat allianceChat;
+    private final DiscordForum forum;
+    private final AtomicBoolean foruming = new AtomicBoolean();
     private final GameAddress address;
     private final ModerationNews moderationNews;
     private final AllianceAds ads;
@@ -265,7 +273,7 @@ public class DiscordBot extends ListenerAdapter {
 
     DiscordBot(DiscordSettings settings, DiscordTickets tickets, DiscordTicketHelp ticketHelp, DiscordLinks links, DiscordRanks ranks, DiscordMirror mirror,
                DiscordModeration moderation, DiscordBase base, DiscordRooms rooms, DiscordLevels levels, DiscordGames games,
-               DiscordGiveaways giveaways, DiscordPulse pulse, DiscordCreators creatorList, DiscordQuestions questions, DiscordAlliances alliances, DiscordAllianceChat allianceChat, GameAddress address, ModerationNews moderationNews, AllianceAds ads, MilestoneService milestones, RewardService rewards, TikTokFeed tiktok, JdbcClient db, Presence presence,
+               DiscordGiveaways giveaways, DiscordPulse pulse, DiscordCreators creatorList, DiscordQuestions questions, DiscordAlliances alliances, DiscordAllianceChat allianceChat, DiscordForum forum, GameAddress address, ModerationNews moderationNews, AllianceAds ads, MilestoneService milestones, RewardService rewards, TikTokFeed tiktok, JdbcClient db, Presence presence,
                ObjectMapper mapper, @Value("${app.discord-url}") String url,
                @Value("${app.discord-gateway}") String gateway, @Value("${app.version}") String version) {
         this.settings = settings;
@@ -285,6 +293,7 @@ public class DiscordBot extends ListenerAdapter {
         this.questions = questions;
         this.alliances = alliances;
         this.allianceChat = allianceChat;
+        this.forum = forum;
         this.address = address;
         this.moderationNews = moderationNews;
         this.ads = ads;
@@ -497,10 +506,12 @@ public class DiscordBot extends ListenerAdapter {
     private void fail(String message) {
         error = message;
         status = Status.ERROR;
+        forum.offline();
     }
 
     private void disconnect() {
         allianceChat.lost();
+        forum.offline();
         JDA old = jda;
         jda = null;
         if (old != null) {
@@ -675,6 +686,7 @@ public class DiscordBot extends ListenerAdapter {
             }
         });
         chat();
+        forum();
     }
 
     private void chat() {
@@ -686,6 +698,24 @@ public class DiscordBot extends ListenerAdapter {
                 }
             } catch (RuntimeException e) {
                 LOG.warn("Verbundschat nicht abgeglichen: {}", e.getMessage());
+            }
+        });
+    }
+
+    /** Forum auf der Website und auf Discord, in Portionen, damit Tickets und Rollen nicht warten müssen. */
+    private void forum() {
+        once(foruming, () -> {
+            Application app = application;
+            // Während des Neuaufbaus verschwinden Kanäle, danach entstehen sie neu.
+            if (running.get()) {
+                return;
+            }
+            try {
+                if (guild().map(g -> forum.sync(g, app != null && app.content, (channel, body) -> patch("/channels/" + channel, body))).orElse(false)) {
+                    forum();
+                }
+            } catch (RuntimeException e) {
+                LOG.warn("Forum nicht abgeglichen: {}", e.getMessage());
             }
         });
     }
@@ -816,6 +846,13 @@ public class DiscordBot extends ListenerAdapter {
         }
     }
 
+    @TransactionalEventListener(fallbackExecution = true)
+    void onForum(ForumChanged event) {
+        if (status == Status.ONLINE) {
+            forum();
+        }
+    }
+
     @Override
     public void onReady(ReadyEvent event) {
         if (event.getJDA() == jda) {
@@ -882,6 +919,7 @@ public class DiscordBot extends ListenerAdapter {
     /** Nach einer neuen Sitzung: Was in der Zwischenzeit geschah, meldet Discord nicht von selbst. */
     private void reconcile() {
         allianceChat.lost();
+        forum.lost();
         alliances.reconnected();
         worker.execute(() -> {
             try {
@@ -900,6 +938,7 @@ public class DiscordBot extends ListenerAdapter {
     @Override
     public void onSessionDisconnect(SessionDisconnectEvent event) {
         allianceChat.lost();
+        forum.lost();
     }
 
     @Override
@@ -927,12 +966,37 @@ public class DiscordBot extends ListenerAdapter {
         mirror.channelDeleted(event.getChannel().getIdLong());
         rooms.gone(event.getChannel().getIdLong());
         alliances.channelDeleted(event.getChannel().getIdLong());
+        if (event.getChannel() instanceof ThreadChannel thread) {
+            Guild guild = event.getGuild();
+            long parent = thread.getParentChannel().getIdLong();
+            worker.execute(() -> forum.threadDeleted(guild, parent, thread.getIdLong()));
+        } else if (event.getChannel() instanceof ForumChannel channel) {
+            boolean rebuilding = running.get();
+            worker.execute(() -> forum.channelDeleted(channel.getIdLong(), rebuilding));
+        }
+    }
+
+    @Override
+    public void onChannelUpdateName(ChannelUpdateNameEvent event) {
+        forum(event.getChannel());
+    }
+
+    @Override
+    public void onChannelUpdateLocked(ChannelUpdateLockedEvent event) {
+        forum(event.getChannel());
+    }
+
+    private void forum(Channel changed) {
+        if (changed instanceof ThreadChannel thread && ours(thread.getGuild())) {
+            worker.execute(() -> forum.threadChanged(thread));
+        }
     }
 
     @Override
     public void onMessageDelete(MessageDeleteEvent event) {
         if (event.isFromGuild() && ours(event.getGuild())) {
             allianceChat.deleted(event.getMessageIdLong());
+            worker.execute(() -> forum.deleted(List.of(event.getMessageIdLong())));
         }
     }
 
@@ -940,6 +1004,7 @@ public class DiscordBot extends ListenerAdapter {
     public void onMessageBulkDelete(MessageBulkDeleteEvent event) {
         if (ours(event.getGuild())) {
             event.getMessageIds().forEach(id -> allianceChat.deleted(Long.parseLong(id)));
+            worker.execute(() -> forum.deleted(event.getMessageIds().stream().map(Long::parseLong).toList()));
         }
     }
 
@@ -953,6 +1018,11 @@ public class DiscordBot extends ListenerAdapter {
             return;
         }
         if (!moderation.inspect(event.getMessage(), false)) {
+            return;
+        }
+        if (event.getChannel() instanceof ThreadChannel thread && forum.here(thread)) {
+            levels.message(event.getMessage());
+            worker.execute(() -> forum.received(thread, event.getMessage()));
             return;
         }
         Optional<Long> alliance = allianceChat.alliance(event.getChannel().getIdLong());
@@ -1006,7 +1076,9 @@ public class DiscordBot extends ListenerAdapter {
     public void onMessageUpdate(MessageUpdateEvent event) {
         // Auch eine nachgeladene Vorschau meldet Discord als Änderung.
         if (event.getMessage().isEdited() && event.isFromGuild() && person(event.getMessage()) && ours(event.getGuild())) {
-            moderation.inspect(event.getMessage(), true);
+            if (moderation.inspect(event.getMessage(), true) && event.getChannel() instanceof ThreadChannel) {
+                worker.execute(() -> forum.edited(event.getMessage()));
+            }
         }
     }
 

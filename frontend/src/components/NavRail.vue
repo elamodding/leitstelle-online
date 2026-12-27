@@ -12,6 +12,7 @@ import { secondMode, secondRole } from '@/lib/second'
 import { hideVideo, mayShow, videoPlace } from '@/lib/videoWindow'
 import { useQuests } from '@/quests'
 import { useSecond } from '@/second'
+import { loadSubsites, subsites } from '@/subsites'
 import NavGroup from './NavGroup.vue'
 import UiIcon from './UiIcon.vue'
 
@@ -73,7 +74,7 @@ function outside(event: MouseEvent) {
   open.value = false
   group.value = undefined
 }
-onMounted(() => document.addEventListener('click', outside))
+onMounted(() => { document.addEventListener('click', outside); loadSubsites() })
 onBeforeUnmount(() => document.removeEventListener('click', outside))
 </script>
 
@@ -135,6 +136,7 @@ onBeforeUnmount(() => document.removeEventListener('click', outside))
       <button v-if="own && game.world.globalSchools.length && !viewedPlayer && !game.me?.practice" class="item" title="Schulen für alle Spieler, Lehrgänge beginnen von selbst" @click="game.dialog = { kind: 'globalSchools' }"><UiIcon name="school" :size="20" /><span>Schulen</span></button>
     </NavGroup>
     <button v-if="own && (all || game.inboxUnread)" class="item" :aria-label="`Postfach, ${game.inboxUnread} ungelesen`" @click="game.dialog = { kind: 'inbox' }"><UiIcon name="mail" :size="20" /><span>Post</span><b v-if="game.inboxUnread">{{ game.inboxUnread }}</b></button>
+    <a v-if="subsites.forum" class="item" :href="subsites.forum" target="_blank" rel="noopener" title="Das Forum in einem neuen Tab öffnen"><UiIcon name="chat" :size="20" /><span>Forum</span></a>
     <button
       class="item" data-guide="help" :aria-label="game.world.unreadTickets ? `Hilfe, ${game.world.unreadTickets} neue Antworten` : game.newsUnread ? 'Hilfe, Neuigkeiten ungelesen' : 'Hilfe'"
       @click="game.dialog = { kind: 'help', tab: game.world.unreadTickets ? 'tickets' : 'news' }"

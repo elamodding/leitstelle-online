@@ -32,7 +32,7 @@ public class SignIn {
     }
 
     /** Lehnt gesperrte Konten und Anschlüsse ab. */
-    void login(UserService.Login login, HttpServletRequest request, HttpServletResponse response) {
+    public void login(UserService.Login login, HttpServletRequest request, HttpServletResponse response) {
         Instant bannedUntil = login.bannedUntil();
         if (bannedUntil != null && bannedUntil.isAfter(Instant.now())) {
             String reason = login.banReason();

@@ -818,6 +818,18 @@ Liste ist nach der Installation leer.
 
 Nachrichten lassen sich nicht zurückholen, vor dem Senden fragt die Seite nach.
 
+### Forum
+
+Unter „Kommunikation“ → „Forum“. Es ist eine eigene Webseite, die Spieler melden sich mit ihrem Spielkonto an.
+
+- **Adresse:** Ab Werk „forum.“ vor der Domain des Spiels. Hier siehst du, ob sie erreichbar ist, und prüfst sie neu. Der Link im Spiel erscheint von selbst, sobald die Adresse antwortet. Was dafür am Server nötig ist, steht in der
+  [Installationsanleitung](../INSTALL.md#forum-auf-einer-eigenen-adresse)
+- **Zugang:** Forum öffnen oder schließen und festlegen, ob Gäste mitlesen. Nur dann finden es auch Suchmaschinen
+- **Bereiche:** Anlegen, sortieren, ändern und löschen. Beim Löschen wählst du, ob die Themen in einen anderen Bereich umziehen. In Bereichen „nur das Team“ eröffnet nur ihr Themen, antworten darf jeder
+- **Discord:** Je Bereich wählst du einen Forenkanal. Beiträge laufen dann in beide Richtungen, auch Änderungen und Löschungen. Vorhandene Beiträge holt der Bot ins Forum. Dafür braucht er den „Message Content Intent“
+- **Moderieren:** Direkt im Forum heftest du Themen an, schließt, verschiebst oder löschst sie. Gemeldete Beiträge stehen unter „Moderation“
+- **Grenzen:** „System“ → „Spieleinstellungen“ → „Forum“
+
 ### Pop-ups
 
 „Neues Pop-up“ legt eine Nachricht an, die bei allen Spielern als Fenster im Spiel aufgeht: sofort bei denen, die gerade spielen, bei den übrigen nach dem Anmelden, solange der Zeitraum läuft.
@@ -852,6 +864,10 @@ Gesperrte Konten und nicht bestätigte Adressen bekommen nichts. In den ersten 4
 warnt, danach bieten viele Mailprogramme auch selbst einen Knopf zum Abmelden an (nur mit HTTPS).
 
 ## Tickets
+
+Übernimmt jemand ein Ticket, steht der Name auf Discord vorn im Namen des Kanals, zum Beispiel „elias-ticket-0012“. Gibt jemand anderes das Ticket weiter, ändert er sich mit. Discord lässt je Kanal nur zwei Umbenennungen
+in zehn Minuten zu, danach holt der Bot es nach.
+
 
 Solange niemand vom Team ein neues Ticket übernommen oder beantwortet hat, antwortet darin die KI-Hilfe mit dem Wissen aus Handbuch, Einstellungen und Änderungsliste. Übernimmst du das Ticket oder antwortest du dem Spieler, ist
 sie still, eine interne Notiz zählt nicht. Schreibt der Spieler, dass sein Problem gelöst ist, schließt sie das Ticket. Voraussetzung ist ein Schlüssel unter „Server und KI“ → „KI“. Schalter und Grenzen stehen unter „System“.

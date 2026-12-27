@@ -2,6 +2,18 @@
 
 Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 
+## 0.96.0
+
+- **Forum:** Es läuft unter `forum.` vor der Domain des Spiels, bei `spiel.example.de` also unter `forum.spiel.example.de`. Eine andere Adresse tragt ihr unter „Kommunikation“ → „Forum“ ein
+- **DNS:** Legt beim Anbieter der Domain einen A-Eintrag für die Adresse auf den Server an. Zeigt er schon vor dem Update dorthin, richtet das Update die Seite samt Zertifikat selbst ein.
+  Sonst danach „Server und KI“ → „Domain und HTTPS“ → „Neu einrichten und reparieren“ starten
+- **Eigener Proxy davor:** Leitet die Adresse genauso weiter wie das Spiel, an denselben Port, und holt dort ein Zertifikat
+- **Discord:** Damit Beiträge von Discord ins Forum kommen, braucht der Bot im Entwicklerportal den „Message Content Intent“. Je Bereich wählt ihr den Forenkanal. Was dort schon steht, holt der Bot ins Forum
+- **Datenschutz:** Ist das Lesen ohne Anmeldung erlaubt, sind Beiträge und Spielernamen öffentlich, auch für Suchmaschinen. Beiträge gehen an Discord, und Beiträge von Discord stehen im Forum, ohne verknüpftes
+  Konto auf Wunsch ohne Namen. Nennt beides in eurer Datenschutzerklärung. Impressum und Datenschutzerklärung müssen auch vom Forum aus erreichbar sein
+- **Discord-Tickets:** Übernommene Tickets tragen den Namen des Zuständigen im Kanalnamen. Alle, die den Kanal sehen, sehen damit auch diesen Namen. Der Bot braucht dafür wie bisher das Recht „Kanäle verwalten“
+- Die Datenbankmigrationen V155 und V156 laufen automatisch
+
 ## 0.91.0
 
 - **Pop-ups an alle Spieler:** Unter „Kommunikation“ → „Pop-ups“ schreibt ihr eine Nachricht, die im Spiel als Fenster aufgeht. Einzelheiten stehen im [Admin-Handbuch](ADMIN-HANDBUCH.md#pop-ups)

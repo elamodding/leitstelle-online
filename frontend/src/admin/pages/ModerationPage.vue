@@ -7,7 +7,7 @@ import { formatUntil, isActive } from '../dates'
 import TabBar from '../components/TabBar.vue'
 import { useAdmin } from '../store'
 import { useTab } from '../tabs'
-import type { GraphicsWork, MessageCase, OwnMissionWork, ProfileCase, SoundsWork, Subject } from '../types'
+import type { GraphicsWork, MessageCase, OwnMissionWork, PostCase, ProfileCase, SoundsWork, Subject } from '../types'
 import GraphicsTab from './moderation/GraphicsTab.vue'
 import SoundsTab from './moderation/SoundsTab.vue'
 import MissionsTab from './moderation/MissionsTab.vue'
@@ -20,11 +20,12 @@ const graphics = ref<GraphicsWork>()
 const sounds = ref<SoundsWork>()
 const missions = ref<OwnMissionWork>()
 const profiles = ref<ProfileCase[]>([])
+const posts = ref<PostCase[]>([])
 const { tabs, tab, open } = useTab('moderation')
 let timer: ReturnType<typeof setInterval> | undefined
 
 const both = (work?: { pending: unknown[]; reports: unknown[] }) => (work?.pending.length ?? 0) + (work?.reports.length ?? 0)
-const counts = computed(() => ({ meldungen: (messages.value?.length ?? 0) + profiles.value.length, grafiken: both(graphics.value), toene: both(sounds.value), einsaetze: both(missions.value) }))
+const counts = computed(() => ({ meldungen: (messages.value?.length ?? 0) + profiles.value.length + posts.value.length, grafiken: both(graphics.value), toene: both(sounds.value), einsaetze: both(missions.value) }))
 
 async function load() {
   const [result, work, built, heard] = await Promise.all([admin.attempt(adminApi.reports), admin.attempt(adminApi.graphics), admin.attempt(adminApi.ownMissions), admin.attempt(adminApi.sounds)])
@@ -34,6 +35,7 @@ async function load() {
   if (!result) return
   messages.value = result.messages
   profiles.value = result.profiles
+  posts.value = result.posts
 }
 onMounted(async () => {
   timer = setInterval(() => document.hidden || void load(), REFRESH_MS)
@@ -57,7 +59,7 @@ const history = (s: Subject) => [
     <SoundsTab v-else-if="tab === 'toene'" v-model="sounds" />
     <MissionsTab v-else-if="tab === 'einsaetze'" v-model="missions" />
     <template v-else-if="tab === 'meldungen'">
-      <div v-if="messages?.length || profiles.length" class="boxes cases">
+      <div v-if="messages?.length || profiles.length || posts.length" class="boxes cases">
         <article v-for="item in messages" :key="`m${item.messageId}`" class="box">
           <div class="page-head">
             <h2>Nachricht von {{ item.subject.name }}</h2>
@@ -71,7 +73,19 @@ const history = (s: Subject) => [
             </li>
           </ul>
           <p class="muted">Gemeldet von <template v-for="(r, i) in item.reporters" :key="r.id">{{ i ? ', ' : '' }}<button v-if="admin.can('PLAYERS_VIEW')" type="button" class="link" @click="admin.go('spieler', r.id)">{{ r.name }}</button><template v-else>{{ r.name }}</template></template></p>
-          <MeasureForm resolves message :apply="(body) => adminApi.resolveMessage(item.messageId, body)" @done="load" />
+          <MeasureForm resolves message="Nachricht" :apply="(body) => adminApi.resolveMessage(item.messageId, body)" @done="load" />
+        </article>
+        <article v-for="item in posts" :key="`f${item.postId}`" class="box">
+          <div class="page-head">
+            <h2>Forum: Beitrag von {{ item.subject?.name ?? item.author ?? 'jemandem auf Discord' }}</h2>
+            <button v-if="item.subject && admin.can('PLAYERS_VIEW')" class="btn btn-small" @click="admin.go('spieler', item.subject.id)">Profil</button>
+          </div>
+          <p class="muted">Thema „{{ item.title }}“ in „{{ item.board }}“, {{ formatDateTime(item.at) }} · {{ item.subject ? history(item.subject) : 'auf Discord geschrieben, ohne Spielkonto' }}</p>
+          <p class="post">{{ item.text }}</p>
+          <ul class="context">
+            <li v-for="r in item.reporters" :key="r.id"><time class="muted">{{ formatDateTime(r.at) }}</time><span><strong>{{ r.name }}</strong>: {{ r.reason }}</span></li>
+          </ul>
+          <MeasureForm resolves message="Beitrag" :none="!item.subject" :apply="(body) => adminApi.resolvePost(item.postId, body)" @done="load" />
         </article>
         <article v-for="item in profiles" :key="`p${item.subject.id}`" class="box">
           <div class="page-head">
@@ -85,7 +99,7 @@ const history = (s: Subject) => [
           <MeasureForm resolves :apply="(body) => adminApi.resolveProfile(item.subject.id, body)" @done="load" />
         </article>
       </div>
-      <p v-if="messages && !messages.length && !profiles.length" class="empty">Keine offenen Meldungen.</p>
+      <p v-if="messages && !messages.length && !profiles.length && !posts.length" class="empty">Keine offenen Meldungen.</p>
     </template>
 
     <WordsTab v-else />
@@ -99,4 +113,5 @@ const history = (s: Subject) => [
 .context li { display: flex; gap: 10px; padding: 3px 8px; border-left: 3px solid transparent; overflow-wrap: anywhere; }
 .context time { flex: none; }
 .context .reported { border-color: var(--brand-red); background: #3a1316; }
+.post { max-height: 260px; overflow: auto; padding: 8px; border-left: 3px solid var(--brand-red); background: #3a1316; white-space: pre-wrap; overflow-wrap: anywhere; }
 </style>

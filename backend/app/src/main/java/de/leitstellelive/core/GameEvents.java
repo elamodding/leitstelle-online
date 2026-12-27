@@ -284,4 +284,8 @@ public final class GameEvents {
      */
     public record MissionDeleted(Set<Long> userIds, long missionId) {
     }
+
+    /** Im öffentlichen Forum gibt es etwas, das nach Discord muss. */
+    public record ForumChanged() {
+    }
 }

@@ -200,7 +200,7 @@ public class BlueprintService {
     private void requireSpace(long userId) {
         long most = settings.getLong("blueprints.max");
         if (of(userId).size() >= most) {
-            throw ApiException.conflict("Mehr als " + most + " Baupläne gehen nicht zugleich. Warte, bis einer fertig ist, oder brich einen ab.");
+            throw ApiException.conflict("Mehr als " + most + " Baupläne gehen nicht zugleich. Warte, bis einer fertig ist, brich einen ab oder plane die Wache nur vor.");
         }
     }
 

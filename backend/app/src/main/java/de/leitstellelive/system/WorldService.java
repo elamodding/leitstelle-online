@@ -186,6 +186,7 @@ public class WorldService {
         limits.put("videoMegabytes", settings.getLong("videos.maxMegabytes"));
         limits.put("videoLinks", settings.getLong("videos.maxLinks"));
         limits.put("plannedSites", settings.getLong("sites.max"));
+        limits.put("blueprints", settings.getLong("blueprints.max"));
         for (String size : List.of("Car", "Van", "Truck", "Heavy")) {
             limits.put("speed" + size, settings.getLong("speed." + size.toLowerCase(Locale.ROOT)));
         }

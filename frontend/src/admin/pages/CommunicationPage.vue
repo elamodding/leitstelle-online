@@ -8,6 +8,7 @@ import { useAdmin } from '../store'
 import { useTab } from '../tabs'
 import type { Communication } from '../types'
 import AnnouncementList from './communication/AnnouncementList.vue'
+import ForumPanel from './communication/ForumPanel.vue'
 import MessageForm from './communication/MessageForm.vue'
 import NewsletterPanel from './communication/NewsletterPanel.vue'
 import NewsList from './communication/NewsList.vue'
@@ -27,7 +28,8 @@ onMounted(load)
   <section class="page">
     <div class="page-head"><h1>Kommunikation</h1></div>
     <TabBar :tabs="tabs" :tab="tab" @open="open($event as typeof tab)" />
-    <template v-if="data">
+    <ForumPanel v-if="tab === 'forum'" />
+    <template v-else-if="data">
       <AnnouncementList v-if="tab === 'ankuendigungen'" :items="data.announcements" @changed="load" />
       <PopupList v-else-if="tab === 'popups'" :items="data.popups" @changed="load" />
       <NewsList v-else-if="tab === 'neuigkeiten'" :items="data.news" @changed="load" />

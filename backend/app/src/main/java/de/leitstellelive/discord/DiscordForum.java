@@ -1,0 +1,681 @@
+package de.leitstellelive.discord;
+
+import de.leitstellelive.chat.ChatService;
+import de.leitstellelive.core.ApiException;
+import de.leitstellelive.core.Sql;
+import de.leitstellelive.forum.ForumAccess;
+import de.leitstellelive.forum.ForumBoards;
+import de.leitstellelive.forum.ForumSite;
+import de.leitstellelive.forum.ForumWriter;
+import de.leitstellelive.forum.ForumWriter.Member;
+import java.sql.Types;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Comparator;
+import java.util.EnumSet;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.OptionalLong;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.BiConsumer;
+import java.util.stream.Collectors;
+import net.dv8tion.jda.api.EmbedBuilder;
+import net.dv8tion.jda.api.Permission;
+import net.dv8tion.jda.api.entities.Guild;
+import net.dv8tion.jda.api.entities.Message;
+import net.dv8tion.jda.api.entities.MessageEmbed;
+import net.dv8tion.jda.api.entities.channel.concrete.Category;
+import net.dv8tion.jda.api.entities.channel.concrete.ForumChannel;
+import net.dv8tion.jda.api.entities.channel.concrete.ThreadChannel;
+import net.dv8tion.jda.api.exceptions.ErrorResponseException;
+import net.dv8tion.jda.api.requests.ErrorResponse;
+import net.dv8tion.jda.api.requests.restaction.ChannelAction;
+import net.dv8tion.jda.api.requests.restaction.ForumPostAction;
+import net.dv8tion.jda.api.utils.messages.MessageCreateData;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Component;
+
+/**
+ * Gleicht das Forum der Website mit Forenkanälen auf Discord ab, in beide Richtungen. Ein Bereich ist dort ein Forenkanal, ein Thema ein Beitrag darin und jede
+ * Antwort eine Nachricht. Alles läuft nacheinander im Arbeiter des Bots, dadurch überholt keine Änderung eine andere.
+ */
+@Component
+public class DiscordForum {
+
+    /** @param name ohne Raute */
+    public record Channel(String id, String name) {
+    }
+
+    /**
+     * @param online   der Bot ist mit einem Server verbunden
+     * @param readable er darf Nachrichtentexte lesen, sonst kommt von Discord nichts auf die Website
+     * @param ready    der Server ist eingerichtet, erst dann legt der Bot selbst Kanäle an
+     * @param channels alle Forenkanäle des Servers
+     */
+    public record Status(boolean online, boolean readable, boolean ready, String server, List<Channel> channels) {
+    }
+
+    private record Board(long id, String name, String description, boolean teamOnly, Long channel, boolean own, boolean stale) {
+    }
+
+    /** @param read bis zu dieser Nachricht gelesen */
+    private record Known(long id, long thread, long read, Instant last) {
+    }
+
+    private record Topic(long id, String title, boolean closed, long board, long post, String text, String author, boolean gone) {
+    }
+
+    private record Post(long id, long topic, long channel, long thread, String author, String text, Long message, boolean opening) {
+    }
+
+    private static final Logger LOG = LoggerFactory.getLogger(DiscordForum.class);
+    static final String CATEGORY = "category:forum";
+    private static final int BATCH = 10;
+    private static final int THREADS = 15;
+    private static final int HISTORY = 100;
+    private static final int NOTICE_SECONDS = 20;
+    /** So lange zurück sucht das Nachholen auch nach geänderten und gelöschten Nachrichten. */
+    private static final Duration RECENT = Duration.ofDays(3);
+    private static final int EMBED = 4000;
+    /** Bereiche, die gerade abgeglichen werden dürfen. */
+    private static final String SYNCED = " JOIN forum_boards b ON b.id = t.board_id AND b.synced AND b.discord_channel IS NOT NULL ";
+    private static final String DUE = " (t.discord_retry IS NULL OR t.discord_retry < now()) ";
+    private static final String AUTHOR = "coalesce((SELECT name FROM users WHERE id = p.user_id), p.discord_name, 'Gelöschtes Konto') AS author ";
+
+    private final JdbcClient db;
+    private final DiscordSettings settings;
+    private final DiscordLinks links;
+    private final DiscordAlliances alliances;
+    private final ChatService chat;
+    private final ForumAccess access;
+    private final ForumBoards boards;
+    private final ForumWriter writer;
+    private final ForumSite site;
+    /** Kanäle ohne Lücke. In den übrigen wartet eine neue Nachricht aufs Nachholen, sonst käme sie vor den älteren. */
+    private final Set<Long> current = ConcurrentHashMap.newKeySet();
+    private final AtomicInteger breaks = new AtomicInteger();
+    /** In diesem Durchgang schon auf Änderungen geprüft, denn er geht über mehrere Schritte. */
+    private final Set<Long> checked = new HashSet<>();
+    /** In diesem Durchgang nicht übernommen, etwa weil der Verfasser gesperrt ist. */
+    private final Set<Long> refused = new HashSet<>();
+    private volatile Status status = new Status(false, false, false, null, List.of());
+
+    DiscordForum(JdbcClient db, DiscordSettings settings, DiscordLinks links, DiscordAlliances alliances, ChatService chat, ForumAccess access, ForumBoards boards,
+                 ForumWriter writer, ForumSite site) {
+        this.db = db;
+        this.settings = settings;
+        this.links = links;
+        this.alliances = alliances;
+        this.chat = chat;
+        this.access = access;
+        this.boards = boards;
+        this.writer = writer;
+        this.site = site;
+    }
+
+    public Status status() {
+        return status;
+    }
+
+    void offline() {
+        status = new Status(false, false, false, null, List.of());
+        lost();
+    }
+
+    void seen(Guild guild, boolean readable) {
+        status = new Status(true, readable, ready(guild), guild.getName(), guild.getForumChannels().stream().map(c -> new Channel(c.getId(), c.getName())).toList());
+    }
+
+    private boolean ready(Guild guild) {
+        return settings.object(guild.getIdLong(), "text:welcome").isPresent();
+    }
+
+    /** Ab jetzt kann etwas fehlen. */
+    void lost() {
+        breaks.incrementAndGet();
+        current.clear();
+    }
+
+    /**
+     * Ein Schritt des Abgleichs.
+     *
+     * @param readable der Bot darf Nachrichtentexte lesen
+     * @param patch    ändert einen Kanal über seine Kennung, auch einen archivierten Beitrag, den die Bibliothek nicht kennt
+     * @return ob noch etwas wartet
+     */
+    boolean sync(Guild guild, boolean readable, BiConsumer<Long, Map<String, ?>> patch) {
+        seen(guild, readable);
+        if (!access.options().discord()) {
+            current.clear();
+            return false;
+        }
+        channels(guild);
+        // Ein ausgeschalteter Bereich hat danach eine Lücke.
+        current.retainAll(synced().stream().map(Board::channel).filter(java.util.Objects::nonNull).toList());
+        boolean more = readable && missed(guild);
+        return gone(guild, patch) | topics(guild) | posts(guild, patch) | changes(guild, patch) | more;
+    }
+
+    // ---- Kanäle
+
+    private List<Board> synced() {
+        return db.sql("SELECT * FROM forum_boards WHERE synced ORDER BY position, id").query((rs, i) -> new Board(rs.getLong("id"), rs.getString("name"),
+                rs.getString("description"), rs.getBoolean("team_only"), Sql.nullableLong(rs, "discord_channel"), rs.getBoolean("discord_own"), rs.getBoolean("discord_stale"))).list();
+    }
+
+    private void channels(Guild guild) {
+        for (Board board : synced()) {
+            ForumChannel channel = board.channel == null ? null : guild.getForumChannelById(board.channel);
+            try {
+                if (channel == null) {
+                    if (board.channel != null) {
+                        // Anderer Server gewählt oder ohne Verbindung gelöscht.
+                        boards.unlink(board.id);
+                    }
+                    if (ready(guild)) {
+                        create(guild, board);
+                    }
+                } else if (board.own && board.stale) {
+                    channel.getManager().setName(name(board)).setTopic(board.description).complete();
+                    rights(guild, channel, board);
+                    db.sql("UPDATE forum_boards SET discord_stale = false WHERE id = :id").param("id", board.id).update();
+                }
+            } catch (RuntimeException e) {
+                LOG.warn("Forenkanal für {} nicht angelegt oder geändert: {}", board.name, e.getMessage());
+                problem(board.id, "Der Kanal ließ sich nicht anlegen oder ändern: " + reason(e));
+            }
+        }
+    }
+
+    private static String name(Board board) {
+        return DiscordLayout.normal("💬┃" + board.name);
+    }
+
+    private void create(Guild guild, Board board) {
+        OptionalLong known = settings.object(guild.getIdLong(), CATEGORY);
+        Category category = known.isPresent() ? guild.getCategoryById(known.getAsLong()) : null;
+        if (category == null) {
+            category = guild.createCategory(settings.current().options().category("💬 Forum")).complete();
+            settings.remember(guild.getIdLong(), CATEGORY, category.getIdLong());
+        }
+        ChannelAction<ForumChannel> action = guild.createForumChannel(name(board), category).setTopic(board.description)
+                .addPermissionOverride(guild.getSelfMember(), EnumSet.of(Permission.VIEW_CHANNEL, Permission.MESSAGE_SEND, Permission.MESSAGE_SEND_IN_THREADS), Set.of());
+        if (board.teamOnly) {
+            action = action.addPermissionOverride(guild.getPublicRole(), Set.of(), Set.of(Permission.MESSAGE_SEND));
+            for (var role : staff(guild)) {
+                action = action.addPermissionOverride(role, Set.of(Permission.MESSAGE_SEND), Set.of());
+            }
+        }
+        long id = action.complete().getIdLong();
+        db.sql("UPDATE forum_boards SET discord_channel = :channel, discord_own = true, discord_stale = false, discord_error = NULL WHERE id = :id")
+                .param("channel", id).param("id", board.id).update();
+    }
+
+    private void rights(Guild guild, ForumChannel channel, Board board) {
+        if (board.teamOnly) {
+            channel.upsertPermissionOverride(guild.getPublicRole()).deny(Permission.MESSAGE_SEND).complete();
+            staff(guild).forEach(r -> channel.upsertPermissionOverride(r).grant(Permission.MESSAGE_SEND).complete());
+        } else if (channel.getPermissionOverride(guild.getPublicRole()) != null) {
+            channel.upsertPermissionOverride(guild.getPublicRole()).clear(Permission.MESSAGE_SEND).complete();
+        }
+    }
+
+    private List<net.dv8tion.jda.api.entities.Role> staff(Guild guild) {
+        return DiscordSetup.STAFF.stream().map(k -> settings.object(guild.getIdLong(), k)).filter(OptionalLong::isPresent).map(id -> guild.getRoleById(id.getAsLong()))
+                .filter(java.util.Objects::nonNull).toList();
+    }
+
+    /** @param rebuilding der Server wird gerade neu aufgebaut, dann entstehen die Kanäle danach von selbst neu */
+    void channelDeleted(long channel, boolean rebuilding) {
+        current.remove(channel);
+        db.sql("SELECT id FROM forum_boards WHERE discord_channel = :id").param("id", channel).query(Long.class).optional().ifPresent(board -> {
+            if (rebuilding) {
+                boards.unlink(board);
+            } else {
+                boards.channelDeleted(channel);
+            }
+        });
+    }
+
+    private void problem(long board, String text) {
+        db.sql("UPDATE forum_boards SET discord_error = :text WHERE id = :id").param("text", DiscordTickets.cut(text, 400)).param("id", board).update();
+    }
+
+    private static String reason(RuntimeException e) {
+        return e instanceof ErrorResponseException r ? r.getMeaning() : e.getMessage();
+    }
+
+    // ---- Website nach Discord
+
+    /** Gelöschte und umgezogene Themen und gelöschte Beiträge verschwinden auf Discord. */
+    private boolean gone(Guild guild, BiConsumer<Long, Map<String, ?>> patch) {
+        List<Long> moved = db.sql("SELECT thread_id FROM forum_gone LIMIT :limit").param("limit", BATCH).query(Long.class).list();
+        for (long thread : moved) {
+            if (delete(guild, thread)) {
+                db.sql("DELETE FROM forum_gone WHERE thread_id = :id").param("id", thread).update();
+            }
+        }
+        List<Known> topics = db.sql("SELECT t.* FROM forum_topics t" + SYNCED + "WHERE t.deleted_at IS NOT NULL AND t.discord_thread IS NOT NULL AND" + DUE
+                + "ORDER BY t.id LIMIT :limit").param("limit", BATCH).query(DiscordForum::known).list();
+        for (Known topic : topics) {
+            if (delete(guild, topic.thread)) {
+                db.sql("UPDATE forum_topics SET discord_thread = NULL WHERE id = :id").param("id", topic.id).update();
+            } else {
+                later(topic.id);
+            }
+        }
+        List<Post> posts = select("p.deleted_at IS NOT NULL AND p.discord_message IS NOT NULL");
+        for (Post post : posts) {
+            attempt(post.topic, post.id, () -> {
+                ThreadChannel thread = open(guild, post.channel, post.thread, patch);
+                if (thread != null) {
+                    ignoring(ErrorResponse.UNKNOWN_MESSAGE, () -> thread.deleteMessageById(post.message).complete());
+                }
+                db.sql("UPDATE forum_posts SET discord_message = NULL, dirty = false WHERE id = :id").param("id", post.id).update();
+            });
+        }
+        return moved.size() == BATCH || topics.size() == BATCH || posts.size() == BATCH;
+    }
+
+    /** @return ob es den Beitrag auf Discord jetzt nicht mehr gibt */
+    private boolean delete(Guild guild, long thread) {
+        try {
+            // Auch archivierte Beiträge, die die Bibliothek nicht kennt.
+            ThreadChannel known = guild.getThreadChannelById(thread);
+            if (known != null) {
+                known.delete().complete();
+                return true;
+            }
+            for (ForumChannel channel : guild.getForumChannels()) {
+                ThreadChannel old = archived(channel, thread);
+                if (old != null) {
+                    old.delete().complete();
+                    return true;
+                }
+            }
+            return true;
+        } catch (ErrorResponseException e) {
+            if (e.getErrorResponse() == ErrorResponse.UNKNOWN_CHANNEL) {
+                return true;
+            }
+            LOG.warn("Thema auf Discord nicht gelöscht: {}", e.getMessage());
+        } catch (RuntimeException e) {
+            LOG.warn("Thema auf Discord nicht gelöscht: {}", e.getMessage());
+        }
+        return false;
+    }
+
+    private static void ignoring(ErrorResponse expected, Runnable work) {
+        try {
+            work.run();
+        } catch (ErrorResponseException e) {
+            if (e.getErrorResponse() != expected) {
+                throw e;
+            }
+        }
+    }
+
+    private static ThreadChannel archived(ForumChannel channel, long id) {
+        for (ThreadChannel thread : channel.retrieveArchivedPublicThreadChannels()) {
+            if (thread.getIdLong() == id) {
+                return thread;
+            }
+        }
+        return null;
+    }
+
+    /** Der Beitrag auf Discord, wieder geöffnet, falls er archiviert war. {@code null}, wenn es ihn nicht mehr gibt. */
+    private static ThreadChannel open(Guild guild, long channel, long id, BiConsumer<Long, Map<String, ?>> patch) {
+        ThreadChannel thread = guild.getThreadChannelById(id);
+        if (thread == null) {
+            ForumChannel forum = guild.getForumChannelById(channel);
+            thread = forum == null ? null : archived(forum, id);
+        }
+        if (thread != null && thread.isArchived()) {
+            patch.accept(id, Map.of("archived", false));
+        }
+        return thread;
+    }
+
+    /** Neue Themen. */
+    private boolean topics(Guild guild) {
+        List<Topic> topics = db.sql("SELECT t.*, p.id AS post, p.text, p.deleted_at IS NOT NULL AS gone, " + AUTHOR + "FROM forum_topics t" + SYNCED
+                        + "JOIN forum_posts p ON p.topic_id = t.id AND p.opening WHERE t.deleted_at IS NULL AND t.discord_thread IS NULL AND" + DUE
+                        + "ORDER BY t.id LIMIT :limit").param("limit", BATCH)
+                .query((rs, i) -> new Topic(rs.getLong("id"), rs.getString("title"), rs.getBoolean("closed"), rs.getLong("board_id"), rs.getLong("post"), rs.getString("text"),
+                        rs.getString("author"), rs.getBoolean("gone"))).list();
+        for (Topic topic : topics) {
+            attempt(topic.id, null, () -> {
+                long id = db.sql("SELECT discord_channel FROM forum_boards WHERE id = :id").param("id", topic.board).query(Long.class).single();
+                ForumChannel channel = guild.getForumChannelById(id);
+                if (channel == null) {
+                    throw new IllegalStateException("Den Kanal gibt es auf Discord nicht.");
+                }
+                ForumPostAction action = channel.createForumPost(topic.title, MessageCreateData.fromEmbeds(
+                        embed(guild, topic.id, topic.post, topic.author, topic.gone ? "*Der erste Beitrag wurde gelöscht.*" : topic.text)));
+                if (channel.isTagRequired() && !channel.getAvailableTags().isEmpty()) {
+                    action = action.setTags(channel.getAvailableTags().get(0));
+                }
+                ThreadChannel thread = action.complete().getThreadChannel();
+                db.sql("UPDATE forum_topics SET discord_thread = :thread, discord_read = :thread, dirty = closed WHERE id = :id").param("thread", thread.getIdLong())
+                        .param("id", topic.id).update();
+                if (!topic.gone) {
+                    db.sql("UPDATE forum_posts SET discord_message = :message WHERE id = :id").param("message", thread.getIdLong()).param("id", topic.post).update();
+                }
+            });
+        }
+        return topics.size() == BATCH;
+    }
+
+    /** Neue und geänderte Beiträge. */
+    private boolean posts(Guild guild, BiConsumer<Long, Map<String, ?>> patch) {
+        List<Post> posts = select("p.deleted_at IS NULL AND (p.discord_message IS NULL OR p.dirty)");
+        Set<Long> stuck = new HashSet<>();
+        for (Post post : posts) {
+            // Scheitert einer, warten die folgenden desselben Themas, damit die Reihenfolge stimmt.
+            if (!stuck.contains(post.topic) && !attempt(post.topic, post.id, () -> {
+                ThreadChannel thread = open(guild, post.channel, post.thread, patch);
+                if (thread == null) {
+                    writer.threadDeleted(post.thread);
+                    return;
+                }
+                MessageEmbed embed = embed(guild, post.topic, post.id, post.author, post.text);
+                if (post.message == null) {
+                    long id = thread.sendMessageEmbeds(embed).setAllowedMentions(Set.of()).complete().getIdLong();
+                    db.sql("UPDATE forum_posts SET discord_message = :message, dirty = false WHERE id = :id").param("message", id).param("id", post.id).update();
+                } else {
+                    ignoring(ErrorResponse.UNKNOWN_MESSAGE, () -> thread.editMessageEmbedsById(post.message, embed).complete());
+                    // Hat jemand inzwischen noch einmal geändert, bleibt der Beitrag vorgemerkt.
+                    db.sql("UPDATE forum_posts SET dirty = false WHERE id = :id AND text = :text").param("id", post.id).param("text", post.text).update();
+                }
+            })) {
+                stuck.add(post.topic);
+            }
+        }
+        return posts.size() == BATCH && stuck.size() < BATCH;
+    }
+
+    /** Titel und Sperre. */
+    private boolean changes(Guild guild, BiConsumer<Long, Map<String, ?>> patch) {
+        record Change(long id, long thread, String title, boolean closed) {
+        }
+        List<Change> changes = db.sql("SELECT t.* FROM forum_topics t" + SYNCED + "WHERE t.deleted_at IS NULL AND t.dirty AND t.discord_thread IS NOT NULL AND" + DUE
+                + "ORDER BY t.id LIMIT :limit").param("limit", BATCH)
+                .query((rs, i) -> new Change(rs.getLong("id"), rs.getLong("discord_thread"), rs.getString("title"), rs.getBoolean("closed"))).list();
+        for (Change change : changes) {
+            attempt(change.id, null, () -> {
+                patch.accept(change.thread, Map.of("name", change.title, "locked", change.closed, "archived", false));
+                db.sql("UPDATE forum_topics SET dirty = false WHERE id = :id AND title = :title AND closed = :closed").param("id", change.id).param("title", change.title)
+                        .param("closed", change.closed).update();
+            });
+        }
+        return changes.size() == BATCH;
+    }
+
+    private List<Post> select(String which) {
+        return db.sql("SELECT p.*, t.discord_thread, b.discord_channel, " + AUTHOR + "FROM forum_posts p JOIN forum_topics t ON t.id = p.topic_id" + SYNCED
+                        + "WHERE t.deleted_at IS NULL AND t.discord_thread IS NOT NULL AND NOT (p.from_discord AND p.discord_message IS NOT NULL AND p.deleted_at IS NULL) AND " + which
+                        + " AND NOT (p.opening AND p.discord_message IS NULL) AND" + DUE + "ORDER BY p.id LIMIT :limit").param("limit", BATCH)
+                .query((rs, i) -> new Post(rs.getLong("id"), rs.getLong("topic_id"), rs.getLong("discord_channel"), rs.getLong("discord_thread"), rs.getString("author"),
+                        rs.getString("text"), Sql.nullableLong(rs, "discord_message"), rs.getBoolean("opening"))).list();
+    }
+
+    private boolean attempt(long topic, Long post, Runnable work) {
+        try {
+            work.run();
+            db.sql("UPDATE forum_boards SET discord_error = NULL WHERE discord_error IS NOT NULL AND id = (SELECT board_id FROM forum_topics WHERE id = :id)").param("id", topic).update();
+            return true;
+        } catch (RuntimeException e) {
+            LOG.warn("Thema {} (Beitrag {}) nicht nach Discord gebracht: {}", topic, post, e.getMessage());
+            later(topic);
+            db.sql("SELECT board_id FROM forum_topics WHERE id = :id").param("id", topic).query(Long.class).optional()
+                    .ifPresent(b -> problem(b, "Ein Beitrag kam nicht auf Discord an, der Bot versucht es weiter: " + reason(e)));
+            return false;
+        }
+    }
+
+    private void later(long topic) {
+        db.sql("UPDATE forum_topics SET discord_retry = now() + interval '10 minutes' WHERE id = :id").param("id", topic).update();
+    }
+
+    private MessageEmbed embed(Guild guild, long topic, long post, String author, String text) {
+        return DiscordEmbeds.of(guild.getJDA().getSelfUser(), settings.current().options().rgb()).setAuthor(DiscordTickets.cut(author, 200),
+                        site.link("/thema/" + topic + "?beitrag=" + post).orElse(null)).setDescription(DiscordTickets.cut(text, EMBED))
+                .setFooter("Im Forum auf der Website geschrieben").build();
+    }
+
+    // ---- Discord zur Website
+
+    /** Ob dieser Kanal ein Beitrag in einem abgeglichenen Forenkanal ist. */
+    boolean here(ThreadChannel thread) {
+        return thread.getParentChannel() instanceof ForumChannel && board(thread.getParentChannel().getIdLong()) != null;
+    }
+
+    private Long board(long channel) {
+        return !access.options().discord() ? null
+                : db.sql("SELECT id FROM forum_boards WHERE discord_channel = :id AND synced").param("id", channel).query(Long.class).optional().orElse(null);
+    }
+
+    /** Gerade geschrieben. */
+    void received(ThreadChannel thread, Message message) {
+        Long board = board(thread.getParentChannel().getIdLong());
+        // Mit Lücke bringt das Nachholen sie mit.
+        if (board == null || !current.contains(thread.getParentChannel().getIdLong())) {
+            return;
+        }
+        if (!writer.knows(thread.getIdLong())) {
+            if (thread.getOwnerIdLong() == thread.getGuild().getSelfMember().getIdLong()) {
+                return;
+            }
+            if (message.getIdLong() == thread.getIdLong()) {
+                answer(message, start(board, thread, message));
+            } else {
+                fill(board, thread, null);
+            }
+            return;
+        }
+        answer(message, take(thread.getIdLong(), message));
+        read(thread.getIdLong(), message.getIdLong());
+    }
+
+    private static void answer(Message message, String refusal) {
+        if (refusal != null) {
+            message.replyEmbeds(new EmbedBuilder().setColor(DiscordEmbeds.CLOSED).setDescription("Nicht auf der Website angekommen: " + refusal).build())
+                    .queue(m -> m.delete().queueAfter(NOTICE_SECONDS, TimeUnit.SECONDS, null, e -> { }), e -> LOG.debug("Hinweis nicht gesendet: {}", e.getMessage()));
+        }
+    }
+
+    /** @return Grund, warum es nicht ging, sonst {@code null} */
+    private String start(long board, ThreadChannel thread, Message message) {
+        String text = text(message);
+        String refusal = refusal(message);
+        if (refusal == null) {
+            writer.openOnDiscord(board, thread.getIdLong(), thread.getName(), thread.isLocked(), member(message), text.isEmpty() ? "*(ohne Text)*" : text,
+                    message.getTimeCreated().toInstant());
+        }
+        return refusal;
+    }
+
+    private String take(long thread, Message message) {
+        String text = text(message);
+        String refusal = text.isEmpty() ? null : refusal(message);
+        if (!text.isEmpty() && refusal == null) {
+            writer.replyOnDiscord(thread, message.getIdLong(), member(message), text, message.getTimeCreated().toInstant());
+        }
+        return refusal;
+    }
+
+    private String refusal(Message message) {
+        DiscordLinks.Link link = links.ofMember(message.getAuthor().getIdLong()).orElse(null);
+        if (link == null) {
+            return null;
+        }
+        if (alliances.banned(link.userId())) {
+            return "Dein Spielkonto ist gesperrt.";
+        }
+        try {
+            chat.requireNotMuted(link.userId());
+            return null;
+        } catch (ApiException e) {
+            return e.getMessage();
+        }
+    }
+
+    private Member member(Message message) {
+        String name = message.getMember() == null ? message.getAuthor().getEffectiveName() : message.getMember().getEffectiveName();
+        return new Member(links.ofMember(message.getAuthor().getIdLong()).map(DiscordLinks.Link::userId).orElse(null), message.getAuthor().getIdLong(), DiscordTickets.cut(name, 60));
+    }
+
+    private static String text(Message message) {
+        String files = message.getAttachments().stream().map(a -> "📎 " + a.getFileName() + " (auf Discord)").collect(Collectors.joining("\n"));
+        return (message.getContentDisplay().strip() + "\n\n" + files).strip();
+    }
+
+    void edited(Message message) {
+        String text = text(message);
+        if (!text.isEmpty()) {
+            writer.editedOnDiscord(message.getIdLong(), text);
+        }
+    }
+
+    void deleted(Collection<Long> messages) {
+        messages.forEach(writer::deletedOnDiscord);
+    }
+
+    /** Ein Beitrag wurde gelöscht. Verschwindet der ganze Kanal, bleiben die Themen auf der Website. */
+    void threadDeleted(Guild guild, long parent, long thread) {
+        if (guild.getForumChannelById(parent) != null) {
+            writer.threadDeleted(thread);
+        }
+    }
+
+    /** Titel oder Sperre auf Discord geändert. */
+    void threadChanged(ThreadChannel thread) {
+        if (here(thread)) {
+            writer.threadChanged(thread.getIdLong(), thread.getName(), thread.isLocked());
+        }
+    }
+
+    private void read(long thread, long message) {
+        db.sql("UPDATE forum_topics SET discord_read = greatest(discord_read, :message) WHERE discord_thread = :thread").param("message", message).param("thread", thread).update();
+    }
+
+    private static Known known(java.sql.ResultSet rs, int row) throws java.sql.SQLException {
+        return new Known(rs.getLong("id"), rs.getLong("discord_thread"), rs.getLong("discord_read"), Sql.instant(rs, "last_at"));
+    }
+
+    /**
+     * Holt nach, was ohne Verbindung geschah, und liest einen neu gewählten Kanal ein.
+     *
+     * @return ob noch Beiträge warten
+     */
+    private boolean missed(Guild guild) {
+        int before = breaks.get();
+        List<ThreadChannel> active = null;
+        int done = 0;
+        for (Board board : synced()) {
+            ForumChannel channel = board.channel == null || current.contains(board.channel) ? null : guild.getForumChannelById(board.channel);
+            if (channel == null) {
+                continue;
+            }
+            try {
+                active = active == null ? guild.retrieveActiveThreads().complete() : active;
+                Map<Long, ThreadChannel> threads = new LinkedHashMap<>();
+                active.stream().filter(t -> t.getParentChannel().getIdLong() == channel.getIdLong()).forEach(t -> threads.put(t.getIdLong(), t));
+                channel.retrieveArchivedPublicThreadChannels().forEach(t -> threads.putIfAbsent(t.getIdLong(), t));
+                Map<Long, Known> topics = new HashMap<>();
+                db.sql("SELECT * FROM forum_topics WHERE board_id = :board AND discord_thread IS NOT NULL AND deleted_at IS NULL").param("board", board.id)
+                        .query(DiscordForum::known).list().forEach(t -> topics.put(t.thread, t));
+                topics.keySet().stream().filter(t -> !threads.containsKey(t)).forEach(writer::threadDeleted);
+                List<ThreadChannel> order = new ArrayList<>(threads.values());
+                order.sort(Comparator.comparingLong(ThreadChannel::getIdLong));
+                for (ThreadChannel thread : order) {
+                    Known topic = topics.get(thread.getIdLong());
+                    if (topic == null && (thread.getOwnerIdLong() == guild.getSelfMember().getIdLong() || refused.contains(thread.getIdLong())
+                            || writer.knows(thread.getIdLong()))) {
+                        continue;
+                    }
+                    boolean recent = topic != null && !checked.contains(topic.thread) && topic.last.isAfter(Instant.now().minus(RECENT));
+                    if (topic != null) {
+                        writer.threadChanged(topic.thread, thread.getName(), thread.isLocked());
+                    }
+                    if (topic == null || recent || thread.getLatestMessageIdLong() > topic.read) {
+                        if (done++ >= THREADS) {
+                            return true;
+                        }
+                        fill(board.id, thread, topic);
+                    }
+                }
+                checked.clear();
+                refused.clear();
+                current.add(channel.getIdLong());
+            } catch (RuntimeException e) {
+                LOG.warn("Forenkanal {} nicht nachgeholt: {}", channel.getName(), e.getMessage());
+                problem(board.id, "Beiträge von Discord ließen sich nicht lesen: " + reason(e));
+            }
+        }
+        if (breaks.get() != before) {
+            current.clear();
+        }
+        return false;
+    }
+
+    /** Liest einen Beitrag ab dem letzten Stand ein. @param topic {@code null}, wenn es ihn auf der Website noch nicht gibt */
+    private void fill(long board, ThreadChannel thread, Known topic) {
+        long id = thread.getIdLong();
+        long after = topic == null ? id - 1 : topic.read;
+        List<Message> page;
+        do {
+            page = thread.getHistoryAfter(after, HISTORY).complete().getRetrievedHistory().stream().sorted(Comparator.comparingLong(Message::getIdLong)).toList();
+            for (Message message : page) {
+                after = message.getIdLong();
+                if (!DiscordBot.person(message)) {
+                    continue;
+                }
+                if (after != id && !writer.knows(id)) {
+                    // Den ersten Beitrag hat jemand auf Discord gelöscht, das Thema gibt es dort trotzdem.
+                    writer.openOnDiscord(board, id, thread.getName(), thread.isLocked(), member(message), "*(gelöscht)*", thread.getTimeCreated().toInstant());
+                    writer.deletedOnDiscord(id);
+                }
+                if (writer.knows(id)) {
+                    take(id, message);
+                } else if (start(board, thread, message) != null) {
+                    // Sein Verfasser ist gesperrt, dann bleibt auch das Thema draußen.
+                    refused.add(id);
+                    return;
+                }
+            }
+            read(id, after);
+        } while (page.size() == HISTORY);
+        checked.add(id);
+        if (topic != null) {
+            compare(thread, topic);
+        }
+    }
+
+    /** Vergleicht die letzten Nachrichten mit den Beiträgen: Was fehlt, wurde gelöscht. */
+    private void compare(ThreadChannel thread, Known topic) {
+        List<Message> last = thread.getHistory().retrievePast(HISTORY).complete();
+        long from = last.size() < HISTORY ? 0 : last.stream().mapToLong(Message::getIdLong).min().orElse(0);
+        Map<Long, Message> there = last.stream().collect(Collectors.toMap(Message::getIdLong, m -> m));
+        db.sql("SELECT discord_message FROM forum_posts WHERE topic_id = :topic AND deleted_at IS NULL AND discord_message BETWEEN :from AND :to")
+                .param("topic", topic.id).param("from", from).param("to", topic.read, Types.BIGINT).query(Long.class).list().forEach(id -> {
+                    Message message = there.get(id);
+                    if (message == null) {
+                        writer.deletedOnDiscord(id);
+                    } else if (message.isEdited() && DiscordBot.person(message)) {
+                        edited(message);
+                    }
+                });
+    }
+}

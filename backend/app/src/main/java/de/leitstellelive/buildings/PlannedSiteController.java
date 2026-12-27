@@ -51,7 +51,7 @@ class PlannedSiteController {
     @PostMapping
     List<PlannedSites.Site> add(@AuthenticationPrincipal SessionUser user, @Valid @RequestBody SiteRequest body) {
         filter.requireClean(body.name);
-        sites.add(user.id(), body.type, body.name, body.position());
+        sites.add(user.id(), body.type, body.name, body.position(), null, null);
         return sites.of(user.id());
     }
 

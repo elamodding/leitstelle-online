@@ -75,6 +75,43 @@ class BlueprintTest extends IntegrationTest {
     }
 
     @Test
+    void aStationCanBePlannedEvenWhenAllPlansAreTaken() {
+        money(10_000_000);
+        long max = db.sql("SELECT value_json::text::bigint FROM game_settings WHERE key = 'blueprints.max'").query(Long.class).single();
+        settings.set("blueprints.max", 1);
+        try {
+            begin(0, plan(item("tlf-3000", 1)));
+            Map<String, Object> second = Map.of("type", "feuerwache", "volunteer", true, "lat", BERLIN.lat() + 0.02, "lon", BERLIN.lon(), "items", List.of(
+                    Map.of("key", "ktlf", "count", 2, "marks", List.of(Map.of("reserve", false), Map.of("reserve", true)))));
+            Map<String, Object> start = Map.of("name", "Zweite Wache", "keep", 5000, "plan", second);
+            assertThat(player.post("/api/v1/blueprints", start).status()).isEqualTo(409);
+            long before = credits(player);
+            JsonNode site = ok(player.post("/api/v1/blueprints/sites", Map.of("start", start))).get(0);
+            assertThat(credits(player)).isEqualTo(before);
+            assertThat(site.get("name").asText()).isEqualTo("Zweite Wache");
+            JsonNode wish = site.get("wish");
+            assertThat(wish.get("keep").asLong()).isEqualTo(5000);
+            assertThat(wish.get("plan").get("items").get(0).get("marks").get(1).get("reserve").asBoolean()).isTrue();
+            assertThat(wish.get("plan").has("lat")).isFalse();
+            // Geändert tritt sie an die Stelle der alten, auch wenn die Karte schon voll ist.
+            settings.set("sites.max", 1);
+            assertThat(player.post("/api/v1/blueprints/sites", Map.of("start", start)).status()).isEqualTo(409);
+            assertThat(ok(player.post("/api/v1/blueprints/sites", Map.of("start", start, "replaces", site.get("id").asLong())))).hasSize(1);
+            // Mit freiem Platz lässt sich genau das bauen, was vorgemerkt ist.
+            settings.set("blueprints.max", 2);
+            Map<String, Object> built = new java.util.HashMap<>(mapper.convertValue(wish.get("plan"), Map.class));
+            built.put("lat", site.get("lat").asDouble());
+            built.put("lon", site.get("lon").asDouble());
+            ok(player.post("/api/v1/blueprints", Map.of("name", "Zweite Wache", "keep", 0, "plan", built)));
+            assertThat(player.post("/api/v1/blueprints/sites", Map.of("start", Map.of("name", "X", "keep", 0, "plan",
+                    Map.of("type", "feuerwache", "volunteer", true, "items", List.of(item("gibtsnicht", 1)), "lat", 52.5, "lon", 13.4)))).status()).isEqualTo(400);
+        } finally {
+            settings.set("blueprints.max", max);
+            settings.set("sites.max", 100);
+        }
+    }
+
+    @Test
     void readsAListAndFindsTheStation() {
         JsonNode reading = read(LIST);
         assertThat(reading.get("type").asText()).isEqualTo("feuerwache");
@@ -218,6 +255,8 @@ class BlueprintTest extends IntegrationTest {
         expected.put("Florian Dresden 02/68-07 - AB-Schaummittel", "ab-schaummittel");
         expected.put("FwA-S-Boote 2 - Schlauchboote", "anh-rtb-1");
         expected.put("FwA-MKS", "anh-mks");
+        expected.put("Florian Marbach 11/48-01 - KTLF", "ktlf");
+        expected.put("FwA-Logistik Wassergefahren", "anh-wassergefahren");
         expected.put("FwA-Kippmulde", "anh-kippmulde");
         expected.put("AB-KatS 1", "ab-kats");
         expected.put("Florian BMW 01/48-01 - VLF", "vlf");

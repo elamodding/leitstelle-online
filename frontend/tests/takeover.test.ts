@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { choicesFor, dependsOn, fromReading, givesRoom, isLink, marksText, missingOf, newLine, reportText, totalOf, wishOf } from '../src/lib/takeover'
+import { choicesFor, dependsOn, fromReading, fromSite, givesRoom, isLink, marksText, missingOf, newLine, reportText, totalOf, wishOf } from '../src/lib/takeover'
 import type { BuildingType, EquipmentType, StationReading, VehicleType } from '../src/lib/types'
 
 const reading: StationReading = {
@@ -71,6 +71,21 @@ describe('Echte Wache übernehmen', () => {
     const groups = choicesFor({ key: 'feuerwache' } as BuildingType, [vehicle('lf', 'feuerwache'), vehicle('rtw', 'rettungswache'), vehicle('alt', 'feuerwache', false)], [trailer])
     expect(groups.flatMap((g) => g.types.map((t) => t.key))).toEqual(['lf', 'anh'])
     expect(groups.at(-1)?.name).toBe('Anhänger')
+  })
+})
+
+describe('Vorgeplante echte Wache', () => {
+  it('kommt mit Dienstzeiten und Reserve zurück in den Vergleich', () => {
+    const days = [{ day: 1, from: '07:00', to: '19:00' }] as never
+    const plan = { type: 'feuerwache', volunteer: true, extensions: ['drohne'], items: [{ key: 'ktlf', count: 3, marks: [{ reserve: false }, { days, reserve: false }, { reserve: true }] }, { key: 'elw-1', count: 2 }] }
+    const t = fromSite({ id: 7, typeId: 1, name: 'FF Musterdorf', lat: 1, lon: 2, wish: { keep: 500, plan } }, (k) => k.toUpperCase())!
+    expect(t).toMatchObject({ name: 'FF Musterdorf', staffing: 'VOLUNTEER', keep: 500, site: { id: 7, lat: 1, lon: 2 } })
+    expect(t.lines.map((l) => [l.key, l.count, !!l.duty, l.reserve])).toEqual([['ktlf', 1, false, false], ['ktlf', 1, true, false], ['ktlf', 1, false, true], ['elw-1', 2, false, false]])
+    const again = wishOf(t)
+    expect(again.items[0]!.count).toBe(3)
+    expect(again.items[0]!.marks!.filter((m) => m.reserve)).toHaveLength(1)
+    expect(again.extensions).toEqual(['drohne'])
+    expect(fromSite({ id: 8, typeId: 1, name: 'Leer', lat: 1, lon: 2 }, (k) => k)).toBeUndefined()
   })
 })
 

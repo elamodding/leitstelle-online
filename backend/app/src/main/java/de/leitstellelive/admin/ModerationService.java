@@ -11,6 +11,7 @@ import de.leitstellelive.users.SessionUser;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
@@ -45,7 +46,16 @@ public class ModerationService {
     public record ProfileCase(Subject subject, List<Reporter> reporters) {
     }
 
-    public record Cases(List<MessageCase> messages, List<ProfileCase> profiles) {
+    /**
+     * Gemeldeter Beitrag im Forum.
+     *
+     * @param subject Verfasser, {@code null} ohne Spielkonto
+     * @param author  Name dessen, der auf Discord ohne Spielkonto schreibt
+     */
+    public record PostCase(long postId, long topicId, String title, String board, Subject subject, String author, String text, Instant at, List<Reporter> reporters) {
+    }
+
+    public record Cases(List<MessageCase> messages, List<ProfileCase> profiles, List<PostCase> posts) {
     }
 
     private record Reported(long messageId, long userId, Long allianceId, Long recipientId, String alliance) {
@@ -75,7 +85,9 @@ public class ModerationService {
                         + "JOIN chat_messages c ON c.id = r.message_id JOIN users u ON u.id = c.user_id "
                         + "WHERE r.resolved_at IS NULL AND u.role IN (:below)) "
                         + "+ (SELECT count(DISTINCT r.user_id) FROM profile_reports r JOIN users u ON u.id = r.user_id "
-                        + "WHERE r.resolved_at IS NULL AND u.role IN (:below))")
+                        + "WHERE r.resolved_at IS NULL AND u.role IN (:below)) "
+                        + "+ (SELECT count(DISTINCT r.post_id) FROM forum_reports r JOIN forum_posts p ON p.id = r.post_id LEFT JOIN users u ON u.id = p.user_id "
+                        + "WHERE r.resolved_at IS NULL AND (u.id IS NULL OR u.role IN (:below)))")
                 .param("below", below(viewer)).query(Long.class).single();
     }
 
@@ -111,7 +123,17 @@ public class ModerationService {
                                         + "JOIN users u ON u.id = r.reporter_id WHERE r.user_id = :id "
                                         + "AND r.resolved_at IS NULL ORDER BY r.created_at")
                         .param("id", id).query(ModerationService::reporter).list())).toList();
-        return new Cases(messages, profiles);
+        List<PostCase> posts = db.sql("SELECT p.*, t.title, b.name AS board FROM forum_posts p JOIN forum_topics t ON t.id = p.topic_id JOIN forum_boards b ON b.id = t.board_id "
+                        + "JOIN (SELECT post_id, min(created_at) AS at FROM forum_reports WHERE resolved_at IS NULL GROUP BY post_id) r ON r.post_id = p.id "
+                        + "LEFT JOIN users u ON u.id = p.user_id WHERE u.id IS NULL OR u.role IN (:below) ORDER BY r.at LIMIT 50").param("below", below)
+                .query((rs, i) -> {
+                    Long user = Sql.nullableLong(rs, "user_id");
+                    return new PostCase(rs.getLong("id"), rs.getLong("topic_id"), rs.getString("title"), rs.getString("board"), user == null ? null : subject(user),
+                            rs.getString("discord_name"), rs.getString("text"), Sql.instant(rs, "created_at"), db.sql("SELECT u.id, u.name, r.reason, r.created_at "
+                            + "FROM forum_reports r JOIN users u ON u.id = r.user_id WHERE r.post_id = :id AND r.resolved_at IS NULL ORDER BY r.created_at")
+                            .param("id", rs.getLong("id")).query(ModerationService::reporter).list());
+                }).list();
+        return new Cases(messages, profiles, posts);
     }
 
     /**
@@ -163,6 +185,19 @@ public class ModerationService {
             chat.deleteByTeam(adminId, messageId);
         }
         return author;
+    }
+
+    /** @return Verfasser, leer ohne Spielkonto */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Optional<Long> resolvePost(long post, String resolution) {
+        // Dieselbe Reihenfolge wie beim Schreiben im Forum, dort kommt das Thema zuerst.
+        db.sql("SELECT id FROM forum_topics WHERE id = (SELECT topic_id FROM forum_posts WHERE id = :id) FOR UPDATE").param("id", post).query(Long.class).optional()
+                .orElseThrow(ModerationService::done);
+        if (db.sql("UPDATE forum_reports SET resolved_at = now(), resolution = :resolution WHERE post_id = :id AND resolved_at IS NULL")
+                .param("resolution", resolution).param("id", post).update() == 0) {
+            throw done();
+        }
+        return Optional.ofNullable(db.sql("SELECT user_id FROM forum_posts WHERE id = :id").param("id", post).query((rs, i) -> Sql.nullableLong(rs, "user_id")).list().get(0));
     }
 
     @Transactional(propagation = Propagation.MANDATORY)
