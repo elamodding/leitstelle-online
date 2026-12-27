@@ -44,6 +44,6 @@ export function personStatus(person: Person, doctorOnSite: boolean, vehicleOnSit
     case 'HANDOVER':
       return 'Wird übergeben'
     default:
-      return person.buildingId ? (patient ? 'Im Krankenhaus' : 'In Gewahrsam') : 'Vor Ort versorgt'
+      return person.postId && person.state === 'ADMITTED' ? 'Auf dem Behandlungsplatz' : person.buildingId ? (patient ? 'Im Krankenhaus' : 'In Gewahrsam') : 'Vor Ort versorgt'
   }
 }

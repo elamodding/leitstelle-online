@@ -2,6 +2,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useGame } from '@/game'
 import { api } from '@/lib/api'
+import { formatNumber } from '@/lib/format'
 import { usable } from '@/lib/persons'
 import type { TransportDestination, TransportOptions } from '@/lib/types'
 import BaseDialog from './BaseDialog.vue'
@@ -41,10 +42,11 @@ watch(occupancy, () => options.value && !busy.value && vehicle.value?.status ===
 // Zurückgerufen oder in einem anderen Tab erledigt.
 watch(() => vehicle.value?.status, (status) => status !== 5 && !busy.value && emit('close'))
 
-async function send(destination: TransportDestination) {
+const send = (destination: TransportDestination) => answer(() => api.transport(props.vehicleId, destination.buildingId))
+async function answer(action: () => Promise<void>) {
   busy.value = true
   const done = await game.attempt(async () => {
-    await api.transport(props.vehicleId, destination.buildingId)
+    await action()
     return true
   })
   busy.value = false
@@ -67,7 +69,13 @@ async function send(destination: TransportDestination) {
       <p v-if="options?.escort" class="person">Wegen der schweren Verletzungen begleitet <strong>{{ options.escort }}</strong> den Transport und ist nach der Übergabe wieder frei.</p>
       <p v-if="failed && !options" class="empty">Die Ziele konnten nicht geladen werden. <button class="btn btn-small" @click="load">Erneut versuchen</button></p>
       <p v-else-if="!options" class="empty">Ziele und Fahrzeiten werden geladen …</p>
-      <template v-else-if="options.destinations.length">
+      <ul v-if="options?.posts.length" class="posts">
+        <li v-for="post in options.posts" :key="post.vehicleId">
+          <span><strong>Behandlungsplatz an der Einsatzstelle</strong><small class="muted">{{ post.callsign }}{{ post.own ? '' : ' (anderer Spieler)' }} · {{ post.free }} von {{ post.places }} Plätzen frei · {{ formatNumber(post.credits) }} Credits. Ohne Fahrt, das Fahrzeug ist sofort wieder frei</small></span>
+          <button class="btn btn-small btn-primary" :disabled="busy || !post.free" @click="answer(() => api.transportToPost(vehicleId, post.vehicleId))">Hier übergeben</button>
+        </li>
+      </ul>
+      <template v-if="options?.destinations.length">
         <DestinationTable :destinations="options.destinations" :patient="patient" :busy="busy" @choose="send" />
         <p v-if="!options.destinations.some(usable)" class="empty">Alles belegt. {{ place }} werden nach einiger Zeit wieder frei.</p>
         <p v-else-if="patient && !options.destinations.some((d) => d.suitable)" class="hint">
@@ -75,7 +83,7 @@ async function send(destination: TransportDestination) {
         </p>
       </template>
       <label v-if="options && light" class="auto"><input type="checkbox" :checked="game.me?.settings.autoTransport" @change="autoTransport" /> Leichtverletzte und Krankentransporte künftig ohne Rückfrage ins nächste passende Krankenhaus bringen</label>
-      <p v-if="options && !options.destinations.length" class="empty">Du hast dafür noch kein Gebäude.</p>
+      <p v-if="options && !options.destinations.length && !options.posts.length" class="empty">Du hast dafür noch kein Gebäude.</p>
     </div>
   </BaseDialog>
 </template>
@@ -83,6 +91,9 @@ async function send(destination: TransportDestination) {
 <style scoped>
 .body { padding: 12px; }
 .person { margin-bottom: 10px; }
+.posts { display: grid; gap: 6px; margin: 0 0 12px; padding: 0; list-style: none; }
+.posts li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 10px; background: var(--surface-2); border-left: 3px solid var(--brand-red); }
+.posts span { display: grid; flex: 1 1 220px; }
 .auto { display: flex; align-items: center; gap: 8px; padding-top: 12px; color: var(--text-muted); }
 .hint { padding: 10px 0 0; color: var(--text-muted); }
 </style>

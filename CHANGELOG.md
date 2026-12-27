@@ -1,5 +1,41 @@
 # Changelog
 
+## 0.78.0
+
+Der GW-San baut jetzt mobile Behandlungsplätze auf, die an der Einsatzstelle wie ein Krankenhaus zählen. Zum Beginn einer globalen Lage rücken die Fahrzeuge aus dem Bereitstellungsraum von selbst aus, und schwere
+Fahrzeuge schleichen nicht mehr über die Autobahn.
+
+Stand 2026-12-27.
+
+### Für Spieler
+
+**Mobiler Behandlungsplatz**
+
+- **Was ist das?** Eine Zeltstation direkt an der Einsatzstelle. Dort werden mehrere Patienten gleichzeitig versorgt, und Rettungswagen übergeben ihre Patienten, ohne in eine Klinik zu fahren. Das hilft
+  vor allem bei Großlagen, wenn kein Krankenhaus in der Nähe ist
+- **Welche Fahrzeuge?** Der GW-San baut 6 Plätze auf, der „Gerätewagen Behandlungsstelle“ der Bundeswehr 10 und der „Gerätewagen Behandlungsplatz“ der Medizinischen Task Force 12. Wie viele es sind, steht auch im Kaufmenü
+- **So geht es:** Steht das Fahrzeug an der Einsatzstelle, öffne den Einsatz und drücke bei ihm unter „Vor Ort“ auf „Behandlungsplatz aufbauen“. Nach 3 Minuten steht er. Das geht bei jeder Großlage und bei
+  Einsätzen mit mindestens 5 Patienten
+- **Patienten übergeben:** Meldet sich ein Rettungswagen mit einem Sprechwunsch, steht der Behandlungsplatz ganz oben in der Liste der Ziele. Drücke auf „Hier übergeben“, und der Wagen ist sofort wieder frei für den
+  Nächsten. Das geht auch auf den Plätzen anderer Spieler. Ein übergebener Patient belegt seinen Platz 10 Minuten
+- **Vergütung:** Für jeden Patienten gibt es 80 Prozent von dem, was die Fahrt in eine Klinik bringt. Dafür sparst du dir den Weg
+- **Von selbst:** Fahren deine Wagen mit Leichtverletzten ohne Sprechwunsch los, nehmen sie den Behandlungsplatz, wenn das nächste Krankenhaus weiter als 15 Minuten entfernt ist
+- **Auf der Karte:** Neben dem Einsatz steht ein weißes Zelt. Es sehen alle in deinem Verband, bei globalen Einsätzen alle Spieler
+- **Nach dem Einsatz:** Mit der Abfahrt des Fahrzeugs ist der Behandlungsplatz aufgelöst. Liegt dort noch jemand, endet die Behandlung, und du bekommst den Einsatz „Krankentransport vom Behandlungsplatz“. Dann bringen
+  KTW oder RTW diese Patienten in eine Klinik. Baust du den Platz schon vorher ab, warten sie am selben Einsatz auf einen Wagen
+
+**Globale Lagen: Der Bereitstellungsraum rückt von selbst aus**
+
+- **Beginnt die Lage,** werden alle Fahrzeuge, die in ihrem Bereitstellungsraum stehen, automatisch dem Einsatz zugeteilt und fahren mit Blaulicht los. Du musst dafür nicht online sein
+- **Noch auf dem Weg zum Raum?** Dann fährt das Fahrzeug direkt zum Einsatz weiter
+- **Nach dem Einsatz** kehren sie wie bisher in den Raum zurück. Willst du ein Fahrzeug nicht mitschicken, hol es vor dem Beginn aus dem Raum zurück
+
+**Realistischeres Tempo ohne Blaulicht**
+
+- **Das Problem:** Abschlepper, Kräne und andere schwere Fahrzeuge fuhren auf der Autobahn manchmal nur 50 km/h. Das Spiel zog ihnen auf jeder Straße etwas ab, und Regen oder Schnee bremste sie danach noch einmal
+- **Jetzt** fahren sie im Verkehr mit, bis ihr eigenes Höchsttempo erreicht ist: ein Tieflader oder Kran auf freier Autobahn also 80 km/h, ein Transporter bis 120. In der Stadt gilt für alle das Tempolimit
+- **Wetter:** Es bremst nur noch, wenn die Straße dadurch langsamer wird als das Fahrzeug. Das gilt auch mit Blaulicht. Staus und rote Ampeln halten wie bisher auf
+
 ## 0.77.0
 
 In Tickets hilft jetzt sofort eine KI, bis jemand vom Team übernimmt. Dazu gibt es über 200 neue Auszeichnungen, 50 statt 20 Ränge, eine eigene Dienststelle für die Notfallseelsorge, den

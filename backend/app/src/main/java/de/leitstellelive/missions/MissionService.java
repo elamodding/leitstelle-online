@@ -77,7 +77,7 @@ public class MissionService {
     static final String PHASE_JOB = "mission.phase";
     static final String CHASE_JOB = "mission.chase";
     private static final Duration EXPIRE_CHECK = Duration.ofHours(1);
-    private static final int MAX_VEHICLES_PER_ALARM = 50;
+    static final int MAX_VEHICLES_PER_ALARM = 50;
 
     /**
      * Ergebnis einer Alarmierung. Nicht mehr verfügbare Fahrzeuge werden gemeldet, der Rest rückt aus.
@@ -735,7 +735,7 @@ public class MissionService {
         List<Vehicle> transported = people.isEmpty() ? List.of() : vehicles.transportedFrom(mission.id());
         List<Vehicle> staying = new ArrayList<>(vehicles.ofMission(mission.id()).stream().filter(v -> v.status() == 3 || v.atScene()).toList());
         // Wer noch am längsten fährt, dreht zuerst um. Vor Ort gehen die zuletzt gekauften zuerst.
-        List<Vehicle> candidates = staying.stream().filter(v -> v.userId() == userId && v.status() != 5 && !caring.contains(v.id()))
+        List<Vehicle> candidates = staying.stream().filter(v -> v.userId() == userId && v.status() != 5 && v.postAt() == null && !caring.contains(v.id()))
                 .sorted(Comparator.comparing((Vehicle v) -> v.status() != 3)
                         .thenComparing(v -> v.arriveAt() == null ? Instant.EPOCH : v.arriveAt(), Comparator.reverseOrder())
                         .thenComparing(Vehicle::id, Comparator.reverseOrder())).toList();
@@ -1127,6 +1127,7 @@ public class MissionService {
     /** Schließt einen gesperrten Einsatz mit Vergütung ab. */
     void complete(Mission mission, Instant now) {
         long missionId = mission.id();
+        care.clearPosts(missionId, now);
         long led = leadership(mission);
         long bonus = led + extraCredits(mission) + depot.credits(mission) + seizure(mission, now);
         Map<Long, Long> shares = boosters.boosted(shares(mission, mission.credits() + bonus, led > 0));
@@ -1224,6 +1225,7 @@ public class MissionService {
             }
             if (isWorkDone(mission)) {
                 // Die Anforderungen waren erfüllt. Wer noch auf Versorgung wartet, kostet die Helfer nicht ihre Vergütung.
+                care.keepOnPosts(missionId, now);
                 care.dismissAll(missionId);
                 complete(mission, now);
             } else {
@@ -1271,6 +1273,8 @@ public class MissionService {
 
     /** Bricht einen gesperrten Einsatz ohne Vergütung ab. */
     void abort(Mission mission, Instant now) {
+        care.keepOnPosts(mission.id(), now);
+        care.clearPosts(mission.id(), now);
         care.dismissAll(mission.id());
         release(mission.id(), now, v -> true);
         missions.close(mission.id(), State.EXPIRED, now);

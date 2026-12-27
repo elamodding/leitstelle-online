@@ -78,8 +78,13 @@ public class TransportService {
      * @param person  erste Person im Fahrzeug
      * @param persons alle im Fahrzeug, bei einem Großraumfahrzeug mehrere
      * @param escort  Rufname des Notarztfahrzeugs, das bei schweren Verletzungen mitfährt
+     * @param posts   Behandlungsplätze an derselben Einsatzstelle
      */
-    public record Options(Person person, List<Person> persons, List<Destination> destinations, String escort) {
+    public record Options(Person person, List<Person> persons, List<Destination> destinations, String escort, List<Post> posts) {
+    }
+
+    /** @param vehicleId das Fahrzeug, das ihn aufgebaut hat @param credits Vergütung für alle, die noch Platz finden */
+    public record Post(long vehicleId, String callsign, int free, int places, long credits, boolean own) {
     }
 
     private final PersonRepository persons;
@@ -143,15 +148,15 @@ public class TransportService {
         if (person.state() != State.TREATING || person.treatedUntil().isAfter(now)) {
             return Optional.empty();
         }
-        if (person.needsTransport()) {
+        Vehicle treating = vehicles.find(person.vehicleId()).orElseThrow();
+        if (person.needsTransport() && !treating.post()) {
             // Den Sprechwunsch sendet das Fahrzeug bei der Auswertung, wenn alle seine Personen versorgt sind.
             persons.ready(personId);
         } else {
-            Vehicle vehicle = vehicles.find(person.vehicleId()).orElseThrow();
             persons.dismiss(personId);
-            radio.send(vehicle.userId(), vehicle.id(), person.missionId(), 4,
-                    person.name() + " vor Ort versorgt, kein Transport");
-            dismissed = new Dismissed(person, vehicle.userId());
+            radio.send(treating.userId(), treating.id(), person.missionId(), 4,
+                    person.name() + (person.needsTransport() ? " auf dem Behandlungsplatz versorgt" : " vor Ort versorgt, kein Transport"));
+            dismissed = new Dismissed(person, treating.userId());
         }
         missionService.evaluate(person.missionId(), now);
         return Optional.ofNullable(dismissed);
@@ -169,7 +174,10 @@ public class TransportService {
     public void payOnSite(Dismissed dismissed) {
         Person person = dismissed.person;
         double factor = missions.find(person.missionId()).map(TransportService::share).orElse(0.0);
-        if (person.kind() == Kind.PATIENT && person.condition() != null && factor > 0) {
+        if (person.kind() == Kind.PATIENT && person.needsTransport()) {
+            treasury.income(boosters.boosted(Map.of(dismissed.helperId, Math.round(postReward(person) * factor))),
+                    "Behandlungsplatz: " + person.name(), "person", person.id());
+        } else if (person.kind() == Kind.PATIENT && person.condition() != null && factor > 0) {
             treasury.income(boosters.boosted(Map.of(dismissed.helperId, missionService.reward(
                             Math.round(settings.getLong("patients.onSiteCredits") * careFactor(person) * factor)))),
                     "Versorgung vor Ort: " + person.name(), "person", person.id());
@@ -181,7 +189,58 @@ public class TransportService {
         Vehicle vehicle = requireWaiting(userId, vehicleId);
         List<Person> aboard = requireReady(vehicle);
         return new Options(aboard.get(0).visible(conditions), aboard.stream().map(p -> p.visible(conditions)).toList(),
-                destinations(userId, vehicle, aboard), escort(vehicle, aboard).map(Vehicle::callsign).orElse(null));
+                destinations(userId, vehicle, aboard), escort(vehicle, aboard).map(Vehicle::callsign).orElse(null), posts(vehicle, aboard));
+    }
+
+    /** Behandlungsplätze an der Einsatzstelle, auch die der anderen Spieler. Die mit den meisten freien Plätzen zuerst. */
+    private List<Post> posts(Vehicle carrier, List<Person> aboard) {
+        if (carrier.missionId() == null || aboard.get(0).kind() != Kind.PATIENT) {
+            return List.of();
+        }
+        Map<Long, Integer> lying = persons.atPosts(carrier.missionId());
+        return vehicles.ofMission(carrier.missionId()).stream().filter(v -> v.status() == 4 && v.post()).map(v -> {
+            int places = catalog.vehicleType(v.typeId()).treatmentPlaces();
+            int free = Math.max(0, places - lying.getOrDefault(v.id(), 0) - persons.allOfVehicle(v.id(), State.TREATING).size());
+            return new Post(v.id(), v.callsign(), free, places,
+                    aboard.stream().limit(Math.max(1, free)).mapToLong(this::postReward).sum(), v.userId() == carrier.userId());
+        }).filter(p -> p.places() > 0).sorted(Comparator.comparing(Post::free).reversed().thenComparing(Post::vehicleId)).toList();
+    }
+
+    /** Übergibt die Patienten auf einem Behandlungsplatz an der Einsatzstelle, das Fahrzeug ist dort gleich wieder frei. */
+    public void deliver(long userId, long vehicleId, long postVehicleId) {
+        long missionId = requireReady(requireWaiting(userId, vehicleId)).get(0).missionId();
+        List<Person> handed = tx.execute(status -> {
+            missions.lock(missionId);
+            Vehicle vehicle = requireWaiting(userId, vehicleId);
+            List<Person> aboard = requireReady(vehicle);
+            Post post = posts(vehicle, aboard).stream().filter(p -> p.vehicleId() == postVehicleId).findFirst()
+                    .orElseThrow(() -> ApiException.notFound("Diesen Behandlungsplatz gibt es hier nicht mehr."));
+            if (post.free() == 0) {
+                throw ApiException.conflict("Auf dem Behandlungsplatz ist gerade kein Platz frei.");
+            }
+            Instant now = Sql.now();
+            Instant until = now.plus(Duration.ofMinutes(settings.getLong("treatment.bedMinutes")));
+            List<Person> leaving = aboard.stream().limit(post.free()).toList();
+            leaving.forEach(p -> {
+                persons.toPost(p.id(), postVehicleId, until);
+                jobs.schedule(LEAVE_JOB, p.id(), until);
+            });
+            aboard.stream().skip(post.free()).forEach(p -> persons.interrupt(p.id(), 0));
+            vehicles.update(vehicle, 4, vehicle.missionId(), vehicle.positionAt(now), null, null, null);
+            radio.markHandled(vehicleId);
+            radio.send(userId, vehicleId, missionId, 4, (leaving.size() > 1 ? leaving.size() + " Patienten" : "Patient")
+                    + " am Behandlungsplatz übergeben, wieder frei an der Einsatzstelle");
+            events.publishEvent(new VehicleChanged(userId, vehicleId));
+            missionService.evaluate(missionId, now);
+            return leaving;
+        });
+        // Eigene Transaktionen, siehe payOnSite.
+        handed.forEach(p -> tx.executeWithoutResult(status -> payOnSite(new Dismissed(p, userId))));
+    }
+
+    private long postReward(Person person) {
+        return missionService.reward(Math.round(settings.getLong("economy.patientCredits") * settings.getLong("treatment.creditsPercent") / 100.0
+                * careFactor(person)));
     }
 
     /** Ziele für alle Personen eines Fahrzeugs an der Einsatzstelle, die besten zuerst. */
@@ -244,12 +303,15 @@ public class TransportService {
             return;
         }
         try {
-            Long target = !care.leavesAlone(vehicle, aboard) ? null
-                    : aboard.stream().map(Person::targetId).filter(Objects::nonNull).findFirst().orElseGet(() -> destinations(vehicle.userId(),
-                            vehicle, aboard).stream().filter(d -> d.free() > 0 && d.seconds() != null && d.suitable()).findFirst().map(Destination::buildingId).orElse(null));
-            if (target != null) {
-                depart(vehicle.userId(), vehicleId, target);
-                return;
+            if (care.leavesAlone(vehicle, aboard)) {
+                Long target = aboard.stream().map(Person::targetId).filter(Objects::nonNull).findFirst().orElse(null);
+                if (target != null) {
+                    depart(vehicle.userId(), vehicleId, target);
+                    return;
+                }
+                if (leave(vehicle.userId(), vehicle, aboard, destinations(vehicle.userId(), vehicle, aboard).stream().filter(Destination::suitable))) {
+                    return;
+                }
             }
         } catch (RuntimeException e) {
             log.info("Fahrzeug {} kann nicht selbst losfahren: {}", vehicleId, e.toString());
@@ -275,8 +337,25 @@ public class TransportService {
     /** Ein Disponent wählt das Ziel: das nächste passende mit freiem Platz, notfalls eines ohne die Fachabteilung. */
     void departToNearest(long userId, long vehicleId) {
         Vehicle vehicle = requireWaiting(userId, vehicleId);
-        destinations(userId, vehicle, requireReady(vehicle)).stream().filter(d -> d.free() > 0 && d.seconds() != null).findFirst()
-                .ifPresent(d -> depart(userId, vehicleId, d.buildingId()));
+        List<Person> aboard = requireReady(vehicle);
+        leave(userId, vehicle, aboard, destinations(userId, vehicle, aboard).stream());
+    }
+
+    /**
+     * Zum ersten erreichbaren Ziel. Ist es weit weg oder gibt es keines, auf einen Behandlungsplatz an der Einsatzstelle.
+     *
+     * @return false, wenn nirgends Platz ist
+     */
+    private boolean leave(long userId, Vehicle vehicle, List<Person> aboard, java.util.stream.Stream<Destination> destinations) {
+        Destination nearest = destinations.filter(d -> d.free() > 0 && d.seconds() != null).findFirst().orElse(null);
+        Post post = nearest != null && nearest.seconds() <= settings.getLong("patients.farMinutes") * 60 ? null
+                : posts(vehicle, aboard).stream().filter(p -> p.free() > 0).findFirst().orElse(null);
+        if (post != null) {
+            deliver(userId, vehicle.id(), post.vehicleId());
+        } else if (nearest != null) {
+            depart(userId, vehicle.id(), nearest.buildingId());
+        }
+        return post != null || nearest != null;
     }
 
     /** Beantwortet den Sprechwunsch: Das Fahrzeug fährt mit der Person zum gewählten Gebäude. */
@@ -489,6 +568,11 @@ public class TransportService {
     @Transactional
     public Instant leave(long personId) {
         Instant now = Sql.now();
+        Person onPost = persons.find(personId).filter(p -> p.postId() != null).orElse(null);
+        if (onPost != null) {
+            leavePost(onPost, now);
+            return null;
+        }
         Instant until = clinics.staysUntil(personId).orElse(now);
         if (until.isAfter(now)) {
             persons.leavesAt(personId, until);
@@ -503,6 +587,19 @@ public class TransportService {
             }
         }
         return null;
+    }
+
+    /** Der Platz ist frei, vielleicht wartet schon der Nächste darauf. */
+    private void leavePost(Person person, Instant now) {
+        Mission mission = missions.lock(person.missionId()).orElse(null);
+        if (mission == null || persons.find(person.id()).filter(p -> p.state() == State.ADMITTED && p.postId() != null).isEmpty()
+                || persons.staysBeyond(person.id(), now)) {
+            return;
+        }
+        persons.setState(person.id(), State.DONE);
+        if (mission.state() == MissionRepository.State.OPEN) {
+            missionService.evaluate(mission.id(), now);
+        }
     }
 
     private Vehicle requireWaiting(long userId, long vehicleId) {

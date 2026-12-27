@@ -878,6 +878,11 @@ Gebäude nimmt die Bank nie.
 Schlauch- und Atemschutzwerkstatt. Die Preisklasse jedes Bereichs findest du unter „Wirtschaft“ → „Kosten“. Der Preis steigt mit jedem Prozent. Eigene Höchstwerte je Fahrzeugtyp stehen unter „Inhalte“ → „Fahrzeuge“ bei den
 Fähigkeiten. Die Umrüstung eines einzelnen Fahrzeugs änderst du beim Gebäude des Spielers unter „Umrüstungen“. Ist es gerade in der Werkstatt, fährt es dann heim.
 
+### Behandlungsplatz
+
+„System“ → „Behandlungsplatz“ regelt Aufbauzeit, Mindestzahl an Patienten außerhalb von Großlagen und wie lange ein übergebener Patient einen Platz belegt. Die Vergütung in Prozent eines Transports und der Grundbetrag
+für den Krankentransport nach dem Auflösen stehen unter „Wirtschaft“ → „Einnahmen“, der Schalter unter „Funktionen“. Welches Fahrzeug wie viele Plätze aufbaut, steht unter „Inhalte“ → „Fahrzeuge“ → „Fähigkeiten“.
+
 ### Höchsttempo und Ampeln
 
 „System“ → „Einsatztempo“ nennt das Höchsttempo je Fahrzeugklasse, einmal mit und einmal ohne Sonderrechte. Hat ein Fahrzeugtyp unter „Inhalte“ → „Fahrzeuge“ ein eigenes Höchsttempo, gilt dieses. Ohne Sonderrechte

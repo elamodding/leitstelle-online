@@ -192,6 +192,7 @@ async function buy(offer: Offer) {
         <p v-if="(selected.capabilities.persons ?? 1) > 1"><span class="muted">Transport:</span> bis zu {{ selected.capabilities.persons }} Personen gleichzeitig</p>
         <p v-if="amountsOf(selected).length"><span class="muted">Bringt mit:</span> {{ amountsOf(selected).join(', ') }}</p>
         <p v-if="selected.capabilities.waterBonus"><span class="muted">Löschwasser:</span> +{{ selected.capabilities.waterBonus }} % auf das Wasser aller Fahrzeuge vor Ort</p>
+        <p v-if="selected.capabilities.treatmentPlaces"><span class="muted">Behandlungsplatz:</span> baut an der Einsatzstelle einen für {{ selected.capabilities.treatmentPlaces }} Patienten auf, der dort wie ein Krankenhaus zählt</p>
         <p v-if="selected.capabilities.load"><span class="muted">Ladefläche:</span> {{ selected.capabilities.load }} Plätze für Rollcontainer</p>
         <template v-if="isEquipment(selected)">
           <p><span class="muted">{{ KIND_NAMES[selected.kind] }} für:</span> {{ carriers(selected) }}</p>

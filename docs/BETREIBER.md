@@ -2,6 +2,14 @@
 
 Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 
+## 0.78.0
+
+- **Behandlungsplatz:** Schalter unter „System“ → „Funktionen“. Aufbauzeit, Mindestzahl an Patienten und Belegung eines Platzes stehen unter „System“ → „Behandlungsplatz“, die Vergütung unter „Wirtschaft“ →
+  „Einnahmen“. Wie viele Plätze ein Fahrzeug aufbaut, legst du unter „Inhalte“ → „Fahrzeuge“ → „Fähigkeiten“ fest (`treatmentPlaces`). So kann es auch jeder andere Fahrzeugtyp
+- **Bereitstellungsraum:** Zum Beginn einer globalen Lage rücken die Fahrzeuge aus ihrem Raum von selbst aus. Abschalten: „System“ → „Globale Großschadenslagen“. Gehört ein Raum zu mehreren Lagen, fahren sie zu der, die zuerst beginnt
+- **Tempo ohne Blaulicht:** Der Tempofaktor eines Fahrzeugs zählt nur noch mit Blaulicht. Ohne gelten Tempolimit und Höchsttempo unter „System“ → „Einsatztempo“
+- Die Datenbankmigration V134 läuft automatisch
+
 ## 0.77.0
 
 - **KI in Tickets:** Ist unter „Server und KI“ → „KI“ ein Schlüssel hinterlegt, antwortet die KI in neuen Tickets, bis jemand vom Team das Ticket übernimmt oder schreibt. Schalter: „System“ → „Funktionen“

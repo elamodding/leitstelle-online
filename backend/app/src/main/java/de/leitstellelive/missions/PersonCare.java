@@ -45,7 +45,7 @@ class PersonCare {
     static final String TREATED_JOB = "person.treated";
     static final String WORSEN_JOB = "person.worsen";
     static final String DOCTOR = "NEF";
-    static final String PATIENT_ROLE = "RTW";
+    static final String PATIENT_ROLE = Catalog.AMBULANCE;
     /** Sie verlegen Patienten, die schon in Behandlung sind. */
     private static final Set<String> TRANSFERS = Set.of("KTW", "ITW");
     /** Bei ihnen kann ein Patient zugleich festgenommen sein. */
@@ -81,6 +81,11 @@ class PersonCare {
         this.jobs = jobs;
         this.json = json;
         this.events = events;
+    }
+
+    /** Hat der Spieler einen Wagen für liegende Patienten und ein Haus mit Betten? */
+    boolean canTransport(long userId) {
+        return fleetRoles(userId, v -> true).contains("KTW") && buildings.usableBy(userId).stream().anyMatch(b -> b.beds() > 0);
     }
 
     /** Funktionen und Ausbildungen der einsatzfähigen Fahrzeuge und ob es Zellen gibt. */
@@ -192,17 +197,18 @@ class PersonCare {
      * um mehrere, ein Notarzt um alle. Aufruf unter der Sperre des Einsatzes, immer wenn sich die Fahrzeuge vor Ort ändern.
      */
     void update(long missionId, Instant now) {
+        List<Vehicle> present = vehicles.ofMission(missionId).stream().filter(Vehicle::atScene).toList();
+        clearLostPosts(missionId, present);
         List<Person> list = persons.atScene(missionId);
         if (list.isEmpty()) {
             return;
         }
-        List<Vehicle> present = vehicles.ofMission(missionId).stream().filter(Vehicle::atScene).toList();
         Set<Long> presentIds = present.stream().map(Vehicle::id).collect(Collectors.toSet());
         boolean doctor = present.stream().anyMatch(v -> hasRole(v, DOCTOR));
         if (triage(missionId, list, present)) {
             list = persons.atScene(missionId);
         }
-        Map<Long, Integer> occupied = new HashMap<>();
+        Map<Long, Integer> occupied = persons.atPosts(missionId);
         List<Person> waiting = new ArrayList<>();
         for (Person p : list) {
             if (p.state() == State.WAITING) {
@@ -242,6 +248,36 @@ class PersonCare {
             jobs.schedule(WORSEN_JOB, p.id(), at);
         });
         requestDestinations(missionId, present, now);
+    }
+
+    /** Ist ein Behandlungsplatz abgebaut oder abgefahren, müssen die Patienten von dort in eine Klinik. */
+    private void clearLostPosts(long missionId, List<Vehicle> present) {
+        List<Person> lying = persons.onPosts(missionId);
+        if (lying.isEmpty()) {
+            return;
+        }
+        Set<Long> posts = present.stream().filter(Vehicle::post).map(Vehicle::id).collect(Collectors.toSet());
+        lying.stream().filter(p -> !posts.contains(p.postId())).forEach(p -> persons.strand(p.id()));
+    }
+
+    /**
+     * Der Einsatz endet. Wen ein Behandlungsplatz gerade versorgt, der bleibt dort liegen, bis {@link TreatmentPosts} ihn mit
+     * den übrigen in eine Klinik bringen lässt.
+     */
+    void keepOnPosts(long missionId, Instant now) {
+        Set<Long> posts = vehicles.ofMission(missionId).stream().filter(v -> v.atScene() && v.post()).map(Vehicle::id).collect(Collectors.toSet());
+        Instant until = now.plus(Duration.ofMinutes(settings.getLong("treatment.bedMinutes")));
+        persons.atScene(missionId).stream().filter(p -> p.state() == State.TREATING && posts.contains(p.vehicleId())).forEach(p -> {
+            persons.toPost(p.id(), p.vehicleId(), until);
+            jobs.schedule(TransportService.LEAVE_JOB, p.id(), until);
+        });
+    }
+
+    /** Lässt die Patienten auf den Behandlungsplätzen eines beendeten Einsatzes nach dessen Transaktion abholen. */
+    void clearPosts(long missionId, Instant now) {
+        if (!persons.onPosts(missionId).isEmpty()) {
+            jobs.schedule(TreatmentPosts.CLEAR_JOB, missionId, now);
+        }
     }
 
     /** Die erste Besatzung, die sich um Patienten kümmern kann, verschafft sich einen Überblick. */

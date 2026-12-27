@@ -226,6 +226,8 @@ class StagingTest extends AdminFixtures {
         long mission = eventually().until(() -> db.sql("SELECT id FROM missions WHERE global AND state = 'OPEN'").query(Long.class).optional(),
                 Optional::isPresent).get();
         assertThat(stagingOf(vehicle)).contains(area);
+        eventually().until(() -> db.sql("SELECT current_mission_id FROM vehicles WHERE id = :id").param("id", vehicle).query(Long.class).optional()
+                .filter(id -> id == mission).isPresent());
         ok204(admin.send("DELETE", ADMIN + "/missions/" + mission, null, true));
         awaitHome(client, vehicle);
         eventually().until(() -> db.sql("SELECT count(*) FROM staging_areas WHERE id = :id").param("id", area).query(Integer.class).single() == 0);

@@ -6,7 +6,9 @@ import de.leitstellelive.core.Sql;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
@@ -31,13 +33,15 @@ public class PersonRepository {
      * @param urgent      vom Spieler vorgezogen
      * @param worsened    so oft hat sich der Zustand durch Warten verschlechtert
      * @param detained    festgenommen und verletzt, eine Streife begleitet den Transport
+     * @param postId      liegt auf dem Behandlungsplatz dieses Fahrzeugs
      * @param targetId    vorab angemeldetes Ziel
      */
     public record Person(long id, long userId, long missionId, Kind kind, String name, String department,
                          boolean needsDoctor, boolean needsTransport, String role, State state, long treatmentMs,
                          long remainingMs, Instant treatedUntil, Long vehicleId, Long buildingId, String condition,
                          Integer severity, boolean assessed, String measures, PatientConditions.Course course, int score,
-                         boolean urgent, int worsened, Instant worsensAt, Long targetId, boolean detained) {
+                         boolean urgent, int worsened, Instant worsensAt, Long targetId, boolean detained,
+                         Long postId) {
 
         /** Vor der Sichtung weiß niemand, was der Person fehlt. */
         Person visible(PatientConditions conditions) {
@@ -45,7 +49,7 @@ public class PersonRepository {
             // Auch die Fachabteilung ließe auf das Krankheitsbild schließen.
             return new Person(id, userId, missionId, kind, name, assessed || c == null ? department : null, needsDoctor, needsTransport, role, state,
                     treatmentMs, remainingMs, treatedUntil, vehicleId, buildingId, assessed && c != null ? c.name() : null,
-                    assessed && c != null ? severity : null, assessed, measures, course, score, urgent, worsened, worsensAt, targetId, detained);
+                    assessed && c != null ? severity : null, assessed, measures, course, score, urgent, worsened, worsensAt, targetId, detained, postId);
         }
 
         /** Ein Notarzt ist nur bis zum Ende der Versorgung nötig. */
@@ -57,7 +61,7 @@ public class PersonRepository {
     private static final String SELECT = """
             SELECT id, user_id, mission_id, kind, name, department, needs_doctor, needs_transport, role, state,
                    treatment_ms, remaining_ms, treated_until, vehicle_id, building_id, condition_key, severity, assessed,
-                   measures, course, score, urgent, worsened, worsens_at, target_building_id, detained FROM mission_persons
+                   measures, course, score, urgent, worsened, worsens_at, target_building_id, detained, post_id FROM mission_persons
             """;
     private static final String AT_SCENE = " AND state IN ('WAITING', 'TREATING', 'READY') ";
 
@@ -221,7 +225,48 @@ public class PersonRepository {
         leaveVehicle(id, State.ADMITTED);
     }
 
-    /** Vor Ort versorgt, kein Transport. */
+    /** Auf dem Behandlungsplatz übergeben, dort belegt die Person bis dahin einen Platz. */
+    void toPost(long id, long postVehicleId, Instant until) {
+        handOver(id);
+        db.sql("UPDATE mission_persons SET post_id = :post, leaves_at = :until WHERE id = :id")
+                .param("post", postVehicleId).param("until", ts(until)).param("id", id).update();
+    }
+
+    /** Übergebene Personen, die noch auf einem Behandlungsplatz dieses Einsatzes liegen. */
+    List<Person> onPosts(long missionId) {
+        return ofMission(missionId).stream().filter(p -> p.state() == State.ADMITTED && p.postId() != null).toList();
+    }
+
+    /** Liegt die Person noch länger hier? Der Job einer früheren Übergabe zählt dann nicht. */
+    boolean staysBeyond(long id, Instant now) {
+        return db.sql("SELECT coalesce(leaves_at > :now, false) FROM mission_persons WHERE id = :id").param("now", ts(now)).param("id", id)
+                .query(Boolean.class).single();
+    }
+
+    /** Ihr Behandlungsplatz ist weg: Sie wartet auf einen Wagen, der sie in eine Klinik bringt. */
+    void strand(long id) {
+        db.sql("UPDATE mission_persons SET state = 'WAITING', vehicle_id = NULL, building_id = NULL, post_id = NULL, leaves_at = NULL, treated_until = NULL, "
+                + "remaining_ms = 0, needs_transport = true, needs_doctor = false, role = CASE WHEN role = 'RTW' THEN 'KTW' ELSE role END WHERE id = :id")
+                .param("id", id).update();
+    }
+
+    void moveTo(long id, long missionId, long userId) {
+        db.sql("UPDATE mission_persons SET mission_id = :mission, user_id = :user WHERE id = :id")
+                .param("mission", missionId).param("user", userId).param("id", id).update();
+    }
+
+    /** Belegte Plätze je Behandlungsplatz dieses Einsatzes, ohne die, die seine Besatzung gerade selbst versorgt. */
+    Map<Long, Integer> atPosts(long missionId) {
+        Map<Long, Integer> result = new HashMap<>();
+        db.sql("SELECT post_id, count(*) AS n FROM mission_persons WHERE mission_id = :mission AND state = 'ADMITTED' "
+                        + "AND post_id IS NOT NULL GROUP BY post_id").param("mission", missionId)
+                .query(rs -> {
+                    result.put(rs.getLong("post_id"), rs.getInt("n"));
+                });
+        return result;
+    }
+
+    /** Vor Ort versorgt oder am Behandlungsplatz, kein Transport. */
     void dismiss(long id) {
         carried(id);
         leaveVehicle(id, State.DONE);
@@ -250,6 +295,7 @@ public class PersonRepository {
                 rs.getBoolean("assessed"), rs.getString("measures"),
                 rs.getString("course") == null ? null : PatientConditions.Course.valueOf(rs.getString("course")),
                 rs.getInt("score"), rs.getBoolean("urgent"), rs.getInt("worsened"), Sql.instant(rs, "worsens_at"),
-                Sql.nullableLong(rs, "target_building_id"), rs.getBoolean("detained"));
+                Sql.nullableLong(rs, "target_building_id"), rs.getBoolean("detained"),
+                Sql.nullableLong(rs, "post_id"));
     }
 }

@@ -98,6 +98,7 @@ const buildingMarkers = new Map<number, LookMarker>()
 const schoolMarkers = new Map<number, LookMarker>()
 const stagingMarkers = new Map<number, LookMarker>()
 const containerMarkers = new Map<number, LookMarker>()
+const postMarkers = new Map<number, LookMarker>()
 const memberMarkers = new Map<number, LookMarker>()
 type MissionMarker = L.Marker & { look?: string; phase?: MissionPhase }
 const missionMarkers = new Map<number, MissionMarker>()
@@ -197,6 +198,7 @@ onMounted(async () => {
   syncStaging()
   syncSites()
   syncContainers()
+  syncPosts()
   syncMemberBuildings()
   syncMissions()
   syncVehicles()
@@ -371,6 +373,29 @@ function syncContainers() {
       .on('click', () => (game.dialog = { kind: 'container', id: container.id }))
     marker.look = look
     containerMarkers.set(container.id, marker)
+    layers.vehicles.addLayer(marker)
+  }
+}
+
+/** Behandlungsplätze stehen als Zelt neben dem Einsatz, auch die der anderen Spieler. */
+function syncPosts() {
+  const members = new Set(game.alliance?.members.map((m) => m.id))
+  const posts = new Map([...game.vehicles.values(), ...[...game.comrades.values()].filter((v) => members.has(v.userId)), ...game.comradeVehicles.values()]
+    .filter((v) => v.postAt).map((v) => [v.id, v]))
+  removeMissing(postMarkers, posts, layers.vehicles)
+  for (const vehicle of posts.values()) {
+    const look = [vehicle.lat, vehicle.lon, vehicle.postAt].join('|')
+    const old = postMarkers.get(vehicle.id)
+    if (old?.look === look) continue
+    if (old) layers.vehicles.removeLayer(old)
+    const title = `Behandlungsplatz ${vehicle.callsign}${game.isMine(vehicle) ? '' : `, ${game.memberName(vehicle.userId)}`}`
+    const marker: LookMarker = L.marker([vehicle.lat, vehicle.lon], {
+      icon: L.divIcon({ className: 'marker', html: '<div class="marker-tent"></div>', iconSize: [30, 24], iconAnchor: [-18, 30] }), title,
+    })
+      .bindTooltip(label(title), { direction: 'top', offset: [32, -30] })
+      .on('click', () => vehicle.missionId && game.missions.has(vehicle.missionId) && (game.dialog = { kind: 'mission', id: vehicle.missionId }))
+    marker.look = look
+    postMarkers.set(vehicle.id, marker)
     layers.vehicles.addLayer(marker)
   }
 }
@@ -1011,6 +1036,7 @@ watch(() => game.containers, syncContainers)
 watch(() => [...game.shownMissions.values()], syncMissions)
 watch(() => [...game.vehicles.values(), ...game.comrades.values(), ...(onlyShared.value ? game.comradeVehicles.keys() : [])], () => {
   syncVehicles()
+  syncPosts()
   noticeArrivals()
 })
 watch(() => game.selectedVehicleId, drawRoute)

@@ -1486,6 +1486,13 @@ und löscht die Moderation nicht. Nicht sichtbare oder gelöschte Nachrichten: 4
 Tagen entfernt. Gemeldete bleiben, bis das Team die Meldung [bearbeitet](#moderation) hat, und danach noch 30
 Tage, auch nach dem Auflösen des Verbunds.
 
+## Behandlungsplatz
+
+`POST /api/v1/vehicles/{id}/treatment-post` baut an der Einsatzstelle einen Behandlungsplatz auf, `DELETE` baut ihn ab, beide antworten mit 204. Das Fahrzeug braucht `treatmentPlaces` (sonst 400) und Status 4 (sonst 409). Außer
+bei Großlagen verlangt der Einsatz `limits.treatmentMinPatients` Patienten (sonst 409). Das Fahrzeug trägt `postAt`, ab dann steht der Platz. `GET …/transport` nennt unter `posts` die Plätze der Einsatzstelle: `vehicleId`,
+`callsign`, `free`, `places`, `credits`, `own`. `POST …/transport` mit `{ "postId": 12 }` statt `buildingId` übergibt dort, das Fahrzeug bleibt mit Status 4 am Einsatz. Personen auf dem Platz haben `postId` und den Zustand
+`ADMITTED`.
+
 ## Bereitstellungsräume
 
 `stagingAreas` im Snapshot nennt die eigenen Räume und alle globalen, die offen sind oder für die schon eine Lage geplant ist (Fahrzeuge erst ab `opensAt`): `id`, `userId` (fehlt bei globalen), `name`, `address`, `lat`, `lon`,

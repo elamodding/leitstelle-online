@@ -9,6 +9,7 @@ import { isWaiting } from '@/lib/volunteers'
 import ContainerDrop from './ContainerDrop.vue'
 import FmsBadge from './FmsBadge.vue'
 import SortBar from './SortBar.vue'
+import TreatmentPost from './TreatmentPost.vue'
 
 /** Fahrzeuge vor Ort, auf Anfahrt oder weiteralarmiert (`queued`). `dismissable`: Der Spieler darf auch fremde entlassen. */
 const props = defineProps<{ missionId: number; vehicles: Vehicle[]; enroute?: boolean; queued?: boolean; busy: boolean; dismissable?: boolean }>()
@@ -61,6 +62,7 @@ const { sorted, sortBy, ariaSort } = useSorting(
         <div class="actions">
           <span v-if="enroute" class="time" title="Ankunft in">{{ formatDuration((arrival(vehicle) - game.now) / 1000) }}</span>
           <button v-if="game.reportOf(vehicle.id)" class="btn btn-small btn-primary" title="Lagemeldung anhören" :disabled="busy || answering" @click="answer(vehicle)">Kommen</button>
+          <TreatmentPost v-if="!enroute && !queued && vehicle.status === 4" :vehicle="vehicle" :mission-id="missionId" />
           <ContainerDrop v-if="containerOn(vehicle)" :vehicle="vehicle" :container="containerOn(vehicle)!" />
           <button v-if="game.isMine(vehicle)" class="btn btn-small btn-quiet" :disabled="busy" @click="emit('recall', [vehicle])">{{ queued ? 'Abbestellen' : 'Rückalarmieren' }}</button>
           <button v-else-if="dismissable" class="btn btn-small btn-quiet" :disabled="busy" @click="emit('recall', [vehicle])">Entlassen</button>

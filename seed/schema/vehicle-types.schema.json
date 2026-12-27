@@ -152,6 +152,11 @@
             "minimum": 1,
             "maximum": 20
           },
+          "treatmentPlaces": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
           "persons": {
             "type": "integer",
             "minimum": 1,

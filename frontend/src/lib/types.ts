@@ -395,6 +395,8 @@ export interface Capabilities {
   persons?: number
   /** Plätze neben der Drohne. Gesetzt heißt: Der Spieler rückt wahlweise ohne sie und mit voller Besatzung aus. */
   droneSeats?: number
+  /** So viele Patienten passen auf den Behandlungsplatz, den es aufbauen kann. */
+  treatmentPlaces?: number
   speedKmh?: number
   /** Eigenes Höchsttempo auf der Straße in km/h. */
   topSpeed?: number
@@ -823,6 +825,8 @@ export interface Vehicle {
   refits?: Partial<Record<RefitKind, number>>
   /** So lange wird es gerade umgerüstet. */
   refitUntil?: string
+  /** Ab dann steht sein Behandlungsplatz an der Einsatzstelle. */
+  postAt?: string
   /** Bringt Leute zu einem Lehrgang, wartet dort oder fährt sie heim, die ganze Zeit im Status 6. */
   schoolTrip?: boolean
   /** Dieser Lehrgang, fehlt auf dem Heimweg. */
@@ -940,6 +944,8 @@ export interface Person {
   worsensAt?: string
   /** Vorab angemeldetes Ziel. */
   targetId?: number
+  /** Liegt auf dem Behandlungsplatz dieses Fahrzeugs. */
+  postId?: number
 }
 
 export type Severity = 1 | 2 | 3
@@ -999,6 +1005,17 @@ export interface TransportOptions {
   /** Rufname des Notarztfahrzeugs, das mitfährt. */
   escort?: string
   destinations: TransportDestination[]
+  posts: TransportPost[]
+}
+
+/** Behandlungsplatz an der Einsatzstelle, genannt nach seinem Fahrzeug. */
+export interface TransportPost {
+  vehicleId: number
+  callsign: string
+  free: number
+  places: number
+  credits: number
+  own: boolean
 }
 
 export type CallQuestion =
@@ -1852,6 +1869,8 @@ export interface Limits {
   /** So viel schneller geht Abpumpen höchstens. */
   followUps: number
   pumpMaxFactor: number
+  /** Ab so vielen Patienten lohnt sich ein Behandlungsplatz, bei Großlagen immer. */
+  treatmentMinPatients: number
   /** So lange nach dem Bau erstattet ein Abriss alles. */
   refundHours: number
   /** Danach kostet er diesen Anteil des Baupreises je Ausbau. */
@@ -1991,7 +2010,7 @@ export interface QuestClaim {
   quests: QuestOverview
 }
 
-export type Feature = 'chat' | 'allianceBuildings' | 'allianceMap' | 'majorMissions' | 'allianceEvents' | 'globalMissions' | 'allianceAds' | 'tickets' | 'emergencyCalls' | 'graphicPacks' | 'graphicGallery' | 'soundPacks' | 'phoneVoice' | 'realVoices' | 'soundGallery' | 'callTalk' | 'aiRating' | 'ticketAi' | 'dailyRewards' | 'boosters' | 'dispatchCenter' | 'practice' | 'radioVoice' | 'onlineList' | 'quests' | 'staging' | 'weather' | 'checkpoints' | 'exercises' | 'patrols' | 'traffic' | 'allianceBoard' | 'medals' | 'friends' | 'sitePlans' | 'vehicleTrade' | 'bank' | 'refits' | 'ownMissions' | 'clinics'
+export type Feature = 'chat' | 'allianceBuildings' | 'allianceMap' | 'majorMissions' | 'allianceEvents' | 'globalMissions' | 'allianceAds' | 'tickets' | 'emergencyCalls' | 'graphicPacks' | 'graphicGallery' | 'soundPacks' | 'phoneVoice' | 'realVoices' | 'soundGallery' | 'callTalk' | 'aiRating' | 'ticketAi' | 'dailyRewards' | 'boosters' | 'dispatchCenter' | 'practice' | 'radioVoice' | 'onlineList' | 'quests' | 'staging' | 'weather' | 'checkpoints' | 'exercises' | 'patrols' | 'traffic' | 'allianceBoard' | 'medals' | 'friends' | 'sitePlans' | 'vehicleTrade' | 'bank' | 'refits' | 'ownMissions' | 'clinics' | 'treatmentPosts'
 
 export type BoosterKind = 'SPEED' | 'WORK' | 'CREDITS' | 'BUILD' | 'TRAINING' | 'STAFF'
 

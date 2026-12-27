@@ -57,10 +57,12 @@ public class Journeys {
     public Optional<Route> route(long userId, VehicleType type, LatLon from, LatLon to, boolean wanted) {
         // Ohne Blaulicht am Fahrzeug gibt es auch keine Sonderrechte.
         boolean emergency = wanted && type.hasLights();
-        double boost = boost(userId) * weather.speedFactor(to, Sql.now(), type.isAirborne());
-        Optional<Route> route = type.isAirborne() ? Optional.of(Route.straight(from, to, type.airSpeed() * boost))
+        double boost = boost(userId);
+        double sky = weather.speedFactor(to, Sql.now(), type.isAirborne());
+        Optional<Route> route = type.isAirborne() ? Optional.of(Route.straight(from, to, type.airSpeed() * boost * sky))
                 : routing.route(from, to).map(r -> {
-                    Route road = traffic.through(r, from, to, emergency).faster(tempo(emergency) * pace(type, emergency));
+                    Route road = traffic.through(r, from, to, emergency).faster(tempo(emergency) * pace(type, emergency) * sky);
+                    // Wer ohnehin nur 80 fährt, den bremst Regen auf der Autobahn nicht noch einmal.
                     double most = topSpeed(type, emergency);
                     road = emergency ? road.cappedWithBraking(most) : road.capped(most);
                     return (emergency ? road : lights.through(road)).faster(boost);
@@ -74,7 +76,7 @@ public class Journeys {
         List<RoutingClient.TravelTime> matrix = onRoad.isEmpty() ? List.of() : routing.matrix(onRoad, to);
         double boost = boost(userId);
         double air = boost * weather.speedFactor(to, Sql.now(), true);
-        boost *= weather.speedFactor(to, Sql.now(), false);
+        double wet = weather.speedFactor(to, Sql.now(), false);
         List<TravelTime> result = new ArrayList<>();
         for (Start start : starts) {
             if (start.type.isAirborne()) {
@@ -85,7 +87,7 @@ public class Journeys {
             RoutingClient.TravelTime time = matrix.get(onRoad.indexOf(start.position));
             boolean lights = emergency && start.type.hasLights();
             // Auch im Schnitt geht es nicht schneller als mit dem Höchsttempo.
-            result.add(time == null ? null : new TravelTime(Math.round(Math.max(time.timeMs() / (tempo(lights) * pace(start.type, lights)) / 1000,
+            result.add(time == null ? null : new TravelTime(Math.round(Math.max(time.timeMs() / (tempo(lights) * pace(start.type, lights) * wet) / 1000,
                     time.distance() / (topSpeed(start.type, lights) / 3.6)) / boost), Math.round(time.distance())));
         }
         return result;
@@ -93,10 +95,10 @@ public class Journeys {
 
     /**
      * Die Fahrzeiten des Routing-Dienstes liegen etwas unter dem Tempolimit der Straße. Ohne Sonderrechte macht ein flottes Fahrzeug
-     * sie deshalb nicht kürzer, sonst führe es zu schnell. Ein langsames braucht trotzdem länger.
+     * sie deshalb nicht kürzer, sonst führe es zu schnell. Schwere Fahrzeuge schwimmen im Verkehr mit, bis ihr Höchsttempo sie bremst.
      */
-    private static double pace(VehicleType type, boolean emergency) {
-        return emergency ? type.speedFactor() : Math.min(1, type.speedFactor());
+    private double pace(VehicleType type, boolean emergency) {
+        return emergency ? type.speedFactor() : settings.getBoolean("speed.capped") ? 1 : Math.min(1, type.speedFactor());
     }
 
     /** Dieselbe Fahrt eines gewöhnlichen Wagens, der an roten Ampeln wartet. */

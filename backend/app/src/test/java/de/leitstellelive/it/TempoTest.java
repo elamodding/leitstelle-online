@@ -6,8 +6,10 @@ import com.fasterxml.jackson.databind.JsonNode;
 import de.leitstellelive.missions.MissionGenerator;
 import de.leitstellelive.routing.RoutingClient;
 import de.leitstellelive.users.Role;
+import de.leitstellelive.vehicles.Journeys;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.AfterEach;
@@ -19,11 +21,14 @@ import org.springframework.beans.factory.annotation.Autowired;
 class TempoTest extends AdminFixtures {
 
     @Autowired
+    Journeys journeys;
+
+    @Autowired
     MissionGenerator generator;
 
     @AfterEach
     void restore() {
-        Map.of("game.maxSpeed", 5, "missions.workFactor", 1, "routing.speedFactor", 1,
+        Map.of("weather.slowdown", 0.25, "game.maxSpeed", 5, "missions.workFactor", 1, "routing.speedFactor", 1,
                 "night.missionsFactor", nightFactor).forEach(settings::set);
     }
 
@@ -155,5 +160,18 @@ class TempoTest extends AdminFixtures {
 
     private double seconds(long vehicle) {
         return value("SELECT extract(epoch FROM arrive_at - depart_at)::float8 FROM vehicles WHERE id = :id", vehicle, Double.class);
+    }
+
+    @Test
+    void heavyVehiclesKeepUpWithTheTrafficOnTheMotorway() {
+        settings.set("speed.capped", true);
+        settings.set("weather.slowdown", 0);
+        // 50 km mit 100 km/h.
+        routing.matrices = (from, to) -> from.stream().map(p -> new RoutingClient.TravelTime(50_000, 1_800_000)).toList();
+        for (String key : List.of("abs-tieflader", "abs-kran", "abs-plateau", "mobilkran", "ktw")) {
+            var type = catalog.vehicleTypes().stream().filter(t -> t.key().equals(key)).findFirst().orElseThrow();
+            long seconds = journeys.times(0, List.of(new Journeys.Start(type, SCENE)), SCENE, false).get(0).seconds();
+            assertThat(50_000 * 3.6 / seconds).as(key).isBetween(79.0, 101.0);
+        }
     }
 }

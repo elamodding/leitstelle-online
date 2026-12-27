@@ -293,6 +293,9 @@ export const api = {
   inmates: (buildingId: number) => request<Inmate[]>('GET', `/api/v1/buildings/${buildingId}/persons`),
   transport: (vehicleId: number, buildingId: number) =>
     request<void>('POST', `/api/v1/vehicles/${vehicleId}/transport`, { buildingId }),
+  transportToPost: (vehicleId: number, postId: number) => request<void>('POST', `/api/v1/vehicles/${vehicleId}/transport`, { postId }),
+  buildPost: (vehicleId: number) => request<void>('POST', `/api/v1/vehicles/${vehicleId}/treatment-post`),
+  dismantlePost: (vehicleId: number) => request<void>('DELETE', `/api/v1/vehicles/${vehicleId}/treatment-post`),
   buyVehicle: (buildingId: number, type: string, airHorn = false) =>
     request<Vehicle>('POST', `/api/v1/buildings/${buildingId}/vehicles`, { type, airHorn }),
   buyVehicles: (buildingId: number, type: string, airHorn: boolean, count: number) =>

@@ -38,6 +38,8 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.stream.Collectors;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.event.EventListener;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -67,7 +69,12 @@ public class StagingService {
 
     private static final String OPEN_JOB = "staging.open";
     private static final String CLOSE_JOB = "staging.close";
+    private static final String ENGAGE_JOB = "staging.engage";
+    private static final String FOLLOW_JOB = "staging.follow";
+    /** Erst nach der Ankunft im Raum, sonst wäre das Fahrzeug noch unterwegs. */
+    private static final int FOLLOW_SECONDS = 2;
     private static final int MAX_VEHICLES = 100;
+    private static final Logger log = LoggerFactory.getLogger(StagingService.class);
 
     private final JdbcClient db;
     private final StagingAreas areas;
@@ -366,7 +373,51 @@ public class StagingService {
         areas.attach(deploymentId, missionId).ifPresent(id -> {
             areas.openBy(id, Sql.now());
             events.publishEvent(new StagingChanged(null, id));
+            // Die Routen entstehen außerhalb dieser Transaktion.
+            jobs.schedule(ENGAGE_JOB, missionId, Sql.now());
         });
+    }
+
+    /** Zum Beginn der Lage rückt aus, wer im Raum steht oder dorthin unterwegs ist. */
+    void engage(long missionId) {
+        Long area = areas.ofMission(missionId).orElse(null);
+        if (area == null || !settings.getBoolean("staging.autoEngage")) {
+            return;
+        }
+        Map<Long, List<Vehicle>> players = vehicles.ofStaging(area).stream().filter(StagingService::waits)
+                .collect(Collectors.groupingBy(Vehicle::userId, TreeMap::new, Collectors.toList()));
+        players.forEach((userId, own) -> {
+            for (int i = 0; i < own.size(); i += MissionService.MAX_VEHICLES_PER_ALARM) {
+                alarm(userId, missionId, own.subList(i, Math.min(own.size(), i + MissionService.MAX_VEHICLES_PER_ALARM)));
+            }
+        });
+    }
+
+    private static boolean waits(Vehicle vehicle) {
+        return vehicle.isAvailable() && vehicle.nextMissionIds().isEmpty();
+    }
+
+    private void alarm(long userId, long missionId, List<Vehicle> own) {
+        Set<Long> rejected;
+        try {
+            rejected = Set.copyOf(missions.alarm(userId, missionId, own.stream().map(Vehicle::id).collect(Collectors.toSet()), MissionService.Busy.REJECT).rejected());
+        } catch (RuntimeException e) {
+            // Ein Spieler, der nicht teilnehmen darf, hält die übrigen nicht auf.
+            log.info("Fahrzeuge von Spieler {} fahren nicht von selbst zu Lage {}: {}", userId, missionId, e.toString());
+            return;
+        }
+        // Von unterwegs ist es manchmal noch zu weit, aus dem Raum geht es dann.
+        own.stream().filter(v -> v.status() == 1 && v.arriveAt() != null && rejected.contains(v.id()))
+                .forEach(v -> jobs.schedule(FOLLOW_JOB, v.id(), v.arriveAt().plusSeconds(FOLLOW_SECONDS)));
+    }
+
+    /** Dieses Fahrzeug war zum Beginn der Lage noch unterwegs zum Raum und steht jetzt dort. */
+    void follow(long vehicleId) {
+        Vehicle vehicle = vehicles.find(vehicleId).filter(v -> v.isStaged() && waits(v)).orElse(null);
+        Area area = vehicle == null ? null : areas.find(vehicle.stagingId()).filter(a -> a.global() && !a.missionIds().isEmpty()).orElse(null);
+        if (area != null && settings.getBoolean("staging.autoEngage")) {
+            alarm(vehicle.userId(), area.missionIds().get(area.missionIds().size() - 1), List.of(vehicle));
+        }
     }
 
     /** Neuer globaler Raum. Mit {@code missionId} gehört er zu dieser laufenden Lage, sonst bleibt er, bis das Team ihn auflöst. */
@@ -475,6 +526,48 @@ public class StagingService {
         @Override
         public Instant run(long id) {
             events.publishEvent(new StagingChanged(null, id));
+            return null;
+        }
+    }
+
+    @Component
+    static class EngageHandler implements JobHandler {
+
+        private final StagingService staging;
+
+        EngageHandler(StagingService staging) {
+            this.staging = staging;
+        }
+
+        @Override
+        public String type() {
+            return ENGAGE_JOB;
+        }
+
+        @Override
+        public Instant run(long missionId) {
+            staging.engage(missionId);
+            return null;
+        }
+    }
+
+    @Component
+    static class FollowHandler implements JobHandler {
+
+        private final StagingService staging;
+
+        FollowHandler(StagingService staging) {
+            this.staging = staging;
+        }
+
+        @Override
+        public String type() {
+            return FOLLOW_JOB;
+        }
+
+        @Override
+        public Instant run(long vehicleId) {
+            staging.follow(vehicleId);
             return null;
         }
     }
