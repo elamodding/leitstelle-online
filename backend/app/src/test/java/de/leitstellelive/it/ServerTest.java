@@ -214,4 +214,17 @@ class ServerTest extends AdminFixtures {
     private static Map<String, Object> member(String name, String role) {
         return Map.of("login", Map.of("name", name, "email", name + "@example.org"), "role", role);
     }
+
+    @Test
+    void theOwnerPlansAnUpdateAndPlayersSeeIt() {
+        Client owner = admin(Role.OWNER);
+        Client player = player();
+        java.time.Instant at = java.time.Instant.now().plusSeconds(7200).truncatedTo(java.time.temporal.ChronoUnit.MINUTES);
+        ok(owner.send("PUT", SERVER + "/update/plan", Map.of("at", at.toString()), true));
+        assertThat(owner.get(SERVER).body().path("plannedAt").asText()).isEqualTo(at.toString());
+        assertThat(player.get("/api/v1/world").body().path("plannedUpdateAt").asText()).isEqualTo(at.toString());
+        assertThat(owner.send("PUT", SERVER + "/update/plan", Map.of("at", "2020-01-01T00:00:00Z"), true).status()).isEqualTo(400);
+        ok(owner.send("PUT", SERVER + "/update/plan", Map.of(), true));
+        assertThat(owner.get(SERVER).body().has("plannedAt")).isFalse();
+    }
 }

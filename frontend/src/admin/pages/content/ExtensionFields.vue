@@ -2,10 +2,13 @@
 import { computed } from 'vue'
 import type { ExtensionData } from '../../content'
 import { useAdmin } from '../../store'
+import ClinicFields from './ClinicFields.vue'
 import KeyPicker from './KeyPicker.vue'
 import ListField from './ListField.vue'
 import NumberField from './NumberField.vue'
 
+/** @param beds Das Gebäude hat Betten, dann können Erweiterungen zum Klinikbetrieb beitragen. */
+defineProps<{ beds?: boolean }>()
 const extensions = defineModel<ExtensionData[]>({ required: true })
 const admin = useAdmin()
 const sameList = computed(() => extensions.value.map((e) => ({ value: e.key, label: e.name || e.key })))
@@ -68,6 +71,7 @@ const add = () => extensions.value.push({ key: '', name: '', cost: 0 })
     </label>
     <label v-if="extension.slots" class="check full"><input v-model="extension.flexible" type="checkbox" /> Ihre Stellplätze nehmen auch Anhänger und Abrollbehälter auf</label>
     <label class="check full"><input v-model="extension.controlCenter" type="checkbox" /> Leitstelle in der Wache, in der Disponenten arbeiten</label>
+    <ClinicFields v-if="beds" v-model="extension.clinic" />
     <KeyPicker v-model="extension.requires" class="full" legend="Vorher nötige Erweiterungen (stehen weiter oben)" :options="sameList.slice(0, i)" />
     <KeyPicker v-model="extension.unlocks" class="full" legend="Schaltet Fahrzeuge und Ausrüstung frei" :options="admin.offers" />
     <div v-for="(bay, n) in extension.bays" :key="n" class="actions full">

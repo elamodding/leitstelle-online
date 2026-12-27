@@ -3,7 +3,7 @@ import { computed, ref } from 'vue'
 import { useGame } from '@/game'
 import { api } from '@/lib/api'
 import { isHome as home } from '@/lib/courses'
-import { KIND_NAMES, loadProblem, storageOf, usable } from '@/lib/equipment'
+import { KIND_NAMES, loadProblem, rolesFrom, storageOf, usable } from '@/lib/equipment'
 import { refittedType } from '@/lib/refit'
 import { formatNumber } from '@/lib/format'
 import { requiredText } from '@/lib/staff'
@@ -31,6 +31,12 @@ const carrierOf = (item: Equipment) => stationed.value.find((v) => v.id === item
 const idle = (item: Equipment) => !!carrierOf(item) && !usable(typeOf(item)!, carrierOf(item)!)
 /** Ein Fahrzeug unterwegs behält seine Ausrüstung. */
 const away = (item: Equipment) => !!carrierOf(item) && !home(carrierOf(item)!)
+/** Was dem Anhänger fehlt und wo es das gibt, damit niemand rätseln muss. */
+function idleText(item: Equipment) {
+  const type = typeOf(item)!
+  const still = rolesFrom(type, carrierOf(item)!).map((key) => game.vehicleRoles.find((r) => r.key === key)?.label ?? key)
+  return `${still.length ? `Zählt gerade nur als ${still.join(', ')}` : 'Wirkt gerade nicht'}. Der Besatzung fehlen Kräfte oder Ausbildungen.`
+}
 const choices = (item: Equipment) => stationed.value.filter((v) => v.id === item.vehicleId || (home(v) && problem(item, v) !== 'passt nicht'))
 const items = computed(() => props.building.equipment.filter((item) => typeOf(item)
   && (!props.vehicle || !item.dropped && ( item.vehicleId === props.vehicle.id || (!item.vehicleId && !problem(item, props.vehicle)))))
@@ -70,7 +76,7 @@ const select = (item: Equipment, event: Event) => load(item, Number((event.targe
         <PackPicture v-if="picture(item)" class="thumb" :picture="picture(item)!" :height="40" />
         <span class="name"><strong>{{ typeOf(item)!.shortName }}</strong>
           <small class="muted">{{ KIND_NAMES[typeOf(item)!.kind] }}<template v-if="hint(typeOf(item)!)">, wirkt {{ hint(typeOf(item)!) }}</template></small>
-          <small v-if="idle(item)" class="warn">Wirkt gerade nicht, der Besatzung fehlen Kräfte oder Ausbildungen.</small></span>
+          <small v-if="idle(item)" class="warn">{{ idleText(item) }}</small></span>
         <button v-if="vehicle" class="btn btn-small" :disabled="busy || !home(vehicle)" @click="load(item, item.vehicleId ? undefined : vehicle.id)">
           {{ item.vehicleId ? 'Abladen' : 'Verladen' }}
         </button>

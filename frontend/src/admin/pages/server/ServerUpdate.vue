@@ -1,13 +1,13 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { adminApi } from '../../api'
 import ConfirmButton from '../../components/ConfirmButton.vue'
-import { formatStamp } from '../../dates'
+import { formatStamp, fromLocalInput, toLocalInput } from '../../dates'
 import { useAdmin } from '../../store'
 import type { Release } from '../../types'
 
-defineProps<{ version: string; busy: boolean }>()
-const emit = defineEmits<{ start: [] }>()
+const props = defineProps<{ version: string; busy: boolean; available: boolean; plannedAt?: string }>()
+const emit = defineEmits<{ start: []; changed: [] }>()
 const admin = useAdmin()
 const release = ref<Release>()
 const checking = ref(false)
@@ -20,6 +20,15 @@ async function check(fresh: boolean) {
   checking.value = false
 }
 onMounted(() => check(false))
+
+const planned = ref('')
+const planning = ref(false)
+watch(() => props.plannedAt, (at) => (planned.value = at ? toLocalInput(at) : ''), { immediate: true })
+async function plan(at: string | null) {
+  planning.value = true
+  if (await admin.run(at ? 'Update geplant' : 'Geplantes Update abgesagt', () => adminApi.planUpdate(at))) emit('changed')
+  planning.value = false
+}
 </script>
 
 <template>
@@ -40,6 +49,14 @@ onMounted(() => check(false))
       </ConfirmButton>
       <button class="btn" :disabled="checking" @click="check(true)">Nach Updates suchen</button>
     </div>
+    <h3>Update planen</h3>
+    <p v-if="plannedAt">Geplant ist das Update am <strong>{{ formatStamp(plannedAt) }} Uhr</strong>. Bis dahin installiert der Server auch nachts nichts von selbst.</p>
+    <p class="muted">Zum Termin installiert der Server die Version, die dann die neueste ist, mit Backup wie beim Knopf oben. Gibt es keine neue, passiert nichts. Die Spieler sehen vorher einen Hinweis mit der Uhrzeit, wie lange vorher steht unter „System“ → „Updates“.</p>
+    <form class="actions" @submit.prevent="plan(fromLocalInput(planned) ?? null)">
+      <label class="field">Tag und Uhrzeit <input v-model="planned" class="input" type="datetime-local" required :disabled="!available" /></label>
+      <button class="btn btn-primary" :disabled="!available || planning || !planned">{{ plannedAt ? 'Termin ändern' : 'Update planen' }}</button>
+      <button v-if="plannedAt" type="button" class="btn" :disabled="planning" @click="plan(null)">Absagen</button>
+    </form>
     <template v-if="release?.newer && release.notes">
       <h3>Was sich ändert</h3>
       <pre>{{ notes }}</pre>

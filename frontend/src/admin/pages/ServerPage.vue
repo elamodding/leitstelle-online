@@ -83,7 +83,7 @@ const reload = () => location.reload()
       <MailSetup v-else-if="tab === 'mail'" />
       <LoginSetup v-else-if="tab === 'anmeldung'" />
       <ServerLoad v-else-if="tab === 'auslastung'" :facts="state.server" />
-      <ServerUpdate v-else-if="tab === 'update'" :version="state.version" :busy="busy" @start="order(adminApi.updateServer)" />
+      <ServerUpdate v-else-if="tab === 'update'" :version="state.version" :busy="busy" :available="available" :planned-at="state.plannedAt" @start="order(adminApi.updateServer)" @changed="load" />
       <ServerLogs v-else-if="tab === 'protokolle'" :running="state.tasks.busy" />
       <p v-else-if="!state.server" class="muted">Der Server gibt gerade keine Auskunft.</p>
       <ServerView v-else-if="tab === 'dienste'" :state="state" :facts="state.server" :busy="busy" @restart="order(adminApi.restartServer)" />

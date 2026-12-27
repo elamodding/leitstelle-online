@@ -23,6 +23,7 @@ import DutyOverview from './DutyOverview.vue'
 import EquipmentSection from './EquipmentSection.vue'
 import ExpansionSection from './ExpansionSection.vue'
 import FmsBadge from './FmsBadge.vue'
+import ClinicSection from './ClinicSection.vue'
 import InmateList from './InmateList.vue'
 import MusterLine from './MusterLine.vue'
 import NoteBox from './NoteBox.vue'
@@ -54,12 +55,15 @@ const equippable = computed(() => !!building.value?.equipment.length
 const editable = computed(() => !building.value?.allianceId || game.canBuild(type.value))
 const unfinished = computed(() => !!building.value && isUnfinished(building.value))
 
-type Tab = 'dispatchers' | 'vehicles' | 'equipment' | 'staff' | 'courses' | 'expansion' | 'design' | 'overview' | 'statistics'
+/** Klinikbetrieb gibt es nur in eigenen Häusern und in denen des Verbunds. */
+const clinic = computed(() => !!building.value?.beds && game.has('clinics') && !viewedPlayer && !game.me?.session)
+type Tab = 'dispatchers' | 'vehicles' | 'equipment' | 'staff' | 'courses' | 'expansion' | 'design' | 'overview' | 'statistics' | 'clinic'
 const tabs = computed(() => {
   const b = building.value
   if (!b || unfinished.value) return []
   return ([
     { key: 'overview', label: 'Übersicht' },
+    clinic.value && { key: 'clinic', label: 'Klinik' },
     b.slots > 0 && { key: 'vehicles', label: `Fahrzeuge (${used.value}/${b.slots})` },
     equippable.value && { key: 'equipment', label: `Ausrüstung (${b.equipment.length})` },
     b.personnelCapacity > 0 && { key: 'staff', label: `Personal (${b.personnel}/${b.personnelCapacity})` },
@@ -136,6 +140,7 @@ const departments = computed(() => building.value?.departments
       <template v-if="building.beds || building.cells">
         <h3>{{ building.beds ? 'Betten' : 'Zellen' }} <span class="muted">{{ building.occupied }} von {{ building.beds || building.cells }} belegt</span></h3>
         <p v-if="building.departments.length" class="text">Fachabteilungen: {{ departments }}</p>
+        <button v-if="clinic && building.beds" class="btn btn-small" @click="chosen = 'clinic'">Klinikbetrieb ansehen</button>
         <InmateList v-if="building.occupied" :building="building" />
       </template>
       <section v-if="type?.capacity.volunteerOption && !building.allianceId && !unfinished" class="staffing">
@@ -160,6 +165,7 @@ const departments = computed(() => building.value?.departments
       <RelocationSection v-if="editable && !game.me?.practice" :building="building" :type="type" @chosen="emit('close')" />
       <DemolitionSection v-if="editable" :building="building" :vehicles="vehicles.length" @demolished="emit('close')" />
     </div>
+    <ClinicSection v-else-if="tab === 'clinic'" :id="id" />
     <div v-else-if="tab === 'vehicles'">
       <h3>Fahrzeuge <span class="muted">{{ used }} von {{ building.slots }} {{ building.slots === 1 ? 'Stellplatz' : 'Stellplätzen' }} belegt<template v-if="extra">, dazu {{ extra }} {{ extra === 1 ? 'eigener Platz' : 'eigene Plätze' }} aus Erweiterungen</template></span></h3>
       <p class="shop">

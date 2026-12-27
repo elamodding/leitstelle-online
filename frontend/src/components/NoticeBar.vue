@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useGame } from '@/game'
-import { formatDateTime, formatDuration } from '@/lib/format'
+import { formatClock, formatDateTime, formatDuration } from '@/lib/format'
 import UiIcon from './UiIcon.vue'
 
 /** Ankündigungen des Teams und der Countdown bis zur Wartung. */
@@ -11,10 +11,16 @@ const remaining = computed(() => {
   const at = game.world.maintenanceAt
   return at ? (new Date(at).getTime() - game.now) / 1000 : undefined
 })
+/** Geplantes Update, sobald es nahe genug ist. */
+const planned = computed(() => {
+  const at = game.world.plannedUpdateAt
+  const left = at ? (new Date(at).getTime() - game.now) / 1000 : 0
+  return at && !game.updating && left > 0 && left <= game.limits.updateNoticeMinutes * 60 && seenUpdate.value !== at ? { at, left } : undefined
+})
 /** Ein weggeklickter Hinweis kommt für dasselbe Update nicht wieder. */
 const seenUpdate = ref(localStorage.getItem('updateSeen'))
-function hideUpdate() {
-  seenUpdate.value = game.world.updateAt ?? null
+function hideUpdate(at = game.world.updateAt) {
+  seenUpdate.value = at ?? null
   localStorage.setItem('updateSeen', seenUpdate.value ?? '')
 }
 </script>
@@ -26,7 +32,12 @@ function hideUpdate() {
   </p>
   <p v-else-if="game.updating && seenUpdate !== game.world.updateAt" class="bar" role="status">
     <span class="text">Gleich kommt ein kurzes Update.</span>
-    <button class="btn btn-small" aria-label="Hinweis schließen" @click="hideUpdate"><UiIcon name="close" /></button>
+    <button class="btn btn-small" aria-label="Hinweis schließen" @click="hideUpdate()"><UiIcon name="close" /></button>
+  </p>
+  <p v-if="planned" class="bar" role="status">
+    <span class="text">Um {{ formatClock(planned.at) }} Uhr kommt ein kurzes Update. Dein Spielstand bleibt erhalten.</span>
+    <span class="countdown" aria-hidden="true">noch {{ formatDuration(planned.left) }}</span>
+    <button class="btn btn-small" aria-label="Hinweis schließen" @click="hideUpdate(planned.at)"><UiIcon name="close" /></button>
   </p>
   <!-- Der Countdown ändert sich jede Sekunde, Vorleseprogramme nennen deshalb nur den Beginn. -->
   <p v-if="remaining !== undefined && game.world.maintenanceAt" class="bar warning" role="status">

@@ -93,6 +93,10 @@ public final class GameEvents {
     public record OwnListChanged(long userId, String list) {
     }
 
+    /** In einer Klinik ist jemand angekommen, entlassen oder verlegt worden. @param trips auch die Fahrten der Krankenwagen sind andere */
+    public record ClinicChanged(long buildingId, long userId, Long allianceId, boolean trips) {
+    }
+
     /** Notizen oder ignorierte Spieler haben sich geändert. */
     public record NotesChanged(long userId) {
     }

@@ -53,6 +53,7 @@ Pakete unter `backend/app/src/main/java/de/leitstellelive`:
 | `support` | Tickets |
 | `economy` | einziger Weg, Credits zu ändern; Kontoauszug, Preise (`Prices`) |
 | `ranks` | Ränge der Spieler und Namen der Teamränge (`RankService`). `EconomyService` zählt die Punkte und bucht Prämien, `discord/DiscordRanks` hält die Rollen aktuell |
+| `clinics` | Klinikbetrieb: Behandlungspläne, Verlegungen, Ruf, Abrechnung (`ClinicPlan`, `ClinicService`, `ClinicOperations`) |
 | `radio` | Funkmeldungen und Sprechwünsche |
 | `jobs` | zeitgesteuerte Ereignisse |
 | `routing` | Client für den Routing-Dienst, Routen mit Zeitstempeln |
@@ -764,6 +765,15 @@ als eigene Route, etwas dahinter und bis zum Aufholen schneller. Browser und Ser
   Der Browser rechnet in `lib/refit.ts` genauso
 - `vehicles/RefitService` vergibt die Arbeitsplätze aller Zentren eines Spielers. Eine laufende Umrüstung ist eine Zeile in `refits` und ein Auftrag `refit.finish`
 - `missions/FireDepot` rechnet Schlauch- und Atemschutzpflege ein. Mehrere Zentren wirken nicht mehrfach
+
+## Klinikbetrieb
+
+- `clinics/ClinicPlan` rechnet ohne Datenbank: Aus dem Weg der Diagnose (`seed/clinic-cases.json`), der Dringlichkeit und den freien Plätzen entsteht für jeden Patienten eine Liste von Schritten mit Beginn und Ende.
+  Fehlt ein Bereich, springt ein anderer ein, die Behandlung dauert dann länger
+- `ClinicService` nimmt Patienten auf und plant neu, sobald jemand Dringenderes kommt. Es sperrt immer zuerst das Gebäude. `TransportService` richtet die Liegezeit im Bett danach
+- `ClinicOperations` erledigt den Rest im Takt weniger Sekunden, abgeleitet aus Zeitstempeln in der Datenbank: Entlassungen, Verlegungen, stündliche Abrechnung und Patienten, die von selbst kommen. Ein
+  Neustart holt Versäumtes nach
+- Patienten, die von selbst kommen, belegen keine Betten aus `person.leave`, sondern nur Plätze in den Bereichen
 
 ## Kreisgrenzen
 

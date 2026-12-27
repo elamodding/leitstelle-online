@@ -277,6 +277,7 @@ export const adminApi = {
   serverLog: (source: ServerLog) => get<{ text: string }>(`/server/logs/${source}`),
   restartServer: () => post('/server/restart'),
   release: (fresh: boolean) => get<Release>(`/server/release${query({ fresh })}`),
+  planUpdate: (at: string | null) => put('/server/update/plan', { at }),
   updateServer: () => post('/server/update'),
   setupServer: (body: { domain: string; email: string; port: number }) => post('/server/setup', body),
   setMemory: (app: number, routing: number) => post('/server/memory', { app, routing }),

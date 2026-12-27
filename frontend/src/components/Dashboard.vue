@@ -64,6 +64,7 @@ import MedalDialog from './MedalDialog.vue'
 import PlayerDialog from './PlayerDialog.vue'
 import SiteDialog from './SiteDialog.vue'
 import BankDialog from './BankDialog.vue'
+import ClinicsDialog from './ClinicsDialog.vue'
 import QuestDialog from './QuestDialog.vue'
 import HolidayCatch from './HolidayCatch.vue'
 import RewardDialog from './RewardDialog.vue'
@@ -303,6 +304,7 @@ const badges = computed<Partial<Record<string, number>>>(() => ({
     <VehicleDialog v-else-if="game.dialog?.kind === 'vehicle'" :id="game.dialog.id" :key="`v${game.dialog.id}`" @close="game.closeVehicle" />
     <CrewCallDialog v-else-if="game.dialog?.kind === 'crewCall' && game.crewCall" :key="`c${game.crewCall.id}`" :call="game.crewCall" @close="closeCrewCall" />
     <SiteDialog v-else-if="game.dialog?.kind === 'site'" :id="game.dialog.id" :key="`e${game.dialog.id}`" @close="game.dialog = null" />
+    <ClinicsDialog v-else-if="game.dialog?.kind === 'clinics'" @close="game.dialog = null" />
     <BankDialog v-else-if="game.dialog?.kind === 'bank'" @close="game.dialog = null" />
     <StagingDialog v-else-if="game.dialog?.kind === 'staging'" :id="game.dialog.id" :key="`a${game.dialog.id}`" @close="game.dialog = null" />
     <ContainerDialog v-else-if="game.dialog?.kind === 'container'" :id="game.dialog.id" :key="`d${game.dialog.id}`" @close="game.dialog = null" />

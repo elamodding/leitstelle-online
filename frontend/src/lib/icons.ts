@@ -115,6 +115,10 @@ export function carIcon(seed: number): string {
     + `<path d="M2.8 7.4q3.2-2.2 6.4 0l-.7 2q-2.5-1.1-5 0zM3.2 15.4q2.8 1.2 5.6 0l-.6-1.6q-2.2.7-4.4 0z" ${GLASS}/></svg></div>`
 }
 
+/** Krankenwagen einer Klinik von oben, weiß mit rotem Streifen. */
+export const TRANSFER_CAR = '<div><svg viewBox="0 0 12 20" width="13" height="22" aria-hidden="true"><rect x="1.2" y=".7" width="9.6" height="18.6" rx="2" fill="#f4f4f2" stroke="#1b1b1b" stroke-width=".8"/>'
+  + `<path d="M2.4 5.4q3.6-2 7.2 0l-.6 2q-3-1-6 0z" ${GLASS}/><path d="M1.6 9.4h8.8v1.8H1.6z" fill="#e3121b"/><path d="M5.3 12.6h1.4v1.7h1.7v1.4H6.7v1.7H5.3v-1.7H3.6v-1.4h1.7z" fill="#e3121b"/></svg></div>`
+
 /** Anhänger von oben, die Deichsel zeigt nach Norden zum Zugfahrzeug. */
 const TRAILER_FRAME = '<path d="M12 0v3M12 1.5 8.6 7M12 1.5 15.4 7" fill="none" stroke="#c9ced3" stroke-width="1.2" stroke-linecap="round"/><path d="M6.6 13.4v4.4M17.4 13.4v4.4" stroke="#111" stroke-width="1.8" stroke-linecap="round"/>'
 const TRAILER_LOADS = {

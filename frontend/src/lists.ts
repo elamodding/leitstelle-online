@@ -2,7 +2,7 @@ import { defineStore } from 'pinia'
 import { computed, ref, watch } from 'vue'
 import { useGame } from './game'
 import { api, viewedPlayer } from './lib/api'
-import type { Bank, Feature, Market, PlannedSite } from './lib/types'
+import type { Bank, ClinicOverview, Feature, Market, PlannedSite } from './lib/types'
 
 /**
  * Eigene Liste, die sich neu lädt, sobald der Server eine Änderung meldet.
@@ -59,5 +59,18 @@ export const useMarket = defineStore('market', () => {
   /** Angebote der anderen. */
   const incoming = computed(() => base.data.value?.offers.filter((o) => o.sellerId !== game.me?.id) ?? [])
   return { ...base, loanOf, lentFrom, incoming }
+})
+/** Eigene Kliniken und die des Verbunds. `changes` zählt die Meldungen je Klinik, damit ein offenes Fenster nachlädt. */
+export const useClinics = defineStore('clinics', () => {
+  const base = liveList<ClinicOverview[]>('clinics', () => api.clinics())
+  const changes = ref<Record<number, number>>({})
+  const trips = computed(() => [...new Map((base.data.value ?? []).flatMap((c) => c.trips).map((t) => [t.id, t])).values()])
+  function touched(id: number, traffic: boolean) {
+    changes.value[id] = (changes.value[id] ?? 0) + 1
+    // Die Karte braucht nur die Fahrten. Den Rest zeigt das Fenster, solange es offen ist.
+    if (traffic || watched.value) base.renew()
+  }
+  const watched = ref(false)
+  return { ...base, changes, trips, touched, watched }
 })
 export const useBank = defineStore('bank', () => liveList<Bank>('bank', () => api.bank(), (b) => !!b.credit))

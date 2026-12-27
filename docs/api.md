@@ -1791,6 +1791,12 @@ Grenzen kommen nur einmal. Vor dem ersten Einlesen enthält die Antwort nur die 
 `GET /api/v1/bank` zeigt Kreditrahmen, Zinsen und den laufenden Kredit. `POST /api/v1/bank/credit` `{ "amount", "days" }` nimmt einen auf (7, 14 oder 30 Tage), `POST /api/v1/bank/payoff`
 `{ "amount" }` löst ihn ab; `amount` ist der gesehene Betrag.
 
+## Kliniken
+
+`GET /api/v1/clinics` liefert die eigenen Krankenhäuser und die des Verbunds: Ruf, belegte Betten, Patienten in Behandlung, Wartende, Engpässe, offene Einnahmen und laufende Verlegungen mit ihrer Route.
+`GET /api/v1/clinics/{id}` liefert dazu Bereiche, Anfahrende, Patienten mit allen Behandlungsschritten, zuletzt Entlassene, die letzten 14 Tage, häufige Diagnosen und fehlende Fachabteilungen. Fremde Häuser:
+404. Wer gerade behandelt wird und wer wartet, berechnet der Browser aus `start` und `end` der Schritte.
+
 ## Termine, Umfragen und Forum im Verbund
 
 Alles unter `/api/v1/alliance/board`. `GET` liefert Termine, Umfragen und Themen. Termine und Umfragen anlegen und löschen braucht das Recht `BOARD`, fremde Beiträge löschen `CHAT`.
@@ -2314,6 +2320,7 @@ Nur der Owner. Die Aufträge (`POST /server/…`) verhalten sich wie die unter [
 | `POST /server/restart` | Auftrag: Dienste neu starten |
 | `GET /server/release?fresh=true` | `current`, `latest`, `newer`, `notes`, `publishedAt`, `checkedAt`; ohne `fresh` bis zu 15 Minuten alt |
 | `POST /server/update` | Auftrag: neueste Version installieren. Läuft sie schon: 409 |
+| `PUT /server/update/plan` | `{at}`: Termin, zu dem der Server die dann neueste Version installiert, höchstens 60 Tage voraus. Ohne `at` abgesagt. Der Termin steht in `GET /server` als `plannedAt` und für Spieler im Spielstand als `world.plannedUpdateAt` |
 | `POST /server/setup` | `{ "domain": "spiel.example.de", "email": "...", "port": 80 }`: Auftrag, Server neu einrichten. Leere Domain: nur IP-Adresse |
 | `POST /server/memory` | `{ "app": 4, "routing": 6 }` in GB |
 | `GET /login-setup` | `discord`, `google` (anbieten), `googleId`, `hasSecret`, `redirect` (Weiterleitungs-URI für Google), `ready` (wie `logins`) |
@@ -2394,6 +2401,7 @@ Recht `SYSTEM`; `restore`, `reset` und `routing` nur der Owner.
 | `system.registrationOpen` | `true`, `false` |
 | `updates.nightly` | `true`, `false`: fertige Updates nachts von selbst installieren |
 | `updates.hour` | 0 bis 23, Stunde deutscher Zeit |
+| `updates.noticeMinutes` | 0 bis 1440, so lange vorher sehen die Spieler ein geplantes Update, 0 = nie |
 | `economy.startCredits` | 0 bis 1.000.000.000 |
 | `economy.discordLinkCredits` | 0 bis 1.000.000.000, 0 = keine Belohnung |
 | `economy.newsletterCredits` / `newsletter.keepHours` | 0 bis 1.000.000.000 / 0 bis 8760, 0 = keine Belohnung / keine Frist |

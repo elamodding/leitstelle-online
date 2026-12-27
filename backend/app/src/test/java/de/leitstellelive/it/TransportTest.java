@@ -74,6 +74,7 @@ class TransportTest extends PersonFixtures {
         assertThat(radioStatuses(rtw)).containsSubsequence(3, 4, 5, 7, 8, 1);
 
         // Liegezeit ablaufen lassen.
+        db.sql("UPDATE clinic_cases SET ends_at = now() WHERE person_id IN (SELECT id FROM mission_persons WHERE mission_id = :id)").param("id", mission).update();
         db.sql("UPDATE jobs SET run_at = now() WHERE type = 'person.leave' AND ref_id IN "
                 + "(SELECT id FROM mission_persons WHERE mission_id = :id)").param("id", mission).update();
         eventually().until(() -> state(mission).equals("DONE"));

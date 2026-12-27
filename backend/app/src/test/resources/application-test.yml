@@ -13,6 +13,8 @@ spring:
 app:
   # Die Tests legen viele Konten an, das wären lauter Meilensteine.
   milestones-pause: 86400000
+  # Entlassungen und Verlegungen sollen sofort zu sehen sein.
+  clinics-pause: 400
   # Kein Test fragt GitHub.
   release-url: http://127.0.0.1:9/latest
   discord-url: http://127.0.0.1:${TEST_PORTS:1899}3/api

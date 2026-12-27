@@ -185,9 +185,10 @@ public class PersonRepository {
 
     /** Wer in diesem Gebäude ein Bett oder eine Zelle belegt. */
     List<Inmate> inBuilding(long buildingId, PatientConditions conditions) {
-        return db.sql("SELECT id, kind, name, department, condition_key, severity, score, state, leaves_at FROM mission_persons "
-                        + "WHERE building_id = :building AND state IN ('TRANSPORT', 'HANDOVER', 'ADMITTED') "
-                        + "ORDER BY leaves_at NULLS LAST, id")
+        return db.sql("SELECT id, kind, name, department, condition_key, severity, score, state, "
+                        + "coalesce((SELECT c.ends_at FROM clinic_cases c WHERE c.person_id = p.id AND c.state <> 'LEFT'), leaves_at) AS leaves_at "
+                        + "FROM mission_persons p WHERE building_id = :building AND state IN ('TRANSPORT', 'HANDOVER', 'ADMITTED') "
+                        + "ORDER BY 9 NULLS LAST, id")
                 .param("building", buildingId).query((rs, i) -> {
                     PatientConditions.Condition c = conditions.find(rs.getString("condition_key"));
                     return new Inmate(rs.getLong("id"), Kind.valueOf(rs.getString("kind")), rs.getString("name"),

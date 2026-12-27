@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import de.leitstellelive.content.Catalog;
 import de.leitstellelive.content.Catalog.BuildingType;
 import de.leitstellelive.content.Catalog.Care;
+import de.leitstellelive.content.Catalog.Clinic;
 import de.leitstellelive.content.Catalog.EquipmentType;
 import de.leitstellelive.content.Catalog.Extension;
 import de.leitstellelive.content.Catalog.MissionTemplate;
@@ -93,8 +94,15 @@ class ContentKnowledge implements KnowledgeSource {
         return Stream.of("Preis " + credits(prices.building(e.cost())), "Bauzeit " + building(e.minutes()), e.slots() > 0 ? "Bringt " + e.slots() + " Stellplätze" : "",
                 e.refitPlaces() > 0 ? "Rüstet " + e.refitPlaces() + " Fahrzeug der Feuerwehr zugleich um" : "",
                 e.care() == Care.HOSES ? "Eigene Feuerwehreinsätze in der Umgebung gehen schneller" : e.care() == Care.BREATHING ? "Eigene Feuerwehreinsätze in der Umgebung bringen mehr Credits" : "",
+                e.clinic() == null ? "" : clinic(e.clinic()),
                 e.requires().isEmpty() ? "" : "Braucht vorher: " + e.requires().stream().map(names::extension).distinct().collect(Collectors.joining(", ")),
                 e.unlocks().isEmpty() ? "" : "Schaltet frei: " + e.unlocks().stream().map(names::goods).distinct().collect(Collectors.joining(", ")));
+    }
+
+    private static String clinic(Clinic c) {
+        return "Klinikbetrieb: " + Stream.concat(c.stations().entrySet().stream().map(s -> s.getKey().label() + " +" + s.getValue()),
+                Stream.of(c.ambulances() > 0 ? c.ambulances() + " Krankenwagen für Verlegungen" : "", c.speed() > 0 ? "Behandlung " + c.speed() + " Prozent schneller" : "",
+                        c.walkIns() > 0 ? c.walkIns() + " Prozent mehr Patienten, die von selbst kommen" : "")).filter(t -> !t.isEmpty()).collect(Collectors.joining(", "));
     }
 
     private Stream<String> equipment(EquipmentType e, Names names) {

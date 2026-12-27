@@ -16,6 +16,8 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -210,6 +212,39 @@ class SeedDataTest {
             conditions.get(key.asText()).get("departments").forEach(d -> own.add(d.asText()));
             assertThat(own).as(e.getKey() + ": " + key.asText()).containsAnyElementsOf(departments.get(e.getKey()));
         }));
+    }
+
+    /** Ohne eigenen Weg behandelt die Klinik jeden gleich, und ohne Diagnose kommt in eine Fachabteilung niemand von selbst. */
+    @Test
+    void everyConditionHasAPathThroughTheClinic() throws IOException {
+        JsonNode file = read("seed/clinic-cases.json");
+        Set<String> stations = Stream.of(Catalog.Station.values()).map(Enum::name).collect(Collectors.toSet());
+        Set<String> conditions = new HashSet<>();
+        Set<String> departments = new HashSet<>();
+        read("seed/patient-conditions.json").get("conditions").forEach(c -> {
+            conditions.add(c.get("key").asText());
+            c.get("departments").forEach(d -> departments.add(d.asText()));
+        });
+        Set<String> paths = new HashSet<>();
+        file.get("paths").fieldNames().forEachRemaining(paths::add);
+        assertThat(paths).isEqualTo(conditions);
+        Set<String> names = new HashSet<>();
+        Set<String> covered = new HashSet<>();
+        file.get("walkIns").forEach(w -> {
+            assertThat(names.add(w.get("name").asText())).as(w.get("name").asText()).isTrue();
+            assertThat(w.get("severity").asInt()).isBetween(1, 3);
+            assertThat(w.get("weight").asInt()).isPositive();
+            w.get("departments").forEach(d -> covered.add(d.asText()));
+        });
+        assertThat(covered).isEqualTo(departments);
+        file.findValues("station").forEach(s -> assertThat(stations).contains(s.asText()));
+        file.findValues("share").forEach(s -> assertThat(s.asInt()).isPositive());
+        Stream.concat(Stream.of(file.get("general")), Stream.concat(stream(file.get("paths")), stream(file.get("walkIns")).map(w -> w.get("steps"))))
+                .forEach(steps -> assertThat(steps.size()).isBetween(2, 6));
+    }
+
+    private static Stream<JsonNode> stream(JsonNode node) {
+        return java.util.stream.StreamSupport.stream(node.spliterator(), false);
     }
 
     /** Abrollbehälter brauchen einen eigenen Platz, ohne ihn ließen sie sich nicht kaufen. */
