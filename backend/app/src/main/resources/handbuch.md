@@ -190,6 +190,9 @@ Steht oben „Verbindung wird wiederhergestellt“ oder „Keine Verbindung“, 
 ## Bundeswehr, Amtshilfe
 Die Bundeswehr hilft in zivilen Einsätzen erst nach genehmigter Amtshilfe. Das dauert {aid.seconds} Sekunden, mit eigenem Verbindungskommando {aid.liaisonSeconds}, bei Großlagen und Verbundseinsätzen {aid.majorSeconds}. Eigene Einsätze der Bundeswehr und Rettungsflieger brauchen keine Genehmigung. Kaserne und Erweiterungen stehen unter „Bauen“.
 
+## Fahrzeug verfolgen, Tempo auf der Karte, Größe der Fahrzeuge
+Klicke ein fahrendes Fahrzeug auf der Karte an und wähle „Verfolgen“. Die Karte geht nah heran und zeigt Tempo und Ankunft. Das angezeigte Tempo ist das echte Tempo auf der Karte. Sind dir die Fahrzeuge zu klein, schalte unter „Einstellungen“ „Fahrzeuge auf der Karte größer zeichnen“ ein. Sie sind dann leichter zu treffen, wirken aber langsamer.
+
 ## THW, Fachgruppe, Technischer Zug, MTW-TZ
 Beim ersten Ortsverband wählst du eine Fachgruppe, sie ist gleich gebaut. Weitere baust du auf der Seite „Ausbau“. Den MTW-TZ gibt es nur mit der Erweiterung „Zugtrupp“ des 1. oder 2. Technischen Zuges, den MTW-OV immer. THW-Fahrzeuge helfen bundesweit. Die Fachgruppe Bergungstauchen bringt Tauchkraftwagen und Boot RuS, das Abstützsystem Holz (ASH) steht als Anhänger bei der Bergungsgruppe, der Kettenbagger mit Tieflader bei der Fachgruppe Räumen. Die „Örtliche Gefahrenabwehr“ bringt Beleuchtungs-Unimog, Netzersatzanlage 300 kVA und Verkehrsleitanhänger, der „Zugtrupp“ des Fachzugs Logistik einen eigenen MTW. Zu jeder Einheit gibt es eigene Einsätze.
 

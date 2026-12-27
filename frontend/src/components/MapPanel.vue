@@ -19,11 +19,12 @@ import { buildingIcon, carIcon, FLIGHT_SVG, orgIcon, TRANSFER_CAR } from '@/lib/
 import { besideRail } from '@/lib/flyout'
 import { isMajor, PHASE_LABEL, phaseOf, type MissionPhase } from '@/lib/mission'
 import { isStill } from '@/lib/motion'
-import { partsOf, poseRig, type Rig, rigOf, vehicleScaleAt } from '@/lib/rig'
+import { MAX_ZOOM, partsOf, poseRig, RIDE_ZOOM, type Rig, rigOf, vehicleScaleAt } from '@/lib/rig'
 import { secondRole } from '@/lib/second'
 import { driveAt, isEmergency, poseAt } from '@/lib/route'
 import { hornSample, type Sample } from '@/lib/sound'
 import { HORN_ZOOM, hornOf, hornVolume, sound, type Horn } from '@/lib/siren'
+import { groundTiles } from '@/lib/tiles'
 import { pull, type Tow } from '@/lib/trailer'
 import type { Building, BuildingType, ClinicTrip, Coverage, Mission, Muster, Org, Vehicle } from '@/lib/types'
 import { musterOf } from '@/lib/volunteers'
@@ -161,15 +162,12 @@ function label(text: string): HTMLElement {
 onMounted(async () => {
   map = L.map(container.value!, {
     minZoom: 6,
-    maxZoom: 18,
+    maxZoom: MAX_ZOOM,
     maxBounds: GERMANY.pad(0.25),
     maxBoundsViscosity: 0.9,
     attributionControl: true,
   }).fitBounds(GERMANY)
-  L.tileLayer('/tiles/{z}/{x}/{y}.png', {
-    maxZoom: 18,
-    attribution: '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>-Mitwirkende',
-  }).addTo(map)
+  groundTiles().addTo(map)
   map.attributionControl.setPrefix('Leaflet')
   startBorders()
   startRealStations()
@@ -617,7 +615,7 @@ function startFollowing(id: number) {
   if (!marker) return
   followed.value = id
   game.selectedVehicleId = id
-  map.setView(marker.getLatLng(), Math.max(HORN_ZOOM, map.getZoom()), { animate: false })
+  map.setView(marker.getLatLng(), Math.max(RIDE_ZOOM, map.getZoom()), { animate: false })
 }
 
 /** Beim Mitfahren zoomt das Mausrad auf das Fahrzeug statt auf den Mauszeiger. */
@@ -625,8 +623,10 @@ watch(followed, (id) => {
   map.options.scrollWheelZoom = map.options.touchZoom = id === undefined ? true : 'center'
 })
 
+watch(() => game.largeVehicles, scaleVehicles)
+
 function scaleVehicles() {
-  vehicleScale = vehicleScaleAt(map.getZoom())
+  vehicleScale = vehicleScaleAt(map.getZoom(), game.largeVehicles)
   container.value?.style.setProperty('--vehicle-scale', String(vehicleScale))
   // Von weit weg stehen Staus aus ganz Deutschland dicht beieinander.
   container.value?.style.setProperty('--sign-scale', String(Math.min(1, Math.max(0.45, 0.45 + (map.getZoom() - 6) * 0.14))))

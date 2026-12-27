@@ -2,7 +2,7 @@
 
 ## 0.89.0
 
-Das THW wird größer: zwölf neue Fahrzeuge und Anhänger, vier neue Ausbauten und 28 Einsätze, in denen du sie brauchst.
+Das THW wird größer: zwölf neue Fahrzeuge und Anhänger, vier neue Ausbauten und 28 Einsätze, in denen du sie brauchst. Außerdem sehen Fahrten auf der Karte endlich so schnell aus, wie sie sind.
 
 Stand 2026-12-27.
 
@@ -31,6 +31,14 @@ Stand 2026-12-27.
 - **Licht, Strom und Verkehr:** Unfallstellen im Gelände und auf der Autobahn, nächtliche Suche, versperrte Waldwege, Strom für Klinik, Kühlhaus und Wasserwerk, Material für ein Stadtfest
 - **Räumen:** Hangrutsch, einsturzgefährdete Brandruine, verstopfter Bach
 - Jeder Einsatz kommt erst, wenn du den passenden Ausbau hast
+
+**Fahrten auf der Karte sehen so schnell aus, wie sie sind**
+
+- 100 km/h auf der Anzeige sind auf der Karte wirklich 100 km/h, das haben wir an echten Fahrten nachgemessen. Langsam wirkten sie, weil die Fahrzeuge viel größer gezeichnet waren als die Straße unter ihnen.
+  Aus der Nähe passen die Fahrzeuge jetzt viel besser zur Straße
+- Klickst du bei einem Fahrzeug auf „Verfolgen“, geht die Karte näher heran. Außerdem kannst du zwei Stufen weiter hineinzoomen als bisher
+- Ankunftszeiten und Tempo ändern sich nicht
+- Sind dir die Fahrzeuge zu klein, schaltest du unter „Einstellungen“ „Fahrzeuge auf der Karte größer zeichnen“ ein
 
 **Echte Wache übernehmen**
 

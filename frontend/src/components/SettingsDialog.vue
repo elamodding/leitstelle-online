@@ -112,6 +112,7 @@ async function save() {
       <VolumeFields />
       <label v-if="supported" class="check"><input type="checkbox" :checked="notices" @change="toggleNotices" /><span>Hinweise des Browsers, wenn das Spiel im Hintergrund ist (nur auf diesem Gerät) <small class="muted">Bei neuen Einsätzen, Notrufen, Sprechwünschen und wenn dir jemand schreibt.</small></span></label>
       <label class="check"><input v-model="game.darkMap" type="checkbox" /> Dunkle Karte (nur auf diesem Gerät)</label>
+      <label class="check"><input v-model="game.largeVehicles" type="checkbox" /><span>Fahrzeuge auf der Karte größer zeichnen (nur auf diesem Gerät) <small class="muted">So triffst du sie leichter. Dafür wirken sie langsamer, als sie fahren.</small></span></label>
       <label v-if="second.available && !secondRole" class="no-phone">Zweiter Monitor (nur auf diesem Gerät)
         <select class="input" :value="secondMode" @change="changeSecond(($event.target as HTMLSelectElement).value as SecondMode)">
           <option value="off">Alles in einem Fenster</option>

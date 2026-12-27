@@ -1144,6 +1144,9 @@ export const useGame = defineStore('game', () => {
 
   /** Das Menü „Ebenen“: Der Knopf sitzt in der Seitenleiste, die Karte zeigt es an. */
   const layerMenu = ref(false)
+  /** Fahrzeuge auf der Karte größer als die Straße, leichter zu treffen. */
+  const largeVehicles = ref(localStorage.getItem('largeVehicles') === 'on')
+  watch(largeVehicles, (on) => localStorage.setItem('largeVehicles', on ? 'on' : 'off'))
   const darkMap = ref(localStorage.getItem('darkMap') === 'on')
   watch(darkMap, (on) => localStorage.setItem('darkMap', on ? 'on' : 'off'))
 
@@ -1420,6 +1423,6 @@ export const useGame = defineStore('game', () => {
     setTutorial, saveSettings, changeSettings, unsaved, openTransport, closeTransport, answerReport, canListen, listen, ambience, toggleAmbience, closeAfterAlarm, toggleCloseAfterAlarm, openPatient, closePatient, closeShop, closeVehicle, apply, vehicleRoles, schoolsVersion, trainings, aao, limits,
     alliance, allianceRequests, majorTemplates, chat, inboxUnread, promotion, reward, cheer, simple, notice, comrades, memberBuildings, comradeVehicles, looks, designs, loadDesigns, findVehicle, vehiclesAt, shownMissions, can, canBuild, isMine, mayAnswer, memberName,
     outdated, checkVersion, chatSound, toggleChatSound, requestSound, toggleRequestSound, voice, toggleVoice, phoneVoice, togglePhoneVoice, readyToTalk, pickUp, followCall, hearCaller, hearCrew, toggleAllianceRadio, world, has, buildingPrice, extensionPrice, removeBuilding, levelPrice, buildSeconds, vehiclePrice, newsUnread,
-    setRewards, reportOf, statusOf, markNewsRead, ticketChange, banners, hideBanner, runningEvents, notes, noteOf, writeNote, ignored, ignorePlayer, shownChat, darkMap, layerMenu, patrols, traffic,
+    setRewards, reportOf, statusOf, markNewsRead, ticketChange, banners, hideBanner, runningEvents, notes, noteOf, writeNote, ignored, ignorePlayer, shownChat, darkMap, largeVehicles, layerMenu, patrols, traffic,
   }
 })

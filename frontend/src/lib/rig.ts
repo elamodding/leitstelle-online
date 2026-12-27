@@ -105,8 +105,21 @@ export function partsOf(vehicle: Vehicle, types: Map<number, EquipmentType>, loo
   return { trailer: named(trailerOf(vehicle, types)), container: named(containerOf(vehicle, types)) }
 }
 
-/** Aus der Nähe sind Fahrzeuge größer zu sehen. */
-export const vehicleScaleAt = (zoom: number) => Math.min(2.2, Math.max(1, 1 + (zoom - 14) * 0.3))
+/** Näher als 18 gibt es keine eigenen Kacheln, die Karte vergrößert dann die letzte Stufe. */
+export const TILE_ZOOM = 18
+export const MAX_ZOOM = 20
+/** Beim Mitfahren so nah heran, dass Fahrzeug und Straße zusammenpassen. */
+export const RIDE_ZOOM = 18
+
+/**
+ * Aus der Nähe sind Fahrzeuge größer zu sehen, aber nicht viel größer als die Straße unter ihnen. Ein Zeichen von 60 m Länge
+ * bräuchte bei 100 km/h über zwei Sekunden für die eigene Länge und schiene zu kriechen.
+ * @param large Zeichen wie früher, leichter zu treffen, dafür wirkt jede Fahrt langsamer
+ */
+export function vehicleScaleAt(zoom: number, large = false): number {
+  if (large) return Math.min(2.2, Math.max(1, 1 + (zoom - 14) * 0.3))
+  return zoom <= RIDE_ZOOM ? Math.min(1.25, Math.max(1, 1 + (zoom - 14) * 0.125)) : Math.min(3.4, 1.25 * 1.65 ** (zoom - RIDE_ZOOM))
+}
 
 export interface RigPose { heading: number; loading?: Loading; tow?: Tow }
 
