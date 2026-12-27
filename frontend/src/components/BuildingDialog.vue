@@ -13,6 +13,7 @@ import { crewText, notReadyReason, understaffed, wantsCrew } from '@/lib/staff'
 import type { Vehicle } from '@/lib/types'
 import { useStaff } from '@/staff'
 import BaseDialog from './BaseDialog.vue'
+import BlueprintSection from './BlueprintSection.vue'
 import CenterSection from './CenterSection.vue'
 import ConstructionList from './ConstructionList.vue'
 import CourseSection from './CourseSection.vue'
@@ -133,6 +134,7 @@ const departments = computed(() => building.value?.departments
       </template>
       <ConstructionList :building="building" :editable="editable" />
     </section>
+    <BlueprintSection v-if="building.userId === game.me?.id" :building="building" />
     <nav v-if="tabs.length > 1" class="tabs" role="tablist" aria-label="Bereiche des Gebäudes">
       <button v-for="t in tabs" :key="t.key" role="tab" :data-guide="tab === t.key ? undefined : `tab-${t.key}`" :aria-selected="tab === t.key" @click="chosen = t.key">{{ t.label }}</button>
     </nav>

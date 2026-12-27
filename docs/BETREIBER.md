@@ -2,6 +2,16 @@
 
 Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 
+## 0.88.0
+
+- **Echte Wachen übernehmen:** Spieler fügen eine Fahrzeugliste ein, vergleichen und lassen die Wache nach einem Bauplan von selbst ausbauen, zu normalen Preisen und Bauzeiten.
+  Schalter: „System“ → „Spieleinstellungen“ → „Funktionen“ → „Echte Wachen übernehmen“. Wie viele Baupläne ein Spieler zugleich haben darf, steht dort unter „Spielablauf“ (ab Werk 10). Schaltet ihr die Funktion ab, ruhen laufende Pläne.
+  Das gilt auch während der Wartung und solange ein Spieler gesperrt ist
+- **Fehlende Fahrzeuge kommen als Ticket:** Kennt das Spiel eine Zeile nicht, kann der Spieler sie mit einem Klick melden. Das Ticket steht unter „Tickets“ in der Kategorie „Vorschlag“ mit dem Betreff „Fehlende Fahrzeuge: …“
+- **Kein Abruf fremder Seiten:** Der Server liest nur, was Spieler selbst einfügen. bos-fahrzeuge.info verlangt in den [AGB](https://bos-fahrzeuge.info/content/agb) für jede Nutzung der Inhalte, auch auszugsweise, eine
+  vorherige Zustimmung. Wollt ihr, dass ein Link genügt, fragt dort nach einer Erlaubnis
+- Die Datenbankmigration V147 läuft automatisch
+
 ## 0.87.0
 
 - **Admin-Panel in allen Bereichen überarbeitet.** Es ist keine Funktion weggefallen, einige stehen aber an einer neuen Stelle:

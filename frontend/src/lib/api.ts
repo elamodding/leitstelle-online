@@ -1,7 +1,7 @@
 import type { MissionContent } from '@/admin/types'
 import type { RealStationGroup } from './types'
 import type { OwnMissionChoices, OwnMissionEntry, OwnMissionOverview,
-  Bank, ClinicDetail, ClinicOverview, Market, PlannedSite, PriceRange, AllianceBoard, DateAnswer, ForumThread, Friend, MedalProgress, PlayerCard,
+  Bank, Blueprint, StationDraft, StationReading, StationWish, ClinicDetail, ClinicOverview, Market, PlannedSite, PriceRange, AllianceBoard, DateAnswer, ForumThread, Friend, MedalProgress, PlayerCard,
   NoteKind,
   PatrolRoute,
   Route,
@@ -478,6 +478,13 @@ export const api = {
   planSite: (type: string, name: string, lat: number, lon: number) => request<PlannedSite[]>('POST', '/api/v1/planned-sites', { type, name, lat, lon }),
   changeSite: (id: number, name: string, lat: number, lon: number) => request<PlannedSite[]>('PUT', `/api/v1/planned-sites/${id}`, { name, lat, lon }),
   removeSite: (id: number) => request<PlannedSite[]>('DELETE', `/api/v1/planned-sites/${id}`),
+  blueprints: () => request<Blueprint[]>('GET', '/api/v1/blueprints'),
+  readStation: (text: string, type?: string) => request<StationReading>('POST', '/api/v1/blueprints/read', { text, type }),
+  draftStation: (wish: StationWish) => request<StationDraft>('POST', '/api/v1/blueprints/draft', wish),
+  startBlueprint: (name: string, keep: number, plan: StationWish) => request<Building>('POST', '/api/v1/blueprints', { name, keep, plan }),
+  changeBlueprint: (id: number, paused: boolean, keep: number) => request<Blueprint[]>('PUT', `/api/v1/blueprints/${id}`, { paused, keep }),
+  skipBlueprintStep: (id: number, key: string) => request<Blueprint[]>('DELETE', `/api/v1/blueprints/${id}/steps/${key}`),
+  cancelBlueprint: (id: number) => request<Blueprint[]>('DELETE', `/api/v1/blueprints/${id}`),
   market: () => request<Market>('GET', '/api/v1/market'),
   priceRange: (vehicleId: number) => request<PriceRange>('GET', `/api/v1/market/range/${vehicleId}`),
   offerVehicle: (offer: { vehicleId: number; kind: 'SALE' | 'LOAN'; buyerId: number | null; price: number; days: number }) => request<Market>('POST', '/api/v1/market/offers', offer),

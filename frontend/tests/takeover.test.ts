@@ -1,0 +1,70 @@
+import { describe, expect, it } from 'vitest'
+import { choicesFor, dependsOn, fromReading, givesRoom, isLink, missingOf, newLine, reportText, totalOf, wishOf } from '../src/lib/takeover'
+import type { BuildingType, EquipmentType, StationReading, VehicleType } from '../src/lib/types'
+
+const reading: StationReading = {
+  name: 'FF Musterdorf', type: 'feuerwache', staffing: 'VOLUNTEER', address: 'Dorfstraße 4, 04741 Musterdorf',
+  lines: [{ text: '11/18-01 - MZF', key: 'mzf', count: 1, sure: true }, { text: '11/44-01 - LF 16', key: 'lf-16', count: 1, sure: false }, { text: 'Sonderwagen', count: 1, sure: false } as StationReading['lines'][number]],
+}
+
+describe('Echte Wache übernehmen', () => {
+  it('zählt gleiche Fahrzeuge zusammen und lässt Unbekanntes weg', () => {
+    const t = fromReading('Liste', reading)
+    t.lines.push({ ...newLine(), key: 'mzf', count: 2 })
+    const wish = wishOf(t)
+    expect(wish.items).toEqual([{ key: 'mzf', count: 3 }, { key: 'lf-16', count: 1 }])
+    expect(totalOf(wish)).toBe(4)
+    expect(wish).toMatchObject({ type: 'feuerwache', volunteer: true, kind: undefined })
+  })
+  it('gibt eine eigene Art der Wache weiter', () => {
+    expect(wishOf({ ...fromReading('Liste', reading), staffing: 'werkfeuerwehr' })).toMatchObject({ volunteer: false, kind: 'werkfeuerwehr' })
+    expect(wishOf({ ...fromReading('Liste', reading), staffing: 'PROFESSIONAL' }).kind).toBeUndefined()
+  })
+  it('behält beim Wechsel des Gebäudes den Namen und verwirft leere Anzahlen', () => {
+    const before = { ...fromReading('Liste', reading), name: 'Meine Wache', keep: 5000 }
+    const t = fromReading('Liste', { ...reading, type: 'rettungswache' }, before)
+    expect(t).toMatchObject({ name: 'Meine Wache', keep: 5000, type: 'rettungswache' })
+    t.lines[0].count = '' as unknown as number
+    expect(wishOf(t).items).toEqual([{ key: 'lf-16', count: 1 }])
+  })
+  it('meldet unbekannte Fahrzeuge auch, wenn ein Ersatz gewählt ist', () => {
+    const t = fromReading('Liste', reading)
+    t.lines.push(newLine())
+    expect(missingOf(t).map((l) => l.text)).toEqual(['Sonderwagen'])
+    t.lines[2].key = 'mzf'
+    const text = reportText(t, 'Feuerwache', missingOf(t), () => 'MZF')
+    expect(text).toContain('- Sonderwagen (vorerst ersetzt durch: MZF)')
+    expect(text).toContain('Wache: FF Musterdorf')
+    expect(reportText(t, 'Feuerwache', Array(200).fill({ ...t.lines[2], text: 'x'.repeat(100) }), () => undefined)).toHaveLength(4000)
+  })
+  it('erkennt einen Link statt einer Liste', () => {
+    expect(isLink(' https://example.org/wache/1 ')).toBe(true)
+    expect(isLink('LF 20\nhttps://example.org')).toBe(false)
+  })
+  it('nennt alles, was mit einer Erweiterung wegfällt', () => {
+    const type = { extensions: [{ key: 'zug' }, { key: 'raeumen', requires: ['zug'], unlocks: ['bagger'] }, { key: 'bau', requires: ['raeumen'] }] } as unknown as BuildingType
+    const item = (key: string) => ({ key, count: 1, left: 1 })
+    const plan = { extensions: ['zug', 'raeumen', 'bau'], items: [item('gkw'), item('bagger')] }
+    expect(dependsOn('zug', plan, { extensions: [], constructions: [] }, type)).toEqual(['raeumen', 'bau', 'bagger'])
+    expect(dependsOn('bau', plan, { extensions: [], constructions: [] }, type)).toEqual([])
+    expect(dependsOn('gkw', plan, { extensions: ['zug'], constructions: [] }, type)).toEqual([])
+  })
+  it('bietet nur an, was es in diesem Gebäude gibt', () => {
+    const vehicle = (key: string, building: string, active = true) => ({ key, name: key, shortName: key, active, allowedBuildings: [building], capabilities: { category: 'Löschfahrzeuge' } }) as unknown as VehicleType
+    const trailer = { key: 'anh', name: 'Anh', shortName: 'Anh', active: true, kind: 'TRAILER', allowedBuildings: ['feuerwache'] } as unknown as EquipmentType
+    const groups = choicesFor({ key: 'feuerwache' } as BuildingType, [vehicle('lf', 'feuerwache'), vehicle('rtw', 'rettungswache'), vehicle('alt', 'feuerwache', false)], [trailer])
+    expect(groups.flatMap((g) => g.types.map((t) => t.key))).toEqual(['lf', 'anh'])
+    expect(groups.at(-1)?.name).toBe('Anhänger')
+  })
+})
+
+describe('Weglassen von Stellplätzen', () => {
+  const type = { extensions: [{ key: 'halle', slots: 5, bays: [], storage: 0 }, { key: 'zug', slots: 0, bays: [], storage: 0 }] } as unknown as BuildingType
+  const plan = (left: number) => ({ items: [{ key: 'lf', count: 1, left }] })
+  it('warnt nur, wenn noch etwas einen Platz braucht', () => {
+    expect(givesRoom('level', plan(1), type)).toBe(true)
+    expect(givesRoom('halle', plan(1), type)).toBe(true)
+    expect(givesRoom('zug', plan(1), type)).toBe(false)
+    expect(givesRoom('level', plan(0), type)).toBe(false)
+  })
+})

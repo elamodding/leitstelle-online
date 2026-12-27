@@ -25,7 +25,7 @@ import { hangUp, tell, unlock } from './telephone'
 import { callLines, crewLine, type CallLine } from './lib/callLines'
 import { useBoard } from './board'
 import { useFriends } from './friends'
-import { useBank, useClinics, useMarket, useSites } from './lists'
+import { useBank, useBlueprints, useClinics, useMarket, useSites } from './lists'
 import { useQuests } from './quests'
 import { factorOf, giftName, giftText } from '@/lib/rewards'
 import { isOpen } from './lib/staging'
@@ -79,6 +79,8 @@ export type HelpTab = 'news' | 'guide' | 'tickets'
 export type Placing =
   /** `plan`: nur vormerken. `site`: vorgemerkter Bauplatz, der jetzt bebaut wird. */
   | { kind: 'building'; name: string; type: BuildingType; alliance: boolean; plan?: boolean; site?: { id: number; lat: number; lon: number } }
+  /** Echte Wache: Die Fahrzeugliste ist bestätigt, es fehlt nur der Bauplatz. */
+  | { kind: 'takeover'; name: string; type: BuildingType; address?: string }
   | { kind: 'major'; name: string; template: MajorTemplate }
   | { kind: 'event'; name: string; radius: number; minutes: number; price: number }
   | { kind: 'staging'; name: string }
@@ -96,6 +98,8 @@ type Dialog =
   | { kind: 'aao' }
   | { kind: 'staging'; id: number }
   | { kind: 'site'; id: number }
+  /** Echte Wache aus einer Fahrzeugliste übernehmen. */
+  | { kind: 'takeover' }
   | { kind: 'bank' }
   | { kind: 'clinics' }
   | { kind: 'centers' }
@@ -202,7 +206,7 @@ export const useGame = defineStore('game', () => {
   const aao = ref<AaoPreset[]>([])
   const world = shallowRef<World>({
     limits: DEFAULT_LIMITS,
-    features: { chat: true, allianceBuildings: true, allianceMap: true, majorMissions: true, allianceEvents: true, globalMissions: true, allianceAds: true, tickets: true, emergencyCalls: true, graphicPacks: true, graphicGallery: true, imageSearch: true, videoWindow: true, soundPacks: true, soundGallery: true, callTalk: true, aiRating: false, ticketAi: false, dailyRewards: true, boosters: true, dispatchCenter: true, practice: false, phoneVoice: true, realVoices: false, radioVoice: true, onlineList: true, quests: false, staging: true, weather: false, checkpoints: false, exercises: false, patrols: false, traffic: false, allianceBoard: false, medals: false, friends: false, sitePlans: false, vehicleTrade: false, bank: false, refits: false, ownMissions: false, clinics: false, treatmentPosts: false },
+    features: { chat: true, allianceBuildings: true, allianceMap: true, majorMissions: true, allianceEvents: true, globalMissions: true, allianceAds: true, tickets: true, emergencyCalls: true, graphicPacks: true, graphicGallery: true, imageSearch: true, videoWindow: true, soundPacks: true, soundGallery: true, callTalk: true, aiRating: false, ticketAi: false, dailyRewards: true, boosters: true, dispatchCenter: true, practice: false, phoneVoice: true, realVoices: false, radioVoice: true, onlineList: true, quests: false, staging: true, weather: false, checkpoints: false, exercises: false, patrols: false, traffic: false, allianceBoard: false, medals: false, friends: false, sitePlans: false, blueprints: false, vehicleTrade: false, bank: false, refits: false, ownMissions: false, clinics: false, treatmentPosts: false },
     snippets: [], callsignSchemes: [], majorTemplates: [], events: [], banners: [], unreadTickets: 0, ranks: [], staffRanks: [], rewards: NO_REWARDS, practiceSites: [], globalSchools: [], holidays: [],
   })
   const limits = computed(() => world.value.limits)
@@ -884,7 +888,7 @@ export const useGame = defineStore('game', () => {
         useClinics().touched(event.data.id, event.data.trips)
         break
       case 'list.changed':
-        ({ sites: useSites, market: useMarket, bank: useBank })[event.data.list]().renew()
+        ({ sites: useSites, market: useMarket, bank: useBank, blueprints: useBlueprints })[event.data.list]().renew()
         break
       case 'friends.changed':
         useFriends().renew()

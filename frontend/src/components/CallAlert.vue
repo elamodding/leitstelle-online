@@ -45,7 +45,7 @@ async function pickUp(mission: Mission) {
 </script>
 
 <template>
-  <aside v-if="(line || crew) && !viewedPlayer" class="lines" :class="{ raised: game.dialog?.kind === 'mission', covered }" aria-label="Wartende Anrufe">
+  <aside v-if="(line || crew) && !viewedPlayer" class="lines call-lines" :class="{ raised: game.dialog?.kind === 'mission', covered }" aria-label="Wartende Anrufe">
     <p v-if="crew" class="crew" :class="{ held: crew.state === 'ACTIVE' }" role="status">
       <OrgIcon class="phone" org="call" />
       <span>{{ crew.state === 'ACTIVE' ? 'Einzelruf gehalten' : 'Einzelruf' }}<small>{{ crew.callsign }}</small></span>
@@ -61,6 +61,10 @@ async function pickUp(mission: Mission) {
 
 <style scoped>
 .lines { position: fixed; z-index: 2000; left: 50%; bottom: 72px; translate: -50%; width: max-content; max-width: calc(100vw - 20px); }
+/* Kleine Fenster haben ihre Knöpfe genau dort, wo der Hinweis sonst liegt. */
+@media (min-width: 800px) {
+  :global(body:has(dialog[open]:not(.wide, .full)) .lines.call-lines) { top: 12px; bottom: auto; }
+}
 /* Über der Knopfleiste des Einsatzfensters, sonst verdecken Anrufe „Alarmieren“. */
 .raised { bottom: 150px; }
 p { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border: 1px solid #fff; border-radius: var(--radius); background: var(--brand-red); color: #fff; font-weight: 600; box-shadow: 0 4px 16px rgb(0 0 0 / 60%); }

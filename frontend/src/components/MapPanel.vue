@@ -896,7 +896,7 @@ const touch = window.matchMedia('(hover: none)').matches
 const spot = ref<{ lat: number; lon: number }>()
 const radiusOf = (type?: BuildingType, building?: Building) => missionRadius(type, building, game.limits)
 /** Einsatzradius des Gebäudes, das gerade platziert wird. 0 bei Gebäuden ohne eigene Einsätze. */
-const placeRadius = computed(() => (game.placing?.kind === 'building' ? radiusOf(game.placing.type) : game.placing?.kind === 'move' ? radiusOf(game.placing.type, game.placing.building) : game.placing?.kind === 'event' ? game.placing.radius : 0))
+const placeRadius = computed(() => (game.placing?.kind === 'building' || game.placing?.kind === 'takeover' ? radiusOf(game.placing.type) : game.placing?.kind === 'move' ? radiusOf(game.placing.type, game.placing.building) : game.placing?.kind === 'event' ? game.placing.radius : 0))
 const reachLayer = L.layerGroup()
 let reach: L.Circle | undefined
 
@@ -1158,7 +1158,7 @@ watch(visible, () => {
       <template v-if="spot"><template v-if="game.placing.kind === 'event'">In diesem Kreis entstehen die Einsätze des Events. </template><template v-else-if="placeRadius">Der Kreis zeigt, wo die meisten Einsätze dieser Wache liegen. </template>Tippe woanders hin, um die Stelle zu verschieben.
         <button class="btn btn-small btn-primary" data-guide="place-here" @click="emit('place', spot)">{{ game.placing.kind === 'move' ? 'Hierher verschieben' : game.placing.kind === 'event' ? 'Diese Region nehmen' : game.placing.kind === 'staging' ? 'Hier einrichten' : game.placing.kind === 'building' && game.placing.plan ? 'Hier vormerken' : 'Hier bauen' }}</button></template>
       <template v-else-if="practicing">Tippe auf einen der gelben Bauplätze.</template>
-      <template v-else>Tippe oder klicke auf die Karte, um „{{ game.placing.name }}“ {{ game.placing.kind === 'move' ? 'dorthin zu verschieben' : game.placing.kind === 'staging' ? 'einzurichten' : game.placing.kind === 'building' && game.placing.plan ? 'dort vorzumerken' : 'zu platzieren' }}, oder suche oben eine Adresse.<template v-if="placeRadius"> Der Kreis zeigt {{ game.placing.kind === 'event' ? 'die Region mit einem Umkreis' : 'den Einsatzradius' }} von {{ formatKm(placeRadius) }}.</template></template>
+      <template v-else>Tippe oder klicke auf die Karte, um „{{ game.placing.name }}“ {{ game.placing.kind === 'move' ? 'dorthin zu verschieben' : game.placing.kind === 'staging' ? 'einzurichten' : game.placing.kind === 'building' && game.placing.plan ? 'dort vorzumerken' : 'zu platzieren' }}, oder suche oben eine Adresse.<template v-if="game.placing.kind === 'takeover' && game.placing.address"> In deiner Liste steht: {{ game.placing.address }}.</template><template v-if="placeRadius"> Der Kreis zeigt {{ game.placing.kind === 'event' ? 'die Region mit einem Umkreis' : 'den Einsatzradius' }} von {{ formatKm(placeRadius) }}.</template></template>
       <button class="btn btn-small" @click="game.placing = null">Abbrechen</button>
     </div></Transition>
   </section>
