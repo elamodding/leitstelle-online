@@ -3,6 +3,7 @@ import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { CATEGORY_LABEL, TICKET_STATE_LABEL } from '@/lib/tickets'
 import type { TicketState, TicketThread } from '@/lib/types'
 import { adminApi } from '../../api'
+import { formatRelative } from '@/lib/format'
 import { formatStamp } from '../../dates'
 import { useAdmin } from '../../store'
 import type { TicketOptions } from '../../types'
@@ -30,6 +31,7 @@ async function load() {
 onMounted(async () => {
   timer = setInterval(() => document.hidden || void load(), REFRESH_MS)
   await load()
+  if (thread.value) admin.visit(thread.value.ticket.subject, `Ticket Nr. ${props.id}`)
   options.value = await admin.attempt(adminApi.ticketOptions) ?? options.value
 })
 onBeforeUnmount(() => clearInterval(timer))
@@ -63,6 +65,12 @@ const AUTHOR = { PLAYER: 'Spieler', STAFF: 'Antwort', NOTE: 'Interne Notiz', AI:
     <div class="page-head">
       <button type="button" class="btn" @click="admin.go('tickets')">Zurück zur Liste</button>
       <h1>{{ thread ? thread.ticket.subject : `Ticket Nr. ${id}` }}</h1>
+      <template v-if="thread">
+        <span class="tag" :class="{ 'tag-bad': thread.ticket.state === 'OPEN', 'tag-good': thread.ticket.state === 'DONE' }">{{ TICKET_STATE_LABEL[thread.ticket.state] }}</span>
+        <button v-if="admin.session && thread.ticket.assigneeId !== admin.session.id && thread.ticket.state !== 'DONE'" type="button" class="btn" :disabled="busy" @click="update({ state: 'IN_PROGRESS', assigneeId: admin.session.id })">Übernehmen</button>
+        <button v-if="thread.ticket.state !== 'DONE'" type="button" class="btn" :disabled="busy" @click="update({ state: 'DONE' })">Erledigt</button>
+        <span class="muted">zuletzt geändert {{ formatRelative(thread.ticket.updatedAt, Date.now()) }}</span>
+      </template>
     </div>
     <template v-if="thread">
       <div class="box">

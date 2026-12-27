@@ -6,7 +6,8 @@ export const FOREVER = '9999-01-01T00:00:00Z'
 
 export const isForever = (iso: string) => new Date(iso).getUTCFullYear() >= 9999
 export const isActive = (iso: string | undefined) => iso !== undefined && new Date(iso).getTime() > Date.now()
-export const formatStamp = (iso: string) => `${formatDate(iso)} ${formatClock(iso)}`
+/** Mit geschütztem Leerzeichen, damit Datum und Uhrzeit in Tabellen in einer Zeile bleiben. */
+export const formatStamp = (iso: string) => `${formatDate(iso)}\u00a0${formatClock(iso)}`
 export const formatUntil = (iso: string) => (isForever(iso) ? 'dauerhaft' : formatStamp(iso))
 
 /** ISO-Zeitpunkt → Wert für `datetime-local`. */

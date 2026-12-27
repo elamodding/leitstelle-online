@@ -1,59 +1,82 @@
 <script setup lang="ts">
-import { onMounted, ref, watch } from 'vue'
+import { onMounted, reactive, ref, watch } from 'vue'
 import { formatDate, formatNumber } from '@/lib/format'
 import { adminApi } from '../api'
+import PageTurner from '../components/PageTurner.vue'
+import SortHead from '../components/SortHead.vue'
+import { openRow, useTyping } from '../lists'
 import { useAdmin } from '../store'
-import type { AllianceRow } from '../types'
+import type { AllianceFilter, AllianceRow, AllianceSearch, AllianceSort } from '../types'
 import AdList from './alliances/AdList.vue'
 import AllianceDetail from './alliances/AllianceDetail.vue'
 import CreateAlliance from './alliances/CreateAlliance.vue'
 
 /** Zeilen je Seite, wie in AllianceAdminService.list. */
-const PAGE_SIZE = 50
+const PAGE = 50
+const FILTERS: Record<AllianceFilter, string> = {
+  ALL: 'Alle Verbünde', ACTIVE: 'In den letzten 7 Tagen aktiv', ASLEEP: 'Seit 7 Tagen niemand da', ALONE: 'Nur ein Mitglied', BUSY: 'Mit offenen Einsätzen', NEW: 'Neu in den letzten 7 Tagen',
+}
+const COLUMNS: { by: AllianceSort; label: string; num?: boolean }[] = [
+  { by: 'MEMBERS', label: 'Mitglieder', num: true }, { by: 'ACTIVE', label: 'Aktiv (7 Tage)', num: true }, { by: 'TREASURY', label: 'Kasse', num: true },
+  { by: 'TAX', label: 'Abgabe', num: true }, { by: 'MISSIONS', label: 'Offene Einsätze', num: true }, { by: 'CREATED', label: 'Gegründet' },
+]
 const admin = useAdmin()
 const rows = ref<AllianceRow[]>()
-const search = ref('')
-const page = ref(0)
+const counts = ref<Record<AllianceFilter, number>>()
+const text = ref('')
+const search = reactive<AllianceSearch>({ q: '', page: 0, filter: 'ALL', sort: 'MEMBERS', ascending: false })
 const creating = ref(false)
-/** Zuletzt abgeschickte Suche, damit Blättern nicht halb getippte Suchen mischt. */
-let query = ''
+let latest = 0
 
-async function load(next = page.value) {
-  const found = await admin.attempt(() => adminApi.alliances(query, next))
-  if (!found) return
-  rows.value = found
-  page.value = next
+async function load() {
+  const wanted = ++latest
+  const [result, found] = await Promise.all([admin.attempt(() => adminApi.alliances(search)), adminApi.allianceCounts(search.q).catch(() => undefined)])
+  if (wanted !== latest) return
+  if (result) rows.value = result
+  counts.value = found
 }
-
 function submit() {
-  query = search.value
-  void load(0)
+  search.q = text.value.trim()
+  search.page = 0
+  void load()
 }
-
+const now = useTyping(() => text.value, submit)
+function turn(page: number) {
+  search.page = page
+  void load()
+}
+function sort(by: AllianceSort) {
+  search.ascending = search.sort === by ? !search.ascending : by === 'NAME' || by === 'TAG'
+  search.sort = by
+  search.page = 0
+  void load()
+}
 onMounted(load)
 watch(() => admin.id, (id) => id === undefined && load())
 </script>
 
 <template>
-  <AllianceDetail v-if="admin.id" :id="Number(admin.id)" :key="admin.id" />
+  <AllianceDetail v-if="admin.id" :id="parseInt(admin.id)" :key="admin.id.split('/')[0]" />
   <section v-else class="page">
-    <form class="page-head" @submit.prevent="submit">
+    <form class="page-head" @submit.prevent="now">
       <h1>Verbünde</h1>
-      <input v-model="search" class="input" type="search" placeholder="Name, Kürzel oder Nummer" aria-label="Verbünde durchsuchen" />
-      <button class="btn">Suchen</button>
+      <input v-model="text" class="input" type="search" placeholder="Name, Kürzel oder Nummer" aria-label="Verbünde durchsuchen" />
+      <select v-model="search.filter" class="input" aria-label="Welche Verbünde" @change="submit"><option v-for="(label, key) in FILTERS" :key="key" :value="key">{{ label }}{{ counts ? ` (${formatNumber(counts[key])})` : '' }}</option></select>
       <button type="button" class="btn btn-primary" @click="creating = true">Verbund anlegen</button>
     </form>
-    <div class="scroll">
+    <div class="scroll tall">
       <table class="table">
         <thead>
           <tr>
-            <th>Name</th><th>Kürzel</th><th>Leitung</th><th class="num">Mitglieder</th><th class="num">Aktiv (7 Tage)</th>
-            <th class="num">Kasse</th><th class="num">Abgabe</th><th class="num">Offene Einsätze</th><th>Gegründet</th>
+            <SortHead by="NAME" label="Name" :sort="search.sort" :ascending="search.ascending" @sort="sort" />
+            <SortHead by="TAG" label="Kürzel" :sort="search.sort" :ascending="search.ascending" @sort="sort" />
+            <th>Leitung</th>
+            <SortHead v-for="c in COLUMNS" :key="c.by" :by="c.by" :label="c.label" :num="c.num" :sort="search.sort" :ascending="search.ascending" @sort="sort" />
           </tr>
         </thead>
         <tbody>
-          <tr v-for="row in rows" :key="row.id">
-            <td><button type="button" class="link" @click="admin.go('verbuende', row.id)">{{ row.name }}</button></td>
+          <tr v-for="row in rows" :key="row.id" class="go" @click="openRow($event, () => admin.go('verbuende', row.id))">
+            <td><a :href="`/admin/verbuende/${row.id}`" @click.exact.prevent="admin.go('verbuende', row.id)">{{ row.name }}</a></td>
             <td>{{ row.tag }}</td>
             <td>{{ row.leader ?? '–' }}</td>
             <td class="num">{{ row.members }}</td>
@@ -67,11 +90,7 @@ watch(() => admin.id, (id) => id === undefined && load())
       </table>
     </div>
     <p v-if="rows && !rows.length" class="empty">Keine Verbünde gefunden.</p>
-    <div class="actions">
-      <button type="button" class="btn" :disabled="page === 0" @click="load(page - 1)">Vorherige Seite</button>
-      <span class="muted">Seite {{ page + 1 }}</span>
-      <button type="button" class="btn" :disabled="(rows?.length ?? 0) < PAGE_SIZE" @click="load(page + 1)">Nächste Seite</button>
-    </div>
+    <PageTurner v-if="rows" :page="search.page" :size="PAGE" :shown="rows.length" :total="counts?.[search.filter]" @turn="turn" />
     <AdList />
     <CreateAlliance v-if="creating" @close="creating = false" />
   </section>

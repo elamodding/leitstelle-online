@@ -99,7 +99,6 @@ function setDay(plan: HolidayPlan, key: 'from' | 'to', month: number, day: numbe
 </template>
 
 <style scoped>
-.box { margin-bottom: 10px; }
 summary { display: flex; align-items: center; gap: 12px; cursor: pointer; }
 summary svg { flex: none; }
 .title { flex: 1; }

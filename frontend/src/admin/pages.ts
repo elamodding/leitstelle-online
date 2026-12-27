@@ -80,6 +80,10 @@ export const TABS = {
     { key: 'ankuendigungen', label: 'Ankündigungen' }, { key: 'neuigkeiten', label: 'Neuigkeiten' }, { key: 'nachrichten', label: 'Nachrichten' }, { key: 'newsletter', label: 'Newsletter' },
   ],
   texte: [{ key: 'bausteine', label: 'Textbausteine' }, { key: 'funkrufnamen', label: 'Funkrufnamen' }, { key: 'symbole', label: 'Symbole' }, { key: 'video', label: 'Video-Fenster' }],
+  missionen: [{ key: 'taeglich', label: 'Täglich' }, { key: 'woechentlich', label: 'Wöchentlich' }, { key: 'monatlich', label: 'Monatlich' }],
+  booster: [
+    { key: 'vergeben', label: 'Vergeben' }, { key: 'laufend', label: 'Laufend' }, { key: 'spieler', label: 'Nach Spieler', words: 'bestand' }, { key: 'besondere', label: 'Besondere Belohnungen', words: 'silvester abholen' },
+  ],
   sicherheit: [
     { key: 'auffaelligkeiten', label: 'Auffälligkeiten' }, { key: 'adressen', label: 'Adressen' }, { key: 'anmeldungen', label: 'Anmeldungen' }, { key: 'sperrliste', label: 'Sperrliste' },
   ],

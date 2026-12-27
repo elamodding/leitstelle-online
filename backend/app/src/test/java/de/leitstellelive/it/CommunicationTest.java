@@ -132,6 +132,10 @@ class CommunicationTest extends AdminFixtures {
         long id = created.body().at("/ticket/id").asLong();
         Client support = admin(Role.SUPPORT);
         assertThat(support.get(ADMIN + "/tickets?q=" + player.name).body()).hasSize(1);
+        assertThat(support.get(ADMIN + "/tickets?category=BUG&oldest=true&q=" + player.name).body()).hasSize(1);
+        assertThat(support.get(ADMIN + "/tickets?category=ACCOUNT&q=" + player.name).body()).isEmpty();
+        assertThat(support.get(ADMIN + "/tickets/counts").body().get("OPEN").asLong()).isPositive();
+        assertThat(support.get(ADMIN + "/tickets/players/" + player.id).body()).hasSize(1);
 
         ok(support.send("PUT", ADMIN + "/tickets/" + id, Map.of("state", "IN_PROGRESS", "assigneeId", support.id), true));
         ok(support.post(ADMIN + "/tickets/" + id + "/messages", Map.of("text", "Verdacht: Cache", "note", true)));

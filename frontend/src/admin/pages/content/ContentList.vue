@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue'
 import { filterItems, KINDS, ORG_LABEL, ORGS, titleOf, type Filter } from '../../content'
+import MoreButton from '../../components/MoreButton.vue'
+import { openRow, usePart } from '../../lists'
 import type { ContentItem, ContentKind } from '../../types'
 import { KIND_NAMES } from '@/lib/equipment'
 import type { EquipmentType, Org } from '@/lib/types'
@@ -12,6 +14,7 @@ const emit = defineEmits<{ open: [entry: string]; changed: [] }>()
 const filter = reactive<Filter>({ q: '', org: '', state: '' })
 const selected = ref<string[]>([])
 const shown = computed(() => filterItems(props.items, filter))
+const { part, rest, step, more } = usePart(() => shown.value, 100, () => JSON.stringify([props.kind, filter]))
 const single = computed(() => KINDS.find((k) => k.key === props.kind)!.single)
 const allSelected = computed(() => shown.value.length > 0 && shown.value.every((i) => selected.value.includes(i.key)))
 
@@ -44,16 +47,17 @@ function done() {
   </div>
   <TransferBar :kind="kind" :items="items" @changed="done" />
   <BulkBar v-if="selected.length" :kind="kind" :keys="selected" @changed="done" />
-  <div class="scroll">
+  <p class="muted">{{ shown.length === items.length ? `${items.length} Einträge` : `${shown.length} von ${items.length} Einträgen` }}{{ selected.length ? `, ${selected.length} gewählt` : '' }}</p>
+  <div class="scroll tall">
     <table class="table">
       <thead>
         <tr>
-          <th><input type="checkbox" :checked="allSelected" aria-label="Alle angezeigten wählen" @change="toggleAll" /></th>
+          <th><input type="checkbox" :checked="allSelected" aria-label="Alle gefundenen wählen" @change="toggleAll" /></th>
           <th>Name</th><th>Schlüssel</th><th>{{ kind === 'equipment-types' ? 'Art' : 'Organisation' }}</th><th>Zustand</th><th class="num">Verwendet</th>
         </tr>
       </thead>
       <tbody>
-        <tr v-for="item in shown" :key="item.key">
+        <tr v-for="item in part" :key="item.key" class="go" @click="openRow($event, () => emit('open', item.key))">
           <td><input v-model="selected" type="checkbox" :value="item.key" :aria-label="`${titleOf(item.data)} wählen`" /></td>
           <td><button type="button" class="link" @click="emit('open', item.key)">{{ titleOf(item.data) }}</button></td>
           <td class="muted">{{ item.key }}</td>
@@ -64,5 +68,6 @@ function done() {
       </tbody>
     </table>
   </div>
+  <MoreButton :rest="rest" :step="step" @more="more" />
   <p v-if="!shown.length" class="empty">Keine Einträge gefunden.</p>
 </template>

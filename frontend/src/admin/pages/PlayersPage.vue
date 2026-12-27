@@ -1,10 +1,13 @@
 <script setup lang="ts">
 import { onMounted, reactive, ref, watch } from 'vue'
-import { formatNumber } from '@/lib/format'
+import { formatDate, formatNumber, formatRelative } from '@/lib/format'
 import { rankAt } from '@/lib/ranks'
 import { adminApi } from '../api'
 import { formatStamp, formatUntil, isActive } from '../dates'
+import PageTurner from '../components/PageTurner.vue'
+import SortHead from '../components/SortHead.vue'
 import { csv, download } from '../insights'
+import { openRow, useTyping } from '../lists'
 import { useAdmin } from '../store'
 import type { PlayerFilter, PlayerRow, PlayerSearch, PlayerSort } from '../types'
 import PlayerDetail from './players/PlayerDetail.vue'
@@ -20,24 +23,28 @@ const COLUMNS: { sort?: PlayerSort; label: string; num?: boolean }[] = [
 ]
 const admin = useAdmin()
 const text = ref('')
-/** Was gerade gezeigt wird. Der Suchtext kommt erst mit dem Absenden dazu, damit Blättern nicht mit halb getippten Eingaben mischt. */
+/** Was gerade gezeigt wird. Der Suchtext kommt erst nach einer kurzen Pause dazu, damit Blättern nicht mit halb getippten Eingaben mischt. */
 const search = reactive<PlayerSearch>({ q: '', page: 0, filter: 'ALL', sort: 'SEEN', ascending: false })
 const rows = ref<PlayerRow[]>()
+const counts = ref<Record<PlayerFilter, number>>()
 const exporting = ref(false)
 let latest = 0
 
 async function load() {
   const wanted = ++latest
-  const result = await admin.attempt(() => adminApi.players(search))
-  if (result && wanted === latest) rows.value = result
+  const [result, found] = await Promise.all([admin.attempt(() => adminApi.players(search)), adminApi.playerCounts(search.q).catch(() => undefined)])
+  if (wanted !== latest) return
+  if (result) rows.value = result
+  counts.value = found
 }
 function submit() {
   search.q = text.value.trim()
   search.page = 0
   void load()
 }
-function turn(step: number) {
-  search.page += step
+const now = useTyping(() => text.value, submit)
+function turn(page: number) {
+  search.page = page
   void load()
 }
 function sort(by: PlayerSort) {
@@ -46,7 +53,6 @@ function sort(by: PlayerSort) {
   search.page = 0
   void load()
 }
-const order = (by?: PlayerSort) => (by && search.sort === by ? (search.ascending ? 'ascending' : 'descending') : undefined)
 
 /** Alle Seiten der Auswahl, ohne E-Mail-Adressen: Die gehören nicht in herumliegende Dateien. */
 async function save() {
@@ -72,30 +78,29 @@ watch(() => admin.id, (id) => id === undefined && load())
 </script>
 
 <template>
-  <PlayerDetail v-if="admin.id" :id="Number(admin.id)" :key="admin.id" />
+  <PlayerDetail v-if="admin.id" :id="parseInt(admin.id)" :key="admin.id.split('/')[0]" />
   <section v-else class="page">
-    <form class="page-head" @submit.prevent="submit">
+    <form class="page-head" @submit.prevent="now">
       <h1>Spieler</h1>
       <input v-model="text" class="input" type="search" placeholder="Name, E-Mail, Nummer oder IP" aria-label="Spieler suchen" />
-      <button class="btn">Suchen</button>
-      <select v-model="search.filter" class="input" aria-label="Welche Spieler" @change="submit"><option v-for="(label, key) in FILTERS" :key="key" :value="key">{{ label }}</option></select>
+      <select v-model="search.filter" class="input" aria-label="Welche Spieler" @change="submit"><option v-for="(label, key) in FILTERS" :key="key" :value="key">{{ label }}{{ counts ? ` (${formatNumber(counts[key])})` : '' }}</option></select>
       <button type="button" class="btn" :disabled="exporting || !rows?.length" @click="save">{{ exporting ? 'Wird gesammelt …' : 'Als CSV speichern' }}</button>
     </form>
-    <div class="scroll">
+    <div class="scroll tall">
       <table class="table">
         <thead>
           <tr>
-            <th v-for="column in COLUMNS" :key="column.label" :class="{ num: column.num }" :aria-sort="order(column.sort)">
-              <button v-if="column.sort" type="button" class="sorter" @click="sort(column.sort)">{{ column.label }}<span aria-hidden="true">{{ order(column.sort) ? (search.ascending ? ' ▴' : ' ▾') : '' }}</span></button>
-              <template v-else>{{ column.label }}</template>
-            </th>
+            <template v-for="column in COLUMNS" :key="column.label">
+              <SortHead v-if="column.sort" :by="column.sort" :label="column.label" :num="column.num" :sort="search.sort" :ascending="search.ascending" @sort="sort" />
+              <th v-else :class="{ num: column.num }">{{ column.label }}</th>
+            </template>
           </tr>
         </thead>
         <tbody>
-          <tr v-for="row in rows" :key="row.id">
+          <tr v-for="row in rows" :key="row.id" class="go" @click="openRow($event, () => admin.go('spieler', row.id))">
             <td class="muted">{{ row.id }}</td>
             <td>
-              <button type="button" class="link" @click="admin.go('spieler', row.id)">{{ row.name }}</button>
+              <a :href="`/admin/spieler/${row.id}`" :class="{ online: row.online }" :title="row.online ? 'Gerade online' : undefined" @click.exact.prevent="admin.go('spieler', row.id)">{{ row.name }}</a>
               <span v-if="row.social" class="tag">Social Media</span>
               <span v-if="row.bannedUntil && isActive(row.bannedUntil)" class="tag tag-bad" :title="formatUntil(row.bannedUntil)">gesperrt</span>
             </td>
@@ -106,22 +111,13 @@ watch(() => admin.id, (id) => id === undefined && load())
             <td>{{ row.alliance ?? '–' }}</td>
             <td class="num">{{ row.buildings }}</td>
             <td class="num">{{ row.vehicles }}</td>
-            <td>{{ formatStamp(row.createdAt) }}</td>
-            <td>{{ row.lastSeen ? formatStamp(row.lastSeen) : '–' }}</td>
+            <td :title="formatStamp(row.createdAt)">{{ formatDate(row.createdAt) }}</td>
+            <td :title="row.lastSeen && formatStamp(row.lastSeen)">{{ row.lastSeen ? formatRelative(row.lastSeen, Date.now()) : '–' }}</td>
           </tr>
         </tbody>
       </table>
     </div>
     <p v-if="rows && !rows.length" class="empty">Keine Spieler gefunden.</p>
-    <nav class="actions" aria-label="Seiten">
-      <button type="button" class="btn" :disabled="search.page === 0" @click="turn(-1)">Zurück</button>
-      <span class="muted">Seite {{ search.page + 1 }}</span>
-      <button type="button" class="btn" :disabled="(rows?.length ?? 0) < PAGE" @click="turn(1)">Weiter</button>
-    </nav>
+    <PageTurner v-if="rows" :page="search.page" :size="PAGE" :shown="rows.length" :total="counts?.[search.filter]" @turn="turn" />
   </section>
 </template>
-
-<style scoped>
-.sorter { padding: 0; background: none; border: 0; color: inherit; font: inherit; cursor: pointer; white-space: nowrap; }
-.sorter:hover { color: #fff; }
-</style>

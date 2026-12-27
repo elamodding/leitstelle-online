@@ -26,8 +26,12 @@ import de.leitstellelive.vehicles.VehicleRepository.Vehicle;
 import de.leitstellelive.vehicles.VehicleRepository;
 import de.leitstellelive.vehicles.VehicleTrade;
 import java.time.Instant;
+import java.util.Arrays;
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DuplicateKeyException;
@@ -41,7 +45,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class PlayerService {
 
     public record Row(long id, String name, String email, Role role, long credits, long rankPoints, String alliance, int buildings,
-                      int vehicles, Instant createdAt, Instant lastSeen, Instant bannedUntil, boolean social) {
+                      int vehicles, Instant createdAt, Instant lastSeen, Instant bannedUntil, boolean social, boolean online) {
     }
 
     /**
@@ -66,7 +70,7 @@ public class PlayerService {
     public record Detail(Account account, AllianceRef alliance, List<Building> buildings, List<Vehicle> vehicles,
                          List<Member> personnel, List<MissionView> missions,
                          List<EconomyService.Entry> transactions, List<LoginLog.Entry> logins,
-                         List<Related> related, List<ModerationService.Warning> warnings) {
+                         List<Related> related, List<ModerationService.Warning> warnings, boolean online) {
     }
 
     private static final int PAGE = 50;
@@ -134,22 +138,44 @@ public class PlayerService {
         }
     }
 
+    /** Wer gerade eine Verbindung zum Spiel offen hat. */
+    private Set<Long> online() {
+        return presence.stream().flatMap(p -> p.online().stream()).collect(Collectors.toSet());
+    }
+
+    /** Ohne die Kopien, mit denen Social-Media-Accounts spielen. */
+    private static final String MATCHES = """
+            FROM users u LEFT JOIN alliance_members m ON m.user_id = u.id
+                LEFT JOIN alliances a ON a.id = m.alliance_id
+            WHERE u.session_owner_id IS NULL AND (strpos(lower(u.name), :query) > 0 OR strpos(lower(u.email), :query) > 0
+                OR u.id::text = :query OR u.id IN (SELECT l.user_id FROM login_log l WHERE l.ip = :query))""";
+
+    /** Zahl der Treffer je Auswahl. */
+    Map<Filter, Long> counts(String query) {
+        String columns = Arrays.stream(Filter.values()).map(f -> "count(*) FILTER (WHERE " + f.condition + ")").collect(Collectors.joining(", "));
+        return db.sql("SELECT " + columns + " " + MATCHES).param("online", online().toArray(Long[]::new)).param("query", query.trim().toLowerCase())
+                .query((rs, i) -> {
+                    Map<Filter, Long> counts = new EnumMap<>(Filter.class);
+                    for (Filter filter : Filter.values()) {
+                        counts.put(filter, rs.getLong(filter.ordinal() + 1));
+                    }
+                    return counts;
+                }).single();
+    }
+
     List<Row> search(String query, int page, Filter filter, Sort sort, boolean ascending) {
+        Set<Long> online = online();
         return db.sql("""
                         SELECT u.*, a.name AS alliance,
                                (SELECT count(*) FROM buildings b WHERE b.user_id = u.id) AS buildings,
                                (SELECT count(*) FROM vehicles v WHERE v.user_id = u.id) AS vehicles
-                        FROM users u LEFT JOIN alliance_members m ON m.user_id = u.id
-                            LEFT JOIN alliances a ON a.id = m.alliance_id
-                        WHERE u.session_owner_id IS NULL AND (strpos(lower(u.name), :query) > 0 OR strpos(lower(u.email), :query) > 0
-                            OR u.id::text = :query OR u.id IN (SELECT l.user_id FROM login_log l WHERE l.ip = :query))
-                            AND """ + " " + filter.condition + " ORDER BY " + sort.column + (ascending ? " ASC" : " DESC") + " NULLS LAST, u.id LIMIT :limit OFFSET :offset")
-                .param("online", presence.stream().flatMap(p -> p.online().stream()).toArray(Long[]::new))
+                        """ + MATCHES + " AND " + filter.condition + " ORDER BY " + sort.column + (ascending ? " ASC" : " DESC") + " NULLS LAST, u.id LIMIT :limit OFFSET :offset")
+                .param("online", online.toArray(Long[]::new))
                 .param("query", query.trim().toLowerCase()).param("limit", PAGE).param("offset", page * PAGE)
                 .query((rs, i) -> new Row(rs.getLong("id"), rs.getString("name"), rs.getString("email"),
                         Role.valueOf(rs.getString("role")), rs.getLong("credits"), rs.getLong("rank_points"), rs.getString("alliance"),
                         rs.getInt("buildings"), rs.getInt("vehicles"), Sql.instant(rs, "created_at"),
-                        Sql.instant(rs, "last_seen"), Sql.instant(rs, "banned_until"), rs.getBoolean("social"))).list();
+                        Sql.instant(rs, "last_seen"), Sql.instant(rs, "banned_until"), rs.getBoolean("social"), online.contains(rs.getLong("id")))).list();
     }
 
     Account account(long id) {
@@ -183,7 +209,7 @@ public class PlayerService {
                         Sql.instant(rs, "banned_until"), List.of(rs.getString("ips").split(" ")))).list();
         return new Detail(account, alliance, buildings.ofUser(id), vehicles.ofUser(id), personnel.ofUser(id),
                 missions.openVisibleTo(id).stream().filter(m -> m.ownerId() == id && !m.major()).toList(),
-                economy.statement(id, Long.MAX_VALUE), logins.latest(id), related, warnings);
+                economy.statement(id, Long.MAX_VALUE), logins.latest(id), related, warnings, online().contains(id));
     }
 
     /** Setzt die Punkte für den Rang. Prämien löst das nie aus, auch später nicht für die übersprungenen Ränge. */

@@ -4,7 +4,9 @@ import { formatDate, formatDateTime } from '@/lib/format'
 import AllianceRank from '@/components/AllianceRank.vue'
 import { adminApi } from '../../api'
 import ConfirmButton from '../../components/ConfirmButton.vue'
+import MoreButton from '../../components/MoreButton.vue'
 import TargetSearch from '../../components/TargetSearch.vue'
+import { fits, usePart } from '../../lists'
 import { useAdmin } from '../../store'
 import type { AllianceDetail, Named } from '../../types'
 
@@ -14,6 +16,10 @@ const admin = useAdmin()
 const added = ref<Named>()
 /** Die Leitung wird nur über den eigenen Knopf übertragen. */
 const assignable = computed(() => props.alliance.ranks.filter((r) => r.kind !== 'LEADER'))
+
+const search = ref('')
+const found = computed(() => props.alliance.members.filter((m) => fits(search.value, m.name, m.rank.name)))
+const { part, rest, step, more } = usePart(() => found.value, 50, () => search.value)
 
 async function change(success: string, action: () => Promise<unknown>) {
   const done = await admin.run(success, action)
@@ -42,11 +48,12 @@ async function add() {
       <button class="btn" :disabled="!added">Hinzufügen</button>
       <span class="muted">Wer schon in einem anderen Verbund ist, wechselt.</span>
     </form>
+    <input v-if="alliance.members.length > 8" v-model="search" class="input find" type="search" placeholder="Name oder Rang" aria-label="Mitglieder suchen" />
     <div class="scroll">
       <table class="table">
         <thead><tr><th>Name</th><th>Rang</th><th>Beigetreten</th><th>Zuletzt online</th><th><span class="sr-only">Aktionen</span></th></tr></thead>
         <tbody>
-          <tr v-for="member in alliance.members" :key="member.id">
+          <tr v-for="member in part" :key="member.id">
             <td>
               <button v-if="admin.can('PLAYERS_VIEW')" type="button" class="link" @click="admin.go('spieler', member.id)">{{ member.name }}</button>
               <template v-else>{{ member.name }}</template>
@@ -78,10 +85,13 @@ async function add() {
         </tbody>
       </table>
     </div>
+    <p v-if="!found.length" class="empty">Kein Mitglied passt zur Suche.</p>
+    <MoreButton :rest="rest" :step="step" @more="more" />
   </div>
 </template>
 
 <style scoped>
+.find { max-width: 260px; }
 .rank { width: auto; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 </style>

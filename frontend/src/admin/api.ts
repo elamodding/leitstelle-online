@@ -1,7 +1,7 @@
 import { request, requestFile, upload } from '@/lib/api'
-import type { OwnMissionEntry, AllianceBoard, EarnedMedal, ForumPost, HolidayKey, Medal, AllianceAd, AllianceEvents, AllianceImageKind, AllianceProfile as OwnProfile, RankDraft as AllianceRankDraft, Article, Booster, Building, CreatorPlan, DutyHours, GalleryEntry, SoundGalleryEntry, GameEvent, GlobalSchool, Gift, PersonKind, Ticket, TicketState, SpecialReward, StagingArea, TicketThread, Transaction, RefitKind, Vehicle } from '@/lib/types'
+import type { OwnMissionEntry, AllianceBoard, EarnedMedal, ForumPost, HolidayKey, Medal, AllianceAd, AllianceEvents, AllianceImageKind, AllianceProfile as OwnProfile, RankDraft as AllianceRankDraft, Article, Booster, Building, CreatorPlan, DutyHours, GalleryEntry, SoundGalleryEntry, GameEvent, GlobalSchool, Gift, PersonKind, Ticket, TicketCategory, TicketState, SpecialReward, StagingArea, TicketThread, Transaction, RefitKind, Vehicle } from '@/lib/types'
 import type { InsightChoices, Report } from './insights'
-import type { VideoState, AdminOverview, AdminTask, PlayerSearch, SearchHit, OwnMissionWork,
+import type { AllianceFilter, AllianceSearch, PlayerBalance, PlayerFilter, VideoState, AdminOverview, AdminTask, PlayerSearch, SearchHit, OwnMissionWork,
   Account, Address, AdminSession, HolidayOverview, HolidayPlan, GlobalArea, GlobalSchoolDraft, AiAttempt, AiState, SpeechChoices, SpeechState, LoginsState, SiteState, MailState, MilestoneOverview, MilestonePlan, MedalOverview, QuestAdminOverview, QuestPlan, NewsletterAdmin, RadioLines, DiscordGiveaway, DiscordQuestion, QuestionTrial, DiscordMode, DiscordOptions, DiscordPortal, DiscordState, DiscordTikTok, ServerUsage, UsageSample, AllianceDetail, AllianceImage, AllianceRow, Announcement, AuditEntry, BoosterGrant, BoosterOverview, CreatorAdminCode, CreatorOverview, CreatorPlayer, BulkOverview, BulkRequest,
   Callsigns, CallsignScheme, Choices, Communication, ContentData, ContentItem, ContentKind, ContentVersion, DashboardData,
   DeployRequest, Deployment, Economy, EventDraft, EventRow, EventTemplate, GraphicsWork, SoundsWork, Icon, IpBlock, Login, LoginKind,
@@ -60,8 +60,11 @@ export const adminApi = {
 
   players: (search: PlayerSearch) => get<PlayerRow[]>(`/players${query({ ...search })}`),
   player: (id: number) => get<PlayerDetail>(`/players/${id}`),
-  playerTransactions: (id: number, before: number) =>
-    get<Transaction[]>(`/players/${id}/transactions${query({ before })}`),
+  playerCounts: (q: string) => get<Record<PlayerFilter, number>>(`/players/counts${query({ q })}`),
+  playerTransactions: (id: number, filter: { q?: string; sign?: number; before?: number }) =>
+    get<Transaction[]>(`/players/${id}/transactions${query(filter)}`),
+  playerBalance: (id: number) => get<PlayerBalance>(`/players/${id}/balance`),
+  playerTickets: (id: number) => get<Ticket[]>(`/tickets/players/${id}`),
   money: (id: number, body: { mode: 'ADD' | 'SUBTRACT' | 'SET'; amount: number; reason: string }) =>
     post<Account>(`/players/${id}/money`, body),
   saveAccount: (id: number, body: Restrictions & { before: Restrictions }) =>
@@ -101,7 +104,8 @@ export const adminApi = {
     post<{ count: number }>(`/players/${id}/trainings`, { training, ids }),
   finishCourses: (id: number) => post<{ count: number }>(`/players/${id}/courses/finish`),
 
-  alliances: (q: string, page: number) => get<AllianceRow[]>(`/alliances${query({ q, page })}`),
+  alliances: (search: AllianceSearch) => get<AllianceRow[]>(`/alliances${query({ ...search })}`),
+  allianceCounts: (q: string) => get<Record<AllianceFilter, number>>(`/alliances/counts${query({ q })}`),
   allianceAds: () => get<AllianceAd[]>('/alliance-ads'),
   stopAd: (id: number, refund: boolean, reason: string) => post(`/alliance-ads/${id}/stop`, { refund, reason }),
   alliance: (id: number) => get<AllianceDetail>(`/alliances/${id}`),
@@ -242,7 +246,8 @@ export const adminApi = {
   sendMessage: (body: { allianceId?: number; rankFrom?: number; rankTo?: number; names?: string[]; title: string; text: string }) =>
     post<{ count: number }>('/communication/messages', body),
 
-  tickets: (filter: { q: string; state?: TicketState; mine: boolean; page: number }) =>
+  ticketCounts: () => get<Partial<Record<TicketState, number>>>('/tickets/counts'),
+  tickets: (filter: { q: string; state?: TicketState; category?: TicketCategory; mine: boolean; oldest: boolean; page: number }) =>
     get<Ticket[]>(`/tickets${query(filter)}`),
   ticketOptions: () => get<TicketOptions>('/tickets/options'),
   ticket: (id: number) => get<TicketThread>(`/tickets/${id}`),

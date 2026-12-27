@@ -1,14 +1,20 @@
 <script setup lang="ts">
+import { computed, ref } from 'vue'
 import { formatNumber } from '@/lib/format'
 import type { Mission } from '@/lib/types'
 import { adminApi } from '../../api'
 import ConfirmButton from '../../components/ConfirmButton.vue'
+import MoreButton from '../../components/MoreButton.vue'
 import { formatStamp } from '../../dates'
+import { fits, usePart } from '../../lists'
 import { useAdmin } from '../../store'
 
-defineProps<{ missions: Mission[] }>()
+const props = defineProps<{ missions: Mission[] }>()
 const emit = defineEmits<{ changed: [] }>()
 const admin = useAdmin()
+const search = ref('')
+const found = computed(() => props.missions.filter((m) => fits(search.value, m.keyword, m.address)))
+const { part, rest, step, more } = usePart(() => found.value, 50, () => search.value)
 
 async function change(success: string, action: () => Promise<unknown>) {
   if (await admin.run(success, action)) emit('changed')
@@ -17,10 +23,11 @@ async function change(success: string, action: () => Promise<unknown>) {
 
 <template>
   <div class="missions">
-    <div v-if="admin.can('LIVE_VIEW')" class="actions">
-      <button type="button" class="btn" @click="admin.go('live')">Zum Live-Leitstand</button>
+    <div class="actions">
+      <input v-if="missions.length > 5" v-model="search" class="input find" type="search" placeholder="Stichwort oder Adresse" aria-label="Einsätze suchen" />
+      <button v-if="admin.can('LIVE_VIEW')" type="button" class="btn" @click="admin.go('live')">Zum Live-Leitstand</button>
     </div>
-    <div v-if="missions.length" class="scroll">
+    <div v-if="found.length" class="scroll">
       <table class="table">
         <thead>
           <tr>
@@ -29,7 +36,7 @@ async function change(success: string, action: () => Promise<unknown>) {
           </tr>
         </thead>
         <tbody>
-          <tr v-for="mission in missions" :key="mission.id">
+          <tr v-for="mission in part" :key="mission.id">
             <td>{{ mission.keyword }}</td>
             <td>{{ mission.address }}</td>
             <td>{{ formatStamp(mission.createdAt) }}</td>
@@ -47,10 +54,12 @@ async function change(success: string, action: () => Promise<unknown>) {
         </tbody>
       </table>
     </div>
-    <p v-else class="empty">Keine offenen Einsätze.</p>
+    <p v-else class="empty">{{ search ? 'Kein Einsatz passt zur Suche.' : 'Keine offenen Einsätze.' }}</p>
+    <MoreButton :rest="rest" :step="step" @more="more" />
   </div>
 </template>
 
 <style scoped>
+.find { flex: 0 1 260px; }
 .missions { display: grid; gap: 12px; }
 </style>

@@ -272,6 +272,7 @@ export interface PlayerRow {
   createdAt: string
   lastSeen?: string
   bannedUntil?: string
+  online: boolean
 }
 
 export interface Account {
@@ -309,6 +310,7 @@ export interface PlayerDetail {
   logins: { kind: LoginKind; ip: string; userAgent: string; createdAt: string }[]
   related: { id: number; name: string; bannedUntil?: string; ips: string[] }[]
   warnings: Warning[]
+  online: boolean
 }
 
 export interface AllianceRow {
@@ -362,6 +364,15 @@ export interface AdminOverview {
 export interface SearchHit { kind: 'PLAYER' | 'ALLIANCE' | 'TICKET' | 'SETTING'; page: PageKey; entry: string; label: string; note: string }
 export type PlayerFilter = 'ALL' | 'ONLINE' | 'ACTIVE' | 'AWAY' | 'NEW' | 'TEAM' | 'BANNED' | 'MUTED' | 'WARNED' | 'SOCIAL' | 'LONELY' | 'EMPTY' | 'UNCONFIRMED'
 export type PlayerSort = 'SEEN' | 'NAME' | 'CREATED' | 'CREDITS' | 'RANK' | 'BUILDINGS' | 'VEHICLES' | 'ALLIANCE' | 'NUMBER'
+/** Summen in Credits, beide positiv. */
+export interface PlayerBalance {
+  spans: { days: number; income: number; expense: number }[]
+  /** Herkunft und Verwendung der letzten 30 Tage. */
+  parts: { label: string; income: number; expense: number; count: number }[]
+}
+export type AllianceFilter = 'ALL' | 'ACTIVE' | 'ASLEEP' | 'ALONE' | 'BUSY' | 'NEW'
+export type AllianceSort = 'MEMBERS' | 'NAME' | 'TAG' | 'ACTIVE' | 'TREASURY' | 'TAX' | 'MISSIONS' | 'CREATED'
+export interface AllianceSearch { q: string; page: number; filter: AllianceFilter; sort: AllianceSort; ascending: boolean }
 export interface PlayerSearch { q: string; page: number; filter: PlayerFilter; sort: PlayerSort; ascending: boolean }
 
 export interface DashboardData {

@@ -5,7 +5,7 @@ import { ApiError } from '@/lib/api'
 import { adminApi } from './api'
 import type { MissionChoices } from '@/lib/missionChoices'
 import type { EquipmentType } from '@/lib/types'
-import { PAGES, type PageKey } from './pages'
+import { PAGES, type Hit, type PageKey } from './pages'
 import type { AdminSession, Choices, Permission, Role } from './types'
 
 export type { PageKey } from './pages'
@@ -15,6 +15,16 @@ export function parsePath(path: string): { page?: PageKey; id?: string } {
   const [, , page, ...rest] = path.split('/')
   const known = PAGES.find((p) => p.key === page)
   return { page: known?.key, id: rest.length && rest[0] ? decodeURIComponent(rest.join('/')) : undefined }
+}
+
+const VISITED = 'admin.visited'
+const MAX_VISITED = 8
+function readVisited(): Hit[] {
+  try {
+    return JSON.parse(sessionStorage.getItem(VISITED) ?? '[]')
+  } catch {
+    return []
+  }
 }
 
 const pathOf = (page?: PageKey, id?: string | number) => `/admin/${page ?? ''}${id === undefined ? '' : `/${id}`}`
@@ -48,6 +58,18 @@ export const useAdmin = defineStore('admin', () => {
   /** Der offene Editor hat ungespeicherte Änderungen. */
   /** Offene Änderungen. `inside`: Einträge derselben Seite, die mit diesem Text beginnen, sind ohne Nachfrage erreichbar. */
   const unsaved = ref<boolean | { inside?: string }>(false)
+  /** Zuletzt geöffnete Akten für die Suche, nur in diesem Browsertab. */
+  const visited = ref<Hit[]>(readVisited())
+  function visit(label: string, note: string) {
+    const entry = id.value?.split('/')[0]
+    if (!page.value || !entry) return
+    visited.value = [{ page: page.value, entry, label, note }, ...visited.value.filter((v) => v.page !== page.value || v.entry !== entry)].slice(0, MAX_VISITED)
+    try {
+      sessionStorage.setItem(VISITED, JSON.stringify(visited.value))
+    } catch {
+      // Ohne Speicher gelten sie bis zum Neuladen.
+    }
+  }
   const mayLeave = () => !unsaved.value || window.confirm('Ungespeicherte Änderungen verwerfen?')
   const pages = computed(() => PAGES.filter((p) => (p.permission ? can(p.permission) : isOwner.value)))
 
@@ -84,15 +106,21 @@ export const useAdmin = defineStore('admin', () => {
   }
   window.addEventListener('popstate', () => {
     if (phase.value !== 'ready') return
-    if (mayLeave()) readPath()
+    const target = parsePath(location.pathname)
+    if (stays(target.page, target.id) || mayLeave()) readPath()
     // Die Adresse ist schon gewechselt, also wieder auf die offene Seite stellen.
     else history.pushState(null, '', pathOf(page.value, id.value))
   })
 
+  /** Das offene Formular bleibt dabei stehen, seine Änderungen gehen nicht verloren. */
+  function stays(next?: PageKey, entry?: string | number) {
+    const inside = typeof unsaved.value === 'object' ? unsaved.value.inside : undefined
+    return inside !== undefined && next === page.value && String(entry ?? '').startsWith(inside)
+  }
+
   function go(next: PageKey, entry?: string | number) {
     if (!pages.value.some((p) => p.key === next)) return
-    const inside = typeof unsaved.value === 'object' ? unsaved.value.inside : undefined
-    if (!(inside && next === page.value && String(entry).startsWith(inside)) && !mayLeave()) return
+    if (!stays(next, entry) && !mayLeave()) return
     history.pushState(null, '', pathOf(next, entry))
     page.value = next
     id.value = entry === undefined ? undefined : String(entry)
@@ -133,6 +161,7 @@ export const useAdmin = defineStore('admin', () => {
 
   async function leave() {
     await attempt(adminApi.leave)
+    sessionStorage.removeItem(VISITED)
     location.href = '/'
   }
 
@@ -158,7 +187,7 @@ export const useAdmin = defineStore('admin', () => {
   }))
 
   return {
-    phase, session, choices, page, id, unsaved, mayLeave, pages, isOwner, roles, roleName, ranks, rankName, rankSpan, patch, can, load, enter, loadChoices, go, attempt, run, notify, leave,
+    phase, session, choices, page, id, unsaved, mayLeave, visited, visit, pages, isOwner, roles, roleName, ranks, rankName, rankSpan, patch, can, load, enter, loadChoices, go, attempt, run, notify, leave,
     buildingType, vehicleType, equipmentType, offers, departments, missionChoices,
   }
 })

@@ -8,9 +8,12 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Types;
 import java.time.Instant;
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.jdbc.core.RowCallbackHandler;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -244,13 +247,36 @@ public class TicketService {
                         rs.getString("author"), rs.getString("text"), Sql.instant(rs, "created_at"))).list();
     }
 
-    /** Liste für das Team, zuletzt geänderte zuerst. {@code state} {@code null} = alle nicht erledigten. */
-    public List<Ticket> search(String query, State state, Long assigneeId, int page) {
+    /** Zahl der Tickets je Stand. */
+    public Map<State, Long> counts() {
+        Map<State, Long> counts = new EnumMap<>(State.class);
+        db.sql("SELECT state, count(*) FROM tickets GROUP BY state").query((RowCallbackHandler) rs -> counts.put(State.valueOf(rs.getString(1)), rs.getLong(2)));
+        return counts;
+    }
+
+    /** Alle Tickets eines Spielers für das Team, auch erledigte und die, zu denen er dazugeholt wurde. */
+    public List<Ticket> forTeam(long userId) {
+        return db.sql(SELECT + """
+                        WHERE t.user_id = :user OR EXISTS (SELECT 1 FROM ticket_players p WHERE p.ticket_id = t.id AND p.user_id = :user)
+                        ORDER BY t.updated_at DESC, t.id DESC LIMIT 200""").param("user", userId).query(TicketService::ticket).list();
+    }
+
+    /**
+     * Liste für das Team.
+     *
+     * @param state      {@code null} = alle nicht erledigten
+     * @param category   {@code null} = alle
+     * @param assigneeId {@code null} = alle
+     * @param oldest     am längsten unveränderte zuerst statt zuletzt geänderte
+     */
+    public List<Ticket> search(String query, State state, Category category, Long assigneeId, boolean oldest, int page) {
         return db.sql(SELECT + """
                         WHERE (CAST(:state AS text) IS NULL AND t.state <> 'DONE' OR t.state = :state)
+                            AND (CAST(:category AS text) IS NULL OR t.category = :category)
                             AND (CAST(:assignee AS bigint) IS NULL OR t.assignee_id = :assignee)
                             AND strpos(lower(concat_ws(' ', t.id, t.subject, u.name)), :query) > 0
-                        ORDER BY t.updated_at DESC, t.id DESC LIMIT :limit OFFSET :offset""")
+                        """ + (oldest ? "ORDER BY t.updated_at, t.id" : "ORDER BY t.updated_at DESC, t.id DESC") + " LIMIT :limit OFFSET :offset")
+                .param("category", category == null ? null : category.name(), Types.VARCHAR)
                 .param("state", state == null ? null : state.name(), Types.VARCHAR)
                 .param("assignee", assigneeId, Types.BIGINT).param("query", query.trim().toLowerCase())
                 .param("limit", PAGE).param("offset", page * PAGE).query(TicketService::ticket).list();

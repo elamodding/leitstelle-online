@@ -35,6 +35,11 @@ class AdminAllianceTest extends AdminFixtures {
         assertThat(detail.get("rules").asText()).isEqualTo("Nett sein");
         assertThat(detail.get("taxPercent").asInt()).isEqualTo(10);
         assertThat(admin.get(ADMIN + "/alliances?q=" + id).body()).anyMatch(a -> a.get("id").asLong() == id);
+        for (String sort : List.of("MEMBERS", "NAME", "TAG", "ACTIVE", "TREASURY", "TAX", "MISSIONS", "CREATED")) {
+            assertThat(admin.get(ADMIN + "/alliances?filter=ALONE&ascending=true&sort=" + sort + "&q=" + name.substring(8)).body()).hasSize(1);
+        }
+        assertThat(admin.get(ADMIN + "/alliances?filter=BUSY&q=" + name.substring(8)).body()).isEmpty();
+        assertThat(admin.get(ADMIN + "/alliances/counts?q=" + name.substring(8)).body().get("ALONE").asLong()).isEqualTo(1);
         ok(delete(admin, ADMIN + "/alliances/" + id));
         assertThat(allianceOf(leader)).isZero();
         assertThat(audit(admin, "alliance", id)).hasSize(4);
