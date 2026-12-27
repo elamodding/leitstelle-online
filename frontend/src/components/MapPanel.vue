@@ -833,7 +833,7 @@ const patrolSaving = ref(false)
 let patrolRun = 0
 let patrolTimer: ReturnType<typeof setTimeout> | undefined
 const drawn = computed(() => (game.placing?.kind === 'patrol' ? game.placing.points : undefined))
-watch(drawn, (points) => {
+function drawPatrol(points: { lat: number; lon: number }[] | undefined) {
   const id = ++patrolRun
   clearTimeout(patrolTimer)
   patrolLayer.clearLayers()
@@ -849,7 +849,10 @@ watch(drawn, (points) => {
     patrolInfo.value = found
     L.polyline(found.points.map(([lon, lat]) => [lat, lon] as [number, number]), { color: '#E3121B', weight: 5, opacity: 0.85, interactive: false }).addTo(patrolLayer)
   }, 500)
-}, { deep: true })
+}
+watch(drawn, drawPatrol, { deep: true })
+// Mit dem zweiten Fenster wird die Karte mitten im Zeichnen neu aufgebaut.
+onMounted(() => drawn.value && drawPatrol(drawn.value))
 onBeforeUnmount(() => clearTimeout(patrolTimer))
 async function savePatrol() {
   const plan = game.placing

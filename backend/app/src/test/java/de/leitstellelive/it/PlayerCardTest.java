@@ -32,6 +32,12 @@ class PlayerCardTest extends AdminFixtures {
         assertThat(given).isNotEmpty();
         assertThat(balance(player) - before).isEqualTo(given.stream().mapToLong(Medal::credits).sum());
         assertThat(medals.check(player.id)).isEmpty();
+        assertThat(medals.take(player.id, given.get(0).key())).isTrue();
+        assertThat(medals.of(player.id)).extracting(e -> e.medal().key()).doesNotContain(given.get(0).key());
+        assertThat(medals.check(player.id)).as("Genommenes kommt nicht von selbst wieder").isEmpty();
+        long kept = balance(player);
+        assertThat(medals.give(player.id, List.of(given.get(0)))).hasSize(1);
+        assertThat(balance(player)).as("ohne zweite Prämie").isEqualTo(kept);
 
         Client other = settled();
         JsonNode card = other.get("/api/v1/players/" + player.id).body();

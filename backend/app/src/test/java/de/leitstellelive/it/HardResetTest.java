@@ -52,8 +52,15 @@ class HardResetTest extends AdminFixtures {
         player.alarm(mission(player, 600, 100), vehicle);
         awaitStatus(vehicle, 4);
         long before = credits(player);
+        // Ein Behälter, der noch an einer Einsatzstelle steht, ist danach wieder auf der Wache.
+        db.sql("INSERT INTO equipment (user_id, building_id, type_id) SELECT :user, :id, id FROM equipment_types WHERE kind = 'CONTAINER' LIMIT 1").param("user", player.id).param("id", station).update();
+        db.sql("INSERT INTO dropped_containers (equipment_id, geom, address, usable_types, dropped_at) SELECT e.id, b.geom, 'Weg 1', '{}', now() "
+                + "FROM equipment e JOIN buildings b ON b.id = e.building_id WHERE b.id = :id").param("id", station).update();
 
         hardReset.reset(HardReset.parse(List.of("missions")));
+
+        assertThat(count("dropped_containers")).isZero();
+        assertThat(count("equipment")).isEqualTo(1);
 
         assertThat(count("missions")).isZero();
         assertThat(count("radio_messages")).isZero();
@@ -91,7 +98,15 @@ class HardResetTest extends AdminFixtures {
         assertThat(credits(members.get(0))).isEqualTo(150_000);
         assertThat(treasury(allianceOf(members.get(0)))).isZero();
 
+        // Ein Spieler fährt gerade ein Fahrzeug des Teams.
+        long base = building(owner, "feuerwache", "Teamwache");
+        long lent = owner.buy(base, "lf-20").body().get("id").asLong();
+        long home = value("SELECT id FROM buildings WHERE user_id = :id LIMIT 1", members.get(0).id, Long.class);
+        db.sql("INSERT INTO vehicle_loans (vehicle_id, owner_id, home_id, borrower_id, ends_at) VALUES (:v, :o, :h, :b, now() + interval '1 day')")
+                .param("v", lent).param("o", owner.id).param("h", base).param("b", members.get(0).id).update();
+        db.sql("UPDATE vehicles SET user_id = :u, building_id = :b WHERE id = :v").param("u", members.get(0).id).param("b", home).param("v", lent).update();
         hardReset.reset(HardReset.parse(List.of("players")));
+        assertThat(value("SELECT building_id FROM vehicles WHERE id = :id AND user_id = " + owner.id, lent, Long.class)).isEqualTo(base);
         assertThat(count("alliances")).isZero();
         assertThat(count("users WHERE role = 'PLAYER'")).isZero();
         assertThat(owner.get(SYSTEM).status()).as("Team bleibt angemeldet").isEqualTo(200);

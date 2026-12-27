@@ -333,7 +333,7 @@ function onClick(event: MouseEvent) {
         <h3 data-guide="mission-free">{{ game.simple ? 'Wen schickst du hin?' : 'Freie Fahrzeuge' }}</h3>
         <AaoBar :mission="mission" :chosen="chosen" :disabled="busy" :preview="preview" @choose="choosePreset" />
         <FreeVehicles v-model:immediate="immediate" :mission="mission" :candidates="candidates" :selected="selected" :times="times" :loading="loadingTimes" :failed="timesFailed" @toggle="toggle" />
-        <DistanceFilter v-if="game.me && (!game.simple || tooFar)" label="Maximale Entfernung der Bodenfahrzeuge, Luftfahrzeuge und THW kommen von überall" :options="DISTANCES" :model-value="game.me.settings.maxDistanceKm" @update:model-value="saveDistance({ maxDistanceKm: $event })" />
+        <DistanceFilter v-if="game.me && (!game.simple || tooFar)" label="Maximale Entfernung der Bodenfahrzeuge, Luftfahrzeuge, THW, Bundeswehr und Kampfmittelräumdienst kommen von überall" :options="DISTANCES" :model-value="game.me.settings.maxDistanceKm" @update:model-value="saveDistance({ maxDistanceKm: $event })" />
       </section>
 
       <section v-if="!game.simple || involved.length || queued.length || queuedOthers.length || mission.persons.length || mission.reports.length" class="scene">

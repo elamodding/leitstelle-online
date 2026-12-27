@@ -70,7 +70,10 @@ export const useSecond = defineStore('second', () => {
   let alone = 0
   const timer = setInterval(() => {
     send({ kind: 'here' })
-    if (other.value && (Date.now() - heard > SILENCE_MS || popup?.closed)) other.value = undefined
+    const closed = !!popup?.closed
+    if (other.value && (closed || Date.now() - heard > SILENCE_MS)) other.value = undefined
+    // Danach kann es auf anderem Weg wieder aufgehen.
+    if (closed) popup = null
     // Beim Neuladen ist das Hauptfenster nur kurz weg.
     alone = other.value ? 0 : alone + 1
     orphan.value = !!secondRole && alone > 4

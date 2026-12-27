@@ -46,7 +46,7 @@ class MissionRepository {
      * @param aidUntil   Amtshilfe der Bundeswehr genehmigt ab, {@code null} ohne Antrag
      * @param phases     Abschnitte vor der Arbeit, meist leer
      * @param extras     Hilfe, die zusätzliche Credits bringt
-     * @param surprise   was sich erst vor Ort zeigt: FALSE, MILD oder WORSE, sonst {@code null}
+     * @param surprise   was sich erst vor Ort zeigt, siehe {@link Surprises.Surprise}, sonst {@code null}
      * @param callState  Stand der Notrufabfrage, {@code null} bei gewöhnlichen Einsätzen
      */
     record Mission(long id, long userId, String org, String keyword, String previousKeyword, String description,
@@ -465,10 +465,10 @@ class MissionRepository {
 
     void assign(long missionId, long vehicleId, Instant alarmedAt, Instant arriveAt) {
         db.sql("""
-                        INSERT INTO mission_vehicles (mission_id, vehicle_id, building_id, state, alarmed_at, arrive_at)
-                        SELECT :mission, id, building_id, 'ENROUTE', :alarmed, :arrive FROM vehicles WHERE id = :vehicle
+                        INSERT INTO mission_vehicles (mission_id, vehicle_id, user_id, building_id, state, alarmed_at, arrive_at)
+                        SELECT :mission, id, user_id, building_id, 'ENROUTE', :alarmed, :arrive FROM vehicles WHERE id = :vehicle
                         ON CONFLICT (mission_id, vehicle_id) DO UPDATE
-                        SET state = 'ENROUTE', released_at = NULL, building_id = excluded.building_id, alarmed_at = excluded.alarmed_at, arrive_at = excluded.arrive_at""")
+                        SET state = 'ENROUTE', released_at = NULL, user_id = excluded.user_id, building_id = excluded.building_id, alarmed_at = excluded.alarmed_at, arrive_at = excluded.arrive_at""")
                 .param("mission", missionId).param("vehicle", vehicleId).param("alarmed", ts(alarmedAt))
                 .param("arrive", ts(arriveAt)).update();
     }

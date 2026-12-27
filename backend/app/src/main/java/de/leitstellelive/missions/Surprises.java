@@ -16,7 +16,8 @@ import org.springframework.stereotype.Component;
 @Component
 class Surprises {
 
-    enum Surprise { FALSE, MILD, WORSE }
+    /** {@code WORSENED}: Das erste Fahrzeug hat es gemeldet, gleich wird umgewandelt. */
+    enum Surprise { FALSE, MILD, WORSE, WORSENED }
 
     private static final int FALSE_ALARM_SECONDS = 60;
     private static final List<String> NOTHING = List.of(
@@ -76,9 +77,10 @@ class Surprises {
                 missions.addReport(id, null, "Die Lage ist harmloser als gemeldet und schneller erledigt.", now);
             }
             case WORSE -> {
-                missions.setSurprise(id, null);
-                missions.addReport(id, null, "Die Lage ist schlimmer als gemeldet.", now);
+                missions.setSurprise(id, Surprise.WORSENED.name());
                 jobs.schedule(MissionDevelopment.ESCALATE_JOB, id, now);
+            }
+            case WORSENED -> {
             }
         }
     }

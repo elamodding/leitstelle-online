@@ -511,7 +511,7 @@ siehe [Neue Inhalte über seed/](#neue-inhalte-über-seed).
 
 Alles, was das Team ohne Neustart ändern kann, steht in `game_settings` (Schlüssel und JSON-Wert).
 `GameSettings` lädt die Tabelle und hält sie 5 Sekunden im Speicher; `set` verwirft den Zwischenspeicher beim
-Schreiben und noch einmal nach dem Commit. Deshalb gelten Änderungen ohne Umweg sofort, auch in laufenden
+Schreiben und noch einmal nach dem Commit. Neue Schlüssel aus `seed/settings.json` trägt `addNew()` beim Start ein, bevor ein anderer Dienst sie liest. Deshalb gelten Änderungen ohne Umweg sofort, auch in laufenden
 Jobs. `admin/SettingsService` legt fest, welche Schlüssel die Seiten „Wirtschaft“ und „System“ ändern dürfen,
 und prüft Art und Bereich. Was Clients brauchen, fasst `system/WorldService` als `world` zusammen (Grenzwerte,
 Schalter, Textbausteine, Banner, Events); nach Änderungen meldet `world.changed` nur, dass neu zu laden ist.
@@ -672,7 +672,7 @@ Räume mit `user_id` gehören einem Spieler, ohne sie sind sie global. `staging_
 
 ## Routing und Zeitstempel
 
-Der Routing-Dienst lauscht nur auf 127.0.0.1 und bietet `/route`, `/matrix`, `/coverage`, `/snap` und `/health`. Das
+Der Routing-Dienst lauscht nur auf 127.0.0.1 und bietet `/route`, `/detour`, `/matrix`, `/coverage`, `/snap` und `/health`. Das
 Profil `einsatzfahrt` schließt Fuß-, Feld- und Waldwege aus.
 
 Eine Route ist eine Polyline aus `[lon, lat]` mit `times[i]` = Millisekunden seit Abfahrt je Punkt.
@@ -707,12 +707,35 @@ THW wählt der Spieler das Horn je Fahrzeug (`vehicles.air_horn`).
 1, höchstens `missions.pumpMaxFactor`. Ändern sich die Fahrzeuge vor Ort, rechnet `MissionService.evaluate` das Ende neu
 aus und plant einen weiteren Job. Der alte Job läuft ins Leere, weil er `work_ends_at` prüft.
 
-Einzelrouten werden eine Stunde in Redis gespeichert. Fahrzeiten im Einsatzfenster kommen aus `/matrix`. Ist der
+Einzelrouten werden eine Stunde in Redis gespeichert, Umleitungen (`/detour`, Strecke um gesperrte Punkte herum) nicht. Fahrzeiten im Einsatzfenster kommen aus `/matrix`. Ist der
 Dienst nicht erreichbar, gibt es keine Luftlinien-Ersatzroute, die Aktion schlägt mit 503 fehl.
 
 `vehicles/Journeys` ist der einzige Ort, der Wege und Fahrzeiten bestimmt. Luftfahrzeuge (`capabilities.air`) fliegen
 mit `Route.straight` und fester Geschwindigkeit; Sonderrechte und Nachtfaktor gelten nur auf der Straße. Alles andere
 fragt den Routing-Dienst.
+
+### Staus, Sperrungen und Wetter
+
+`vehicles/Traffic` legt jede Minute Störungen in der Nähe anwesender Spieler an (`traffic_events`). Sie wirken nur auf Fahrten, die danach beginnen: Im Stau dauert der betroffene Teil der
+Strecke länger, um eine Sperrung wird mit `/detour` eine echte Umleitung gerechnet, sonst hält das Fahrzeug drei Minuten. `/matrix` und damit die Zeiten vor dem Alarmieren kennen Störungen nicht.
+Das Wetter (`content/WeatherService`) berechnet jeder Server aus Ort und Zeit, ohne Speicher und ohne fremden Dienst.
+
+## Organisationen
+
+Alle Organisationen stehen an einer Stelle: `content/Organization` im Backend, `lib/orgs.ts` im Frontend. `feature.org.*` schaltet sie einzeln ab: Gebäude und Fahrzeuge bleiben, es gibt nur keine
+neuen Käufe und Einsätze. Amtshilfe steht je Einsatz in `missions.aid_until`, Abschnitte (Strecke sperren, Suche, Bombe) in `missions.phases_json`.
+
+## Laufbahn, Fahrzeugmarkt und Bank
+
+- `staff/Careers` sammelt beendete Einsätze und verbucht sie kurz darauf in eigenen Transaktionen. Rang und Alter ergeben sich aus Einsätzen und Geburtstag, nur Beförderung und Ruhestand sind Ereignisse
+- `vehicles/VehicleTrade`: Ein geliehenes Fahrzeug steht mit `building_id` beim Leihenden, `home_id` nennt die Heimatwache, deren Stellplatz belegt bleibt. Rückgaben prüft ein Zeitplan jede Minute.
+  Reihenfolge der Sperren: erst Gebäude, dann Spieler, jeweils nach aufsteigender Id
+- `economy/BankService` zieht die Raten täglich ein. Was fehlt, wandert mit Gebühr in die nächste Rate
+
+## Zweites Fenster
+
+`?fenster=karte` und `?fenster=listen` öffnen dieselbe Anwendung mit nur einem Teil der Oberfläche. Beide Fenster haben ihre eigene Verbindung zum Server und reden über einen `BroadcastChannel`
+(`src/second.ts`) miteinander: Lebenszeichen, „auf der Karte zeigen“ und Bauen. Töne und Hinweise kommen nur aus dem Hauptfenster.
 
 ## Gelände
 

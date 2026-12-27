@@ -561,7 +561,12 @@ export const useGame = defineStore('game', () => {
     if (id !== loadId) return
     const events = pending ?? []
     pending = null
-    events.forEach(apply)
+    applying = true
+    try {
+      events.forEach(apply)
+    } finally {
+      applying = false
+    }
   }
 
   /** @param took So lange hat die Antwort gedauert, in Millisekunden */
@@ -610,6 +615,7 @@ export const useGame = defineStore('game', () => {
   let worldLoading = false
   /** Meldet neue Booster und die, mit denen andere den Verbund unterstützen. */
   function announce(before: Rewards) {
+    if (secondRole) return
     const { boosters, active } = world.value.rewards
     // Im geöffneten Fenster sieht man es ohnehin.
     if (dialog.value?.kind !== 'rewards' && dialog.value?.kind !== 'boosters' && dialog.value?.kind !== 'quests') {
@@ -863,7 +869,7 @@ export const useGame = defineStore('game', () => {
           else if (isMajor(mission) || mission.special !== 'ALLIANCE_EVENT' && mission.ownerId === me.value?.id) {
             toast(`${mission.keyword} ist ${success ? 'abgeschlossen' : 'beendet'}`)
           }
-          if (success && mission.ownerId === me.value?.id && me.value.settings.tutorial) {
+          if (success && mission.ownerId === me.value?.id && me.value.settings.tutorial && !secondRole) {
             void setTutorial(false)
             if (me.value.practice) dialog.value = { kind: 'practice', finished: true }
             else if (me.value.settings.simple) cheer.value = { title: 'Dein erster Einsatz ist geschafft!', text: 'So läuft jeder Einsatz: alarmieren, abarbeiten, Credits bekommen. Oben steht jetzt immer dein nächstes Ziel.', credits }

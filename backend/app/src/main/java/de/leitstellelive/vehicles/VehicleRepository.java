@@ -40,7 +40,7 @@ public class VehicleRepository {
      * @param unavailableUntil so lange fehlt einer Wache mit Ehrenamtlichen nach einem Alarm die Besatzung
      * @param equipment    Typen der verladenen Ausrüstung
      * @param duty         Dienstzeit, {@code null} für rund um die Uhr
-     * @param offDuty      gerade außerhalb der Dienstzeit
+     * @param offDuty      gerade außerhalb der Dienstzeit oder geliehen und zurückgefordert
      * @param doctorPickup holt ohne eigenen Notarzt einen im Krankenhaus ab, siehe {@link DoctorPickup}
      * @param doctorDue    dann steigt er am Krankenhaus zu
      * @param doctorAboard ein geliehener Notarzt gehört zur Besatzung
@@ -134,6 +134,7 @@ public class VehicleRepository {
                    depart_at, arrive_at, ST_Y(geom::geometry) AS lat, ST_X(geom::geometry) AS lon, version,
                    crew_trainings_json, out_of_service, unavailable_until, duty_json,
                    doctor_pickup, doctor_due, doctor_aboard, air_horn, school_trip, course_id, drone, staging_id, standby, partner_id,
+                   EXISTS (SELECT 1 FROM vehicle_loans l WHERE l.vehicle_id = vehicles.id AND l.recalled) AS recalled,
                    ARRAY(SELECT q.mission_id FROM vehicle_queue q WHERE q.vehicle_id = vehicles.id
                          ORDER BY q.position) AS next_missions,
                    ARRAY(SELECT e.type_id FROM equipment e WHERE e.vehicle_id = vehicles.id ORDER BY e.id) AS equipment
@@ -462,7 +463,7 @@ public class VehicleRepository {
                 rs.getLong("version"), json.read(rs.getString("crew_trainings_json"), COUNTS),
                 rs.getBoolean("out_of_service"), List.of((Long[]) rs.getArray("next_missions").getArray()),
                 Sql.instant(rs, "unavailable_until"), List.of((Long[]) rs.getArray("equipment").getArray()),
-                duty, duty != null && staging == null && !duty.contains(Sql.now()), rs.getBoolean("doctor_pickup"),
+                duty, rs.getBoolean("recalled") || duty != null && staging == null && !duty.contains(Sql.now()), rs.getBoolean("doctor_pickup"),
                 Sql.instant(rs, "doctor_due"), rs.getBoolean("doctor_aboard"), rs.getBoolean("air_horn"), rs.getBoolean("school_trip"),
                 Sql.nullableLong(rs, "course_id"), rs.getBoolean("drone"), staging, rs.getBoolean("standby"), Sql.nullableLong(rs, "partner_id"));
     }

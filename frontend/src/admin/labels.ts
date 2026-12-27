@@ -24,5 +24,11 @@ export const JOB_LABEL: Record<string, string> = {
   'deployment.item': 'Admin-Einsätze verteilen', 'admin.bulk': 'Massenaktionen und Nachrichten', 'world.refresh': 'Events und Ankündigungen umschalten',
   'system.maintenance': 'Wartung beginnen', 'building.construction': 'Bauarbeiten abschließen', 'station.duty': 'Dienste der Ehrenamtlichen',
   'campaign.step': 'Personalwerbung', 'staff.salary': 'Gehälter abbuchen', 'mission.situation': 'Lagemeldungen',
-  'vehicle.next': 'Fahrzeuge fahren weiter',
+  'vehicle.next': 'Fahrzeuge fahren weiter', 'vehicle.duty': 'Dienstzeiten wechseln', 'vehicle.doctor': 'Notarzt abholen', 'vehicle.escorted': 'Begleitung beenden',
+  'vehicle.notReady': 'Fahrzeuge ohne genug Kräfte abmelden', 'vehicle.readyAgain': 'Fahrzeuge wieder anmelden', 'vehicle.crewReport': 'Rückmeldungen der Fahrzeuge',
+  'mission.dispatch': 'Disponenten arbeiten', 'mission.crewcall': 'Einzelrufe', 'mission.crewcall.end': 'Einzelrufe beenden', 'mission.phase': 'Nächster Abschnitt im Einsatz',
+  'mission.pace': 'Tempo der Einsätze anpassen', 'person.worsen': 'Zustand Wartender verschlechtern', 'person.depart': 'Transporte losschicken', 'course.open': 'Lehrgänge beginnen',
+  'campaign.booster': 'Booster auf Werbung anwenden', 'construction.booster': 'Booster auf Bauten anwenden', 'checkpoint.find': 'Funde an Kontrollstellen',
+  'patrol.sight': 'Beobachtungen auf Streife', 'radio.talk': 'Funkgespräche', 'alliance.date': 'An Termine erinnern', 'alliance.event': 'Verbandsevents',
+  'staging.open': 'Bereitstellungsräume öffnen', 'staging.close': 'Bereitstellungsräume schließen',
 }

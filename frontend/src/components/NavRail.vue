@@ -99,10 +99,10 @@ onBeforeUnmount(() => document.removeEventListener('click', outside))
       <UiIcon name="people" :size="20" /><span>Verbund</span><b v-if="pending">{{ pending }}</b>
     </button>
     <button v-if="all || game.aao.length" class="item" data-guide="aao-open" title="Alarm- und Ausrückeordnung bearbeiten" @click="game.dialog = { kind: 'aao' }"><UiIcon name="bell" :size="20" /><span>AAO</span></button>
-    <button v-if="all && (game.has('patrols') || game.has('checkpoints') || game.has('exercises'))" class="item" title="Streifenfahrten, Kontrollstellen und Übungen" @click="game.dialog = { kind: 'plan' }"><UiIcon name="flag" :size="20" /><span>Ansetzen</span></button>
+    <button v-if="all && !viewedPlayer && (game.has('patrols') || game.has('checkpoints') || game.has('exercises'))" class="item" title="Streifenfahrten, Kontrollstellen und Übungen" @click="game.dialog = { kind: 'plan' }"><UiIcon name="flag" :size="20" /><span>Ansetzen</span></button>
     <NavGroup v-if="all" icon="chart" label="Übersicht" :count="friends.incoming" counted="Anfragen" :open="group === 'overview'" @update:open="toggle('overview')($event)">
       <button class="item" title="Einsätze, Verdienst, Hilfsfrist und Rangliste" @click="game.dialog = { kind: 'statistics' }"><UiIcon name="chart" :size="20" /><span>Statistik</span></button>
-      <button class="item" title="Alle Einsätze und was dir dafür noch fehlt" @click="game.dialog = { kind: 'possible' }"><UiIcon name="target" :size="20" /><span>Mögliche Einsätze</span></button>
+      <button v-if="!viewedPlayer" class="item" title="Alle Einsätze und was dir dafür noch fehlt" @click="game.dialog = { kind: 'possible' }"><UiIcon name="target" :size="20" /><span>Mögliche Einsätze</span></button>
       <button v-if="game.has('onlineList') && !viewedPlayer" class="item" title="Wer gerade spielt" @click="game.dialog = { kind: 'statistics', tab: 'online' }"><UiIcon name="people" :size="20" /><span>Online</span></button>
       <button v-if="own && bank.available" class="item" title="Kredit aufnehmen oder zurückzahlen" @click="game.dialog = { kind: 'bank' }"><UiIcon name="coins" :size="20" /><span>Bank</span></button>
       <button v-if="friends.available" class="item" title="Freunde und Anfragen" @click="game.dialog = { kind: 'friends' }"><UiIcon name="people" :size="20" /><span>Freunde</span><b v-if="friends.incoming">{{ friends.incoming }}</b></button>

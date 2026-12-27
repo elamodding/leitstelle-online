@@ -2,6 +2,20 @@
 
 Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 
+## 0.64.0
+
+- **Kartendaten:** Beim Update liest der Installer die vorhandenen OSM-Daten noch einmal neu ein, diesmal für Kasernen, Übungsplätze, Grenzübergänge und andere neue Orte. Das Spiel läuft dabei schon
+  wieder. Militärische Anlagen, Gefängnisse und Grenzübergänge erscheinen nie mit Namen
+- **Neue Organisationen:** Unter „System“ → „Organisationen“ schaltest du jede einzeln ab. Gebäude und Fahrzeuge bleiben den Spielern dann erhalten
+- **Neue Abschnitte unter „System“:** Bundeswehr, Kontrollen und Übungen, Besondere Abläufe, Fehlalarme, Wetter, Staus und Sperrungen, Fahrzeugmarkt, Laufbahn des Personals. Unter „Wirtschaft“ kommen
+  die Bank, der Rückbau und neue Prämien dazu. Jede neue Funktion hat einen Schalter unter „Funktionen“
+- **Schutz vor Zweitkonten:** Fahrzeuge im Verbund haben eine Preisspanne, höchstens 5 Käufe und Verkäufe in 7 Tagen und 7 Tage Wartezeit. Mit laufendem Kredit geht weder Kauf oder Verkauf unter Mitgliedern noch eine Spende an die Verbundskasse
+- **Auszeichnungen:** Neue Seite mit allen Zielen und Credits. Nach dem Update bekommen aktive Spieler viele auf einmal, samt Credits
+- **Discord:** Jeder Verbund bekommt den Kanal „termine-und-umfragen“ mit Knöpfen zum Antworten. Vom Forum steht dort nur eine Übersicht der neuesten Themen
+- **Verbandsränge:** Das neue Recht „Sprechwünsche“ haben zu Beginn alle Ränge, die Mitglieder verwalten dürfen, „Termine und Umfragen“ alle mit dem Recht für Mitteilungen
+- **Inhalte einlesen:** Ein Import darf jetzt 10.000 Einträge haben
+- Die Datenbankmigrationen V99 bis V111 laufen automatisch
+
 ## 0.63.0
 
 - **Echte Orte:** Beim Update liest der Installer die vorhandenen OSM-Daten einmal neu ein. Das dauert je nach Server eine Weile, das Spiel läuft dabei schon wieder. Bis es fertig ist,

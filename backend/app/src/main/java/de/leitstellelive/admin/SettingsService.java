@@ -192,7 +192,7 @@ class SettingsService {
             system("Kontrollen, Streifen, Übungen", "checkpoint.findMaxCredits", "Funde und Beobachtungen: höchste Vergütung des neuen Einsatzes", Kind.INTEGER, 0, 100000),
             system("Kontrollen, Streifen, Übungen", "patrol.findMinutes", "Streifenfahrt: im Mittel fällt alle so viele Minuten etwas auf, 0 = nie", Kind.INTEGER, 0, 240),
             system("Kontrollen, Streifen, Übungen", "exercise.perDay", "Übungen je Spieler und Tag", Kind.INTEGER, 1, 50),
-            factor("Einnahmen", "checkpoint.creditsPerMinute", "Kontrollstelle: Credits je Fahrzeug und Minute", 0, 1000),
+            number("Einnahmen", "checkpoint.creditsPerMinute", "Kontrollstelle: Credits je Fahrzeug und Minute", 1000),
             system("Staus und Sperrungen", "traffic.perHour", "Neue Störungen je anwesendem Spieler und Stunde", Kind.DECIMAL, 0, 60),
             system("Staus und Sperrungen", "traffic.maxNearby", "Höchstens so viele Störungen zugleich in einer Gegend", Kind.INTEGER, 0, 50),
             system("Staus und Sperrungen", "traffic.closureShare", "Davon Sperrungen in Prozent, der Rest sind Staus", Kind.INTEGER, 0, 100),

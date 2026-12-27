@@ -72,6 +72,9 @@ public class FriendService {
         if (!settings.getBoolean("feature.friends")) {
             throw ApiException.conflict("Die Freundesliste ist derzeit abgeschaltet.");
         }
+        if (db.sql("SELECT session_owner_id IS NOT NULL FROM users WHERE id = :id").param("id", userId).query(Boolean.class).single()) {
+            throw ApiException.conflict("In einer temporären Sitzung gibt es keine Freundschaftsanfragen.");
+        }
         if (other == userId) {
             throw ApiException.badRequest("Du bist schon dein eigener Freund.");
         }

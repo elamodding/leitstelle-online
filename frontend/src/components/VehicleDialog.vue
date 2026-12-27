@@ -298,7 +298,7 @@ const STATES: Record<VehicleMission['state'], string> = { OPEN: 'läuft', DONE: 
     </table>
     <p v-else class="empty">{{ history ? 'Noch keine Einsätze.' : 'Einsätze werden geladen …' }}</p>
 
-    <TradeSection v-if="market.available && (game.alliance || market.loanOf(vehicle.id))" :vehicle="vehicle" />
+    <TradeSection v-if="market.available && (market.loanOf(vehicle.id) || game.alliance && game.has('vehicleTrade'))" :vehicle="vehicle" />
     <ResaleSection v-if="!viewedPlayer && !market.loanOf(vehicle.id)" :vehicle="vehicle" :home="home" @sold="emit('close')" />
   </BaseDialog>
 </template>

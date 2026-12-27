@@ -439,7 +439,7 @@ class SharedMissionTest extends AllianceFixtures {
 
     @Test
     void helpersTransportToOwnAllianceOrMissionOwnerBuildingsAndEarnTheFee() {
-        List<Client> a = alliance(2);
+        List<Client> a = alliance(3);
         Client owner = a.get(0);
         Client helper = a.get(1);
         ok(tax(owner, 10));
@@ -455,8 +455,8 @@ class SharedMissionTest extends AllianceFixtures {
                 .forEach(d -> owners.put(d.get("buildingId").asLong(), d.get("owner").asText()));
         assertThat(owners).containsExactlyInAnyOrderEntriesOf(
                 Map.of(mine, "OWN", shared, "ALLIANCE", r.ownHospital(), "MISSION"));
-        // Nur wer das Fahrzeug führt, beantwortet den Sprechwunsch.
-        assertThat(depart(owner, r.rtw(), r.ownHospital()).status()).isEqualTo(404);
+        // Ein Mitglied ohne das Recht „Sprechwünsche“ beantwortet keine fremden.
+        assertThat(depart(a.get(2), r.rtw(), r.ownHospital()).status()).isEqualTo(404);
         Client foreign = settled();
         found(foreign);
         long foreignHospital = allianceBuilding(foreign, "krankenhaus");

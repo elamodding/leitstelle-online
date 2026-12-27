@@ -75,7 +75,7 @@ public class NoteService {
             if (db.sql(kind.visible).param("ref", refId).param("user", userId).query(Integer.class).optional().isEmpty()) {
                 throw ApiException.notFound("Dazu kannst du keine Notiz schreiben, es gibt das nicht mehr.");
             }
-            if (db.sql("SELECT count(*) FROM notes WHERE user_id = :user").param("user", userId).query(Long.class).single() >= MAX_NOTES) {
+            if (db.sql("SELECT count(*) FROM notes WHERE user_id = :user AND " + kind.column + " IS DISTINCT FROM :ref").param("user", userId).param("ref", refId).query(Long.class).single() >= MAX_NOTES) {
                 throw ApiException.conflict("Mehr als " + MAX_NOTES + " Notizen gehen nicht. Lösche zuerst alte.");
             }
             db.sql("INSERT INTO notes (user_id, " + kind.column + ", text) VALUES (:user, :ref, :text) ON CONFLICT (" + kind.column

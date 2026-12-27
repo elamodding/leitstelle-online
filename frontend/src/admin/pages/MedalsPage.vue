@@ -86,5 +86,5 @@ const drop = (medal: Medal) => (medals.value = medals.value.filter((m) => m !== 
 form { display: grid; gap: 10px; }
 summary { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; cursor: pointer; }
 .fields { margin-top: 12px; }
-.bar { position: sticky; bottom: 0; padding: 10px 0; background: var(--bg); }
+.bar { position: sticky; bottom: 0; padding: 10px 0; background: var(--surface-1); }
 </style>

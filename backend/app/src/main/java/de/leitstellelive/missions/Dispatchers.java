@@ -26,10 +26,12 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -303,14 +305,18 @@ public class Dispatchers implements JobHandler, ApplicationRunner {
         Set<Long> more = missionService.reinforcements(userId, missionId, stations, false);
         if (!more.isEmpty()) {
             missionService.alarm(userId, missionId, more, Busy.REJECT);
-            bringPartners(userId, missionId, more);
+            attempt(() -> bringPartners(userId, missionId, more), missionId);
         }
     }
 
-    /** Fest gekoppelte Fahrzeuge kommen mit, soweit sie gerade frei sind. Fehlt eins, hält das den Einsatz nicht auf. */
+    /**
+     * Fest gekoppelte Fahrzeuge kommen mit, soweit sie gerade frei sind. Immer erst nach dem Abschluss der Disposition: So hält ein
+     * fehlendes den Einsatz nicht auf, und die Wachen werden je Alarm aufsteigend gesperrt.
+     */
     private void bringPartners(long userId, long missionId, Set<Long> alarmed) {
-        Set<Long> partners = new TreeSet<>(db.sql("SELECT p.id FROM vehicles v JOIN vehicles p ON p.id = v.partner_id WHERE v.id IN (:ids) AND v.current_mission_id = :mission "
-                        + "AND p.status IN (1, 2) AND p.current_mission_id IS NULL AND p.staging_id IS NULL").param("ids", alarmed).param("mission", missionId)
+        Set<Long> partners = alarmed.isEmpty() ? Set.of() : new TreeSet<>(db.sql("SELECT p.id FROM vehicles v JOIN vehicles p ON p.id = v.partner_id WHERE v.id IN (:ids) AND v.current_mission_id = :mission "
+                        + "AND p.status IN (1, 2) AND p.current_mission_id IS NULL AND p.staging_id IS NULL AND NOT EXISTS (SELECT 1 FROM container_errands e WHERE e.vehicle_id = p.id) "
+                        + "AND NOT EXISTS (SELECT 1 FROM patrol_runs r WHERE r.vehicle_id = p.id)").param("ids", alarmed).param("mission", missionId)
                 .query(Long.class).list());
         if (!partners.isEmpty()) {
             missionService.alarm(userId, missionId, partners, Busy.REJECT);
@@ -340,6 +346,7 @@ public class Dispatchers implements JobHandler, ApplicationRunner {
                 return false;
             }
             if (dispatch(userId, id, worker, stations)) {
+                follow(userId, id);
                 return true;
             }
         }
@@ -354,14 +361,24 @@ public class Dispatchers implements JobHandler, ApplicationRunner {
 
     /** Ein neuer Einsatz, für den gerade niemand frei ist, entsteht gar nicht erst. Sonst sammelten sich immer mehr an. */
     private boolean dispatchNew(long userId, Worker worker, Set<Long> stations) {
-        AtomicBoolean done = new AtomicBoolean();
-        attempt(() -> tx.executeWithoutResult(status -> {
-            done.set(generator.spawn(userId, stations).map(id -> dispatch(userId, id, worker, stations)).orElse(false));
-            if (!done.get()) {
+        AtomicLong mission = new AtomicLong();
+        attempt(() -> mission.set(Objects.requireNonNullElse(tx.execute(status -> {
+            long id = generator.spawn(userId, stations).filter(m -> dispatch(userId, m, worker, stations)).orElse(0L);
+            if (id == 0) {
                 status.setRollbackOnly();
             }
-        }), 0);
-        return done.get();
+            return id;
+        }), 0L)), 0);
+        if (mission.get() == 0) {
+            return false;
+        }
+        follow(userId, mission.get());
+        return true;
+    }
+
+    private void follow(long userId, long missionId) {
+        attempt(() -> bringPartners(userId, missionId, new TreeSet<>(db.sql("SELECT id FROM vehicles WHERE user_id = :user AND current_mission_id = :mission")
+                .param("user", userId).param("mission", missionId).query(Long.class).list())), missionId);
     }
 
     private interface Step {
@@ -409,7 +426,6 @@ public class Dispatchers implements JobHandler, ApplicationRunner {
                 + Math.round(factor * 100) + " % der Credits.", now);
         db.sql("UPDATE dispatchers SET handled = CASE WHEN shift_day = :day THEN handled + 1 ELSE 1 END, shift_day = :day "
                 + "WHERE id = :id").param("day", LocalDate.now(ZONE)).param("id", worker.id).update();
-        bringPartners(userId, id, chosen);
         missionService.changed(mission);
         buildings.find(worker.buildingId).ifPresent(buildings::changed);
         return true;

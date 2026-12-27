@@ -80,6 +80,14 @@ dann aktuellen Datensatz.
 | `rewards.updated` | persönlich | eigene [Belohnungen und Booster](api.md#belohnungen-und-booster) (wie `world.rewards`), nach dem Abholen, wenn ein Booster dazukommt, startet oder beendet wird, bei Verbandsboostern an alle Mitglieder. Das Ablaufen meldet der Server nicht, es ergibt sich aus `endsAt` |
 | `quests.changed` | persönlich | `{}`; Fortschritt oder Abholung bei den [Missionen](api.md#missionen), der Client lädt sie neu |
 | `ticket.updated` | persönlich | `{ "id": 8, "unread": 1 }`; Ticket `id` neu, beantwortet, geändert oder gelesen, `unread` = Tickets mit ungelesener Antwort |
+| `traffic.updated` | alle | Liste der Staus und Sperrungen, bei jeder Änderung |
+| `patrols.updated` | persönlich | eigene [Strecken und Streifen](api.md#eigene-einsätze-und-streifen) |
+| `containers.updated` | persönlich | eigene [abgesetzte Abrollbehälter](api.md#abgesetzte-abrollbehälter) |
+| `notes.updated` | persönlich | `{ "notes", "ignored" }`: private Notizen und ausgeblendete Spieler |
+| `board.changed` | alle Mitglieder des Verbunds | `{}`: Termine, Umfragen oder Forum geändert, wer sie offen hat, lädt nach |
+| `friends.changed` | persönlich | `{ "request" }`: Name bei einer neuen Anfrage, sonst leer |
+| `medals.earned` | persönlich | `{ "names", "credits" }`: neue Auszeichnungen |
+| `list.changed` | persönlich | `{ "list": "sites" \| "market" \| "bank" }`: vorgeplante Wachen, Fahrzeugmarkt oder Bank neu laden |
 | `maintenance` | `/topic/global` | `{ "enabled": true }` |
 | `catalog.changed` | `/topic/global` | `{}`; Inhalte geändert, Snapshot neu laden |
 | `world.changed` | `/topic/global` | `{}`; [`GET /api/v1/world`](api.md#get-apiv1world) neu laden |

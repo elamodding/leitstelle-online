@@ -227,9 +227,9 @@ public class PlayerService {
      */
     @Transactional
     public void delete(long id) {
+        trade.settle(id);
         // Wie beim Eingeben eines Creator-Codes: erst der Code, dann das Konto.
         db.sql("SELECT id FROM creator_codes WHERE user_id = :id ORDER BY id FOR UPDATE").param("id", id).query(Long.class).list();
-        trade.settle(id);
         boosters.endAll(id);
         memberships.of(id).ifPresent(m -> {
             if (m.rank().leads() && memberships.memberIds(m.allianceId()).size() == 1) {

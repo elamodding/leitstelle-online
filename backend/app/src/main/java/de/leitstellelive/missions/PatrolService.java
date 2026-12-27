@@ -21,7 +21,9 @@ import de.leitstellelive.vehicles.VehicleRepository.Vehicle;
 import de.leitstellelive.vehicles.VehicleService;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ThreadLocalRandom;
 import org.springframework.context.ApplicationEventPublisher;
@@ -134,11 +136,21 @@ public class PatrolService implements JobHandler {
         PatrolRoute patrol = patrols.route(userId, routeId).orElseThrow(() -> ApiException.notFound("Diese Strecke gibt es nicht mehr."));
         List<Vehicle> chosen = vehicles.findAll(vehicleIds).stream().filter(v -> v.userId() == userId && ready(v)).toList();
         int sent = 0;
+        // Alle fahren dieselbe Runde, mehrmals. Berechnet wird jedes Stück nur einmal.
+        Map<Leg, Route> legs = new HashMap<>();
+        ApiException problem = null;
         for (Vehicle vehicle : chosen) {
-            Route route = way(vehicle, patrol.points(), rounds);
-            if (Boolean.TRUE.equals(tx.execute(status -> depart(vehicle, patrol, route)))) {
-                sent++;
+            try {
+                Route route = way(vehicle, patrol.points(), rounds, legs);
+                if (Boolean.TRUE.equals(tx.execute(status -> depart(vehicle, patrol, route)))) {
+                    sent++;
+                }
+            } catch (ApiException e) {
+                problem = e;
             }
+        }
+        if (sent == 0 && problem != null) {
+            throw problem;
         }
         if (sent == 0) {
             throw ApiException.conflict("Keins dieser Fahrzeuge ist gerade frei für eine Streifenfahrt.");
@@ -151,7 +163,10 @@ public class PatrolService implements JobHandler {
                 && vehicle.nextMissionIds().isEmpty() && canPatrol(catalog.vehicleType(vehicle.typeId()));
     }
 
-    private Route way(Vehicle vehicle, List<LatLon> points, int rounds) {
+    private record Leg(long type, LatLon from, LatLon to) {
+    }
+
+    private Route way(Vehicle vehicle, List<LatLon> points, int rounds, Map<Leg, Route> legs) {
         List<LatLon> stops = new ArrayList<>(List.of(vehicle.positionAt(Sql.now())));
         for (int i = 0; i < rounds; i++) {
             stops.addAll(points);
@@ -162,9 +177,17 @@ public class PatrolService implements JobHandler {
             if (stops.get(i).equals(stops.get(i - 1))) {
                 continue;
             }
-            Route leg = journeys.route(vehicle.userId(), catalog.vehicleType(vehicle.typeId()), stops.get(i - 1), stops.get(i), false)
-                    .orElseThrow(() -> ApiException.conflict("Zu einem Punkt der Strecke führt keine Straße."));
+            Leg key = new Leg(vehicle.typeId(), stops.get(i - 1), stops.get(i));
+            Route leg = legs.get(key);
+            if (leg == null) {
+                leg = journeys.route(vehicle.userId(), catalog.vehicleType(vehicle.typeId()), key.from, key.to, false)
+                        .orElseThrow(() -> ApiException.conflict("Zu einem Punkt der Strecke führt keine Straße."));
+                legs.put(key, leg);
+            }
             whole = whole == null ? leg : whole.then(LOOK_MS, leg);
+            if (whole.distance() > 2 * MAX_METERS) {
+                break;
+            }
         }
         if (whole == null || whole.distance() > 2 * MAX_METERS) {
             throw ApiException.conflict("Das wird zu weit. Fahre weniger Runden oder eine kürzere Strecke.");

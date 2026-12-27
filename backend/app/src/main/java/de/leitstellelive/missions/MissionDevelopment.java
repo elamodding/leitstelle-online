@@ -116,11 +116,22 @@ public class MissionDevelopment {
                 .map(t -> GlobalMissions.scaled(t, mission.scale()))
                 .filter(t -> isUnlocked(mission, t)
                         && canFulfil(mission, json.read(t.requirementsJson(), JsonNode.class))).orElse(null);
-        if (target == null || mission.workEndsAt() != null || MissionService.isWorkDone(mission)) {
+        // Was sich beim Eintreffen zeigt, gilt auch, wenn das erste Fahrzeug für die gemeldete Lage schon genügt hätte.
+        boolean worsened = Surprises.Surprise.WORSENED.name().equals(mission.surprise());
+        if (target == null || mission.workEndsAt() != null && !worsened || MissionService.isWorkDone(mission)) {
             missions.cancelEscalation(missionId);
             return;
         }
-        develop(mission, target, rollEscalation(target), Sql.now());
+        Instant now = Sql.now();
+        Mission current = mission;
+        if (mission.workEndsAt() != null) {
+            missions.pauseWork(missionId, mission.remainingAt(now));
+            current = missions.find(missionId).orElseThrow();
+        }
+        if (worsened) {
+            missions.addReport(missionId, null, "Die Lage ist schlimmer als gemeldet.", now);
+        }
+        develop(current, target, rollEscalation(target), now);
     }
 
     /** Sofortige Eskalation durch das Team, auch während der Abarbeitung. Danach folgt keine weitere von selbst. */

@@ -53,9 +53,12 @@ watch(() => board.view, async (view) => {
   if (!shown || busy.value) return
   if (!now) {
     if (view) thread.value = undefined
-  } else if (now.postedAt !== shown.topic.postedAt || now.posts !== shown.topic.posts || now.closed !== shown.topic.closed) {
+  } else {
+    // Auch ein geänderter Text soll ankommen, den sieht man der Übersicht nicht an.
     const next = await api.topic(shown.topic.id).catch(() => undefined)
     if (next && thread.value?.topic.id === next.topic.id) thread.value = next
+    // Gelesen ist es damit auch.
+    if (now.postedAt !== shown.topic.postedAt || now.posts !== shown.topic.posts) void board.load()
   }
 })
 async function send() {
@@ -66,6 +69,7 @@ async function send() {
   thread.value = result
 }
 function edit(post: ForumPost) {
+  if (text.value.trim() && text.value !== editing.value?.text && !confirm('Den angefangenen Beitrag verwerfen?')) return
   editing.value = post
   text.value = post.text
 }

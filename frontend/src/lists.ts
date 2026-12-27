@@ -4,18 +4,23 @@ import { useGame } from './game'
 import { api, viewedPlayer } from './lib/api'
 import type { Bank, Feature, Market, PlannedSite } from './lib/types'
 
-/** Eigene Liste, die sich neu lädt, sobald der Server eine Änderung meldet. */
-function liveList<T>(feature: Feature, fetch: () => Promise<T>) {
+/**
+ * Eigene Liste, die sich neu lädt, sobald der Server eine Änderung meldet.
+ *
+ * @param pending Läuft noch etwas, bleibt sie auch bei abgeschalteter Funktion erreichbar.
+ */
+function liveList<T>(feature: Feature, fetch: () => Promise<T>, pending?: (data: T) => boolean) {
   const game = useGame()
   const data = ref<T>()
-  const available = computed(() => game.has(feature) && !!game.me && !viewedPlayer && !game.me.session)
+  const loadable = computed(() => (game.has(feature) || !!pending) && !!game.me && !viewedPlayer && !game.me.session)
+  const available = computed(() => loadable.value && (game.has(feature) || !!data.value && !!pending?.(data.value as T)))
   let latest = 0
   let timer: ReturnType<typeof setTimeout> | undefined
 
   async function load() {
     clearTimeout(timer)
     timer = undefined
-    if (!available.value) return
+    if (!loadable.value) return
     const id = ++latest
     try {
       const result = await fetch()
@@ -34,7 +39,7 @@ function liveList<T>(feature: Feature, fetch: () => Promise<T>) {
     data.value = result as typeof data.value
     return true
   }
-  watch([available, () => game.me?.id, () => game.alliance?.id], () => {
+  watch([loadable, () => game.has(feature), () => game.me?.id, () => game.alliance?.id], () => {
     data.value = undefined
     void load()
   }, { immediate: true })
@@ -47,7 +52,7 @@ export const useSites = defineStore('sites', () => liveList<PlannedSite[]>('site
 /** Fahrzeugmarkt im Verbund und verliehene Fahrzeuge. */
 export const useMarket = defineStore('market', () => {
   const game = useGame()
-  const base = liveList<Market>('vehicleTrade', () => api.market())
+  const base = liveList<Market>('vehicleTrade', () => api.market(), (m) => m.loans.length > 0)
   const loanOf = (vehicleId: number) => base.data.value?.loans.find((l) => l.vehicleId === vehicleId)
   /** Verliehene Fahrzeuge dieser Wache. Ihr Stellplatz bleibt belegt. */
   const lentFrom = (buildingId: number) => base.data.value?.loans.filter((l) => l.homeId === buildingId && l.ownerId === game.me?.id) ?? []
@@ -55,4 +60,4 @@ export const useMarket = defineStore('market', () => {
   const incoming = computed(() => base.data.value?.offers.filter((o) => o.sellerId !== game.me?.id) ?? [])
   return { ...base, loanOf, lentFrom, incoming }
 })
-export const useBank = defineStore('bank', () => liveList<Bank>('bank', () => api.bank()))
+export const useBank = defineStore('bank', () => liveList<Bank>('bank', () => api.bank(), (b) => !!b.credit))

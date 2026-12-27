@@ -28,12 +28,13 @@ class Resale {
 
     /**
      * Es zählt, was wirklich bezahlt wurde, höchstens der heutige Preis. Sonst ließe sich mit Geschenken, Rabatten oder Preisänderungen
-     * Geld verdienen.
+     * Geld verdienen. Wer ein Fahrzeug schon einmal an ein Mitglied verkauft und zurückgekauft hat, hat nur den Rückkauf bezahlt.
      */
     // Ein nachgerüstetes Presslufthorn zählt zum Preis, ist aber kein Fahrzeugkauf.
     Offer offer(long userId, String refType, long id, long priceToday) {
         return db.sql("SELECT coalesce(-sum(amount), 0)::bigint AS paid, min(created_at) FILTER (WHERE reason NOT LIKE 'Presslufthorn: %') AS at FROM transactions "
-                        + "WHERE user_id = :user AND ref_type = :type AND ref_id = :id")
+                        + "WHERE user_id = :user AND ref_type = :type AND ref_id = :id AND (:type <> 'vehicle' OR id > coalesce((SELECT max(id) FROM transactions "
+                        + "WHERE user_id = :user AND ref_type = 'trade' AND ref_id = :id), 0))")
                 .param("user", userId).param("type", refType).param("id", id).query((rs, i) -> {
                     long paid = Math.max(0, rs.getLong("paid"));
                     return new Offer(Math.min(paid, priceToday) * settings.getLong("economy.resalePercent") / 100, paid, Sql.instant(rs, "at"));

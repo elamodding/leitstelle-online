@@ -922,7 +922,7 @@ public class MissionService {
     void applyPace(List<Long> users) {
         for (long missionId : missions.inWork(users)) {
             tx.executeWithoutResult(status -> missions.lock(missionId)
-                    .filter(m -> m.state() == State.OPEN && m.workEndsAt() != null)
+                    .filter(m -> m.state() == State.OPEN && (m.workEndsAt() != null || m.inPhases()))
                     .ifPresent(m -> evaluate(missionId, Sql.now())));
         }
     }

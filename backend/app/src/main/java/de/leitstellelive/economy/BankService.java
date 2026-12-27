@@ -112,6 +112,10 @@ public class BankService {
     @Transactional
     public void payOff(long userId, long expected) {
         db.sql("SELECT id FROM users WHERE id = :user FOR UPDATE").param("user", userId).query(Long.class).single();
+        if (suspended(userId)) {
+            // Was in der Übungsstadt gebucht wird, ist danach ungeschehen. Der Kredit wäre sonst geschenkt.
+            throw ApiException.conflict("Gerade spielst du nicht mit deinem eigenen Geld. Zahle den Kredit danach zurück.");
+        }
         Credit credit = open(userId, true).orElseThrow(() -> ApiException.conflict("Du hast gerade keinen Kredit."));
         if (credit.payoff != expected) {
             throw ApiException.conflict("Der Betrag hat sich geändert. Bitte sieh ihn dir noch einmal an.");
@@ -124,7 +128,8 @@ public class BankService {
     /** Bucht fällige Raten ab. Fehlt Geld, wartet der Rest bis zum nächsten Tag und kostet eine kleine Gebühr. */
     @Scheduled(fixedDelayString = "PT1M", initialDelayString = "PT1M")
     public void collect() {
-        db.sql("SELECT user_id FROM bank_credits WHERE paid_at IS NULL AND next_at <= now() ORDER BY next_at LIMIT 500").query(Long.class).list().forEach(user -> {
+        db.sql("SELECT c.user_id FROM bank_credits c JOIN users u ON u.id = c.user_id WHERE c.paid_at IS NULL AND c.next_at <= now() AND NOT u.social "
+                + "AND u.practice_json IS NULL ORDER BY c.next_at LIMIT 500").query(Long.class).list().forEach(user -> {
             try {
                 transactions.executeWithoutResult(t -> installment(user));
             } catch (RuntimeException e) {
@@ -136,7 +141,7 @@ public class BankService {
     private void installment(long userId) {
         long funds = db.sql("SELECT " + EconomyService.FUNDS + " FROM users WHERE id = :user FOR UPDATE").param("user", userId).query(Long.class).single();
         Credit credit = open(userId, true).orElse(null);
-        if (credit == null || credit.nextAt.isAfter(Sql.now()) || practicing(userId)) {
+        if (credit == null || credit.nextAt.isAfter(Sql.now()) || suspended(userId)) {
             return;
         }
         long due = Math.min(credit.remaining, credit.rate + credit.arrears);
@@ -162,8 +167,9 @@ public class BankService {
         events.publishEvent(new OwnListChanged(userId, "bank"));
     }
 
-    private boolean practicing(long userId) {
-        return db.sql("SELECT practice_json IS NOT NULL FROM users WHERE id = :id").param("id", userId).query(Boolean.class).single();
+    /** Übungsstadt oder Social-Media-Account: Das Geld dort ist nicht echt. */
+    private boolean suspended(long userId) {
+        return db.sql("SELECT social OR practice_json IS NOT NULL FROM users WHERE id = :id").param("id", userId).query(Boolean.class).single();
     }
 
     private void close(long id) {

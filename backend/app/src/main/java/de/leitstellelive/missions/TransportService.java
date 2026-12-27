@@ -362,7 +362,8 @@ public class TransportService {
 
     /** Zu einem verletzten Festgenommenen fährt eine Streife mit, die an der Einsatzstelle gerade niemanden bewacht. */
     private Optional<Vehicle> guard(Vehicle carrier, List<Person> leaving) {
-        if (carrier.missionId() == null || leaving.stream().noneMatch(Person::detained)) {
+        // Hinter einem Hubschrauber kommt keine Streife her.
+        if (carrier.missionId() == null || catalog.vehicleType(carrier.typeId()).isAirborne() || leaving.stream().noneMatch(Person::detained)) {
             return Optional.empty();
         }
         return vehicles.ofMission(carrier.missionId()).stream()

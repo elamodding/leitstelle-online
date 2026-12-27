@@ -2,6 +2,7 @@ package de.leitstellelive.users;
 
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -17,7 +18,8 @@ import org.springframework.web.bind.annotation.RestController;
 class NoteController {
 
     record NoteRequest(@NotNull(message = "Es fehlt, wozu die Notiz gehört.") NoteService.Kind kind, long refId,
-                       @Size(max = 500, message = "Eine Notiz darf höchstens 500 Zeichen haben.") String text) {
+                       @Size(max = 500, message = "Eine Notiz darf höchstens 500 Zeichen haben.")
+                       @Pattern(regexp = "[\\P{Cntrl}\\n\\r\\t]*", message = "Steuerzeichen sind nicht erlaubt.") String text) {
     }
 
     record IgnoreRequest(boolean ignored) {

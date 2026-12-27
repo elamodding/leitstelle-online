@@ -7,6 +7,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.util.List;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -25,7 +26,8 @@ class PlannedSiteController {
 
     /** @param type Schlüssel des Gebäudetyps, nur beim Anlegen */
     record SiteRequest(String type, @NotBlank(message = "Bitte gib dem Bauplatz einen Namen.")
-                       @Size(max = 60, message = "Der Name darf höchstens 60 Zeichen haben.") String name,
+                       @Size(max = 60, message = "Der Name darf höchstens 60 Zeichen haben.")
+                       @Pattern(regexp = "\\P{Cntrl}*", message = "Steuerzeichen sind nicht erlaubt.") String name,
                        @DecimalMin(value = "-90", message = "Ungültige Position.") @DecimalMax(value = "90", message = "Ungültige Position.") double lat,
                        @DecimalMin(value = "-180", message = "Ungültige Position.") @DecimalMax(value = "180", message = "Ungültige Position.") double lon) {
         LatLon position() {

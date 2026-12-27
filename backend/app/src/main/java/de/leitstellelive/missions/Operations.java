@@ -8,6 +8,8 @@ import de.leitstellelive.buildings.BuildingService.Building;
 import de.leitstellelive.content.Catalog;
 import de.leitstellelive.content.Catalog.MissionTemplate;
 import de.leitstellelive.content.Catalog.PersonGroup;
+import de.leitstellelive.content.Organization;
+import de.leitstellelive.content.WeatherService;
 import de.leitstellelive.core.ApiException;
 import de.leitstellelive.core.GameEvents.MissionUpdated;
 import de.leitstellelive.core.GameSettings;
@@ -19,6 +21,7 @@ import de.leitstellelive.missions.LocationFinder.Location;
 import de.leitstellelive.missions.MissionRepository.Mission;
 import de.leitstellelive.missions.MissionRepository.State;
 import de.leitstellelive.routing.LatLon;
+import de.leitstellelive.vehicles.VehicleRepository;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -78,11 +81,15 @@ public class Operations implements JobHandler {
     private final LocationFinder locations;
     private final JobService jobs;
     private final TransactionTemplate tx;
+    private final VehicleRepository vehicles;
+    private final WeatherService weather;
     private final ApplicationEventPublisher events;
 
     Operations(JdbcClient db, BuildingService buildings, Catalog catalog, GameSettings settings, Json json, MissionService service,
                MissionRepository missions, MissionGenerator generator, LocationFinder locations, JobService jobs, TransactionTemplate tx,
-               ApplicationEventPublisher events) {
+               VehicleRepository vehicles, WeatherService weather, ApplicationEventPublisher events) {
+        this.vehicles = vehicles;
+        this.weather = weather;
         this.db = db;
         this.buildings = buildings;
         this.catalog = catalog;
@@ -107,7 +114,13 @@ public class Operations implements JobHandler {
         if (minutes < MIN_MINUTES || minutes > longest) {
             throw ApiException.badRequest("Eine Kontrollstelle steht zwischen " + MIN_MINUTES + " und " + longest + " Minuten.");
         }
+        if (Organization.of(guard.org).optional() && !settings.getBoolean(Organization.SETTING + guard.org)) {
+            throw ApiException.conflict("Diese Organisation ist zurzeit abgeschaltet.");
+        }
         Building station = station(userId, buildingId);
+        if (this.vehicles.ofUser(userId).stream().noneMatch(v -> catalog.vehicleType(v.typeId()).hasRole(guard.role))) {
+            throw ApiException.conflict("Dafür hast du kein passendes Fahrzeug.");
+        }
         Location place = place(station, List.of("ROAD", "REST_AREA", "MOTORWAY"));
         ArrayNode needs = JsonNodeFactory.instance.arrayNode();
         needs.addObject().put("type", "vehicle").put("role", guard.role).put("count", vehicles);
@@ -178,11 +191,11 @@ public class Operations implements JobHandler {
         }
         double average = settings.getDouble("checkpoint.findMinutes");
         if (mission.workEndsAt() != null && average > 0 && ThreadLocalRandom.current().nextDouble() < 1 / average) {
-            find(mission.userId(), mission.org(), mission.position(), mission.address(), "Bei der Kontrolle aufgefallen.").ifPresent(found -> {
+            tx.executeWithoutResult(status -> find(mission.userId(), mission.org(), mission.position(), mission.address(), "Bei der Kontrolle aufgefallen.").ifPresent(found -> {
                 missions.addReport(missionId, null, "Die Kontrolle hat etwas entdeckt.", Sql.now());
                 missions.touch(missionId);
                 events.publishEvent(new MissionUpdated(mission.userId(), missionId));
-            });
+            }));
         }
         return Sql.now().plusSeconds(FIND_STEP_SECONDS);
     }
@@ -193,7 +206,7 @@ public class Operations implements JobHandler {
         List<Building> stations = generator.generating(userId);
         long room = generator.limits(stations).values().stream().mapToLong(l -> l).sum() - missions.countOpen(userId);
         List<MissionTemplate> small = room <= 0 ? List.of() : generator.possible(userId).stream().filter(t -> t.org().equals(org) && t.procedure() == null
-                && t.credits() <= settings.getLong("checkpoint.findMaxCredits") && t.locationTypes().stream().anyMatch(ROADSIDE::contains)).toList();
+                && t.credits() <= settings.getLong("checkpoint.findMaxCredits") && t.locationTypes().stream().anyMatch(ROADSIDE::contains) && weather.suits(t, position, Sql.now())).toList();
         Building station = stations.stream().filter(b -> catalog.buildingType(b.typeId()).org().equals(org))
                 .min(Comparator.comparingDouble(b -> LocationFinder.distance(b.position(), position))).orElse(null);
         if (small.isEmpty() || station == null) {

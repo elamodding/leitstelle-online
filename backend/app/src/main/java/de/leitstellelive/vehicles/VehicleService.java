@@ -349,7 +349,7 @@ public class VehicleService implements JobHandler, ApplicationRunner {
                                 THEN m.call_json #>> '{chosen,keyword}' ELSE m.keyword END, m.address, mv.alarmed_at, m.state
                         FROM mission_vehicles mv JOIN missions m ON m.id = mv.mission_id
                             JOIN vehicles v ON v.id = mv.vehicle_id
-                        WHERE mv.vehicle_id = :id AND v.user_id = :user ORDER BY mv.alarmed_at DESC LIMIT 20""")
+                        WHERE mv.vehicle_id = :id AND v.user_id = :user AND mv.user_id = :user ORDER BY mv.alarmed_at DESC LIMIT 20""")
                 .param("id", vehicleId).param("user", userId).query((rs, i) -> new MissionEntry(rs.getLong(1),
                         rs.getString(2), rs.getString(3), Sql.instant(rs, "alarmed_at"), rs.getString(5))).list();
     }

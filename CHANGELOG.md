@@ -1,5 +1,56 @@
 # Changelog
 
+## 0.64.0
+
+Das bisher größte Update: Bundeswehr, Bundespolizei, Zoll, Kampfmittelräumdienst und Abschleppdienst rücken aus. Dazu kommen über 2.200 neue Einsätze, Wetter, Staus, eine Bank, ein Fahrzeugmarkt
+und vieles, was ihr euch gewünscht habt.
+
+Stand 2026-12-27.
+
+### Für Spieler
+
+**Neue Organisationen**
+
+- **Bundeswehr:** Kaserne mit Pionieren, Sanitätern, Feldjägern, ABC-Abwehr und mehr, dazu Rettungsflieger, Heimatschutz, Krankenhaus und Ausbildungszentrum. In zivilen Einsätzen hilft sie erst,
+  wenn die Amtshilfe genehmigt ist, das dauert ein paar Minuten. Mit Feldjägern fahren mehrere Fahrzeuge schneller in der Kolonne
+- **Bundespolizei:** Reviere, Bereitschaft, Fliegerstaffel und Schiffe. Sie sperrt Bahnstrecken und sichert Bahnhöfe, Flughäfen und Grenzen
+- **Zoll, Kampfmittelräumdienst und Abschleppdienst:** mit eigenen Wachen, Fahrzeugen und Schulen. Bomben entschärfst du Schritt für Schritt, vom Sperrkreis bis zur Rückkehr der Anwohner
+- **Mehr für bestehende Wachen:** Wasserschutzpolizei, Kindernotarzt und Baby-NAW, Krisenintervention, Betreuungszug, Medizinische Task Force, Notfallmanager der Bahn, Güterverkehrskontrolle,
+  Höhlenrettung, Löschroboter und einiges mehr. Insgesamt sind es fast 100 neue Fahrzeuge
+- **Über 2.200 neue Einsätze** für alle Organisationen
+
+**Im Einsatz**
+
+- **Abrollbehälter absetzen:** Dein WLF stellt den Behälter am Einsatzort ab und holt den nächsten. Später klickst du den Behälter an und lässt ihn abholen
+- **Wetter:** Es wechselt je Region, bremst bei Glätte und bringt passende Einsätze
+- **Staus und Sperrungen:** Deine Fahrzeuge fahren echte Umleitungen. Mit Blaulicht kommst du viel besser durch
+- **Nicht alles ist wie gemeldet:** Es gibt Fehlalarme, harmlosere und schlimmere Lagen. Bei manchen Einsätzen musst du erst suchen
+- **Selbst ansetzen:** Streifenfahrten auf eigenen Strecken, Kontrollstellen und Übungen
+- **Festgenommene Verletzte:** Eine Streife fährt mit ins Krankenhaus
+
+**Wachen und Fuhrpark**
+
+- **Mögliche Einsätze:** Eine Liste zeigt, was du schon schaffst und was dir für den Rest noch fehlt
+- **Wachen vorplanen:** Merke dir Bauplätze auf der Karte, ohne zu bezahlen
+- **Zurückbauen:** Erweiterungen kannst du wieder abreißen, laufende Bauten abbrechen
+- **Fahrzeuge koppeln:** Wählst du eins aus, kommt das andere mit
+- **Mehrere auf einmal kaufen:** bis zu 20 gleiche Fahrzeuge
+- **Laufbahn:** Dein Personal sammelt Einsätze, wird befördert und geht irgendwann in den Ruhestand. Ein fertig ausgebildeter Nachfolger steht dann schon bereit
+- **Bank:** Leih dir Geld für 7, 14 oder 30 Tage. Fahrzeuge und Gebäude bleiben dir immer
+
+**Verbund und Freunde**
+
+- **Kalender, Umfragen und Forum** im Verbandsmenü. Termine und Umfragen gibt es auch auf Discord
+- **Fahrzeugmarkt:** Verkaufe oder verleihe Fahrzeuge an Mitglieder
+- **Sprechwünsche:** Die Verbandsleitung kann für dich antworten, wenn du gerade nicht da bist. In den Einstellungen kannst du das abschalten
+- **Auszeichnungen, Profile und Freundesliste:** Was du schon geschafft hast, zählt sofort mit
+
+**Bedienung**
+
+- **Zweiter Monitor:** Karte und Listen in zwei Fenstern, einstellbar in den Einstellungen
+- **Alarmieren und nächster Einsatz** mit einem Klick, überzählige Fahrzeuge heimschicken, mit oder ohne Blaulicht anfahren
+- **Notizen** an Wachen, Fahrzeugen und Einsätzen, **dunkle Karte**, **Hinweise vom Browser**, wenn das Spiel im Hintergrund ist, und Spieler im Chat ausblenden
+
 ## 0.63.0
 
 Einsätze entstehen jetzt dort, wo sie hingehören: der Schulbrand in einer Schule, der Waldbrand im Wald.

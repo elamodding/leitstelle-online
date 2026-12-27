@@ -232,6 +232,8 @@ Bei allen gilt: Fehlt die Organisation, bleibt der Einsatz trotzdem lösbar.
 
 ## 7. Reihenfolge
 
+Die Einsatzzahlen in diesem Konzept waren der erste Plan. In 0.64.0 bekommt jede neue Organisation 300 Einsätze, die Bundeswehr dazu 15 Großlagen.
+
 | Schritt | Inhalt |
 |---|---|
 | 1 | Abrollbehälter absetzen und abholen (0.64.0), Grundlage für die Panzer |
@@ -242,7 +244,7 @@ Bei allen gilt: Fehlt die Organisation, bleibt der Einsatz trotzdem lösbar.
 | 6 | Zoll und Kampfmittelräumdienst |
 | 7 | Abschleppdienst, Notfallseelsorge, Betreuungszug |
 
-Jeder Schritt ist ein eigenes Update und für sich spielbar.
+Die Tabelle zeigt die Baureihenfolge. Auf Wunsch kommen alle Schritte zusammen in einem Update, 0.64.0.
 
 ## 8. Quellen zum Vorbild
 
@@ -252,5 +254,7 @@ Jeder Schritt ist ein eigenes Update und für sich spielbar.
 - [Bundeswehr: Löscheinsätze der Luftwaffe](https://www.bundeswehr.de/de/organisation/luftwaffe/aktuelles/loescheinsaetze-amtshilfe-luftwaffe-5961790)
 - [Bundespolizeigesetz](https://www.gesetze-im-internet.de/bpolg/BPolG.pdf)
 - [bpb: Bundespolizei](https://www.bpb.de/themen/innere-sicherheit/dossier-innere-sicherheit/577690/bundespolizei/)
+
+Vereinfacht gegenüber Abschnitt 2.8: Radlader, Stromerzeuger, Küchen, Dekon, Drohnen und Löschfahrzeuge der Bundeswehr zählen überall mit, sobald die Amtshilfe genehmigt ist.
 
 Einheiten, Preise, Zeiten und Zahlen im Spiel sind frei gewählt und dem Spielgefühl angepasst.

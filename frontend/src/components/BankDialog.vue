@@ -69,7 +69,7 @@ function payOff() {
           <dt>Rate je Tag</dt><dd>{{ formatNumber(rate) }}</dd>
         </dl>
         <button class="btn btn-primary" :disabled="busy || !valid">{{ formatNumber(amount || 0) }} Credits leihen</button>
-        <p class="muted">Solange du abzahlst, sind Spenden an die Verbundskasse und der Handel mit Mitgliedern gesperrt. Fehlt Geld für eine Rate, kostet der offene Teil {{ percent(bank.data.lateFee) }} Gebühr am Tag, zusammen höchstens 10 % des Kredits.</p>
+        <p class="muted">Solange du abzahlst, sind Spenden an die Verbundskasse sowie Kauf und Verkauf unter Mitgliedern gesperrt. Fehlt Geld für eine Rate, kostet der offene Teil {{ percent(bank.data.lateFee) }} Gebühr am Tag, zusammen höchstens 10 % des Kredits.</p>
       </form>
     </div>
     <p v-else class="empty">Lädt …</p>

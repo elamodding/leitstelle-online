@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useGame } from '@/game'
 import { api } from '@/lib/api'
 import { formatNumber } from '@/lib/format'
@@ -12,6 +12,8 @@ const emit = defineEmits<{ close: [] }>()
 const game = useGame()
 const sites = useSites()
 const site = computed(() => sites.data?.find((s) => s.id === props.id))
+// Im anderen Fenster gelöscht: Ein unsichtbarer Dialog hielte sonst das Neuladen nach einem Update auf.
+watch(() => !!sites.data && !site.value, (gone) => gone && emit('close'), { immediate: true })
 const type = computed(() => game.buildingType.get(site.value?.typeId ?? 0))
 const name = ref(site.value?.name ?? '')
 const busy = ref(false)

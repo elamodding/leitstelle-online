@@ -61,6 +61,9 @@ public class DismantleService {
     /** @param expected Erstattung, die der Spieler gesehen und bestätigt hat */
     @Transactional
     public Building remove(long userId, long buildingId, String key, long expected) {
+        // Der Rückbau einer Leitstelle ändert auch die Wachen, die zu ihr gehören. Wie überall aufsteigend sperren.
+        db.sql("SELECT id FROM buildings WHERE id = :id OR center_id = :id AND user_id = :user ORDER BY id FOR UPDATE").param("id", buildingId).param("user", userId)
+                .query(Long.class).list();
         Building before = buildings.lock(buildingId).filter(b -> b.userId() == userId).orElseThrow(DismantleService::unknown);
         // Vor der Buchung, damit der Generator-Job wie im Einsatzablauf vor dem Konto gesperrt wird.
         buildings.changed(before);

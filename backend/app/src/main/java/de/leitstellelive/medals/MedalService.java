@@ -16,6 +16,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Stream;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.ApplicationEventPublisher;
@@ -44,8 +45,10 @@ public class MedalService {
             + "AND coalesce(m.special, '') NOT IN ('TEST', 'EXERCISE') ";
     private static final String DAYS = "WITH days AS (SELECT (m.finished_at AT TIME ZONE 'Europe/Berlin')::date AS day, count(*) AS n " + OWN + "GROUP BY 1) ";
     /** Fremde Einsätze, an denen ein eigenes Fahrzeug wirklich angekommen ist. */
-    private static final String ELSEWHERE = "SELECT count(DISTINCT m.id) FROM vehicles v JOIN mission_vehicles mv ON mv.vehicle_id = v.id JOIN missions m ON m.id = mv.mission_id "
-            + "WHERE v.user_id = :user AND m.state = 'DONE' AND (mv.state = 'ON_SITE' OR mv.transported OR mv.released_at >= mv.arrive_at) ";
+    private static final String ELSEWHERE = "SELECT count(DISTINCT m.id) FROM mission_vehicles mv JOIN missions m ON m.id = mv.mission_id "
+            + "WHERE mv.user_id = :user AND m.state = 'DONE' AND (mv.state = 'ON_SITE' OR mv.transported OR mv.released_at >= mv.arrive_at) ";
+
+    private static final Set<Metric> FROM_MISSIONS = Set.of(Metric.MISSIONS, Metric.HELPED, Metric.MAJORS, Metric.SHARED, Metric.PERSONS, Metric.CALLS, Metric.BEST_DAY, Metric.STREAK);
 
     private final JdbcClient db;
     private final Json json;
@@ -88,21 +91,21 @@ public class MedalService {
 
     /** Verliehene, die es noch gibt, neueste zuerst. */
     public List<Earned> of(long userId) {
-        Map<String, Instant> earned = earned(userId);
+        Map<String, Instant> earned = earned(userId, false);
         return plan().medals().stream().filter(m -> earned.containsKey(m.key())).map(m -> new Earned(m, earned.get(m.key())))
                 .sorted((a, b) -> b.earnedAt.compareTo(a.earnedAt)).toList();
     }
 
     /** Alle Auszeichnungen mit dem eigenen Stand. */
     public List<Progress> progress(long userId) {
-        Map<String, Instant> earned = earned(userId);
-        Map<String, Long> values = new HashMap<>();
-        return plan().medals().stream().map(m -> new Progress(m, earned.get(m.key()), values.computeIfAbsent(m.metric() + ":" + m.org(), k -> value(userId, m)))).toList();
+        Map<String, Instant> earned = earned(userId, false);
+        Map<String, Long> values = own(userId);
+        return plan().medals().stream().map(m -> new Progress(m, earned.get(m.key()), values.computeIfAbsent(m.metric() + ":" + m.org(), k -> value(userId, m.metric())))).toList();
     }
 
-    private Map<String, Instant> earned(long userId) {
+    private Map<String, Instant> earned(long userId, boolean withRevoked) {
         Map<String, Instant> result = new HashMap<>();
-        db.sql("SELECT medal, earned_at FROM user_medals WHERE user_id = :user").param("user", userId).query(rs -> {
+        db.sql("SELECT medal, earned_at FROM user_medals WHERE user_id = :user AND (:all OR revoked_at IS NULL)").param("user", userId).param("all", withRevoked).query(rs -> {
             result.put(rs.getString(1), Sql.instant(rs, "earned_at"));
         });
         return result;
@@ -111,7 +114,7 @@ public class MedalService {
     /** Wie viele Spieler jede Auszeichnung haben. */
     public Map<String, Long> holders() {
         Map<String, Long> result = new HashMap<>();
-        db.sql("SELECT medal, count(*) FROM user_medals GROUP BY medal").query(rs -> {
+        db.sql("SELECT medal, count(*) FROM user_medals WHERE revoked_at IS NULL GROUP BY medal").query(rs -> {
             result.put(rs.getString(1), rs.getLong(2));
         });
         return result;
@@ -135,22 +138,28 @@ public class MedalService {
 
     /** Verleiht alles, was jemand inzwischen geschafft hat. */
     public List<Medal> check(long userId) {
-        Map<String, Instant> earned = earned(userId);
-        Map<String, Long> values = new HashMap<>();
+        // Was das Team genommen hat, kommt nicht von selbst wieder.
+        Map<String, Instant> earned = earned(userId, true);
+        Map<String, Long> values = own(userId);
         List<Medal> fresh = new ArrayList<>();
         for (Medal medal : plan().medals()) {
             // Gezählt wird nur, was noch fehlt.
             if (!earned.containsKey(medal.key()) && medal.metric() != Metric.MANUAL
-                    && values.computeIfAbsent(medal.metric() + ":" + medal.org(), k -> value(userId, medal)) >= medal.target()) {
+                    && values.computeIfAbsent(medal.metric() + ":" + medal.org(), k -> value(userId, medal.metric())) >= medal.target()) {
                 fresh.add(medal);
             }
         }
         return fresh.isEmpty() ? fresh : tx.execute(s -> give(userId, fresh));
     }
 
-    /** @return die davon wirklich neu verliehenen */
+    /** Eine genommene gibt es ohne Credits zurück, die hat der Spieler behalten. @return die davon wirklich verliehenen */
     @Transactional
     public List<Medal> give(long userId, List<Medal> medals) {
+        List<Medal> back = medals.stream().filter(m -> db.sql("UPDATE user_medals SET revoked_at = NULL WHERE user_id = :user AND medal = :medal AND revoked_at IS NOT NULL")
+                .param("user", userId).param("medal", m.key()).update() > 0).toList();
+        if (!back.isEmpty()) {
+            events.publishEvent(new MedalsEarned(userId, back.stream().map(Medal::name).toList(), 0));
+        }
         List<Medal> given = medals.stream().filter(m -> db.sql("INSERT INTO user_medals (user_id, medal) VALUES (:user, :medal) ON CONFLICT DO NOTHING")
                 .param("user", userId).param("medal", m.key()).update() > 0).toList();
         long credits = given.stream().mapToLong(Medal::credits).sum();
@@ -160,23 +169,42 @@ public class MedalService {
         if (!given.isEmpty()) {
             events.publishEvent(new MedalsEarned(userId, given.stream().map(Medal::name).toList(), credits));
         }
-        return given;
+        return Stream.concat(back.stream(), given.stream()).toList();
     }
 
     /** Die Credits dafür behält der Spieler. */
     @Transactional
     public boolean take(long userId, String key) {
-        return db.sql("DELETE FROM user_medals WHERE user_id = :user AND medal = :medal").param("user", userId).param("medal", key).update() > 0;
+        return db.sql("UPDATE user_medals SET revoked_at = now() WHERE user_id = :user AND medal = :medal AND revoked_at IS NULL").param("user", userId).param("medal", key).update() > 0;
     }
 
-    private long value(long userId, Medal medal) {
-        String sql = switch (medal.metric()) {
-            case MISSIONS -> "SELECT count(*) " + OWN + (medal.org() == null ? "" : "AND m.org = :org");
+    /** Nach dem Löschen aller Einsätze: Was auf ihnen beruht, lässt sich neu verdienen. Alles andere bleibt. */
+    @Transactional
+    public void forgetMissions() {
+        List<String> keys = plan().medals().stream().filter(m -> FROM_MISSIONS.contains(m.metric())).map(Medal::key).toList();
+        if (!keys.isEmpty()) {
+            db.sql("DELETE FROM user_medals WHERE medal IN (:keys)").param("keys", keys).update();
+        }
+    }
+
+    /** Was sich aus den eigenen Einsätzen zählen lässt, auf einmal. Bei vielen Einsätzen dauert jeder Durchgang. */
+    private Map<String, Long> own(long userId) {
+        Map<String, Long> result = new HashMap<>();
+        db.sql("SELECT m.org, count(*) AS n, count(*) FILTER (WHERE m.alliance_id IS NOT NULL) AS shared, count(*) FILTER (WHERE m.call_correct) AS calls " + OWN + "GROUP BY m.org")
+                .param("user", userId).query(rs -> {
+                    result.put(Metric.MISSIONS + ":" + rs.getString("org"), rs.getLong("n"));
+                    result.merge(Metric.MISSIONS + ":null", rs.getLong("n"), Long::sum);
+                    result.merge(Metric.SHARED + ":null", rs.getLong("shared"), Long::sum);
+                    result.merge(Metric.CALLS + ":null", rs.getLong("calls"), Long::sum);
+                });
+        return result;
+    }
+
+    private long value(long userId, Metric metric) {
+        String sql = switch (metric) {
             case HELPED -> ELSEWHERE + "AND m.user_id <> :user AND NOT m.major";
             case MAJORS -> ELSEWHERE + "AND m.major AND m.alliance_event_id IS NULL";
-            case SHARED -> "SELECT count(*) " + OWN + "AND m.alliance_id IS NOT NULL";
             case PERSONS -> "SELECT count(*) FROM mission_persons p WHERE p.mission_id IN (SELECT m.id " + OWN + ")";
-            case CALLS -> "SELECT count(*) " + OWN + "AND m.call_correct";
             case BEST_DAY -> DAYS + "SELECT coalesce(max(n), 0) FROM days";
             case STREAK -> DAYS + "SELECT coalesce(max(n), 0) FROM (SELECT count(*) AS n FROM (SELECT day - (row_number() OVER (ORDER BY day))::int AS run "
                     + "FROM days) x GROUP BY run) y";
@@ -187,9 +215,9 @@ public class MedalService {
             case VEHICLES -> "SELECT count(*) FROM vehicles WHERE user_id = :user";
             case STAFF -> "SELECT count(*) FROM personnel WHERE user_id = :user";
             case ORGS -> "SELECT count(DISTINCT t.org) FROM vehicles v JOIN vehicle_types t ON t.id = v.type_id WHERE v.user_id = :user";
-            case MANUAL -> "SELECT 0 WHERE :user > 0";
+            // Die ersten drei zählt own(). Fehlt dort etwas, gibt es noch keine.
+            case MISSIONS, SHARED, CALLS, MANUAL -> "SELECT 0 WHERE :user > 0";
         };
-        var statement = db.sql(sql).param("user", userId);
-        return (sql.contains(":org") ? statement.param("org", medal.org()) : statement).query(Long.class).single();
+        return db.sql(sql).param("user", userId).query(Long.class).single();
     }
 }

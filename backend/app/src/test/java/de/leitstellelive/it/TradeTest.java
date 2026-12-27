@@ -1,9 +1,12 @@
 package de.leitstellelive.it;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import de.leitstellelive.admin.PlayerService;
 import de.leitstellelive.economy.BankService;
+import de.leitstellelive.vehicles.VehicleRepository;
 import de.leitstellelive.vehicles.VehicleTrade;
 import java.util.HashMap;
 import java.util.List;
@@ -19,6 +22,10 @@ class TradeTest extends AllianceFixtures {
     VehicleTrade trade;
     @Autowired
     BankService bank;
+    @Autowired
+    VehicleRepository vehicles;
+    @Autowired
+    PlayerService players;
 
     private Client seller;
     private Client buyer;
@@ -87,6 +94,17 @@ class TradeTest extends AllianceFixtures {
     }
 
     @Test
+    void buyingBackDoesNotCountTheOldPriceAgain() {
+        long price = price();
+        ok(offer("SALE", price, 0));
+        ok(accept(buyer, price));
+        assertThat(db.sql("SELECT bought_in IS NULL FROM vehicles WHERE id = :id").param("id", vehicle).query(Boolean.class).single()).as("kein Kauf ab Werk").isTrue();
+        ok(buyer.post("/api/v1/market/offers", Map.of("vehicleId", vehicle, "kind", "SALE", "price", price, "days", 0)));
+        ok(seller.post("/api/v1/market/offers/" + offerId() + "/accept", Map.of("buildingId", home, "price", price)));
+        assertThat(seller.get("/api/v1/market/range/" + vehicle).body().get("max").asLong()).isEqualTo(price);
+    }
+
+    @Test
     void newMembersCreditsAndTheWeekLimitStopTrades() {
         long price = price();
         ok(offer("SALE", price, 0));
@@ -126,6 +144,8 @@ class TradeTest extends AllianceFixtures {
         db.sql("UPDATE vehicles SET status = 4 WHERE id = :id").param("id", vehicle).update();
         ok(seller.send("DELETE", "/api/v1/market/loans/" + vehicle, null, true));
         assertThat(owner()).isEqualTo(buyer.id);
+        db.sql("UPDATE vehicles SET status = 1 WHERE id = :id").param("id", vehicle).update();
+        assertThat(vehicles.find(vehicle).orElseThrow().isAvailable()).as("auf dem Rückweg kein neuer Alarm").isFalse();
         db.sql("UPDATE vehicles SET status = 2 WHERE id = :id").param("id", vehicle).update();
         trade.returnDue();
         assertThat(owner()).isEqualTo(seller.id);
@@ -146,6 +166,31 @@ class TradeTest extends AllianceFixtures {
         ok(accept(buyer, 0));
         trade.settle(buyer.id);
         assertThat(owner()).isEqualTo(seller.id);
+    }
+
+    @Test
+    void deletingWaitsForTheVehicleButRemembersTheRecall() {
+        ok(offer("LOAN", 0, 2));
+        ok(accept(buyer, 0));
+        db.sql("UPDATE vehicles SET status = 4 WHERE id = :id").param("id", vehicle).update();
+        assertThatThrownBy(() -> players.delete(seller.id)).hasMessageContaining("unterwegs");
+        assertThat(db.sql("SELECT recalled FROM vehicle_loans WHERE vehicle_id = :id").param("id", vehicle).query(Boolean.class).single()).isTrue();
+        db.sql("UPDATE vehicles SET status = 2 WHERE id = :id").param("id", vehicle).update();
+        // Die Leitung muss ihren Verbund sonst erst übergeben.
+        db.sql("DELETE FROM alliances").update();
+        players.delete(seller.id);
+        assertThat(db.sql("SELECT count(*) FROM vehicles WHERE id = :id").param("id", vehicle).query(Long.class).single()).isZero();
+        assertThat(db.sql("SELECT count(*) FROM users WHERE id = :id").param("id", buyer.id).query(Long.class).single()).isOne();
+    }
+
+    @Test
+    void practiceMoneyPaysNoCredit() {
+        db.sql("INSERT INTO bank_credits (user_id, amount, interest, days, rate, remaining, taken_at, next_at) VALUES (:id, 1000, 0, 7, 143, 1000, now(), now() + interval '1 day')")
+                .param("id", buyer.id).update();
+        db.sql("UPDATE users SET practice_json = '{}' WHERE id = :id").param("id", buyer.id).update();
+        assertThat(buyer.post("/api/v1/bank/payoff", Map.of("amount", 1000)).status()).isEqualTo(409);
+        db.sql("UPDATE users SET practice_json = NULL WHERE id = :id").param("id", buyer.id).update();
+        ok(buyer.post("/api/v1/bank/payoff", Map.of("amount", 1000)));
     }
 
     @Test

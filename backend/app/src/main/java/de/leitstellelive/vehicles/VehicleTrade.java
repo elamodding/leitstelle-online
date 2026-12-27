@@ -20,6 +20,8 @@ import de.leitstellelive.vehicles.VehicleRepository.Vehicle;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.stream.LongStream;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -27,6 +29,7 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -220,7 +223,8 @@ public class VehicleTrade {
             move(vehicle, userId, buildingId, true);
             economy.book(userId, -price, "Fahrzeug von " + name(offer.sellerId) + ": " + vehicle.callsign(), "vehicle", vehicle.id());
             economy.book(offer.sellerId, price, "Fahrzeug an " + buyer + ": " + vehicle.callsign(), "trade", vehicle.id());
-            db.sql("UPDATE vehicles SET bought_in = :building, bought_at = now() WHERE id = :id").param("building", buildingId).param("id", vehicle.id()).update();
+            // Kein Kauf ab Werk: Beim Abriss der neuen Wache wird der Preis nicht erstattet, der Verkäufer hat ihn ja schon.
+            db.sql("UPDATE vehicles SET bought_in = NULL, bought_at = now() WHERE id = :id").param("id", vehicle.id()).update();
             buildings.requireFirstVehicleAffordable(offer.sellerId);
             inbox.send(offer.sellerId, "Fahrzeug verkauft", "%s hat „%s“ für %,d Credits gekauft.".formatted(buyer, vehicle.callsign(), price));
         } else {
@@ -242,7 +246,7 @@ public class VehicleTrade {
     /** Beendet einen Verleih vorzeitig, das dürfen beide Seiten. Ist das Fahrzeug unterwegs, kommt es danach zurück. */
     @Transactional
     public void end(long userId, long vehicleId) {
-        if (db.sql("UPDATE vehicle_loans SET recalled = true WHERE vehicle_id = :id AND :user IN (owner_id, borrower_id)").param("id", vehicleId).param("user", userId).update() == 0) {
+        if (recall("vehicle_id = :id AND :user IN (owner_id, borrower_id)", Map.of("id", vehicleId, "user", userId)) == 0) {
             throw ApiException.notFound("Dieses Fahrzeug ist nicht verliehen.");
         }
         bringBack(vehicleId);
@@ -252,9 +256,9 @@ public class VehicleTrade {
     @Scheduled(fixedDelayString = "PT1M", initialDelayString = "PT1M")
     public void returnDue() {
         db.sql("DELETE FROM vehicle_offers WHERE ends_at < now()").update();
-        db.sql("""
-                UPDATE vehicle_loans l SET recalled = true WHERE NOT recalled AND (ends_at <= now() OR NOT EXISTS (
-                    SELECT 1 FROM alliance_members a JOIN alliance_members b ON b.alliance_id = a.alliance_id WHERE a.user_id = l.owner_id AND b.user_id = l.borrower_id))""").update();
+        transactions.executeWithoutResult(t -> recall("""
+                NOT recalled AND (ends_at <= now() OR NOT EXISTS (SELECT 1 FROM alliance_members a JOIN alliance_members b ON b.alliance_id = a.alliance_id
+                    WHERE a.user_id = vehicle_loans.owner_id AND b.user_id = vehicle_loans.borrower_id))""", Map.of()));
         db.sql("SELECT vehicle_id FROM vehicle_loans WHERE recalled ORDER BY vehicle_id").query(Long.class).list().forEach(id -> {
             try {
                 transactions.executeWithoutResult(t -> bringBack(id));
@@ -264,15 +268,29 @@ public class VehicleTrade {
         });
     }
 
-    /** Vor dem Löschen eines Kontos: Geliehenes geht zurück, Verliehenes verschwindet mit seinem Besitzer. */
-    @Transactional
-    public void settle(long userId) {
-        db.sql("SELECT vehicle_id FROM vehicle_loans WHERE borrower_id = :id ORDER BY vehicle_id").param("id", userId).query(Long.class).list().forEach(id -> {
-            if (!bringBack(id)) {
-                throw ApiException.conflict("Ein geliehenes Fahrzeug dieses Kontos ist noch unterwegs. Versuche es in ein paar Minuten noch einmal.");
-            }
+    /** Zurückgeforderte Fahrzeuge nehmen keine neuen Einsätze mehr an, siehe {@link VehicleRepository}. Vorgemerkte entfallen. */
+    private int recall(String condition, Map<String, ?> params) {
+        List<Long> ids = db.sql("UPDATE vehicle_loans SET recalled = true WHERE " + condition + " RETURNING vehicle_id").params(params).query(Long.class).list();
+        ids.forEach(id -> {
+            db.sql("DELETE FROM vehicle_queue WHERE vehicle_id = :id").param("id", id).update();
+            vehicles.find(id).ifPresent(v -> events.publishEvent(new VehicleChanged(v.userId(), id)));
         });
-        db.sql("SELECT vehicle_id FROM vehicle_loans WHERE owner_id = :id ORDER BY vehicle_id").param("id", userId).query(Long.class).list().forEach(vehicleService::remove);
+        return ids.size();
+    }
+
+    /**
+     * Vor dem Löschen eines Kontos geht alles Verliehene zurück. Jedes in einer eigenen Transaktion: So bleibt die Rückforderung bestehen,
+     * auch wenn die Löschung noch warten muss, und ihre Sperren enden vor denen der Löschung.
+     */
+    public void settle(long userId) {
+        TransactionTemplate own = new TransactionTemplate(Objects.requireNonNull(transactions.getTransactionManager()));
+        own.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+        own.executeWithoutResult(t -> recall(":user IN (owner_id, borrower_id)", Map.of("user", userId)));
+        String mine = "SELECT vehicle_id FROM vehicle_loans WHERE :id IN (owner_id, borrower_id) ORDER BY vehicle_id";
+        db.sql(mine).param("id", userId).query(Long.class).list().forEach(id -> own.executeWithoutResult(t -> bringBack(id)));
+        if (!db.sql(mine).param("id", userId).query(Long.class).list().isEmpty()) {
+            throw ApiException.conflict("Ein verliehenes Fahrzeug ist noch unterwegs und kommt jetzt zurück. Versuche es in ein paar Minuten noch einmal.");
+        }
     }
 
     /** @return {@code false}, wenn es noch unterwegs ist */

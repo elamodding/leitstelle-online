@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useGame } from '@/game'
 import { api } from '@/lib/api'
 import { formatDateTime, formatDuration } from '@/lib/format'
@@ -12,6 +12,7 @@ const emit = defineEmits<{ close: [] }>()
 const game = useGame()
 
 const container = computed(() => game.containers.get(props.id))
+watch(() => !container.value, (gone) => gone && emit('close'), { immediate: true })
 const type = computed(() => game.equipmentType.get(container.value?.typeId ?? 0))
 const modules = computed(() => (container.value?.modules ?? []).map((id) => game.equipmentType.get(id)?.shortName ?? '').join(', '))
 const mission = computed(() => game.missions.get(container.value?.missionId ?? 0))
