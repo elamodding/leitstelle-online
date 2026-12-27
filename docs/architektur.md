@@ -309,7 +309,7 @@ letzte Ergebnis jedes Spielers liegt zwei Minuten in Redis.
 
 ## Tag und Nacht
 
-`core/DayNight` liefert zwei Faktoren nach deutscher Zeit: `night.speedFactor` für alle Fahrten und
+`core/DayNight` liefert zwei Faktoren nach deutscher Zeit: `night.speedFactor` für alle Fahrten (ohne Blaulicht nie schneller als am Tag, dort gilt das Tempolimit) und
 `night.missionsFactor` für die Häufigkeit neuer Einsätze. Gleicher Beginn und gleiches Ende schalten beides ab.
 
 ## Patienten und Gefangene
@@ -794,8 +794,10 @@ als eigene Route, etwas dahinter und bis zum Aufholen schneller. Browser und Ser
 
 ## Tempo und Ampeln
 
-- `vehicles/Journeys` baut jede Fahrt: Straßentempo, Zuschlag für Sonderrechte, Höchsttempo des Fahrzeugs, dann Ampeln, zuletzt ein Booster. Beginnt der erst unterwegs, verkürzt `Route.hurried` den Rest; `boost` in der Route merkt sich, was schon eingerechnet ist. Ohne Sonderrechte bleibt die Fahrt im Tempolimit
+- `vehicles/Journeys` baut jede Fahrt: Straßentempo, Zuschlag für Sonderrechte, Höchsttempo des Fahrzeugs, dann Ampeln, dann das echte Fahrverhalten, zuletzt ein Booster. Beginnt der erst unterwegs, verkürzt `Route.hurried` den Rest; `boost` in der Route merkt sich, was schon eingerechnet ist. Ohne Sonderrechte bleibt die Fahrt im Tempolimit
 - `vehicles/TrafficLights` hält die Standorte der Ampeln aus `pois` (Art `SIGNAL`) sortiert im Speicher und legt Wartezeiten in die Strecke. Der Browser sieht nur die fertigen Zeiten
+- `routing/Motion` macht aus dem Fahrplan eine Fahrt mit Anfahren, Bremsen vor Kurven, Kreuzungen und Halten und Ausrollen. Werte je Größenklasse. Es fügt nur so viele Stützpunkte ein, wie dafür nötig sind, und setzt `Route.smooth`. Ohne das Feld (alte Fahrten, Schalter `speed.smooth` aus) bremst wie früher der Browser vor Kreuzungen (`brakeAtJunctions`)
+- Schätzungen (`Journeys.times`) und die Abdeckungskarte rechnen den üblichen Zeitverlust pauschal ein (`LOSS_*`), denn Kurven und Ampeln stehen erst mit der Route fest
 - `lib/route.ts` rechnet die Geschwindigkeit aus der Bewegung, die das Fahrzeug auf der Karte wirklich macht
 
 ## Suchmaschinen

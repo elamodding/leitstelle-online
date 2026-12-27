@@ -2,6 +2,14 @@
 
 Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 
+## 0.81.0
+
+- **Fahrverhalten:** Neuer Schalter unter „System“ → „Einsatztempo“ für Anfahren, Bremsen und Ausrollen, nach dem Update eingeschaltet
+- **Geänderte Vorgaben**, nur wo ihr nichts verstellt habt: Fahrtempo mit Sonderrechten 1,5 statt 1,3, rote Ampeln 30 statt 40 Prozent und höchstens 30 statt 45 Sekunden, Bremswirkung des Wetters 0,2 statt 0,25
+- **Mehr als das 1,7-Fache** des normalen Verkehrs schafft kein Fahrzeug mit Blaulicht, außer ihr stellt das Fahrtempo mit Sonderrechten selbst höher ein. Tempo-Booster und umgerüstetes Tempo zählen extra. Das Fahrtempo bei Nacht macht Fahrten ohne Blaulicht nur langsamer, nie schneller als erlaubt
+- Gespeicherte Fahrten haben etwas mehr Stützpunkte. Karte und Nachrichten werden dadurch minimal größer
+- Die Datenbankmigration V138 läuft automatisch
+
 ## 0.80.2
 
 - **Ortsdaten:** Das Update liest sie im Hintergrund einmal neu ein, damit Rettungswachen, Polizeiwachen, THW, Wasser- und Bergrettung auf der Karte erscheinen. Das Spiel läuft dabei weiter. Feuerwachen und Krankenhäuser sind sofort da

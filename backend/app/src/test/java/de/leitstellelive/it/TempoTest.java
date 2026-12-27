@@ -3,7 +3,9 @@ package de.leitstellelive.it;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import de.leitstellelive.content.Catalog;
 import de.leitstellelive.missions.MissionGenerator;
+import de.leitstellelive.routing.Route;
 import de.leitstellelive.routing.RoutingClient;
 import de.leitstellelive.users.Role;
 import de.leitstellelive.vehicles.Journeys;
@@ -28,7 +30,7 @@ class TempoTest extends AdminFixtures {
 
     @AfterEach
     void restore() {
-        Map.of("weather.slowdown", 0.25, "game.maxSpeed", 5, "missions.workFactor", 1, "routing.speedFactor", 1,
+        Map.of("weather.slowdown", 0.2, "game.maxSpeed", 5, "missions.workFactor", 1, "routing.speedFactor", 1,
                 "night.missionsFactor", nightFactor).forEach(settings::set);
     }
 
@@ -162,6 +164,33 @@ class TempoTest extends AdminFixtures {
         return value("SELECT extract(epoch FROM arrive_at - depart_at)::float8 FROM vehicles WHERE id = :id", vehicle, Double.class);
     }
 
+    /** Mit echtem Anfahren und Bremsen passt auch die Schätzung vor dem Alarmieren zur späteren Fahrt. */
+    @Test
+    void estimatesMatchTheRealTrip() {
+        settings.set("speed.capped", true);
+        settings.set("speed.smooth", true);
+        settings.set("weather.slowdown", 0);
+        // 4 km durch die Stadt, der Routing-Dienst rechnet mit 45 km/h. Alle 250 Meter eine Kreuzung.
+        double[][] points = new double[17][];
+        long[] times = new long[17];
+        for (int i = 0; i < 17; i++) {
+            points[i] = new double[] {13.4, 52.5 + i * 250 / 111_195.0};
+            times[i] = i * 20_000L;
+        }
+        routing.routes = (from, to) -> Optional.of(new Route(4000, times[16], points, times, java.util.stream.IntStream.range(1, 16).toArray(), false));
+        routing.matrices = (from, to) -> from.stream().map(p -> new RoutingClient.TravelTime(4000, times[16])).toList();
+        for (String key : List.of("nef", "rtw", "lf-20", "dlk-23", "abs-kran")) {
+            var type = catalog.vehicleTypes().stream().filter(t -> t.key().equals(key)).findFirst().orElseThrow();
+            for (boolean lights : new boolean[] {true, false}) {
+                Route route = journeys.route(0, type, SCENE, BERLIN, lights).orElseThrow();
+                long guess = journeys.times(0, List.of(new Journeys.Start(type, SCENE)), BERLIN, lights).get(0).seconds();
+                assertThat(route.smooth()).isTrue();
+                assertThat((double) guess * 1000 / route.timeMs()).as(key + lights + " " + route.timeMs()).isBetween(0.85, 1.25);
+                assertThat(4000 * 3600.0 / route.timeMs()).as("im Schnitt " + key + lights).isBetween(lights ? 48.0 : 42.0, lights ? 75.0 : 50.0);
+            }
+        }
+    }
+
     @Test
     void heavyVehiclesKeepUpWithTheTrafficOnTheMotorway() {
         settings.set("speed.capped", true);
@@ -173,5 +202,38 @@ class TempoTest extends AdminFixtures {
             long seconds = journeys.times(0, List.of(new Journeys.Start(type, SCENE)), SCENE, false).get(0).seconds();
             assertThat(50_000 * 3.6 / seconds).as(key).isBetween(79.0, 101.0);
         }
+    }
+
+    /** Bezahltes Umrüsten kommt auf das Höchsttempo obendrauf, auch wenn das Fahrzeug schon am Anschlag fährt. */
+    @Test
+    void refitsMakeEvenTheFastestTripsFaster() {
+        settings.set("speed.capped", true);
+        settings.set("weather.slowdown", 0);
+        routing.matrices = (from, to) -> from.stream().map(p -> new RoutingClient.TravelTime(50_000, 3_600_000)).toList();
+        var nef = catalog.vehicleTypes().stream().filter(t -> t.key().equals("nef")).findFirst().orElseThrow();
+        var refitted = catalog.typeOf(new Catalog.Fitted() {
+            @Override
+            public long typeId() {
+                return nef.id();
+            }
+
+            @Override
+            public boolean drone() {
+                return false;
+            }
+
+            @Override
+            public Map<Catalog.Refit, Integer> refits() {
+                return Map.of(Catalog.Refit.SPEED, 10);
+            }
+
+            @Override
+            public boolean post() {
+                return false;
+            }
+        });
+        double before = journeys.times(0, List.of(new Journeys.Start(nef, SCENE)), SCENE, true).get(0).seconds();
+        double after = journeys.times(0, List.of(new Journeys.Start(refitted, SCENE)), SCENE, true).get(0).seconds();
+        assertThat(before / after).isBetween(1.08, 1.12);
     }
 }

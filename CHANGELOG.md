@@ -1,5 +1,46 @@
 # Changelog
 
+## 0.81.0
+
+Fahrzeuge fahren jetzt wie echte: Sie fahren an, werden vor Kurven und Kreuzungen langsamer und rollen am Ziel aus. Rote Ampeln halten dich weniger auf, und schwere Fahrzeuge kommen mit Blaulicht besser voran.
+
+Stand 2026-12-27.
+
+### Für Spieler
+
+**Fahrzeuge fahren wie in echt**
+
+- **Anfahren und Ausrollen:** Kein Einsatzfahrzeug springt mehr von null auf volles Tempo. Ein Streifenwagen ist nach wenigen Sekunden schnell, ein Löschfahrzeug braucht länger, ein Kran am längsten. Am Ziel und vor jeder roten Ampel
+  bremsen sie ab, statt schlagartig zu stehen
+- **Kurven:** Vor scharfen Kurven und beim Abbiegen gehen alle vom Gas, je schwerer, desto mehr. Weite Bögen auf Landstraße und Autobahn nehmen sie mit vollem Tempo
+- **Kreuzungen mit Blaulicht:** In der Stadt bremsen Einsatzfahrzeuge vor Kreuzungen weiter ab, aber sanfter als bisher. Auf Landstraßen kaum, auf der Autobahn gar nicht
+- **Hubschrauber** beschleunigen nach dem Start und werden vor der Landung langsamer
+- **Der Tacho** zeigt genau das, was das Fahrzeug auf der Karte macht, auch beim Beschleunigen und Bremsen
+
+**Trotzdem flott unterwegs**
+
+- **Mit Blaulicht** fahren Einsatzfahrzeuge zwischen den Kreuzungen etwas schneller als bisher, in der Stadt meist um 65 km/h. Damit gleichen sie das Bremsen zum großen Teil aus. Über gut 75 km/h geht es dort auch nachts mit dem
+  schnellsten Notarztwagen nicht. Das Höchsttempo je Fahrzeug bleibt, wie es ist. Ein umgerüstetes
+  Tempo zählt obendrauf
+- **Schwere Fahrzeuge** wie Kräne und Drehleitern sind mit Blaulicht nie mehr langsamer als der normale Verkehr
+- **Ohne Blaulicht** fahren alle genau so schnell wie erlaubt, statt immer etwas darunter
+- **Rote Ampeln** kommen seltener und dauern höchstens 30 statt 45 Sekunden, nachts sind es nur halb so viele. Insgesamt wartet kein Fahrzeug länger als etwa ein Fünftel seiner Fahrzeit
+- **Schlechtes Wetter** bremst etwas weniger
+- **Tempo-Booster** wirken wie gewohnt auf die ganze Fahrt
+
+**Ehrlichere Fahrzeiten**
+
+- Die geschätzte Fahrzeit beim Alarmieren rechnet Anfahren, Kurven und ohne Blaulicht auch rote Ampeln mit ein. Sie passt damit besser zur wirklichen Fahrt
+- Die Abdeckungskarte beachtet jetzt das Höchsttempo deiner Fahrzeuge. An Autobahnen reicht das Gebiet von Wachen mit schweren Fahrzeugen deshalb nicht mehr zu weit
+
+**Grafikpacks**
+
+- Leuchten mit dem Anlass „beim Bremsen“ gehen jetzt auf jeder Fahrt an, auch ohne Blaulicht
+
+**Gut zu wissen**
+
+- Fahrzeuge, die beim Update schon unterwegs sind, fahren ihre Strecke noch wie bisher zu Ende
+
 ## 0.80.2
 
 Echte Wachen auf der Karte, ein zweiter Monitor, der sich von selbst öffnet, und Bauplätze an der Küste.

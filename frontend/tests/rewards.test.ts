@@ -101,5 +101,11 @@ describe('Horn', () => {
     expect(driveAt(route, 60_000).crossing).toBe(true)
     expect(driveAt(route, 30_000).crossing).toBe(false)
     expect(driveAt({ ...route, emergency: false }, 60_000).crossing).toBe(false)
+    // Neue Fahrten bringen das Bremsen schon vom Server mit, die Zeiten gelten unverändert.
+    const smooth: Route = { ...route, smooth: true, points: [[50, 10], [50.01, 10], [50.0104, 10], [50.0108, 10], [50.02, 10]], times: [0, 60_000, 64_000, 68_000, 120_000], junctions: [2] }
+    expect(driveAt(smooth, 64_000).crossing).toBe(true)
+    expect(driveAt(smooth, 30_000).lon).toBeCloseTo(50.005, 5)
+    expect(driveAt(smooth, 59_800).braking).toBe(true)
+    expect(driveAt(smooth, 30_000)).toMatchObject({ crossing: false, braking: false })
   })
 })

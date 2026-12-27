@@ -238,7 +238,7 @@ class AllianceLiveTest extends AllianceFixtures {
                 points[i] = new double[] {from.lon() + (to.lon() - from.lon()) * part + Math.sin(i / 3.0) * 0.001, from.lat() + (to.lat() - from.lat()) * part};
                 times[i] = i * 100L;
             }
-            return java.util.Optional.of(new de.leitstellelive.routing.Route(90_000, times[times.length - 1], points, times, new int[0], false, 1));
+            return java.util.Optional.of(new de.leitstellelive.routing.Route(90_000, times[times.length - 1], points, times, new int[0], false, 1, false));
         };
         Inbox inbox = new Inbox(a.get(1));
 

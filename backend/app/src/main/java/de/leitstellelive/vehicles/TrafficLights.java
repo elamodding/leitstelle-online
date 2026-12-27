@@ -1,5 +1,6 @@
 package de.leitstellelive.vehicles;
 
+import de.leitstellelive.core.DayNight;
 import de.leitstellelive.core.GameSettings;
 import de.leitstellelive.routing.Route;
 import java.util.ArrayList;
@@ -28,31 +29,54 @@ public class TrafficLights {
     /** Ohne Ortsdaten: Anteil der Kreuzungen mit Ampel. */
     private static final double GUESSED = 0.4;
     private static final long SHORTEST_MS = 5000;
+    /** Mehr als diesen Anteil der Fahrzeit steht niemand vor roten Ampeln. */
+    private static final double MOST_WAITING = 0.2;
+    /** Etwa so viele Sekunden fährt man in der Stadt von einer Ampel zur nächsten. */
+    private static final double SECONDS_BETWEEN = 60;
     private static final long KEEP_MS = 6 * 3_600_000L;
     private static final long RETRY_MS = 600_000;
 
     private final JdbcClient db;
     private final GameSettings settings;
+    private final DayNight dayNight;
     private volatile long[] cells = new long[0];
     private volatile long loadUntil;
 
-    TrafficLights(JdbcClient db, GameSettings settings) {
+    TrafficLights(JdbcClient db, GameSettings settings, DayNight dayNight) {
+        this.dayNight = dayNight;
         this.db = db;
         this.settings = settings;
     }
 
     /** Dieselbe Fahrt mit den Wartezeiten an roten Ampeln. */
     public Route through(Route route) {
-        double red = settings.getDouble("traffic.redLightShare") / 100;
+        double red = red();
         long longest = settings.getLong("traffic.redLightSeconds") * 1000;
         if (red <= 0 || longest <= 0 || route.timeMs() <= 0) {
             return route;
         }
         long[] known = known();
         ThreadLocalRandom random = ThreadLocalRandom.current();
-        LongSupplier halt = () -> random.nextDouble() >= red ? 0 : random.nextLong(Math.min(SHORTEST_MS, longest), longest + 1);
+        long most = Math.max(longest, Math.round(route.timeMs() * MOST_WAITING));
+        long[] waited = {0};
+        LongSupplier halt = () -> {
+            long pause = random.nextDouble() >= red ? 0 : random.nextLong(Math.min(SHORTEST_MS, longest), longest + 1);
+            pause = waited[0] + pause > most ? 0 : pause;
+            waited[0] += pause;
+            return pause;
+        };
         return known.length == 0 ? atJunctions(route, () -> random.nextDouble() < GUESSED ? halt.getAsLong() : 0)
                 : along(route, (lat, lon) -> near(known, lat, lon), halt);
+    }
+
+    /** Nachts sind viele Ampeln aus oder springen sofort um. */
+    private double red() {
+        return settings.getDouble("traffic.redLightShare") / 100 * (dayNight.isNight() ? 0.5 : 1);
+    }
+
+    /** So viel länger dauert eine Fahrt durch die Stadt im Schnitt, weil Ampeln rot sind. */
+    double usualShare() {
+        return Math.min(MOST_WAITING, red() * settings.getLong("traffic.redLightSeconds") / 2 / SECONDS_BETWEEN);
     }
 
     private long[] known() {

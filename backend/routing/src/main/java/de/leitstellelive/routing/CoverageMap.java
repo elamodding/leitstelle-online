@@ -30,11 +30,12 @@ final class CoverageMap {
     /**
      * @param factor Tempo im Vergleich zur berechneten Fahrzeit
      * @param delay  Sekunden bis zum Ausrücken
+     * @param top    Höchsttempo in km/h, 0 ohne
      */
-    record Source(double lat, double lon, double factor, int delay) {
+    record Source(double lat, double lon, double factor, int delay, double top) {
     }
 
-    private record Group(double factor, int delay) {
+    private record Group(double factor, int delay, double top) {
     }
 
     /**
@@ -72,7 +73,7 @@ final class CoverageMap {
             }
             Snap snap = hopper.getLocationIndex().findClosest(source.lat, source.lon, roads);
             if (snap.isValid() && snap.getQueryDistance() < MAX_SNAP_METERS) {
-                groups.computeIfAbsent(new Group(source.factor, source.delay), g -> new ArrayList<>()).add(snap);
+                groups.computeIfAbsent(new Group(source.factor, source.delay, source.top), g -> new ArrayList<>()).add(snap);
             }
         }
         LongIntHashMap finest = new LongIntHashMap();
@@ -100,6 +101,8 @@ final class CoverageMap {
                 hopper.createWeighting(hopper.getProfile(GraphFactory.PROFILE), new PMap()));
         EdgeExplorer explorer = graph.createEdgeExplorer();
         double limit = 1000 * seconds * factor;
+        // Ein Meter dauert mit Höchsttempo mindestens so viele Millisekunden, umgerechnet auf die Zeiten des Graphen.
+        double slowest = group.top <= 0 ? 0 : 3600 / group.top * factor;
         PriorityQueue<Label> queue = new PriorityQueue<>(Comparator.comparingDouble(Label::weight));
         snaps.forEach(s -> queue.add(new Label(s.getClosestNode(), 0, 1000.0 * group.delay * factor)));
         IntHashSet settled = new IntHashSet();
@@ -114,7 +117,7 @@ final class CoverageMap {
                 if (Double.isInfinite(weight)) {
                     continue;
                 }
-                double millis = weighting.calcEdgeMillis(edge, false);
+                double millis = Math.max(weighting.calcEdgeMillis(edge, false), edge.getDistance() * slowest);
                 mark(edge.fetchWayGeometry(FetchMode.ALL), label.millis, millis, limit, factor, cells);
                 if (label.millis + millis <= limit && !settled.contains(edge.getAdjNode())) {
                     queue.add(new Label(edge.getAdjNode(), label.weight + weight, label.millis + millis));

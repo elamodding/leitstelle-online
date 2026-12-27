@@ -95,6 +95,7 @@ abstract class IntegrationTest {
         // Testfahrten dauern Millisekunden, egal wie weit es ist.
         settings.set("speed.departGap", 0);
         settings.set("speed.capped", false);
+        settings.set("speed.smooth", false);
         settings.set("traffic.redLightShare", 0);
         settings.set("transport.detainedShare", 0);
         settings.set("feature.surprises", false);

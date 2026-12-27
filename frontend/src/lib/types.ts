@@ -768,6 +768,8 @@ export interface Route {
   times: number[]
   /** Stützpunkte mit einer Kreuzung. Vor 0.13.0 gestartete Fahrten haben keine. */
   junctions?: number[]
+  /** Anfahren und Bremsen stecken schon in den Zeiten. */
+  smooth?: boolean
   /** Fahrt mit Blaulicht und Horn. */
   emergency?: boolean
 }

@@ -56,7 +56,7 @@ class Chases {
         ThreadLocalRandom random = ThreadLocalRandom.current();
         double heading = random.nextDouble(2 * Math.PI);
         // Langsamer als mit Blaulicht, sonst holte ihn nie jemand ein.
-        double speed = journeys.roadSpeed(true) * 0.85;
+        double speed = journeys.roadSpeed(true) * 0.74;
         long longest = 1000 * settings.getLong("procedure.chaseMaxSeconds");
         Route way = null;
         LatLon at = start;
