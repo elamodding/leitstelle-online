@@ -1347,7 +1347,6 @@ class DiscordTest extends AdminFixtures {
         options.put("layout", options.get("layout").asText().replace("🎲┃off-topic: Alles andere", "🎲┃off-topic (lesen): Pause"));
         ok(owner.send("PUT", PATH + "/options", options, true));
         String old = roleId("Moderation");
-        discord.role("Verknüpft").put("position", 80);
         // So stand es vor 0.37.0: alles in einem Bereich, die Zahlen weiter unten und ohne Adresse.
         String news = id("ankündigungen");
         discord.channel("ankündigungen").set("parent_id", discord.channel("Leitstelle").get("id"));
@@ -1359,6 +1358,8 @@ class DiscordTest extends AdminFixtures {
         options.put("gameUrl", "https://spiel.example.org");
         ((ObjectNode) options.get("roleNames")).put("ping:news", "N".repeat(95));
         ok(owner.send("PUT", PATH + "/options", options, true));
+        // Erst jetzt, sonst sortiert der Bot im Hintergrund nach der Einrichtung noch darüber.
+        discord.role("Verknüpft").put("position", 80);
         reconnect();
 
         build("STYLE");
