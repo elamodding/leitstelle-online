@@ -668,6 +668,53 @@ class StationTest extends StaffFixtures {
         }
     }
 
+    /** Mit jeder Organisation kann man anfangen: bezahlbar, sofort einsatzbereit und mit genug eigenen Einsätzen. */
+    @Test
+    void everyOrganisationIsAPlayableStart() {
+        db.sql("INSERT INTO terrain (kind, name, geom) SELECT k, 'Startgelände', ST_SetSRID(ST_MakePoint(:lon, :lat), 4326)::geography "
+                + "FROM unnest(ARRAY['WATER', 'MOUNTAIN', 'COAST']) k").param("lat", BERLIN.lat()).param("lon", BERLIN.lon()).update();
+        try {
+            for (var type : catalog.buildingTypes().stream().filter(t -> t.capacity().firstStation()).toList()) {
+                String vehicle = catalog.vehicleTypes().stream().filter(v -> v.isStarter() && v.allowedBuildings().contains(type.key())
+                        && type.unlocking(v.key()).isEmpty()).findFirst().orElseThrow().key();
+                Client player = player();
+                Response response = build(player, type.key(), vehicle, false);
+                assertThat(response.status()).as("%s %s", type.key(), response.body()).isEqualTo(200);
+                long station = response.body().get("id").asLong();
+                assertThat(status(only(station))).as(type.key()).isEqualTo(2);
+                assertThat(generator.possible(player.id)).as(type.key()).hasSizeGreaterThanOrEqualTo(10);
+                assertThat(credits(player)).as(type.key()).isGreaterThanOrEqualTo(10_000);
+                // Alle weiteren gibt es erst mit genug fertigen Gebäuden.
+                db.sql("UPDATE users SET credits = 1000000 WHERE id = :id").param("id", player.id).update();
+                if (type.capacity().minBuildings() > 1) {
+                    assertThat(build(player, type.key(), vehicle, false).status()).as(type.key()).isEqualTo(409);
+                }
+            }
+        } finally {
+            db.sql("DELETE FROM terrain WHERE name = 'Startgelände'").update();
+        }
+    }
+
+    @Test
+    void theFirstSeaRescueStationBringsItsBoatAndTheFirstBarracksAreCheaper() {
+        Client sea = player();
+        db.sql("INSERT INTO terrain (kind, name, geom) VALUES ('COAST', 'Startgelände', "
+                + "ST_SetSRID(ST_MakePoint(:lon, :lat), 4326)::geography)").param("lat", BERLIN.lat()).param("lon", BERLIN.lon()).update();
+        try {
+            long station = build(sea, "seenotrettungsstation", "kuestenfahrzeug", false).body().get("id").asLong();
+            assertThat(credits(sea)).isEqualTo(150_000 - 80_000 - 17_000 - 13_000);
+            assertThat(value("SELECT count(*) FROM equipment WHERE building_id = :id AND bought_in = :id AND vehicle_id IS NOT NULL", station, Long.class))
+                    .as("das Boot hängt am Fahrzeug").isEqualTo(1);
+            // Wer es sich anders überlegt, bekommt alles zurück und fängt mit einer anderen Organisation neu an.
+            assertThat(sea.send("DELETE", "/api/v1/buildings/" + station + "?fee=0", null, true).status()).isLessThan(300);
+            assertThat(credits(sea)).isEqualTo(150_000);
+        } finally {
+            db.sql("DELETE FROM terrain WHERE name = 'Startgelände'").update();
+        }
+        assertThat(build(sea, "kaserne", "bw-wolf", false).status()).isEqualTo(200);
+        assertThat(credits(sea)).isEqualTo(150_000 - 130_000 - 7_000);
+    }
+
     @Test
     void theAreaIsCheckedAndOnlyFreeOnce() {
         Client player = player();

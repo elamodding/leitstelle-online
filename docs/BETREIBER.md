@@ -2,6 +2,12 @@
 
 Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 
+## 0.79.0
+
+- **Startauswahl:** Unter „Inhalte“ → „Gebäude“ gibt es den Abschnitt „Als allererstes Gebäude“ mit Haken, eigenem Preis und mitgekauften Anhängern. Damit bestimmst du, womit neue Spieler anfangen dürfen
+- Als erstes Fahrzeug zählen jetzt auch der Gerätewagen Wasserrettung, das Bergrettungsfahrzeug und das Küstenrettungsfahrzeug
+- Berg- und Seenotrettung brauchen die Geländedaten der Karte. Deckt dein Server nur ein Bundesland ohne Küste ab, nimm bei der Seenotrettungsstation den Haken „Neue Spieler dürfen damit anfangen“ heraus
+
 ## 0.78.0
 
 - **Behandlungsplatz:** Schalter unter „System“ → „Funktionen“. Aufbauzeit, Mindestzahl an Patienten und Belegung eines Platzes stehen unter „System“ → „Behandlungsplatz“, die Vergütung unter „Wirtschaft“ →

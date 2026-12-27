@@ -84,6 +84,9 @@ export interface BuildingData extends ContentData {
   capacity: {
     owner?: 'PLAYER' | 'ALLIANCE' | 'BOTH'
     minBuildings?: number
+    firstStation?: boolean
+    firstCost?: number
+    startEquipment?: string[]
     needs?: string
     terrain?: Terrain
     clinic?: ClinicPart

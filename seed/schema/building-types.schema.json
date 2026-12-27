@@ -377,6 +377,20 @@
             "type": "string",
             "pattern": "^[a-z0-9-]+$"
           },
+          "firstStation": {
+            "type": "boolean"
+          },
+          "firstCost": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "startEquipment": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z0-9-]+$"
+            }
+          },
           "startAreas": {
             "type": "array",
             "items": {

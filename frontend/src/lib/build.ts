@@ -5,10 +5,10 @@ export interface BuildGroup { key: BuildSection; title: string; alliance: boolea
 
 /** Warum ein Gebäude gerade nicht gebaut werden kann, leer = es geht. Ob das Geld reicht, steht getrennt am Preis. */
 export function blockedBy(type: BuildingType, ownTypes: { typeId: number; finished: boolean }[], types: BuildingType[]): string {
-  const { minBuildings, maxPerPlayer, needs } = type.capacity
+  const { minBuildings, firstStation, maxPerPlayer, needs } = type.capacity
   if (maxPerPlayer > 0 && ownTypes.filter((b) => b.typeId === type.id).length >= maxPerPlayer) return 'Schon gebaut'
   const finished = ownTypes.filter((b) => b.finished)
-  if (finished.length < minBuildings) return `Ab ${minBuildings} fertigen Gebäuden, du hast ${finished.length}`
+  if (finished.length < minBuildings && !(firstStation && !ownTypes.length)) return `Ab ${minBuildings} fertigen Gebäuden, du hast ${finished.length}`
   const needed = needs ? types.find((t) => t.key === needs) : undefined
   return needs && !finished.some((b) => b.typeId === needed?.id) ? `Braucht zuerst: ${needed?.name ?? needs}` : ''
 }

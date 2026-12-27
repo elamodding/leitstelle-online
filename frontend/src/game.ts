@@ -391,6 +391,10 @@ export const useGame = defineStore('game', () => {
   function buildingPrice(type: BuildingType, forAlliance: boolean): number {
     const own = [...buildings.value.values()].filter((b) => !b.allianceId && buildingType.value.get(b.typeId)?.baseSlots).length
     if (!forAlliance && type.baseSlots > 0 && own < limits.value.freeStations) return 0
+    // Teure Wachen sind als allererstes Gebäude günstiger, damit das Startkapital reicht.
+    if (!forAlliance && type.capacity.firstCost !== undefined && ![...buildings.value.values()].some((b) => !b.allianceId)) {
+      return Math.round(Math.min(type.capacity.firstCost, type.cost) * limits.value.buildingFactor)
+    }
     return Math.round(type.cost * limits.value.buildingFactor)
   }
   const extensionPrice = (extension: BuildingExtension) => Math.round(extension.cost * limits.value.buildingFactor)

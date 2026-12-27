@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.79.0
+
+Neue Spieler können jetzt mit jeder der zwölf Organisationen anfangen, von der Feuerwehr bis zum Abschleppdienst.
+
+Stand 2026-12-27.
+
+### Für Spieler
+
+**Zwölf Organisationen zum Anfangen**
+
+- **Bisher** standen am Anfang nur Feuerwehr, Rettungsdienst, Landespolizei und THW zur Wahl. Alle anderen gab es erst mit mehreren fertigen Gebäuden
+- **Jetzt** kannst du auch mit Bundespolizei, Wasserrettung, Bergrettung, Seenotrettung, Bundeswehr, Zoll, Räumdienst oder Abschleppdienst beginnen. Im Fenster „Womit möchtest du anfangen?“ hat jede eine eigene Karte
+  mit einer kurzen Beschreibung und dem Preis für Wache und erstes Fahrzeug
+- **Dein erstes Fahrzeug:** Bei der Wasserrettung ist es ein Gerätewagen mit Rettungsboot, bei der Bergrettung ein Bergrettungsfahrzeug, bei Bundespolizei und Zoll ein Streifenwagen und beim Räumdienst ein Einsatzwagen. Bei der
+  Bundeswehr wählst du zwischen „Wolf“ und Lkw, beim Abschleppdienst zwischen Pannenhilfe und Abschleppwagen
+- **Seenotrettung:** Zum Küstenrettungsfahrzeug kommt gleich ein Rettungsboot auf Anhänger dazu, denn ohne Boot gäbe es kaum Einsätze. Es ist im angezeigten Preis enthalten und wird von selbst angehängt
+- **Bundeswehr:** Als allererstes Gebäude kostet die Kaserne 130.000 statt 150.000 Credits, damit dein Startgeld auch für ein Fahrzeug reicht
+- **Der richtige Ort:** Wasserrettung braucht einen See, Fluss oder Kanal in der Nähe, Bergrettung Berge oder Felsen und Seenotrettung die Nord- oder Ostsee. Das steht auf der Karte im Startfenster und noch einmal, wenn du den Platz suchst
+- **Die Übungsstadt** gibt es mit allen außer Berg- und Seenotrettung, denn sie liegt in Berlin
+- **Nur beim ersten Gebäude:** Hast du schon eine Wache, gelten für weitere Organisationen die bisherigen Regeln, etwa „Ab 3 fertigen Gebäuden“
+- **Der Rundgang** gibt nach dem ersten Einsatz jetzt auch bei Wasser-, Berg- und Seenotrettung passende Tipps, wie es weitergeht
+
 ## 0.78.0
 
 Der GW-San baut jetzt mobile Behandlungsplätze auf, die an der Einsatzstelle wie ein Krankenhaus zählen. Zum Beginn einer globalen Lage rücken die Fahrzeuge aus dem Bereitstellungsraum von selbst aus, und schwere

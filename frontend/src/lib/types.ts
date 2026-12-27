@@ -133,6 +133,12 @@ export interface BuildingType {
     owner: 'PLAYER' | 'ALLIANCE' | 'BOTH'
     /** So viele eigene Gebäude braucht ein Spieler vorher. */
     minBuildings: number
+    /** Darf trotzdem das allererste Gebäude sein. */
+    firstStation: boolean
+    /** Baukosten als allererstes Gebäude, sonst der übliche Preis. */
+    firstCost?: number
+    /** Ausrüstung, die mit dem ersten Fahrzeug des allerersten Gebäudes mitgekauft wird. */
+    startEquipment: string[]
     /** Schlüssel eines Gebäudetyps, von dem man vorher eines haben muss. */
     needs?: string
     terrain?: Terrain

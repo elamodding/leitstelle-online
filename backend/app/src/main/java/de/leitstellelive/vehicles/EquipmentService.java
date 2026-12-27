@@ -12,6 +12,7 @@ import de.leitstellelive.content.Catalog.VehicleType;
 import de.leitstellelive.content.Catalog;
 import de.leitstellelive.core.ApiException;
 import de.leitstellelive.core.GameEvents.BuildingChanged;
+import de.leitstellelive.core.GameEvents.StartEquipmentOrdered;
 import de.leitstellelive.core.GameEvents.VehicleChanged;
 import de.leitstellelive.economy.EconomyService;
 import de.leitstellelive.economy.Prices;
@@ -22,6 +23,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.context.event.EventListener;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -89,6 +91,25 @@ public class EquipmentService {
     public Building grant(long userId, long buildingId, String key) {
         add(userId, buildingId, type(key));
         return buildings.find(buildingId).orElseThrow();
+    }
+
+    /**
+     * Ausrüstung zur allerersten Wache, etwa das Boot der Seenotrettung. Sie steht schon auf der Baustelle, das erste Fahrzeug hängt
+     * sie bei seiner Ankunft an. Was das Team inzwischen abgeschaltet hat, fehlt einfach.
+     */
+    @EventListener
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void onStart(StartEquipmentOrdered event) {
+        for (EquipmentType type : catalog.equipmentTypes()) {
+            if (!type.active() || !event.types().contains(type.key())) {
+                continue;
+            }
+            long id = db.sql("INSERT INTO equipment (user_id, building_id, bought_in, type_id) "
+                            + "VALUES (:user, :building, :building, :type) RETURNING id")
+                    .param("user", event.userId()).param("building", event.buildingId()).param("type", type.id())
+                    .query(Long.class).single();
+            economy.book(event.userId(), -prices.vehicle(type.cost()), "Ausrüstung: " + type.shortName(), "equipment", id);
+        }
     }
 
     private EquipmentType type(String key) {

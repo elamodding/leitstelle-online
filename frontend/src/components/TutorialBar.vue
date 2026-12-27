@@ -5,7 +5,8 @@ import { useGuide } from '@/guide'
 import { api } from '@/lib/api'
 import { isUnfinished, remaining } from '@/lib/construction'
 import { formatDuration } from '@/lib/format'
-import { START_OPTIONS, TUTORIAL_PART, TUTORIAL_PARTS, starterVehicles } from '@/lib/tutorial'
+import { TERRAIN_HINTS } from '@/lib/orgs'
+import { availableStarts, START_OPTIONS, TUTORIAL_PART, TUTORIAL_PARTS, starterVehicles } from '@/lib/tutorial'
 import GoalProgress from './GoalProgress.vue'
 import GuidePicture from './GuidePicture.vue'
 import OrgIcon from './OrgIcon.vue'
@@ -32,6 +33,9 @@ const type = computed(() => {
 })
 const option = computed(() => START_OPTIONS.find((o) => o.org === type.value?.org))
 const firstVehicle = computed(() => (type.value && starterVehicles(type.value, game.vehicleTypes)[0]?.name) ?? 'ein erstes Fahrzeug')
+const choices = computed(() => availableStarts(game.buildingTypes, game.vehicleTypes, game.equipmentTypes, !!game.me?.practice).length)
+/** Wasser-, Berg- und Seenotrettung gehen nicht überall. */
+const terrain = computed(() => (type.value?.capacity.terrain ? ` Wichtig: ${type.value.name} geht nur ${TERRAIN_HINTS[type.value.capacity.terrain]}.` : ''))
 const volunteers = computed(() => station.value?.volunteer)
 
 const message = computed<{ title: string; text: string }>(() => {
@@ -40,8 +44,8 @@ const message = computed<{ title: string; text: string }>(() => {
       return game.placing && game.me?.practice
         ? { title: 'Such dir einen Bauplatz aus', text: 'Die gelben Schilder in Berlin sind freie Bauplätze. Tippe auf eines, dort entsteht deine Wache.' }
         : game.placing
-        ? { title: 'Such dir einen Standort', text: 'Suche oben deinen Ort oder zoome in die Karte. Tippe dann auf die Stelle, an der die Wache stehen soll. Einsätze entstehen in ihrer Umgebung.' }
-        : { title: 'Willkommen in deiner Leitstelle!', text: 'Feuerwehr, Landespolizei, THW oder Rettungsdienst: Womit du anfängst, entscheidest du.' }
+        ? { title: 'Such dir einen Standort', text: 'Suche oben deinen Ort oder zoome in die Karte. Tippe dann auf die Stelle, an der die Wache stehen soll. Einsätze entstehen in ihrer Umgebung.' + terrain.value }
+        : { title: 'Willkommen in deiner Leitstelle!', text: `Dir stehen ${choices.value} Organisationen zur Wahl. Womit du anfängst, entscheidest du.` }
     case 'build':
       return { title: `Deine Wache ist in ${formatDuration(remaining(site.value!.constructions[0]!, game.now))} fertig`, text: 'Bauen braucht Zeit, abkürzen kostet sonst Credits. ' + (game.me?.practice ? 'In der Übungsstadt geht es immer kostenlos.' : 'Dein erstes Gebäude stellst du kostenlos sofort fertig.') }
     case 'vehicle':

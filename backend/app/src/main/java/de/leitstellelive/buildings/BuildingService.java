@@ -667,15 +667,15 @@ public class BuildingService {
         if (demolished) {
             int count = (int) own.stream().filter(b -> catalog.buildingType(b.typeId()).baseSlots() > 0).count();
             if (catalog.buildingTypes().stream().filter(t -> t.active() && t.baseSlots() > 0
-                            && t.capacity().buildableBy(false) && t.capacity().minBuildings() <= own.size())
-                    .anyMatch(t -> prices.building(t, count) + cheapestBasicVehicle(List.of(t)) <= credits)) {
+                            && t.capacity().buildableBy(false) && t.capacity().buildingsNeeded(own.isEmpty()) <= own.size())
+                    .anyMatch(t -> (own.isEmpty() ? prices.firstBuilding(t) : prices.building(t, count)) + cheapestBasicVehicle(List.of(t)) <= credits)) {
                 return;
             }
             throw ApiException.conflict("Danach reichen deine Credits nicht für eine neue Wache mit einem ersten "
                     + "Fahrzeug, und du könntest nicht weiterspielen.");
         }
         throw ApiException.conflict("Dann könntest du dir kein erstes Fahrzeug mehr leisten. Baue zuerst eine "
-                + "Feuerwache, eine Rettungswache, ein Polizeirevier oder einen THW-Ortsverband und kaufe dort ein Fahrzeug.");
+                + "Wache deiner Organisation und kaufe dort ein Fahrzeug.");
     }
 
     /** So hoch, dass es niemand zahlen kann, wenn auf keine dieser Wachen ein Grundfahrzeug passt. */

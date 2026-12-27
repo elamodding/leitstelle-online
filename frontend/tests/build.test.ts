@@ -14,6 +14,11 @@ describe('Baufenster', () => {
     expect(blockedBy(types[2]!, [{ typeId: 1, finished: true }], types)).toContain('Ab 2')
     expect(blockedBy(types[3]!, [{ typeId: 4, finished: false }], types)).toBe('Schon gebaut')
   })
+  it('lässt eine Startwache nur als allererstes Gebäude früher zu', () => {
+    const zoll = type(6, 'zollamt', 'Zollamt', { minBuildings: 2, firstStation: true })
+    expect(blockedBy(zoll, [], types)).toBe('')
+    expect(blockedBy(zoll, [{ typeId: 1, finished: false }], types)).toContain('Ab 2')
+  })
   it('findet Gebäude über Name, Organisation, Fahrzeuge und Erweiterungen', () => {
     const hof = type(5, 'betriebshof', 'Betriebshof', {}, [{ name: 'Bergekran' }])
     const vehicles = [{ key: 'asw', name: 'Abschleppwagen', shortName: 'ASW', active: true, allowedBuildings: ['betriebshof'] }] as unknown as VehicleType[]
