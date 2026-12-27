@@ -70,14 +70,14 @@ const interrupted = computed(() => progress.value > 0 && progress.value < 1 && !
       <span v-if="mission.dispatcher" class="special" :title="`Alarmiert von ${mission.dispatcher}, dafür gibt es nur einen Teil der Credits`">Automatisch</span>
       <p v-if="ringing" class="interrupted">{{ isUnanswered(mission) ? 'Es klingelt …' : `„${mission.description}“` }}</p>
       <div v-else-if="drive" class="road" role="img" :aria-label="`Erstes Fahrzeug in ${formatDuration(drive.left)} da`">
-        <svg :class="`org-${drive.org}`" :style="{ left: `calc(${drive.share} * (100% - 46px))` }" viewBox="0 0 40 20" width="40" height="20" aria-hidden="true">
+        <span class="ride" :style="{ transform: `translateX(${drive.share * 100}%)` }"><svg :class="`org-${drive.org}`" viewBox="0 0 40 20" width="40" height="20" aria-hidden="true">
           <path class="body" d="M2 4.5h23.5V6H31q1.6 0 2.5 1.3l3.8 5.2q.7 1 .7 2.2V16H2z" /><path class="stripe" d="M2 11.6h23.5v1.7H2z" />
           <path class="glass" d="M27.5 7.8h3.3l3.3 4.4h-6.6z" /><path class="lamp" d="M26.5 3.2q0-1.2 1.2-1.2h2.6q1.2 0 1.2 1.2V6h-5z" />
           <circle cx="9" cy="16" r="3" /><circle cx="31" cy="16" r="3" />
-        </svg>
+        </svg></span>
       </div>
       <div v-else-if="phase === 'working' || progress > 0" class="bar" :class="{ busy: mission.workEndsAt }" role="progressbar" :aria-valuenow="Math.round(progress * 100)" aria-valuemin="0" aria-valuemax="100" aria-label="Fortschritt">
-        <div :style="{ width: `${progress * 100}%` }" />
+        <div :style="{ transform: `translateX(${(progress - 1) * 100}%)` }" />
       </div>
     </div>
     <p v-if="interrupted" class="interrupted">Abarbeitung unterbrochen</p>
@@ -117,13 +117,15 @@ header { display: flex; gap: 10px; align-items: flex-start; }
 .state p { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .phase { flex: none; color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
 .bar { flex: 1; height: 8px; background: var(--track); overflow: hidden; }
-.bar div { height: 100%; background: var(--mission-working); transition: width 0.5s linear; }
+.bar div { height: 100%; background: var(--mission-working); transition: transform 0.5s linear; }
 .bar div { position: relative; overflow: hidden; }
 .bar.busy div::after { content: ''; position: absolute; inset: 0 0 0 -20px; background: repeating-linear-gradient(90deg, transparent 0 10px, rgb(255 255 255 / 16%) 10px 20px); transform: skewX(-35deg); animation: work 0.9s linear infinite; }
 @keyframes work { from { transform: translateX(0) skewX(-35deg); } to { transform: translateX(20px) skewX(-35deg); } }
 .road { position: relative; flex: 1; min-width: 56px; height: 22px; border-bottom: 2px solid var(--border); }
 .road::after { content: ''; position: absolute; right: 0; bottom: 0; width: 3px; height: 12px; background: var(--brand-red); }
-.road svg { position: absolute; bottom: 0; transition: left 0.6s linear; }
+/* Verschoben statt mit left bewegt, sonst rechnet der Browser bei jedem Bild die ganze Liste neu. */
+.ride { position: absolute; inset: 0 46px 0 0; transition: transform 0.6s linear; }
+.road svg { position: absolute; bottom: 0; left: 0; }
 .road .body { fill: var(--org); }
 .road .stripe { fill: #fff; opacity: 0.85; }
 .road .glass { fill: #17212b; }

@@ -2,6 +2,11 @@
 
 Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 
+## 0.90.0
+
+- **Grafik je Gerät:** Spieler wählen unter „Einstellungen“ zwischen „Hoch“, „Mittel“ und „Sparsam“. Die Auswahl liegt nur im Browser, auf dem Server gibt es dafür nichts einzustellen. Meldet jemand, dass das Spiel ruckelt, verweist zuerst darauf
+- Der Hinweis erscheint nach drei schlechten Messungen hintereinander, also frühestens nach gut zwei Minuten. Gemessen wird nur im Browser des Spielers, übertragen wird nichts
+
 ## 0.89.0
 
 - **THW-Ortsverband:** Die Migration V148 ergänzt vier Ausbauten und weitere Stellplätze in vorhandenen Fachgruppen. Ausbauten, die ihr selbst unter demselben Schlüssel angelegt habt, bleiben unverändert.

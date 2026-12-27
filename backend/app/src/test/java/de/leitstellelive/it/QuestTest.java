@@ -91,6 +91,8 @@ class QuestTest extends AdminFixtures {
     @Test
     void everyoneGetsAnOwnSelectionThatFits() {
         Client player = settled();
+        // Die eben gebaute Wache zählt schon mit, sonst käme sie erst zwischen den beiden Abfragen dazu.
+        counter.flush();
         JsonNode overview = quests(player);
 
         assertThat(round(overview, "DAY").get("quests")).hasSize(3);
