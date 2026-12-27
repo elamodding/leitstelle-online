@@ -342,6 +342,8 @@ export interface Building {
   equipment: Equipment[]
   /** Erweiterung, die die Wache auf bestimmte Einsätze beschränkt. */
   specialization?: string
+  /** Leitstelle, die der Spieler dieser Wache gegeben hat. Ohne Angabe ist die nächste zuständig. */
+  centerId?: number
   /** Nur bei einer Leitstelle. */
   control?: { kind: ControlKind; dispatchers: Dispatcher[] }
 }

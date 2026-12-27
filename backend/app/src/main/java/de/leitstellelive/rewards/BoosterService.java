@@ -36,6 +36,9 @@ public class BoosterService {
     public static final String JOB = "mission.booster";
     /** Rechnet die laufenden Einsätze eines Spielers neu, wenn für ihn ab jetzt andere Booster gelten. */
     public static final String PACE_JOB = "mission.pace";
+    /** Mit diesen Jobs wirkt ein Booster zu Beginn auch auf laufende Bauarbeiten und Werbeaktionen. */
+    public static final String BUILD_JOB = "construction.booster";
+    public static final String STAFF_JOB = "campaign.booster";
     /** Weiter im Voraus lassen sich gleiche Booster nicht aneinanderreihen. */
     private static final Duration MAX_AHEAD = Duration.ofDays(7);
 
@@ -46,11 +49,11 @@ public class BoosterService {
         WORK("Einsatzgeschwindigkeit"),
         /** Vergütung für Einsätze, Transporte und Versorgung */
         CREDITS("Credits"),
-        /** Bauarbeiten, die während der Laufzeit beginnen */
+        /** Bauarbeiten, die während der Laufzeit beginnen oder schon laufen */
         BUILD("Baugeschwindigkeit"),
         /** Lehrgänge, die während der Laufzeit beginnen */
         TRAINING("Lehrgangsgeschwindigkeit"),
-        /** Personalwerbung, die während der Laufzeit beginnt: schneller fertig und mehr Leute */
+        /** Personalwerbung, die während der Laufzeit beginnt oder schon läuft: schneller fertig und mehr Leute */
         STAFF("Personalgewinnung");
 
         private final String label;
@@ -231,6 +234,10 @@ public class BoosterService {
         if (known.kind == Kind.WORK) {
             jobs.schedule(JOB, id, start);
             jobs.schedule(JOB, id, end);
+        } else if (known.kind == Kind.BUILD) {
+            jobs.schedule(BUILD_JOB, id, start);
+        } else if (known.kind == Kind.STAFF) {
+            jobs.schedule(STAFF_JOB, id, start);
         }
         Booster started = find(id).orElseThrow();
         changed(started);
@@ -287,6 +294,12 @@ public class BoosterService {
             result.add(booster.userId);
         }
         return result;
+    }
+
+    /** Der Booster, falls er jetzt wirkt. Er kann inzwischen beendet sein. */
+    public Optional<Booster> running(long id) {
+        Instant now = Sql.now();
+        return !enabled() ? Optional.empty() : find(id).filter(b -> b.startsAt != null && !b.startsAt.isAfter(now) && b.endsAt.isAfter(now));
     }
 
     private Booster map(ResultSet rs, int row) throws SQLException {

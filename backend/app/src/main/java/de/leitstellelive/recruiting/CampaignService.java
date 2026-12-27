@@ -22,6 +22,7 @@ import java.util.Optional;
 import java.util.concurrent.ThreadLocalRandom;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Component;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -275,17 +276,73 @@ public class CampaignService implements JobHandler {
                 * settings.getDouble("campaigns.membersPerDay") * boost * ThreadLocalRandom.current().nextDouble(0.7, 1.3)));
         long id = db.sql("""
                         INSERT INTO campaigns (user_id, building_id, kind, state, strength, days, description, reason,
-                            rated_by, planned, started_at, ends_at)
+                            rated_by, planned, started_at, ends_at, pace)
                         VALUES (:user, :building, :kind, :state, :strength, :days, :text, :reason, :source, :planned,
-                            :start, :end) RETURNING id""")
+                            :start, :end, :pace) RETURNING id""")
                 .param("user", userId).param("building", buildingId).param("kind", kind).param("state", state)
                 .param("strength", strength).param("days", days).param("text", text).param("reason", reason)
                 .param("source", source == null ? null : source.name()).param("planned", planned)
-                .param("start", Sql.ts(now)).param("end", Sql.ts(endsAt)).query(Long.class).single();
+                .param("start", Sql.ts(now)).param("end", Sql.ts(endsAt)).param("pace", boost).query(Long.class).single();
         if (state.equals("RUNNING")) {
             jobs.schedule(STEP_JOB, id, new Running(id, userId, buildingId, planned, 0, 0, now, endsAt).next(0));
         }
         return id;
+    }
+
+    /** Ein Booster beginnt: Laufende Aktionen sind schneller fertig, und wer noch fehlt, kommt in größerer Zahl. Jede bekommt das nur einmal. */
+    void applyBooster(long boosterId) {
+        BoosterService.Booster booster = boosters.running(boosterId).orElse(null);
+        if (booster == null) {
+            return;
+        }
+        db.sql("SELECT id FROM campaigns WHERE state = 'RUNNING' AND user_id IN (:users) ORDER BY building_id").param("users", boosters.reached(booster))
+                .query(Long.class).list().forEach(id -> tx.executeWithoutResult(status -> hurry(id)));
+    }
+
+    private void hurry(long id) {
+        Building building = find(id).flatMap(c -> buildings.lock(c.buildingId())).orElse(null);
+        Running campaign = building == null ? null : find(id).orElse(null);
+        Instant now = Sql.now();
+        if (campaign == null || !campaign.endsAt.isAfter(now)) {
+            return;
+        }
+        double pace = boosters.factor(campaign.userId, Kind.STAFF);
+        double gain = pace / db.sql("SELECT pace FROM campaigns WHERE id = :id").param("id", id).query(Double.class).single();
+        if (gain <= 1) {
+            return;
+        }
+        double left = Duration.between(now, campaign.endsAt).toMillis();
+        double open = campaign.planned * left / Duration.between(campaign.startedAt, campaign.endsAt).toMillis();
+        int planned = (int) Math.max(campaign.reported, Math.round(campaign.planned + open * (gain - 1)));
+        // Der Beginn rückt so weit nach, dass bis jetzt gleich viele Leute fällig bleiben.
+        Instant startedAt = now.minusMillis(Math.round(Duration.between(campaign.startedAt, now).toMillis() / (gain * gain)));
+        Instant endsAt = now.plusMillis(Math.round(left / gain));
+        db.sql("UPDATE campaigns SET planned = :planned, started_at = :start, ends_at = :end, pace = :pace WHERE id = :id")
+                .param("planned", planned).param("start", Sql.ts(startedAt)).param("end", Sql.ts(endsAt)).param("pace", pace).param("id", id).update();
+        jobs.schedule(STEP_JOB, id, new Running(id, campaign.userId, campaign.buildingId, planned, campaign.reported, campaign.joined,
+                startedAt, endsAt).next(campaign.reported));
+        events.publishEvent(new BuildingChanged(campaign.userId, campaign.buildingId));
+    }
+
+    @Component
+    static class BoosterHandler implements JobHandler {
+
+        private final CampaignService campaigns;
+
+        BoosterHandler(CampaignService campaigns) {
+            this.campaigns = campaigns;
+        }
+
+        @Override
+        public String type() {
+            return BoosterService.STAFF_JOB;
+        }
+
+        @Override
+        public Instant run(long boosterId) {
+            campaigns.applyBooster(boosterId);
+            return null;
+        }
     }
 
     @Override

@@ -26,6 +26,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.DoublePredicate;
+import java.util.function.Predicate;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -204,7 +205,7 @@ public class MissionGenerator implements JobHandler {
             return null;
         }
         if (player.maxWaiting == 0 || missions.unattendedSince(userId, Instant.EPOCH) < player.maxWaiting) {
-            create(userId, all, own, random -> random < callShare(userId));
+            create(userId, all, own, v -> true, random -> random < callShare(userId));
         }
         db.sql("UPDATE users SET last_generated_at = :now WHERE id = :id")
                 .param("now", Sql.ts(Sql.now())).param("id", userId).update();
@@ -213,39 +214,41 @@ public class MissionGenerator implements JobHandler {
         return Sql.now().plusMillis(Math.max(1000, Math.round(seconds * 1000)));
     }
 
-    /** Neuer Einsatz für die Disponenten eines Spielers, der nicht da ist. Notrufe gibt es dabei nicht. */
-    Optional<Long> spawn(long userId) {
+    /** Neuer Einsatz für die Disponenten eines Spielers, der nicht da ist. Notrufe gibt es dabei nicht. Er entsteht bei einer dieser Wachen und passt zu ihren Fahrzeugen. */
+    Optional<Long> spawn(long userId, Set<Long> stations) {
         List<Building> all = buildings.usableBy(userId);
-        List<Building> own = generating(userId, all);
-        return own.isEmpty() ? Optional.empty() : create(userId, all, own, random -> false);
+        List<Building> own = generating(userId, all).stream().filter(b -> stations.contains(b.id())).toList();
+        return own.isEmpty() ? Optional.empty() : create(userId, all, own, v -> stations.contains(v.buildingId()), random -> false);
     }
 
     /** Erzeugt einen Einsatz, wenn eine der Wachen noch einen mehr haben darf. */
-    private Optional<Long> create(long userId, List<Building> all, List<Building> own, DoublePredicate asCall) {
+    private Optional<Long> create(long userId, List<Building> all, List<Building> own, Predicate<Vehicle> counts, DoublePredicate asCall) {
         Map<Long, Long> limits = limits(own);
         Map<Long, Long> open = open(userId);
         List<Building> free = own.stream().filter(b -> open.getOrDefault(b.id(), 0L) < limits.get(b.id())).toList();
         // Einsätze ohne bekannte Wache, etwa nach einem Abriss, belegen die freien Plätze.
         long unknown = missions.countOpen(userId) - open.values().stream().mapToLong(l -> l).sum();
         return unknown < free.stream().mapToLong(b -> limits.get(b.id()) - open.getOrDefault(b.id(), 0L)).sum()
-                ? generate(userId, all, own, free, asCall) : Optional.empty();
+                ? generate(userId, all, own, free, counts, asCall) : Optional.empty();
     }
 
     /**
      * @param all alle nutzbaren Gebäude samt denen des Verbunds, sie schalten Vorlagen frei (Krankentransporte brauchen ein Krankenhaus)
      * @param own Gebäude mit Stellplätzen, bei ihnen entstehen Einsätze
      * @param free Teil davon, der noch einen Einsatz mehr haben darf
+     * @param counts Fahrzeuge, die den Einsatz schaffen müssen
      * @param calls entscheidet über eine Zufallszahl, ob er als Notruf eingeht
      */
-    private Optional<Long> generate(long userId, List<Building> all, List<Building> own, List<Building> free, DoublePredicate calls) {
+    private Optional<Long> generate(long userId, List<Building> all, List<Building> own, List<Building> free, Predicate<Vehicle> counts, DoublePredicate calls) {
         List<StationProfile> usable = profiles(all);
         // Die zusätzlichen Einsätze eines Events mit Gebiet entstehen nur dort.
         List<Building> around = gameEvents.drawArea(positions(own))
                 .map(e -> own.stream().filter(b -> e.covers(b.position())).toList())
                 .filter(l -> l.stream().anyMatch(free::contains)).orElse(own);
+        boolean strict = around.size() < generating(userId, all).size();
         // Ohne Gewässer in der Nähe gibt es zum Beispiel keinen Bootseinsatz. Dann kommt ein anderer dran.
         for (int i = 0; i < ATTEMPTS; i++) {
-            Pick pick = pick(userId, usable, around, around.size() < own.size(), free);
+            Pick pick = pick(userId, usable, around, strict, free, counts);
             if (pick == null) {
                 return Optional.empty();
             }
@@ -304,7 +307,7 @@ public class MissionGenerator implements JobHandler {
     /** Vorlagen, die der Spieler ohne Events bekommen kann. */
     public List<MissionTemplate> possible(long userId) {
         List<StationProfile> usable = profiles(buildings.usableBy(userId));
-        Fleet fleet = fleet(userId);
+        Fleet fleet = fleet(userId, v -> true);
         return catalog.missionTemplates().stream().filter(t -> isPossible(t, usable, fleet)).toList();
     }
 
@@ -326,12 +329,13 @@ public class MissionGenerator implements JobHandler {
         return list.stream().map(b -> StationProfile.of(b, catalog)).toList();
     }
 
-    private Fleet fleet(long userId) {
+    /** Freigeschaltet wird nach allen Fahrzeugen, schaffen müssen es die mitgezählten. */
+    private Fleet fleet(long userId, Predicate<Vehicle> counts) {
         List<Vehicle> own = vehicles.ofUser(userId);
         Map<String, Integer> perOrg = new HashMap<>();
         own.forEach(v -> perOrg.merge(catalog.vehicleType(v.typeId()).org(), 1, Integer::sum));
-        return new Fleet(perOrg, missionService.dependable(own.stream().filter(v -> !v.offDuty()).toList()),
-                care.ability(userId));
+        return new Fleet(perOrg, missionService.dependable(own.stream().filter(v -> !v.offDuty()).filter(counts).toList()),
+                care.ability(userId, counts));
     }
 
     private static List<LatLon> positions(List<Building> list) {
@@ -374,11 +378,12 @@ public class MissionGenerator implements JobHandler {
      * @param around   Wachen, bei denen der Einsatz entstehen darf
      * @param strict   nur Vorlagen, zu denen eine dieser Wachen passt
      * @param free     nur Vorlagen, für die eine dieser Wachen in Frage kommt
+     * @param counts   Fahrzeuge, die den Einsatz schaffen müssen
      */
     private Pick pick(long userId, List<StationProfile> usable, List<Building> around, boolean strict,
-                      List<Building> free) {
+                      List<Building> free, Predicate<Vehicle> counts) {
         List<Station> stations = stations(around);
-        Fleet fleet = fleet(userId);
+        Fleet fleet = fleet(userId, counts);
         Map<String, Integer> boost = new HashMap<>();
         Stream.concat(catalog.missionTemplates().stream(), catalog.seasonalTemplates().stream()).forEach(t -> {
             int factor = gameEvents.templateFactor(t.key(), positions(near(t, stations)));

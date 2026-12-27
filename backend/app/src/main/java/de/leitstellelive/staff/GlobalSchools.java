@@ -201,7 +201,7 @@ public class GlobalSchools implements JobHandler {
     private void clear(long plan, boolean open) {
         occupied(plan);
         db.sql("DELETE FROM courses c WHERE global_course_id = :id AND (:open OR starts_at <= :now) "
-                        + "AND NOT EXISTS (SELECT 1 FROM personnel p WHERE p.course_id = c.id)")
+                        + "AND NOT EXISTS (SELECT 1 FROM personnel p WHERE p.course_id = c.id) AND NOT EXISTS (SELECT 1 FROM vehicles v WHERE v.course_id = c.id)")
                 .param("id", plan).param("open", open).param("now", Sql.ts(Sql.now())).update();
     }
 

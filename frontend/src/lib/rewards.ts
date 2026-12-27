@@ -12,9 +12,9 @@ export const KIND_EFFECT: Record<BoosterKind, string> = {
   SPEED: 'Fahrten, die in dieser Zeit beginnen, sind entsprechend schneller am Ziel.',
   WORK: 'Einsätze werden schneller abgearbeitet, auch schon laufende. Gilt nicht für globale Großschadenslagen.',
   CREDITS: 'Mehr Credits für Einsätze, Transporte und versorgte Patienten.',
-  BUILD: 'Bauarbeiten, die in dieser Zeit beginnen, sind schneller fertig.',
+  BUILD: 'Bauarbeiten, die schon laufen oder in dieser Zeit beginnen, sind schneller fertig.',
   TRAINING: 'Lehrgänge, die in dieser Zeit beginnen, dauern kürzer.',
-  STAFF: 'Personalwerbung und Öffentlichkeitsarbeit, die in dieser Zeit beginnen, sind schneller fertig und bringen mehr Leute.',
+  STAFF: 'Personalwerbung und Öffentlichkeitsarbeit, die schon laufen oder in dieser Zeit beginnen, sind schneller fertig und bringen mehr Leute.',
 }
 export const KINDS = Object.keys(KIND_NAME) as BoosterKind[]
 

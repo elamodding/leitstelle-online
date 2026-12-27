@@ -168,6 +168,20 @@ public class AssetController {
         });
     }
 
+    /** @param centerId zuständige Leitstelle, {@code null}: die nächste */
+    record CenterRequest(Long centerId) {
+    }
+
+    @PutMapping("/buildings/{id}/center")
+    @Requires(PLAYERS_EDIT)
+    @Transactional
+    public Building assignCenter(@AuthenticationPrincipal SessionUser admin, @PathVariable long id, @RequestBody CenterRequest body) {
+        Building before = playerBuilding(admin, id);
+        Building after = buildings.assignCenter(before.userId(), Set.of(id), body.centerId).get(0);
+        log(admin, "Leitstelle zugeordnet", after, before.centerId(), after.centerId());
+        return after;
+    }
+
     @DeleteMapping("/buildings/{id}")
     @Requires({PLAYERS_EDIT, ALLIANCES})
     @Transactional

@@ -27,9 +27,12 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.TreeMap;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -57,6 +60,7 @@ public class BuildingService {
      * @param equipment Anhänger, Abrollbehälter und Rollcontainer dieser Wache
      * @param specialization Erweiterung, die die Wache auf bestimmte Einsätze beschränkt, sonst {@code null}
      * @param control  Leitstelle mit ihren Disponenten, sonst {@code null}
+     * @param centerId Leitstelle, die der Spieler dieser Wache gegeben hat, sonst {@code null}. Zuständig ist dann {@link Centers}
      * @param constructions laufende Bauarbeiten. Ein neues Gebäude hat bis zum Ende seines Baus keine Ausstattung
      */
     public record Building(long id, long userId, long typeId, String name, String place, double lat, double lon,
@@ -65,7 +69,8 @@ public class BuildingService {
                            int seats, List<Course> courses, Long allianceId, boolean volunteer,
                            Instant staffingLockedUntil, Campaign campaign, boolean duty, Muster muster,
                            List<Construction> constructions, Map<String, Integer> bonuses, List<Equipment> equipment,
-                           String specialization, Control control, int sharedRooms, long courseFee) {
+                           String specialization, Control control, int sharedRooms, long courseFee,
+                           Long centerId) {
         public LatLon position() {
             return new LatLon(lat, lon);
         }
@@ -139,7 +144,7 @@ public class BuildingService {
     private static final String SELECT = """
             SELECT b.id, b.user_id, b.alliance_id, b.type_id, b.name, b.place, ST_Y(b.geom::geometry) AS lat,
                    ST_X(b.geom::geometry) AS lon, b.level, b.extensions_json, b.specialization, b.bonus_slots, b.volunteer,
-                   b.volunteer_changed_at, b.shared_rooms, b.course_fee, b.duty_seed, b.muster_json, b.control_kind,
+                   b.volunteer_changed_at, b.shared_rooms, b.course_fee, b.duty_seed, b.muster_json, b.control_kind, b.center_id,
                    (SELECT jsonb_build_object('id', c.id, 'kind', c.kind, 'strength', c.strength, 'days', c.days,
                         'reason', c.reason, 'ratedBy', c.rated_by, 'joined', c.joined, 'startedAt', c.started_at,
                         'endsAt', c.ends_at)
@@ -332,6 +337,34 @@ public class BuildingService {
         db.sql("UPDATE buildings SET control_kind = :kind WHERE id = :id").param("kind", kind).param("id", buildingId).update();
         changed(building);
         return find(buildingId).orElseThrow();
+    }
+
+    /**
+     * Ordnet Wachen einer Leitstelle zu.
+     *
+     * @param centerId {@code null}: wieder die nächste
+     */
+    @Transactional
+    public List<Building> assignCenter(long userId, Set<Long> stations, Long centerId) {
+        // Alle vorab in fester Reihenfolge sperren, wie beim Alarmieren. Sonst warteten zwei Aufrufe aufeinander.
+        TreeSet<Long> locked = new TreeSet<>(stations);
+        if (centerId != null) {
+            locked.add(centerId);
+        }
+        db.sql("SELECT id FROM buildings WHERE user_id = :user AND id IN (:ids) ORDER BY id FOR UPDATE").param("user", userId)
+                .param("ids", locked.isEmpty() ? Set.of(0L) : locked).query(Long.class).list();
+        List<Building> own = ofUser(userId);
+        if (centerId != null && Centers.of(own).stream().noneMatch(c -> c.id() == centerId)) {
+            throw ApiException.notFound("Leitstelle nicht gefunden.");
+        }
+        if (!own.stream().map(Building::id).collect(Collectors.toSet()).containsAll(stations)) {
+            throw ApiException.notFound("Wache nicht gefunden.");
+        }
+        List<Building> before = own.stream().filter(b -> stations.contains(b.id()) && !Objects.equals(b.centerId(), centerId)).toList();
+        before.forEach(b -> db.sql("UPDATE buildings SET center_id = :center WHERE id = :id")
+                .param("center", centerId, Types.BIGINT).param("id", b.id()).update());
+        before.forEach(this::changed);
+        return ofUser(userId).stream().filter(b -> stations.contains(b.id())).toList();
     }
 
     /** Benennt ein Gebäude um. Der Aufrufer hat das Recht geprüft. */
@@ -655,7 +688,7 @@ public class BuildingService {
                 json.read(rs.getString("equipment"), EQUIPMENT), rs.getString("specialization"),
                 !type.capacity().controlCenter() && built.stream().noneMatch(Catalog.Extension::controlCenter) ? null : new Control(Optional.ofNullable(rs.getString("control_kind")).orElse("ILS"),
                         json.read(rs.getString("dispatchers"), DISPATCHERS)),
-                rs.getInt("shared_rooms"), rs.getLong("course_fee"));
+                rs.getInt("shared_rooms"), rs.getLong("course_fee"), Sql.nullableLong(rs, "center_id"));
     }
 
     private static Map<String, Integer> bonuses(Catalog.BuildingType type, List<Catalog.Extension> built) {

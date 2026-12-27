@@ -669,6 +669,7 @@ passt sie nicht aufs Fahrzeug oder ist dieses unterwegs: 409. Fremde oder unbeka
 | `PUT /api/v1/buildings/{id}/name` | `{ "name" }` benennt um, höchstens 60 Zeichen. Antwort: Gebäude |
 | `GET /api/v1/buildings/{id}/relocation` | `{ "fee", "freeUntil", "nextAt" }`. `nextAt` nur, wenn das Gebäude erst dann wieder verschoben werden kann |
 | `PUT /api/v1/buildings/{id}/position` | `{ "lat", "lon", "fee" }` verschiebt das Gebäude samt Fahrzeugen. `fee` ist der bestätigte Preis, ist er inzwischen höher: 409. Auch 409, solange Fahrzeuge unterwegs sind oder ein Lehrgang läuft |
+| `PUT /api/v1/stations/center` | `{ "stations": [1, 2], "centerId": 7 }` ordnet eigene Wachen einer eigenen Leitstelle zu, ohne `centerId` ist wieder die nächste zuständig. Antwort: die geänderten Gebäude mit `centerId`. 404 bei fremden Wachen und wenn das Gebäude keine Leitstelle ist |
 | `DELETE /api/v1/buildings/{id}?fee=0` | Reißt ab. `fee` ist die bestätigte Gebühr, ist sie inzwischen höher: 409. Auch 409, solange Fahrzeuge unterwegs sind, Transporte dorthin laufen, ein Lehrgang läuft oder (vor `freeUntil`) Grundpersonal auf eine andere Wache verlegt ist |
 
 Bis `freeUntil` (`limits.refundHours`) ist der Abriss frei, alle Ausgaben für das Gebäude und dort gekaufte, noch dort stehende Fahrzeuge kommen zurück. Danach kostet er
@@ -1826,6 +1827,7 @@ Ohne Bezahlung. Bei Verbundsgebäuden gilt `ALLIANCES` statt `PLAYERS_EDIT`.
 | `POST /buildings` | `{ "userId" oder "allianceId", "type", "name", "lat", "lon" }` |
 | `PUT /buildings/{id}` | `{ "name", "level": 0, "extensions": [ ] }` (Stufe 0 bis 20) |
 | `PUT /buildings/{id}/position` | `{ "lat", "lon" }` |
+| `PUT /buildings/{id}/center` | `{ "centerId" }`, `null` = automatisch die nächste Leitstelle. Nur Gebäude von Spielern |
 | `DELETE /buildings/{id}` | 409, solange Fahrzeuge unterwegs sind oder Transporte dorthin laufen |
 | `POST /vehicles` | `{ "buildingId", "type" }` |
 | `PUT /vehicles/{id}/callsign` | `{ "callsign" }` |

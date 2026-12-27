@@ -214,6 +214,8 @@ export const api = {
   hireDispatcher: (id: number) => request<Building>('POST', `/api/v1/buildings/${id}/dispatchers`),
   dismissDispatcher: (id: number, dispatcher: number) =>
     request<Building>('DELETE', `/api/v1/buildings/${id}/dispatchers/${dispatcher}`),
+  /** Ohne `centerId` ist wieder die nächste Leitstelle zuständig. */
+  assignCenter: (stations: number[], centerId?: number) => request<Building[]>('PUT', '/api/v1/stations/center', { stations, centerId }),
   /** Zuletzt automatisch disponierte Einsätze. */
   dispatched: () => request<DispatchEntry[]>('GET', '/api/v1/dispatched'),
   setStaffing: (id: number, volunteer: boolean) =>

@@ -177,6 +177,42 @@ class RewardTest extends AdminFixtures {
         assertThat(audit(admin, "player", player.id).get(0).get("action").asText()).isEqualTo("Booster beendet");
     }
 
+    /** Er halbiert die Restzeit genau einmal, auch wenn danach noch einer folgt. */
+    @Test
+    void buildBoosterShortensRunningWork() {
+        Client player = settled();
+        long station = station(player);
+        long work = db.sql("INSERT INTO constructions (building_id, kind, started_at, ends_at) VALUES (:id, 'LEVEL', now() - interval '1 hour', "
+                + "now() + interval '10 hours') RETURNING id").param("id", station).query(Long.class).single();
+        ok(use(player, give(player, "BUILD", "PLAYER")));
+        String left = "SELECT CAST(extract(epoch FROM ends_at - now()) / 60 AS int) FROM constructions WHERE id = :id";
+        eventually().until(() -> value(left, work, Integer.class) < 301);
+        assertThat(value(left, work, Integer.class)).isBetween(298, 300);
+
+        long next = give(player, "BUILD", "PLAYER");
+        ok(use(player, next));
+        db.sql("UPDATE boosters SET starts_at = now() WHERE id = :id").param("id", next).update();
+        db.sql("UPDATE jobs SET run_at = now() WHERE type = 'construction.booster' AND ref_id = :id").param("id", next).update();
+        eventually().until(() -> value("SELECT count(*) = 0 FROM jobs WHERE type = 'construction.booster' AND ref_id = :id", next, Boolean.class));
+        assertThat(value(left, work, Integer.class)).as("kein zweites Mal").isBetween(298, 300);
+        assertThat(value("SELECT count(*) FROM jobs WHERE type = 'building.construction' AND ref_id = :id AND run_at < now() + interval '6 hours'", work, Long.class)).isOne();
+    }
+
+    @Test
+    void staffBoosterHelpsRunningCampaigns() {
+        Client player = settled();
+        long station = station(player);
+        long campaign = db.sql("INSERT INTO campaigns (user_id, building_id, kind, state, strength, days, planned, reported, joined, started_at, ends_at) "
+                        + "VALUES (:user, :id, 'PAID', 'RUNNING', 3, 1, 20, 10, 10, now() - interval '6 hours', now() + interval '6 hours') RETURNING id")
+                .param("user", player.id).param("id", station).query(Long.class).single();
+        ok(use(player, give(player, "STAFF", "PLAYER")));
+        eventually().until(() -> value("SELECT pace = 2 FROM campaigns WHERE id = :id", campaign, Boolean.class));
+        assertThat(value("SELECT planned FROM campaigns WHERE id = :id", campaign, Integer.class)).isEqualTo(30);
+        assertThat(value("SELECT CAST(extract(epoch FROM ends_at - now()) / 60 AS int) FROM campaigns WHERE id = :id", campaign, Integer.class)).isBetween(178, 180);
+        assertThat(value("SELECT CAST(round(30 * extract(epoch FROM now() - started_at) / extract(epoch FROM ends_at - started_at)) AS int) FROM campaigns WHERE id = :id",
+                campaign, Integer.class)).as("bis jetzt gleich viele").isEqualTo(10);
+    }
+
     @Test
     void speedBoosterHalvesTheTrip() {
         Client player = player();

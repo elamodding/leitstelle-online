@@ -3,6 +3,7 @@ package de.leitstellelive.it;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import de.leitstellelive.staff.CourseService;
 import de.leitstellelive.users.Role;
 import java.time.Instant;
 import java.util.List;
@@ -10,9 +11,13 @@ import java.util.Map;
 import java.util.stream.StreamSupport;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 
 /** Ein Fahrzeug bringt die Teilnehmer zur Schule, wartet dort im Status 6 und fährt sie wieder heim. */
 class CourseTripTest extends AdminFixtures {
+
+    @Autowired
+    CourseService courses;
 
     @AfterEach
     void normalDuration() {
@@ -125,6 +130,49 @@ class CourseTripTest extends AdminFixtures {
         ok(admin(Role.ADMIN).post(ADMIN + "/vehicles/" + carrier + "/reset", null));
         assertThat(onTrip(carrier)).isFalse();
         assertThat(status(carrier)).isEqualTo(2);
+        assertThat(crew(carrier)).isEqualTo(9);
+    }
+
+    /** Nach der Absage fährt das Fahrzeug mit allen heim, egal ob es noch unterwegs war oder schon an der Schule wartete. */
+    @Test
+    void afterCancellingEverybodyComesHome() {
+        Client player = rich();
+        long station = station(player);
+        long school = school(player);
+        long carrier = bought(player, station, "lf-20");
+        for (boolean waiting : new boolean[]{true, false}) {
+            travelMillis = waiting ? 300 : 3_000;
+            ok(player.post("/api/v1/buildings/" + school + "/courses", Map.of("training", "gefahrgut", "ids",
+                    crewOf(carrier).subList(0, 2), "vehicleIds", List.of(carrier), "waitMinutes", 60)));
+            if (waiting) {
+                eventually().until(() -> value("SELECT arrive_at IS NULL FROM vehicles WHERE id = :id", carrier, Boolean.class));
+            }
+            ok(delete(player, "/api/v1/courses/" + courseAt(school)));
+            awaitStatus(carrier, 2);
+            assertThat(onTrip(carrier)).isFalse();
+            assertThat(crew(carrier)).isEqualTo(9);
+            assertThat(shown(player, carrier).hasNonNull("courseId")).isFalse();
+        }
+    }
+
+    /** Der Lehrgang ist weg, aber niemand hat die Rückfahrt geplant. */
+    @Test
+    void strandedVehiclesAreBroughtHome() {
+        Client player = rich();
+        long station = station(player);
+        long school = school(player);
+        long carrier = bought(player, station, "lf-20");
+        travelMillis = 300;
+        ok(start(player, school, "gefahrgut", crewOf(carrier).subList(0, 2), carrier));
+        eventually().until(() -> value("SELECT arrive_at IS NULL FROM vehicles WHERE id = :id", carrier, Boolean.class));
+        courses.bringHome();
+        assertThat(value("SELECT course_id IS NOT NULL FROM vehicles WHERE id = :id", carrier, Boolean.class)).as("Unterricht läuft").isTrue();
+
+        db.sql("DELETE FROM courses WHERE building_id = :id").param("id", school).update();
+        assertThat(onTrip(carrier)).isTrue();
+        courses.bringHome();
+        awaitStatus(carrier, 2);
+        assertThat(onTrip(carrier)).isFalse();
         assertThat(crew(carrier)).isEqualTo(9);
     }
 
