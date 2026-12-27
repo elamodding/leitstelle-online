@@ -60,7 +60,9 @@ public class Journeys {
         double boost = boost(userId) * weather.speedFactor(to, Sql.now(), type.isAirborne());
         Optional<Route> route = type.isAirborne() ? Optional.of(Route.straight(from, to, type.airSpeed() * boost))
                 : routing.route(from, to).map(r -> {
-                    Route road = traffic.through(r, from, to, emergency).faster(tempo(emergency) * pace(type, emergency)).capped(topSpeed(type, emergency));
+                    Route road = traffic.through(r, from, to, emergency).faster(tempo(emergency) * pace(type, emergency));
+                    double most = topSpeed(type, emergency);
+                    road = emergency ? road.cappedWithBraking(most) : road.capped(most);
                     return (emergency ? road : lights.through(road)).faster(boost);
                 });
         return route.map(r -> r.withEmergency(emergency));

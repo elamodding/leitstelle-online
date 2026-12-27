@@ -148,6 +148,19 @@ class FireDepotTest extends AdminFixtures {
     }
 
     @Test
+    void volunteersStayAtTheirStation() {
+        depot("[\"fahrzeugwerkstatt\"]");
+        db.sql("UPDATE buildings SET volunteer = true WHERE id = :id").param("id", station).update();
+        personnel.refresh(car);
+        int crew = vehicles.find(car).orElseThrow().crew();
+        assertThat(crew).isPositive();
+        ok(refit(player, car, Map.of("TANK", 5), cost(car, "TANK", 5)));
+        assertThat(vehicles.find(car).orElseThrow().crew()).as("die Werkstatt holt es ab").isZero();
+        finish(car);
+        assertThat(vehicles.find(car).orElseThrow().crew()).isEqualTo(crew);
+    }
+
+    @Test
     void aCancelledRefitIsPaidBack() {
         depot("[\"fahrzeugwerkstatt\"]");
         long before = credits(player);

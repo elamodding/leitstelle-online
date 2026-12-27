@@ -27,7 +27,7 @@ Stand 2026-12-27.
 - **Jeder Fahrzeugtyp hat eigene Grenzen:** Was höchstens geht, steht neben dem Regler. Ein Tempo wie 400 km/h ist nicht möglich
 - **Preis:** Jeder Bereich hat seine eigene Preisklasse, und jedes weitere Prozent kostet mehr als das davor. Du siehst den Preis, während du am Regler ziehst
 - **Das Fahrzeug fährt hin:** Es fährt mit seiner Besatzung zur nächsten eigenen Fahrzeugwerkstatt mit freiem Platz, steht dort je nach Umfang zwischen 15 Minuten und 12 Stunden und fährt danach
-  heim. So lange ist es im Status 6
+  heim. So lange ist es im Status 6. Fahrzeuge ohne Besatzung und die der Ehrenamtlichen holt die Werkstatt selbst ab, die Leute bleiben auf der Wache
 - **Abbrechen** geht jederzeit. Du bekommst alles zurück, und das Fahrzeug fährt heim
 - **Was ist mit meinen alten Stufen?** Sie bleiben erhalten und sind jetzt in Prozent angegeben. Auch Umrüstungen, die gerade laufen, werden fertig
 - **Wo?** Fahrzeug öffnen, Abschnitt „Umrüsten“

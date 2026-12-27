@@ -96,7 +96,7 @@ const cancel = () => run(() => api.cancelRefit(props.vehicle.id))
       </template>
       <button v-else class="btn btn-small btn-primary" :disabled="busy || blocked || poor" :title="poor ? 'Dafür reichen deine Credits nicht' : undefined" @click="asking = true">In die Werkstatt schicken</button>
     </p>
-    <p v-if="!running" class="muted">Jedes weitere Prozent kostet mehr als das davor. Das Fahrzeug fährt mit seiner Besatzung ins Zentrum, bleibt dort bis zum Ende der Arbeit und fährt wieder heim. So lange steht es im Status 6. Beim Verkauf gibt es für Umrüstungen nichts zurück.</p>
+    <p v-if="!running" class="muted">Jedes weitere Prozent kostet mehr als das davor. Das Fahrzeug fährt mit seiner Besatzung ins Zentrum, bleibt dort bis zum Ende der Arbeit und fährt wieder heim. So lange steht es im Status 6. Fahrzeuge ohne Besatzung und die der Ehrenamtlichen holt die Werkstatt ab. Beim Verkauf gibt es für Umrüstungen nichts zurück.</p>
   </div>
   <p v-else class="refit muted">Wird geladen …</p>
 </template>

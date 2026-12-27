@@ -71,7 +71,9 @@ final class MissionJobs {
             if (vehicle.schoolTrip()) {
                 // Dieselbe Art Fahrt führt auch in die Werkstatt.
                 if (!refits.arrive(vehicle)) {
-                    courses.arrive(vehicle);
+                    // Wurde die Umrüstung eben erst abgebrochen, ist es schon auf dem Heimweg.
+                    vehicles.find(vehicleId).filter(v -> v.schoolTrip() && v.arriveAt() != null && !v.arriveAt().isAfter(Sql.now()))
+                            .ifPresent(courses::arrive);
                 }
             } else if (vehicle.status() == 3) {
                 missions.arrive(vehicle.missionId(), vehicleId);

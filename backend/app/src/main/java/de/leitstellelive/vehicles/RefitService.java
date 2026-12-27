@@ -227,6 +227,10 @@ public class RefitService implements JobHandler {
         } else {
             vehicles.update(vehicle, 6, null, vehicle.position(), route, now, arrive);
             vehicles.setSchoolTrip(vehicle.id(), true, null);
+            if (buildings.find(vehicle.buildingId()).orElseThrow().volunteer()) {
+                // Ehrenamtliche fahren nicht mit, sonst fehlten sie auf der Wache oder säßen in zwei Fahrzeugen. Die Werkstatt holt es ab.
+                vehicles.setCrew(vehicle.id(), 0, Map.of(), 6);
+            }
             jobs.schedule(VehicleService.ARRIVE_JOB, vehicle.id(), arrive);
             events.publishEvent(new VehicleChanged(userId, vehicle.id()));
         }
