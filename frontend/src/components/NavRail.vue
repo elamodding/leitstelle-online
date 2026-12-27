@@ -8,7 +8,9 @@ import { readyRewards } from '@/lib/rewards'
 import { useBoard } from '@/board'
 import { useFriends } from '@/friends'
 import { useBank } from '@/lists'
+import { secondMode } from '@/lib/second'
 import { useQuests } from '@/quests'
+import { useSecond } from '@/second'
 import NavGroup from './NavGroup.vue'
 import UiIcon from './UiIcon.vue'
 
@@ -20,6 +22,7 @@ const quests = useQuests()
 const board = useBoard()
 const friends = useFriends()
 const bank = useBank()
+const second = useSecond()
 /** Einfache Ansicht: Seltenes steckt hinter „Mehr“. Lektionen, die dorthin zeigen, klappen es auf. */
 const more = ref(false)
 const all = computed(() => !game.simple || more.value || guide.lesson?.key === 'aao' || guide.lesson?.key === 'alliance')
@@ -119,6 +122,7 @@ onBeforeUnmount(() => document.removeEventListener('click', outside))
     <NavGroup icon="sliders" label="Einstellungen" :title="game.me?.name" :open="group === 'settings'" @update:open="toggle('settings')($event)">
       <button class="item" @click="game.dialog = { kind: 'settings' }"><UiIcon name="person" :size="20" /><span>Spiel und Konto</span></button>
       <button class="item wide-only" title="Fenster verschieben, ein- und ausblenden" @click="game.dialog = { kind: 'layout' }"><UiIcon name="windows" :size="20" /><span>Fenster</span></button>
+      <button v-if="second.available && secondMode !== 'off'" class="item wide-only" :title="secondMode === 'map' ? 'Karte auf dem zweiten Monitor zeigen' : 'Listen auf dem zweiten Monitor zeigen'" @click="second.open"><UiIcon name="windows" :size="20" /><span>Zweites Fenster</span></button>
       <button v-if="own && game.has('graphicPacks') && !viewedPlayer" class="item" title="Fahrzeuge, Symbole und Banner gestalten" @click="game.dialog = { kind: 'graphics' }"><UiIcon name="palette" :size="20" /><span>Grafikpacks</span></button>
       <button class="item" @click="game.logout"><UiIcon name="exit" :size="20" /><span>Abmelden</span></button>
     </NavGroup>

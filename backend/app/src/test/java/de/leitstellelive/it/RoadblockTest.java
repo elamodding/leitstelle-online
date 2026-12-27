@@ -76,6 +76,20 @@ class RoadblockTest extends PersonFixtures {
         assertThat(Instant.parse(state.get(0).get("endsAt").asText())).isAfter(Instant.now());
     }
 
+    /** Der Zeitplan findet die Wachen der Spieler, die gerade da sind, und räumt Vergangenes weg. */
+    @Test
+    void everyMinuteLooksAroundActivePlayers() {
+        Client player = rich();
+        building(player, "feuerwache", "Wache");
+        db.sql("UPDATE users SET last_seen = now() WHERE id = :id").param("id", player.id).update();
+        db.sql("INSERT INTO traffic_events (kind, lat, lon, radius, street, ends_at) VALUES ('JAM', 40, 10, 300, 'Alt', now() - interval '1 minute')").update();
+        routing.snaps = p -> Optional.of(new SnappedPoint(p.lat(), p.lon(), "Teststraße", 5));
+        settings.set("traffic.perHour", 60);
+        traffic.minute();
+        settings.set("traffic.perHour", 1.5);
+        assertThat(db.sql("SELECT DISTINCT street FROM traffic_events").query(String.class).list()).containsExactly("Teststraße");
+    }
+
     private boolean arise() {
         return Boolean.TRUE.equals(ReflectionTestUtils.invokeMethod(traffic, "arise", FROM));
     }

@@ -1,12 +1,17 @@
 package de.leitstellelive.core;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import jakarta.annotation.PostConstruct;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.stream.StreamSupport;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
@@ -21,6 +26,20 @@ public class GameSettings {
     public GameSettings(JdbcClient db, Json json) {
         this.db = db;
         this.json = json;
+    }
+
+    /**
+     * Legt neue Einstellungen an, bevor irgendetwas sie liest. Nach einem Update laufen Zeitpläne und Aufträge schon,
+     * während der SeedLoader noch die übrigen Inhalte einspielt.
+     */
+    @PostConstruct
+    void addNew() throws IOException {
+        try (InputStream in = new ClassPathResource("seed/settings.json").getInputStream()) {
+            json.read(new String(in.readAllBytes(), StandardCharsets.UTF_8), JsonNode.class).fields()
+                    .forEachRemaining(e -> db.sql("INSERT INTO game_settings (key, value_json) VALUES (:key, :value::jsonb) ON CONFLICT DO NOTHING")
+                            .param("key", e.getKey()).param("value", e.getValue().toString()).update());
+        }
+        forget();
     }
 
     public long getLong(String key) {

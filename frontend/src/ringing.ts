@@ -2,6 +2,7 @@ import { computed, onUnmounted, watch } from 'vue'
 import { useGame } from './game'
 import { viewedPlayer } from './lib/api'
 import { isUnanswered } from './lib/call'
+import { secondRole } from './lib/second'
 import { playRing } from './lib/sound'
 
 const REPEAT_MS = 3000
@@ -12,7 +13,7 @@ const AUDIBLE_MS = 45_000
 export function useRinging() {
   const game = useGame()
   const recent = (at: string) => game.now - new Date(at).getTime() < AUDIBLE_MS
-  const audible = computed(() => game.sound && !viewedPlayer && ([...game.missions.values()].some((m) => isUnanswered(m) && recent(m.createdAt))
+  const audible = computed(() => game.sound && !secondRole && !viewedPlayer && ([...game.missions.values()].some((m) => isUnanswered(m) && recent(m.createdAt))
     || (game.crewCall?.state === 'RINGING' && recent(game.crewCall.createdAt))))
   let timer: ReturnType<typeof setInterval> | undefined
   watch(audible, (on) => {

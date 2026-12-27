@@ -3,6 +3,7 @@ import { ref, watch } from 'vue'
 import { useGame } from '@/game'
 import { motionOn, setMotion } from '@/lib/motion'
 import { notices, setNotices, supported } from '@/lib/desktop'
+import { secondMode, setSecondMode, type SecondMode } from '@/lib/second'
 import { decoration, snow } from '@/lib/season'
 import BaseDialog from './BaseDialog.vue'
 import AccountBox from './AccountBox.vue'
@@ -78,6 +79,14 @@ async function save() {
       <label class="check"><input type="checkbox" :checked="game.chatSound" @change="game.toggleChatSound" /> Ton bei neuen Chatnachrichten (nur auf diesem Gerät)</label>
       <label v-if="supported" class="check"><input type="checkbox" :checked="notices" @change="toggleNotices" /><span>Hinweise des Browsers, wenn das Spiel im Hintergrund ist (nur auf diesem Gerät) <small class="muted">Bei neuen Einsätzen, Notrufen, Sprechwünschen und wenn dir jemand schreibt.</small></span></label>
       <label class="check"><input v-model="game.darkMap" type="checkbox" /> Dunkle Karte (nur auf diesem Gerät)</label>
+      <label class="wide-only">Zweiter Monitor (nur auf diesem Gerät)
+        <select class="input" :value="secondMode" @change="setSecondMode(($event.target as HTMLSelectElement).value as SecondMode)">
+          <option value="off">Alles in einem Fenster</option>
+          <option value="map">Karte im zweiten Fenster</option>
+          <option value="lists">Einsätze, Wachen, Funk und Chat im zweiten Fenster</option>
+        </select>
+        <small class="muted">Öffnen kannst du es links unter „Einstellungen“ → „Zweites Fenster“. Ist es zu, zeigt dieses hier wieder alles.</small>
+      </label>
       <label v-if="game.has('radioVoice')" class="check"><input type="checkbox" :checked="game.voice" @change="game.toggleVoice" /><span>Angenommene Sprechwünsche mit Stimme hören (nur auf diesem Gerät) <small class="muted">Orte, Rufnamen und Fahrzeuge werden nicht gesprochen, sie stehen im Text.</small></span></label>
       <label v-if="game.has('radioVoice') && game.voice" class="check"><input type="checkbox" :checked="game.ambience" @change="game.toggleAmbience" /><span>Hintergrundgeräusche im Funk (nur auf diesem Gerät) <small class="muted">Feuer, Pumpen, Verkehr oder das Horn eines Fahrzeugs, das gleich eintrifft.</small></span></label>
     </form>
@@ -89,6 +98,7 @@ async function save() {
 </template>
 
 <style scoped>
+@media (max-width: 1199px) { .wide-only { display: none !important; } }
 .form { display: grid; gap: 14px; padding: 16px; }
 .form > label:not(.check) { display: grid; gap: 5px; }
 .check { display: flex; align-items: center; gap: 8px; }

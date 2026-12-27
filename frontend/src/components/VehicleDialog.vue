@@ -235,8 +235,8 @@ const STATES: Record<VehicleMission['state'], string> = { OPEN: 'läuft', DONE: 
 
     <template v-if="partners.length">
       <h3>Fest gekoppelt</h3>
-      <label class="text doctor">
-        <select :value="vehicle.partnerId ?? ''" :disabled="busy" aria-label="Fest gekoppeltes Fahrzeug" @change="pair">
+      <label class="text pair">
+        <select class="input" :value="vehicle.partnerId ?? ''" :disabled="busy" aria-label="Fest gekoppeltes Fahrzeug" @change="pair">
           <option value="">Mit keinem Fahrzeug</option>
           <optgroup v-for="group in partners" :key="group.id" :label="group.name">
             <option v-for="v in group.list" :key="v.id" :value="v.id">{{ v.callsign }}{{ v.partnerId && v.partnerId !== vehicle.id ? ' (schon gekoppelt)' : '' }}</option>
@@ -304,6 +304,7 @@ const STATES: Record<VehicleMission['state'], string> = { OPEN: 'läuft', DONE: 
 </template>
 
 <style scoped>
+.pair { display: grid; gap: 6px; justify-items: start; }
 .picture { display: grid; place-items: center; padding: 14px; background: linear-gradient(var(--surface-3) 0 78%, var(--track) 78%); }
 .picture > * { width: 340px; }
 h3 { padding: 14px 10px 8px; font-size: 15px; }

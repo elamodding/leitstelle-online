@@ -164,12 +164,12 @@ public class Traffic {
 
     /** Räumt Vergangenes weg und lässt in der Nähe der Spieler, die gerade da sind, Neues entstehen. */
     @Scheduled(fixedDelay = 60_000, initialDelay = 60_000)
-    void minute() {
+    public void minute() {
         boolean changed = db.sql("DELETE FROM traffic_events WHERE ends_at <= now()").update() > 0;
         if (settings.getBoolean("feature.traffic")) {
             double chance = settings.getDouble("traffic.perHour") / 60;
             List<LatLon> near = db.sql("""
-                            SELECT DISTINCT ON (u.id) b.lat, b.lon FROM users u JOIN buildings b ON b.user_id = u.id
+                            SELECT DISTINCT ON (u.id) ST_Y(b.geom::geometry), ST_X(b.geom::geometry) FROM users u JOIN buildings b ON b.user_id = u.id
                             WHERE u.last_seen > now() - interval '15 minutes' ORDER BY u.id, random()""")
                     .query((rs, i) -> new LatLon(rs.getDouble(1), rs.getDouble(2))).list();
             for (LatLon home : near) {

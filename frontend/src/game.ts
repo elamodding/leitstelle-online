@@ -14,6 +14,7 @@ import { isEmergency, poseAt } from './lib/route'
 import { isInReach, isMajor, sharedReach } from './lib/mission'
 import { mentions, splitMentions } from './lib/chat'
 import { notifyHidden } from './lib/desktop'
+import { secondRole } from './lib/second'
 import { playAlert } from './lib/sound'
 import { hornOf } from './lib/siren'
 import { canSpeak, playCall, silence, speak, type Speaker } from './speech'
@@ -428,7 +429,12 @@ export const useGame = defineStore('game', () => {
     return Date.now() + clockOffset.value
   }
 
+  /** Gerade wird eine Live-Meldung verarbeitet. */
+  let applying = false
+
   function toast(text: string, kind: Toast['kind'] = 'info') {
+    // Was der Server meldet, steht schon im Hauptfenster.
+    if (applying && secondRole) return
     const id = Date.now() + Math.random()
     toasts.value.push({ id, text, kind })
     setTimeout(() => (toasts.value = toasts.value.filter((t) => t.id !== id)), 5000)
@@ -700,7 +706,14 @@ export const useGame = defineStore('game', () => {
   function receive(event: LiveEvent) {
     lastEvent = Date.now()
     if (pending) pending.push(event)
-    else apply(event)
+    else {
+      applying = true
+      try {
+        apply(event)
+      } finally {
+        applying = false
+      }
+    }
   }
 
   function apply(event: LiveEvent) {
@@ -713,7 +726,7 @@ export const useGame = defineStore('game', () => {
           else if (event.data.special) toast(`${event.data.special === 'EVENT' ? 'Event' : 'Sondereinsatz'}: ${[event.data.keyword, event.data.address].filter(Boolean).join(', ')}`)
           else if (event.data.major) toast(`Großlage für den Verbund: ${event.data.keyword}, ${event.data.address}`)
           // Ein Notruf klingelt, bis jemand abhebt, siehe ringing.ts.
-          if (sound.value && !event.data.call) playAlert()
+          if (sound.value && !secondRole && !event.data.call) playAlert()
           const { id, call, keyword, address } = event.data
           notifyHidden('mission', call ? 'Ein Notruf wartet' : `Neuer Einsatz: ${keyword}`, address, () => (dialog.value = { kind: 'mission', id }))
         }
@@ -741,7 +754,7 @@ export const useGame = defineStore('game', () => {
           if (putNewer(missions, event.data) && concerned && before && news) {
             const what = old?.call ? 'Lage anders als gemeldet' : 'Lage verschärft'
             toast(`${what}: ${event.data.keyword}, ${event.data.address}`, 'error')
-            if (sound.value) playAlert()
+            if (sound.value && !secondRole) playAlert()
           }
         }
         break
@@ -755,7 +768,7 @@ export const useGame = defineStore('game', () => {
         break
       case 'admin.notice':
         notice.value = event.data.text
-        if (sound.value) playAlert()
+        if (sound.value && !secondRole) playAlert()
         break
       case 'inbox.updated':
         if (event.data.unread > inboxUnread.value) toast('Neue Nachricht im Postfach')
@@ -896,7 +909,7 @@ export const useGame = defineStore('game', () => {
           const started = same ? event.data.event : undefined
           if (started && started.id !== running?.id) {
             toast(`Verbandsevent „${started.name}“ hat begonnen. Bis ${formatClock(started.endsAt)} Uhr gibt es laufend Einsätze für euch alle.`, 'success')
-            if (sound.value) playAlert()
+            if (sound.value && !secondRole) playAlert()
           } else if (running && !started) toast(`Verbandsevent „${running.name}“ ist zu Ende. Offene Einsätze könnt ihr noch abarbeiten.`)
           alliance.value = treasury === undefined ? event.data : { ...event.data, treasury }
           if (changed) {
@@ -930,7 +943,7 @@ export const useGame = defineStore('game', () => {
         if (!event.data.deleted) {
           chat.value = [...chat.value, event.data].sort((a, b) => a.id - b.id).slice(-CHAT_LIMIT)
           if (!isMine(event.data) && !ignored.value.has(event.data.userId)) {
-            if (chatSound.value) playAlert()
+            if (chatSound.value && !secondRole) playAlert()
             if (event.data.recipientId || mentions(splitMentions(event.data.text, alliance.value?.members.map((m) => m.name) ?? []), me.value?.name)) {
               notifyHidden('chat', `${event.data.author} schreibt dir`, event.data.text)
             }
@@ -1103,7 +1116,7 @@ export const useGame = defineStore('game', () => {
   /** Gesprochen wird nur, was der Spieler angenommen hat. Ein neuer Sprechwunsch meldet sich bloß mit einem Ton. */
   function hearRadio(message: RadioMessage) {
     if (message.status === 5 && (message.request || vehicles.value.get(message.vehicleId)?.status !== 6)) {
-      if (sound.value && !viewedPlayer) playCall()
+      if (sound.value && !secondRole && !viewedPlayer) playCall()
       const vehicle = vehicles.value.get(message.vehicleId)
       if (vehicle) notifyHidden('radio', `Sprechwunsch: ${vehicle.callsign}`, message.text, message.missionId ? () => (dialog.value = { kind: 'mission', id: message.missionId! }) : undefined)
       return
@@ -1260,7 +1273,8 @@ export const useGame = defineStore('game', () => {
       || (before.state === 'ACTIVE' && call.state === 'RINGING'))) return
     if (before?.id === call.id) {
       const reply = call.talk.length > before.talk.length ? call.talk.at(-1)!.reply : before.opening ? undefined : call.opening
-      if (reply) say(reply, { missionId: call.missionId, vehicleId: call.vehicleId }, true)
+      // Mit zwei Fenstern spricht nur das, in dem das Gespräch offen ist.
+      if (reply && (!secondRole || dialog.value?.kind === 'crewCall')) say(reply, { missionId: call.missionId, vehicleId: call.vehicleId }, true)
     }
     crewCall.value = ended(call) && dialog.value?.kind !== 'crewCall' ? undefined : call
   }

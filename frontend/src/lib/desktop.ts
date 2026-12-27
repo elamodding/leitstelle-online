@@ -1,5 +1,6 @@
 import { ref } from 'vue'
 import { viewedPlayer } from './api'
+import { secondRole } from './second'
 
 /** Hinweise des Browsers, wenn das Spiel gerade nicht zu sehen ist. Gilt je Gerät. */
 export const supported = typeof Notification !== 'undefined'
@@ -23,7 +24,7 @@ const last = new Map<string, number>()
 
 /** @param topic gleiche Themen ersetzen sich gegenseitig */
 export function notifyHidden(topic: string, title: string, body: string, open?: () => void) {
-  if (!notices.value || viewedPlayer || !document.hidden || Date.now() - (last.get(topic) ?? 0) < PAUSE_MS) return
+  if (!notices.value || viewedPlayer || secondRole || !document.hidden || Date.now() - (last.get(topic) ?? 0) < PAUSE_MS) return
   last.set(topic, Date.now())
   try {
     const notice = new Notification(title, { body, tag: `leitstelle-${topic}`, icon: '/favicon.svg' })

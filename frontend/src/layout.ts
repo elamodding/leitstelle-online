@@ -2,8 +2,9 @@ import { defineStore } from 'pinia'
 import { computed, ref, shallowRef, watch } from 'vue'
 import { useGame } from './game'
 import { useGuide } from './guide'
+import { useSecond } from './second'
 import { viewedPlayer } from './lib/api'
-import { arrange, dropTarget, float, looseSize, move, normalize, only, raise, resize, revealed, slotsOf, stretch, type Rect, type Splitter, WINDOWS } from './lib/layout'
+import { arrange, dropTarget, float, looseSize, move, normalize, only, raise, resize, revealed, slotsOf, spread, stretch, type Rect, type Splitter, WINDOWS } from './lib/layout'
 import type { Layout, WindowKey, Zone } from './lib/types'
 
 const SAVE_MS = 500
@@ -15,6 +16,7 @@ const WIDE = '(min-width: 1200px)'
 export const useLayout = defineStore('layout', () => {
   const game = useGame()
   const guide = useGuide()
+  const second = useSecond()
   const layout = shallowRef<Layout>(normalize(game.me?.settings.layout))
   const stage = ref({ width: 1200, height: 800 })
   const query = window.matchMedia(WIDE)
@@ -61,8 +63,10 @@ export const useLayout = defineStore('layout', () => {
   /** Bis zur ersten Wache zeigt die Einführung nur die Karte. Ohne sie braucht es die Fenster zum Bauen. */
   const blank = computed(() => game.simple && !guide.own.length && (guide.running || !!game.me?.settings.setup))
   /** In der einfachen Ansicht kommt der Funk erst mit der ersten Meldung dazu und der Chat mit einem Verbund. */
-  const windows = computed<WindowKey[]>(() => blank.value ? [] : WINDOWS.map((w) => w.key)
+  const windows = computed<WindowKey[]>(() => blank.value || !second.parts.lists ? [] : WINDOWS.map((w) => w.key)
     .filter((key) => !game.simple || (key === 'radio' ? game.radio.length > 0 : key === 'chat' ? !!game.alliance : true)))
+  /** Fenster stehen fest: in der Einführung und solange die Karte in einem anderen Fenster ist. */
+  const fixed = computed(() => guided.value || !second.parts.map)
   const shown = computed(() => {
     const all = guided.value ? revealed(layout.value) : layout.value
     return windows.value.length < WINDOWS.length ? only(all, windows.value) : all
@@ -70,9 +74,10 @@ export const useLayout = defineStore('layout', () => {
 
   /** Gerade gezogenes Fenster mit seinem Ziel. */
   const drag = ref<{ key: WindowKey; x: number; y: number; rect: Rect; target?: { zone: Zone; index: number } }>()
-  const isFloating = (key: WindowKey) => shown.value.floating.some((f) => f.key === key)
+  const isFloating = (key: WindowKey) => second.parts.map && shown.value.floating.some((f) => f.key === key)
   const arrangement = computed(() => {
     const { width, height } = stage.value
+    if (!second.parts.map) return spread(windows.value, width, height)
     const d = drag.value
     // Ein freies Fenster folgt dem Zeiger, ein angedocktes bleibt bis zum Loslassen stehen.
     return arrange(d && isFloating(d.key) ? float(shown.value, d.key, d.rect, width, height) : shown.value, width, height)
@@ -113,7 +118,7 @@ export const useLayout = defineStore('layout', () => {
     for (const slot of slotsOf(next)) if (slot.key === key) slot.collapsed = !slot.collapsed
     change(next)
   }
-  const isCollapsed = (key: WindowKey) => slotsOf(shown.value).some((s) => s.key === key && s.collapsed)
+  const isCollapsed = (key: WindowKey) => second.parts.map && slotsOf(shown.value).some((s) => s.key === key && s.collapsed)
   /** @param from Anordnung zu Beginn des Ziehens, `delta` zählt ab dort */
   const resizeFrom = (from: Layout, splitter: Splitter, delta: number) => change(resize(from, splitter, delta, stage.value.width, stage.value.height, only(from, windows.value)))
   const stretchFrom = (from: Layout, key: WindowKey, edges: string, dx: number, dy: number) => change(stretch(from, key, edges, dx, dy, stage.value.width, stage.value.height))
@@ -131,5 +136,5 @@ export const useLayout = defineStore('layout', () => {
     change(float(move(layout.value, key, 'left'), key, { ...size, x: Math.round((width - size.width) / 2), y: Math.round((height - size.height) / 3) }, width, height))
   }
 
-  return { windows, isFloating, stretchFrom, front, nudge, release, layout, shown, stage, wide, guided, drag, arrangement, preview, change, dragTo, drop, toggle, isCollapsed, resizeFrom }
+  return { windows, isFloating, stretchFrom, front, nudge, release, layout, shown, stage, wide, guided, fixed, drag, arrangement, preview, change, dragTo, drop, toggle, isCollapsed, resizeFrom }
 })

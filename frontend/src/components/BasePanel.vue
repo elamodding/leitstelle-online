@@ -12,7 +12,7 @@ const frame = inject(FRAME, undefined)
 const START = 6
 
 function grab(event: PointerEvent) {
-  if (!frame || !layout.wide || layout.guided || event.button !== 0 || (event.target as Element).closest('button:not(.grip), input, select, a, ul')) return
+  if (!frame || !layout.wide || layout.fixed || event.button !== 0 || (event.target as Element).closest('button:not(.grip), input, select, a, ul')) return
   const name = frame.name
   const header = event.currentTarget as HTMLElement
   const stage = header.closest('.stage')?.getBoundingClientRect()
@@ -57,14 +57,14 @@ function byKey(event: KeyboardEvent) {
 
 <template>
   <section class="panel" :class="{ collapsed: frame?.collapsed.value }" :aria-label="title">
-    <header :class="{ movable: frame && layout.wide && !layout.guided }" :title="frame && layout.wide && !layout.guided ? 'Zum Verschieben ziehen' : undefined" @pointerdown="grab">
-      <button v-if="frame && layout.wide && !layout.guided" class="grip" :aria-label="`${props.title} verschieben, mit den Pfeiltasten oder durch Ziehen`" @keydown="byKey"><UiIcon name="grip" /></button>
+    <header :class="{ movable: frame && layout.wide && !layout.fixed }" :title="frame && layout.wide && !layout.fixed ? 'Zum Verschieben ziehen' : undefined" @pointerdown="grab">
+      <button v-if="frame && layout.wide && !layout.fixed" class="grip" :aria-label="`${props.title} verschieben, mit den Pfeiltasten oder durch Ziehen`" @keydown="byKey"><UiIcon name="grip" /></button>
       <h2>{{ title }}</h2>
       <span v-if="count" class="count">{{ count }}</span>
       <span v-if="frame?.collapsed.value && frame.badge.value" class="badge" :aria-label="`${frame.badge.value} neu`">{{ frame.badge.value }}</span>
       <div v-show="!frame?.collapsed.value" class="actions"><slot name="actions" /></div>
       <button
-        v-if="frame && !layout.guided" class="btn btn-small btn-quiet fold" :aria-label="frame.collapsed.value ? `${title} ausklappen` : `${title} einklappen`"
+        v-if="frame && !layout.fixed" class="btn btn-small btn-quiet fold" :aria-label="frame.collapsed.value ? `${title} ausklappen` : `${title} einklappen`"
         :title="frame.collapsed.value ? 'Ausklappen' : 'Einklappen'" @click="layout.toggle(frame.name)"
       >
         <UiIcon :name="frame.collapsed.value ? 'down' : 'up'" />

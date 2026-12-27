@@ -34,6 +34,7 @@ public class SeedLoader implements ApplicationRunner {
     @Override
     @Transactional
     public void run(ApplicationArguments args) throws IOException {
+        // Das meiste hat GameSettings schon angelegt. Nach einem Hard-Reset im laufenden Betrieb fehlt es aber wieder.
         read("settings").fields().forEachRemaining(e -> db.sql("INSERT INTO game_settings (key, value_json) "
                         + "VALUES (:key, :value::jsonb) ON CONFLICT DO NOTHING")
                 .param("key", e.getKey()).param("value", e.getValue().toString()).update());
