@@ -1,5 +1,38 @@
 # Changelog
 
+## 0.71.0
+
+Deine Krankenhäuser leben jetzt: Patienten kommen an, werden untersucht, operiert, verlegt und wieder entlassen.
+
+Stand 2026-12-27.
+
+### Für Spieler
+
+**Klinikbetrieb**
+
+- **Was ist neu?** Bisher lag ein Patient einfach eine Zeit lang im Bett. Jetzt geht jeder seinen eigenen Weg durch die Klinik, passend zur Diagnose: Notaufnahme, Röntgen, Operation, Intensivstation
+  oder Normalstation. Das läuft von selbst, du musst nichts anklicken und kannst nichts falsch machen
+- **Wo sehe ich das?** Öffne ein Krankenhaus und dort die Seite „Klinik“. Alle deine Häuser und die deines Verbunds stehen zusammen unter „Übersicht“ → „Kliniken“
+- **Was zeigt die Seite?** Wie voll jeder Bereich ist, wer gerade wo behandelt wird, wer wartet und wer mit dem Rettungswagen unterwegs ist. Klickst du einen Patienten an, siehst du alle
+  Stationen seiner Behandlung mit Uhrzeit. Darunter stehen die letzten 14 Tage mit Patienten, Einnahmen und Wartezeiten
+- **Patienten, die von selbst kommen:** Neben deinen Einsätzen kommen auch Menschen mit Schnittwunde, Fieber oder Verstauchung zu Fuß in die Notaufnahme. Sie bringen kleine Einnahmen, die einmal
+  in der Stunde auf dein Konto gehen, bei Kliniken des Verbunds in die Verbundskasse. Betten für deine Einsätze nehmen sie nicht weg
+- **Ruf:** Jede Klinik hat einen Ruf von 0 bis 100. Kurze Wartezeiten und passende Fachabteilungen verbessern ihn. Je besser der Ruf, desto mehr Patienten kommen von selbst
+- **Neun neue Erweiterungen:** Zentrale Notaufnahme, OP-Trakt, Radiologie, Zentrallabor, Herzkatheterlabor, Stroke Unit für Schlaganfälle, Kreißsaal, Ambulanzzentrum und Verlegungsdienst. Du baust
+  sie auf der Seite „Ausbau“. Auf jeder Karte steht, was sie bringt, zum Beispiel zwei OP-Säle mehr. Das Bundeswehrkrankenhaus bekommt drei davon
+- **Verlegungen:** Fehlt einem Patienten die richtige Fachabteilung, bringt ihn der Verlegungsdienst in ein anderes Haus von dir oder deinem Verbund, das sie hat. Den Krankenwagen siehst du auf der
+  Karte fahren. Für jede Verlegung gibt es Credits
+- **Wo klemmt es?** Stauen sich Patienten vor einem Bereich oder fehlt oft dieselbe Fachabteilung, sagt dir die Seite „Klinik“, welcher Ausbau hilft
+
+**Außerdem**
+
+- **Karte ohne Linien:** Bei manchen Zoomstufen im Browser oder unter Windows lag ein Gitter aus feinen Linien über der Karte. Das ist behoben
+- **Alles winzig klein?** Mit Strg und dem Mausrad verstellt man leicht den Zoom des Browsers, und der merkt sich das. Ist die Seite sehr stark verkleinert, zeigt das Spiel jetzt oben einen lesbaren Hinweis:
+  Mit Strg und 0 (am Mac Cmd und 0) ist alles wieder normal groß. Willst du es so klein, klickst du auf „So lassen“
+- **NEA 200 behoben:** Der Anhänger mit dem 200-kVA-Aggregat zählt jetzt immer als Netzersatzanlage. Bisher zählte er gar nicht, wenn niemand mit dem passenden Lehrgang an Bord war. Verlangt ein Einsatz
+  ausdrücklich 200 kVA, brauchst du den Lehrgang „Netzersatzanlage 200 kVA“ bei der Feuerwehr oder „Elektroversorgung“ beim THW weiterhin
+- **Updates mit Ansage:** Legt das Team eine Uhrzeit für ein Update fest, siehst du sie vorher oben im Spiel und kannst dich darauf einstellen. Den Hinweis kannst du wegklicken
+
 ## 0.70.0
 
 Stell jeden Ton so laut, wie du ihn magst, oder nimm gleich deine eigenen.
@@ -114,31 +147,36 @@ Stand 2026-12-27.
 - **Wetter:** Es wechselt je Region, bremst bei Glätte und bringt passende Einsätze
 - **Staus und Sperrungen:** Deine Fahrzeuge fahren echte Umleitungen. Mit Blaulicht kommst du viel besser durch
 - **Nicht alles ist wie gemeldet:** Es gibt Fehlalarme, harmlosere und schlimmere Lagen. Bei manchen Einsätzen musst du erst suchen
-- **Selbst ansetzen:** Streifenfahrten auf eigenen Strecken, Kontrollstellen und Übungen
+- **Selbst ansetzen:** Unter „Ansetzen“ in der linken Leiste schickst du Streifen auf eine Strecke, die du selbst auf der Karte festlegst, richtest Kontrollstellen ein oder startest eine Übung
 - **Festgenommene Verletzte:** Eine Streife fährt mit ins Krankenhaus
 
 **Wachen und Fuhrpark**
 
-- **Mögliche Einsätze:** Eine Liste zeigt, was du schon schaffst und was dir für den Rest noch fehlt
-- **Wachen vorplanen:** Merke dir Bauplätze auf der Karte, ohne zu bezahlen
-- **Zurückbauen:** Erweiterungen kannst du wieder abreißen, laufende Bauten abbrechen
-- **Fahrzeuge koppeln:** Wählst du eins aus, kommt das andere mit
-- **Mehrere auf einmal kaufen:** bis zu 20 gleiche Fahrzeuge
+- **Mögliche Einsätze:** Unter „Übersicht“ steht eine Liste aller Einsätze. Du siehst, welche du schon schaffst und welche Fahrzeuge, Lehrgänge oder Wachen dir für den Rest noch fehlen
+- **Wachen vorplanen:** Merke dir beim Bauen einen Platz auf der Karte vor, ohne schon zu bezahlen. Er bleibt als Zeichen auf der Karte, und du baust dort, sobald du genug Credits hast
+- **Zurückbauen:** Auf der Seite „Ausbau“ reißt du Erweiterungen wieder ab, die du nicht mehr brauchst. Einen Teil des Preises bekommst du zurück. Auch laufende Bauten kannst du abbrechen
+- **Fahrzeuge koppeln:** Verbinde zwei Fahrzeuge, die immer zusammen ausrücken sollen, zum Beispiel RTW und NEF. Wählst du beim Alarmieren eins aus, kommt das andere von selbst mit
+- **Mehrere auf einmal kaufen:** Im Kaufmenü stellst du eine Anzahl ein und kaufst bis zu 20 gleiche Fahrzeuge mit einem Klick, solange Stellplätze und Credits reichen
 - **Laufbahn:** Dein Personal sammelt Einsätze, wird befördert und geht irgendwann in den Ruhestand. Ein fertig ausgebildeter Nachfolger steht dann schon bereit
-- **Bank:** Leih dir Geld für 7, 14 oder 30 Tage. Fahrzeuge und Gebäude bleiben dir immer
+- **Bank:** Unter „Übersicht“ → „Bank“ leihst du dir Geld für 7, 14 oder 30 Tage. Zurück zahlst du jeden Tag eine Rate, die von selbst abgebucht wird. Fahrzeuge und Gebäude nimmt dir die Bank nie weg
 
 **Verbund und Freunde**
 
-- **Kalender, Umfragen und Forum** im Verbandsmenü. Termine und Umfragen gibt es auch auf Discord
-- **Fahrzeugmarkt:** Verkaufe oder verleihe Fahrzeuge an Mitglieder
+- **Kalender, Umfragen und Forum:** Im Verbandsmenü legt ihr Termine an und sagt zu oder ab, stimmt über Fragen ab und schreibt in eigenen Themen. Termine und Umfragen stehen auch im Discord-Bereich
+  eures Verbunds
+- **Fahrzeugmarkt:** Biete Mitgliedern deines Verbunds ein Fahrzeug zum Kauf an oder verleihe es für einige Tage. Danach kommt es von selbst zu dir zurück
 - **Sprechwünsche:** Die Verbandsleitung kann für dich antworten, wenn du gerade nicht da bist. In den Einstellungen kannst du das abschalten
 - **Auszeichnungen, Profile und Freundesliste:** Was du schon geschafft hast, zählt sofort mit
 
 **Bedienung**
 
 - **Zweiter Monitor:** Karte und Listen in zwei Fenstern, einstellbar in den Einstellungen
-- **Alarmieren und nächster Einsatz** mit einem Klick, überzählige Fahrzeuge heimschicken, mit oder ohne Blaulicht anfahren
-- **Notizen** an Wachen, Fahrzeugen und Einsätzen, **dunkle Karte**, **Hinweise vom Browser**, wenn das Spiel im Hintergrund ist, und Spieler im Chat ausblenden
+- **Schneller alarmieren:** Ein Knopf alarmiert und öffnet gleich den nächsten Einsatz. Sind mehr Fahrzeuge da als nötig, schickst du die überzähligen mit einem Klick heim. Beim Alarmieren wählst du,
+  ob mit oder ohne Blaulicht gefahren wird
+- **Notizen:** Schreib dir an Wachen, Fahrzeugen und Einsätzen etwas auf, das nur du siehst
+- **Dunkle Karte:** In den Einstellungen wählst du eine dunkle Karte, die abends die Augen schont
+- **Hinweise vom Browser:** Liegt das Spiel im Hintergrund, meldet sich der Browser bei neuen Einsätzen und Sprechwünschen. Du schaltest das in den Einstellungen ein
+- **Spieler ausblenden:** Von wem du im Chat nichts lesen willst, den blendest du mit „Ignorieren“ aus
 
 ## 0.63.0
 

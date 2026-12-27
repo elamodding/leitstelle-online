@@ -104,6 +104,10 @@ class UpgradeTest extends StaffFixtures {
                 .param("table", schema + "." + table).query(Long.class).single();
     }
 
+    /** Die Erweiterungen aus V118 hängt jede Aktualisierung hinten an, hier geht es um die davor. */
+    private static final String NOT_CLINIC = " AND e ->> 'key' NOT IN ('zentrale-notaufnahme', 'op-trakt', 'radiologie', 'zentrallabor', 'herzkatheterlabor', "
+            + "'stroke-unit', 'kreisssaal', 'ambulanzzentrum', 'verlegungsdienst')";
+
     /** V15 überschreibt ein bearbeitetes Krankenhaus nicht, ergänzt aber die neuen Abteilungen. */
     @Test
     void migrationAddsDepartmentsToAnEditedHospital() {
@@ -121,7 +125,7 @@ class UpgradeTest extends StaffFixtures {
             Flyway.configure().dataSource(source).schemas(schema).load().migrate();
 
             assertThat(old.sql("SELECT string_agg((e ->> 'key') || ' ' || (e ->> 'cost'), ', ') FROM building_types, "
-                    + "jsonb_array_elements(extensions_json) e WHERE building_types.key = 'krankenhaus'")
+                    + "jsonb_array_elements(extensions_json) e WHERE building_types.key = 'krankenhaus'" + NOT_CLINIC)
                     .query(String.class).single()).isEqualTo("kardiologie 1, urologie 2, gynaekologie 70000, "
                     + "neurochirurgie 70000, kardiochirurgie 70000, grosskrankenhaus 200000, "
                     + "rettungswache 60000, rettungswache-ausbau 45000, kinderrettung 70000");
@@ -499,7 +503,7 @@ class UpgradeTest extends StaffFixtures {
             Flyway.configure().dataSource(source).schemas(schema).load().migrate();
 
             assertThat(old.sql("SELECT string_agg(concat_ws(' ', e ->> 'key', e ->> 'cost', e ->> 'minutes', e ->> 'premium'), ', ') "
-                    + "FROM building_types, jsonb_array_elements(extensions_json) e WHERE building_types.key = 'krankenhaus'")
+                    + "FROM building_types, jsonb_array_elements(extensions_json) e WHERE building_types.key = 'krankenhaus'" + NOT_CLINIC)
                     .query(String.class).single()).isEqualTo("a 1 480, b 2 720, c 3 45, "
                     + "rettungswache 60000 120, rettungswache-ausbau 45000 180, kinderrettung 70000 180");
             assertThat(old.sql("SELECT count(*) FROM building_types WHERE jsonb_path_exists(extensions_json, "

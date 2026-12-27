@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import type { BuildingData } from '../../content'
 import { useAdmin } from '../../store'
 import CheckList from './CheckList.vue'
+import ClinicFields from './ClinicFields.vue'
 import ExtensionFields from './ExtensionFields.vue'
 import ListField from './ListField.vue'
 import IconPicker from './IconPicker.vue'
@@ -90,6 +91,7 @@ function removeStaff(index: number) {
     <ListField v-model="data.capacity.departments" label="Fachabteilungen" />
     <NumberField v-model="data.capacity.bonus" label="Aufschlag für deren Patienten in Prozent" :min="0" />
   </div>
+  <ClinicFields v-if="data.capacity.beds" v-model="data.capacity.clinic" />
   <h3>Ausbaustufen</h3>
   <label class="check"><input type="checkbox" :checked="!!data.capacity.levels" @change="setLevels(($event.target as HTMLInputElement).checked)" /> Ausbaubar, jede Stufe bringt einen Stellplatz</label>
   <template v-if="data.capacity.levels">
@@ -109,5 +111,5 @@ function removeStaff(index: number) {
   </div>
   <div class="actions"><button type="button" class="btn btn-small" @click="addStaff">Personalgruppe hinzufügen</button></div>
   <StartAreaFields v-model="data.capacity.startAreas" :extensions="data.extensions" />
-  <ExtensionFields v-model="data.extensions" />
+  <ExtensionFields :beds="!!data.capacity.beds" v-model="data.extensions" />
 </template>

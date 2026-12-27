@@ -4,6 +4,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import de.leitstellelive.system.ServerUsage;
 import com.fasterxml.jackson.databind.JsonNode;
 import de.leitstellelive.core.ApiException;
+import de.leitstellelive.core.GameSettings;
 import de.leitstellelive.realtime.Presence;
 import de.leitstellelive.system.ReleaseCheck;
 import de.leitstellelive.system.ServerInfo;
@@ -21,6 +22,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -33,8 +35,15 @@ import org.springframework.web.bind.annotation.RestController;
 @Requires
 class ServerController {
 
-    /** @param server Auskunft von {@code leitstelle-live info}, {@code null} wenn der Server keine gibt */
-    record State(String version, Instant startedAt, int online, ServerTasks.Overview tasks, JsonNode server) {
+    /**
+     * @param server    Auskunft von {@code leitstelle-live info}, {@code null} wenn der Server keine gibt
+     * @param plannedAt Termin des geplanten Updates
+     */
+    record State(String version, Instant startedAt, int online, ServerTasks.Overview tasks, JsonNode server, Instant plannedAt) {
+    }
+
+    /** @param at {@code null} sagt das geplante Update ab */
+    record PlanRequest(Instant at) {
     }
 
     /**
@@ -52,19 +61,23 @@ class ServerController {
     private final ServerTasks tasks;
     private final ServerOrders orders;
     private final ReleaseCheck releases;
+    private final PlannedUpdate planned;
+    private final GameSettings settings;
     private final ServerUsage usage;
     private final AuditService audit;
     private final TransactionTemplate tx;
     private final Presence presence;
     private final String version;
 
-    ServerController(ServerInfo info, ServerTasks tasks, ServerOrders orders, ReleaseCheck releases, ServerUsage usage,
+    ServerController(ServerInfo info, ServerTasks tasks, ServerOrders orders, ReleaseCheck releases, PlannedUpdate planned, GameSettings settings, ServerUsage usage,
                      AuditService audit, TransactionTemplate tx, Presence presence,
                      @Value("${app.version}") String version) {
         this.info = info;
         this.tasks = tasks;
         this.orders = orders;
         this.releases = releases;
+        this.planned = planned;
+        this.settings = settings;
         this.usage = usage;
         this.audit = audit;
         this.tx = tx;
@@ -81,7 +94,7 @@ class ServerController {
             server = null;
         }
         return new State(version, Instant.ofEpochMilli(ManagementFactory.getRuntimeMXBean().getStartTime()),
-                presence.onlineCount(), tasks.overview(), server);
+                presence.onlineCount(), tasks.overview(), server, settings.getInstant(PlannedUpdate.KEY));
     }
 
     /** Verlauf von Prozessor, Speicher, Festplatte und Datenbank. */
@@ -119,6 +132,12 @@ class ServerController {
             throw ApiException.conflict("Die neueste Version " + release.current() + " läuft schon.");
         }
         orders.place(admin, "Update angefordert", "update", release.current() + " → " + release.latest(), tasks::update);
+    }
+
+    /** Legt fest, wann der Server die dann neueste Version installiert. */
+    @PutMapping("/update/plan")
+    void plan(@AuthenticationPrincipal SessionUser admin, @RequestBody PlanRequest body) {
+        planned.plan(admin, body.at);
     }
 
     /** Richtet Dienste, Webserver und Zertifikat neu ein, bei Bedarf mit anderer Adresse. */

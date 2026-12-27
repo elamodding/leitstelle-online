@@ -9,6 +9,7 @@ import de.leitstellelive.alliances.Memberships;
 import de.leitstellelive.alliances.TreasuryService;
 import de.leitstellelive.buildings.BuildingService.Building;
 import de.leitstellelive.buildings.BuildingService;
+import de.leitstellelive.clinics.ClinicService;
 import de.leitstellelive.content.Catalog;
 import de.leitstellelive.core.ApiException;
 import de.leitstellelive.core.GameEvents.MissionUpdated;
@@ -97,6 +98,7 @@ public class TransportService {
     private final GameSettings settings;
     private final JobService jobs;
     private final BoosterService boosters;
+    private final ClinicService clinics;
     private final ApplicationEventPublisher events;
     private final TransactionTemplate tx;
 
@@ -104,7 +106,7 @@ public class TransportService {
                      VehicleRepository vehicles, VehicleService vehicleService, BuildingService buildings, Memberships memberships,
                      PatientConditions conditions, PersonCare care,
                      Catalog catalog, Journeys journeys, TreasuryService treasury, RadioService radio,
-                     GameSettings settings, JobService jobs, BoosterService boosters, ApplicationEventPublisher events,
+                     GameSettings settings, JobService jobs, BoosterService boosters, ClinicService clinics, ApplicationEventPublisher events,
                      TransactionTemplate tx) {
         this.persons = persons;
         this.missions = missions;
@@ -122,6 +124,7 @@ public class TransportService {
         this.settings = settings;
         this.jobs = jobs;
         this.boosters = boosters;
+        this.clinics = clinics;
         this.events = events;
         this.tx = tx;
     }
@@ -443,7 +446,10 @@ public class TransportService {
         Building target = buildings.find(person.buildingId()).orElseThrow();
         Instant now = Sql.now();
         persons.handOver(personId);
-        Instant leaves = now.plus(stay(person));
+        Duration stay = stay(person);
+        PatientConditions.Condition condition = conditions.find(person.condition());
+        Instant leaves = (person.kind() == Kind.PRISONER ? Optional.<Instant>empty() : clinics.admit(target.id(), personId, person.name(), person.condition(),
+                condition == null ? null : condition.name(), condition == null ? null : person.severity(), person.department(), stay, !mission.unpaid())).orElse(now.plus(stay));
         persons.leavesAt(personId, leaves);
         jobs.schedule(LEAVE_JOB, personId, leaves);
         buildings.changed(target);
@@ -475,9 +481,19 @@ public class TransportService {
         };
     }
 
-    /** Bett oder Zelle wird wieder frei. */
+    /**
+     * Bett oder Zelle wird wieder frei.
+     *
+     * @return ein späterer Zeitpunkt, falls die Klinik noch mit der Behandlung beschäftigt ist
+     */
     @Transactional
-    public void leave(long personId) {
+    public Instant leave(long personId) {
+        Instant now = Sql.now();
+        Instant until = clinics.staysUntil(personId).orElse(now);
+        if (until.isAfter(now)) {
+            persons.leavesAt(personId, until);
+            return until;
+        }
         Person person = persons.find(personId).orElse(null);
         if (person != null && person.state() == State.ADMITTED) {
             persons.setState(personId, State.DONE);
@@ -486,6 +502,7 @@ public class TransportService {
                 buildings.find(person.buildingId()).ifPresent(buildings::changed);
             }
         }
+        return null;
     }
 
     private Vehicle requireWaiting(long userId, long vehicleId) {
@@ -654,8 +671,7 @@ public class TransportService {
 
         @Override
         public Instant run(long personId) {
-            transports.leave(personId);
-            return null;
+            return transports.leave(personId);
         }
     }
 }

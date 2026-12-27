@@ -1,6 +1,6 @@
 import type { MissionContent } from '@/admin/types'
 import type { OwnMissionChoices, OwnMissionEntry, OwnMissionOverview,
-  Bank, Market, PlannedSite, PriceRange, AllianceBoard, DateAnswer, ForumThread, Friend, MedalProgress, PlayerCard,
+  Bank, ClinicDetail, ClinicOverview, Market, PlannedSite, PriceRange, AllianceBoard, DateAnswer, ForumThread, Friend, MedalProgress, PlayerCard,
   NoteKind,
   PatrolRoute,
   PossibleFilter,
@@ -448,6 +448,8 @@ export const api = {
   withdrawOffer: (id: number) => request<Market>('DELETE', `/api/v1/market/offers/${id}`),
   acceptOffer: (id: number, buildingId: number, price: number) => request<Market>('POST', `/api/v1/market/offers/${id}/accept`, { buildingId, price }),
   endLoan: (vehicleId: number) => request<Market>('DELETE', `/api/v1/market/loans/${vehicleId}`),
+  clinics: () => request<ClinicOverview[]>('GET', '/api/v1/clinics'),
+  clinic: (id: number) => request<ClinicDetail>('GET', `/api/v1/clinics/${id}`),
   bank: () => request<Bank>('GET', '/api/v1/bank'),
   takeCredit: (amount: number, days: number) => request<Bank>('POST', '/api/v1/bank/credit', { amount, days }),
   payOffCredit: (amount: number) => request<Bank>('POST', '/api/v1/bank/payoff', { amount }),

@@ -70,11 +70,12 @@ public class Catalog {
      * @param controlCenter Leitstelle, in der Disponenten arbeiten
      * @param bonus      Aufschlag in Prozent auf die Vergütung für Patienten der Fachabteilungen in {@code departments}
      * @param needs      Schlüssel eines Gebäudetyps, von dem der Spieler vorher eines fertig haben muss, {@code null} = keines
+     * @param clinic     Bereiche für den Klinikbetrieb, {@code null} = keine
      */
     public record Capacity(int beds, int cells, List<String> departments, int personnel, List<Staff> staff,
                            int classrooms, int seats, String owner, int minBuildings, String terrain,
                            boolean volunteerOption, boolean freeStaff, List<StartArea> startAreas, int buildMinutes, Levels levels,
-                           int bonus, int maxPerPlayer, boolean controlCenter, String needs) {
+                           int bonus, int maxPerPlayer, boolean controlCenter, String needs, Clinic clinic) {
         public Capacity {
             owner = owner == null ? "PLAYER" : owner;
             departments = departments == null ? List.of() : departments;
@@ -149,12 +150,14 @@ public class Catalog {
      * @param flexible ihre Stellplätze nehmen auch Anhänger und Abrollbehälter auf
      * @param refitPlaces so viele Fahrzeuge lassen sich hier zugleich umrüsten, siehe {@link Refit}
      * @param care     Pflege, von der alle Feuerwehreinsätze in der Umgebung etwas haben
+     * @param clinic   was sie zum Klinikbetrieb beiträgt, {@code null} = nichts
      */
     public record Extension(String key, String name, long cost, int slots, int beds, int cells,
                             List<String> departments, int personnel, int classrooms, int minutes, List<String> requires,
                             int minBeds, int bonus, int perBuildings, List<String> unlocks,
                             List<Bay> bays, int storage, String countsAs, String specialization, int staff, String teaches,
-                            boolean controlCenter, int extraRadius, int extraMissions, boolean flexible, int refitPlaces, Care care) {
+                            boolean controlCenter, int extraRadius, int extraMissions, boolean flexible, int refitPlaces, Care care,
+                            Clinic clinic) {
         public Extension {
             requires = requires == null ? List.of() : requires;
             departments = departments == null ? List.of() : departments;
@@ -165,6 +168,36 @@ public class Catalog {
         /** Bringt sie Platz für Fahrzeuge? Den gibt es nur in eigenen Gebäuden, der Verbund hat keine Fahrzeuge. */
         public boolean station() {
             return slots > 0 || !bays.isEmpty() || countsAs != null;
+        }
+    }
+
+    /**
+     * Beitrag eines Gebäudes oder einer Erweiterung zum Klinikbetrieb.
+     *
+     * @param stations   Plätze je Bereich
+     * @param ambulances eigene Krankenwagen für Verlegungen
+     * @param speed      um so viel Prozent geht jede Behandlung schneller
+     * @param walkIns    um so viel Prozent kommen mehr Patienten von selbst
+     */
+    public record Clinic(Map<Station, Integer> stations, int ambulances, int speed, int walkIns) {
+        public Clinic {
+            stations = stations == null ? Map.of() : stations;
+        }
+    }
+
+    /** Bereiche einer Klinik. Auf der Normalstation (WARD) ist immer Platz, sie hat keine eigene Zahl. */
+    public enum Station {
+        EMERGENCY("Notaufnahme"), SHOCK("Schockraum"), IMAGING("Bildgebung"), THEATRE("Operationssaal"), CATH("Herzkatheterlabor"),
+        INTENSIVE("Intensivstation"), STROKE("Stroke Unit"), DELIVERY("Kreißsaal"), WARD("Normalstation");
+
+        private final String label;
+
+        Station(String label) {
+            this.label = label;
+        }
+
+        public String label() {
+            return label;
         }
     }
 
@@ -221,7 +254,7 @@ public class Catalog {
      * @param size     Lagerplätze und Ladefläche, nur bei Rollcontainern
      * @param carriers Schlüssel der Fahrzeuge, bei Rollcontainern auch der Abrollbehälter, die sie mitnehmen
      * @param minCrew  so viele Leute braucht das Fahrzeug, um sie einzusetzen
-     * @param requiredTrainings ohne diese Ausbildungen in der Besatzung bleibt sie wirkungslos
+     * @param requiredTrainings ohne diese Ausbildungen in der Besatzung bringt sie nur, was in {@code untrainedRoles} steht
      */
     public record EquipmentType(long id, String key, String name, String shortName, EquipmentKind kind, long cost,
                                 int size, List<String> carriers, JsonNode capabilities, int minCrew,
@@ -673,13 +706,22 @@ public class Catalog {
 
     /**
      * Fahrzeugtyp samt der Ausrüstung, die dieses Fahrzeug dabei hat und die seine Besatzung bedienen kann: Funktionen
-     * kommen dazu, Wasser und Pumpenleistung werden zusammengezählt.
+     * kommen dazu, Wasser und Pumpenleistung werden zusammengezählt. Fehlt nur die Ausbildung, bleiben die einfachen
+     * Funktionen, etwa läuft eine NEA 200 dann wie jede andere Netzersatzanlage.
      */
     public VehicleType equipped(Fitted vehicle, List<Long> equipment, int crew, Map<String, Integer> trainings) {
         VehicleType type = typeOf(vehicle);
         List<EquipmentType> usable = equipment.stream().map(this::equipmentType)
                 .filter(e -> e.usableBy(crew, trainings)).toList();
-        return usable.isEmpty() ? type : merge(type, usable);
+        Set<String> simple = equipment.stream().map(this::equipmentType).filter(e -> !usable.contains(e) && crew >= e.minCrew())
+                .flatMap(e -> StreamSupport.stream(e.capabilities().path("untrainedRoles").spliterator(), false)).map(JsonNode::asText)
+                .filter(r -> !type.hasRole(r)).collect(Collectors.toCollection(LinkedHashSet::new));
+        if (usable.isEmpty() && simple.isEmpty()) {
+            return type;
+        }
+        VehicleType result = merge(type, usable);
+        simple.stream().filter(r -> !result.hasRole(r)).forEach(((ObjectNode) result.capabilities()).withArray("roles")::add);
+        return result;
     }
 
     /** Ausrüstung, die ohne Fahrzeug an der Einsatzstelle steht. */

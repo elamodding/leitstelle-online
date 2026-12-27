@@ -52,6 +52,10 @@ public class NightlyUpdate {
         if (!settings.getBoolean("updates.nightly") || now.atZone(ZONE).getHour() != settings.getLong("updates.hour")) {
             return;
         }
+        // Wer einen Termin festgelegt hat, will das Update dann und nicht vorher.
+        if (settings.getInstant(PlannedUpdate.KEY) != null) {
+            return;
+        }
         ServerTasks.Overview state = tasks.overview();
         if (!state.available() || state.busy()) {
             return;

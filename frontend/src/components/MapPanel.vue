@@ -6,14 +6,14 @@ import germanyUrl from '@seed/geo/germany.geojson?url'
 import { isUnfinished, missionRadius } from '@/lib/construction'
 import { useGame } from '@/game'
 import { useGuide } from '@/guide'
-import { useSites } from '@/lists'
+import { useClinics, useSites } from '@/lists'
 import { api } from '@/lib/api'
 import { BORDER_KINDS, useBorders } from '@/lib/borders'
 import { bandOf, cornerOf, COVERAGE_COLORS, MAX_COVERAGE_MINUTES, TILE, tilesOf } from '@/lib/coverage'
 import { formatDuration, formatKm, formatNumber } from '@/lib/format'
 import { LOADED, loadingAt, type Loading } from '@/lib/container'
 import { imageUrl, pictureHtml, pictureOf } from '@/lib/graphics'
-import { buildingIcon, carIcon, FLIGHT_SVG, orgIcon } from '@/lib/icons'
+import { buildingIcon, carIcon, FLIGHT_SVG, orgIcon, TRANSFER_CAR } from '@/lib/icons'
 import { isMajor, PHASE_LABEL, phaseOf, type MissionPhase } from '@/lib/mission'
 import { isStill } from '@/lib/motion'
 import { partsOf, poseRig, type Rig, rigOf } from '@/lib/rig'
@@ -21,7 +21,7 @@ import { driveAt, isEmergency, poseAt } from '@/lib/route'
 import { hornSample, type Sample } from '@/lib/sound'
 import { HORN_ZOOM, hornOf, hornVolume, sound, type Horn } from '@/lib/siren'
 import { pull, type Tow } from '@/lib/trailer'
-import type { Building, BuildingType, Coverage, Mission, Muster, Org, Vehicle } from '@/lib/types'
+import type { Building, BuildingType, ClinicTrip, Coverage, Mission, Muster, Org, Vehicle } from '@/lib/types'
 import { musterOf } from '@/lib/volunteers'
 import CoverageControl from './CoverageControl.vue'
 import UiIcon from './UiIcon.vue'
@@ -84,6 +84,8 @@ const follow = reactive({ callsign: '', kmh: 0, emergency: false, arrival: 0 })
 let lastFrame = 0
 let lastSlow = 0
 const responderLayer = L.layerGroup()
+const ambulanceLayer = L.layerGroup()
+const ambulances = new Map<VehicleMarker, ClinicTrip>()
 const responders = new Map<VehicleMarker, Muster['responders'][number]>()
 const coverageLayer = L.layerGroup()
 let coverageTimer: ReturnType<typeof setTimeout> | undefined
@@ -170,8 +172,10 @@ onMounted(async () => {
   syncVehicles()
   noticeArrivals()
   responderLayer.addTo(layers.vehicles)
+  ambulanceLayer.addTo(layers.vehicles)
   flightLayer.addTo(map)
   syncResponders()
+  syncAmbulances()
   if (game.buildings.size) {
     map.fitBounds(L.latLngBounds([...game.buildings.values()].map((b) => [b.lat, b.lon])).pad(0.3), { maxZoom: 13 })
   }
@@ -276,6 +280,7 @@ function syncSchools() {
 
 /** Vorgemerkte Bauplätze. Sie lassen sich ziehen. */
 const sites = useSites()
+const clinics = useClinics()
 function syncSites() {
   layers.sites.clearLayers()
   for (const site of sites.data ?? []) {
@@ -643,6 +648,7 @@ function draw(time: number) {
       }
     }
     moveResponders(now, time - lastFrame)
+    moveAmbulances(now, time - lastFrame)
   }
   moveFlights(game.serverNow(), time - lastFrame)
   // Nur das nächste Fahrzeug ist zu hören, ein ganzer Zug wäre nur Lärm.
@@ -696,6 +702,33 @@ function moveResponders(now: number, passed: number) {
       continue
     }
     const pose = poseAt(responder.route, now - new Date(responder.departAt).getTime())
+    marker.setLatLng([pose.lat, pose.lon])
+    turnMarker(marker, pose.bearing, passed)
+  }
+}
+
+/** Krankenwagen der Kliniken bei einer Verlegung und auf dem Rückweg. */
+function syncAmbulances() {
+  ambulances.clear()
+  ambulanceLayer.clearLayers()
+  for (const trip of clinics.trips) {
+    const [lon, lat] = trip.route.points[0]!
+    const marker: VehicleMarker = L.marker([lat, lon], { icon: icon(TRANSFER_CAR, 'marker-responder marker-transfer', 22), zIndexOffset: 420, keyboard: false })
+      .bindTooltip(() => label(trip.back ? `Krankenwagen zurück zu ${trip.fromName}`
+        : `Verlegung zu ${trip.toName}, noch ${formatDuration((new Date(trip.arriveAt).getTime() - game.serverNow()) / 1000)}`), { direction: 'top', offset: [0, -8] })
+    ambulances.set(marker, trip)
+    ambulanceLayer.addLayer(marker)
+  }
+}
+
+function moveAmbulances(now: number, passed: number) {
+  for (const [marker, trip] of ambulances) {
+    if (now >= new Date(trip.arriveAt).getTime()) {
+      ambulanceLayer.removeLayer(marker)
+      ambulances.delete(marker)
+      continue
+    }
+    const pose = poseAt(trip.route, now - new Date(trip.departAt).getTime())
     marker.setLatLng([pose.lat, pose.lon])
     turnMarker(marker, pose.bearing, passed)
   }
@@ -852,6 +885,7 @@ const showTraffic = () => {
   }
 }
 watch(() => game.traffic, showTraffic)
+watch(() => clinics.trips, syncAmbulances)
 
 /* Strecke für Streifenfahrten: gesetzte Punkte und der Weg dazwischen */
 const patrolLayer = L.layerGroup()

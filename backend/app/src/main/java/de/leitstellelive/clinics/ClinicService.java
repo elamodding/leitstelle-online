@@ -1,0 +1,196 @@
+package de.leitstellelive.clinics;
+
+import de.leitstellelive.buildings.BuildingService;
+import de.leitstellelive.buildings.BuildingService.Building;
+import de.leitstellelive.clinics.ClinicPlan.Patient;
+import de.leitstellelive.clinics.ClinicPlan.Step;
+import de.leitstellelive.content.Catalog;
+import de.leitstellelive.content.Catalog.Clinic;
+import de.leitstellelive.content.Catalog.Station;
+import de.leitstellelive.core.GameEvents.ClinicChanged;
+import de.leitstellelive.core.GameSettings;
+import de.leitstellelive.core.Json;
+import de.leitstellelive.core.Sql;
+import com.fasterxml.jackson.core.type.TypeReference;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Types;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.EnumMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * Klinikbetrieb: nimmt Patienten auf und verteilt sie auf die Bereiche. Alles läuft von selbst, der Spieler entscheidet nur, was er baut.
+ * Wer einen Fall ändert, hält immer zuerst das Gebäude fest.
+ */
+@Service
+public class ClinicService {
+
+    enum Origin { RESCUE, WALK_IN }
+
+    enum State { STAY, TRANSFER, LEFT }
+
+    /**
+     * @param person   Patient eines Einsatzes, solange es den Einsatz gibt
+     * @param suitable passende Fachabteilung vorhanden
+     * @param paid     {@code false} nach Testeinsätzen und Übungen
+     */
+    record Case(long id, long buildingId, Long person, String name, String diagnosis, String condition, int severity, String department,
+                Origin origin, boolean transferred, State state, boolean suitable, Instant arrivedAt, Instant endsAt, Instant transferDue,
+                List<Step> steps, long waited, long credits, boolean paid) {
+    }
+
+    /** Was ein Gebäude mit allen Erweiterungen zum Klinikbetrieb beiträgt. */
+    record Equipment(Map<Station, Integer> stations, int ambulances, int speed, int walkIns) {
+    }
+
+    static final String FEATURE = "feature.clinics";
+    private static final TypeReference<List<Step>> STEPS = new TypeReference<>() {
+    };
+    private static final int MAX_SPEED = 60;
+
+    private final JdbcClient db;
+    private final Json json;
+    private final Catalog catalog;
+    private final GameSettings settings;
+    private final BuildingService buildings;
+    private final ClinicCases cases;
+    private final ApplicationEventPublisher events;
+
+    ClinicService(JdbcClient db, Json json, Catalog catalog, GameSettings settings, BuildingService buildings, ClinicCases cases, ApplicationEventPublisher events) {
+        this.db = db;
+        this.json = json;
+        this.catalog = catalog;
+        this.settings = settings;
+        this.buildings = buildings;
+        this.cases = cases;
+        this.events = events;
+    }
+
+    /**
+     * Der Rettungsdienst hat jemanden übergeben.
+     *
+     * @param severity  {@code null} ohne Krankheitsbild, etwa bei einem Krankentransport
+     * @param bedTime   übliche Liegezeit
+     * @param paid      {@code false} nach Testeinsätzen und Übungen
+     * @return wann der Patient voraussichtlich geht, leer ohne Klinikbetrieb
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Optional<Instant> admit(long buildingId, long personId, String name, String condition, String diagnosis, Integer severity, String department, Duration bedTime, boolean paid) {
+        if (!settings.getBoolean(FEATURE)) {
+            return Optional.empty();
+        }
+        Building clinic = buildings.lock(buildingId).orElse(null);
+        if (clinic == null || clinic.beds() == 0) {
+            return Optional.empty();
+        }
+        Instant leaves = enter(clinic, personId, name, diagnosis == null ? "Krankentransport" : diagnosis, condition, severity == null ? 2 : severity, department,
+                Origin.RESCUE, bedTime);
+        if (!paid) {
+            db.sql("UPDATE clinic_cases SET paid = false WHERE person_id = :id").param("id", personId).update();
+        }
+        return Optional.of(leaves);
+    }
+
+    /** Nur mit gesperrtem Gebäude. */
+    Instant enter(Building clinic, Long person, String name, String diagnosis, String condition, int severity, String department, Origin origin, Duration time) {
+        Instant now = Sql.now();
+        List<Step> steps = cases.steps(condition, diagnosis, seconds(clinic, time));
+        boolean suitable = isSuitable(clinic, department);
+        db.sql("INSERT INTO clinics (building_id) VALUES (:id) ON CONFLICT DO NOTHING").param("id", clinic.id()).update();
+        long id = db.sql("""
+                        INSERT INTO clinic_cases (building_id, person_id, name, diagnosis, condition_key, severity, department, origin, suitable, arrived_at, ends_at, steps_json)
+                        VALUES (:building, :person, :name, :diagnosis, :condition, :severity, :department, :origin, :suitable, :now, :now, :steps) RETURNING id""")
+                .param("building", clinic.id()).param("person", person, Types.BIGINT).param("name", name).param("diagnosis", diagnosis)
+                .param("condition", condition, Types.VARCHAR).param("severity", severity).param("department", department, Types.VARCHAR)
+                .param("origin", origin.name()).param("suitable", suitable).param("now", Sql.ts(now)).param("steps", json.write(steps)).query(Long.class).single();
+        count(clinic.id(), origin == Origin.RESCUE ? "rescue" : "walk_ins", 1);
+        Case planned = replan(clinic, now).get(id);
+        if (!suitable) {
+            // Erst untersuchen, dann verlegen.
+            db.sql("UPDATE clinic_cases SET transfer_due = :due WHERE id = :id").param("due", Sql.ts(planned.steps.get(0).end())).param("id", id).update();
+        }
+        changed(clinic, false);
+        return planned.endsAt;
+    }
+
+    /** Verteilt alles neu, was noch nicht begonnen hat. Nur mit gesperrtem Gebäude. */
+    Map<Long, Case> replan(Building clinic, Instant now) {
+        List<Case> all = db.sql("SELECT * FROM clinic_cases WHERE building_id = :id AND state = 'STAY' ORDER BY id FOR UPDATE").param("id", clinic.id()).query(this::map).list();
+        Map<Long, List<Step>> plan = ClinicPlan.plan(all.stream().map(c -> new Patient(c.id, c.severity, c.arrivedAt, c.steps)).toList(),
+                equipment(clinic).stations, Duration.ofMinutes(settings.getLong("clinic.maxWaitMinutes")), now);
+        return all.stream().map(c -> {
+            List<Step> steps = plan.get(c.id);
+            if (steps.equals(c.steps)) {
+                return c;
+            }
+            Instant ends = steps.get(steps.size() - 1).end();
+            long waited = ClinicPlan.waited(c.arrivedAt, steps);
+            db.sql("UPDATE clinic_cases SET steps_json = :steps, ends_at = :ends, waited = :waited WHERE id = :id").param("steps", json.write(steps))
+                    .param("ends", Sql.ts(ends)).param("waited", waited).param("id", c.id).update();
+            return new Case(c.id, c.buildingId, c.person, c.name, c.diagnosis, c.condition, c.severity, c.department, c.origin, c.transferred, c.state,
+                    c.suitable, c.arrivedAt, ends, c.transferDue, steps, waited, c.credits, c.paid);
+        }).collect(Collectors.toMap(Case::id, Function.identity()));
+    }
+
+    /** Wann ein Patient aus einem Einsatz frühestens geht, leer = er ist schon entlassen oder nie aufgenommen worden. */
+    public Optional<Instant> staysUntil(long personId) {
+        // Während einer Verlegung steht das Ende erst nach der Ankunft fest.
+        return db.sql("SELECT CASE WHEN state = 'TRANSFER' THEN greatest(ends_at, now() + interval '30 seconds') ELSE ends_at END AS ends_at FROM clinic_cases WHERE person_id = :id AND state <> 'LEFT'").param("id", personId)
+                .query((rs, i) -> Sql.instant(rs, "ends_at")).optional();
+    }
+
+    /** Stationen und Zuschläge des Gebäudes mit allen fertigen Erweiterungen. */
+    Equipment equipment(Building building) {
+        Catalog.BuildingType type = catalog.buildingType(building.typeId());
+        List<Clinic> parts = Stream.concat(Stream.of(Optional.ofNullable(type.capacity().clinic())), type.extensions().stream()
+                .filter(e -> building.extensions().contains(e.key())).map(e -> Optional.ofNullable(e.clinic()))).flatMap(Optional::stream).toList();
+        Map<Station, Integer> stations = new EnumMap<>(Station.class);
+        parts.forEach(p -> p.stations().forEach((station, places) -> stations.merge(station, places, Integer::sum)));
+        return new Equipment(stations, parts.stream().mapToInt(Clinic::ambulances).sum(), Math.min(MAX_SPEED, parts.stream().mapToInt(Clinic::speed).sum()),
+                parts.stream().mapToInt(Clinic::walkIns).sum());
+    }
+
+    long seconds(Building clinic, Duration time) {
+        return Math.max(10, time.toSeconds() * (100 - equipment(clinic).speed) / 100);
+    }
+
+    static boolean isSuitable(Building clinic, String department) {
+        return department == null || clinic.departments().contains(department);
+    }
+
+    Optional<Case> find(long id) {
+        return db.sql("SELECT * FROM clinic_cases WHERE id = :id").param("id", id).query(this::map).optional();
+    }
+
+    /** @param column eine Spalte aus {@code clinic_days}, nie eine Eingabe */
+    void count(long buildingId, String column, long amount) {
+        if (amount != 0) {
+            db.sql("INSERT INTO clinic_days (building_id, day, " + column + ") VALUES (:id, (now() AT TIME ZONE 'Europe/Berlin')::date, :amount) "
+                            + "ON CONFLICT (building_id, day) DO UPDATE SET " + column + " = clinic_days." + column + " + excluded." + column)
+                    .param("id", buildingId).param("amount", amount).update();
+        }
+    }
+
+    void changed(Building clinic, boolean trips) {
+        events.publishEvent(new ClinicChanged(clinic.id(), clinic.userId(), clinic.allianceId(), trips));
+    }
+
+    Case map(ResultSet rs, int row) throws SQLException {
+        return new Case(rs.getLong("id"), rs.getLong("building_id"), Sql.nullableLong(rs, "person_id"), rs.getString("name"), rs.getString("diagnosis"),
+                rs.getString("condition_key"), rs.getInt("severity"), rs.getString("department"), Origin.valueOf(rs.getString("origin")), rs.getBoolean("transferred"),
+                State.valueOf(rs.getString("state")), rs.getBoolean("suitable"), Sql.instant(rs, "arrived_at"), Sql.instant(rs, "ends_at"),
+                Sql.instant(rs, "transfer_due"), json.read(rs.getString("steps_json"), STEPS), rs.getLong("waited"), rs.getLong("credits"), rs.getBoolean("paid"));
+    }
+}

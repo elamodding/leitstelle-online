@@ -18,6 +18,7 @@ import de.leitstellelive.core.GameEvents.BuildingRemoved;
 import de.leitstellelive.core.GameEvents.CampaignFinished;
 import de.leitstellelive.core.GameEvents.CatalogChanged;
 import de.leitstellelive.core.GameEvents.ChatMessageChanged;
+import de.leitstellelive.core.GameEvents.ClinicChanged;
 import de.leitstellelive.core.GameEvents.ConstructionFinished;
 import de.leitstellelive.core.GameEvents.CourseFinished;
 import de.leitstellelive.core.GameEvents.CreditsChanged;
@@ -344,6 +345,12 @@ class LiveUpdates {
     @TransactionalEventListener(fallbackExecution = true)
     void on(PatrolsChanged e) {
         send(e.userId(), "patrols.updated", patrols.ofUser(e.userId()));
+    }
+
+    @TransactionalEventListener(fallbackExecution = true)
+    void on(ClinicChanged e) {
+        sendAll(e.allianceId() == null ? List.of(e.userId()) : memberships.memberIds(e.allianceId()), "clinic.changed",
+                Map.of("id", e.buildingId(), "trips", e.trips()));
     }
 
     @TransactionalEventListener(fallbackExecution = true)

@@ -212,6 +212,97 @@ export interface BuildingExtension {
   refitPlaces?: number
   /** Pflege, von der eigene Feuerwehreinsätze in der Umgebung etwas haben. */
   care?: 'HOSES' | 'BREATHING'
+  /** Beitrag zum Klinikbetrieb. */
+  clinic?: ClinicPart
+}
+
+/** Bereiche einer Klinik. Auf der Normalstation (WARD) ist immer Platz. */
+export type Station = 'EMERGENCY' | 'SHOCK' | 'IMAGING' | 'THEATRE' | 'CATH' | 'INTENSIVE' | 'STROKE' | 'DELIVERY' | 'WARD'
+
+/** Beitrag eines Gebäudes oder einer Erweiterung zum Klinikbetrieb. */
+export interface ClinicPart {
+  stations?: Partial<Record<Station, number>>
+  /** Krankenwagen für Verlegungen. */
+  ambulances?: number
+  /** Um so viel Prozent geht jede Behandlung schneller. */
+  speed?: number
+  /** Um so viel Prozent kommen mehr Patienten von selbst. */
+  walkIns?: number
+}
+
+/** Verlegung zwischen zwei Kliniken. `back`: Der Krankenwagen fährt leer zurück. */
+export interface ClinicTrip {
+  id: number
+  from: number
+  fromName: string
+  to: number
+  toName: string
+  patient?: string
+  route: Route
+  departAt: string
+  arriveAt: string
+  back: boolean
+}
+
+export interface ClinicOverview {
+  id: number
+  name: string
+  alliance: boolean
+  /** 0 bis 100. */
+  rating: number
+  beds: number
+  occupied: number
+  patients: number
+  waiting: number
+  /** Bereiche, vor denen es sich staut. */
+  shortages: Station[]
+  /** Einnahmen bis zur nächsten Abrechnung. */
+  pending: number
+  settleAt?: string
+  trips: ClinicTrip[]
+}
+
+export interface ClinicStep {
+  station: string
+  /** Bereich, der einspringt, weil die Klinik den richtigen nicht hat. */
+  room?: string
+  text: string
+  start: string
+  end: string
+}
+
+export interface ClinicPatient {
+  id: number
+  name: string
+  diagnosis: string
+  severity: Severity
+  department?: string
+  origin: 'RESCUE' | 'WALK_IN'
+  transferred: boolean
+  /** Passende Fachabteilung vorhanden. */
+  suitable: boolean
+  arrivedAt: string
+  endsAt: string
+  /** Sekunden. */
+  waited: number
+  credits: number
+  steps: ClinicStep[]
+}
+
+export interface ClinicDetail {
+  overview: ClinicOverview
+  ambulances: number
+  speed: number
+  walkIns: number
+  /** `places` fehlt, wo immer Platz ist. */
+  rooms: { station: Station; label: string; places?: number }[]
+  incoming: { id: number; name: string; severity?: Severity; department?: string; vehicle?: string; arriveAt?: string }[]
+  patients: ClinicPatient[]
+  discharged: ClinicPatient[]
+  days: { day: string; rescue: number; walkIns: number; transfersIn: number; transfersOut: number; discharged: number; operations: number; births: number; waited: number; credits: number }[]
+  diagnoses: { name: string; count: number }[]
+  /** Fachabteilungen, die gefehlt haben. */
+  missing: { name: string; count: number }[]
 }
 
 export type RefitKind = 'TANK' | 'PUMP' | 'LOAD' | 'SPEED'
@@ -275,6 +366,8 @@ export interface Equipment {
 
 export interface Capabilities {
   roles?: string[]
+  /** Ausrüstung: Diese Funktionen bleiben, wenn der Besatzung nur die Ausbildung fehlt. */
+  untrainedRoles?: string[]
   /** Liter. */
   water?: number
   /** Liter pro Minute. */
@@ -1747,6 +1840,8 @@ export interface Limits {
   /** Anteil der Credits bei automatisch disponierten Einsätzen, 0 bis 1. */
   dispatchCredits: number
   dispatcherCost: number
+  /** So viele Minuten vorher steht ein geplantes Update oben im Spiel. */
+  updateNoticeMinutes: number
 }
 
 /** Abschaltbare Funktionen. */
@@ -1797,7 +1892,7 @@ export interface QuestClaim {
   quests: QuestOverview
 }
 
-export type Feature = 'chat' | 'allianceBuildings' | 'allianceMap' | 'majorMissions' | 'allianceEvents' | 'globalMissions' | 'allianceAds' | 'tickets' | 'emergencyCalls' | 'graphicPacks' | 'graphicGallery' | 'soundPacks' | 'soundGallery' | 'callTalk' | 'aiRating' | 'dailyRewards' | 'boosters' | 'dispatchCenter' | 'practice' | 'radioVoice' | 'onlineList' | 'quests' | 'staging' | 'weather' | 'checkpoints' | 'exercises' | 'patrols' | 'traffic' | 'allianceBoard' | 'medals' | 'friends' | 'sitePlans' | 'vehicleTrade' | 'bank' | 'refits' | 'ownMissions'
+export type Feature = 'chat' | 'allianceBuildings' | 'allianceMap' | 'majorMissions' | 'allianceEvents' | 'globalMissions' | 'allianceAds' | 'tickets' | 'emergencyCalls' | 'graphicPacks' | 'graphicGallery' | 'soundPacks' | 'soundGallery' | 'callTalk' | 'aiRating' | 'dailyRewards' | 'boosters' | 'dispatchCenter' | 'practice' | 'radioVoice' | 'onlineList' | 'quests' | 'staging' | 'weather' | 'checkpoints' | 'exercises' | 'patrols' | 'traffic' | 'allianceBoard' | 'medals' | 'friends' | 'sitePlans' | 'vehicleTrade' | 'bank' | 'refits' | 'ownMissions' | 'clinics'
 
 export type BoosterKind = 'SPEED' | 'WORK' | 'CREDITS' | 'BUILD' | 'TRAINING' | 'STAFF'
 
@@ -1954,6 +2049,8 @@ export interface World {
   maintenanceAt?: string
   /** Seit wann ein Update ansteht oder läuft. */
   updateAt?: string
+  /** Termin eines geplanten Updates. */
+  plannedUpdateAt?: string
   /** Letzte Veröffentlichung einer Neuigkeit. */
   newsAt?: string
   unreadTickets: number
@@ -2148,6 +2245,7 @@ export type LiveEvent =
   | { type: 'rewards.updated'; at: string; data: Rewards }
   | { type: 'quests.changed'; at: string; data: object }
   | { type: 'board.changed'; at: string; data: object }
+  | { type: 'clinic.changed'; at: string; data: { id: number; trips: boolean } }
   | { type: 'list.changed'; at: string; data: { list: 'sites' | 'market' | 'bank' } }
   | { type: 'friends.changed'; at: string; data: { request?: string } }
   | { type: 'medals.earned'; at: string; data: { names: string[]; credits: number } }

@@ -193,6 +193,26 @@ class EquipmentTest extends StaffFixtures {
         assertThat(player.send("DELETE", "/api/v1/equipment/" + tank, null, true).status()).isEqualTo(200);
     }
 
+    /** Ohne Lehrgang läuft die große Anlage wie jede andere, die 200 kVA bringt erst jemand mit Ausbildung. */
+    @Test
+    void aBigGeneratorAlwaysCountsAsGenerator() {
+        Client player = rich();
+        long station = fireStation(player, "netzersatzanlage-50", "netzersatzanlage-200");
+        long trailer = equipped(player, station, "anh-nea-200");
+        long lf = value("SELECT id FROM vehicles WHERE building_id = :id", station, Long.class);
+        if (carrier(trailer) == null) {
+            assertThat(load(player, trailer, lf).status()).isEqualTo(200);
+        }
+        long mission = mission(player, "[{\"type\":\"vehicle\",\"role\":\"NEA\",\"count\":1},{\"type\":\"vehicle\",\"role\":\"NEA200\",\"count\":1}]", 600, 100,
+                PersonGroup.NONE, PersonGroup.NONE);
+        travelMillis = 50;
+        player.alarm(mission, lf);
+        awaitStatus(lf, 4);
+        JsonNode needs = player.get("/api/v1/state").body().get("missions").get(0).get("requirements");
+        assertThat(needs.get(0).get("present").asInt()).isEqualTo(1);
+        assertThat(needs.get(1).get("present").asInt()).isZero();
+    }
+
     @Test
     void aContainerIsPulledUpBeforeLeaving() {
         Client player = rich();

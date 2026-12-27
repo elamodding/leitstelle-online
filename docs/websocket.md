@@ -88,6 +88,7 @@ dann aktuellen Datensatz.
 | `board.changed` | alle Mitglieder des Verbunds | `{}`: Termine, Umfragen oder Forum geändert, wer sie offen hat, lädt nach |
 | `friends.changed` | persönlich | `{ "request" }`: Name bei einer neuen Anfrage, sonst leer |
 | `medals.earned` | persönlich | `{ "names", "credits" }`: neue Auszeichnungen |
+| `clinic.changed` | persönlich, bei Kliniken des Verbunds an alle Mitglieder | `{ "id", "trips" }`: In dieser Klinik hat sich etwas geändert. `trips`: Auch Verlegungen sind betroffen, die Karte lädt [`GET /api/v1/clinics`](api.md#kliniken) neu |
 | `list.changed` | persönlich | `{ "list": "sites" \| "market" \| "bank" }`: vorgeplante Wachen, Fahrzeugmarkt oder Bank neu laden |
 | `maintenance` | `/topic/global` | `{ "enabled": true }` |
 | `catalog.changed` | `/topic/global` | `{}`; Inhalte geändert, Snapshot neu laden |

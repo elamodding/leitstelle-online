@@ -851,6 +851,12 @@ Gebäude nimmt die Bank nie.
 „System“ → „Feuerwehrtechnisches Zentrum“: höchste Stufe, Wirkung je Stufe für Tank, Pumpe, Ladefläche und Tempo, Dauer sowie Umkreis und Wirkung der Schlauch- und Atemschutzwerkstatt. Den Preis in Prozent
 des Fahrzeugpreises findest du unter „Wirtschaft“ → „Kosten“. Die Stufen eines einzelnen Fahrzeugs änderst du beim Gebäude des Spielers unter „Umrüstungen“.
 
+### Klinikbetrieb
+
+Krankenhäuser behandeln ihre Patienten von selbst Schritt für Schritt. „System“ → „Klinikbetrieb“ regelt, wie viele Patienten je Stunde von selbst kommen, welchen Anteil der Plätze sie höchstens belegen, wie
+lange jemand höchstens wartet, wie weit verlegt wird und wie viele Tage die Übersicht zurückreicht. Kliniken von Spielern, die lange nicht da waren, bekommen keine neuen Patienten. Die Credits stehen unter „Wirtschaft“ → „Einnahmen“,
+der Schalter unter „Funktionen“. Plätze je Bereich änderst du unter „Inhalte“ → „Gebäude“, am Gebäude selbst und an jeder Erweiterung.
+
 ### Laufbahn des Personals
 
 „System“ → „Laufbahn des Personals“ legt fest, wie lange ein Lebensjahr dauert, wann der Ruhestand kommt und wie viele Einsätze eine Beförderung braucht. Die Namen der Dienstgrade je Organisation
@@ -1018,6 +1024,9 @@ gibst du den Diensten unter „Speicher und Straßendaten“, dafür startet das
 
 „Nach Updates suchen“, Änderungen lesen, „Version … installieren“. Vorher entsteht ein Backup, eine Version, die nicht
 startet, wird zurückgenommen. Danach „Seite neu laden“.
+
+„Update planen“ legt Tag und Uhrzeit fest, höchstens 60 Tage voraus. Zum Termin installiert der Server die Version, die dann die neueste ist, gibt es keine neue, passiert nichts. Bis dahin installiert er auch nachts
+nichts von selbst. Die Spieler sehen vorher einen Hinweis mit der Uhrzeit, wie lange vorher steht unter „System“ → „Updates“. „Absagen“ nimmt den Termin zurück. Alles steht im Audit-Log.
 
 ### Domain und HTTPS
 

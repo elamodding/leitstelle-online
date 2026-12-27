@@ -63,13 +63,17 @@ export function generalSlotsNeeded(bays: Bay[], vehicles: string[], equipment: s
 export const usable = (type: EquipmentType, vehicle: Vehicle) =>
   vehicle.crew >= type.minCrew && type.requiredTrainings.every((n) => (vehicle.trainings[n.key] ?? 0) >= n.count)
 
+/** Funktionen, die diese Besatzung mit der Ausrüstung übernimmt. Fehlt nur die Ausbildung, bleiben die einfachen. */
+export const rolesFrom = (type: EquipmentType, vehicle: Vehicle): string[] =>
+  (usable(type, vehicle) ? type.capabilities.roles : vehicle.crew >= type.minCrew ? type.capabilities.untrainedRoles : undefined) ?? []
+
 /** Fahrzeugtyp, mit oder ohne Drohne, samt den Funktionen der verladenen Ausrüstung, die seine Besatzung bedienen kann. */
 export function equippedType(base: VehicleType | undefined, vehicle: Vehicle, equipment: ReadonlyMap<number, EquipmentType>): VehicleType | undefined {
   const type = fittedType(base, vehicle)
   if (!type || !vehicle.equipment.length) return type
-  const loaded = vehicle.equipment.map((id) => equipment.get(id)).filter((e): e is EquipmentType => !!e && usable(e, vehicle))
-  if (!loaded.length) return type
-  const roles = new Set([type, ...loaded].flatMap((t) => t.capabilities.roles ?? []))
+  const added = vehicle.equipment.map((id) => equipment.get(id)).flatMap((e) => (e ? rolesFrom(e, vehicle) : []))
+  if (!added.length) return type
+  const roles = new Set([...(type.capabilities.roles ?? []), ...added])
   return { ...type, capabilities: { ...type.capabilities, roles: [...roles] } }
 }
 

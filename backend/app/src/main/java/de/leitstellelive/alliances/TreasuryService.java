@@ -111,6 +111,14 @@ public class TreasuryService {
                 .update();
     }
 
+    /** Was ein Gebäude des Verbunds von selbst verdient. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void earn(long allianceId, long amount, String reason, long buildingId) {
+        change(allianceId, amount);
+        db.sql("INSERT INTO alliance_transactions (alliance_id, amount, reason, building_id) VALUES (:alliance, :amount, :reason, :building)")
+                .param("alliance", allianceId).param("amount", amount).param("reason", reason).param("building", buildingId).update();
+    }
+
     /** Buchung des Teams, sie erscheint mit Begründung im Kontoauszug des Verbunds. */
     @Transactional(propagation = Propagation.MANDATORY)
     public void bookByTeam(long allianceId, long amount, String reason) {

@@ -6,7 +6,7 @@ import { CALLSIGN_GROUPS } from '../../content-labels'
 import NumberField from './NumberField.vue'
 
 /** Fähigkeiten außer den Funktionen: Name und Zahl, z. B. water 2000. */
-const FIXED = new Set(['roles', 'air', 'speedKmh', 'callsign', 'starter', 'horn', 'category'])
+const FIXED = new Set(['roles', 'untrainedRoles', 'air', 'speedKmh', 'callsign', 'starter', 'horn', 'category'])
 /** Fähigkeiten mit fester Bedeutung im Spiel. */
 const NAMES: Record<string, string> = { water: 'Wassertank in Litern (water)', pump: 'Pumpenleistung in l/min (pump)',
   foam: 'Schaummittel in Litern (foam)', powder: 'Löschpulver in Kilogramm (powder)', co2: 'Kohlendioxid in Kilogramm (co2)',

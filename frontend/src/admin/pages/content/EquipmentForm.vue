@@ -33,6 +33,7 @@ const carriers = computed(() => admin.offers.filter((o) => !o.kind || (data.valu
   <CheckList v-model="data.allowedBuildings" legend="Erlaubte Gebäude" :options="buildings" />
   <KeyPicker :model-value="data.carriers" legend="Wird mitgenommen von" :options="carriers" @update:model-value="data.carriers = $event ?? []" />
   <CheckList :model-value="data.capabilities.roles ?? []" legend="Funktionen, die das Fahrzeug dazubekommt" :options="roles" @update:model-value="data.capabilities.roles = $event" />
+  <CheckList v-if="data.requiredTrainings.length" :model-value="data.capabilities.untrainedRoles ?? []" legend="Diese Funktionen bleiben, wenn der Besatzung nur die Ausbildung fehlt" :options="roles.filter((r) => data.capabilities.roles?.includes(r.value))" @update:model-value="data.capabilities.untrainedRoles = $event" />
   <CapabilityFields v-model="data.capabilities" equipment />
   <TrainingNeeds v-model="data.requiredTrainings" :trainings="admin.choices?.trainings ?? []" />
 </template>

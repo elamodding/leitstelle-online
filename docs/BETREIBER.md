@@ -2,6 +2,17 @@
 
 Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 
+## 0.71.0
+
+- **Updates planen:** Unter „Server und KI“ → „Updates“ legst du Tag und Uhrzeit fest. Der Server installiert dann die Version, die zu diesem Zeitpunkt die neueste ist, mit Backup wie beim Knopf. Solange
+  ein Termin steht, wartet auch die nächtliche Automatik darauf. Die Spieler sehen vorher einen Hinweis, voreingestellt sind 60 Minuten („System“ → „Updates“, 0 = kein Hinweis). Antwortet GitHub nicht
+  oder läuft gerade ein Backup, versucht der Server es zwei Stunden lang weiter
+- **Klinikbetrieb:** Schalter „Klinikbetrieb“ unter „Funktionen“. Unter „System“ → „Klinikbetrieb“ stehen Zahl und Anteil der Patienten, die von selbst kommen, die längste Wartezeit und der Umkreis für
+  Verlegungen, unter „Wirtschaft“ → „Einnahmen“ die Credits je Patient und Verlegung. Ist der Schalter aus, liegen Patienten wie früher einfach ihre Zeit im Bett
+- **Eigene Gebäude und Erweiterungen:** „Inhalte“ → „Gebäude“ hat dafür den Abschnitt „Klinikbetrieb“ mit Plätzen je Bereich, Krankenwagen und Tempo
+- **Zurücksetzen:** Der Punkt für Einsätze löscht auch den Klinikbetrieb
+- Die Datenbankmigration V118 läuft automatisch
+
 ## 0.70.0
 
 - **Soundpacks:** Neue Aufgabe für Moderatoren unter „Moderation“ → „Töne“. Ohne Freigabe erscheint nichts in der Galerie. Neue Einreichungen und Meldungen kündigen sich wie bei den Grafikpacks von

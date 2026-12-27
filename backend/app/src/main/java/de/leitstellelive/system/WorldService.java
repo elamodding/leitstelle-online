@@ -39,6 +39,7 @@ public class WorldService {
      * @param snippets      Textbausteine für Rückmeldungen
      * @param maintenanceAt geplanter Beginn einer Wartung
      * @param updateAt      seit wann ein Update ansteht oder läuft
+     * @param plannedUpdateAt Termin eines geplanten Updates
      * @param newsAt        letzte Veröffentlichung einer Neuigkeit
      * @param ranks         Ränge der Spieler, vom niedrigsten zum höchsten
      * @param staffRanks    Namen der Teamränge, leer, wenn sie niemand sehen soll
@@ -49,7 +50,7 @@ public class WorldService {
      */
     public record World(Map<String, Number> limits, Map<String, Boolean> features, List<String> snippets,
                         List<SchemeName> callsignSchemes, List<SharedMissions.MajorTemplate> majorTemplates,
-                        List<PlayerEvent> events, List<NewsService.Banner> banners, Instant maintenanceAt, Instant updateAt,
+                        List<PlayerEvent> events, List<NewsService.Banner> banners, Instant maintenanceAt, Instant updateAt, Instant plannedUpdateAt,
                         Instant newsAt, long unreadTickets, List<RankService.Rank> ranks,
                         List<RankService.StaffRank> staffRanks, RewardService.Rewards rewards,
                         List<PracticeSites.Site> practiceSites, boolean creator, List<GlobalSchools.School> globalSchools,
@@ -179,11 +180,12 @@ public class WorldService {
         limits.put("checkpointMinutes", settings.getLong("checkpoint.maxMinutes"));
         limits.put("checkpointCredits", settings.getDouble("checkpoint.creditsPerMinute") * settings.getDouble("economy.missionCreditsFactor"));
         limits.put("exercisesPerDay", settings.getLong("exercise.perDay"));
+        limits.put("updateNoticeMinutes", settings.getLong("updates.noticeMinutes"));
         limits.put("dispatcherCost", settings.getLong("dispatch.hireCost"));
         limits.put("salaryPerHour", settings.getLong("staff.salaryPerHour"));
         Map<String, Boolean> features = new TreeMap<>();
         for (String key : List.of("chat", "allianceBuildings", "allianceMap", "majorMissions", "allianceEvents", "globalMissions", "allianceAds", "tickets", "emergencyCalls",
-                "graphicPacks", "graphicGallery", "soundPacks", "soundGallery", "callTalk", "dailyRewards", "boosters", "dispatchCenter", "radioVoice", "onlineList", "quests", "staging", "weather", "checkpoints", "exercises", "patrols", "traffic", "allianceBoard", "medals", "friends", "sitePlans", "vehicleTrade", "bank", "refits", "ownMissions")) {
+                "graphicPacks", "graphicGallery", "soundPacks", "soundGallery", "callTalk", "dailyRewards", "boosters", "dispatchCenter", "radioVoice", "onlineList", "quests", "staging", "weather", "checkpoints", "exercises", "patrols", "traffic", "allianceBoard", "medals", "friends", "sitePlans", "vehicleTrade", "bank", "refits", "ownMissions", "clinics")) {
             features.put(key, settings.getBoolean("feature." + key));
         }
         features.put("aiRating", ai.active());
@@ -191,7 +193,7 @@ public class WorldService {
         return new World(limits, features, settings.getStrings("texts.reports"),
                 callsigns.schemes().stream().map(s -> new SchemeName(s.key(), s.name())).toList(),
                 shared.majorTemplates(), events.of(userId), news.banners(userId),
-                settings.getInstant("system.maintenanceAt"), update.since(), news.latest().orElse(null), tickets.unread(userId),
+                settings.getInstant("system.maintenanceAt"), update.since(), settings.getInstant("updates.plannedAt"), news.latest().orElse(null), tickets.unread(userId),
                 ranks.all(), settings.getBoolean("feature.staffTags") ? ranks.staff() : List.of(), rewards.of(userId), practice.all(), creators.isCreator(userId), schools.open(), holidays.phases());
     }
 }

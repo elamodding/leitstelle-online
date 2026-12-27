@@ -7,6 +7,8 @@ import static org.mockito.Mockito.when;
 
 import de.leitstellelive.admin.AuditService;
 import de.leitstellelive.admin.NightlyUpdate;
+import de.leitstellelive.admin.PlannedUpdate;
+import de.leitstellelive.core.ApiException;
 import de.leitstellelive.core.GameSettings;
 import de.leitstellelive.system.ReleaseCheck;
 import de.leitstellelive.system.ServerTasks;
@@ -19,6 +21,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -41,8 +44,11 @@ class NightlyUpdateTest extends IntegrationTest {
     JdbcClient jdbc;
     @Autowired
     TransactionTemplate tx;
+    @Autowired
+    ApplicationEventPublisher publisher;
     private final ReleaseCheck releases = mock(ReleaseCheck.class);
     private NightlyUpdate nightly;
+    private PlannedUpdate planned;
 
     @BeforeEach
     void prepareNightly() throws IOException {
@@ -51,12 +57,14 @@ class NightlyUpdateTest extends IntegrationTest {
         Files.writeString(status, "{\"backups\":[]}");
         jdbc.sql("DELETE FROM admin_audit_log WHERE target_id LIKE 'update-%'").update();
         nightly = new NightlyUpdate(settings, releases, tasks, audit, jdbc, tx);
+        planned = new PlannedUpdate(settings, releases, tasks, audit, publisher, tx);
         offer("9.9.8", true);
     }
 
     @AfterEach
     void cleanUpNightly() throws IOException {
         settings.set("updates.nightly", true);
+        settings.set("updates.plannedAt", null);
         Files.deleteIfExists(requests.resolve("request"));
         Files.deleteIfExists(status);
     }
@@ -106,5 +114,39 @@ class NightlyUpdateTest extends IntegrationTest {
         settings.set("updates.nightly", false);
         nightly.run(FIVE);
         assertThat(ordered()).isFalse();
+    }
+
+    @Test
+    void installsAtThePlannedTimeAndNotBefore() throws IOException {
+        settings.set("updates.plannedAt", FIVE.plusSeconds(7200));
+        nightly.run(FIVE);
+        assertThat(ordered()).as("die Nachtautomatik wartet auf den Termin").isFalse();
+        planned.run(FIVE.plusSeconds(7140));
+        assertThat(ordered()).as("eine Minute vorher").isFalse();
+        planned.run(FIVE.plusSeconds(7200));
+        assertThat(ordered()).isTrue();
+        assertThat(settings.getInstant("updates.plannedAt")).isNull();
+        planned.run(FIVE.plusSeconds(7260));
+        assertThat(ordered()).as("nur einmal").isFalse();
+    }
+
+    @Test
+    void keepsThePlanWhileGitHubIsSilentAndDropsItLater() throws IOException {
+        settings.set("updates.plannedAt", FIVE);
+        when(releases.latest(anyBoolean())).thenThrow(ApiException.conflict("GitHub ist gerade nicht erreichbar."));
+        planned.run(FIVE);
+        assertThat(settings.getInstant("updates.plannedAt")).isEqualTo(FIVE);
+        planned.run(FIVE.plusSeconds(3 * 3600));
+        assertThat(settings.getInstant("updates.plannedAt")).as("nach zwei Stunden ausgefallen").isNull();
+        assertThat(ordered()).isFalse();
+    }
+
+    @Test
+    void doesNothingAtThePlannedTimeWithoutANewVersion() throws IOException {
+        offer("0.1.0", false);
+        settings.set("updates.plannedAt", FIVE);
+        planned.run(FIVE);
+        assertThat(ordered()).isFalse();
+        assertThat(settings.getInstant("updates.plannedAt")).isNull();
     }
 }

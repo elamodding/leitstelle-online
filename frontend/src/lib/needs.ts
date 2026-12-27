@@ -1,6 +1,7 @@
 import { formatNumber } from './format'
+import { rolesFrom, usable } from './equipment'
 import { DOCTOR, personsAtScene } from './persons'
-import type { EquipmentType, Mission, RequirementStatus, Vehicle, VehicleType } from './types'
+import type { Capabilities, EquipmentType, Mission, RequirementStatus, Vehicle, VehicleType } from './types'
 
 /** Nachschlagen im Katalog, meist direkt aus dem Spielstand. */
 export interface Types {
@@ -25,10 +26,9 @@ export interface NeedRow {
 const lack = (r: RequirementStatus) => Math.max(0, r.required - r.present)
 
 /** Ausrüstung zählt nur, wenn die Besatzung sie bedienen kann. */
-function loads(vehicle: Vehicle, { typeOf, equipmentType }: Types) {
-  const usable = vehicle.equipment.map((id) => equipmentType.get(id)).filter((e) => e && e.minCrew <= vehicle.crew
-    && e.requiredTrainings.every((t) => (vehicle.trainings[t.key] ?? 0) >= t.count))
-  return [typeOf(vehicle), ...usable].filter((t) => !!t).map((t) => t.capabilities)
+function loads(vehicle: Vehicle, { typeOf, equipmentType }: Types): Capabilities[] {
+  const carried = vehicle.equipment.map((id) => equipmentType.get(id)).filter((e) => !!e)
+  return [...[typeOf(vehicle)?.capabilities].filter((c) => !!c), ...carried.map((e) => (usable(e, vehicle) ? e.capabilities : { roles: rolesFrom(e, vehicle) }))]
 }
 
 /** Wie viel ein Fahrzeug zu einer Anforderung beiträgt. Rechnet wie der Server in `RequirementRules`. */

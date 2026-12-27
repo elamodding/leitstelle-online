@@ -34,6 +34,16 @@ describe('contribution', () => {
   })
 })
 
+describe('contribution without the training', () => {
+  it('keeps the simple functions', () => {
+    const generator = { ...types, equipmentType: new Map([[8, { minCrew: 0, requiredTrainings: [{ key: 'nea200', count: 1 }], capabilities: { roles: ['NEA200', 'NEA'], untrainedRoles: ['NEA'] } }]]) } as unknown as Types
+    const carrier = vehicle(1, 1, { equipment: [8] })
+    expect(contribution({ ...lf, key: 'NEA' }, carrier, generator)).toBe(1)
+    expect(contribution({ ...lf, key: 'NEA200' }, carrier, generator)).toBe(0)
+    expect(contribution({ ...lf, key: 'NEA200' }, { ...carrier, trainings: { nea200: 1 } }, generator)).toBe(1)
+  })
+})
+
 describe('needRows', () => {
   it('splits each requirement into here, coming, chosen and missing', () => {
     const m = mission([{ ...crew, present: 5 }], [{ ...crew, present: 8 }])

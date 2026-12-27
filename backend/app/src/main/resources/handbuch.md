@@ -79,6 +79,9 @@ Unter „AAO“ in der linken Leiste legst du Vorlagen an, die mit einem Klick d
 ## Patienten, Krankenhaus, Fachabteilung, Transport
 Patienten versorgt ein RTW, bei schweren Fällen mit Notarzt. Der Notarzt kommt mit NEF oder Hubschrauber oder wird vom Krankenhaus abgeholt. Beim Transport wählst du das Krankenhaus. Hat es die nötige Fachabteilung nicht, gibt es nur {economy.wrongDepartmentFactor%} Prozent der Vergütung für den Patienten. Leichte Fälle werden vor Ort versorgt.
 
+## Klinik, Klinikbetrieb, Krankenhaus ausbauen, Ruf, Verlegung
+In Krankenhäusern werden Patienten von selbst Schritt für Schritt behandelt, du musst nichts tun. Öffne das Krankenhaus und dort die Seite „Klinik“, oder „Übersicht“ → „Kliniken“ für alle Häuser. Neben Einsätzen kommen auch Patienten von selbst, sie bringen je {clinic.walkInCredits} Credits, abgerechnet wird einmal in der Stunde. Betten für Einsätze belegen sie nicht. Ein guter Ruf entsteht durch kurze Wartezeiten und passende Fachabteilungen und bringt mehr Patienten. Mehr Plätze gibt es über Erweiterungen auf der Seite „Ausbau“, zum Beispiel OP-Trakt oder Zentrale Notaufnahme. Mit dem Verlegungsdienst kommen Patienten in ein anderes eigenes Haus oder eins des Verbunds, das die fehlende Fachabteilung hat, je Verlegung gibt es {clinic.transferCredits} Credits.
+
 ## Gefangene, Zellen, Polizei
 Festgenommene bringt ein Funkstreifenwagen in freie Zellen eines Polizeireviers. Zellen baust du als Erweiterung. Bei manchen Polizeieinsätzen sind Verletzte festgenommen, dann fährt eine Streife mit ins Krankenhaus.
 

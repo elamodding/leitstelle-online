@@ -831,6 +831,8 @@ export interface ServerState {
   tasks: SystemOverview['tasks']
   /** Fehlt, wenn der Server keine Auskunft gibt. */
   server?: ServerFacts
+  /** Termin des geplanten Updates. */
+  plannedAt?: string
 }
 
 export interface UsageSample {

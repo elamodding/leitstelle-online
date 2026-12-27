@@ -1,5 +1,5 @@
 /** Reine Logik der Inhalts-Editoren, ohne DOM. */
-import type { Bay, Capabilities, EquipmentType, Org, Terrain } from '@/lib/types'
+import type { Bay, Capabilities, ClinicPart, EquipmentType, Org, Terrain } from '@/lib/types'
 import { ORG_LABEL } from './content-labels'
 import type { ContentData, ContentItem, ContentKind } from './types'
 
@@ -68,6 +68,7 @@ export interface ExtensionData {
   flexible?: boolean
   refitPlaces?: number
   care?: 'HOSES' | 'BREATHING'
+  clinic?: ClinicPart
   specialization?: string
   staff?: number
 }
@@ -83,6 +84,7 @@ export interface BuildingData extends ContentData {
     minBuildings?: number
     needs?: string
     terrain?: Terrain
+    clinic?: ClinicPart
     beds?: number
     cells?: number
     personnel?: number

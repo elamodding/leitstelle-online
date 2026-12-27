@@ -580,6 +580,7 @@ public class ContentService {
             data.path("requiredTrainings")
                     .forEach(n -> known(Kind.TRAININGS, n.path("key").asText(), "Den Lehrgang"));
             data.path("capabilities").path("roles").forEach(r -> role(r.asText()));
+            data.path("capabilities").path("untrainedRoles").forEach(r -> role(r.asText()));
         }
 
         private void placeable(JsonNode types) {
@@ -601,6 +602,8 @@ public class ContentService {
                     "Das Grundpersonal passt nicht in das Gebäude.");
             require(!data.path("capacity").has("levels") || data.path("baseSlots").asInt() > 0,
                     "Ausbaustufen gibt es nur bei Gebäuden mit Stellplätzen.");
+            require(data.path("capacity").path("beds").asInt() > 0 || !data.path("capacity").has("clinic") && stream(data.path("extensions")).noneMatch(x -> x.has("clinic")),
+                    "Bereiche für den Klinikbetrieb gibt es nur bei Gebäuden mit Betten.");
             // Nur Erweiterungen, die weiter oben stehen: So kann keine auf sich selbst warten.
             Set<String> earlier = new HashSet<>();
             for (JsonNode extension : data.path("extensions")) {

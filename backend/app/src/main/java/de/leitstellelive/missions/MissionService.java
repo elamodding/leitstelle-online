@@ -274,7 +274,7 @@ public class MissionService {
                 reward(template.credits() + minutes * Math.max(1, needed) * settings.getLong("guard.creditsPerMinute")));
     }
 
-    long reward(long credits) {
+    public long reward(long credits) {
         return Math.round(credits * settings.getDouble("economy.missionCreditsFactor") * gameEvents.creditsFactor());
     }
 
