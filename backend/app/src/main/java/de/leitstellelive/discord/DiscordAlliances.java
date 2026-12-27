@@ -63,8 +63,13 @@ import org.springframework.stereotype.Component;
 @Component
 class DiscordAlliances {
 
-    /** @param linked verknüpfte Mitglieder, @param present davon auf dem Server mit der Rolle, @param since fehlt ohne eigenen Bereich */
-    public record Area(long id, String name, String tag, int linked, int present, Instant since) {
+    /**
+     * @param linked  verknüpfte Mitglieder
+     * @param present davon auf dem Server mit der Rolle
+     * @param since   fehlt ohne eigenen Bereich
+     * @param reason  dann der Grund dafür
+     */
+    public record Area(long id, String name, String tag, int linked, int present, Instant since, String reason) {
     }
 
     private record Part(long id, String shown, Instant at) {
@@ -124,7 +129,10 @@ class DiscordAlliances {
     /** Discord erlaubt 500 Kanäle und 250 Rollen, etwas Luft bleibt für den übrigen Server. */
     private static final int MAX_CHANNELS = 480;
     private static final int MAX_ROLES = 235;
+    private static final int SPARE = 40;
     private static final Duration EMPTY = Duration.ofDays(7);
+    /** So lange muss ein Bereich leer sein, bevor er einem anderen weicht. */
+    private static final Duration GRACE = Duration.ofHours(1);
     private static final Duration RETRY = Duration.ofHours(1);
     /** Die Kasse ändert sich mit jedem Einsatz. */
     private static final Duration CALM = Duration.ofMinutes(5);
@@ -153,6 +161,9 @@ class DiscordAlliances {
     private final DiscordBase base;
     private int budget;
     private boolean progress;
+    /** Warum ein Verbund noch keinen Bereich hat, für das Admin-Panel. */
+    private final Map<Long, String> reasons = new ConcurrentHashMap<>();
+    private volatile String crowded;
 
     DiscordAlliances(JdbcClient db, DiscordSettings settings, DiscordLinks links, AllianceImages images, AllianceService alliances,
                      Memberships memberships, GameAddress address, AllianceEventStore allianceEvents, DiscordAllianceRanks ranks, DiscordBase base, AllianceBoard boards) {
@@ -199,10 +210,11 @@ class DiscordAlliances {
         if (settings.object(guild.getIdLong(), DiscordSetup.LINKED).isEmpty()) {
             return false;
         }
-        for (long id : ids("WHERE empty_since < :empty OR NOT EXISTS (SELECT 1 FROM alliances a WHERE a.id = alliance_id)")) {
+        for (long id : ids("WHERE " + (rules.atOnce() ? "" : "empty_since < :empty OR ") + "NOT EXISTS (SELECT 1 FROM alliances a WHERE a.id = alliance_id)")) {
             attempt(id, () -> remove(guild, id));
         }
-        boolean more = create(guild, rules);
+        Set<Long> fresh = new HashSet<>();
+        boolean more = create(guild, rules, fresh);
         try {
             more |= ranks.sync(guild, MAX_ROLES);
         } catch (RuntimeException e) {
@@ -213,7 +225,7 @@ class DiscordAlliances {
         db.sql("UPDATE discord_alliances d SET empty_since = CASE WHEN EXISTS (SELECT 1 FROM discord_alliance_members m "
                 + "WHERE m.alliance_id = d.alliance_id AND m.present) THEN NULL ELSE coalesce(empty_since, now()) END").update();
         for (long id : ids("")) {
-            if (changed == null || changed.contains(id)) {
+            if (changed == null || changed.contains(id) || fresh.contains(id)) {
                 attempt(id, () -> update(guild, id));
             }
         }
@@ -236,38 +248,82 @@ class DiscordAlliances {
 
     // ---- Anlegen und Löschen
 
-    private boolean create(Guild guild, Alliances rules) {
-        List<Long> waiting = db.sql("SELECT m.alliance_id FROM alliance_members m JOIN discord_links l ON l.user_id = m.user_id "
-                        + "WHERE m.alliance_id NOT IN " + AREA + " GROUP BY m.alliance_id HAVING count(*) >= :min ORDER BY count(*) DESC, m.alliance_id")
-                .param("min", rules.minMembers()).query(Long.class).list();
-        int created = 0;
-        for (long id : waiting) {
-            if (created == CREATE) {
+    /** @param fresh nimmt die Verbünde auf, die gerade ihren Bereich bekommen haben */
+    private boolean create(Guild guild, Alliances rules, Set<Long> fresh) {
+        record Waiting(long id, int linked) {
+        }
+        List<Waiting> waiting = db.sql("SELECT m.alliance_id, count(l.user_id) FROM alliance_members m LEFT JOIN discord_links l ON l.user_id = m.user_id "
+                        + "WHERE m.alliance_id NOT IN " + AREA + " GROUP BY m.alliance_id HAVING count(l.user_id) >= :min OR :once "
+                        + "ORDER BY count(l.user_id) DESC, m.alliance_id DESC")
+                .param("min", rules.minMembers()).param("once", rules.atOnce()).query((rs, i) -> new Waiting(rs.getLong(1), rs.getInt(2))).list();
+        crowded = null;
+        reasons.keySet().retainAll(waiting.stream().map(Waiting::id).toList());
+        for (Waiting next : waiting) {
+            long id = next.id;
+            if (fresh.size() == CREATE) {
                 return true;
-            }
-            if (full(guild, rules)) {
-                return false;
             }
             if (asleep.getOrDefault(id, Instant.MIN).isAfter(Instant.now())) {
                 continue;
             }
             try {
-                if (!enough(guild, id, rules.minMembers())) {
+                boolean there = next.linked >= rules.minMembers() && enough(guild, id, rules.minMembers());
+                if (!there && !rules.atOnce()) {
                     asleep.put(id, Instant.now().plus(RETRY));
+                    reasons.put(id, "Zu wenige verknüpfte Mitglieder sind auf dem Server");
+                    continue;
+                }
+                String limit = limit(guild, rules, there);
+                if (limit != null && there) {
+                    // Ein Bereich, den länger niemand sieht, macht Platz für einen Verbund mit Mitgliedern auf dem Server.
+                    Optional<Long> empty = db.sql("SELECT alliance_id FROM discord_alliances WHERE empty_since < :since ORDER BY empty_since, alliance_id")
+                            .param("since", Sql.ts(Instant.now().minus(GRACE))).query(Long.class).list().stream()
+                            .filter(e -> !enough(guild, e, 1)).findFirst();
+                    if (empty.isPresent()) {
+                        remove(guild, empty.get());
+                        limit = limit(guild, rules, true);
+                    }
+                }
+                if (limit != null) {
+                    crowded = limit;
+                    if (there || next.linked < rules.minMembers()) {
+                        return false;
+                    }
+                    // Die übrigen haben höchstens gleich viele verknüpfte Mitglieder, aber vielleicht jemanden auf dem Server.
+                    // Wer dazukommt, wird sofort bedient, sonst muss niemand jede Minute nach denselben Leuten fragen.
+                    asleep.put(id, Instant.now().plus(RETRY));
+                    reasons.put(id, limit);
                     continue;
                 }
                 build(guild, info(id).orElseThrow());
-                created++;
+                reasons.remove(id);
+                fresh.add(id);
             } catch (RuntimeException e) {
                 asleep.put(id, Instant.now().plus(CALM));
+                reasons.put(id, "Discord hat es abgelehnt: " + e.getMessage());
                 LOG.warn("Bereich für den Verbund {} nicht angelegt: {}", id, e.getMessage());
             }
         }
         return false;
     }
 
-    private boolean full(Guild guild, Alliances rules) {
-        return ids("").size() >= rules.max() || guild.getChannels().size() + ROOMS.size() + 2 > MAX_CHANNELS || guild.getRoles().size() >= MAX_ROLES;
+    /** @return was gerade im Weg steht, {@code null}, wenn noch Platz ist. Ohne Mitglieder auf dem Server bleibt mehr Luft für Tickets */
+    private String limit(Guild guild, Alliances rules, boolean there) {
+        int channels = guild.getChannels().size();
+        int roles = guild.getRoles().size();
+        if (ids("").size() >= rules.max()) {
+            return "Die eingestellte Höchstzahl von " + rules.max() + " Bereichen ist erreicht";
+        }
+        if (channels + ROOMS.size() + 2 > (there ? MAX_CHANNELS : MAX_CHANNELS - SPARE)) {
+            return "Der Server hat schon " + channels + " Kanäle, Discord erlaubt 500";
+        }
+        return roles >= MAX_ROLES ? "Der Server hat schon " + roles + " Rollen, Discord erlaubt 250" : null;
+    }
+
+    private String reason(Alliances rules, long alliance) {
+        String full = crowded;
+        return !rules.on() ? "Bereiche sind abgeschaltet" : reasons.containsKey(alliance) ? reasons.get(alliance)
+                : full != null ? full : rules.atOnce() ? "Wird gerade angelegt" : "Zu wenige verknüpfte Mitglieder";
     }
 
     /** Verknüpft heißt nicht, dass jemand noch auf dem Server ist. */
@@ -280,6 +336,12 @@ class DiscordAlliances {
             }
         }
         return false;
+    }
+
+    /** Das Team hat etwas umgestellt, dann gelten alte Gründe vielleicht nicht mehr. */
+    void changed() {
+        asleep.clear();
+        reasons.clear();
     }
 
     /** Jemand ist dazugekommen oder hat ein Konto verknüpft, dann lohnt das Nachsehen gleich. */
@@ -914,12 +976,13 @@ class DiscordAlliances {
 
     /** Verbünde mit eigenem Bereich und solche, die einen bekommen könnten. */
     List<Area> areas(int limit) {
+        Alliances rules = settings.options().alliances();
         return db.sql("SELECT * FROM (SELECT a.id, a.name, a.tag, (SELECT count(*) FROM alliance_members m JOIN discord_links l ON l.user_id = m.user_id "
                         + "WHERE m.alliance_id = a.id) AS linked, (SELECT count(*) FROM discord_alliance_members h WHERE h.alliance_id = a.id AND h.present) "
                         + "AS present, d.created_at AS since FROM alliances a LEFT JOIN discord_alliances d ON d.alliance_id = a.id) x "
-                        + "WHERE linked > 0 OR since IS NOT NULL ORDER BY since IS NULL, linked DESC, lower(name) LIMIT :limit").param("limit", limit)
+                        + "ORDER BY since IS NULL, linked DESC, lower(name) LIMIT :limit").param("limit", limit)
                 .query((rs, i) -> new Area(rs.getLong("id"), rs.getString("name"), rs.getString("tag"), rs.getInt("linked"), rs.getInt("present"),
-                        Sql.instant(rs, "since"))).list();
+                        Sql.instant(rs, "since"), rs.getObject("since") != null ? null : reason(rules, rs.getLong("id")))).list();
     }
 
     // ---- Nachrichten

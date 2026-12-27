@@ -115,14 +115,17 @@ public class ConstructionService implements JobHandler {
 
     /**
      * @param volunteer    Freiwillige Feuerwehr statt Berufsfeuerwehr, nur bei Gebäudetypen mit dieser Auswahl
+     * @param kind         Art der Wache, z. B. Werkfeuerwehr: eine Erweiterung mit {@code atBuild}, {@code null} ohne
      * @param first        prüft und nennt das erste Fahrzeug, das mit der Wache fertig wird, {@code null} ohne
      */
-    public Building build(long userId, String typeKey, String name, LatLon position, boolean volunteer,
+    public Building build(long userId, String typeKey, String name, LatLon position, boolean volunteer, String kind,
                           Function<BuildingType, Start> first) {
         Plan plan = buildings.plan(typeKey, position, false);
         if (volunteer) {
             BuildingService.requireVolunteerOption(plan.type());
         }
+        Extension special = kind == null ? null : plan.type().extensions().stream().filter(e -> e.atBuild() && e.key().equals(kind)).findFirst()
+                .orElseThrow(() -> ApiException.badRequest(plan.type().name() + ": Diese Art gibt es hier nicht."));
         return tx.execute(status -> {
             // Zwei gleichzeitige Bauten dürfen nicht beide als kostenlose erste Wache zählen.
             db.sql("SELECT pg_advisory_xact_lock(7801, CAST(:id AS int))").param("id", userId).query(rs -> { });
@@ -142,9 +145,16 @@ public class ConstructionService implements JobHandler {
                 db.sql("UPDATE buildings SET extensions_json = jsonb_build_array(:key::text) WHERE id = :id")
                         .param("key", start.extension()).param("id", id).update();
             }
+            if (special != null) {
+                db.sql("UPDATE buildings SET extensions_json = extensions_json || jsonb_build_array(:key::text) WHERE id = :id")
+                        .param("key", special.key()).param("id", id).update();
+            }
             // Vor der Buchung, damit der Generator-Job wie im Einsatzablauf vor dem Konto gesperrt wird.
             events.publishEvent(new BuildingChanged(userId, id));
             economy.book(userId, -cost, "Bau: " + name.trim(), "building", id);
+            if (special != null) {
+                economy.book(userId, -prices.building(special.cost()), "Art der Wache: " + special.name() + ", " + name.trim(), "building", id);
+            }
             if (vehicle != null) {
                 economy.book(userId, -prices.vehicle(vehicle.cost()), "Fahrzeugkauf: " + vehicle.shortName() + " für "
                         + name.trim(), "vehicle-order", id);
@@ -154,7 +164,7 @@ public class ConstructionService implements JobHandler {
                 }
             }
             begin(buildings.find(id).orElseThrow(), Work.BUILDING, null, vehicle,
-                    plan.type().capacity().buildMinutes());
+                    Math.max(plan.type().capacity().buildMinutes(), special == null ? 0 : special.minutes()));
             buildings.requireFirstVehicleAffordable(userId);
             return buildings.find(id).orElseThrow();
         });
@@ -277,6 +287,9 @@ public class ConstructionService implements JobHandler {
         }
         if (building.constructions().stream().anyMatch(c -> key.equals(c.key()))) {
             throw ApiException.conflict("Diese Erweiterung ist schon im Bau.");
+        }
+        if (extension.atBuild()) {
+            throw ApiException.conflict(extension.name() + ": Das wählst du beim Bau einer neuen Wache, nachträglich geht es nicht.");
         }
         if (building.allianceId() != null && extension.station()) {
             throw ApiException.conflict("Fahrzeuge gibt es nur in eigenen Gebäuden, nicht in denen des Verbunds.");
@@ -452,13 +465,8 @@ public class ConstructionService implements JobHandler {
                         .param("key", construction.key()).param("id", building.id()).update();
                 Extension extension = catalog.buildingType(building.typeId()).extensions().stream()
                         .filter(e -> e.key().equals(construction.key())).findFirst().orElse(null);
-                if (extension != null && extension.staff() > 0 && building.allianceId() == null) {
-                    events.publishEvent(new StaffArrived(building.id(), extension.staff()));
-                }
-                if (extension != null && extension.specialization() != null) {
-                    // Die erste Spezialisierung gilt sofort, zwischen mehreren wählt der Spieler selbst.
-                    db.sql("UPDATE buildings SET specialization = coalesce(specialization, :key) WHERE id = :id")
-                            .param("key", construction.key()).param("id", building.id()).update();
+                if (extension != null) {
+                    settle(building, extension);
                 }
             }
             case LEVEL -> db.sql("UPDATE buildings SET level = level + 1 WHERE id = :id").param("id", building.id())
@@ -466,6 +474,8 @@ public class ConstructionService implements JobHandler {
             case BUILDING -> {
                 if (building.allianceId() == null) {
                     events.publishEvent(new BuildingBuilt(building.userId(), building.id()));
+                    catalog.buildingType(building.typeId()).extensions().stream()
+                            .filter(e -> e.atBuild() && building.extensions().contains(e.key())).forEach(e -> settle(building, e));
                     if (construction.vehicle() != null) {
                         events.publishEvent(new VehicleOrdered(building.userId(), building.id(),
                                 construction.vehicle()));
@@ -477,6 +487,18 @@ public class ConstructionService implements JobHandler {
             events.publishEvent(new WorkDone(building.userId()));
         }
         buildings.changed(building);
+    }
+
+    /** Was eine fertige Erweiterung über ihren Eintrag am Gebäude hinaus mitbringt. */
+    private void settle(Building building, Extension extension) {
+        if (extension.staff() > 0 && building.allianceId() == null) {
+            events.publishEvent(new StaffArrived(building.id(), extension.staff()));
+        }
+        if (extension.specialization() != null) {
+            // Die erste Spezialisierung gilt sofort, zwischen mehreren wählt der Spieler selbst.
+            db.sql("UPDATE buildings SET specialization = coalesce(specialization, :key) WHERE id = :id")
+                    .param("key", extension.key()).param("id", building.id()).update();
+        }
     }
 
     public Demolition demolition(Building building) {

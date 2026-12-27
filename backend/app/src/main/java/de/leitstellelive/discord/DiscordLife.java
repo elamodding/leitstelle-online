@@ -106,9 +106,10 @@ public record DiscordLife(Rooms rooms, Levels levels, Quiz quiz, Alarm alarm, bo
     /**
      * @param perHour so viele Fragen kann ein Mitglied in einer Stunde stellen
      * @param perDay  so viele Fragen beantwortet die KI am Tag auf dem ganzen Server
+     * @param hours   nach so vielen Stunden löscht der Bot Fragen und Antworten im Kanal, 0 = nie
      * @param notes   Wissen des Teams, je Zeile ein Hinweis. Es geht vor allem anderen vor
      */
-    public record Questions(boolean on, int perHour, int perDay, List<String> notes) {
+    public record Questions(boolean on, int perHour, int perDay, int hours, List<String> notes) {
     }
 
     static final String LEVEL_ROLE = "xp:";
@@ -133,7 +134,7 @@ public record DiscordLife(Rooms rooms, Levels levels, Quiz quiz, Alarm alarm, bo
         l.quiz.questions.forEach(Question::of);
         require(l.alarm.texts.size() <= 200 && (!l.alarm.on || !l.alarm.texts.isEmpty())
                 && l.alarm.texts.stream().allMatch(t -> !t.isBlank() && t.length() <= 200), "Der Blitzalarm braucht 1 bis 200 Meldungen mit je höchstens 200 Zeichen.");
-        require(between(l.questions.perHour, 1, 100) && between(l.questions.perDay, 1, 10_000), "Eine Zahl für den Fragen-Kanal liegt außerhalb des Erlaubten.");
+        require(between(l.questions.perHour, 1, 100) && between(l.questions.perDay, 1, 10_000) && between(l.questions.hours, 0, 720), "Eine Zahl für den Fragen-Kanal liegt außerhalb des Erlaubten.");
         require(l.questions.notes.size() <= 200 && l.questions.notes.stream().allMatch(n -> !n.isBlank() && n.length() <= 800),
                 "Für den Fragen-Kanal sind höchstens 200 Hinweise mit je höchstens 800 Zeichen möglich.");
     }

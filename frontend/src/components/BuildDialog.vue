@@ -5,6 +5,7 @@ import { api } from '@/lib/api'
 import { formatNumber, formatSpan } from '@/lib/format'
 import { useSites } from '@/lists'
 import { TERRAIN_HINTS } from '@/lib/orgs'
+import { nameList } from '@/lib/shop'
 import { startAreas, startEquipment, starterVehicles } from '@/lib/tutorial'
 import type { BuildingType, ControlKind } from '@/lib/types'
 import { professionalTurnout, staffingNames } from '@/lib/volunteers'
@@ -18,8 +19,11 @@ const sites = useSites()
 const name = ref(sites.data?.find((s) => s.id === props.site)?.name ?? `${props.type.name} ${[...game.buildings.values()].filter((b) => b.typeId === props.type.id && !!b.allianceId === props.alliance).length + 1}`)
 /** Ehrenamtlich oder hauptamtlich, nur bei Wachen mit dieser Auswahl. */
 const choosable = computed(() => props.type.capacity.volunteerOption && !props.alliance)
+/** Besondere Arten, z. B. Werkfeuerwehr. Sie kosten mehr und lassen sich später nicht mehr wählen. */
+const kinds = computed(() => (props.alliance ? [] : props.type.extensions.filter((e) => e.atBuild)))
 // Ohne Gehalt ist hauptamtlich der übliche Anfang.
-const volunteer = ref(!props.type.capacity.freeStaff)
+const staffing = ref(props.type.capacity.volunteerOption && !props.type.capacity.freeStaff ? 'volunteer' : 'professional')
+const kind = computed(() => kinds.value.find((k) => k.key === staffing.value))
 const names = staffingNames(props.type.org)
 const own = [...game.buildings.values()].filter((b) => !b.allianceId)
 /** Das allererste Gebäude. Ohne Fahrzeug ginge es danach nicht weiter. */
@@ -52,13 +56,15 @@ const equipment = computed(() => {
 })
 /** Verbundsgebäude zahlt die Kasse. */
 const funds = computed(() => (props.alliance ? game.alliance?.treasury ?? 0 : game.funds))
-const price = computed(() => game.buildingPrice(props.type, props.alliance))
+const price = computed(() => game.buildingPrice(props.type, props.alliance) + (kind.value ? game.extensionPrice(kind.value) : 0))
+const minutes = computed(() => Math.max(props.type.capacity.buildMinutes, kind.value?.minutes ?? 0))
+const goods = (keys: string[]) => nameList(keys, [...game.vehicleTypes, ...game.equipmentTypes], 4)
 const busy = ref(false)
 const control = ref<ControlKind>('ILS')
 /** Damit gibt es am Anfang die meisten Einsätze. */
 const SUGGESTED = ['lf-20', 'bw-wolf']
 // Reicht das Geld dafür nicht, bekommt die Feuerwehr das größte bezahlbare vorgeschlagen.
-watch(starters, (offered) => {
+watch([starters, kind], ([offered]) => {
   const affordable = offered.filter((t) => price.value + game.vehiclePrice(t) + extrasPrice <= funds.value)
   vehicle.value = (affordable.find((t) => SUGGESTED.includes(t.key)) ?? (area.value ? affordable[0] : affordable.at(-1)) ?? (required.value ? offered[0] : undefined))?.key ?? ''
 }, { immediate: true })
@@ -67,7 +73,7 @@ async function build() {
   busy.value = true
   const building = await game.attempt(() =>
     props.alliance ? api.buildForAlliance(props.type.key, name.value, props.position.lat, props.position.lon)
-      : api.build(props.type.key, name.value, props.position.lat, props.position.lon, choosable.value && volunteer.value, vehicle.value || undefined, vehicle.value ? area.value?.key : undefined, props.type.capacity.controlCenter ? control.value : undefined),
+      : api.build(props.type.key, name.value, props.position.lat, props.position.lon, choosable.value && staffing.value === 'volunteer', vehicle.value || undefined, vehicle.value ? area.value?.key : undefined, props.type.capacity.controlCenter ? control.value : undefined, kind.value?.key),
   )
   busy.value = false
   if (building) {
@@ -88,18 +94,21 @@ async function build() {
       <label>Name des Gebäudes <input v-model="name" class="input" maxlength="60" required /></label>
       <p data-guide="build-cost">
         Kosten: <strong>{{ formatNumber(price) }} Credits</strong>, {{ equipment }}.
-        Bauzeit: <strong>{{ formatSpan(game.buildSeconds(type.capacity.buildMinutes, alliance)) }}</strong>{{ first ? ', dein erstes Gebäude darfst du kostenlos sofort fertigstellen.' : '' }}
+        Bauzeit: <strong>{{ formatSpan(game.buildSeconds(minutes, alliance)) }}</strong>{{ first ? ', dein erstes Gebäude darfst du kostenlos sofort fertigstellen.' : '' }}
         {{ alliance ? 'Verbundskasse' : 'Dein Guthaben' }}: {{ formatNumber(funds) }} Credits.
       </p>
-      <template v-if="choosable">
+      <template v-if="choosable || kinds.length">
         <fieldset data-guide="build-staffing">
-          <legend>Wer besetzt die Wache?</legend>
-          <label class="option"><input v-model="volunteer" type="radio" name="staffing" :value="true" />
+          <legend>{{ kinds.length ? 'Was für eine Wache ist es?' : 'Wer besetzt die Wache?' }}</legend>
+          <label v-if="choosable" class="option"><input v-model="staffing" type="radio" name="staffing" value="volunteer" />
             <span>{{ names.volunteer }}<small class="muted">{{ type.capacity.freeStaff ? '' : 'Kein Gehalt. ' }}Nach dem Alarm fahren die Leute erst zur Wache, ausgerückt wird nach etwa {{ game.limits.turnoutMin }} bis {{ game.limits.turnoutMax }} Sekunden. Neue Mitglieder gewinnst du mit Öffentlichkeitsarbeit.</small></span></label>
-          <label class="option"><input v-model="volunteer" type="radio" name="staffing" :value="false" />
-            <span>{{ names.professional }}<small class="muted">{{ professionalTurnout(type.org, game.limits) }}{{ type.capacity.freeStaff ? '. Gehalt fällt hier nicht an.' : `, kostet aber ${game.limits.salaryPerHour} Credits Gehalt je Person und Stunde, in der du spielst.` }} Neues Personal bringt bezahlte Werbung.</small></span></label>
+          <label class="option"><input v-model="staffing" type="radio" name="staffing" value="professional" />
+            <span>{{ names.professional }}<small class="muted">{{ professionalTurnout(type.org, game.limits) }}{{ type.capacity.freeStaff ? '. Gehalt fällt hier nicht an.' : `, kostet aber alle ${game.limits.salaryHours} Stunden ${formatNumber(game.limits.salary)} Credits Gehalt je Person, auch wenn du nicht spielst.` }} Neues Personal bringt bezahlte Werbung.</small></span></label>
+          <label v-for="k in kinds" :key="k.key" class="option"><input v-model="staffing" type="radio" name="staffing" :value="k.key" />
+            <span>{{ k.name }}<small class="muted">Kostet {{ formatNumber(game.extensionPrice(k)) }} Credits mehr. {{ professionalTurnout(type.org, game.limits) }}{{ type.capacity.freeStaff ? '' : `, Gehalt wie bei: ${names.professional}` }}. Bekommt eigene Einsätze, zusätzlich zu allen anderen{{ k.unlocks.length ? `, und schaltet frei: ${goods(k.unlocks)}` : '' }}. Das geht nur jetzt, nicht später im Ausbau.</small></span></label>
         </fieldset>
       </template>
+      <p v-else-if="!alliance && type.capacity.personnel && !type.capacity.freeStaff" class="muted">Das Personal arbeitet hauptamtlich: {{ formatNumber(game.limits.salary) }} Credits Gehalt je Person alle {{ game.limits.salaryHours }} Stunden, auch wenn du nicht spielst.</p>
       <template v-if="type.capacity.controlCenter">
         <fieldset>
           <legend>Was für eine Leitstelle ist es?</legend>

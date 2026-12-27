@@ -25,10 +25,11 @@ const MAX_TOPICS = 10
       <h2>Bereiche der Verbünde</h2>
       <label class="check"><input v-model="form.alliances.on" type="checkbox" /> Jeder Verbund bekommt einen eigenen Bereich und eine eigene Rolle</label>
       <p class="muted">Nur seine verknüpften Mitglieder sehen ihn. Regeln, Mitteilungen, Mitglieder, Kasse, Gebäude, Einsätze und Bewerbungen stehen dort wie im Spiel, der Chat läuft in beide Richtungen.</p>
-      <label class="field">Ab so vielen verknüpften Mitgliedern auf dem Server <input v-model.number="form.alliances.minMembers" class="input" type="number" min="1" max="50" required /></label>
+      <label class="check"><input v-model="form.alliances.atOnce" type="checkbox" /> Sofort anlegen, sobald es den Verbund gibt, auch wenn noch niemand sein Konto verknüpft hat</label>
+      <label v-if="!form.alliances.atOnce" class="field">Ab so vielen verknüpften Mitgliedern auf dem Server <input v-model.number="form.alliances.minMembers" class="input" type="number" min="1" max="50" required /></label>
       <label class="field">Höchstens so viele Bereiche <input v-model.number="form.alliances.max" class="input" type="number" min="1" max="55" required /></label>
-      <p class="muted">Discord erlaubt 500 Kanäle und 250 Rollen je Server. Ein Bereich braucht acht Kanäle und eine Rolle. Ist kein Platz mehr, warten die übrigen Verbünde, zuerst kommen die mit den meisten verknüpften Mitgliedern.</p>
-      <p class="muted">Löst sich ein Verbund auf, verschwindet sein Bereich. Ohne verknüpftes Mitglied verschwindet er nach sieben Tagen. Schaltest du alles ab, löscht der Bot die Bereiche samt Nachrichten.</p>
+      <p class="muted">Discord erlaubt 500 Kanäle und 250 Rollen je Server. Ein Bereich braucht acht Kanäle und eine Rolle. Ist kein Platz mehr, warten die übrigen Verbünde, zuerst kommen die mit den meisten verknüpften Mitgliedern. Bereiche, die niemand sieht, machen dann Platz. Warum ein Verbund noch keinen hat, steht unter „Überblick“.</p>
+      <p class="muted">Löst sich ein Verbund auf, verschwindet sein Bereich. <template v-if="!form.alliances.atOnce">Ohne verknüpftes Mitglied verschwindet er nach sieben Tagen. </template> Schaltest du alles ab, löscht der Bot die Bereiche samt Nachrichten.</p>
     </section>
     <section class="box">
       <h2>Tickets und Meldungen</h2>

@@ -90,10 +90,11 @@ public class DiscordSettings {
     /**
      * Eigene Bereiche der Verbünde, siehe {@link DiscordAlliances}.
      *
-     * @param minMembers so viele Mitglieder müssen verknüpft und auf dem Server sein
+     * @param atOnce     jeder Verbund bekommt seinen Bereich sofort, auch bevor jemand sein Konto verknüpft hat
+     * @param minMembers sonst müssen so viele Mitglieder verknüpft und auf dem Server sein
      * @param max        so viele Bereiche höchstens, jeder braucht acht Kanäle und eine Rolle
      */
-    public record Alliances(boolean on, int minMembers, int max) {
+    public record Alliances(boolean on, boolean atOnce, int minMembers, int max) {
     }
 
     /**

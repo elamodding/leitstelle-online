@@ -1,5 +1,79 @@
 # Changelog
 
+## 0.85.0
+
+Beim Bau einer Feuerwache wählst du jetzt zwischen Freiwilliger, Berufs- und Werkfeuerwehr. Das THW bekommt den Schreitbagger als eigenes Fahrzeug und die Fachgruppen Sprengen und Infrastruktur.
+Hauptamtliche bekommen regelmäßig Gehalt, und Sprechwünsche melden sich mit einem deutlichen Ton.
+
+Stand 2026-12-27.
+
+### Für Spieler
+
+**Werkfeuerwehr beim Bauen wählen**
+
+- **Neu im Baufenster:** Unter „Was für eine Wache ist es?“ stehen drei Arten zur Wahl. Die Freiwillige Feuerwehr kostet kein Gehalt, rückt aber später aus. Die Berufsfeuerwehr hat feste
+  Besatzungen. Die Werkfeuerwehr ist neu dabei
+- **Was die Werkfeuerwehr kann:** Sie kauft von Anfang an Sonderfahrzeuge wie den Gerätewagen Werkfeuerwehr, das ULF mit Löscharm, den Teleskopmast TM 50 und den Turbolöscher. Dazu bekommt sie Brände
+  und Unfälle in Fabriken, Tanklagern und Chemieparks, zusätzlich zu den gewöhnlichen Einsätzen
+- **Preis und Bauzeit:** Sie kostet 100.000 Credits mehr als eine gewöhnliche Wache, so viel wie bisher der Ausbau. Dafür dauert der Bau der ganzen Wache nur noch 3 Stunden statt 12 für den Ausbau allein
+- **Kein Ausbau mehr:** In der Ausbau-Seite gibt es die Werkfeuerwehr nicht mehr. Eine Wache, die du ohne sie baust, lässt sich später nicht umwandeln
+- **Deine alten Wachen verlieren nichts:** Hast du den Ausbau schon oder läuft er gerade, bleibt alles, wie es ist. Die Wache heißt jetzt Werkfeuerwehr
+- **Haupt- oder nebenberuflich:** Auch bei einer Werkfeuerwehr kannst du später zwischen festen Besatzungen und Kräften, die erst zur Wache fahren, wechseln
+- **Nur Einsätze im Betrieb:** Mit der „Werkfeuerwehr-Spezialisierung“ im Ausbau bekommt die Wache auf Wunsch nur noch Einsätze in Betrieben
+
+**THW: Schreitbagger und neue Fachgruppen**
+
+- **Der Schreitbagger ist ein eigenes Fahrzeug:** Er braucht kein Zugfahrzeug mehr und fährt selbst zum Einsatz, mit eigener Besatzung und eigenem Funkrufnamen. Hast du schon einen als Anhänger,
+  steht er nach dem Update als Fahrzeug an derselben Wache. Du zahlst nichts nach
+- **Fachgruppe Ölschaden:** Bisher gab es dort nur die Separationsanlage. Dazu kommen ein Mannschaftslastwagen, ein Lkw mit Ladekran und ein Anhänger mit Ölsperren. Auch das
+  Mehrzweckarbeitsboot kannst du jetzt mit dieser Fachgruppe kaufen. Hast du die Fachgruppe schon, sind die neuen Fahrzeuge und ihre Stellplätze sofort frei
+- **Neu, Fachgruppe Sprengen:** Mit dem Gerätewagen Sprengen legst du einsturzgefährdete Schornsteine und Giebel nieder, löst Eisstaus und beseitigst Felsen. Der MTW der Fachgruppe sperrt den Gefahrenbereich ab.
+  Der Ausbau kostet 150.000 Credits
+- **Neu, Fachgruppe Infrastruktur:** Sie repariert Wasserleitungen, überbrückt Stromverteiler, sichert Gasleitungen und schließt Notunterkünfte an. Dazu gehören ein Mannschaftslastwagen und ein MTW.
+  Der Ausbau kostet 100.000 Credits
+- **Voraussetzung und Bauzeit:** Beide Fachgruppen brauchen den ersten Technischen Zug mit Zugtrupp und Fachgruppe Notversorgung und sind nach 12 Stunden fertig
+- **Drei neue Lehrgänge** an der Katastrophenschutzschule: Ölwehr, Sprengen und Versorgungstechnik. Ohne sie rücken Mannschaftslastwagen und Gerätewagen der Fachgruppen nicht aus
+- **17 neue Einsätze:** vier für Ölschäden, sieben zum Sprengen und sechs für die Infrastruktur. Sie erscheinen, sobald du die passende Fachgruppe hast
+
+**Gehalt für Hauptamtliche**
+
+- **Wie viel:** Jede hauptamtliche Kraft kostet alle 4 Stunden 20 Credits. Eine Wache mit 20 Leuten kostet also 400 Credits je Abrechnung und 2.400 am Tag
+- **Auch wenn du nicht spielst:** Bisher zahltest du 10 Credits je Person und Stunde, aber nur, solange du gespielt hast. Jetzt ist der Satz halb so hoch, dafür läuft das Gehalt auch, wenn du offline bist
+- **Für wen:** Neu dabei sind alle Wachen mit hauptamtlichem Personal, zum Beispiel Rettungswache (auch die am Krankenhaus), Polizei, Bundeswehr, Zoll und FTZ. Bisher zahlten nur Berufsfeuerwehr und hauptamtliche Ortsverbände.
+  Für Disponenten gilt derselbe Satz
+- **Kostenlos bleiben:** Freiwillige Feuerwehren und alle anderen ehrenamtlichen Wachen, dazu Wasser-, Berg- und Seenotrettung. Feuerwache, Rettungswache, Ortsverbände, Heimatschutzstützpunkt und Notfallseelsorge kannst du in der Wache unter
+  „Übersicht“ auf Ehrenamtliche umstellen, wenn alle Fahrzeuge zu Hause sind
+- **Keine Schulden:** Reicht dein Guthaben nicht, sinkt es auf 0, aber nie darunter. Niemand kündigt. Solange du kein Fahrzeug hast, zahlst du nichts
+- **Wo du es siehst:** Jede Wache zeigt unter „Übersicht“, was ihr Personal kostet. Die Abbuchungen stehen bei deinen Buchungen als „Gehälter Hauptamtliche“
+
+**Nach jedem Update sind alle Einsätze erledigt**
+
+- **Was passiert:** Sobald das Spiel nach einem Update wieder läuft, werden einmal alle offenen Einsätze beendet, auch geteilte und Großlagen
+- **Vergütung für begonnene Einsätze:** Sind Fahrzeuge unterwegs oder waren sie schon vor Ort, bekommst du die volle Vergütung, als hättest du den Einsatz abgeschlossen. Bei geteilten
+  Einsätzen bekommen alle ihren Anteil, auch wer erst auf der Anfahrt ist. Einsätze, zu denen niemand alarmiert war, verschwinden ohne Vergütung
+- **Kontrollstellen:** Sie zählen wie beim Beenden von Hand, also für die Zeit, die du schon gestanden hast
+- **Deine Fahrzeuge:** Sie rücken vom Einsatz ab und fahren zurück. Danach kommen neue Einsätze wie gewohnt
+- **Schon bei diesem Update:** Es gilt zum ersten Mal mit dieser Version
+
+**Ton bei Sprechwünschen**
+
+- **Deutlich hörbar:** Will ein Fahrzeug mit dir sprechen, hörst du jetzt einen doppelten Tonruf wie am Funkgerät. Der alte Ton war so leise und kurz, dass er leicht unterging
+- **Eigener Schalter:** Unter „Einstellungen“ schaltest du „Ton bei neuen Sprechwünschen“ getrennt vom Ton für neue Einsätze ein oder aus. Die Lautstärke regelst du dort mit „Tonruf bei Sprechwünschen“,
+  einen eigenen Ton wählst du im Soundpack
+- **Kein Durcheinander:** Melden sich bei einer Großlage viele Fahrzeuge zugleich, klingt der Ton nur einmal
+
+**Discord**
+
+- **Eigener Bereich für jeden Verbund:** Kategorie, Kanäle und Rolle entstehen jetzt sofort, wenn ein Verbund gegründet wird, solange auf dem Server Platz ist. Bisher musste erst jemand sein Konto verknüpfen. Verbünde, denen der Bereich noch
+  fehlt, bekommen ihn nachträglich. Sehen kannst du ihn, sobald dein Discord-Konto verknüpft ist
+- **„frag-die-ki“ bleibt übersichtlich:** Fragen stellst du dort nur noch über den Knopf „Frage stellen“, einfach hineinschreiben geht nicht mehr. Fragen und Antworten verschwinden nach einem Tag, die Nachricht mit
+  dem Knopf bleibt immer oben stehen
+
+**Einzelruf**
+
+- **Aufgenommene Stimmen statt Computerstimme:** Antwortet dir die Besatzung im Einzelruf, hörst du jetzt eine Aufnahme. Bisher las oft die Stimme deines Browsers vor. Das gilt auch, wenn du
+  gesprochene Sprechwünsche ausgeschaltet hast. Fahrzeuge, Orte und Rufnamen werden weiter nicht gesprochen, sie stehen im Text
+
 ## 0.84.0
 
 Atemschutzfahrzeuge werden endlich gebraucht. Dazu kommen Klimakleber und Demonstrationen als neue Einsätze.

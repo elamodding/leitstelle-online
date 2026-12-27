@@ -450,6 +450,47 @@ class UpgradeTest extends StaffFixtures {
         }
     }
 
+    /** V143 macht aus dem Anhänger Schreitbagger ein Fahrzeug an derselben Wache, der gezahlte Preis zieht mit um. */
+    @Test
+    void migrationTurnsTheWalkingExcavatorIntoAVehicle() {
+        String schema = "upgrade_" + uniqueName();
+        var source = new DriverManagerDataSource(url + "?currentSchema=" + schema + ",public", username, password);
+        try {
+            Flyway.configure().dataSource(source).schemas(schema).target("142").load().migrate();
+            JdbcClient old = JdbcClient.create(source);
+            copyFromPublic(old, schema, "building_types");
+            copyFromPublic(old, schema, "vehicle_types");
+            old.sql("DELETE FROM vehicle_types WHERE key = 'thw-schreitbagger'").update();
+            old.sql("UPDATE building_types SET extensions_json = '[{\"key\": \"tz1-notversorgung\"}, {\"key\": \"tz1-zugtrupp\"}, "
+                    + "{\"key\": \"schreitbagger\", \"unlocks\": [\"thw-anh-schreitbagger\"], \"bays\": [{\"count\": 1, \"types\": [\"thw-anh-schreitbagger\"]}]}, "
+                    + "{\"key\": \"fachgruppe-oelschaden\", \"cost\": 5, \"unlocks\": [\"thw-ab-separation\"]}]' WHERE key = 'thw-ortsverband'").update();
+            old.sql("INSERT INTO equipment_types (key, name, short_name, kind, cost, size, carriers_json, capabilities_json, min_crew, "
+                    + "required_trainings_json, allowed_building_types_json) VALUES ('thw-anh-schreitbagger', 'x', 'x', 'TRAILER', 47000, 0, '[]', '{}', 0, "
+                    + "'[{\"key\": \"raeumgeraet\", \"count\": 1}]', '[]')").update();
+            old.sql("INSERT INTO users (name, email, password_hash) VALUES ('x', 'x@example.org', 'x')").update();
+            old.sql("INSERT INTO buildings (user_id, type_id, name, geom) SELECT u.id, t.id, 'OV', ST_SetSRID(ST_MakePoint(11, 50), 4326)::geography "
+                    + "FROM users u, building_types t WHERE t.key = 'thw-ortsverband'").update();
+            old.sql("INSERT INTO equipment (user_id, building_id, type_id) SELECT b.user_id, b.id, t.id FROM buildings b, equipment_types t").update();
+            old.sql("INSERT INTO transactions (user_id, amount, balance_after, reason, ref_type, ref_id) SELECT user_id, -47000, 0, 'x', 'equipment', id FROM equipment")
+                    .update();
+
+            Flyway.configure().dataSource(source).schemas(schema).load().migrate();
+
+            assertThat(old.sql("SELECT count(*) FROM equipment").query(Long.class).single()).isZero();
+            assertThat(old.sql("SELECT t.key || ' ' || t.cost || ' ' || v.status || ' ' || x.amount || ' ' || b.name FROM vehicles v JOIN vehicle_types t ON t.id = v.type_id "
+                    + "JOIN buildings b ON b.id = v.building_id JOIN transactions x ON x.ref_type = 'vehicle' AND x.ref_id = v.id").query(String.class).single())
+                    .isEqualTo("thw-schreitbagger 47000 2 -47000 OV");
+            assertThat(old.sql("SELECT active FROM equipment_types WHERE key = 'thw-anh-schreitbagger'").query(Boolean.class).single()).isFalse();
+            assertThat(old.sql("SELECT string_agg(e ->> 'key' || coalesce(' ' || (e ->> 'unlocks'), ''), ', ' ORDER BY n) FROM building_types, "
+                    + "jsonb_array_elements(extensions_json) WITH ORDINALITY x(e, n) WHERE building_types.key = 'thw-ortsverband' AND n > 2").query(String.class).single())
+                    .isEqualTo("schreitbagger [\"thw-schreitbagger\"], fachgruppe-oelschaden [\"thw-ab-separation\", \"mlw-oel\", \"lkw-7-lkr-oel\", \"thw-anh-oelsperre\", "
+                            + "\"thw-anh-mzab\"], fachgruppe-sprengen [\"gw-sprengen\", \"mtw-sprengen\", \"thw-anh-dle\"], fachgruppe-infrastruktur [\"mlw-infrastruktur\", "
+                            + "\"mtw-infrastruktur\"]");
+        } finally {
+            db.sql("DROP SCHEMA IF EXISTS " + schema + " CASCADE").update();
+        }
+    }
+
     /** V64 lässt vorhandene Einsätze das THW nachfordern, nur nicht, wo das Team die Vorlage selbst gestaltet hat. */
     @Test
     void migrationLetsMissionsCallTheThw() {

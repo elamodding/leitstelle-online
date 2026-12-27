@@ -246,8 +246,8 @@ export const api = {
     request<Transaction[]>('GET', `/api/v1/me/transactions${before ? `?before=${before}` : ''}`),
   places: (query: string, near?: { lat: number; lon: number }) => request<Place[]>('GET', `/api/v1/places?q=${encodeURIComponent(query)}${near ? `&lat=${near.lat.toFixed(4)}&lon=${near.lon.toFixed(4)}` : ''}`),
   /** `vehicle`: Schlüssel des ersten Fahrzeugs, das im selben Schritt gekauft wird. */
-  build: (type: string, name: string, lat: number, lon: number, volunteer = false, vehicle?: string, area?: string, control?: ControlKind) =>
-    request<Building>('POST', '/api/v1/buildings', { type, name, lat, lon, volunteer, vehicle, area, control }),
+  build: (type: string, name: string, lat: number, lon: number, volunteer = false, vehicle?: string, area?: string, control?: ControlKind, kind?: string) =>
+    request<Building>('POST', '/api/v1/buildings', { type, name, lat, lon, volunteer, vehicle, area, control, kind }),
   setControlKind: (id: number, kind: ControlKind) => request<Building>('PUT', `/api/v1/buildings/${id}/control`, { kind }),
   hireDispatcher: (id: number) => request<Building>('POST', `/api/v1/buildings/${id}/dispatchers`),
   dismissDispatcher: (id: number, dispatcher: number) =>

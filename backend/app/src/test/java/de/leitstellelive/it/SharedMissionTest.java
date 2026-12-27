@@ -4,13 +4,18 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import de.leitstellelive.content.Catalog.PersonGroup;
+import de.leitstellelive.missions.Operations;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 
 /** Freigegebene Einsätze, Vergütung, Austritt mit laufenden Einsätzen und Transporte. */
 class SharedMissionTest extends AllianceFixtures {
+
+    @Autowired
+    private Operations operations;
 
     private long shared(Client owner, String requirements, int seconds, long credits) {
         long mission = mission(owner, requirements, seconds, credits, List.of(), List.of());
@@ -26,6 +31,32 @@ class SharedMissionTest extends AllianceFixtures {
         for (long id : vehicleIds) {
             eventually().until(vehicleStatus(id), s -> s == 1 || s == 2);
         }
+    }
+
+    /** Beim Beenden nach einem Update zählen auch Helfer, die noch fahren. */
+    @Test
+    void helpersOnTheirWayGetTheirShareWhenAnUpdateEndsTheMission() {
+        var group = alliance(2);
+        Client owner = group.get(0);
+        Client helper = group.get(1);
+        long mission = shared(owner, THREE_LF, 600, 1000);
+        long before = credits(owner);
+        long truck = lf(helper);
+        travelMillis = 600_000;
+        try {
+            ok(helper.alarm(mission, truck));
+        } finally {
+            travelMillis = 600;
+        }
+        long helperBefore = credits(helper);
+        operations.wrapUp(mission);
+        assertThat(missionState(mission)).isEqualTo("DONE");
+        assertThat(credits(owner) - before + credits(helper) - helperBefore).isGreaterThanOrEqualTo(1000);
+        assertThat(credits(helper)).isGreaterThan(helperBefore);
+
+        long idle = shared(owner, THREE_LF, 600, 1000);
+        operations.wrapUp(idle);
+        assertThat(missionState(idle)).isEqualTo("EXPIRED");
     }
 
     @Test

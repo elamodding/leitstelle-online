@@ -98,6 +98,7 @@ class ContentKnowledge implements KnowledgeSource {
                 e.refitPlaces() > 0 ? "Rüstet " + e.refitPlaces() + " Fahrzeug der Feuerwehr zugleich um" : "",
                 e.care() == Care.HOSES ? "Eigene Feuerwehreinsätze in der Umgebung gehen schneller" : e.care() == Care.BREATHING ? "Eigene Feuerwehreinsätze in der Umgebung bringen mehr Credits" : "",
                 e.clinic() == null ? "" : clinic(e.clinic()), e.control() == null ? "" : control(e.control()),
+                e.atBuild() ? "Nur beim Bau einer neuen Wache wählbar, nicht im Ausbau" : "",
                 e.requires().isEmpty() ? "" : "Braucht vorher: " + e.requires().stream().map(names::extension).distinct().collect(Collectors.joining(", ")),
                 e.unlocks().isEmpty() ? "" : "Schaltet frei: " + e.unlocks().stream().map(names::goods).distinct().collect(Collectors.joining(", ")));
     }

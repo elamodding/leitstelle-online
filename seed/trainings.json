@@ -100,5 +100,8 @@
   {"key": "pressearbeit", "name": "Pressearbeit", "org": "fire", "durationMinutes": 90, "cost": 1500, "school": "feuerwehrschule", "alsoAt": ["polizeischule"], "description": "Informiert Medien und Bevölkerung und hält so der Einsatzleitung den Rücken frei."},
   {"key": "hoehlenrettung", "name": "Höhlenrettung", "org": "mountain", "durationMinutes": 240, "cost": 5000, "school": "bergrettungsschule", "description": "Rettet Menschen aus Höhlen, durch Engstellen, Schächte und Wasser.", "requires": ["seil-und-winde"]},
   {"key": "wasserschutz", "name": "Wasserschutzpolizei", "org": "police", "durationMinutes": 150, "cost": 3000, "school": "polizeischule", "description": "Fährt Polizeiboote und überwacht Schifffahrt, Häfen und Umweltschutz auf dem Wasser."},
-  {"key": "gueterverkehr", "name": "Güterverkehrskontrolle", "org": "police", "durationMinutes": 120, "cost": 2500, "school": "polizeischule", "description": "Prüft Lenkzeiten, Ladung, Gewicht und Papiere von Lkw."}
+  {"key": "gueterverkehr", "name": "Güterverkehrskontrolle", "org": "police", "durationMinutes": 120, "cost": 2500, "school": "polizeischule", "description": "Prüft Lenkzeiten, Ladung, Gewicht und Papiere von Lkw."},
+  {"key": "oelwehr", "name": "Ölwehr", "org": "thw", "durationMinutes": 150, "cost": 3500, "school": "katastrophenschutzschule", "description": "Lehrt, Ölsperren zu legen, Öl vom Wasser aufzunehmen und das Gemisch sicher zu lagern."},
+  {"key": "sprengen", "name": "Sprengen", "org": "thw", "durationMinutes": 300, "cost": 6000, "school": "katastrophenschutzschule", "description": "Berechtigt dazu, Bauwerke, Felsen, Eis und Bäume mit kleinen Ladungen gezielt zu sprengen."},
+  {"key": "infrastruktur", "name": "Versorgungstechnik", "org": "thw", "durationMinutes": 150, "cost": 3500, "school": "katastrophenschutzschule", "description": "Befähigt, Strom-, Wasser-, Gas- und Abwasserleitungen zu sichern und behelfsmäßig zu reparieren."}
 ]

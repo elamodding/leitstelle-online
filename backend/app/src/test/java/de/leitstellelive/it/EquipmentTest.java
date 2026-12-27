@@ -364,6 +364,29 @@ class EquipmentTest extends StaffFixtures {
         assertThat(radioTexts(large)).anyMatch(t -> t.startsWith("2 Patienten aufgenommen"));
     }
 
+    /** Die Werkfeuerwehr ist eine Art der Wache: nur beim Bau zu haben, dann aber für immer. */
+    @Test
+    void plantBrigadesAreChosenWhenBuilding() {
+        Client player = rich();
+        long usual = fireStation(player);
+        assertThat(player.post("/api/v1/buildings/" + usual + "/extensions", Map.of("key", "werkfeuerwehr")).status()).isEqualTo(409);
+        Map<String, Object> order = Map.of("type", "feuerwache", "name", "Werk 1", "lat", 52.52, "lon", 13.405, "kind", "werkfeuerwehr");
+        long before = value("SELECT credits FROM users WHERE id = :id", player.id, Long.class);
+        Response built = player.post("/api/v1/buildings", order);
+        assertThat(built.status()).isEqualTo(200);
+        long plant = built.body().get("id").asLong();
+        assertThat(built.body().get("extensions").toString()).contains("werkfeuerwehr");
+        assertThat(built.body().get("volunteer").asBoolean()).isFalse();
+        assertThat(db.sql("SELECT reason FROM transactions WHERE user_id = :u AND ref_id = :id AND ref_type = 'building'").param("u", player.id).param("id", plant)
+                .query(String.class).list()).anyMatch(t -> t.startsWith("Art der Wache: Werkfeuerwehr"));
+        assertThat(before - value("SELECT credits FROM users WHERE id = :id", player.id, Long.class)).isGreaterThan(100_000);
+        db.sql("DELETE FROM constructions WHERE building_id = :id").param("id", plant).update();
+        String path = "/api/v1/buildings/" + plant + "/extensions/werkfeuerwehr";
+        long refund = player.get(path + "/removal").body().path("refund").asLong();
+        assertThat(player.send("DELETE", path + "?refund=" + refund, null, true).status()).isEqualTo(409);
+        assertThat(player.post("/api/v1/buildings", Map.of("type", "feuerwache", "name", "X", "lat", 52.52, "lon", 13.405, "kind", "rettungsdienst")).status()).isEqualTo(400);
+    }
+
     @Test
     void specializedStationOnlyGetsItsOwnMissions() {
         Client player = rich();

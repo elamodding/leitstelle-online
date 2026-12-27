@@ -55,6 +55,14 @@ export function blocked(extension: BuildingExtension, building: Building, type: 
   return undefined
 }
 
+/** Erweiterungen, die im Ausbau stehen. Was man nur beim Bau wählt, fehlt, solange die Wache es nicht hat, samt allem, was darauf aufbaut. */
+export function offered(building: Building, type: BuildingType): BuildingExtension[] {
+  const has = (key: string) => building.extensions.includes(key) || building.constructions.some((c) => c.key === key)
+  const never = new Set(type.extensions.filter((e) => e.atBuild && !has(e.key)).map((e) => e.key))
+  for (const e of type.extensions) if (!has(e.key) && e.requires.some((key) => never.has(key))) never.add(e.key)
+  return type.extensions.filter((e) => !never.has(e.key))
+}
+
 /**
  * Umkreis in Metern, in dem die Einsätze einer Wache liegen, 0 ohne eigene Einsätze.
  *

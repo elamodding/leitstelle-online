@@ -62,7 +62,7 @@ public class Catalog {
      * @param minBuildings so viele eigene Gebäude braucht ein Spieler vorher
      * @param terrain    Gelände, das in der Nähe liegen muss (WATER, MOUNTAIN, COAST), {@code null} = überall
      * @param volunteerOption der Spieler wählt zwischen ehrenamtlicher und hauptamtlicher Besetzung
-     * @param freeStaff  Hauptamtliche kosten trotz dieser Wahl kein Gehalt
+     * @param freeStaff  Hauptamtliche kosten hier kein Gehalt
      * @param startAreas Fachbereiche, von denen der Spieler beim Bau einen wählt, leer = keine Auswahl
      * @param buildMinutes Bauzeit eines neuen Gebäudes
      * @param levels     Ausbaustufen, {@code null} = nicht ausbaubar
@@ -167,13 +167,14 @@ public class Catalog {
      * @param clinic   was sie zum Klinikbetrieb beiträgt, {@code null} = nichts
      * @param control  womit sie eine Leitstelle besser ausstattet, {@code null} = nichts
      * @param series   Erweiterungen mit demselben Namen stehen im Ausbau als ein Block mit Stufen, {@code null} = einzeln
+     * @param atBuild  Art der Wache, z. B. Werkfeuerwehr: nur beim Bau des Gebäudes wählbar, nicht im Ausbau
      */
     public record Extension(String key, String name, long cost, int slots, int beds, int cells,
                             List<String> departments, int personnel, int classrooms, int minutes, List<String> requires,
                             int minBeds, int bonus, int perBuildings, List<String> unlocks,
                             List<Bay> bays, int storage, String countsAs, String specialization, int staff, String teaches,
                             boolean controlCenter, int extraRadius, int extraMissions, boolean flexible, int refitPlaces, Care care,
-                            Clinic clinic, Control control, String series) {
+                            Clinic clinic, Control control, String series, boolean atBuild) {
         public Extension {
             requires = requires == null ? List.of() : requires;
             departments = departments == null ? List.of() : departments;

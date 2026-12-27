@@ -3,6 +3,7 @@ package de.leitstellelive.missions;
 import com.fasterxml.jackson.databind.JsonNode;
 import de.leitstellelive.core.GameSettings;
 import de.leitstellelive.moderation.TextFilter;
+import de.leitstellelive.speech.SpeechService;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -79,8 +80,10 @@ class CrewVoice {
     private final CallerVoice ai;
     private final GameSettings settings;
     private final TextFilter filter;
+    private final SpeechService speech;
 
-    CrewVoice(CallerVoice ai, GameSettings settings, TextFilter filter) {
+    CrewVoice(CallerVoice ai, GameSettings settings, TextFilter filter, SpeechService speech) {
+        this.speech = speech;
         this.ai = ai;
         this.settings = settings;
         this.filter = filter;
@@ -90,7 +93,13 @@ class CrewVoice {
     Reply reply(Facts facts, String opening, List<Turn> talk, String said) {
         Reply reply = understand(ai.ask(INSTRUCTIONS, Map.of("lage", describe(facts), "gespraech", history(opening, talk),
                 "disponent", said)));
-        return reply != null ? reply : plain(facts, said);
+        if (reply == null) {
+            return plain(facts, said);
+        }
+        // Freie Sätze der KI kann ohne eigene Stimmen nur der Browser vorlesen. Dann bewertet sie, und die Besatzung antwortet mit einem aufgenommenen Satz.
+        // Auf eine Rückfrage passt davon keiner, da bleibt die Antwort der KI.
+        return speech.active() || reply.rating == null || !settings.getBoolean("crewCalls.recorded") ? reply
+                : new Reply(recorded(reply.rating), reply.rating, reply.rating == Rating.RIGHT);
     }
 
     private static Map<String, Object> describe(Facts f) {
@@ -128,11 +137,11 @@ class CrewVoice {
     /** Auskunft ohne KI: Eine genannte Zeit zählt am meisten, danach eine Zusage oder Absage. */
     private Reply plain(Facts f, String said) {
         Rating rating = rate(f, said);
-        return new Reply(settings.text(switch (rating) {
-            case RIGHT -> "texts.crew.right";
-            case WRONG -> "texts.crew.wrong";
-            case VAGUE -> "texts.crew.vague";
-        }), rating, rating == Rating.RIGHT);
+        return new Reply(recorded(rating), rating, rating == Rating.RIGHT);
+    }
+
+    private String recorded(Rating rating) {
+        return settings.text(rating == Rating.RIGHT ? "texts.crew.right" : rating == Rating.WRONG ? "texts.crew.wrong" : "texts.crew.vague");
     }
 
     static Rating rate(Facts f, String said) {

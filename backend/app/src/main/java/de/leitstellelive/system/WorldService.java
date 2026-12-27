@@ -117,7 +117,8 @@ public class WorldService {
         limits.put("eventLeftover", settings.getLong("alliance.eventLeftoverMinutes"));
         limits.put("allianceMissionKm", settings.getLong("alliance.missionKm"));
         limits.put("thwMissionKm", settings.getLong("alliance.thwMissionKm"));
-        limits.put("salaryPerHour", settings.getLong("staff.salaryPerHour"));
+        limits.put("salary", settings.getLong("staff.salary"));
+        limits.put("salaryHours", settings.getLong("staff.salaryHours"));
         limits.put("campaignCost", settings.getLong("campaigns.costPerDay"));
         limits.put("campaignPlanCost", settings.getLong("campaigns.planCostPerDay"));
         limits.put("campaignHours", settings.getLong("campaigns.stepHours"));
@@ -200,7 +201,6 @@ public class WorldService {
         limits.put("exercisesPerDay", settings.getLong("exercise.perDay"));
         limits.put("updateNoticeMinutes", settings.getLong("updates.noticeMinutes"));
         limits.put("dispatcherCost", settings.getLong("dispatch.hireCost"));
-        limits.put("salaryPerHour", settings.getLong("staff.salaryPerHour"));
         Map<String, Boolean> features = new TreeMap<>();
         for (String key : List.of("chat", "allianceBuildings", "allianceMap", "majorMissions", "allianceEvents", "globalMissions", "allianceAds", "tickets", "emergencyCalls",
                 "graphicPacks", "graphicGallery", "soundPacks", "soundGallery", "callTalk", "dailyRewards", "boosters", "dispatchCenter", "radioVoice", "phoneVoice", "onlineList", "quests", "staging", "weather", "checkpoints", "exercises", "patrols", "traffic", "allianceBoard", "medals", "friends", "sitePlans", "vehicleTrade", "bank", "refits", "ownMissions", "clinics", "treatmentPosts")) {

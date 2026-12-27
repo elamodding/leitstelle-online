@@ -6,6 +6,7 @@ import de.leitstellelive.core.Sql;
 import de.leitstellelive.jobs.JobHandler;
 import de.leitstellelive.jobs.JobService;
 import de.leitstellelive.missions.MissionControl;
+import de.leitstellelive.missions.Operations;
 import de.leitstellelive.staff.PersonnelService;
 import de.leitstellelive.users.InboxService;
 import de.leitstellelive.ranks.RankService;
@@ -37,9 +38,14 @@ public class BulkService implements JobHandler {
      * @param userIds    nur diese Spieler, {@code null} = alle
      * @param text       Begründung oder Text der Nachricht
      * @param reward     beendete Einsätze werden voll vergütet, {@code null} bei anderen Aktionen
+     * @param handled    mit {@code reward}: nur Einsätze in Bearbeitung werden vergütet, alle anderen enden ohne
      */
     public record Request(Action action, Long allianceId, long amount, String training, String title, String text,
-                          Long rankFrom, Long rankTo, List<Long> userIds, Boolean reward) {
+                          Long rankFrom, Long rankTo, List<Long> userIds, Boolean reward, Boolean handled) {
+        public Request(Action action, Long allianceId, long amount, String training, String title, String text,
+                       Long rankFrom, Long rankTo, List<Long> userIds, Boolean reward) {
+            this(action, allianceId, amount, training, title, text, rankFrom, rankTo, userIds, reward, null);
+        }
     }
 
     public record Overview(long id, String createdBy, Request request, int done, int skipped, int total,
@@ -69,11 +75,13 @@ public class BulkService implements JobHandler {
     private final PersonnelService personnel;
     private final InboxService inbox;
     private final MissionControl missions;
+    private final Operations operations;
     private final JobService jobs;
     private final TransactionTemplate tx;
 
     BulkService(JdbcClient db, Json json, PlayerService players, PersonnelService personnel, InboxService inbox,
-                MissionControl missions, JobService jobs, TransactionTemplate tx) {
+                MissionControl missions, Operations operations, JobService jobs, TransactionTemplate tx) {
+        this.operations = operations;
         this.db = db;
         this.json = json;
         this.players = players;
@@ -98,8 +106,9 @@ public class BulkService implements JobHandler {
                         .collect(Collectors.joining(",")), Types.VARCHAR);
     }
 
+    /** @param adminId {@code null}, wenn der Server sie selbst startet */
     @Transactional
-    public long create(long adminId, Request request) {
+    public long create(Long adminId, Request request) {
         int total = count(request);
         if (total == 0) {
             throw ApiException.conflict(request.action == Action.MISSIONS ? "Gerade ist kein passender Einsatz offen."
@@ -107,7 +116,7 @@ public class BulkService implements JobHandler {
         }
         long id = db.sql("INSERT INTO bulk_actions (created_by, request_json, total) "
                         + "VALUES (:admin, :request::jsonb, :total) RETURNING id")
-                .param("admin", adminId).param("request", json.write(request)).param("total", total)
+                .param("admin", adminId, Types.BIGINT).param("request", json.write(request)).param("total", total)
                 .query(Long.class).single();
         jobs.schedule(JOB, id, Sql.now());
         return id;
@@ -193,7 +202,13 @@ public class BulkService implements JobHandler {
             case CREDITS -> players.bookCredits(target, r.amount, r.text);
             case TRAINING -> personnel.teach(target, r.training, null);
             case MESSAGE -> inbox.send(target, r.title, r.text);
-            case MISSIONS -> missions.finishIfOpen(target, Boolean.TRUE.equals(r.reward));
+            case MISSIONS -> {
+                if (Boolean.TRUE.equals(r.handled)) {
+                    operations.wrapUp(target);
+                } else {
+                    missions.finishIfOpen(target, Boolean.TRUE.equals(r.reward));
+                }
+            }
         }
     }
 }

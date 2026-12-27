@@ -44,9 +44,11 @@ async function attempt() {
     <section class="box">
       <h2>Fragen-Kanal</h2>
       <label class="check"><input v-model="channel.on" type="checkbox" /> Im Kanal „frag-die-ki“ und mit /frage beantwortet die KI Fragen zum Spiel</label>
-      <p class="muted">Sie kennt das Handbuch, Fahrzeuge, Gebäude, Lehrgänge und Einsätze mit den geltenden Preisen, deine Einstellungen und die letzten Änderungen. Dafür braucht es einen Schlüssel unter „KI“.</p>
+      <p class="muted">Sie kennt das Handbuch, Fahrzeuge, Gebäude, Lehrgänge und Einsätze mit den geltenden Preisen, deine Einstellungen und die letzten Änderungen. Dafür braucht es einen Schlüssel unter „KI“. Mitglieder fragen über den Knopf, schreiben können sie im Kanal nicht.</p>
       <label class="field">Fragen je Mitglied und Stunde <input v-model.number="channel.perHour" class="input" type="number" min="1" max="100" required /></label>
       <label class="field">Fragen am Tag insgesamt <input v-model.number="channel.perDay" class="input" type="number" min="1" max="10000" required /></label>
+      <label class="field">Fragen und Antworten im Kanal löschen nach … Stunden, 0 = nie <input v-model.number="channel.hours" class="input" type="number" min="0" max="720" required /></label>
+      <p class="muted">Nur die Nachricht mit dem Knopf „Frage stellen“ bleibt stehen. Ins Protokoll unten kommt weiter alles, dort bleibt es 90 Tage.</p>
       <label class="field">Eigene Hinweise, einer je Zeile <textarea v-model.lazy="notes" class="input" rows="10" placeholder="Auf unserem Server dürfen nur Verbände ab 5 Mitgliedern werben." /></label>
       <p class="muted">Hinweise gehen vor allem anderen vor. So berichtigst du falsche Antworten und ergänzt, was die KI nicht wissen kann.</p>
     </section>

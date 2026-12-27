@@ -124,8 +124,10 @@ export function loop(context: BaseAudioContext, target: AudioNode, buffer: Audio
 
 /** Kurzer Tonruf, wenn ein Fahrzeug sprechen möchte. */
 export function callTone(context: BaseAudioContext, target: AudioNode, start = context.currentTime) {
-  beep(context, target, 1060, start, 0.09, 0.05)
-  beep(context, target, 1400, start + 0.11, 0.13, 0.05)
+  for (const at of [0, 0.3]) {
+    beep(context, target, 1060, start + at, 0.1, 0.16)
+    beep(context, target, 1400, start + at + 0.12, 0.13, 0.16)
+  }
 }
 
 /**

@@ -102,6 +102,8 @@ class DiscordTest extends AdminFixtures {
     }
 
     private void setup() {
+        // Sonst bekämen auch die Verbünde aller anderen Tests einen Bereich.
+        alliances(o -> o.put("atOnce", false));
         build("EXTEND");
         assertThat(state().get("bot").get("progress").toString()).endsWith("\"Fertig.\"]");
         // Die Rollen für Ränge kommen danach in Portionen, die für den niedrigsten zuletzt.
@@ -109,6 +111,8 @@ class DiscordTest extends AdminFixtures {
     }
 
     private void rebuild() {
+        // Sonst bekämen auch die Verbünde aller anderen Tests einen Bereich.
+        alliances(o -> o.put("atOnce", false));
         build("RESET");
         assertThat(state().get("bot").get("progress").toString()).endsWith("\"Fertig.\"]");
     }
@@ -1899,6 +1903,31 @@ class DiscordTest extends AdminFixtures {
         ok(owner.send("PUT", PATH + "/options", options, true));
     }
 
+    /** Der Bereich entsteht mit der Gründung. Einer, den niemand sieht, weicht dem eines Verbunds mit Mitgliedern auf dem Server. */
+    @Test
+    void newAlliancesGetTheirAreaAtOnceAndEmptyOnesMakeRoom() throws Exception {
+        connect();
+        setup();
+        long first = allianceOf(alliance(1).get(0));
+        alliances(o -> o.put("atOnce", true).put("max", 1));
+        eventually().until(() -> part(first, "voice") != null && shown(first, "rules").contains("noch keine Regeln"));
+        assertThat(hidden(discord.channels.get(part(first, "chat")))).isTrue();
+
+        Client leader = alliance(2).get(0);
+        long second = allianceOf(leader);
+        minute();
+        assertThat(part(second, "category")).isNull();
+        assertThat(owner.get(PATH + "/portal").body().get("alliances").toString()).contains("Die eingestellte Höchstzahl von 1 Bereichen ist erreicht");
+
+        link(leader, LENA);
+        minute();
+        assertThat(part(first, "category")).as("gerade erst leer").isNotNull();
+        db.sql("UPDATE discord_alliances SET empty_since = now() - interval '2 hours' WHERE alliance_id = :id").param("id", first).update();
+        minute();
+        eventually().until(() -> part(second, "voice") != null && discord.memberRoles.getOrDefault(LENA, List.of()).contains(part(second, "role")));
+        assertThat(part(first, "category")).isNull();
+    }
+
     @Test
     void everyAllianceGetsItsOwnHiddenArea() throws Exception {
         connect();
@@ -2299,11 +2328,16 @@ class DiscordTest extends AdminFixtures {
             String channel = id("frag-die-ki");
             minute();
             assertThat(posts("frag-die-ki").toString()).contains("ask:new").contains("90 Tage");
-            String everyone = discord.channel("frag-die-ki").get("permission_overwrites").toString();
-            assertThat(everyone).contains("2048");
+            // Das Recht zu schreiben steht nur noch bei den Verboten.
+            assertThat(discord.channel("frag-die-ki").get("permission_overwrites")).anySatisfy(o -> {
+                assertThat(o.get("id").asText()).isEqualTo(FakeDiscord.GUILD);
+                assertThat(o.get("deny").asLong() & 2048).isEqualTo(2048);
+                assertThat(o.get("allow").asLong() & 2048).isZero();
+            });
 
-            discord.write(channel, LENA, "Danke!");
-            discord.write(channel, LENA, "Löschen sich Einsätze alleine wieder?");
+            // Was trotzdem jemand schreibt, beantwortet die KI nicht.
+            discord.write(channel, LENA, "Hört mich wer?");
+            ask(channel, "Löschen sich Einsätze alleine wieder?");
             eventually().until(() -> posts("frag-die-ki").toString().contains("Nach zwölf Stunden"));
             assertThat(asked).hasSize(1);
             assertThat(asked.get(0)).contains("# Handbuch").contains("Löschen sich Einsätze von selbst").contains("48 Stunden").doesNotContain("Lena");
@@ -2316,12 +2350,12 @@ class DiscordTest extends AdminFixtures {
             expectReply("sieht sich die Antwort an");
 
             // Unsicher: ohne Link, dafür mit dem Weg zum Team. Die Rückfrage kennt die vorige.
-            discord.write(channel, LENA, "Und Kaffee?");
+            ask(channel, "Und Kaffee?");
             eventually().until(() -> posts("frag-die-ki").toString().contains("Das weiß ich nicht"));
             assertThat(asked.get(1)).contains("VERLAUF").contains("Nach zwölf Stunden");
             assertThat(posts("frag-die-ki").toString()).contains("ticket:open:").doesNotContain("boese.example");
 
-            discord.write(channel, LENA, "Ist das Spiel kaputt?");
+            ask(channel, "Ist das Spiel kaputt?");
             eventually().until(() -> posts("frag-die-ki").toString().contains("gerade nicht antworten"));
 
             JsonNode list = owner.get(PATH + "/questions").body();
@@ -2374,6 +2408,40 @@ class DiscordTest extends AdminFixtures {
         }
     }
 
+    /** Fragen gehen nur über den Knopf. */
+    private void ask(String channel, String question) throws Exception {
+        click(LENA, List.of(), channel, "ask:new");
+        discord.interact(5, LENA, List.of(), channel, "{\"custom_id\": \"ask:text\", \"components\": [{\"type\": 18, \"id\": 1, \"component\": "
+                + "{\"type\": 4, \"id\": 2, \"custom_id\": \"text\", \"value\": \"" + question + "\"}}]}");
+    }
+
+    /** Nur die Nachricht mit dem Knopf bleibt. */
+    @Test
+    void oldQuestionsDisappearButTheButtonStays() throws Exception {
+        connect();
+        setup();
+        String channel = id("frag-die-ki");
+        minute();
+        String intro = posts("frag-die-ki").get(0).get("id").asText();
+        for (String text : List.of("Eine alte Frage", "Noch eine", "Ganz frisch")) {
+            discord.write(channel, LENA, text);
+        }
+        // In der Kennung steckt der Zeitpunkt. Diese hier liegen im Jahr 2015.
+        discord.messages.get(channel).get(1).put("id", "1001");
+        discord.messages.get(channel).get(2).put("id", "1002");
+        life(l -> ((ObjectNode) l.get("questions")).put("hours", 0));
+        ReflectionTestUtils.setField(questions, "swept", java.time.Instant.EPOCH);
+        minute();
+        assertThat(posts("frag-die-ki")).hasSize(4);
+        life(l -> ((ObjectNode) l.get("questions")).put("hours", 5));
+        eventually().until(() -> {
+            minute();
+            return posts("frag-die-ki").size() == 2;
+        });
+        assertThat(posts("frag-die-ki").get(0).get("id").asText()).isEqualTo(intro);
+        assertThat(posts("frag-die-ki").toString()).contains("nach 5 Stunden", "Ganz frisch");
+    }
+
     @Test
     void questionsHaveALimitAndCanStayPrivate() throws Exception {
         List<String> asked = new java.util.concurrent.CopyOnWriteArrayList<>();
@@ -2388,16 +2456,14 @@ class DiscordTest extends AdminFixtures {
             assertThat(asked.get(0)).contains("# Hinweise des Teams").contains("Freitags ist Bastelabend");
             assertThat(posts("frag-die-ki").toString()).doesNotContain("Antwort auf");
 
-            click(LENA, List.of(), channel, "ask:new");
-            discord.interact(5, LENA, List.of(), channel, "{\"custom_id\": \"ask:text\", \"components\": [{\"type\": 18, \"id\": 1, \"component\": "
-                    + "{\"type\": 4, \"id\": 2, \"custom_id\": \"text\", \"value\": \"Was ist ein RTW?\"}}]}");
+            ask(channel, "Was ist ein RTW?");
             eventually().until(() -> posts("frag-die-ki").toString().contains("Antwort auf Was ist ein RTW?"));
             assertThat(posts("frag-die-ki").toString()).contains("fragt:");
 
             // Auch wenn aus der Antwort nichts wurde: Die KI hat gearbeitet, also zählt die Frage.
             db.sql("UPDATE discord_questions SET answer = NULL, created_at = now() - interval '10 minutes'").update();
-            discord.write(channel, LENA, "Und noch eine Frage?");
-            eventually().until(() -> posts("frag-die-ki").toString().contains("schon 2 Fragen"));
+            ask(channel, "Und noch eine Frage?");
+            expectReply("schon 2 Fragen");
             assertThat(asked).hasSize(2);
 
             life(l -> ((ObjectNode) l.get("questions")).put("on", false));
@@ -2410,4 +2476,7 @@ class DiscordTest extends AdminFixtures {
 
     @Autowired
     de.leitstellelive.recruiting.AiSettings ai;
+
+    @Autowired
+    de.leitstellelive.discord.DiscordQuestions questions;
 }

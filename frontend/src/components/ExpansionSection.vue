@@ -4,7 +4,7 @@ import { controlGains } from '@/lib/dispatchers'
 import { computed, ref } from 'vue'
 import { useGame } from '@/game'
 import { api } from '@/lib/api'
-import { blocked, blocks, isUnfinished, missionRadius, PARALLEL_WORKS, progress, remaining, together, type ExtensionBlock, type ExtensionState as State } from '@/lib/construction'
+import { blocked, blocks, isUnfinished, missionRadius, offered, PARALLEL_WORKS, progress, remaining, together, type ExtensionBlock, type ExtensionState as State } from '@/lib/construction'
 import { formatDuration, formatNumber, formatSpan } from '@/lib/format'
 import { nameList } from '@/lib/shop'
 import type { Building, BuildingExtension, BuildingType } from '@/lib/types'
@@ -45,6 +45,7 @@ const abilities = (e: BuildingExtension) => [
   e.refitPlaces && `Rüstet ${e.refitPlaces === 1 ? 'ein Fahrzeug' : `${e.refitPlaces} Fahrzeuge zugleich`} der Feuerwehr um: mehr Tank, Pumpe, Ladefläche oder Tempo. Das geht für alle deine Feuerwachen.`,
   e.care === 'HOSES' && 'Gepflegte Schläuche: Deine Feuerwehreinsätze in der Umgebung gehen schneller.',
   e.care === 'BREATHING' && 'Gewartete Atemschutzgeräte: Deine Feuerwehreinsätze in der Umgebung bringen mehr Credits.',
+  e.atBuild && 'Gehört zur Art dieser Wache und bleibt.',
   e.specialization && 'Auf Wunsch bekommt die Wache nur noch diese Einsätze.',
 ].filter(Boolean) as string[]
 const opened = ref(new Set<string>())
@@ -60,7 +61,9 @@ const GROUPS: { key: State; title: string; text: string }[] = [
   { key: 'locked', title: 'Noch gesperrt', text: 'Dafür fehlt noch etwas' },
   { key: 'built', title: 'Gebaut', text: 'Schon fertig' },
 ]
-const cards = computed(() => blocks(props.type.extensions, stateOf))
+/** Alles, was in dieser Wache gebaut ist oder gebaut werden kann. */
+const extensions = computed(() => offered(props.building, props.type))
+const cards = computed(() => blocks(extensions.value, stateOf))
 const groups = computed(() => GROUPS.map((g) => ({ ...g, items: cards.value.filter((b) => b.state === g.key) })).filter((g) => g.items.length))
 /** Was die gebauten Stufen eines Blocks zusammen bringen und was am Ende möglich ist. */
 const sofar = (b: ExtensionBlock) => { const all = together(b.stages.filter((s) => s.state === 'built').map((s) => s.extension)); return all ? gains(all) : [] }
@@ -107,7 +110,7 @@ const specialize = (e: BuildingExtension) =>
     <dl class="head" data-guide="expansion-funds">
       <div><dt>{{ building.allianceId ? 'Verbundskasse' : 'Guthaben' }}</dt><dd>{{ formatNumber(funds) }} Credits</dd></div>
       <div><dt>Baustellen</dt><dd :class="{ full: waiting }">{{ building.constructions.length }} von {{ PARALLEL_WORKS }} belegt</dd></div>
-      <div v-if="type.extensions.length"><dt>Erweiterungen</dt><dd>{{ building.extensions.length }} von {{ type.extensions.length }} gebaut</dd></div>
+      <div v-if="extensions.length"><dt>Erweiterungen</dt><dd>{{ building.extensions.length }} von {{ extensions.length }} gebaut</dd></div>
       <div v-if="type.extensions.some((e) => e.extraRadius)"><dt>Einsatzgebiet</dt><dd>bis {{ formatNumber(missionRadius(type, building, game.limits) / 1000) }} km</dd></div>
     </dl>
     <p v-if="editable && waiting" class="hint">Beide Baustellen sind belegt. Sobald eine Arbeit fertig ist, kannst du die nächste beginnen.</p>
@@ -128,7 +131,7 @@ const specialize = (e: BuildingExtension) =>
       </div>
     </section>
 
-    <div v-if="type.extensions.length" data-guide="expansion-list" class="lists">
+    <div v-if="extensions.length" data-guide="expansion-list" class="lists">
       <div v-if="groups.length > 1" class="filter" role="group" aria-label="Erweiterungen filtern">
         <button :aria-pressed="!only || !groups.some((g) => g.key === only)" @click="only = undefined">Alle <b>{{ cards.length }}</b></button>
         <button v-for="g in groups" :key="g.key" :aria-pressed="only === g.key" @click="only = g.key">{{ g.title }} <b>{{ g.items.length }}</b></button>
@@ -164,7 +167,7 @@ const specialize = (e: BuildingExtension) =>
               <button v-if="e.specialization" class="btn btn-small" :disabled="busy" :aria-pressed="building.specialization === e.key" @click="specialize(e)">
                 {{ building.specialization === e.key ? 'Aufheben' : 'Aktivieren' }}
               </button>
-              <button v-if="removable && !isSeries(block) && removing?.key !== e.key" class="more" :disabled="busy" :aria-label="`${e.name} zurückbauen`" @click="askRemoval(e)">Zurückbauen</button>
+              <button v-if="removable && !e.atBuild && !isSeries(block) && removing?.key !== e.key" class="more" :disabled="busy" :aria-label="`${e.name} zurückbauen`" @click="askRemoval(e)">Zurückbauen</button>
             </div>
             <!-- Im selben Block kann eine zweite Stufe schon mitgebaut werden. -->
             <div v-if="g.key === 'open' || g.key === 'locked' || block.next" class="foot">

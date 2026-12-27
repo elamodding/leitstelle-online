@@ -3,14 +3,19 @@ package de.leitstellelive.it;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import de.leitstellelive.admin.UpdateFinish;
 import de.leitstellelive.content.Catalog.PersonGroup;
 import de.leitstellelive.users.Role;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 
 /** Spieler verwalten: Geld, Konto, Gebäude, Fahrzeuge, Personal, Massenaktionen. */
 class AdminPlayerTest extends AdminFixtures {
+
+    @Autowired
+    private UpdateFinish updates;
 
     private Response money(Client admin, Client player, String mode, long amount) {
         return admin.post(ADMIN + "/players/" + player.id + "/money",
@@ -322,6 +327,34 @@ class AdminPlayerTest extends AdminFixtures {
         endMissions(admin, Map.of("action", "MISSIONS", "allianceId", alliance, "amount", 0, "text", "Störung", "reward", false), 1);
         assertThat(openMissions(alliance)).isZero();
         assertThat(credits(group.get(1))).isEqualTo(before.get(1) + 1500);
+    }
+
+    @Test
+    void anUpdateEndsAllMissionsOnceAndPaysThoseInProgress() {
+        db.sql("UPDATE missions SET state = 'EXPIRED' WHERE state = 'OPEN'").update();
+        Client player = settled();
+        long before = credits(player);
+        long first = mission(player, 300, 1000);
+        db.sql("UPDATE missions SET first_arrival_at = now() WHERE id = :id").param("id", first).update();
+        long ignored = mission(player, 300, 1000);
+        updates.run("99.0.0");
+        eventually().untilAsserted(() -> assertThat(value("SELECT state FROM missions WHERE id = :id", first, String.class)).isEqualTo("DONE"));
+        eventually().untilAsserted(() -> assertThat(value("SELECT state FROM missions WHERE id = :id", ignored, String.class)).isEqualTo("EXPIRED"));
+        // 500 für den ersten Aufstieg.
+        assertThat(credits(player)).as("nur der begonnene Einsatz").isEqualTo(before + 1500);
+
+        long second = mission(player, 300, 1000);
+        updates.run("99.0.0");
+        assertThat(value("SELECT count(*) FROM bulk_actions WHERE finished_at IS NULL AND id > :id", 0, Long.class)).as("Neustart ohne Update").isZero();
+        settings.set("updates.finishMissions", false);
+        try {
+            updates.run("99.0.1");
+        } finally {
+            settings.set("updates.finishMissions", true);
+        }
+        updates.run("99.0.1");
+        assertThat(value("SELECT count(*) FROM bulk_actions WHERE finished_at IS NULL AND id > :id", 0, Long.class)).as("abgeschaltet").isZero();
+        assertThat(value("SELECT state FROM missions WHERE id = :id", second, String.class)).isEqualTo("OPEN");
     }
 
     private void endMissions(Client admin, Map<String, Object> request, int expected) {

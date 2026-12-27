@@ -1,9 +1,19 @@
 import { ORGS } from './orgs'
-import type { Building, Limits, Org } from './types'
+import type { Building, BuildingType, Limits, Org } from './types'
 
 /** So heißen die beiden Arten, eine Wache zu besetzen. */
 export function staffingNames(org: Org | undefined): { volunteer: string; professional: string } {
   return (org && ORGS[org].staffing) ?? { volunteer: 'Ehrenamtliche Kräfte', professional: 'Hauptamtliche Kräfte' }
+}
+
+/** Art der Wache, die beim Bau gewählt wurde, z. B. Werkfeuerwehr. */
+export const kindOf = (building: Building | undefined, type: BuildingType | undefined) =>
+  type?.extensions.find((e) => e.atBuild && building?.extensions.includes(e.key))
+
+/** Wie {@link staffingNames}, für ein fertiges Gebäude. Eine Werkfeuerwehr bleibt eine, wer auch immer sie besetzt. */
+export function staffingOf(building: Building | undefined, type: BuildingType | undefined): { volunteer: string; professional: string } {
+  const kind = kindOf(building, type)?.name
+  return kind ? { volunteer: `${kind}, nebenberuflich`, professional: `${kind}, hauptberuflich` } : staffingNames(type?.org)
 }
 
 /** Ausrückzeit einer hauptamtlich besetzten Wache als Text. */
