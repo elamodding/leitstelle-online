@@ -23,21 +23,26 @@ public class PlayArea {
 
     /** Ufer und Berge an der Grenze: Die vereinfachte Landesgrenze schneidet dort bis zu einigen Kilometern ab. */
     public boolean isNear(LatLon p) {
-        return within(p, BORDER_TOLERANCE);
+        return inLimits(p, BORDER_TOLERANCE) && within(p, BORDER_TOLERANCE);
     }
 
     /** Auch Häfen und Inseln, die der vereinfachten Küstenlinie fehlen. */
     public boolean contains(LatLon p) {
-        return p.lat() >= settings.getDouble("map.south") && p.lat() <= settings.getDouble("map.north")
-                && p.lon() >= settings.getDouble("map.west") && p.lon() <= settings.getDouble("map.east")
-                && within(p, atShore(p) ? BORDER_TOLERANCE : LAND_TOLERANCE);
+        return inLimits(p, 0) && within(p, atShore(p) ? BORDER_TOLERANCE : LAND_TOLERANCE);
+    }
+
+    private boolean inLimits(LatLon p, double slack) {
+        return p.lat() >= settings.getDouble("map.south") - slack && p.lat() <= settings.getDouble("map.north") + slack
+                && p.lon() >= settings.getDouble("map.west") - slack * 1.6 && p.lon() <= settings.getDouble("map.east") + slack * 1.6;
     }
 
     /** Hier liegt jenseits der Grenze Wasser und kein Nachbarland: Nord- und Ostsee ohne die Ränder zu den Nachbarn und der deutsche Teil des Bodensees. */
     private static boolean atShore(LatLon p) {
         boolean sea = p.lat() > 53.45 && p.lat() < 54.75 && p.lon() > 6.6 && p.lon() < 14.1 || p.lat() >= 54.75 && p.lon() < 8.5;
         boolean lake = p.lat() > 47.535 && p.lat() < 47.72 && p.lon() > 9.25 && p.lon() < 9.72;
-        return sea || lake;
+        // Nördlich dieser Breite liegen Mainau, Reichenau und Radolfzell, die Schweizer Ufer liegen südlich davon.
+        boolean lowerLake = p.lat() > 47.68 && p.lat() < 47.76 && p.lon() > 8.9 && p.lon() <= 9.25;
+        return sea || lake || lowerLake;
     }
 
     private boolean within(LatLon p, double tolerance) {

@@ -43,6 +43,8 @@ class BuildingTest extends IntegrationTest {
         // Warnemünde und die Lindauer Insel liegen knapp jenseits der vereinfachten Küstenlinie.
         assertThat(player.build(new LatLon(54.18, 12.085)).status()).isEqualTo(200);
         assertThat(area.contains(new LatLon(47.546, 9.684))).isTrue();
+        assertThat(area.contains(new LatLon(47.705, 9.196))).as("Mainau").isTrue();
+        assertThat(area.contains(new LatLon(47.645, 9.178))).as("Kreuzlingen").isFalse();
         assertThat(area.contains(new LatLon(53.62, 7.15))).as("Norddeich").isTrue();
         assertThat(area.contains(new LatLon(47.557, 7.588))).as("Basel").isFalse();
         assertThat(area.contains(new LatLon(52.351, 14.575))).as("Słubice").isFalse();
