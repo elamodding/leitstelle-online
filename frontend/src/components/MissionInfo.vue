@@ -32,6 +32,9 @@ const STAGE_HINT = {
 }
 const stage = computed(() => currentStage(props.mission))
 const aidWait = computed(() => (props.mission.aidUntil ? Math.ceil((new Date(props.mission.aidUntil).getTime() - game.now) / 1000) : undefined))
+const paysExtra = computed(() => !props.mission.global && game.limits.extraBonus > 0)
+/** Bei globalen Lagen zählt nur, was die Arbeit beschleunigt. */
+const extras = computed(() => props.mission.extras.filter((e) => paysExtra.value || (e.kind === 'BREATHING' && game.limits.breathingSpeed > 0)))
 const pumping = computed(() => props.mission.requirements.some((r) => r.label.includes('Pumpenleistung')))
 </script>
 
@@ -60,9 +63,9 @@ const pumping = computed(() => props.mission.requirements.some((r) => r.label.in
       <p v-if="stage && !mission.call" class="split stage">{{ STAGE_HINT[stage.kind] }}</p>
       <p v-if="mission.guard && !mission.call && !waitsForTransport(mission)" class="split stage">{{ mission.workEndsAt ? `Die Fahrzeuge bleiben bis ${formatClock(mission.workEndsAt)} Uhr dort.` : `Die Fahrzeuge bleiben ${formatDuration(mission.workRemainingMs / 1000)} dort, sobald alles Geforderte da ist.` }}</p>
       <p v-if="aidWait !== undefined" class="split aid" role="status">{{ aidWait > 0 ? `Amtshilfe der Bundeswehr beantragt, noch ${formatDuration(aidWait)}` : 'Amtshilfe der Bundeswehr genehmigt' }}</p>
-      <div v-if="mission.extras.length && !mission.global && game.limits.extraBonus > 0" class="split">
-        <p>Willkommene Hilfe, je {{ Math.round(game.limits.extraBonus * 100) }} % mehr Credits:</p>
-        <ul class="extras"><li v-for="extra in mission.extras" :key="extra.kind" :class="{ there: extra.there }">{{ extra.label }} <small>{{ extra.there ? 'ist da' : extra.enroute ? 'unterwegs' : 'nicht alarmiert' }}{{ extra.kind === 'BREATHING' && game.limits.breathingSpeed > 0 ? `, Arbeit geht ${Math.round(game.limits.breathingSpeed * 100)} % schneller` : '' }}</small></li></ul>
+      <div v-if="extras.length" class="split">
+        <p>Willkommene Hilfe{{ paysExtra ? `, je ${Math.round(game.limits.extraBonus * 100)} % mehr Credits` : '' }}:</p>
+        <ul class="extras"><li v-for="extra in extras" :key="extra.kind" :class="{ there: extra.there }">{{ extra.label }} <small>{{ extra.there ? 'ist da' : extra.enroute ? 'unterwegs' : 'nicht alarmiert' }}{{ extra.kind === 'BREATHING' && game.limits.breathingSpeed > 0 ? `, Arbeit geht ${Math.round(game.limits.breathingSpeed * 100)} % schneller` : '' }}</small></li></ul>
       </div>
       <p v-if="pumping" class="split">Mehr Pumpenleistung vor Ort pumpt schneller ab, höchstens {{ formatFactor(game.limits.pumpMaxFactor) }}-mal so schnell.</p>
       <p class="reward">~{{ formatNumber(mission.credits) }} Credits</p>

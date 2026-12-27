@@ -24,10 +24,12 @@ import java.time.Instant;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.ToDoubleFunction;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
+import java.util.stream.StreamSupport;
 import org.springframework.stereotype.Component;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -200,7 +202,7 @@ public class MissionDevelopment {
         }
         Reinforcement extra = mission.reinforcement();
         JsonNode merged = merge(mission.requirements(), extra.requirements());
-        if (!canFulfil(mission, merged)) {
+        if (!canFulfil(mission, merged) || onlySupply(extra.requirements()) && service.hasBreathingSupply(mission)) {
             missions.cancelReinforcement(missionId);
             return null;
         }
@@ -213,6 +215,11 @@ public class MissionDevelopment {
                         radio.line("texts.radio.reinforcement", "kräfte", wanted)));
         service.evaluate(missionId, now);
         return null;
+    }
+
+    /** Nur Atemschutz-Nachschub: Wer ihn gleich mitgeschickt hat, muss nichts nachliefern. */
+    private static boolean onlySupply(JsonNode requirements) {
+        return !requirements.isEmpty() && StreamSupport.stream(requirements.spliterator(), false).allMatch(r -> "GWA".equals(r.path("role").asText()));
     }
 
     /** Addiert gleichartige Anforderungen, neue Arten kommen hinzu. */
@@ -259,7 +266,7 @@ public class MissionDevelopment {
 
     /** Was der Fuhrpark nicht hergibt, wird nicht verlangt. Sonst hinge ein lösbarer Einsatz plötzlich fest. */
     private boolean canFulfil(Mission mission, JsonNode requirements) {
-        return rules.covers(requirements, service.dependable(fleet(mission)));
+        return rules.covers(requirements, service.dependable(fleet(mission).stream().filter(v -> !v.offDuty() || Objects.equals(v.missionId(), mission.id())).toList()));
     }
 
     private boolean isUnlocked(Mission mission, MissionTemplate template) {

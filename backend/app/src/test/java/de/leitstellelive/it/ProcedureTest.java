@@ -8,6 +8,7 @@ import de.leitstellelive.content.Catalog.MissionTemplate;
 import de.leitstellelive.content.Catalog.PersonGroup;
 import de.leitstellelive.content.Catalog.Procedure;
 import de.leitstellelive.content.Extra;
+import de.leitstellelive.missions.MissionDevelopment;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.OffsetDateTime;
@@ -15,6 +16,7 @@ import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 
 /** Besondere Abläufe: Abschnitte vor der Arbeit, Zusatzhilfe, Amtshilfe, Kolonne und Überraschungen. */
 class ProcedureTest extends StaffFixtures {
@@ -22,6 +24,9 @@ class ProcedureTest extends StaffFixtures {
     @org.springframework.beans.factory.annotation.Autowired
     private de.leitstellelive.missions.MissionGenerator generator;
     private Client player;
+
+    @Autowired
+    MissionDevelopment development;
 
     @BeforeEach
     void defaults() {
@@ -165,6 +170,13 @@ class ProcedureTest extends StaffFixtures {
         awaitStatus(supply, 4);
         eventually().untilAsserted(() -> assertThat(Duration.between(Instant.now(), workEndsAt(mission)).toSeconds()).isBetween(235L, 250L));
         assertThat(view(mission).get("extras").get(0).get("there").asBoolean()).isTrue();
+
+        // Wer ihn gleich mitschickt, muss nichts nachliefern.
+        db.sql("UPDATE missions SET reinforcement_json = :r::jsonb WHERE id = :id").param("id", mission)
+                .param("r", "{\"probability\": 1, \"text\": \"Nachschub\", \"requirements\": [{\"type\": \"vehicle\", \"role\": \"GWA\", \"count\": 1}], \"credits\": 500}").update();
+        development.reinforce(mission);
+        assertThat(view(mission).get("credits").asLong()).isEqualTo(1000);
+        assertThat(view(mission).get("requirements")).hasSize(1);
 
         long plain = special("fire", ONE_LF, 300, null, List.of(), List.of());
         long other = vehicle(player, station);

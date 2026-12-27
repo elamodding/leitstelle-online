@@ -1010,6 +1010,10 @@ public class MissionService {
         events.publishEvent(new MissionUpdated(mission.userId(), missionId));
     }
 
+    boolean hasBreathingSupply(Mission mission) {
+        return mission.extras().contains(Extra.BREATHING) && !missing(mission, present(mission.id())).contains(Extra.BREATHING);
+    }
+
     /** Mit Atemschutz-Nachschub vor Ort wartet kein Trupp auf volle Flaschen. */
     private double airFactor(Mission mission, List<Unit> units) {
         return mission.extras().contains(Extra.BREATHING) && units.stream().anyMatch(u -> Extra.BREATHING.helps(u.type()))
@@ -1043,7 +1047,7 @@ public class MissionService {
 
     /** Ist Hilfe unterwegs, die noch zusätzliche Credits bringt? Dann wartet der Abschluss auf sie. */
     private boolean extraEnroute(Mission mission) {
-        if (mission.extras().isEmpty()) {
+        if (mission.global() || mission.extras().isEmpty()) {
             return false;
         }
         List<Vehicle> assigned = vehicles.ofMission(mission.id());
