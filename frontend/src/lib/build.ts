@@ -26,5 +26,5 @@ export function matchOf(type: BuildingType, orgName: string, text: string, vehic
   const has = (...parts: string[]) => words.every((w) => parts.some((p) => normal(p).includes(w)))
   if (has(type.name, orgName)) return ''
   const goods = [...vehiclesFor(type, vehicles), ...equipment.filter((e) => e.active && e.allowedBuildings.includes(type.key))]
-  return (goods.find((g) => has(g.name, g.shortName)) ?? type.extensions.find((e) => has(e.name)))?.name
+  return (goods.find((g) => has(g.name, g.shortName, type.name, orgName)) ?? type.extensions.find((e) => has(e.name, type.name, orgName)))?.name
 }

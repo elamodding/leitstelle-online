@@ -425,6 +425,7 @@ class EquipmentTest extends StaffFixtures {
     void theThwCarriesTheContainersOfItsSpecialistGroups() {
         Client player = rich();
         long station = building(player, "thw-ortsverband", "OV Mitte");
+        vehicle(player, station, "gkw");
         long truck = vehicle(player, station, "thw-wlf");
         assertThat(equip(player, station, "thw-anh-egs").status()).isEqualTo(200);
         assertThat(equip(player, station, "thw-ab-pumpe").status()).as("ohne Fachgruppe").isEqualTo(409);

@@ -18,7 +18,7 @@ const game = useGame()
 const text = ref('')
 const section = ref<BuildSection>()
 const possible = ref(false)
-const planning = ref(false)
+const planning = defineModel<boolean>('planning', { default: false })
 
 const groups = computed<BuildGroup[]>(() => [
   ...(Object.keys(ORG_NAMES) as Org[]).map((org): BuildGroup => (

@@ -618,4 +618,45 @@ class UpgradeTest extends StaffFixtures {
             db.sql("DROP SCHEMA IF EXISTS " + schema + " CASCADE").update();
         }
     }
+
+    /** V120 ergänzt Freischaltungen und Plätze, ohne zu überschreiben, was das Team im Editor geändert hat. */
+    @Test
+    void migrationAddsContainersAndKeepsTheTeamsChanges() {
+        String schema = "upgrade_" + uniqueName();
+        var source = new DriverManagerDataSource(url + "?currentSchema=" + schema + ",public", username, password);
+        try {
+            Flyway.configure().dataSource(source).schemas(schema).target("119").load().migrate();
+            JdbcClient old = JdbcClient.create(source);
+            copyFromPublic(old, schema, "building_types");
+            copyFromPublic(old, schema, "mission_templates");
+            old.sql("UPDATE building_types SET extensions_json = :own::jsonb WHERE key = 'thw-ortsverband'").param("own", """
+                    [{"key": "geruestsystem", "name": "Eigener Name", "price": 5, "unlocks": ["thw-anh-egs", "eigenes"],
+                      "bays": [{"count": 1, "types": ["thw-anh-egs"]}, {"count": 2, "types": ["eigenes"]}]},
+                     {"key": "eigene-erweiterung", "name": "Bleibt"}]""").update();
+            old.sql("UPDATE building_types SET extensions_json = :own::jsonb WHERE key = 'polizeirevier'")
+                    .param("own", "[{\"key\": \"gueterverkehr\", \"countsAs\": \"eigenes-gebaeude\"}]").update();
+            old.sql("UPDATE building_types SET extensions_json = '[{\"key\": \"notfallmanager\"}]' WHERE key = 'feuerwache'").update();
+            old.sql("UPDATE mission_templates SET unlock_json = '{\"buildings\": {\"polizeirevier\": 1}}' WHERE key = 'pol64-balm-lenkzeiten'").update();
+            old.sql("UPDATE mission_templates SET unlock_json = '{\"buildings\": {\"polizeirevier\": 7}}' WHERE key = 'pol64-balm-fahrerkarte'").update();
+
+            Flyway.configure().dataSource(source).schemas(schema).load().migrate();
+
+            String same = "SELECT extensions_json = :expected::jsonb FROM building_types WHERE key = :key";
+            assertThat(old.sql(same).param("key", "thw-ortsverband").param("expected", """
+                    [{"key": "geruestsystem", "name": "Eigener Name", "price": 5, "unlocks": ["eigenes", "thw-ab-egs"],
+                      "bays": [{"count": 2, "types": ["eigenes"]}, {"count": 1, "types": ["thw-ab-egs"]}]},
+                     {"key": "eigene-erweiterung", "name": "Bleibt"}]""").query(Boolean.class).single()).isTrue();
+            assertThat(old.sql(same).param("key", "polizeirevier").param("expected", "[{\"key\": \"gueterverkehr\", \"countsAs\": \"eigenes-gebaeude\"}]")
+                    .query(Boolean.class).single()).isTrue();
+            assertThat(old.sql(same).param("key", "feuerwache").param("expected", "[{\"key\": \"notfallmanager\", \"countsAs\": \"notfallmanagement-bahn\"}]")
+                    .query(Boolean.class).single()).isTrue();
+            String unlock = "SELECT unlock_json = :expected::jsonb FROM mission_templates WHERE key = :key";
+            assertThat(old.sql(unlock).param("key", "pol64-balm-lenkzeiten").param("expected", "{\"buildings\": {\"balm-kontrollstelle\": 1}}")
+                    .query(Boolean.class).single()).isTrue();
+            assertThat(old.sql(unlock).param("key", "pol64-balm-fahrerkarte").param("expected", "{\"buildings\": {\"polizeirevier\": 7}}")
+                    .query(Boolean.class).single()).isTrue();
+        } finally {
+            db.sql("DROP SCHEMA IF EXISTS " + schema + " CASCADE").update();
+        }
+    }
 }

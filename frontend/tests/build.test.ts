@@ -21,6 +21,7 @@ describe('Baufenster', () => {
     expect(match('')).toBe('')
     expect(match('abschleppdienst hof')).toBe('')
     expect(match('asw')).toBe('Abschleppwagen')
+    expect(match('betriebshof abschleppwagen')).toBe('Abschleppwagen')
     expect(match('kran')).toBe('Bergekran')
     expect(match('Pumpe')).toBeUndefined()
   })

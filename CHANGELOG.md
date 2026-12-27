@@ -39,7 +39,7 @@ Stand 2026-12-27.
   - Verbrauchsgüter: **AB Kraftstoff** für Aggregate und Einsatzfahrzeuge
   - Brückenbau: **AB Brücke**
 - **Ausbildung:** Manche Behälter brauchen dieselben Lehrgänge wie die Anhänger der Fachgruppe, zum Beispiel Pumpe und Bagger
-- **Anhänger EGS:** Den Anhänger mit dem Einsatz-Gerüstsystem kaufst du jetzt ohne Erweiterung. Die Erweiterung schaltet dafür den AB EGS frei
+- **Anhänger EGS:** Den Anhänger mit dem Einsatz-Gerüstsystem kaufst du jetzt ohne Erweiterung. Auf der Wache muss dafür ein freies Zugfahrzeug stehen: ein GKW, ein MzGW oder ein MLW 5. Die Erweiterung schaltet jetzt den AB EGS frei
 
 **BALM: Kontrollstelle**
 
