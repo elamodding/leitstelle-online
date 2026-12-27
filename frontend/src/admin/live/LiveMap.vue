@@ -7,7 +7,7 @@ import { poseAt } from '@/lib/route'
 import type { Org } from '@/lib/types'
 import { isMajor } from '@/lib/mission'
 import { useAdmin } from '../store'
-import type { LiveMission, LiveVehicle, Position } from '../types'
+import type { GlobalArea, LiveMission, LiveVehicle, Position } from '../types'
 import type { Drawing, Shapes } from './shapes'
 
 const props = defineProps<{
@@ -16,10 +16,11 @@ const props = defineProps<{
   vehicleId?: number
   drawing?: Drawing
   shapes: Shapes
+  areas: GlobalArea[]
   focus?: Position & { key: number }
   serverNow: () => number
 }>()
-const emit = defineEmits<{ mission: [id: number]; vehicle: [id: number]; click: [position: Position] }>()
+const emit = defineEmits<{ mission: [id: number]; vehicle: [id: number]; area: []; click: [position: Position] }>()
 
 /** Die Karte zeichnet Fahrzeuge auf eine Leinwand, dort gelten keine CSS-Variablen. */
 const ORG_COLOR: Record<Org, string> = { fire: '#c92a2a', ems: '#d9480f', police: '#1b7a3d', thw: '#1864ab',
@@ -40,6 +41,7 @@ const missionLayer = L.markerClusterGroup({
 })
 const vehicleLayer = L.layerGroup()
 const shapeLayer = L.layerGroup()
+const areaLayer = L.layerGroup()
 const missionMarkers = new Map<number, L.Marker & { look?: string }>()
 const vehicleMarkers = new Map<number, L.CircleMarker>()
 let byId = new Map<number, LiveVehicle>()
@@ -157,6 +159,16 @@ function drawShapes() {
   }
 }
 
+function drawAreas() {
+  areaLayer.clearLayers()
+  for (const { area, vehicles } of props.areas) {
+    const count = vehicles.filter((v) => v.status === 2).length
+    L.marker([area.lat, area.lon], { icon: icon(`<div class="marker-pin marker-staging marker-global">${buildingIcon('staging', 'fire')}${count ? `<b>${count}</b>` : ''}</div>`, 34), title: area.name })
+      .bindTooltip(label(`${area.name}, ${count} Fahrzeuge stehen bereit`), { direction: 'top', offset: [0, -16] })
+      .on('click', (e) => (props.drawing ? pick(e) : emit('area'))).addTo(areaLayer)
+  }
+}
+
 onMounted(() => {
   map = L.map(container.value!, { minZoom: 5, maxZoom: 18, preferCanvas: true }).fitBounds([[47.2, 5.8], [55.1, 15.1]])
   map.attributionControl.setPrefix('Leaflet')
@@ -164,13 +176,14 @@ onMounted(() => {
     maxZoom: 18,
     attribution: '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>-Mitwirkende',
   }).addTo(map)
-  map.addLayer(vehicleLayer).addLayer(missionLayer).addLayer(shapeLayer)
+  map.addLayer(vehicleLayer).addLayer(missionLayer).addLayer(areaLayer).addLayer(shapeLayer)
   map.on('click', pick)
   observer = new ResizeObserver(() => map.invalidateSize())
   observer.observe(container.value!)
   syncMissions()
   syncVehicles()
   drawShapes()
+  drawAreas()
   timer = setInterval(animate, FRAME_MS)
 })
 onBeforeUnmount(() => {
@@ -183,6 +196,7 @@ watch(() => props.missions, syncMissions)
 watch(() => props.vehicles, syncVehicles)
 watch(() => props.vehicleId, drawRoute)
 watch(() => props.shapes, drawShapes, { deep: true })
+watch(() => props.areas, drawAreas)
 watch(() => props.focus, (f) => f && map.setView([f.lat, f.lon], Math.max(13, map.getZoom())))
 </script>
 

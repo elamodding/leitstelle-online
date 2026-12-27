@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, onUnmounted, ref, watch } from 'vue'
 import { useGame } from '@/game'
 import { api } from '@/lib/api'
 import { formatDateTime, formatDuration, formatKm } from '@/lib/format'
-import type { Vehicle } from '@/lib/types'
+import type { StagingGuest, Vehicle } from '@/lib/types'
 import { airlineMeters, VEHICLE_TABS } from '@/lib/vehicles'
 import BaseDialog from './BaseDialog.vue'
 import FmsBadge from './FmsBadge.vue'
@@ -27,6 +27,33 @@ watch(() => area.value?.name, (value) => (name.value = value ?? ''))
 
 const mine = computed(() => [...game.vehicles.values()].filter((v) => v.stagingId === props.id)
   .sort((a, b) => a.callsign.localeCompare(b.callsign, 'de', { numeric: true })))
+/** Im globalen Raum stehen auch die Fahrzeuge der anderen Spieler. */
+const guests = ref<StagingGuest[]>([])
+const others = computed(() => {
+  const groups = new Map<number, { owner: string; vehicles: StagingGuest[] }>()
+  for (const guest of guests.value) {
+    if (guest.userId === game.me?.id) continue
+    const group = groups.get(guest.userId) ?? { owner: guest.owner, vehicles: [] }
+    group.vehicles.push(guest)
+    groups.set(guest.userId, group)
+  }
+  return [...groups].map(([id, group]) => ({ id, ...group }))
+})
+const othersCount = computed(() => others.value.reduce((sum, g) => sum + g.vehicles.length, 0))
+const othersReady = computed(() => guests.value.filter((g) => g.userId !== game.me?.id && g.status === 2).length)
+let gone = false
+onUnmounted(() => (gone = true))
+async function loadGuests() {
+  if (own.value || !area.value) return
+  const result = await api.stagingVehicles(props.id).catch(() => undefined)
+  if (result && !gone) guests.value = result
+}
+// Nach einer Unterbrechung fehlen vielleicht Meldungen.
+watch([() => game.stagingMoved, () => game.connected], ([moved, connected], old) => {
+  if (!old.length || moved !== old[0] && moved?.id === props.id || connected && !old[1]) void loadGuests()
+}, { immediate: true })
+
+const running = computed(() => (area.value?.missionIds ?? []).flatMap((id) => game.missions.get(id) ?? []))
 const station = (v: Vehicle) => game.buildings.get(v.buildingId)?.name ?? ''
 /** Fahrzeuge anderer Räume dürfen direkt herüberkommen. */
 const isFree = (v: Vehicle) => v.stagingId !== props.id && !v.offDuty && !v.missionId && !v.schoolTrip && !v.nextMissionIds.length && (v.status === 1 || v.status === 2)
@@ -64,9 +91,11 @@ async function run<T>(action: () => Promise<T>) {
   busy.value = false
   return result
 }
+const emergency = ref(localStorage.getItem('stagingLights') === '1')
+watch(emergency, (value) => localStorage.setItem('stagingLights', value ? '1' : '0'))
 const count = (n: number) => (n === 1 ? '1 Fahrzeug' : `${n} Fahrzeuge`)
 async function send() {
-  const result = await run(() => api.sendToStaging(props.id, chosen.value))
+  const result = await run(() => api.sendToStaging(props.id, chosen.value, emergency.value))
   if (!result) return
   picked.value = new Set()
   const { sent, unmanned, rejected } = result
@@ -80,11 +109,11 @@ async function rename() {
 }
 const dissolve = () => run(() => api.dissolveStaging(props.id))
 
-function where(v: Vehicle): string {
-  if (v.missionId) return game.missions.get(v.missionId)?.keyword ?? 'im Einsatz'
+function where(v: Pick<Vehicle, 'missionId' | 'status' | 'arriveAt'>, keyword?: string): string {
+  if (v.missionId || v.status > 2) return keyword ?? game.missions.get(v.missionId ?? 0)?.keyword ?? 'im Einsatz'
   if (v.status === 2) return 'steht bereit'
   const left = v.arriveAt ? (new Date(v.arriveAt).getTime() - game.now) / 1000 : 0
-  return v.status === 1 ? `unterwegs hierher${left > 0 ? `, noch ${formatDuration(left)}` : ''}` : 'gebunden'
+  return `unterwegs hierher${left > 0 ? `, noch ${formatDuration(left)}` : ''}`
 }
 function show() {
   if (area.value) game.focusOn(area.value.lat, area.value.lon)
@@ -97,8 +126,9 @@ function show() {
     <div class="body">
       <div class="head">
         <p>
-          {{ area.address }}<template v-if="!own">. Gemeinsamer Bereitstellungsraum für die globale Großschadenslage<template v-if="area.startsAt">, Beginn {{ formatDateTime(area.startsAt) }}</template>. Er schließt mit dem Ende der Lage.</template>
+          {{ area.address }}<template v-if="!own">. Gemeinsamer Bereitstellungsraum für alle Spieler.<template v-if="area.startsAt"> Nächste globale Großschadenslage: {{ formatDateTime(area.startsAt) }}.</template> {{ area.keep ? 'Er bleibt stehen, bis das Team ihn auflöst.' : 'Er schließt mit dem Ende der Lage.' }}</template>
         </p>
+        <button v-for="m in running" :key="m.id" class="btn btn-small" @click="game.dialog = { kind: 'mission', id: m.id }">Zur Lage „{{ m.keyword }}“</button>
         <button class="btn btn-small" @click="show">Auf der Karte zeigen</button>
       </div>
 
@@ -115,6 +145,23 @@ function show() {
           </li>
         </ul>
         <p v-else class="muted">Noch keine. Wähle unten Fahrzeuge aus und schicke sie los.</p>
+      </section>
+
+      <section v-if="!own">
+        <h3>Fahrzeuge der anderen Spieler ({{ othersCount }})</h3>
+        <p v-if="othersCount" class="muted">{{ othersReady }} stehen bereit, {{ othersCount - othersReady }} sind unterwegs oder im Einsatz.</p>
+        <div v-if="othersCount" class="choice others">
+          <details v-for="g in others" :key="g.id" open>
+            <summary><strong>{{ g.owner }}</strong> <span class="muted">{{ count(g.vehicles.length) }}</span></summary>
+            <ul>
+              <li v-for="v in g.vehicles" :key="v.id">
+                <FmsBadge :status="v.status" />
+                <span class="words">{{ v.callsign }}<small class="muted">{{ game.vehicleType.get(v.typeId)?.shortName }} · {{ where(v, v.keyword) }}</small></span>
+              </li>
+            </ul>
+          </details>
+        </div>
+        <p v-else class="muted">Bisher hat noch niemand sonst Fahrzeuge geschickt.</p>
       </section>
 
       <section>
@@ -156,6 +203,7 @@ function show() {
       </section>
     </div>
     <template v-if="free.length" #footer>
+      <label class="lights"><input v-model="emergency" type="checkbox" /> Mit Blaulicht fahren</label>
       <span v-if="chosen.length > MAX_SEND" class="muted">Höchstens {{ MAX_SEND }} auf einmal</span>
       <button class="btn btn-primary" :disabled="busy || !chosen.length || chosen.length > MAX_SEND" @click="send">{{ chosen.length ? `${count(chosen.length)} losschicken` : 'Fahrzeuge losschicken' }}</button>
     </template>
@@ -175,6 +223,11 @@ li { display: flex; align-items: center; gap: 10px; padding: 8px 10px; }
 li + li { border-top: 1px solid var(--line); }
 li label { display: flex; flex: 1; align-items: center; gap: 10px; cursor: pointer; }
 .words { display: grid; flex: 1; justify-items: start; min-width: 0; overflow-wrap: anywhere; }
+.others { border: 1px solid var(--line); border-radius: var(--radius); }
+.others ul { border: 0; border-top: 1px solid var(--line); border-radius: 0; }
+.others details + details { border-top: 1px solid var(--line); }
+summary { padding: 8px 10px; background: var(--surface-2); cursor: pointer; }
+.lights { display: flex; align-items: center; gap: 6px; margin-right: auto; }
 .far { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .field { display: grid; gap: 4px; }
 .manage { padding-top: 16px; border-top: 1px solid var(--line); justify-items: start; }

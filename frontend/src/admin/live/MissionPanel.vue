@@ -8,12 +8,15 @@ import { adminApi } from '../api'
 import ConfirmButton from '../components/ConfirmButton.vue'
 import RequirementsEditor from '../components/RequirementsEditor.vue'
 import { useAdmin } from '../store'
-import type { MissionDetail, Requirement } from '../types'
+import type { GlobalArea, MissionDetail, Requirement } from '../types'
+import MissionArea from './MissionArea.vue'
+import type { Drawing, Shapes } from './shapes'
 import VehicleActions from './VehicleActions.vue'
 
 /** `revision` ändert sich mit jeder Live-Meldung zu diesem Einsatz. */
-const props = defineProps<{ id: number; revision: string }>()
-const emit = defineEmits<{ close: [] }>()
+const props = defineProps<{ id: number; revision: string; areas: GlobalArea[]; shapes: Shapes }>()
+const drawing = defineModel<Drawing>('drawing')
+const emit = defineEmits<{ close: []; areas: []; reset: [shape: Drawing] }>()
 const admin = useAdmin()
 const detail = ref<MissionDetail>()
 /** Arbeitskopie der Anforderungen, solange sie bearbeitet werden. */
@@ -88,6 +91,8 @@ async function remove() {
       <dt>Personen</dt><dd>{{ mission.persons.length }}</dd>
     </dl>
     <ul v-if="missingLines(mission.requirements).length" class="missing"><li v-for="line in missingLines(mission.requirements)" :key="line">{{ line }}</li></ul>
+
+    <MissionArea v-if="mission.global" v-model:drawing="drawing" :mission-id="id" :keyword="mission.keyword" :areas="areas" :shapes="shapes" @changed="emit('areas')" @reset="emit('reset', $event)" />
 
     <h3>Fahrzeuge</h3>
     <div v-for="vehicle in detail.vehicles" :key="vehicle.id" class="actions vehicle">

@@ -13,6 +13,7 @@ import java.sql.SQLException;
 import java.sql.Types;
 import java.time.Instant;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.LongPredicate;
@@ -143,6 +144,15 @@ public class VehicleRepository {
     public VehicleRepository(JdbcClient db, Json json) {
         this.db = db;
         this.json = json;
+    }
+
+    /** Bereitstellungsraum je Fahrzeug, das zu einem gehört. */
+    public Map<Long, Long> staged() {
+        Map<Long, Long> result = new HashMap<>();
+        db.sql("SELECT id, staging_id FROM vehicles WHERE staging_id IS NOT NULL").query(rs -> {
+            result.put(rs.getLong(1), rs.getLong(2));
+        });
+        return result;
     }
 
     public Optional<Vehicle> find(long id) {

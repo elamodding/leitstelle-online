@@ -125,7 +125,7 @@ Zeitabhängige Aktionen sind Zeilen in der Tabelle `jobs`; es gibt keinen Spiel-
 | `mission.expire` | Einsatz ohne zugeordnete Fahrzeuge und ohne laufende Abarbeitung läuft ab, wenn seit der letzten Alarmierung, Abfahrt oder Änderung der Freigabe die Frist um ist (`missions.expireHours`, freigegeben `missions.sharedExpireHours`, Großlage `alliance.majorExpireHours`). Danach stündlich neu geprüft |
 | `vehicle.arrive` | Ankunft am Einsatzort, am Transportziel (Status 7) oder auf der Wache |
 | `vehicle.return` | Rückfahrtroute eines freigegebenen Fahrzeugs berechnen |
-| `staging.open`, `staging.close` | globaler Bereitstellungsraum: öffnet vor der geplanten Lage, schließt mit ihrem Ende, dann fahren alle heim (`StagingService`) |
+| `staging.open`, `staging.close` | globaler Bereitstellungsraum: öffnet vor der geplanten Lage, schließt, wenn keine Lage mehr dazugehört und er nicht bleiben soll, dann fahren alle heim (`StagingService`) |
 | `vehicle.next` | freigegebenes Fahrzeug zu seinem Folgeeinsatz schicken, ist der erledigt, zur Wache |
 | `person.treated` | Ende der Versorgung einer Person |
 | `vehicle.doctor` | Der Notarzt steigt am Krankenhaus zu |
@@ -666,7 +666,9 @@ verschwindet, auch während eines Einsatzes. `VehicleService.release` führt fre
 Im Raum hat ein Fahrzeug Status 2 wie auf der Wache. Was nur auf der Wache geht (Besatzung ändern, verkaufen, versetzen, Lehrgang), prüft
 deshalb `Vehicle.atStation()`, im Frontend `isHome`, und nie allein den Status. Dienstzeiten gelten im Raum nicht.
 
-Räume mit `user_id` gehören einem Spieler, solche mit `deployment_id` einer geplanten globalen Lage. `mission_id` kommt mit deren Beginn dazu.
+Räume mit `user_id` gehören einem Spieler, ohne sie sind sie global. `staging_links` ordnet einem globalen Raum beliebig viele geplante (`deployment_id`) und laufende
+(`mission_id`) globale Lagen zu, eine Lage hat höchstens einen Raum. Endet eine Lage, fällt nur die Zuordnung weg. Ob der Raum noch gebraucht wird, entscheidet der Job
+`staging.close` unter der Sperre des Raums, denn wer schon einen Einsatz gesperrt hat, soll nicht auf den Raum warten.
 
 ## Routing und Zeitstempel
 

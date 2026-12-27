@@ -81,7 +81,7 @@ public class LiveController {
                          boolean asCall, boolean activeOnly,
                          @Min(value = 0, message = "Der Umfang liegt zwischen 1 und 50.")
                          @Max(value = GlobalMissions.MAX_SCALE, message = "Der Umfang liegt zwischen 1 und 50.") int scale,
-                         Instant at, LatLon staging) {
+                         Instant at, LatLon staging, Long stagingId) {
     }
 
     record RequirementsRequest(@NotNull(message = "Die Anforderungen fehlen.") ArrayNode requirements) {
@@ -112,7 +112,7 @@ public class LiveController {
      * Alles, was die Formulare zur Auswahl anbieten.
      *
      * @param globalScale Umfang einer globalen Großschadenslage, der zu den gerade aktiven Spielern passt
-     * @param globalStagingHours so lange vorher öffnet ihr Bereitstellungsraum, 0 = es gibt keinen
+     * @param globalStagingHours so lange vorher öffnet ihr Bereitstellungsraum, 0 = erst mit dem Beginn
      */
     record Choices(List<Catalog.BuildingType> buildingTypes, List<Catalog.VehicleType> vehicleTypes,
                    List<Catalog.EquipmentType> equipmentTypes, List<Catalog.VehicleRole> roles, List<Catalog.Training> trainings, List<TemplateRef> templates, int globalScale, long globalStagingHours) {
@@ -199,7 +199,7 @@ public class LiveController {
         }
         var request = new Deployments.Request(body.audience, body.audienceId, body.region, body.place, body.point,
                 body.area, body.template, custom, body.count, body.bonus, body.special, body.notice, body.asCall, body.activeOnly,
-                body.scale, body.at, body.staging);
+                body.scale, body.at, body.staging, body.stagingId);
         deployments.check(request);
         LocationFinder.Location area = deployments.area(request);
         return tx.execute(status -> {

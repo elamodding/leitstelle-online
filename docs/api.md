@@ -1469,18 +1469,27 @@ Tage, auch nach dem Auflösen des Verbunds.
 
 ## Bereitstellungsräume
 
-`stagingAreas` im Snapshot nennt die eigenen Räume und den offenen globalen: `id`, `userId` (fehlt beim globalen), `name`, `address`, `lat`, `lon`,
-`opensAt`, `startsAt` (Beginn der globalen Lage). Fahrzeuge nennen ihren Raum als `stagingId`. Änderungen kommen als `staging.updated` und `staging.removed`.
+`stagingAreas` im Snapshot nennt die eigenen Räume und die offenen globalen: `id`, `userId` (fehlt bei globalen), `name`, `address`, `lat`, `lon`,
+`opensAt`, `startsAt` (Beginn der nächsten geplanten globalen Lage), `missionIds` (laufende globale Lagen, für die er da ist), `keep` (bleibt auch ohne Lage). Fahrzeuge nennen ihren Raum als `stagingId`. Änderungen kommen als `staging.updated` und `staging.removed`.
 
 | Aufruf | Wirkung |
 |---|---|
 | `POST /api/v1/staging` | `{ "name": "Raum Süd", "position": { "lat": 48.13, "lon": 11.57 } }`: neuer Raum an der nächsten Straße. 400 ohne Straße in Deutschland, 409 bei mehr als `limits.stagingAreas` |
 | `PATCH /api/v1/staging/{id}` | `{ "name" }`: umbenennen |
 | `DELETE /api/v1/staging/{id}` | auflösen, alle Fahrzeuge fahren zu ihren Wachen, aus Einsätzen erst danach |
-| `POST /api/v1/staging/{id}/send` | `{ "vehicleIds": [12] }`, höchstens 100: freie eigene Fahrzeuge hinschicken, ohne Entfernungsgrenze. Antwort `{ "sent", "unmanned", "rejected" }`; `unmanned` = es kamen zu wenige Freiwillige |
+| `POST /api/v1/staging/{id}/send` | `{ "vehicleIds": [12], "emergency": true }`, höchstens 100: freie eigene Fahrzeuge hinschicken, ohne Entfernungsgrenze, mit `emergency` mit Blaulicht. Antwort `{ "sent", "unmanned", "rejected" }`; `unmanned` = es kamen zu wenige Freiwillige |
+| `GET /api/v1/staging/{id}/vehicles` | alle Fahrzeuge des Raums, im globalen auch die der anderen Spieler: `id`, `userId`, `owner`, `typeId`, `callsign`, `status`, `missionId` und `keyword` (nur globale Lagen), `arriveAt` |
 | `POST /api/v1/staging/{id}/recall` | `{ "vehicleIds": [12] }`: zurück zu den Wachen, aus einem Einsatz erst danach |
 
-Den globalen Raum legt das Team mit dem [Auftrag](#live-leitstand) an, umbenennen und auflösen können Spieler ihn nicht (404).
+Globale Räume legt das Team mit dem [Auftrag](#live-leitstand) oder hier an, umbenennen und auflösen können Spieler sie nicht (404). Lesen braucht `LIVE_VIEW`, ändern `LIVE_CONTROL`, Änderungen stehen im Protokoll.
+
+| Aufruf | Wirkung |
+|---|---|
+| `GET /api/v1/admin/staging` | alle globalen Räume: `area`, `planned` (geplante Lagen), `vehicles` wie oben |
+| `POST /api/v1/admin/staging` | `{ "name", "position", "missionId" }`: neuer, sofort offener Raum. Mit `missionId` gehört er zu dieser laufenden globalen Lage (sonst 409), ohne sie bleibt er, bis das Team ihn auflöst |
+| `PUT /api/v1/admin/staging/{id}` | `{ "name", "keep" }`; ohne `keep` und ohne Lage schließt er |
+| `DELETE /api/v1/admin/staging/{id}` | auflösen, auch wenn Lagen dazugehören |
+| `PUT /api/v1/admin/missions/{id}/staging` | `{ "stagingId" }`: Raum der laufenden globalen Lage wählen, `null` = keiner. 409, wenn sie nicht mehr läuft |
 
 ## Events
 
@@ -1797,7 +1806,8 @@ Anfrage für `POST /deployments`:
 | `asCall` | als [Notruf](#notruf); nur mit `template`, das ein Meldebild hat, nicht bei `ALLIANCE` und `GLOBAL`. 409, wenn die Notrufabfrage abgeschaltet ist. Spieler, die sie für sich abgeschaltet haben, bekommen einen gewöhnlichen Einsatz |
 | `activeOnly` | nur zuletzt aktive Spieler (`REGION`, `ALL`) |
 | `at` | Startzeit, höchstens 90 Tage im Voraus, sonst sofort |
-| `staging` | nur `GLOBAL`, dann Pflicht: Ort des Bereitstellungsraums für alle. `at` muss mindestens `global.stagingHours` (12) Stunden in der Zukunft liegen, sonst 400. Bei 0 Stunden entfällt beides |
+| `staging` | nur `GLOBAL`: Ort eines neuen Bereitstellungsraums für alle. Er öffnet `global.stagingHours` (12) Stunden vor `at`, bei weniger Zeit sofort |
+| `stagingId` | nur `GLOBAL`, statt `staging`: vorhandener globaler Raum, sonst 404 |
 
 Höchstens 2000 Einsätze je Auftrag, Vielecke mit 3 bis 200 Punkten. Keine Empfänger: 409.
 

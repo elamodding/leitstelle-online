@@ -212,6 +212,8 @@ export const useGame = defineStore('game', () => {
   const missions = shallowRef(new Map<number, Mission>())
   /** Eigene Bereitstellungsräume und offene globale. */
   const stagingAreas = shallowRef(new Map<number, StagingArea>())
+  /** Im globalen Raum `id` hat sich ein Fahrzeug bewegt. Jede Meldung ist ein neues Objekt. */
+  const stagingMoved = shallowRef<{ id: number }>()
   const radio = ref<RadioMessage[]>([])
   /** Einzelruf einer Besatzung. Er bleibt nach dem Ende stehen, bis das Fenster zugeht. */
   const crewCall = ref<CrewCall>()
@@ -726,6 +728,9 @@ export const useGame = defineStore('game', () => {
         stagingAreas.value.set(event.data.id, event.data)
         triggerRef(stagingAreas)
         break
+      case 'staging.vehicles':
+        stagingMoved.value = event.data
+        break
       case 'staging.removed':
         if (stagingAreas.value.delete(event.data.id)) triggerRef(stagingAreas)
         if (dialog.value?.kind === 'staging' && dialog.value.id === event.data.id) dialog.value = null
@@ -1169,7 +1174,7 @@ export const useGame = defineStore('game', () => {
   }
 
   return {
-    phase, config, holiday, connected, updating, me, buildingTypes, vehicleTypes, equipmentTypes, buildings, vehicles, missions, stagingAreas, radio, crewCall, adoptCrewCall, toasts, dialog,
+    phase, config, holiday, connected, updating, me, buildingTypes, vehicleTypes, equipmentTypes, buildings, vehicles, missions, stagingAreas, stagingMoved, radio, crewCall, adoptCrewCall, toasts, dialog,
     funds, beginPractice, endPractice, placing, focus, mapCenter, selectedVehicleId, sound, now, maxMissions, stationLimit, vehicleType, equipmentType, typeOf, peopleAt, usedSlots, freeStorage, buildingType,
     serverNow, toast, attempt, expectLive, start, logout, setTempo, togglePause, toggleSound, focusOn, locate,
     setTutorial, saveSettings, changeSettings, unsaved, openTransport, closeTransport, answerReport, canListen, listen, ambience, toggleAmbience, closeAfterAlarm, toggleCloseAfterAlarm, openPatient, closePatient, closeShop, closeVehicle, apply, vehicleRoles, schoolsVersion, trainings, aao, limits,

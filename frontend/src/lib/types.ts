@@ -640,8 +640,26 @@ export interface StagingArea {
   lat: number
   lon: number
   opensAt: string
-  /** Beginn der globalen Lage. */
+  /** Beginn der nächsten geplanten globalen Lage, für die er da ist. */
   startsAt?: string
+  /** Laufende globale Lagen, für die er da ist. */
+  missionIds: number[]
+  /** Ein globaler, der auch ohne Lage stehen bleibt. */
+  keep: boolean
+}
+
+/** Ein Fahrzeug in einem Bereitstellungsraum, auch das eines anderen Spielers. */
+export interface StagingGuest {
+  id: number
+  userId: number
+  owner: string
+  typeId: number
+  callsign: string
+  status: number
+  /** Globale Lage, zu der es von dort ausgerückt ist. */
+  missionId?: number
+  keyword?: string
+  arriveAt?: string
 }
 
 export interface RequirementStatus {
@@ -1338,7 +1356,7 @@ export interface Limits {
   airHornCost: number
   /** Eigene Bereitstellungsräume je Spieler. */
   stagingAreas: number
-  /** So lange vor einer globalen Lage steht ihr Bereitstellungsraum offen, 0 = es gibt keinen. */
+  /** So lange vor einer globalen Lage steht ihr Bereitstellungsraum offen, 0 = erst mit dem Beginn. */
   globalStagingHours: number
   /** Arbeitsplätze einer Leitstelle. */
   dispatchers: number
@@ -1737,6 +1755,7 @@ export type LiveEvent =
   | { type: 'inbox.updated'; at: string; data: { unread: number } }
   | { type: 'staging.updated'; at: string; data: StagingArea }
   | { type: 'staging.removed'; at: string; data: { id: number } }
+  | { type: 'staging.vehicles'; at: string; data: { id: number } }
   | { type: 'globalSchool.updated'; at: string; data: GlobalSchool }
   | { type: 'globalSchool.removed'; at: string; data: { id: number } }
   | { type: 'events.updated'; at: string; data: PlayerEvent[] }

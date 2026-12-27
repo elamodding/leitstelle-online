@@ -193,15 +193,11 @@ class StagingTest extends AdminFixtures {
     }
 
     @Test
-    void aGlobalMissionNeedsAnAreaThatOpensTwelveHoursBefore() {
+    void theAreaOfAGlobalMissionOpensTwelveHoursBefore() {
         Client admin = admin(Role.ADMIN);
         Client client = settled();
         long vehicle = vehicle(client, home(client));
         Instant start = Instant.now().plus(Duration.ofHours(12)).plusSeconds(60);
-        assertThat(admin.post(ADMIN + "/deployments", global(null, MUNICH)).status()).isEqualTo(400);
-        assertThat(admin.post(ADMIN + "/deployments", global(Instant.now().plus(Duration.ofHours(6)), MUNICH)).status()).isEqualTo(400);
-        assertThat(admin.post(ADMIN + "/deployments", global(start, null)).status()).isEqualTo(400);
-
         ok(admin.post(ADMIN + "/deployments", global(start, MUNICH)));
         long area = db.sql("SELECT id FROM staging_areas WHERE user_id IS NULL").query(Long.class).single();
         assertThat(client.get("/api/v1/state").body().get("stagingAreas")).isEmpty();
@@ -263,9 +259,105 @@ class StagingTest extends AdminFixtures {
         Client admin = admin(Role.ADMIN);
         Response planned = admin.post(ADMIN + "/deployments", global(Instant.now().plus(Duration.ofHours(20)), MUNICH));
         ok(planned);
-        long id = db.sql("SELECT deployment_id FROM staging_areas WHERE user_id IS NULL").query(Long.class).single();
+        long id = db.sql("SELECT deployment_id FROM staging_links").query(Long.class).single();
         ok204(admin.send("DELETE", ADMIN + "/deployments/" + id, null, true));
         eventually().until(() -> db.sql("SELECT count(*) FROM staging_areas WHERE user_id IS NULL").query(Integer.class).single() == 0);
+    }
+
+    private long running(Client admin, Map<String, Object> request) {
+        ok(admin.post(ADMIN + "/deployments", request));
+        return eventually().until(() -> db.sql("SELECT id FROM missions WHERE global AND state = 'OPEN' ORDER BY id DESC LIMIT 1").query(Long.class).optional(),
+                Optional::isPresent).get();
+    }
+
+    private void awaitGone(long area) {
+        eventually().until(() -> db.sql("SELECT count(*) FROM staging_areas WHERE id = :id").param("id", area).query(Integer.class).single() == 0);
+    }
+
+    private JsonNode shown(Client client, long area) {
+        for (JsonNode node : client.get("/api/v1/state").body().get("stagingAreas")) {
+            if (node.get("id").asLong() == area) {
+                return node;
+            }
+        }
+        return null;
+    }
+
+    @Test
+    void aRunningGlobalMissionGetsANewOrAnExistingArea() {
+        Client admin = admin(Role.ADMIN);
+        Client client = settled();
+        Client other = settled();
+        long vehicle = vehicle(client, home(client));
+        long mission = running(admin, global(null, null));
+        assertThat(client.post(ADMIN + "/staging", Map.of("name", "Meiner", "position", MUNICH)).status()).isEqualTo(404);
+
+        // Neu, direkt für die laufende Lage.
+        Response created = admin.post(ADMIN + "/staging", Map.of("name", "Sammelplatz", "position", MUNICH, "missionId", mission));
+        ok(created);
+        long first = created.body().get("id").asLong();
+        assertThat(shown(client, first).get("missionIds").get(0).asLong()).isEqualTo(mission);
+        ok(client.post(PATH + "/" + first + "/send", Map.of("vehicleIds", List.of(vehicle), "emergency", true)));
+        awaitAt(vehicle, MUNICH);
+
+        // Alle sehen, wessen Fahrzeuge dort stehen.
+        JsonNode guests = other.get(PATH + "/" + first + "/vehicles").body();
+        assertThat(guests).hasSize(1);
+        assertThat(guests.get(0).get("id").asLong()).isEqualTo(vehicle);
+        assertThat(guests.get(0).get("owner").asText()).isNotEmpty();
+        assertThat(admin.get(ADMIN + "/staging").body().findValues("callsign")).isNotEmpty();
+        assertThat(other.get(PATH + "/" + area(client) + "/vehicles").status()).as("eigene Räume bleiben privat").isEqualTo(404);
+
+        // Ein vorhandener, der auch ohne Lage steht. Der alte schließt, und alle fahren heim.
+        long second = admin.post(ADMIN + "/staging", Map.of("name", "Dauerplatz", "position", MUNICH)).body().get("id").asLong();
+        ok204(admin.send("PUT", ADMIN + "/missions/" + mission + "/staging", Map.of("stagingId", second), true));
+        awaitGone(first);
+        awaitHome(client, vehicle);
+        assertThat(shown(client, second).get("missionIds").get(0).asLong()).isEqualTo(mission);
+
+        // Er überlebt das Ende der Lage, bis das Team ihn auflöst.
+        ok204(admin.send("DELETE", ADMIN + "/missions/" + mission, null, true));
+        eventually().until(() -> shown(client, second).get("missionIds").isEmpty());
+        eventually().until(() -> db.sql("SELECT count(*) FROM jobs WHERE type = 'staging.close'").query(Integer.class).single() == 0);
+        assertThat(shown(client, second)).isNotNull();
+        assertThat(admin.send("PUT", ADMIN + "/missions/" + mission + "/staging", Map.of("stagingId", second), true).status()).isEqualTo(409);
+        ok204(admin.send("DELETE", ADMIN + "/staging/" + second, null, true));
+        awaitGone(second);
+    }
+
+    @Test
+    void twoGlobalMissionsShareAnArea() {
+        Client admin = admin(Role.ADMIN);
+        Client client = settled();
+        long mission = running(admin, global(null, MUNICH));
+        long area = db.sql("SELECT id FROM staging_areas WHERE user_id IS NULL").query(Long.class).single();
+        assertThat(shown(client, area)).as("ohne Vorlauf sofort offen").isNotNull();
+
+        Map<String, Object> next = global(Instant.now().plus(Duration.ofHours(1)), null);
+        next.put("stagingId", 999_999_999L);
+        assertThat(admin.post(ADMIN + "/deployments", next).status()).isEqualTo(404);
+        next.put("stagingId", area);
+        Response planned = admin.post(ADMIN + "/deployments", next);
+        ok(planned);
+
+        ok204(admin.send("DELETE", ADMIN + "/missions/" + mission, null, true));
+        eventually().until(() -> db.sql("SELECT count(*) FROM jobs WHERE type = 'staging.close'").query(Integer.class).single() == 0);
+        assertThat(shown(client, area).get("startsAt").asText()).isNotEmpty();
+        ok204(admin.send("DELETE", ADMIN + "/deployments/" + planned.body().get("id").asLong(), null, true));
+        awaitGone(area);
+    }
+
+    @Test
+    void vehiclesDriveThereWithOrWithoutBlueLights() {
+        Client client = settled();
+        long vehicle = vehicle(client, home(client));
+        long area = area(client);
+        travelMillis = 60_000;
+        for (boolean emergency : new boolean[] {true, false}) {
+            ok(client.post(PATH + "/" + area + "/send", Map.of("vehicleIds", List.of(vehicle), "emergency", emergency)));
+            assertThat(value("SELECT coalesce((route_json ->> 'emergency')::boolean, false) FROM vehicles WHERE id = :id", vehicle, Boolean.class)).isEqualTo(emergency);
+            ok204(recallFrom(client, area, vehicle));
+        }
     }
 
     private static void ok204(Response response) {

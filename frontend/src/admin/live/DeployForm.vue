@@ -1,15 +1,15 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue'
 import { useGame } from '@/game'
-import { formatNumber } from '@/lib/format'
+import { formatDateTime, formatNumber } from '@/lib/format'
 import { adminApi } from '../api'
 import MissionForm from '../components/MissionForm.vue'
 import TargetSearch from '../components/TargetSearch.vue'
 import { useAdmin } from '../store'
-import type { DeployRequest, MissionContent, Named } from '../types'
+import type { DeployRequest, GlobalArea, MissionContent, Named } from '../types'
 import type { Drawing, Shapes } from './shapes'
 
-const props = defineProps<{ shapes: Shapes }>()
+const props = defineProps<{ shapes: Shapes; areas: GlobalArea[] }>()
 const drawing = defineModel<Drawing>('drawing')
 const emit = defineEmits<{ sent: []; reset: [shape: Drawing] }>()
 
@@ -29,6 +29,10 @@ const form = reactive({
   activeOnly: true,
   asCall: false,
   planned: false,
+  /** Nur globale Lagen: `auto` rechnet die Vorlaufzeit des Raums selbst hinzu. */
+  begin: 'auto' as 'auto' | 'own' | 'now',
+  /** `NEW`, `NONE` oder die Nummer eines vorhandenen Raums. */
+  room: -1,
   at: '',
 })
 const custom = ref<MissionContent>({
@@ -40,15 +44,21 @@ const isAlliance = computed(() => form.audience === 'ALLIANCE')
 const isGlobal = computed(() => form.audience === 'GLOBAL')
 /** Beides wird zur Großlage: ein gemeinsamer Einsatz ohne Notruf, mit Ort auf der Karte. */
 const isMajor = computed(() => isAlliance.value || isGlobal.value)
-/** Alle sollen sich vorher sammeln können, deshalb gibt es globale Lagen nur geplant. */
-const stagingHours = computed(() => (isGlobal.value ? admin.choices?.globalStagingHours ?? 0 : 0))
+const NEW = -1
+const NONE = 0
+/** So lange vorher öffnet der Raum, damit sich alle sammeln können. */
+const stagingHours = computed(() => admin.choices?.globalStagingHours ?? 0)
+const newRoom = computed(() => isGlobal.value && form.room === NEW)
+/** Der gewählte Raum kann sich inzwischen aufgelöst haben. */
+const roomGone = computed(() => isGlobal.value && form.room > NONE && !props.areas.some((a) => a.area.id === form.room))
+const own = computed(() => (isGlobal.value ? form.begin === 'own' : form.planned))
+const isPlanned = computed(() => own.value || isGlobal.value && form.begin === 'auto' && stagingHours.value > 0)
 function localTime(ms: number) {
   const date = new Date(ms)
   return new Date(ms - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16)
 }
-const earliest = computed(() => localTime(game.now + stagingHours.value * 3_600_000 + 60_000))
-/** Ein Moment Luft fürs Ausfüllen, der Server ist ebenso nachsichtig. */
-const GRACE_MS = 10 * 60_000
+/** Von jetzt an gerechnet, läuft beim Ausfüllen mit. */
+const automatic = computed(() => new Date(game.now + stagingHours.value * 3_600_000))
 const isBroad = computed(() => form.audience === 'REGION' || form.audience === 'ALL')
 /** Ein gemeinsamer Einsatz wird zur Großlage, andere Empfänger bekommen normale Einsätze. */
 const templates = computed(() => admin.choices?.templates.filter((t) => t.major === isMajor.value) ?? [])
@@ -63,10 +73,10 @@ watch(templates, (list) => {
 watch(() => form.audience, () => {
   form.target = undefined
   if (isMajor.value && form.place === 'STATION') form.place = 'POINT'
-  if (stagingHours.value) {
-    form.planned = true
-    form.at ||= earliest.value
-  }
+  if (isGlobal.value && !stagingHours.value) form.begin = 'now'
+})
+watch(own, (value) => {
+  if (value) form.at ||= localTime(isGlobal.value ? automatic.value.getTime() : game.now + 3_600_000)
 })
 // Das Zeichnen folgt der Auswahl: zuerst die Region der Empfänger, danach der Ort.
 watch([() => form.audience, () => form.place], () => {
@@ -83,9 +93,9 @@ const problem = computed(() => {
   if (form.place === 'POINT' && !props.shapes.point) return 'Ort auf der Karte fehlt'
   if (form.place === 'AREA' && props.shapes.area.length < 3) return 'Gebiet braucht drei Punkte'
   if (form.source === 'template' && !form.template) return 'Vorlage fehlt'
-  if (stagingHours.value && !props.shapes.staging) return 'Ort für den Bereitstellungsraum fehlt'
-  if (form.planned && !form.at) return 'Startzeit fehlt'
-  if (stagingHours.value && form.at < localTime(game.now + stagingHours.value * 3_600_000 - GRACE_MS)) return `Der Beginn muss mindestens ${stagingHours.value} Stunden entfernt sein`
+  if (newRoom.value && !props.shapes.staging) return 'Ort für den Bereitstellungsraum fehlt'
+  if (roomGone.value) return 'Den gewählten Bereitstellungsraum gibt es nicht mehr'
+  if (own.value && !form.at) return 'Startzeit fehlt'
   return ''
 })
 
@@ -108,12 +118,13 @@ async function send() {
     notice: form.notice.trim() || undefined,
     asCall: canCall.value && form.asCall,
     activeOnly: isBroad.value && form.activeOnly,
-    staging: stagingHours.value ? props.shapes.staging : undefined,
-    at: form.planned ? new Date(form.at).toISOString() : undefined,
+    staging: newRoom.value ? props.shapes.staging : undefined,
+    stagingId: isGlobal.value && form.room > NONE ? form.room : undefined,
+    at: own.value ? new Date(form.at).toISOString() : isPlanned.value ? automatic.value.toISOString() : undefined,
   }))
   busy.value = false
   if (!result) return
-  game.toast(form.planned ? 'Einsatz geplant' : isGlobal.value ? 'Globale Großschadenslage gestartet' : `Einsatz gesendet, Empfänger: ${formatNumber(result.recipients)}`, 'success')
+  game.toast(isPlanned.value ? 'Einsatz geplant' : isGlobal.value ? 'Globale Großschadenslage gestartet' : `Einsatz gesendet, Empfänger: ${formatNumber(result.recipients)}`, 'success')
   emit('sent')
 }
 </script>
@@ -161,13 +172,19 @@ async function send() {
       <button type="button" class="btn btn-small" :disabled="!shapes.area.length" @click="emit('reset', 'area')">Gebiet leeren</button>
     </div>
 
-    <div v-if="stagingHours" class="field">
-      <span>Bereitstellungsraum für alle Spieler</span>
-      <div class="actions">
+    <div v-if="isGlobal" class="field">
+      <label class="field">Bereitstellungsraum für alle Spieler
+        <select v-model="form.room" class="input">
+          <option :value="NEW">Neuen Raum einrichten</option>
+          <option v-for="{ area, vehicles } in areas" :key="area.id" :value="area.id">Vorhandener: {{ area.name }} ({{ vehicles.length }} Fahrzeuge)</option>
+          <option :value="NONE">Ohne Bereitstellungsraum</option>
+        </select>
+      </label>
+      <div v-if="newRoom" class="actions">
         <button type="button" class="btn btn-small" :aria-pressed="drawing === 'staging'" @click="drawing = 'staging'">{{ shapes.staging ? 'Ort ändern' : 'Ort setzen' }}</button>
         <span class="muted">{{ shapes.staging ? `${shapes.staging.lat.toFixed(4)}, ${shapes.staging.lon.toFixed(4)}` : 'Klicke auf die Karte, am besten in der Nähe des Einsatzortes' }}</span>
       </div>
-      <small>Er öffnet {{ stagingHours }} Stunden vor Beginn, nimmt Fahrzeuge aus ganz Deutschland auf und verschwindet mit dem Ende der Lage.</small>
+      <small v-if="newRoom">Er nimmt Fahrzeuge aus ganz Deutschland auf und verschwindet mit dem Ende der Lage.</small>
     </div>
 
     <div class="actions" role="group" aria-label="Art des Einsatzes">
@@ -185,11 +202,20 @@ async function send() {
       <label class="field">Kennzeichnung <select v-model="form.special" class="input"><option value="ADMIN">Admin-Einsatz</option><option value="EVENT">Event</option></select></label>
       <label class="field full">Hinweis als Banner mit Ton (optional) <input v-model="form.notice" class="input" maxlength="200" /></label>
       <label v-if="canCall" class="check"><input v-model="form.asCall" type="checkbox" /> Als Notruf, den der Spieler erst abfragen muss</label>
-      <label class="check"><input v-model="form.planned" type="checkbox" :disabled="!!stagingHours" /> Später starten</label>
-      <label v-if="form.planned" class="field">Startzeit <input v-model="form.at" class="input" type="datetime-local" required /></label>
+      <label v-if="isGlobal" class="field">Beginn
+        <select v-model="form.begin" class="input">
+          <option v-if="stagingHours" value="auto">Automatisch in {{ stagingHours }} Stunden</option>
+          <option value="own">Eigene Zeit</option>
+          <option value="now">Sofort</option>
+        </select>
+        <small v-if="form.begin === 'auto' && stagingHours">Beginnt {{ formatDateTime(automatic.toISOString()) }}. {{ form.room === NONE ? '' : 'Der Raum steht ab jetzt allen offen.' }}</small>
+        <small v-else-if="form.begin === 'own' && form.room !== NONE">Der Raum öffnet {{ stagingHours }} Stunden vorher, bei weniger Zeit sofort.</small>
+      </label>
+      <label v-else class="check"><input v-model="form.planned" type="checkbox" /> Später starten</label>
+      <label v-if="own" class="field">Startzeit <input v-model="form.at" class="input" type="datetime-local" required /></label>
     </div>
     <div class="actions">
-      <button class="btn btn-primary" :disabled="busy || !!problem">{{ form.planned ? 'Einplanen' : 'Einsatz senden' }}</button>
+      <button class="btn btn-primary" :disabled="busy || !!problem">{{ isPlanned ? 'Einplanen' : 'Einsatz senden' }}</button>
       <span class="muted" role="status">{{ problem }}</span>
     </div>
   </form>

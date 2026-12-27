@@ -2,6 +2,16 @@
 
 Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 
+## 0.61.1
+
+- **Bereitstellungsraum für globale Lagen:** Beim Erstellen richtest du einen neuen Raum ein, nimmst einen vorhandenen oder verzichtest darauf. Den Beginn rechnet das Formular selbst aus:
+  jetzt plus 12 Stunden. Du kannst auch eine eigene Zeit wählen oder sofort beginnen, dann ist der Raum gleich offen
+- **Laufende Lagen:** Im Live-Leitstand gibst du einer laufenden globalen Lage beim Einsatz einen Raum, tauschst ihn oder nimmst ihn weg. Das geht auch bei Lagen, die das Spiel selbst gestartet hat
+- **Neuer Reiter „Räume“** im Live-Leitstand: alle globalen Räume mit ihren Lagen und den Fahrzeugen aller Spieler. Hier richtest du auch Räume ohne Lage ein, benennst sie um und löst sie auf.
+  Ein Raum kann für mehrere Lagen da sein. Mit „Bleibt auch ohne Lage stehen“ schließt er erst, wenn du ihn auflöst
+- **Geänderte Einstellung:** Mit 0 Stunden unter „Globale Großschadenslagen“ entfällt der Raum nicht mehr, er öffnet dann erst mit dem Beginn. Die 12 Stunden sind keine Pflicht mehr
+- Die Datenbankmigration V95 läuft automatisch. Bestehende Räume und geplante Lagen bleiben, wie sie sind
+
 ## 0.61.0
 
 - **Wachen und Leitstellen:** Disponenten übernehmen nur Einsätze, die die Wachen ihrer Leitstelle allein schaffen. Braucht ein Einsatz Fahrzeuge aus zwei Leitstellen, bleibt er für den

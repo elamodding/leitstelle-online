@@ -197,9 +197,12 @@ Ein einziger Einsatz, den alle Spieler gemeinsam abarbeiten, unabhängig vom Ver
 - Vergütung: geteilt nach helfenden Fahrzeugen. Patienten werden vor Ort versorgt, Transporte und Gefangene gibt es nicht
 - Die Lage endet spätestens nach 8 Stunden. Wird gerade gearbeitet, wartet sie das Ende der Arbeit ab. Ist die Arbeit
   getan und nur noch jemand zu versorgen, gibt es trotzdem die volle Vergütung
-- Bereitstellungsraum: Mit „Ort setzen“ auf der Karte wählen, am besten in der Nähe des Einsatzortes. Er öffnet für alle Spieler 12 Stunden vor Beginn, deshalb muss der Beginn mindestens so weit
-  in der Zukunft liegen. Fahrzeuge fahren ohne Entfernungsgrenze dorthin. Endet die Lage oder wird sie abgesagt, fahren alle heim. Die Stunden stehen unter
-  „Globale Großschadenslagen“, 0 = kein Bereitstellungsraum und Beginn jederzeit
+- Bereitstellungsraum: neu einrichten („Ort setzen“ auf der Karte, am besten in der Nähe des Einsatzortes), einen vorhandenen nutzen oder ohne. Fahrzeuge fahren ohne Entfernungsgrenze dorthin.
+  Endet die Lage oder wird sie abgesagt, schließt der Raum, und alle fahren heim, außer eine andere Lage nutzt ihn noch oder „Bleibt auch ohne Lage stehen“ ist gesetzt
+- Beginn: „Automatisch“ rechnet von jetzt an 12 Stunden vor, solange steht der Raum schon offen. Mit „Eigene Zeit“ öffnet er 12 Stunden vorher, bei weniger Zeit sofort. „Sofort“ öffnet ihn mit
+  der Lage. Die Stunden stehen unter „Globale Großschadenslagen“, 0 = der Raum öffnet erst mit dem Beginn
+- Läuft die Lage schon: den Einsatz im Live-Leitstand öffnen und unter „Bereitstellungsraum“ einen wählen, neu einrichten oder entfernen
+- Alle globalen Räume stehen im Live-Leitstand unter „Räume“, mit den Fahrzeugen jedes Spielers. Dort lassen sie sich auch ohne Lage einrichten, umbenennen und auflösen
 - Beenden oder ändern wie jeden anderen Einsatz im Live-Leitstand
 
 Ohne Zutun des Teams startet eine Lage von selbst, wenn die letzte mindestens 24 Stunden her ist und drei Spieler mit Fahrzeugen aktiv

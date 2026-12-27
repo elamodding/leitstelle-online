@@ -8,7 +8,7 @@ import BaseDialog from './BaseDialog.vue'
 const props = defineProps<{ position: { lat: number; lon: number } }>()
 const emit = defineEmits<{ close: [] }>()
 const game = useGame()
-const name = ref('Bereitstellungsraum')
+const name = ref(game.placing?.kind === 'staging' ? game.placing.name : 'Bereitstellungsraum')
 const busy = ref(false)
 
 async function create() {

@@ -11,16 +11,19 @@ import java.util.Optional;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
-/** Bereitstellungsräume: eigene der Spieler und je einer für eine geplante globale Großschadenslage. */
+/** Bereitstellungsräume: eigene der Spieler und globale, die das Team für Großschadenslagen einrichtet. */
 @Repository
 public class StagingAreas {
 
     /**
      * @param userId   Ersteller, {@code null} beim globalen Raum für alle
      * @param opensAt  ab dann nimmt er Fahrzeuge auf
-     * @param startsAt Beginn der globalen Lage, sonst {@code null}
+     * @param startsAt Beginn der nächsten geplanten globalen Lage, für die er da ist, sonst {@code null}
+     * @param missionIds laufende globale Lagen, für die er da ist
+     * @param keep     ein globaler, der auch ohne Lage stehen bleibt
      */
-    public record Area(long id, Long userId, String name, String address, double lat, double lon, Instant opensAt, Instant startsAt) {
+    public record Area(long id, Long userId, String name, String address, double lat, double lon, Instant opensAt, Instant startsAt,
+                       List<Long> missionIds, boolean keep) {
 
         public boolean global() {
             return userId == null;
@@ -36,8 +39,11 @@ public class StagingAreas {
     }
 
     private static final String SELECT = """
-            SELECT s.id, s.user_id, s.name, s.address, ST_Y(s.geom::geometry) AS lat, ST_X(s.geom::geometry) AS lon, s.opens_at, d.run_at
-            FROM staging_areas s LEFT JOIN deployments d ON d.id = s.deployment_id
+            SELECT s.id, s.user_id, s.name, s.address, ST_Y(s.geom::geometry) AS lat, ST_X(s.geom::geometry) AS lon, s.opens_at, s.keep,
+                   (SELECT min(d.run_at) FROM staging_links l JOIN deployments d ON d.id = l.deployment_id
+                    WHERE l.staging_id = s.id AND l.mission_id IS NULL) AS run_at,
+                   ARRAY(SELECT l.mission_id FROM staging_links l WHERE l.staging_id = s.id AND l.mission_id IS NOT NULL ORDER BY l.id) AS missions
+            FROM staging_areas s
             """;
 
     private final JdbcClient db;
@@ -60,6 +66,11 @@ public class StagingAreas {
                 .query(StagingAreas::map).list();
     }
 
+    /** Alle globalen, auch die noch nicht offenen. */
+    public List<Area> globals() {
+        return db.sql(SELECT + "WHERE s.user_id IS NULL ORDER BY s.id").query(StagingAreas::map).list();
+    }
+
     /** Solange die Transaktion läuft, kann niemand den Raum auflösen. */
     public Optional<Area> hold(long id) {
         db.sql("SELECT id FROM staging_areas WHERE id = :id FOR KEY SHARE").param("id", id).query(Long.class).optional();
@@ -76,11 +87,11 @@ public class StagingAreas {
         return db.sql("SELECT count(*) FROM staging_areas WHERE user_id = :user").param("user", userId).query(Integer.class).single();
     }
 
-    /** Genau einer von beiden ist gesetzt: der Ersteller oder die geplante globale Lage. */
-    public long insert(Long userId, Long deploymentId, String name, String address, LatLon position, Instant opensAt) {
-        return db.sql("INSERT INTO staging_areas (user_id, deployment_id, name, address, geom, opens_at) VALUES (:user, :deployment, :name, "
-                        + ":address, ST_SetSRID(ST_MakePoint(:lon, :lat), 4326)::geography, :opens) RETURNING id")
-                .param("user", userId, Types.BIGINT).param("deployment", deploymentId, Types.BIGINT).param("name", name)
+    /** @param userId {@code null} für einen globalen */
+    public long insert(Long userId, String name, String address, LatLon position, Instant opensAt, boolean keep) {
+        return db.sql("INSERT INTO staging_areas (user_id, name, address, geom, opens_at, keep) VALUES (:user, :name, "
+                        + ":address, ST_SetSRID(ST_MakePoint(:lon, :lat), 4326)::geography, :opens, :keep) RETURNING id")
+                .param("user", userId, Types.BIGINT).param("name", name).param("keep", keep)
                 .param("address", address).param("lat", position.lat()).param("lon", position.lon()).param("opens", Sql.ts(opensAt))
                 .query(Long.class).single();
     }
@@ -89,25 +100,87 @@ public class StagingAreas {
         db.sql("UPDATE staging_areas SET name = :name WHERE id = :id").param("name", name).param("id", id).update();
     }
 
+    public void setKeep(long id, boolean keep) {
+        db.sql("UPDATE staging_areas SET keep = :keep WHERE id = :id").param("keep", keep).param("id", id).update();
+    }
+
+    /** Öffnet früher als geplant, nie später. @return ob sich etwas geändert hat */
+    public boolean openBy(long id, Instant opensAt) {
+        return db.sql("UPDATE staging_areas SET opens_at = :at WHERE id = :id AND opens_at > :at").param("at", Sql.ts(opensAt)).param("id", id).update() == 1;
+    }
+
     public void delete(long id) {
         db.sql("DELETE FROM staging_areas WHERE id = :id").param("id", id).update();
     }
 
-    /** Die geplante Lage hat begonnen. */
-    public void attach(long deploymentId, long missionId) {
-        db.sql("UPDATE staging_areas SET mission_id = :mission WHERE deployment_id = :id").param("mission", missionId).param("id", deploymentId).update();
+    /** Der Raum ist für diese geplante oder laufende Lage da. Genau eine von beiden ist angegeben. */
+    public void link(long id, Long deploymentId, Long missionId) {
+        db.sql("INSERT INTO staging_links (staging_id, deployment_id, mission_id) VALUES (:id, :deployment, :mission)").param("id", id)
+                .param("deployment", deploymentId, Types.BIGINT).param("mission", missionId, Types.BIGINT).update();
+    }
+
+    /** Die geplante Lage hat begonnen. @return ihr Raum */
+    public Optional<Long> attach(long deploymentId, long missionId) {
+        return db.sql("UPDATE staging_links SET mission_id = :mission WHERE deployment_id = :id RETURNING staging_id").param("mission", missionId)
+                .param("id", deploymentId).query(Long.class).optional();
+    }
+
+    public boolean isLinked(long id) {
+        return db.sql("SELECT EXISTS (SELECT 1 FROM staging_links WHERE staging_id = :id)").param("id", id).query(Boolean.class).single();
     }
 
     public Optional<Long> ofDeployment(long deploymentId) {
-        return db.sql("SELECT id FROM staging_areas WHERE deployment_id = :id").param("id", deploymentId).query(Long.class).optional();
+        return db.sql("SELECT staging_id FROM staging_links WHERE deployment_id = :id").param("id", deploymentId).query(Long.class).optional();
     }
 
-    public Optional<Long> ofMission(long missionId) {
-        return db.sql("SELECT id FROM staging_areas WHERE mission_id = :id").param("id", missionId).query(Long.class).optional();
+    /** @return der Raum, der für diese geplante Lage da war */
+    public Optional<Long> unlinkDeployment(long deploymentId) {
+        return db.sql("DELETE FROM staging_links WHERE deployment_id = :id RETURNING staging_id").param("id", deploymentId).query(Long.class).optional();
+    }
+
+    /** @return der Raum, der für diesen Einsatz da war */
+    public Optional<Long> unlinkMission(long missionId) {
+        return db.sql("DELETE FROM staging_links WHERE mission_id = :id RETURNING staging_id").param("id", missionId).query(Long.class).optional();
+    }
+
+    public void unlinkAll(long id) {
+        db.sql("DELETE FROM staging_links WHERE staging_id = :id").param("id", id).update();
+    }
+
+    /** Titel der geplanten Lagen, für die er da ist, mit ihrem Beginn. */
+    public List<Planned> planned(long id) {
+        return db.sql("SELECT d.id, d.title, d.run_at FROM staging_links l JOIN deployments d ON d.id = l.deployment_id "
+                        + "WHERE l.staging_id = :id AND l.mission_id IS NULL ORDER BY d.run_at").param("id", id)
+                .query((rs, i) -> new Planned(rs.getLong(1), rs.getString(2), Sql.instant(rs, "run_at"))).list();
+    }
+
+    public record Planned(long id, String title, Instant startsAt) {
+    }
+
+    /**
+     * Ein Fahrzeug, das zu einem Raum gehört, so wie es alle dort sehen.
+     *
+     * @param keyword  Stichwort des Einsatzes, zu dem es von dort ausgerückt ist
+     * @param arriveAt Ankunft am Raum oder Einsatzort, solange es fährt
+     */
+    public record Guest(long id, long userId, String owner, long typeId, String callsign, int status, Long missionId, String keyword,
+                        Instant arriveAt) {
+    }
+
+    /** Nach Spielern geordnet. Fremde Einsätze nennt die Liste nur bei globalen Lagen, die ohnehin jeder sieht. */
+    public List<Guest> guests(long id) {
+        return db.sql("""
+                        SELECT v.id, v.user_id, u.name, v.type_id, v.callsign, v.status, m.id AS mission, m.keyword, v.arrive_at
+                        FROM vehicles v JOIN users u ON u.id = v.user_id LEFT JOIN missions m ON m.id = v.current_mission_id AND m.global
+                        WHERE v.staging_id = :id ORDER BY lower(u.name), u.id, v.callsign, v.id""").param("id", id)
+                .query((rs, i) -> new Guest(rs.getLong("id"), rs.getLong("user_id"), rs.getString("name"), rs.getLong("type_id"),
+                        rs.getString("callsign"), rs.getInt("status"), Sql.nullableLong(rs, "mission"), rs.getString("keyword"),
+                        Sql.instant(rs, "arrive_at"))).list();
     }
 
     private static Area map(ResultSet rs, int row) throws SQLException {
         return new Area(rs.getLong("id"), Sql.nullableLong(rs, "user_id"), rs.getString("name"), rs.getString("address"),
-                rs.getDouble("lat"), rs.getDouble("lon"), Sql.instant(rs, "opens_at"), Sql.instant(rs, "run_at"));
+                rs.getDouble("lat"), rs.getDouble("lon"), Sql.instant(rs, "opens_at"), Sql.instant(rs, "run_at"),
+                List.of((Long[]) rs.getArray("missions").getArray()), rs.getBoolean("keep"));
     }
 }
