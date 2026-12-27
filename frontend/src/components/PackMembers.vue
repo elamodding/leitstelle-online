@@ -3,18 +3,23 @@ import { ref } from 'vue'
 import { useGame } from '@/game'
 import { useGraphics } from '@/graphics'
 import { api } from '@/lib/api'
+import { useSounds } from '@/sounds'
 import type { PackMember } from '@/lib/types'
 
-/** Wer an einem Grafikpack mitarbeitet. Der Besitzer (`own`) lädt ein und entfernt, alle anderen können gehen. */
-const props = defineProps<{ pack: { id: number; name: string; members: PackMember[] }; own?: boolean }>()
+/** Wer an einem Grafikpack oder mit `sounds` an einem Soundpack mitarbeitet. Der Besitzer (`own`) lädt ein und entfernt, alle anderen können gehen. */
+const props = defineProps<{ sounds?: boolean; pack: { id: number; name: string; members: PackMember[] }; own?: boolean }>()
 const MAX = 10
 const game = useGame()
-const { overview, busy, run } = useGraphics()
+const { overview, busy, run } = props.sounds ? useSounds() : useGraphics()
 const name = ref('')
 const leaving = ref(false)
 
+// Beide Fenster führen ihren eigenen Stand, `run` passt immer zum Aufruf.
+const act = run as (action: () => Promise<unknown>) => Promise<unknown>
+const remove = (member: number) => act(() => (props.sounds ? api.removeFromSoundPack : api.removeFromPack)(props.pack.id, member))
+
 async function invite() {
-  if (!await run(() => api.inviteToPack(props.pack.id, name.value.trim()))) return
+  if (!await act(() => (props.sounds ? api.inviteToSoundPack : api.inviteToPack)(props.pack.id, name.value.trim()))) return
   name.value = ''
   game.toast('Hinzugefügt. Der Spieler bekommt eine Nachricht ins Postfach.', 'success')
 }
@@ -25,7 +30,7 @@ async function invite() {
     <summary>Mitarbeiter ({{ pack.members.length }})</summary>
     <ul v-if="pack.members.length">
       <li v-for="m in pack.members" :key="m.id">{{ m.name }}
-        <button v-if="own" class="btn btn-small" :aria-label="`${m.name} entfernen`" :disabled="busy" @click="run(() => api.removeFromPack(pack.id, m.id))">Entfernen</button>
+        <button v-if="own" class="btn btn-small" :aria-label="`${m.name} entfernen`" :disabled="busy" @click="remove(m.id)">Entfernen</button>
       </li>
     </ul>
     <template v-if="own">
@@ -33,11 +38,11 @@ async function invite() {
         <input v-model="name" class="input" maxlength="50" placeholder="Name des Spielers" aria-label="Name des Spielers" />
         <button class="btn" :disabled="busy || !name.trim()">Hinzufügen</button>
       </form>
-      <p class="muted">Mitarbeiter bearbeiten das Pack mit und können es selbst verwenden. Einreichen und löschen kannst nur du. Ihre Bilder zählen zu deinem Speicherplatz.</p>
+      <p class="muted">Mitarbeiter bearbeiten das Pack mit und können es selbst verwenden. Einreichen und löschen kannst nur du. {{ sounds ? 'Ihre Töne' : 'Ihre Bilder' }} zählen zu deinem Speicherplatz.</p>
     </template>
     <div v-else-if="leaving" class="leave">
-      <p>Danach verwenden dein Konto und deine Wachen das Pack nicht mehr.</p>
-      <button class="btn btn-primary" :disabled="busy" @click="run(() => api.removeFromPack(pack.id, game.me!.id))">Verlassen</button>
+      <p>{{ sounds ? 'Danach hörst du das Pack nicht mehr.' : 'Danach verwenden dein Konto und deine Wachen das Pack nicht mehr.' }}</p>
+      <button class="btn btn-primary" :disabled="busy" @click="remove(game.me!.id)">Verlassen</button>
       <button class="btn" @click="leaving = false">Abbrechen</button>
     </div>
     <button v-else class="btn btn-quiet" @click="leaving = true">Nicht mehr mitarbeiten</button>

@@ -6,7 +6,8 @@ import { blocked, isUnfinished, progress, remaining, skipPrice, workName } from 
 import { formatSpan } from '@/lib/format'
 import type { Building, BuildingExtension, BuildingType, Construction } from '@/lib/types'
 
-vi.mock('@/lib/sound', () => ({ playAlert: vi.fn() }))
+vi.mock('@/lib/sound', () => ({ playAlert: vi.fn(), playChat: vi.fn(), playEffect: vi.fn(), hornSample: vi.fn(), hush: vi.fn() }))
+vi.mock('@/sounds', () => ({ loadSamples: vi.fn(async () => true) }))
 vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => {} })
 vi.stubGlobal('document', { addEventListener: () => {}, cookie: '' })
 

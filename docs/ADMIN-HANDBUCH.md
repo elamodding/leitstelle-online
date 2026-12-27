@@ -675,6 +675,18 @@ Pack, steht dort, wer ein Bild hochgeladen hat und wem es gehört, und die Sperr
 sperren“ nimmt nur das Gestalten, spielen geht weiter. Grenzen je Spieler (Packs, Bilder, Speicherplatz, Leuchten) und die Schalter
 „Grafikpacks“ und „Galerie“ stehen unter „System“.
 
+### Soundpacks freigeben
+
+Spieler geben ihrem Spiel eigene Klingeltöne, Hinweistöne und Hörner. Ohne Freigabe hört sie nur der Spieler selbst.
+
+1. „Moderation“, Reiter „Töne“, „Zu erledigen“: jeden Ton des eingereichten Packs ganz anhören
+2. „Freigeben“ oder „Ablehnen“ mit Begründung. Der Spieler bekommt die Antwort ins Postfach
+3. Eine neue Fassung durchläuft dieselbe Prüfung. Bis dahin bleibt die alte in der Galerie
+
+Nicht freigeben: bekannte Musik, Stimmen echter Personen, Beleidigungen, erschreckend laute Stellen und Töne aus anderen Spielen. Der Spieler hat beim Einreichen bestätigt, dass er die Rechte hat.
+
+Unter „Alle Töne“ löschst du einzelne Töne, sie verschwinden sofort überall. „Spieler sperren“ nimmt ihm das Gestalten bei Bildern und Tönen, spielen geht weiter.
+
 ### Einsätze der Spieler freigeben
 
 Spieler bauen eigene Einsätze und reichen sie für die Galerie ein. Entwürfe und Probeläufe sieht nur der Spieler selbst.

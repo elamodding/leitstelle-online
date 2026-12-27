@@ -42,6 +42,7 @@ Pakete unter `backend/app/src/main/java/de/leitstellelive`:
 | `alliances` | Verbünde, Mitgliedschaften und Ränge, Verbundskasse, Verbundsgebäude |
 | `chat` | Verbundschat, Flüstern, Löschen, Melden |
 | `moderation` | Wortfilter (`TextFilter`), Melden von Profilen |
+| `sounds` | Töne und Soundpacks der Spieler (`SoundPacks`, `SoundFiles`), Galerie und Freigabe (`SoundGallery`) |
 | `graphics` | Bilder und Grafikpacks der Spieler (`GraphicsService`, `ImageStore`), Galerie und Freigabe (`GalleryService`) |
 | `events` | zeitlich begrenzte Events, Fortschritt, Belohnung |
 | `creators` | Creator-Codes: Registrieren mit Code, Nachtragen, Stufen auszahlen (`CreatorService`) |
@@ -628,6 +629,14 @@ wird einmal als CSS-Animation angelegt, deshalb kostet Blaulicht im Spiel keine 
 Fahrzeug, Anhänger und Abrollbehälter zeichnet und bewegt `frontend/src/lib/rig.ts`: `rigOf` baut das Bild, `poseRig` bringt es in jedem Bild in seine Lage. Karte und Probefahrt im Packeditor
 (`RigPreview.vue`) nutzen beides, deshalb zeigt die Probefahrt genau das, was später auf der Karte fährt.
 
+## Soundpacks
+
+Töne liegen als WAV in `sound_files`, ein Pack als JSON in `sound_packs`. Galerie, Mitarbeiter und Sperren arbeiten wie bei den Grafikpacks. Umrechnen, Zuschneiden und der Tonbaukasten
+(`lib/soundpack.ts`) laufen im Browser. Der Server nimmt nur ein festes Format an (`Wave`) und schreibt den Kopf der Datei neu, damit nichts anderes mitkommt.
+
+Im Browser läuft jeder Ton über den Regler seiner Art (`bus` in `lib/sound.ts`) und den für alles zusammen. `loadSamples` in `sounds.ts` holt die Töne des gewählten Packs beim Start und nach jedem
+`sounds.changed`. Fehlt einer, klingt es an dieser Stelle wie im Spiel üblich.
+
 ## Einsätze der Spieler
 
 `own_missions` enthält Entwürfe und freigegebene Fassungen. Die freigegebene ist eine eigene Zeile (`state = APPROVED`, `origin_id` = Entwurf), deshalb wirkt eine Änderung erst nach neuer Freigabe, und
@@ -646,7 +655,7 @@ Reihenfolge der Sperren:
 3. Einsätze, aufsteigend nach ID (`MissionRepository.lock`)
 4. Bereitstellungsraum (`StagingAreas`: `hold` beim Hinschicken und Zurückholen, `lock` beim Auflösen), danach Gebäude (`BuildingService.lock`)
 5. Fahrzeuge
-6. Bei Gestaltung: das Pack (`GraphicsService.hold`), danach Konto und Zeile in `user_graphics` (`GraphicsService.lock`)
+6. Bei Gestaltung: das Pack (`GraphicsService.hold`), danach Konto und Zeile in `user_graphics` (`GraphicsService.lock`), bei Soundpacks ebenso (`SoundPacks`)
 7. Bei eigenen Einsätzen: das Konto des Verfassers oder Übernehmers, danach Zeilen in `own_missions`
 8. Generator-Auftrag des Spielers (Job `mission.generate`)
 8. Credits der Spieler, aufsteigend nach ID (`TreasuryService.income`)

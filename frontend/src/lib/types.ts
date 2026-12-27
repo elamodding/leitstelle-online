@@ -1519,6 +1519,61 @@ export interface StationDesign {
   banner?: string | null
 }
 
+/** Ton in einem Soundpack, `volume` in Prozent. */
+export interface PackSound { file: string; volume: number }
+export interface SoundContent { sounds: Record<string, PackSound>; horns: Record<string, PackSound> }
+export interface SoundFile { id: string; name: string; seconds: number; bytes: number; used: boolean; createdAt: string }
+
+export interface OwnSoundPack {
+  id: number
+  name: string
+  description: string
+  content: SoundContent
+  updatedAt: string
+  submission?: 'PENDING' | 'REJECTED' | null
+  reason?: string | null
+  published: boolean
+  users: number
+  members: PackMember[]
+}
+
+/** Gehört einem anderen, man arbeitet mit. */
+export interface SharedSoundPack {
+  id: number
+  name: string
+  description: string
+  content: SoundContent
+  updatedAt: string
+  authorId: number
+  author: string
+  members: PackMember[]
+  files: SoundFile[]
+}
+
+export interface SoundsOverview {
+  packs: OwnSoundPack[]
+  shared: SharedSoundPack[]
+  adopted: { id: number; name: string; author: string; content: SoundContent }[]
+  files: SoundFile[]
+  packId?: number | null
+  blocked: boolean
+}
+
+export interface SoundGalleryEntry {
+  id: number
+  name: string
+  description: string
+  authorId: number
+  author: string
+  content: SoundContent
+  users: number
+  adopted: boolean
+  /** Ersetzt eine schon freigegebene Fassung. */
+  update: boolean
+  updatedAt: string
+  files: SoundFile[]
+}
+
 export interface GraphicsOverview {
   packs: OwnPack[]
   shared: SharedPack[]
@@ -1558,6 +1613,10 @@ export interface Limits {
   checkpointCredits: number
   exercisesPerDay: number
   graphicPacks: number
+  soundPacks: number
+  soundFiles: number
+  soundMegabytes: number
+  soundSeconds: number
   graphicImages: number
   graphicMegabytes: number
   graphicLights: number
@@ -1738,7 +1797,7 @@ export interface QuestClaim {
   quests: QuestOverview
 }
 
-export type Feature = 'chat' | 'allianceBuildings' | 'allianceMap' | 'majorMissions' | 'allianceEvents' | 'globalMissions' | 'allianceAds' | 'tickets' | 'emergencyCalls' | 'graphicPacks' | 'graphicGallery' | 'callTalk' | 'aiRating' | 'dailyRewards' | 'boosters' | 'dispatchCenter' | 'practice' | 'radioVoice' | 'onlineList' | 'quests' | 'staging' | 'weather' | 'checkpoints' | 'exercises' | 'patrols' | 'traffic' | 'allianceBoard' | 'medals' | 'friends' | 'sitePlans' | 'vehicleTrade' | 'bank' | 'refits' | 'ownMissions'
+export type Feature = 'chat' | 'allianceBuildings' | 'allianceMap' | 'majorMissions' | 'allianceEvents' | 'globalMissions' | 'allianceAds' | 'tickets' | 'emergencyCalls' | 'graphicPacks' | 'graphicGallery' | 'soundPacks' | 'soundGallery' | 'callTalk' | 'aiRating' | 'dailyRewards' | 'boosters' | 'dispatchCenter' | 'practice' | 'radioVoice' | 'onlineList' | 'quests' | 'staging' | 'weather' | 'checkpoints' | 'exercises' | 'patrols' | 'traffic' | 'allianceBoard' | 'medals' | 'friends' | 'sitePlans' | 'vehicleTrade' | 'bank' | 'refits' | 'ownMissions'
 
 export type BoosterKind = 'SPEED' | 'WORK' | 'CREDITS' | 'BUILD' | 'TRAINING' | 'STAFF'
 
@@ -2045,6 +2104,7 @@ export interface PublicConfig {
 }
 
 export type LiveEvent =
+  | { type: 'sounds.changed'; at: string; data: Record<string, never> }
   | { type: 'graphics.changed'; at: string; data: { everyone: boolean } }
   | { type: 'construction.finished'; at: string; data: { buildingId: number; building: string; work?: string } }
   | { type: 'campaign.finished'; at: string; data: { buildingId: number; building: string; joined: number; noSpace: boolean } }

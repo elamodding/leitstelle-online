@@ -5,7 +5,8 @@ import { api } from '@/lib/api'
 import { arrange, defaultLayout, dropTarget, float, GAP, HEADER, move, normalize, only, PRESETS, raise, resize, revealed, stretch, WINDOWS, zoneOf, type Rect } from '@/lib/layout'
 import type { Layout, PlayerSettings, Profile, PublicConfig } from '@/lib/types'
 
-vi.mock('@/lib/sound', () => ({ playAlert: vi.fn() }))
+vi.mock('@/lib/sound', () => ({ playAlert: vi.fn(), playChat: vi.fn(), playEffect: vi.fn(), hornSample: vi.fn(), hush: vi.fn() }))
+vi.mock('@/sounds', () => ({ loadSamples: vi.fn(async () => true) }))
 vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => {} })
 vi.stubGlobal('document', { addEventListener: () => {}, cookie: '', activeElement: null })
 

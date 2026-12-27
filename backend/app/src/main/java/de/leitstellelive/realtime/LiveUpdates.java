@@ -8,6 +8,7 @@ import de.leitstellelive.buildings.BuildingService.MemberBuilding;
 import de.leitstellelive.buildings.BuildingService;
 import de.leitstellelive.chat.ChatService;
 import de.leitstellelive.core.GameEvents.AaoChanged;
+import de.leitstellelive.core.GameEvents.SoundsChanged;
 import de.leitstellelive.core.GameEvents.AllianceBuildingChanged;
 import de.leitstellelive.core.GameEvents.AllianceChanged;
 import de.leitstellelive.core.GameEvents.AllianceRequestsChanged;
@@ -484,6 +485,11 @@ class LiveUpdates {
     @TransactionalEventListener(fallbackExecution = true)
     void on(InboxChanged e) {
         send(e.userId(), "inbox.updated", Map.of("unread", inbox.unread(e.userId())));
+    }
+
+    @TransactionalEventListener(fallbackExecution = true)
+    void on(SoundsChanged e) {
+        sendAll(e.userIds(), "sounds.changed", Map.of());
     }
 
     /** Die Clients laden die Gestaltung selbst neu, sie kann groß sein. Nach einer Meldung an alle warten sie verschieden lange. */

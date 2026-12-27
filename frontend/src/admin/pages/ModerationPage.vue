@@ -5,26 +5,29 @@ import { adminApi } from '../api'
 import MeasureForm from '../components/MeasureForm.vue'
 import { formatUntil, isActive } from '../dates'
 import { useAdmin } from '../store'
-import type { GraphicsWork, MessageCase, OwnMissionWork, ProfileCase, Subject } from '../types'
+import type { GraphicsWork, MessageCase, OwnMissionWork, ProfileCase, SoundsWork, Subject } from '../types'
 import { useUnsaved } from '../unsaved'
 import GraphicsTab from './moderation/GraphicsTab.vue'
+import SoundsTab from './moderation/SoundsTab.vue'
 import MissionsTab from './moderation/MissionsTab.vue'
 
 const REFRESH_MS = 15_000
 const admin = useAdmin()
 const messages = ref<MessageCase[]>()
 const graphics = ref<GraphicsWork>()
+const sounds = ref<SoundsWork>()
 const missions = ref<OwnMissionWork>()
 const profiles = ref<ProfileCase[]>([])
 const words = ref('')
 const savedWords = ref('')
-const tab = ref<'reports' | 'graphics' | 'missions' | 'words'>('reports')
+const tab = ref<'reports' | 'graphics' | 'sounds' | 'missions' | 'words'>('reports')
 useUnsaved(() => words.value !== savedWords.value)
 let timer: ReturnType<typeof setInterval> | undefined
 
 async function load() {
-  const [result, work, built] = await Promise.all([admin.attempt(adminApi.reports), admin.attempt(adminApi.graphics), admin.attempt(adminApi.ownMissions)])
+  const [result, work, built, heard] = await Promise.all([admin.attempt(adminApi.reports), admin.attempt(adminApi.graphics), admin.attempt(adminApi.ownMissions), admin.attempt(adminApi.sounds)])
   if (work) graphics.value = work
+  if (heard) sounds.value = heard
   if (built) missions.value = built
   if (!result) return
   messages.value = result.messages
@@ -62,11 +65,13 @@ const history = (s: Subject) => [
     <nav class="tabbar" aria-label="Bereiche">
       <button type="button" :aria-pressed="tab === 'reports'" @click="tab = 'reports'">Meldungen ({{ (messages?.length ?? 0) + profiles.length }})</button>
       <button type="button" :aria-pressed="tab === 'graphics'" @click="tab = 'graphics'">Grafiken ({{ (graphics?.pending.length ?? 0) + (graphics?.reports.length ?? 0) }})</button>
+      <button type="button" :aria-pressed="tab === 'sounds'" @click="tab = 'sounds'">Töne ({{ (sounds?.pending.length ?? 0) + (sounds?.reports.length ?? 0) }})</button>
       <button type="button" :aria-pressed="tab === 'missions'" @click="tab = 'missions'">Einsätze ({{ (missions?.pending.length ?? 0) + (missions?.reports.length ?? 0) }})</button>
       <button type="button" :aria-pressed="tab === 'words'" @click="tab = 'words'">Wortfilter</button>
     </nav>
 
     <GraphicsTab v-if="tab === 'graphics'" v-model="graphics" />
+    <SoundsTab v-else-if="tab === 'sounds'" v-model="sounds" />
     <MissionsTab v-else-if="tab === 'missions'" v-model="missions" />
     <template v-else-if="tab === 'reports'">
       <article v-for="item in messages" :key="`m${item.messageId}`" class="box">

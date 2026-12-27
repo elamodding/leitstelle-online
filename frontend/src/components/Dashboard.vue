@@ -27,6 +27,7 @@ import CheerCard from './CheerCard.vue'
 import DiscordAsk from './DiscordAsk.vue'
 import EventDialog from './EventDialog.vue'
 import GraphicsDialog from './GraphicsDialog.vue'
+import SoundsDialog from './SoundsDialog.vue'
 import GraphicsReport from './GraphicsReport.vue'
 import PracticeDialog from './PracticeDialog.vue'
 import GlobalSchools from './GlobalSchools.vue'
@@ -334,6 +335,7 @@ const badges = computed<Partial<Record<string, number>>>(() => ({
     <GlobalSchools v-else-if="game.dialog?.kind === 'globalSchools'" :start="game.dialog.id" @close="game.dialog = null" />
     <StatisticsDialog v-else-if="game.dialog?.kind === 'statistics'" :start="game.dialog.tab" @close="game.dialog = null" />
     <GraphicsDialog v-else-if="game.dialog?.kind === 'graphics'" @close="game.dialog = null" />
+    <SoundsDialog v-else-if="game.dialog?.kind === 'sounds'" @close="game.dialog = null" />
     <GraphicsReport v-else-if="game.dialog?.kind === 'graphicsReport'" :target="{ userId: game.dialog.id }" :name="`Gestaltung von ${game.dialog.name}`" @close="game.dialog = null" />
     <ReportDialog v-else-if="game.dialog?.kind === 'report'" :id="game.dialog.id" :name="game.dialog.name" @close="game.dialog = null" />
     <InboxDialog v-else-if="game.dialog?.kind === 'inbox'" @close="game.dialog = null" />

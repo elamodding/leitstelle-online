@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.70.0
+
+Stell jeden Ton so laut, wie du ihn magst, oder nimm gleich deine eigenen.
+
+Stand 2026-12-27.
+
+### Für Spieler
+
+- **Lautstärke:** In den Einstellungen hat jede Art von Ton einen eigenen Regler, von Notrufen über Funkstimmen bis zu Martinshörnern, dazu einen für alles zusammen. „Anhören“ spielt ein Beispiel.
+  Die Werte gelten für das Gerät, an dem du sitzt
+- **Soundpacks:** Gib deinem Spiel eigene Klingeltöne, Hinweistöne und Hörner, auch für jede Organisation und jeden Fahrzeugtyp. Du findest sie unter „Einstellungen“ → „Soundpacks“
+- **Eigene Töne:** Lade eine Aufnahme hoch und schneide sie zu, oder bau einen Ton aus einzelnen Frequenzen
+- **Galerie:** Reiche dein Pack ein. Hat das Team es geprüft, können es alle übernehmen
+- **Gemeinsam arbeiten:** Lade bis zu zehn Mitarbeiter zu deinem Soundpack ein, wie bei den Grafikpacks
+- **Neue Momente mit Ton:** Beim Alarmieren und wenn ein Einsatz geschafft ist, erklingt ein Ton, wenn dein Soundpack einen dafür hat
+
 ## 0.69.0
 
 Rüste deine Fahrzeuge um und sieh auf der Karte, wo ein Landkreis endet.

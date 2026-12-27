@@ -141,7 +141,8 @@ public class GraphicsService {
                 .param("id", packId).query((rs, i) -> new Member(rs.getLong(1), rs.getString(2))).list();
     }
 
-    private boolean blocked(long userId) {
+    /** Hat das Team das Gestalten für dieses Konto gesperrt? Gilt auch für Soundpacks. */
+    public boolean blocked(long userId) {
         return db.sql("SELECT blocked FROM user_graphics WHERE user_id = :user").param("user", userId)
                 .query(Boolean.class).optional().orElse(false);
     }

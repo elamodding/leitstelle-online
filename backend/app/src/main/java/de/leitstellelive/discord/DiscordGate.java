@@ -86,8 +86,8 @@ public class DiscordGate extends OncePerRequestFilter {
         if (path.equals("/ws")) {
             return !user.role().isStaff();
         }
-        // Der Admin-Bereich zeigt damit eingereichte Grafiken und sucht Orte.
-        if (user.role().isStaff() && (path.startsWith("/api/v1/graphics/images/") || path.equals("/api/v1/places"))) {
+        // Der Admin-Bereich zeigt damit eingereichte Grafiken und Töne und sucht Orte.
+        if (user.role().isStaff() && (path.startsWith("/api/v1/graphics/images/") || path.startsWith("/api/v1/sounds/files/") || path.equals("/api/v1/places"))) {
             return false;
         }
         return path.startsWith("/api/v1/") && !path.equals("/api/v1/config") && !path.equals("/api/v1/me")

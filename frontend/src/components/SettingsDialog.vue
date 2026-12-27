@@ -9,6 +9,7 @@ import BaseDialog from './BaseDialog.vue'
 import AccountBox from './AccountBox.vue'
 import DiscordLink from './DiscordLink.vue'
 import NewsletterBox from './NewsletterBox.vue'
+import VolumeFields from './VolumeFields.vue'
 import PlayStyleFields from './PlayStyleFields.vue'
 
 const emit = defineEmits<{ close: [] }>()
@@ -77,6 +78,7 @@ async function save() {
       <label v-if="game.has('onlineList')" class="check"><input v-model="showOnline" type="checkbox" /><span>Anderen zeigen, dass ich online bin <small class="muted">Sonst zählst du unter „Übersicht“ → „Online“ mit, dein Name steht aber nicht da.</small></span></label>
       <label class="check"><input type="checkbox" :checked="game.sound" @change="game.toggleSound" /> Ton bei neuen Einsätzen und Notrufen (nur auf diesem Gerät)</label>
       <label class="check"><input type="checkbox" :checked="game.chatSound" @change="game.toggleChatSound" /> Ton bei neuen Chatnachrichten (nur auf diesem Gerät)</label>
+      <VolumeFields />
       <label v-if="supported" class="check"><input type="checkbox" :checked="notices" @change="toggleNotices" /><span>Hinweise des Browsers, wenn das Spiel im Hintergrund ist (nur auf diesem Gerät) <small class="muted">Bei neuen Einsätzen, Notrufen, Sprechwünschen und wenn dir jemand schreibt.</small></span></label>
       <label class="check"><input v-model="game.darkMap" type="checkbox" /> Dunkle Karte (nur auf diesem Gerät)</label>
       <label class="wide-only">Zweiter Monitor (nur auf diesem Gerät)

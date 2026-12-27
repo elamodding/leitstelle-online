@@ -49,6 +49,10 @@ public final class GameEvents {
     public record DesignChanged(Long userId) {
     }
 
+    /** Für diese Spieler klingt das Spiel jetzt anders. */
+    public record SoundsChanged(Set<Long> userIds) {
+    }
+
     /** Ein neues Gebäude ist fertig, noch in derselben Transaktion. */
     public record BuildingBuilt(long userId, long buildingId) {
     }

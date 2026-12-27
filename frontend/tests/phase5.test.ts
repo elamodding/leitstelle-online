@@ -5,10 +5,11 @@ import { api } from '@/lib/api'
 import { isAbove, mergeEntries, moveRank, refreshEntries } from '@/lib/alliance'
 import { mentions, splitMentions } from '@/lib/chat'
 import { arrangeMissions, scopesOf, type MissionScope } from '@/lib/mission'
-import { playAlert } from '@/lib/sound'
+import { playChat } from '@/lib/sound'
 import type { Alliance, ChatMessage, Mission, RadioMessage, Rank, RankDraft, TreasuryEntry, Vehicle } from '@/lib/types'
 
-vi.mock('@/lib/sound', () => ({ playAlert: vi.fn() }))
+vi.mock('@/lib/sound', () => ({ playAlert: vi.fn(), playChat: vi.fn(), playEffect: vi.fn(), hornSample: vi.fn(), hush: vi.fn() }))
+vi.mock('@/sounds', () => ({ loadSamples: vi.fn(async () => true) }))
 vi.mock('@/speech', () => ({ playCall: vi.fn(), speak: vi.fn(), silence: vi.fn(), canSpeak: () => true }))
 
 const mission = (id: number, extra: Partial<Mission> = {}) =>
@@ -106,7 +107,7 @@ describe('live events of the alliance', () => {
     vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => undefined })
     vi.stubGlobal('document', { addEventListener: () => undefined, hidden: false })
     vi.useFakeTimers()
-    vi.mocked(playAlert).mockClear()
+    vi.mocked(playChat).mockClear()
     setActivePinia(createPinia())
   })
   afterEach(() => {
@@ -157,12 +158,14 @@ describe('live events of the alliance', () => {
     expect(game.chat.map((m) => m.text)).toEqual(['t1', 'neu'])
     chat(1, { deleted: true })
     expect(game.chat.map((m) => m.id)).toEqual([2])
-    expect(playAlert).not.toHaveBeenCalled()
+    expect(playChat).not.toHaveBeenCalled()
     game.toggleChatSound()
+    expect(playChat).toHaveBeenCalledOnce()
+    vi.mocked(playChat).mockClear()
     chat(3, { userId: 1 })
-    expect(playAlert).not.toHaveBeenCalled()
+    expect(playChat).not.toHaveBeenCalled()
     chat(4)
-    expect(playAlert).toHaveBeenCalledTimes(1)
+    expect(playChat).toHaveBeenCalledTimes(1)
   })
 
   it('mixes radio messages of others into the own ones', () => {

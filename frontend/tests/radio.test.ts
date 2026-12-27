@@ -5,7 +5,8 @@ import { api } from '@/lib/api'
 import type { Mission, Profile, RadioMessage, Vehicle, VehicleType, World } from '@/lib/types'
 import { playCall, speak } from '@/speech'
 
-vi.mock('@/lib/sound', () => ({ playAlert: vi.fn() }))
+vi.mock('@/lib/sound', () => ({ playAlert: vi.fn(), playChat: vi.fn(), playEffect: vi.fn(), hornSample: vi.fn(), hush: vi.fn() }))
+vi.mock('@/sounds', () => ({ loadSamples: vi.fn(async () => true) }))
 vi.mock('@/speech', () => ({ playCall: vi.fn(), speak: vi.fn(), silence: vi.fn(), canSpeak: () => true }))
 
 const at = '2026-12-26T12:00:00Z'
