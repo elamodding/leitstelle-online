@@ -45,6 +45,7 @@ import de.leitstellelive.core.GameEvents.SchoolsChanged;
 import de.leitstellelive.core.GameEvents.SettingsChanged;
 import de.leitstellelive.core.GameEvents.ContainersChanged;
 import de.leitstellelive.core.GameEvents.NotesChanged;
+import de.leitstellelive.core.GameEvents.OwnListChanged;
 import de.leitstellelive.core.GameEvents.PatrolsChanged;
 import de.leitstellelive.core.GameEvents.TrafficChanged;
 import de.leitstellelive.core.GameEvents.StagingChanged;
@@ -342,6 +343,11 @@ class LiveUpdates {
     @TransactionalEventListener(fallbackExecution = true)
     void on(PatrolsChanged e) {
         send(e.userId(), "patrols.updated", patrols.ofUser(e.userId()));
+    }
+
+    @TransactionalEventListener(fallbackExecution = true)
+    void on(OwnListChanged e) {
+        send(e.userId(), "list.changed", Map.of("list", e.list()));
     }
 
     @TransactionalEventListener(fallbackExecution = true)

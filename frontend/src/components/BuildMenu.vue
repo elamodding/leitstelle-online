@@ -5,6 +5,7 @@ import { isUnfinished } from '@/lib/construction'
 import { formatNumber } from '@/lib/format'
 import { ORG_NAMES } from '@/lib/orgs'
 import type { BuildingType, Org } from '@/lib/types'
+import { useSites } from '@/lists'
 import OrgIcon from './OrgIcon.vue'
 
 const game = useGame()
@@ -43,7 +44,19 @@ function toggle() {
 
 function choose(type: BuildingType, alliance: boolean) {
   open.value = false
-  game.placing = { kind: 'building', name: type.name, type, alliance }
+  game.placing = { kind: 'building', name: type.name, type, alliance, plan: planning.value && !alliance }
+}
+/** Nur vormerken: Dafür muss weder Geld noch eine Voraussetzung da sein. */
+const sites = useSites()
+const planning = ref(false)
+const planned = computed(() => (sites.data ?? []).flatMap((s) => {
+  const type = game.buildingType.get(s.typeId)
+  return type ? [{ ...s, type, price: game.buildingPrice(type, false) }] : []
+}))
+function showSite(id: number, lat: number, lon: number) {
+  open.value = false
+  game.focusOn(lat, lon, 14)
+  game.dialog = { kind: 'site', id }
 }
 /** So viele eigene Räume gibt es schon. */
 const areas = computed(() => [...game.stagingAreas.values()].filter((a) => a.userId).length)
@@ -62,6 +75,13 @@ onBeforeUnmount(() => document.removeEventListener('click', onOutside))
   <div ref="root" class="build" @keydown.esc="open = false">
     <button class="btn btn-small btn-primary" data-guide="build-menu" :aria-expanded="open" title="Neues Gebäude bauen" @click="toggle">Bauen</button>
     <ul v-if="open" :style="place">
+      <template v-if="sites.available && game.buildings.size && !game.me?.practice">
+        <li class="plan"><label><input v-model="planning" type="checkbox" :disabled="planned.length >= game.limits.plannedSites" /> Nur vorplanen<small class="muted">Merkt den Bauplatz auf deiner Karte vor, kostet nichts</small></label></li>
+        <template v-if="planned.length">
+          <li class="group">Vorgeplant, zusammen {{ formatNumber(planned.reduce((sum, s) => sum + s.price, 0)) }}</li>
+          <li v-for="s in planned" :key="`s${s.id}`"><button :class="`org-${s.type.org}`" @click="showSite(s.id, s.lat, s.lon)"><OrgIcon :org="s.type.org" :size="16" /><span>{{ s.name }}</span><span class="muted">{{ formatNumber(s.price) }}</span></button></li>
+        </template>
+      </template>
       <template v-if="game.has('staging') && game.buildings.size && !game.me?.practice">
         <li class="group">Für Fahrzeuge</li>
         <li>
@@ -75,7 +95,7 @@ onBeforeUnmount(() => document.removeEventListener('click', onOutside))
       <template v-for="group in groups" :key="group.title">
         <li class="group">{{ group.title }}</li>
         <li v-for="type in group.types" :key="type.id">
-          <button :class="`org-${type.org}`" :disabled="locked(type, group.alliance)" @click="choose(type, group.alliance)">
+          <button :class="`org-${type.org}`" :disabled="!(planning && !group.alliance) && locked(type, group.alliance)" @click="choose(type, group.alliance)">
             <OrgIcon :org="type.org" :size="16" />
             <span>{{ type.name }}</span>
             <span class="muted">{{ !group.alliance && enough(type) ? 'schon gebaut' : locked(type, group.alliance) ? own < type.capacity.minBuildings ? `ab ${type.capacity.minBuildings} Gebäuden` : `braucht ${needed(type)?.name ?? ''}` : formatNumber(game.buildingPrice(type, group.alliance)) }}</span>
@@ -93,6 +113,9 @@ ul { position: absolute; max-height: min(60vh, var(--room)); overflow: auto; z-i
 .group:not(:first-child) { margin-top: 4px; border-top: 1px solid var(--line); }
 li button { display: flex; align-items: center; gap: 8px; width: 100%; padding: 7px 8px; background: none; border: 0; border-radius: var(--radius); text-align: left; }
 li button:hover { background: var(--surface-1); }
+.plan { padding: 8px; }
+.plan label { display: grid; grid-template-columns: auto 1fr; gap: 2px 8px; font-weight: 600; }
+.plan small { grid-column: 2; margin: 0; font-weight: 400; }
 .muted { margin-left: auto; font-variant-numeric: tabular-nums; }
 @media (max-width: 700px) { .build { position: static; } ul { left: 8px; right: 8px; width: auto; top: 44px; } li button { min-height: 42px; } }
 </style>

@@ -199,6 +199,8 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
 .marker-mission.phase-short::before { content: '!'; position: absolute; top: -8px; right: -8px; width: 16px; height: 16px; border: 2px solid #111; border-radius: 50%; background: #fff; color: #111; font: 800 12px/12px var(--font-body); text-align: center; }
 .marker-major { outline: 3px solid var(--brand-red); outline-offset: 2px; }
 .marker-special { box-shadow: 0 0 0 3px #111, 0 0 0 5px #fff; }
+/* Vorgeplant: noch keine Wache, nur ein Umriss. */
+.marker-planned.marker-planned { background: color-mix(in srgb, var(--org) 35%, #1d1d1f); border-style: dashed; opacity: 0.85; }
 .marker-building { border-radius: 5px; background: var(--org); }
 .marker-member { width: 22px; height: 22px; opacity: 0.8; border-style: dashed; }
 .marker-site { opacity: 0.75; outline: 2px dashed #e0a526; outline-offset: 1px; }

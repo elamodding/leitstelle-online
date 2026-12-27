@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, provide, ref, useTemplateRef, watch } from '
 import { useGame } from '@/game'
 import { useGuide } from '@/guide'
 import { useLayout } from '@/layout'
+import { useSites } from '@/lists'
 import { api, viewedPlayer } from '@/lib/api'
 import { firstLook } from '@/creator'
 import { isRinging } from '@/lib/call'
@@ -57,6 +58,8 @@ import PossibleDialog from './PossibleDialog.vue'
 import FriendsDialog from './FriendsDialog.vue'
 import MedalDialog from './MedalDialog.vue'
 import PlayerDialog from './PlayerDialog.vue'
+import SiteDialog from './SiteDialog.vue'
+import BankDialog from './BankDialog.vue'
 import QuestDialog from './QuestDialog.vue'
 import HolidayCatch from './HolidayCatch.vue'
 import RewardDialog from './RewardDialog.vue'
@@ -110,7 +113,21 @@ const buildAt = ref<{ lat: number; lon: number }>()
 // Wird das Platzieren abgebrochen (z. B. Verbund verloren), verfällt auch die gewählte Stelle.
 watch(() => game.placing, (placing) => {
   if (!placing) buildAt.value = undefined
+  // Der Bauplatz steht schon fest, es fehlt nur noch die Bestätigung.
+  else if (placing.kind === 'building' && placing.site) buildAt.value = { lat: placing.site.lat, lon: placing.site.lon }
 })
+const sites = useSites()
+async function place(at: { lat: number; lon: number }) {
+  const placing = game.placing
+  if (placing?.kind !== 'building' || !placing.plan) return void (buildAt.value = at)
+  game.placing = null
+  const count = (sites.data?.filter((s) => s.typeId === placing.type.id).length ?? 0) + [...game.buildings.values()].filter((b) => !b.allianceId && b.typeId === placing.type.id).length
+  if (await sites.change(() => api.planSite(placing.type.key, `${placing.type.name} ${count + 1}`, at.lat, at.lon))) game.toast('Bauplatz vorgemerkt. Klicke ihn auf der Karte an, um dort zu bauen.', 'success')
+}
+function closeBuild() {
+  buildAt.value = undefined
+  if (game.placing?.kind === 'building' && game.placing.site) game.placing = null
+}
 
 // Karte zeigen, wenn dort etwas platziert oder zentriert werden soll.
 watch([() => game.placing, () => game.focus], ([placing, focus], [, oldFocus]) => {
@@ -230,7 +247,7 @@ const badges = computed<Partial<Record<string, number>>>(() => ({
     <div class="middle" :class="{ mirrored: layout.layout.menu === 'right' }">
       <NavRail v-model:open="menu" />
       <main ref="stage" class="stage" :class="{ sizing }" :data-tab="tab">
-        <div class="map-place" :style="mapStyle"><MapPanel data-guide="map" @place="buildAt = $event" /></div>
+        <div class="map-place" :style="mapStyle"><MapPanel data-guide="map" @place="place" /></div>
         <WindowFrame name="missions" class="area-missions" :badge="badges.missions"><MissionList data-guide="missions" /></WindowFrame>
         <WindowFrame name="stations" class="area-stations"><StationPanel data-guide="stations" /></WindowFrame>
         <WindowFrame name="radio" class="area-radio" :badge="badges.radio"><RadioPanel data-guide="radio" /></WindowFrame>
@@ -263,7 +280,7 @@ const badges = computed<Partial<Record<string, number>>>(() => ({
     <AllianceEventDialog v-else-if="game.placing?.kind === 'event' && buildAt" :plan="game.placing" :position="buildAt" @close="buildAt = undefined" />
     <StagingCreate v-else-if="game.placing?.kind === 'staging' && buildAt" :position="buildAt" @close="buildAt = undefined" />
     <MoveDialog v-else-if="game.placing?.kind === 'move' && buildAt" :building="game.placing.building" :position="buildAt" @close="buildAt = undefined" />
-    <BuildDialog v-else-if="game.placing?.kind === 'building' && buildAt" :type="game.placing.type" :alliance="game.placing.alliance" :position="buildAt" @close="buildAt = undefined" />
+    <BuildDialog v-else-if="game.placing?.kind === 'building' && buildAt" :type="game.placing.type" :alliance="game.placing.alliance" :position="buildAt" :site="game.placing.site?.id" @close="closeBuild" />
     <!-- Bleibt unter dem Sprechwunsch geöffnet, damit die angehakten Fahrzeuge erhalten bleiben. -->
     <CallDialog v-if="call" :key="`c${call.id}`" :mission="call" @close="closeMission" />
     <MissionDialog v-else-if="missionId !== undefined" :id="missionId" @close="closeMission" />
@@ -273,6 +290,8 @@ const badges = computed<Partial<Record<string, number>>>(() => ({
     <TransportDialog v-else-if="game.dialog?.kind === 'transport'" :key="`t${game.dialog.id}`" :vehicle-id="game.dialog.id" @close="game.closeTransport" />
     <VehicleDialog v-else-if="game.dialog?.kind === 'vehicle'" :id="game.dialog.id" :key="`v${game.dialog.id}`" @close="game.closeVehicle" />
     <CrewCallDialog v-else-if="game.dialog?.kind === 'crewCall' && game.crewCall" :key="`c${game.crewCall.id}`" :call="game.crewCall" @close="closeCrewCall" />
+    <SiteDialog v-else-if="game.dialog?.kind === 'site'" :id="game.dialog.id" :key="`e${game.dialog.id}`" @close="game.dialog = null" />
+    <BankDialog v-else-if="game.dialog?.kind === 'bank'" @close="game.dialog = null" />
     <StagingDialog v-else-if="game.dialog?.kind === 'staging'" :id="game.dialog.id" :key="`a${game.dialog.id}`" @close="game.dialog = null" />
     <ContainerDialog v-else-if="game.dialog?.kind === 'container'" :id="game.dialog.id" :key="`d${game.dialog.id}`" @close="game.dialog = null" />
     <AaoDialog v-else-if="game.dialog?.kind === 'aao'" @close="game.dialog = null" />

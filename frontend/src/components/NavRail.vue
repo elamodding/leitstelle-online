@@ -7,6 +7,7 @@ import { canClaim } from '@/lib/events'
 import { readyRewards } from '@/lib/rewards'
 import { useBoard } from '@/board'
 import { useFriends } from '@/friends'
+import { useBank } from '@/lists'
 import { useQuests } from '@/quests'
 import NavGroup from './NavGroup.vue'
 import UiIcon from './UiIcon.vue'
@@ -18,6 +19,7 @@ const guide = useGuide()
 const quests = useQuests()
 const board = useBoard()
 const friends = useFriends()
+const bank = useBank()
 /** Einfache Ansicht: Seltenes steckt hinter „Mehr“. Lektionen, die dorthin zeigen, klappen es auf. */
 const more = ref(false)
 const all = computed(() => !game.simple || more.value || guide.lesson?.key === 'aao' || guide.lesson?.key === 'alliance')
@@ -99,6 +101,7 @@ onBeforeUnmount(() => document.removeEventListener('click', outside))
       <button class="item" title="Einsätze, Verdienst, Hilfsfrist und Rangliste" @click="game.dialog = { kind: 'statistics' }"><UiIcon name="chart" :size="20" /><span>Statistik</span></button>
       <button class="item" title="Alle Einsätze und was dir dafür noch fehlt" @click="game.dialog = { kind: 'possible' }"><UiIcon name="target" :size="20" /><span>Mögliche Einsätze</span></button>
       <button v-if="game.has('onlineList') && !viewedPlayer" class="item" title="Wer gerade spielt" @click="game.dialog = { kind: 'statistics', tab: 'online' }"><UiIcon name="people" :size="20" /><span>Online</span></button>
+      <button v-if="own && bank.available" class="item" title="Kredit aufnehmen oder zurückzahlen" @click="game.dialog = { kind: 'bank' }"><UiIcon name="coins" :size="20" /><span>Bank</span></button>
       <button v-if="friends.available" class="item" title="Freunde und Anfragen" @click="game.dialog = { kind: 'friends' }"><UiIcon name="people" :size="20" /><span>Freunde</span><b v-if="friends.incoming">{{ friends.incoming }}</b></button>
       <button v-if="own && game.has('medals') && !viewedPlayer" class="item" title="Deine Auszeichnungen und was noch fehlt" @click="game.dialog = { kind: 'medals' }"><UiIcon name="star" :size="20" /><span>Auszeichnungen</span></button>
       <button v-if="own && game.world.globalSchools.length && !viewedPlayer && !game.me?.practice" class="item" title="Schulen für alle Spieler, Lehrgänge beginnen von selbst" @click="game.dialog = { kind: 'globalSchools' }"><UiIcon name="school" :size="20" /><span>Schulen</span></button>

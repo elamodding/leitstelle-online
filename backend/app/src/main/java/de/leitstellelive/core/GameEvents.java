@@ -85,6 +85,10 @@ public final class GameEvents {
     public record StagingChanged(Long userId, long areaId) {
     }
 
+    /** Eine Liste, die der Client selbst lädt, hat sich geändert: {@code sites}, {@code market} oder {@code bank}. */
+    public record OwnListChanged(long userId, String list) {
+    }
+
     /** Notizen oder ignorierte Spieler haben sich geändert. */
     public record NotesChanged(long userId) {
     }

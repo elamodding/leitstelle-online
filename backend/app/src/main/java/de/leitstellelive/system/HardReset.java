@@ -191,7 +191,7 @@ public class HardReset implements ApplicationRunner {
     }
 
     private void credits(long startCredits) {
-        clear("transactions", "alliance_transactions", "boosters", "daily_rewards", "special_reward_claims", "creator_claims",
+        clear("transactions", "alliance_transactions", "bank_credits", "boosters", "daily_rewards", "special_reward_claims", "creator_claims",
                 "discord_link_rewards");
         // Diese Credits sind schon weg, beim Abbestellen gibt es nichts mehr zurückzuholen.
         db.sql("UPDATE newsletter_subscribers SET paid = 0").update();

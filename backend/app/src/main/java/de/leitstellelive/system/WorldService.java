@@ -160,6 +160,8 @@ public class WorldService {
         limits.put("graphicImages", settings.getLong("graphics.maxImages"));
         limits.put("graphicMegabytes", settings.getLong("graphics.maxMegabytes"));
         limits.put("graphicLights", settings.getLong("graphics.maxLights"));
+        limits.put("plannedSites", settings.getLong("sites.max"));
+        limits.put("loanDays", settings.getLong("trade.loanDays"));
         limits.put("stagingAreas", settings.getLong("staging.max"));
         limits.put("globalStagingHours", settings.getLong("global.stagingHours"));
         limits.put("dispatchers", settings.getLong("dispatch.maxPerCenter"));
@@ -173,7 +175,7 @@ public class WorldService {
         limits.put("salaryPerHour", settings.getLong("staff.salaryPerHour"));
         Map<String, Boolean> features = new TreeMap<>();
         for (String key : List.of("chat", "allianceBuildings", "allianceMap", "majorMissions", "allianceEvents", "globalMissions", "allianceAds", "tickets", "emergencyCalls",
-                "graphicPacks", "graphicGallery", "callTalk", "dailyRewards", "boosters", "dispatchCenter", "radioVoice", "onlineList", "quests", "staging", "weather", "checkpoints", "exercises", "patrols", "traffic", "allianceBoard", "medals", "friends")) {
+                "graphicPacks", "graphicGallery", "callTalk", "dailyRewards", "boosters", "dispatchCenter", "radioVoice", "onlineList", "quests", "staging", "weather", "checkpoints", "exercises", "patrols", "traffic", "allianceBoard", "medals", "friends", "sitePlans", "vehicleTrade", "bank")) {
             features.put(key, settings.getBoolean("feature." + key));
         }
         features.put("aiRating", ai.active());

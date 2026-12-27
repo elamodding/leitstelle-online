@@ -440,7 +440,9 @@ public class BuildingService {
 
     private boolean hasRoom(Building building, boolean strict) {
         return Parking.fits(building.slots(), built(building).filter(Catalog.Extension::flexible).mapToInt(Catalog.Extension::slots).sum(), built(building).flatMap(e -> e.bays().stream()).toList(),
-                db.sql("SELECT t.key FROM vehicles v JOIN vehicle_types t ON t.id = v.type_id WHERE v.building_id = :id")
+                db.sql("SELECT t.key FROM vehicles v JOIN vehicle_types t ON t.id = v.type_id "
+                                // Der Stellplatz eines verliehenen Fahrzeugs bleibt für seine Rückkehr frei.
+                                + "WHERE v.building_id = :id OR v.id IN (SELECT l.vehicle_id FROM vehicle_loans l WHERE l.home_id = :id)")
                         .param("id", building.id()).query(String.class).list(),
                 equipmentTypes(building).filter(catalog.buildingType(building.typeId())::needsBay)
                         .map(Catalog.EquipmentType::key).toList(), strict);
@@ -513,6 +515,10 @@ public class BuildingService {
                 .param("id", id).query(Integer.class).list().stream().anyMatch(s -> s != 2 && s != 6);
         if (busy) {
             throw ApiException.conflict("Fahrzeuge dieses Gebäudes sind noch unterwegs. Hole sie zuerst zurück.");
+        }
+        if (db.sql("SELECT EXISTS (SELECT 1 FROM vehicle_loans l JOIN vehicles v ON v.id = l.vehicle_id WHERE :id IN (l.home_id, v.building_id))").param("id", id)
+                .query(Boolean.class).single()) {
+            throw ApiException.conflict("Von hier ist ein Fahrzeug verliehen, oder hier steht ein geliehenes. Beende zuerst den Verleih.");
         }
         if (db.sql("SELECT EXISTS (SELECT 1 FROM mission_persons WHERE building_id = :id "
                 + "AND state IN ('TRANSPORT', 'HANDOVER'))").param("id", id).query(Boolean.class).single()) {

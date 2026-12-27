@@ -20,11 +20,14 @@ import EquipmentSection from './EquipmentSection.vue'
 import FmsBadge from './FmsBadge.vue'
 import PackPicture from './PackPicture.vue'
 import ResaleSection from './ResaleSection.vue'
+import TradeSection from './TradeSection.vue'
+import { useMarket } from '@/lists'
 
 const props = defineProps<{ id: number }>()
 const emit = defineEmits<{ close: [] }>()
 const game = useGame()
 const { members, loaded, reload } = useStaff()
+const market = useMarket()
 const busy = ref(false)
 const history = ref<VehicleMission[]>()
 const target = ref<number>()
@@ -295,7 +298,8 @@ const STATES: Record<VehicleMission['state'], string> = { OPEN: 'läuft', DONE: 
     </table>
     <p v-else class="empty">{{ history ? 'Noch keine Einsätze.' : 'Einsätze werden geladen …' }}</p>
 
-    <ResaleSection v-if="!viewedPlayer" :vehicle="vehicle" :home="home" @sold="emit('close')" />
+    <TradeSection v-if="market.available && (game.alliance || market.loanOf(vehicle.id))" :vehicle="vehicle" />
+    <ResaleSection v-if="!viewedPlayer && !market.loanOf(vehicle.id)" :vehicle="vehicle" :home="home" @sold="emit('close')" />
   </BaseDialog>
 </template>
 

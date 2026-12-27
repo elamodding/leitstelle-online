@@ -181,6 +181,7 @@ public class VehicleService implements JobHandler, ApplicationRunner {
     public Vehicle fitAirHorn(long userId, long vehicleId) {
         Vehicle vehicle = vehicles.lock(vehicleId).filter(v -> v.userId() == userId)
                 .orElseThrow(() -> ApiException.notFound("Fahrzeug nicht gefunden."));
+        requireNotLent(vehicleId);
         if (!catalog.vehicleType(vehicle.typeId()).hornChoice()) {
             throw ApiException.badRequest("Bei diesem Fahrzeug lässt sich das Horn nicht wählen.");
         }
@@ -370,6 +371,7 @@ public class VehicleService implements JobHandler, ApplicationRunner {
         if (vehicle.buildingId() != known.buildingId() || vehicle.status() != 2 || !vehicle.atStation()) {
             throw ApiException.conflict("Verlegen geht nur einsatzbereit auf der Wache (Status 2).");
         }
+        requireNotLent(vehicleId);
         VehicleType type = catalog.vehicleType(vehicle.typeId());
         equipment.requireOffered(target, type.key(), type.allowedBuildings(), type.shortName());
         Instant now = Sql.now();
@@ -404,8 +406,18 @@ public class VehicleService implements JobHandler, ApplicationRunner {
     }
 
     private Resale.Offer offer(Vehicle vehicle) {
-        long today = prices.vehicle(catalog.vehicleType(vehicle.typeId()).cost()) + (vehicle.airHorn() ? settings.getLong("economy.airHornCost") : 0);
-        return resale.offer(vehicle.userId(), "vehicle", vehicle.id(), today);
+        return resale.offer(vehicle.userId(), "vehicle", vehicle.id(), priceToday(vehicle));
+    }
+
+    long priceToday(Vehicle vehicle) {
+        return prices.vehicle(catalog.vehicleType(vehicle.typeId()).cost()) + (vehicle.airHorn() ? settings.getLong("economy.airHornCost") : 0);
+    }
+
+    /** Geliehenes gehört einem anderen Spieler. Verkaufen, verlegen und umbauen darf es nur er. */
+    void requireNotLent(long vehicleId) {
+        if (db.sql("SELECT EXISTS (SELECT 1 FROM vehicle_loans WHERE vehicle_id = :id)").param("id", vehicleId).query(Boolean.class).single()) {
+            throw ApiException.conflict("Dieses Fahrzeug ist nur geliehen.");
+        }
     }
 
     /**
@@ -423,6 +435,7 @@ public class VehicleService implements JobHandler, ApplicationRunner {
         if (!vehicle.atStation()) {
             throw ApiException.conflict("Verkaufen geht nur, wenn das Fahrzeug auf der Wache steht.");
         }
+        requireNotLent(vehicleId);
         if (vehicles.countsElsewhere(vehicleId)) {
             throw ApiException.conflict("Das Fahrzeug hat jemanden aus einem laufenden Einsatz abtransportiert und zählt dort noch mit. "
                     + "Verkaufe es, wenn der Einsatz beendet ist.");
@@ -456,6 +469,7 @@ public class VehicleService implements JobHandler, ApplicationRunner {
 
     @Transactional
     public Vehicle rename(long userId, long vehicleId, String callsign) {
+        requireNotLent(vehicleId);
         callsigns.requireFree(vehicleId, callsign.trim());
         if (!vehicles.rename(vehicleId, userId, callsign.trim())) {
             throw ApiException.notFound("Fahrzeug nicht gefunden.");

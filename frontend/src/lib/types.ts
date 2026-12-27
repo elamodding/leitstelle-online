@@ -1209,6 +1209,75 @@ export interface Patrols {
   running: { vehicleId: number; routeId?: number; name: string }[]
 }
 
+/** Vorgemerkter Bauplatz, nur für seinen Spieler sichtbar. */
+export interface PlannedSite {
+  id: number
+  typeId: number
+  name: string
+  lat: number
+  lon: number
+}
+export interface Offer {
+  id: number
+  vehicleId: number
+  typeId: number
+  callsign: string
+  airHorn: boolean
+  sellerId: number
+  seller: string
+  /** Nur dieses Mitglied darf zugreifen. */
+  buyerId?: number
+  buyer?: string
+  kind: 'SALE' | 'LOAN'
+  price: number
+  days: number
+  endsAt: string
+}
+export interface VehicleLoan {
+  vehicleId: number
+  typeId: number
+  callsign: string
+  ownerId: number
+  owner: string
+  homeId: number
+  borrowerId: number
+  borrower: string
+  endsAt: string
+  /** Der Verleih ist beendet, das Fahrzeug kommt zurück, sobald es steht. */
+  recalled: boolean
+}
+export interface Market {
+  offers: Offer[]
+  loans: VehicleLoan[]
+}
+export interface PriceRange {
+  min: number
+  max: number
+  reason?: string
+}
+export interface Credit {
+  id: number
+  amount: number
+  interest: number
+  days: number
+  rate: number
+  remaining: number
+  arrears: number
+  fees: number
+  takenAt: string
+  nextAt: string
+  /** So viel kostet es, sofort alles zurückzuzahlen. */
+  payoff: number
+}
+export interface Bank {
+  credit?: Credit
+  max: number
+  reason?: string
+  terms: { days: number; percent: number }[]
+  lateFee: number
+  paidBack: number
+}
+
 export type NoteKind = 'BUILDING' | 'VEHICLE' | 'MISSION'
 export interface Note {
   kind: NoteKind
@@ -1496,6 +1565,9 @@ export interface Limits {
   airHornCost: number
   /** Eigene Bereitstellungsräume je Spieler. */
   stagingAreas: number
+  plannedSites: number
+  /** Längster Verleih eines Fahrzeugs in Tagen. */
+  loanDays: number
   /** So lange vor einer globalen Lage steht ihr Bereitstellungsraum offen, 0 = erst mit dem Beginn. */
   globalStagingHours: number
   /** Arbeitsplätze einer Leitstelle. */
@@ -1556,7 +1628,7 @@ export interface QuestClaim {
   quests: QuestOverview
 }
 
-export type Feature = 'chat' | 'allianceBuildings' | 'allianceMap' | 'majorMissions' | 'allianceEvents' | 'globalMissions' | 'allianceAds' | 'tickets' | 'emergencyCalls' | 'graphicPacks' | 'graphicGallery' | 'callTalk' | 'aiRating' | 'dailyRewards' | 'boosters' | 'dispatchCenter' | 'practice' | 'radioVoice' | 'onlineList' | 'quests' | 'staging' | 'weather' | 'checkpoints' | 'exercises' | 'patrols' | 'traffic' | 'allianceBoard' | 'medals' | 'friends'
+export type Feature = 'chat' | 'allianceBuildings' | 'allianceMap' | 'majorMissions' | 'allianceEvents' | 'globalMissions' | 'allianceAds' | 'tickets' | 'emergencyCalls' | 'graphicPacks' | 'graphicGallery' | 'callTalk' | 'aiRating' | 'dailyRewards' | 'boosters' | 'dispatchCenter' | 'practice' | 'radioVoice' | 'onlineList' | 'quests' | 'staging' | 'weather' | 'checkpoints' | 'exercises' | 'patrols' | 'traffic' | 'allianceBoard' | 'medals' | 'friends' | 'sitePlans' | 'vehicleTrade' | 'bank'
 
 export type BoosterKind = 'SPEED' | 'WORK' | 'CREDITS' | 'BUILD' | 'TRAINING' | 'STAFF'
 
@@ -1906,6 +1978,7 @@ export type LiveEvent =
   | { type: 'rewards.updated'; at: string; data: Rewards }
   | { type: 'quests.changed'; at: string; data: object }
   | { type: 'board.changed'; at: string; data: object }
+  | { type: 'list.changed'; at: string; data: { list: 'sites' | 'market' | 'bank' } }
   | { type: 'friends.changed'; at: string; data: { request?: string } }
   | { type: 'medals.earned'; at: string; data: { names: string[]; credits: number } }
   | { type: 'ticket.updated'; at: string; data: { id: number; unread: number } }

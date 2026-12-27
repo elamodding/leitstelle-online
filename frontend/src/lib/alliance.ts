@@ -27,6 +27,7 @@ export const PAGES = [
   { key: 'courses', label: 'Lehrgänge', icon: 'school' },
   { key: 'majors', label: 'Großlagen', icon: 'missions' },
   { key: 'events', label: 'Events', icon: 'bolt' },
+  { key: 'market', label: 'Fahrzeugmarkt', icon: 'coins' },
   { key: 'ads', label: 'Werbung', icon: 'radio' },
   { key: 'rules', label: 'Regeln', icon: 'rules' },
   { key: 'profile', label: 'Gestalten', icon: 'palette' },

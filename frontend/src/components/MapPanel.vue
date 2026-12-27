@@ -6,6 +6,7 @@ import germanyUrl from '@seed/geo/germany.geojson?url'
 import { isUnfinished, missionRadius } from '@/lib/construction'
 import { useGame } from '@/game'
 import { useGuide } from '@/guide'
+import { useSites } from '@/lists'
 import { api } from '@/lib/api'
 import { bandOf, cornerOf, COVERAGE_COLORS, MAX_COVERAGE_MINUTES, TILE, tilesOf } from '@/lib/coverage'
 import { formatDuration, formatKm, formatNumber } from '@/lib/format'
@@ -36,7 +37,7 @@ const memberMode = ref<MemberMode>(storedMode === 'shared' || storedMode === 'of
 /** Ohne die gemeinsame Karte meldet der Server andere Fahrzeuge nur zu freigegebenen Einsätzen. */
 const onlyShared = computed(() => memberMode.value === 'shared' || !game.has('allianceMap'))
 /** Ausgeschaltete Ebenen bleiben auch beim nächsten Besuch aus. */
-const LAYER_KEYS = ['buildings', 'hospitals', 'missions', 'alliance', 'vehicles', 'traffic', 'memberBuildings', 'memberVehicles'] as const
+const LAYER_KEYS = ['buildings', 'hospitals', 'missions', 'alliance', 'vehicles', 'traffic', 'sites', 'memberBuildings', 'memberVehicles'] as const
 const hidden = (localStorage.getItem('hiddenLayers') ?? '').split(',')
 const visible = reactive(Object.fromEntries(LAYER_KEYS.map((key) => [key, !hidden.includes(key)])) as Record<(typeof LAYER_KEYS)[number], boolean>)
 const coverage = reactive({ shown: false, minutes: Math.min(MAX_COVERAGE_MINUTES, game.limits.responseMinutes), org: '' as Org | '', loading: false, empty: false, failed: false })
@@ -53,6 +54,7 @@ const layers = {
   alliance: missionCluster(),
   vehicles: L.layerGroup(),
   traffic: L.layerGroup(),
+  sites: L.layerGroup(),
   memberBuildings: L.layerGroup(),
   memberVehicles: L.layerGroup(),
 }
@@ -152,6 +154,7 @@ onMounted(async () => {
   syncBuildings()
   syncSchools()
   syncStaging()
+  syncSites()
   syncContainers()
   syncMemberBuildings()
   syncMissions()
@@ -258,6 +261,24 @@ function syncSchools() {
     marker.look = look
     schoolMarkers.set(school.id, marker)
     layers.buildings.addLayer(marker)
+  }
+}
+
+/** Vorgemerkte Bauplätze. Sie lassen sich ziehen. */
+const sites = useSites()
+function syncSites() {
+  layers.sites.clearLayers()
+  for (const site of sites.data ?? []) {
+    const type = game.buildingType.get(site.typeId)
+    if (!type) continue
+    const marker = L.marker([site.lat, site.lon], { icon: icon(pinOf(undefined, `marker-planned org-${type.org}`, type.icon, type.org), '', 34), draggable: true, title: `${site.name}, geplant` })
+      .bindTooltip(label(`${site.name}, geplant`), { direction: 'top', offset: [0, -14] })
+      .on('click', () => (game.dialog = { kind: 'site', id: site.id }))
+      .on('dragend', () => {
+        const at = marker.getLatLng()
+        void sites.change(() => api.changeSite(site.id, site.name, at.lat, at.lng)).then((done) => done || syncSites())
+      })
+    layers.sites.addLayer(marker)
   }
 }
 
@@ -781,6 +802,8 @@ watch(() => game.alliance?.event, (event) => {
   L.circle([event.lat, event.lon], { radius: event.radius, color: '#e3121b', weight: 2, dashArray: '10 6', fillColor: '#e3121b', fillOpacity: 0.05, interactive: false }).addTo(eventLayer)
 }, { immediate: true })
 
+watch([() => sites.data, () => game.buildingTypes], () => map && syncSites())
+
 /** In der Übungsstadt baut man nur auf den vorgegebenen Plätzen. */
 /* Staus und Sperrungen */
 const showTraffic = () => {
@@ -935,6 +958,7 @@ watch(visible, () => {
       <button class="btn" data-guide="layers" :aria-expanded="layerMenu" @click="layerMenu = !layerMenu">Ebenen</button>
       <Transition name="menu"><div v-if="layerMenu" class="menu">
         <label><input v-model="visible.buildings" type="checkbox" /> Wachen</label>
+        <label v-if="sites.available"><input v-model="visible.sites" type="checkbox" /> Vorgeplante Wachen</label>
         <label><input v-model="visible.hospitals" type="checkbox" /> Krankenhäuser</label>
         <label><input v-model="visible.missions" type="checkbox" /> Einsätze</label>
         <label><input v-model="visible.alliance" type="checkbox" /> Verbundseinsätze</label>
@@ -970,9 +994,9 @@ watch(visible, () => {
     </form>
     <Transition name="hint"><div v-if="game.placing && game.placing.kind !== 'patrol' && (spot || !guide.running)" class="hint" role="status">
       <template v-if="spot"><template v-if="game.placing.kind === 'event'">In diesem Kreis entstehen die Einsätze des Events. </template><template v-else-if="placeRadius">Der Kreis zeigt, wo die meisten Einsätze dieser Wache liegen. </template>Tippe woanders hin, um die Stelle zu verschieben.
-        <button class="btn btn-small btn-primary" data-guide="place-here" @click="emit('place', spot)">{{ game.placing.kind === 'move' ? 'Hierher verschieben' : game.placing.kind === 'event' ? 'Diese Region nehmen' : game.placing.kind === 'staging' ? 'Hier einrichten' : 'Hier bauen' }}</button></template>
+        <button class="btn btn-small btn-primary" data-guide="place-here" @click="emit('place', spot)">{{ game.placing.kind === 'move' ? 'Hierher verschieben' : game.placing.kind === 'event' ? 'Diese Region nehmen' : game.placing.kind === 'staging' ? 'Hier einrichten' : game.placing.kind === 'building' && game.placing.plan ? 'Hier vormerken' : 'Hier bauen' }}</button></template>
       <template v-else-if="practicing">Tippe auf einen der gelben Bauplätze.</template>
-      <template v-else>Tippe oder klicke auf die Karte, um „{{ game.placing.name }}“ {{ game.placing.kind === 'move' ? 'dorthin zu verschieben' : game.placing.kind === 'staging' ? 'einzurichten' : 'zu platzieren' }}, oder suche oben eine Adresse.<template v-if="placeRadius"> Der Kreis zeigt {{ game.placing.kind === 'event' ? 'die Region mit einem Umkreis' : 'den Einsatzradius' }} von {{ formatKm(placeRadius) }}.</template></template>
+      <template v-else>Tippe oder klicke auf die Karte, um „{{ game.placing.name }}“ {{ game.placing.kind === 'move' ? 'dorthin zu verschieben' : game.placing.kind === 'staging' ? 'einzurichten' : game.placing.kind === 'building' && game.placing.plan ? 'dort vorzumerken' : 'zu platzieren' }}, oder suche oben eine Adresse.<template v-if="placeRadius"> Der Kreis zeigt {{ game.placing.kind === 'event' ? 'die Region mit einem Umkreis' : 'den Einsatzradius' }} von {{ formatKm(placeRadius) }}.</template></template>
       <button class="btn btn-small" @click="game.placing = null">Abbrechen</button>
     </div></Transition>
   </section>
