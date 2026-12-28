@@ -20,8 +20,9 @@ import java.util.stream.IntStream;
  *
  * @param duty {@code null} = rund um die Uhr
  * @param note was der Spieler dazu wissen soll, sonst {@code null}
+ * @param staffed die Zeile nennt selbst eine Dienstzeit, auch „24 h“, und keine Reserve
  */
-record LineTimes(DutyHours duty, boolean reserve, String note) {
+record LineTimes(DutyHours duty, boolean reserve, String note, boolean staffed) {
 
     private static final int FLAGS = Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE;
     private static final String CLOCK = "(\\d{1,2})(?:[:.](\\d{2}))?";
@@ -36,6 +37,9 @@ record LineTimes(DutyHours duty, boolean reserve, String note) {
     private static final Pattern NEXT_TO = Pattern.compile("[\\s,;:&+/().]{0,6}(?:(?:und|u\\.|von|jeweils)\\s{0,3}){0,2}", FLAGS);
     private static final Pattern RESERVE = Pattern.compile("(?<!\\p{L})(?:Reserve|Ersatzfahrzeug|Reservefahrzeug)(?!\\p{L})|(?<!\\p{L})Res\\.", FLAGS);
     private static final Pattern JUMP = Pattern.compile("((?<!\\p{L})Springer(?:besatzung)?(?!\\p{L})(?:\\s+von\\s+[^,;)]{1,40})?)", FLAGS);
+    /** „(tageweise auf FuRW 3 bzw. 5 im Dienst)“ */
+    private static final Pattern SOMETIMES = Pattern.compile("(?<!\\p{L})(?:tage|zeit|stunden)weise(?!\\p{L})|(?<!\\p{L})(?:bei Bedarf|nach Bedarf)(?!\\p{L})", FLAGS);
+    private static final String JUMP_NOTE = ": Im Spiel besetzt freies Personal der Wache das Fahrzeug von selbst.";
     private static final LocalTime USUAL = LocalTime.of(7, 0);
     /** Klammern, in denen nur etwas zum Dienst steht. Die Fahrzeuge darin sind andere. */
     private static final Pattern ASIDE = Pattern.compile("\\([^()]{0,160}\\)", FLAGS);
@@ -53,7 +57,11 @@ record LineTimes(DutyHours duty, boolean reserve, String note) {
         List<String> notes = new ArrayList<>();
         Matcher jump = JUMP.matcher(row);
         if (jump.find()) {
-            notes.add(jump.group(1).strip() + ": Im Spiel besetzt freies Personal der Wache das Fahrzeug von selbst.");
+            notes.add(jump.group(1).strip() + JUMP_NOTE);
+        }
+        Matcher sometimes = SOMETIMES.matcher(row);
+        if (sometimes.find()) {
+            notes.add("In der Liste steht „" + sometimes.group() + "“, aber keine Uhrzeit. Bitte prüfe, wann es im Dienst sein soll.");
         }
         List<Mark> found = days(row);
         found.addAll(times(row, found));
@@ -78,7 +86,14 @@ record LineTimes(DutyHours duty, boolean reserve, String note) {
             notes.add("Für manche Tage stehen mehrere Zeiten da, im Spiel gibt es je Tag eine. Bitte prüfen.");
         }
         boolean always = duty.isEmpty() || duty.size() == 7 && duty.values().stream().allMatch(d -> d.from().equals(d.to()));
-        return new LineTimes(always ? null : new DutyHours(new ArrayList<>(duty.values())), reserve, notes.isEmpty() ? null : String.join(" ", notes));
+        return new LineTimes(always ? null : new DutyHours(new ArrayList<>(duty.values())), reserve, notes.isEmpty() ? null : String.join(" ", notes),
+                !reserve && found.stream().anyMatch(Mark::time));
+    }
+
+    /** Dasselbe unter einer Überschrift wie „Reserve:“ oder „Springerfahrzeuge:“. */
+    LineTimes below(boolean asReserve, boolean asJump) {
+        String more = asJump && (note == null || !note.contains(JUMP_NOTE)) ? "Springerfahrzeug" + JUMP_NOTE + (note == null ? "" : " " + note) : note;
+        return new LineTimes(duty, reserve || asReserve, more, staffed);
     }
 
     private static List<Mark> days(String row) {
@@ -162,7 +177,7 @@ record LineTimes(DutyHours duty, boolean reserve, String note) {
     static String without(String row) {
         return ASIDE.matcher(row).replaceAll(m -> {
             String part = m.group();
-            boolean aside = RESERVE.matcher(part).find() || others(part) || ROUND.matcher(part).find()
+            boolean aside = RESERVE.matcher(part).find() || others(part) || SOMETIMES.matcher(part).find() || ROUND.matcher(part).find()
                     || HOURS.matcher(part).find() || SPAN.matcher(part).results().anyMatch(s -> s.group(5) != null);
             return aside ? " " : Matcher.quoteReplacement(part);
         });

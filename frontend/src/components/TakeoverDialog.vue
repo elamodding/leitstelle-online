@@ -104,7 +104,7 @@ function choosePlace() {
 <template>
   <BaseDialog title="Echte Wache übernehmen" wide @close="emit('close')">
     <form v-if="!plan" id="takeover" class="body" @submit.prevent="read()">
-      <p>Füge die Fahrzeugliste einer echten Wache ein, zum Beispiel von ihrer Website oder aus einer Wachen-Datenbank: eine Zeile je Fahrzeug, Anhänger oder Abrollbehälter. Du kannst auch den Text der ganzen Seite kopieren. Funkrufnamen und andere Angaben in der Zeile stören nicht. Mehrere gleiche gehen als „2x RTW“. Auch Dienstzeiten wie „(24 h)“ oder „(Mo–Fr 7–19 Uhr)“ und „(Reserve)“ werden übernommen.</p>
+      <p>Füge die Fahrzeugliste einer echten Wache ein, zum Beispiel von ihrer Website oder aus einer Wachen-Datenbank: eine Zeile je Fahrzeug, Anhänger oder Abrollbehälter. Du kannst auch den Text der ganzen Seite kopieren. Funkrufnamen und andere Angaben in der Zeile stören nicht. Mehrere gleiche gehen als „2x RTW“. Auch Dienstzeiten wie „(24 h)“ oder „(Mo–Fr 7–19 Uhr)“ und „(Reserve)“ werden übernommen. Steht „Reserve:“ als Überschrift da, gilt das für alles darunter.</p>
       <label>Fahrzeugliste
         <textarea v-model="text" class="input" rows="12" maxlength="40000" required placeholder="Freiwillige Feuerwehr Musterstadt&#10;ELW 1&#10;HLF 20&#10;DLK 23/12&#10;2x LF 10&#10;WLF&#10;AB-Atemschutz" />
       </label>

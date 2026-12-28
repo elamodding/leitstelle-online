@@ -32,7 +32,7 @@ export interface Takeover {
   /** Damit hat der Spieler fehlende Fahrzeuge gemeldet. */
   ticket?: { id: number; lines: number[] }
 }
-export const MAX_ITEMS = 100
+export const MAX_ITEMS = 150
 
 /** Überlebt das Schließen des Fensters und die Wahl des Bauplatzes auf der Karte. */
 export const takeover = ref<Takeover>()
