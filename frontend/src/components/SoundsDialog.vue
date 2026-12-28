@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useGame } from '@/game'
+import { confirmLeave } from '@/lib/leave'
 import { api } from '@/lib/api'
 import { summaryOf } from '@/lib/soundpack'
 import type { OwnSoundPack } from '@/lib/types'
@@ -36,7 +37,7 @@ onMounted(async () => {
 })
 
 function mayLeave() {
-  if (dirty.value && !window.confirm('Die letzten Änderungen am Soundpack sind nicht gespeichert. Trotzdem verlassen?')) return false
+  if (dirty.value && !confirmLeave('Die letzten Änderungen am Soundpack sind nicht gespeichert. Trotzdem verlassen?')) return false
   if (editing.value !== undefined) soundDrafts.delete(editing.value)
   return true
 }

@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.99.1
+
+Am Handy und am Tablet kommst du jetzt aus jedem Menü wieder heraus.
+
+Stand 2026-12-28.
+
+### Für Spieler
+
+Auf kleinen Bildschirmen lag der Knopf zum Schließen manchmal unter der Kamera, unter der Statusleiste oder ganz außerhalb des Bildes. Dann half nur noch, das Spiel neu zu laden. Das ist behoben:
+
+- **Schließen immer im Bild:** Das Kreuz oben rechts bleibt in jedem Fenster an seinem Platz, auch wenn du nach unten scrollst, etwas eintippst oder das Handy quer hältst. Mit dem Finger bedient ist es außerdem größer und deutlicher zu sehen
+- **Zurück-Taste und Wischgeste:** „Zurück“ schließt jetzt das oberste Fenster. Bisher hast du damit gleich das ganze Spiel verlassen. Das gilt auch für das Menü, die „Ebenen“ der Karte und wenn du gerade einen Platz für eine Wache aussuchst
+- **Quer gehaltenes Handy:** Fenster füllen jetzt den ganzen Bildschirm, statt oben und unten abgeschnitten zu sein
+- **Hauptmenü:** Ganz oben steht „Menü schließen“. Das Menü nutzt die volle Höhe und liegt nicht mehr hinter wartenden Anrufen
+- **Ebenen der Karte:** Auch dieses Menü nutzt die volle Höhe, sein Kreuz bleibt beim Scrollen stehen
+- **Platz aussuchen:** „Abbrechen“ ist beim Bauen auch quer am Handy zu sehen
+- **Spiel in TikTok, Instagram oder Discord geöffnet:** Manche eingebauten Browser zeigen keine Rückfragen wie „Trotzdem verlassen?“. Fenster mit ungespeicherten Änderungen gingen dort nie zu. Jetzt schließen sie sich. Speichere deshalb vorher, was du behalten willst
+
 ## 0.99.0
 
 Leitstelle-Live hat jetzt eine eigene News-Seite. Dort stehen alle Updates, Events und Ankündigungen an einem Ort, auch für alle, die gerade nicht im Spiel sind.

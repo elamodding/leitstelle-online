@@ -80,4 +80,6 @@ small { display: block; font-weight: 400; }
 @keyframes shake { 0%, 50%, 100% { transform: none; } 10%, 30% { transform: rotate(-14deg); } 20%, 40% { transform: rotate(14deg); } }
 @media (prefers-reduced-motion: reduce) { .phone { animation: none; } }
 @media (max-width: 600px) { .lines { left: 10px; right: 10px; bottom: 76px; width: auto; translate: none; } .raised { bottom: 200px; } .covered { display: none; } }
+/* Quer am Handy liegen Knöpfe und Hinweise unten, oben in der Mitte stört der Anruf am wenigsten. */
+@media (max-height: 500px) { .lines, .raised { left: 50%; right: auto; top: max(6px, env(safe-area-inset-top)); bottom: auto; width: max-content; max-width: 60vw; translate: -50%; } }
 </style>

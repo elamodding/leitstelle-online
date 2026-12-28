@@ -166,7 +166,7 @@ const arrow = computed(() => {
 
 <style scoped>
 .guide-layer { display: contents; }
-.ring, .arrow, .bubble { position: fixed; z-index: 1900; }
+.ring, .arrow, .bubble { position: fixed; z-index: 2020; }
 .ring { border: 3px solid var(--guide); border-radius: var(--radius); pointer-events: none; animation: glow 1.3s ease-in-out infinite; }
 .ring.dim { box-shadow: 0 0 0 200vmax rgb(0 0 0 / 55%); animation: edge 1.3s ease-in-out infinite; }
 .arrow { pointer-events: none; }

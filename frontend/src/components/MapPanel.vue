@@ -1111,7 +1111,7 @@ watch(visible, () => {
     <button v-if="canFullscreen" class="btn control fullscreen" title="Vollbild" aria-label="Vollbild" @click="toggleFullscreen"><UiIcon name="fullscreen" /></button>
     <div class="control layers">
       <button v-if="!docked" class="btn" data-guide="layers" :aria-expanded="game.layerMenu" @click="game.layerMenu = !game.layerMenu">Ebenen</button>
-      <Teleport to="body" :disabled="!docked"><Transition name="menu"><div v-if="game.layerMenu" ref="layerBox" class="menu" :class="{ docked }" :style="layerPlace" role="group" tabindex="-1" aria-label="Ebenen der Karte" @keydown.esc.stop="closeLayers">
+      <Teleport to="body" :disabled="fullscreen"><Transition name="menu"><div v-if="game.layerMenu" ref="layerBox" class="menu" :class="docked ? 'docked' : 'floating'" :style="layerPlace" role="group" tabindex="-1" aria-label="Ebenen der Karte" @keydown.esc.stop="closeLayers">
         <header><strong>Ebenen</strong><button type="button" class="close" aria-label="Ebenen schließen" @click="closeLayers"><UiIcon name="close" :size="16" /></button></header>
         <label><input v-model="visible.buildings" type="checkbox" /> Wachen</label>
         <label v-if="sites.available"><input v-model="visible.sites" type="checkbox" /> Vorgeplante Wachen</label>
@@ -1205,9 +1205,10 @@ form.hint p { flex-basis: 100%; margin: 0; }
 .menu header { display: flex; align-items: center; justify-content: space-between; gap: 12px; font: 600 15px var(--font-head); }
 .close { display: grid; place-items: center; width: 28px; height: 28px; margin-right: -6px; padding: 0; background: none; border: 0; border-radius: var(--radius); color: var(--text-muted); }
 .close:hover { background: var(--surface-2); color: #fff; }
-.menu:not(.docked) { max-height: calc(100vh - 190px); overflow-y: auto; }
-/* Am Handy endet das Menü über der unteren Leiste. */
-@media (max-width: 1199px) { .menu:not(.docked) { max-height: calc(100dvh - 275px); } }
+/* Über Karte, Bereichsleiste und wartenden Anrufen: Am Handy ist sonst nicht genug Platz, um das Menü zu bedienen und zu schließen. */
+.menu.floating { position: fixed; z-index: 2010; right: max(8px, env(safe-area-inset-right)); top: max(8px, env(safe-area-inset-top)); margin: 0; max-height: calc(100vh - 16px); max-height: calc(100dvh - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); overflow-y: auto; overscroll-behavior: contain; box-shadow: var(--shadow); }
+.menu.floating header { position: sticky; z-index: 1; top: -8px; margin: -8px -12px 0; padding: 4px 12px; background: var(--surface-3); }
+@media (pointer: coarse) { .close { width: 44px; height: 44px; } }
 .menu.docked { position: fixed; outline: none; z-index: 1300; margin: 0; max-height: calc(100vh - 16px); overflow-y: auto; border-radius: var(--radius-large); box-shadow: var(--shadow); }
 .members { display: grid; gap: 4px; }
 .menu-enter-active, .menu-leave-active { transition: opacity var(--quick), translate var(--quick) var(--ease); }
@@ -1221,4 +1222,6 @@ form.hint p { flex-basis: 100%; margin: 0; }
 .canvas :deep(.vehicle-menu .leaflet-popup-content) { margin: 10px 12px; }
 .canvas :deep(.vehicle-menu .leaflet-popup-content > div) { display: grid; gap: 6px; min-width: 150px; }
 @media (max-width: 600px) { .hint { top: auto; bottom: 90px; width: calc(100% - 20px); max-width: none; } }
+/* Am quer gehaltenen Handy bleibt von der Karte nur ein Streifen, „Abbrechen“ läge sonst außerhalb. */
+@media (max-height: 500px) { .hint { position: fixed; z-index: 1250; top: auto; bottom: calc(66px + env(safe-area-inset-bottom)); } }
 </style>
