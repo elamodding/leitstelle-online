@@ -2,6 +2,12 @@
 
 Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 
+## 0.103.0
+
+- **Ruckeln bei Spielern:** Neue Geräte stehen auf „Automatisch“. Das Spiel misst selbst und geht bis „Minimal“ herunter. Meldet trotzdem jemand Ruckeln, fragt nach Gerät, Browser und gewählter Stufe. Auf dem Server gibt es dafür nichts einzustellen
+- **Globale Lagen:** Neue Einstellung „Ort automatischer Lagen in ganz Deutschland auslosen“ unter „System“ → „Globale Großschadenslagen“, ab Werk an. Eine Höchstentfernung dort gilt weiter: Dann muss die Wache eines aktiven Spielers in Reichweite sein. Findet das Spiel keinen passenden Ort, nimmt es wie bisher einen in der Nähe eines Spielers
+- **Discord:** Der Bot meldet, sobald der gemeinsame Bereitstellungsraum öffnet, im Kanal der Großschadenslagen. Einzurichten ist nichts
+
 ## 0.102.0
 
 - **Neuer Discord-Kanal „alle-links“:** Der Bot legt ihn wenige Minuten nach dem Update im Bereich „Leitstelle“ an, dafür braucht er die Rechte „Kanäle verwalten“ und „Rollen verwalten“. Abschalten geht unter „Discord“ → „Leben und Spiele“, den Kanal löscht ihr danach in Discord
@@ -94,7 +100,7 @@ Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 
 ## 0.90.0
 
-- **Grafik je Gerät:** Spieler wählen unter „Einstellungen“ zwischen „Hoch“, „Mittel“ und „Sparsam“. Die Auswahl liegt nur im Browser, auf dem Server gibt es dafür nichts einzustellen. Meldet jemand, dass das Spiel ruckelt, verweist zuerst darauf
+- **Grafik je Gerät:** Spieler wählen unter „Einstellungen“ zwischen „Automatisch“, „Hoch“, „Mittel“, „Sparsam“ und „Minimal“. Die Auswahl liegt nur im Browser, auf dem Server gibt es dafür nichts einzustellen. Meldet jemand, dass das Spiel ruckelt, verweist zuerst darauf
 - Der Hinweis erscheint nach drei schlechten Messungen hintereinander, also frühestens nach gut zwei Minuten. Gemessen wird nur im Browser des Spielers, übertragen wird nichts
 
 ## 0.89.0

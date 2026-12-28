@@ -23,11 +23,11 @@ function hide(key: string) {
 </script>
 
 <template>
-  <p v-for="{ area, key, startsAt } in shown" :key="key" class="bar" role="status">
-    <strong>Globale Großschadenslage ab {{ formatDateTime(startsAt) }} Uhr</strong>
-    <span class="text">{{ game.stagingAreas.has(area.id) ? 'Alarmiere Fahrzeuge zum Bereitstellungsraum, um teilzunehmen.' : `Ab ${formatDateTime(area.opensAt)} Uhr kannst du Fahrzeuge zum Bereitstellungsraum alarmieren, um teilzunehmen.` }}</span>
-    <span class="countdown" aria-hidden="true">noch {{ formatDuration((Date.parse(startsAt) - game.now) / 1000) }}</span>
-    <button v-if="game.stagingAreas.has(area.id)" class="btn btn-small" @click="game.dialog = { kind: 'staging', id: area.id }">Bereitstellungsraum öffnen</button>
+  <p v-for="{ area, key, startsAt, open } in shown" :key="key" class="bar" role="status">
+    <strong>{{ startsAt ? `Globale Großschadenslage ab ${formatDateTime(startsAt)} Uhr` : 'Bereitstellungsraum zur globalen Großschadenslage' }}</strong>
+    <span class="text">{{ open ? 'Der Bereitstellungsraum ist offen. Alarmiere Fahrzeuge dorthin, um teilzunehmen.' : `Ab ${formatDateTime(area.opensAt)} Uhr kannst du Fahrzeuge zum Bereitstellungsraum alarmieren, um teilzunehmen.` }}</span>
+    <span v-if="startsAt" class="countdown" aria-hidden="true">noch {{ formatDuration((Date.parse(startsAt) - game.now) / 1000) }}</span>
+    <button v-if="open && game.stagingAreas.has(area.id)" class="btn btn-small" @click="game.dialog = { kind: 'staging', id: area.id }">Bereitstellungsraum öffnen</button>
     <button v-else class="btn btn-small" @click="game.focusOn(area.lat, area.lon)">Ort auf der Karte</button>
     <button class="btn btn-small" aria-label="Hinweis schließen" @click="hide(key)"><UiIcon name="close" /></button>
   </p>

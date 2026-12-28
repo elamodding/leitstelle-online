@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.103.0
+
+Das Spiel läuft auf schwachen Geräten und mit großen Fuhrparks deutlich flüssiger. Dazu kommt eine Wachenübersicht, die dir zeigt, wo noch Personal und Ausbildungen fehlen.
+
+Stand 2026-12-28.
+
+### Für Spieler
+
+- **Neue Wachenübersicht:** Du öffnest sie links unter „Übersicht“ → „Wachenübersicht“ oder mit dem Knopf „Personal“ über der Wachenliste. Sie zeigt für jede Wache, wie viele Leute da sind und wie viele es braucht, damit alle Fahrzeuge dort gleichzeitig mit Mindestbesatzung ausrücken können
+- **Was genau fehlt:** Unter jeder Wache steht, wie viele Leute und welche Ausbildungen fehlen, und wie viele davon schon im Lehrgang sitzen. Mit „Fahrzeuge“ klappst du auf, welches Fahrzeug betroffen ist. Reichen die Personalplätze gar nicht aus, steht das auch da
+- **Schnell zum Ziel:** „Personal werben“ bringt dich direkt zum Personal der Wache. Oben filterst du nach „Leute fehlen“, „Ausbildung fehlt“ und „Voll besetzt“, nach Organisation oder Name. Ein Klick auf eine Ausbildung, zum Beispiel „12 Atemschutzgeräteträger“, zeigt nur die Wachen, denen sie fehlt. Reservefahrzeuge zählen nur mit, wenn du den Haken setzt
+- **Flüssigere Karte:** Das Spiel zeichnet nur noch die Fahrzeuge, die im Kartenausschnitt zu sehen sind. Große Verbände mit hunderten Fahrzeugen bremsen die Karte dadurch viel weniger
+- **Punkte statt Bilder, wenn viel los ist:** Sind sehr viele Fahrzeuge auf einmal im Bild, werden sie zu farbigen Punkten, je Organisation in ihrer Farbe und mit blauem Rand bei Blaulicht. Klickst du einen an, öffnet sich dasselbe Fenster wie sonst. Zoomst du näher heran, siehst du wieder die Fahrzeuge
+- **Grafik „Automatisch“:** Das Spiel wählt die Grafikstufe jetzt selbst nach deinem Gerät und schaltet herunter, sobald es ruckelt. Ein Hinweis sagt dir Bescheid, mit einem Klick bekommst du die volle Grafik zurück. Wer schon selbst eine Stufe gewählt hat, behält sie. Du findest alles unter „Einstellungen“
+- **Neue Stufe „Minimal“:** Für sehr alte Handys und Computer. Alle Fahrzeuge sind Punkte und rücken viermal je Sekunde weiter
+- **Schnellere Listen:** Die Wachen- und die Einsatzliste zeichnen bei einer Statusmeldung nur noch die betroffene Wache oder den betroffenen Einsatz neu. Das merkst du beim Laden, beim Suchen und beim Tippen, besonders mit vielen Wachen
+- **Meldung zum Bereitstellungsraum:** Öffnet der gemeinsame Bereitstellungsraum für eine globale Großschadenslage, hörst du einen Ton und siehst einen Hinweis mit dem Knopf „Bereitstellungsraum öffnen“. Er erscheint auch, wenn du die Ankündigung vorher weggeklickt hast. Sind Browser-Benachrichtigungen an, meldet sich das Spiel auch im Hintergrund
+- **Auch auf Discord:** Der Bot meldet die Öffnung mit Ort, Adresse und Beginn der Lage im Kanal für Großschadenslagen und erwähnt alle, die diese Benachrichtigung gewählt haben
+- **Globale Lagen in ganz Deutschland:** Lagen, die das Spiel von selbst startet, entstanden bisher immer in der Nähe der Wache eines Spielers und damit oft in derselben Gegend. Jetzt lost das Spiel den Ort in ganz Deutschland aus und hält Abstand zu den letzten drei Lagen. Die Anfahrt kann dadurch länger dauern
+
+### Für das Team
+
+- **Ort globaler Lagen einstellen:** Unter „System“ → „Globale Großschadenslagen“ gibt es den Schalter „Ort automatischer Lagen in ganz Deutschland auslosen, sonst nahe der Wache eines aktiven Spielers“. Er ist an
+- **Öffnung auf Discord:** Die Meldung gehört zu den Großschadenslagen unter „Discord“ und geht mit ihnen an und aus. Räume, die beim Update schon offen sind, meldet der Bot nicht nachträglich
+
 ## 0.102.0
 
 Auf dem Discord-Server stehen jetzt alle Links zum Spiel in einem Kanal, und die Feuerwache bekommt drei neue Anhänger mit eigenen Einsätzen.

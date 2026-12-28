@@ -1,5 +1,5 @@
 import { computed, ref, watch } from 'vue'
-import { quality } from './quality'
+import { isLean, quality } from './quality'
 
 /** Schalter für Animationen, je Gerät. Wer im Betriebssystem weniger Bewegung wünscht, bekommt sie ohnehin nicht. */
 const STORE = 'animations'
@@ -9,11 +9,11 @@ const chosen = ref(localStorage.getItem(STORE) !== 'off')
 const calmNow = ref(calm.matches)
 calm.addEventListener('change', () => (calmNow.value = calm.matches))
 /** Darf sich gerade etwas bewegen? Zum Beobachten in Vorlagen. */
-export const motionShown = computed(() => chosen.value && !calmNow.value && quality.value !== 'low')
+export const motionShown = computed(() => chosen.value && !calmNow.value && !isLean.value)
 
 export const motionOn = () => localStorage.getItem(STORE) !== 'off'
 /** Gerade keine Bewegung zeigen, für alles, was nicht über CSS läuft. */
-export const isStill = () => !motionOn() || quality.value === 'low' || window.matchMedia('(prefers-reduced-motion: reduce)').matches
+export const isStill = () => !motionOn() || isLean.value || window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
 export function setMotion(on: boolean) {
   localStorage.setItem(STORE, on ? 'on' : 'off')
@@ -22,6 +22,6 @@ export function setMotion(on: boolean) {
 }
 /** Beim Start der Seite noch vor dem ersten Bild. Auch die sparsame Grafik zeigt keine Animationen. */
 export function applyMotion() {
-  document.documentElement.classList.toggle(CLASS, !motionOn() || quality.value === 'low')
+  document.documentElement.classList.toggle(CLASS, !motionOn() || isLean.value)
 }
 watch(quality, applyMotion, { flush: 'sync' })

@@ -31,7 +31,7 @@ async function sell() {
   offer.value = undefined
   if (!done) return
   game.toast(`${callsign} für ${formatNumber(price)} Credits verkauft`)
-  game.vehicles.delete(id)
+  game.removeVehicle(id)
   emit('sold')
 }
 </script>

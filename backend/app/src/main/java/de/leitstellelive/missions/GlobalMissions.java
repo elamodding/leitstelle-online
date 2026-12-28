@@ -18,6 +18,8 @@ import de.leitstellelive.missions.MissionRepository.Mission;
 import de.leitstellelive.missions.MissionRepository.State;
 import de.leitstellelive.missions.RequirementRule.Unit;
 import de.leitstellelive.vehicles.VehicleRepository;
+import de.leitstellelive.geo.PlayArea;
+import de.leitstellelive.routing.LatLon;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -46,6 +48,20 @@ public class GlobalMissions {
     private static final int MAX_PERSONS = 100;
     /** Schlüssel der Sperre, unter der die Zahl laufender Lagen geprüft wird. */
     private static final long LOCK = 7_346_201;
+    /** Rahmen um Deutschland für ausgeloste Orte. */
+    private static final double SOUTH = 47.2;
+    private static final double NORTH = 55.1;
+    private static final double WEST = 5.8;
+    private static final double EAST = 15.1;
+    private static final int SPOTS = 6;
+    private static final int TRIES = 400;
+    /** Zu so vielen vorherigen Lagen bleibt mindestens dieser Abstand in Metern. */
+    private static final int RECENT = 3;
+    private static final double APART = 150_000;
+    /** Umkreis in Metern, in dem bei einem ausgelosten Punkt ein passender Ort gesucht wird. */
+    private static final double SPOT_RADIUS = 10_000;
+    /** So weit neben seinem Punkt kann ein seltener Ort liegen. */
+    private static final double MOST_ASIDE = 25_000;
     private static final ObjectMapper MAPPER = new ObjectMapper();
     private static final Logger LOG = LoggerFactory.getLogger(GlobalMissions.class);
 
@@ -56,13 +72,14 @@ public class GlobalMissions {
     private final BuildingService buildings;
     private final RequirementRules rules;
     private final LocationFinder locations;
+    private final PlayArea area;
     private final Catalog catalog;
     private final GameSettings settings;
     private final Json json;
     private final TransactionTemplate tx;
 
     GlobalMissions(JdbcClient db, MissionService service, MissionRepository missions, VehicleRepository vehicles,
-                   BuildingService buildings, RequirementRules rules, LocationFinder locations, Catalog catalog,
+                   BuildingService buildings, RequirementRules rules, LocationFinder locations, PlayArea area, Catalog catalog,
                    GameSettings settings, Json json, TransactionTemplate tx) {
         this.db = db;
         this.service = service;
@@ -71,6 +88,7 @@ public class GlobalMissions {
         this.buildings = buildings;
         this.rules = rules;
         this.locations = locations;
+        this.area = area;
         this.catalog = catalog;
         this.settings = settings;
         this.json = json;
@@ -166,8 +184,9 @@ public class GlobalMissions {
     }
 
     /**
-     * Startet eine Lage, wenn genug Zeit vergangen ist und genug Spieler aktiv sind. Sie liegt nahe der Wache eines
-     * aktiven Spielers und verlangt nur, was die Fahrzeuge der aktiven Spieler zusammen hergeben.
+     * Startet eine Lage, wenn genug Zeit vergangen ist und genug Spieler aktiv sind. Sie liegt irgendwo in Deutschland
+     * oder auf Wunsch nahe der Wache eines aktiven Spielers und verlangt nur, was die Fahrzeuge der aktiven Spieler
+     * zusammen hergeben.
      */
     Optional<Long> autoStart() {
         Instant due = Sql.now().minusSeconds(3600 * settings.getLong("global.intervalHours"));
@@ -187,13 +206,14 @@ public class GlobalMissions {
                 Sql.now().minusSeconds(60 * settings.getLong("missions.activeMinutes"))));
         List<MissionTemplate> templates = new ArrayList<>(catalog.majorTemplates());
         Collections.shuffle(templates);
+        List<LatLon> spots = settings.getBoolean("global.everywhere") ? spots(players) : List.of();
         for (int scale = scaleFor(players.size()); scale > 0; scale--) {
             for (MissionTemplate template : templates) {
                 if (!rules.covers(json.read(scaled(template, scale).requirementsJson(), JsonNode.class), units)
                         || !rules.covers(PersonCare.careNeeds(template), units)) {
                     continue;
                 }
-                Location location = near(players, template).orElse(null);
+                Location location = somewhere(spots, template).or(() -> near(players, template)).orElse(null);
                 if (location != null) {
                     int chosen = scale;
                     return Optional.ofNullable(tx.execute(status -> create(starter, chosen, template, location)));
@@ -209,6 +229,36 @@ public class GlobalMissions {
                         + "AND request_json ->> 'audience' = 'GLOBAL' AND run_at <= :until)")
                 .param("until", Sql.ts(Sql.now().plusSeconds(3600 * settings.getLong("global.expireHours"))))
                 .query(Boolean.class).single();
+    }
+
+    /**
+     * Zufällige Punkte, gleichmäßig über die Landesfläche verteilt. Wo die Spieler wohnen, spielt keine Rolle, sonst läge
+     * fast jede Lage dort, wo die meisten sind. Zu den letzten Lagen bleibt Abstand.
+     */
+    List<LatLon> spots(List<Long> players) {
+        List<LatLon> recent = db.sql("SELECT ST_Y(geom::geometry) AS lat, ST_X(geom::geometry) AS lon FROM missions WHERE global "
+                + "ORDER BY id DESC LIMIT " + RECENT).query((rs, i) -> new LatLon(rs.getDouble("lat"), rs.getDouble("lon"))).list();
+        long km = settings.getLong("global.maxRoadKm");
+        // Mit einer Höchstentfernung muss wenigstens eine Wache nahe genug liegen. Der Ort selbst liegt etwas neben dem Punkt.
+        double reach = Math.max(km * 1000 / 2.0, km * 1000 - MOST_ASIDE);
+        List<LatLon> stations = km == 0 ? List.of() : players.stream().flatMap(id -> buildings.ofUser(id).stream())
+                .filter(b -> b.slots() > 0).map(Building::position).toList();
+        ThreadLocalRandom random = ThreadLocalRandom.current();
+        List<LatLon> result = new ArrayList<>();
+        for (int i = 0; i < TRIES && result.size() < SPOTS; i++) {
+            LatLon p = new LatLon(random.nextDouble(SOUTH, NORTH), random.nextDouble(WEST, EAST));
+            // Von der zweiten Hälfte der Versuche an zählt der Abstand nicht mehr, sonst fände sich in kleinen Gebieten nichts.
+            boolean fresh = i > TRIES / 2 || recent.stream().allMatch(r -> LocationFinder.distance(r, p) >= APART);
+            if (fresh && area.contains(p) && (km == 0 || stations.stream().anyMatch(s -> LocationFinder.distance(s, p) <= reach))) {
+                result.add(p);
+            }
+        }
+        return result;
+    }
+
+    /** Ein passender Ort bei einem der ausgelosten Punkte. Liegt einer im Watt oder im Wald, kommt der nächste dran. */
+    private Optional<Location> somewhere(List<LatLon> spots, MissionTemplate template) {
+        return spots.stream().map(p -> locations.find(p, SPOT_RADIUS, 0, template.locationTypes(), true)).flatMap(Optional::stream).findFirst();
     }
 
     private Optional<Location> near(List<Long> players, MissionTemplate template) {

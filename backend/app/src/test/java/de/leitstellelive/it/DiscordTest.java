@@ -356,6 +356,32 @@ class DiscordTest extends AdminFixtures {
     }
 
     @Test
+    void theOpeningOfTheSharedAreaIsAnnouncedOnce() {
+        connect();
+        setup();
+        settings.set("global.stagingHours", 2);
+        Map<String, Object> plan = new java.util.HashMap<>(Map.of("audience", "GLOBAL", "place", "POINT", "point", SCENE, "template",
+                "gl-vegetationsbrand", "count", 1, "bonus", 0, "special", "ADMIN", "activeOnly", false, "scale", 1));
+        plan.put("staging", SCENE);
+        plan.put("at", java.time.Instant.now().plusSeconds(3 * 3600).toString());
+        ok(owner.post(ADMIN + "/deployments", plan));
+        round();
+        assertThat(posts("großschadenslagen").toString()).as("noch zu").doesNotContain("Bereitstellungsraum offen");
+        db.sql("UPDATE staging_areas SET opens_at = now() WHERE user_id IS NULL").update();
+        round();
+        round();
+        assertThat(posts("großschadenslagen").stream().filter(m -> m.toString().contains("Bereitstellungsraum offen"))).singleElement()
+                .satisfies(m -> assertThat(m.toString()).contains("beginnt <t:"));
+        // Bleibt der Raum nach der Lage stehen, öffnet er nicht noch einmal.
+        db.sql("UPDATE staging_areas SET keep = true WHERE user_id IS NULL").update();
+        db.sql("DELETE FROM staging_links").update();
+        round();
+        assertThat(posts("großschadenslagen").stream().filter(m -> m.toString().contains("Bereitstellungsraum offen"))).hasSize(1);
+        db.sql("UPDATE deployments SET state = 'CANCELLED' WHERE state = 'PLANNED'").update();
+        db.sql("DELETE FROM staging_areas WHERE user_id IS NULL").update();
+    }
+
+    @Test
     void globalMissionsAreAnnouncedWithTheirResult() {
         connect();
         setup();

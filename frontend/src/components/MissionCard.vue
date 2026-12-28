@@ -32,14 +32,13 @@ const label = computed(() => {
   return PHASE_LABEL[phase.value]
 })
 const progress = computed(() => progressOf(props.mission, game.now))
+const first = computed(() => (props.mission.workEndsAt || !props.mission.vehiclesEnroute ? undefined
+  : game.vehiclesAt(props.mission).filter((v) => v.status === 3 && v.departAt && v.arriveAt).sort((a, b) => a.arriveAt!.localeCompare(b.arriveAt!))[0]))
 /** Wie weit das erste Fahrzeug auf seinem Weg ist, 0 bis 1. */
 const drive = computed(() => {
-  if (props.mission.workEndsAt || !props.mission.vehiclesEnroute) return undefined
-  const first = game.vehiclesAt(props.mission).filter((v) => v.status === 3 && v.departAt && v.arriveAt)
-    .sort((a, b) => a.arriveAt!.localeCompare(b.arriveAt!))[0]
-  if (!first) return undefined
-  const [from, to] = [new Date(first.departAt!).getTime(), new Date(first.arriveAt!).getTime()]
-  return { share: Math.min(1, Math.max(0, (game.now - from) / Math.max(1, to - from))), left: Math.max(0, (to - game.now) / 1000), org: game.typeOf(first)?.org ?? 'fire' }
+  if (!first.value) return undefined
+  const [from, to] = [new Date(first.value.departAt!).getTime(), new Date(first.value.arriveAt!).getTime()]
+  return { share: Math.min(1, Math.max(0, (game.now - from) / Math.max(1, to - from))), left: Math.max(0, (to - game.now) / 1000), org: game.typeOf(first.value)?.org ?? 'fire' }
 })
 /** Woran man Einsätze erkennt, bei denen der Verbund oder alle mithelfen. Eigene ohne Freigabe bleiben schlicht. */
 const tag = computed(() => {

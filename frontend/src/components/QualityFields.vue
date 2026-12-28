@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { motionOn } from '@/lib/motion'
-import { chosenQuality, nameOf, QUALITIES, setQuality, testDevice, testing } from '@/lib/quality'
+import { automatic, chosenQuality, nameOf, QUALITIES, setAutomatic, setQuality, testDevice, testing } from '@/lib/quality'
 
 /** Grafik je Gerät, mit einer Messung, die sagt, was dafür passt. */
 const result = ref<Awaited<ReturnType<typeof testDevice>>>()
@@ -20,8 +20,12 @@ const verdict = computed(() => {
 <template>
   <fieldset class="quality" :disabled="testing">
     <legend>Grafik (nur auf diesem Gerät)</legend>
-    <label v-for="q in QUALITIES" :key="q.key" class="choice" :class="{ on: chosenQuality === q.key }">
-      <input type="radio" name="quality" :checked="chosenQuality === q.key" @change="setQuality(q.key)" />
+    <label class="choice" :class="{ on: automatic }">
+      <input type="radio" name="quality" :checked="automatic" @change="setAutomatic" />
+      <span>Automatisch<small class="muted">Das Spiel wählt nach deinem Gerät und schaltet herunter, sobald es ruckelt.<template v-if="automatic"> Gerade: „{{ nameOf(chosenQuality) }}“.</template></small></span>
+    </label>
+    <label v-for="q in QUALITIES" :key="q.key" class="choice" :class="{ on: !automatic && chosenQuality === q.key }">
+      <input type="radio" name="quality" :checked="!automatic && chosenQuality === q.key" @change="setQuality(q.key)" />
       <span>{{ q.name }} <strong v-if="result?.quality === q.key" class="best">Empfohlen</strong><small class="muted">{{ q.text }}</small></span>
     </label>
     <div class="test">

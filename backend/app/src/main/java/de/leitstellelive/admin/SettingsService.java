@@ -367,6 +367,7 @@ class SettingsService implements KnowledgeSource {
             system("Verbünde", "alliance.eventBonusPercent", "Verbandsevents: Aufschlag auf die Vergütung in Prozent", Kind.INTEGER, 0, 1000),
             system("Verbünde", "alliance.eventLeftoverMinutes", "Verbandsevents: Minuten, die Einsätze ohne Fahrzeuge nach dem Ende bleiben", Kind.INTEGER, 0, 1440),
             system("Globale Großschadenslagen", "global.auto", "Von selbst starten, sobald genug Spieler aktiv sind", Kind.BOOLEAN, 0, 1),
+            system("Globale Großschadenslagen", "global.everywhere", "Ort automatischer Lagen in ganz Deutschland auslosen, sonst nahe der Wache eines aktiven Spielers", Kind.BOOLEAN, 0, 1),
             system("Globale Großschadenslagen", "global.intervalHours", "Automatischer Start frühestens so viele Stunden nach der letzten",
                     Kind.INTEGER, 1, 720),
             system("Globale Großschadenslagen", "global.minPlayers", "Aktive Spieler für einen automatischen Start", Kind.INTEGER, 1, 1000),

@@ -168,6 +168,7 @@
   "alliance.goalMinimum": 10,
   "alliance.goalMaxPool": 500000,
   "global.auto": true,
+  "global.everywhere": true,
   "global.intervalHours": 24,
   "global.minPlayers": 3,
   "global.playersPerStep": 5,

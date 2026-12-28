@@ -3,7 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useGame } from '@/game'
 import { formatClock, formatDateTime, formatDuration } from '@/lib/format'
 import { pageZoom, tooSmall } from '@/lib/pageZoom'
-import { advice, dismissAdvice, nameOf, takeAdvice, watchSpeed } from '@/lib/quality'
+import { advice, dismissAdvice, lowered, nameOf, setQuality, takeAdvice, watchSpeed } from '@/lib/quality'
 import UiIcon from './UiIcon.vue'
 
 /** Ankündigungen des Teams und der Countdown bis zur Wartung. */
@@ -50,6 +50,11 @@ onBeforeUnmount(watchSpeed())
     <span class="text"><strong>Das Spiel läuft auf diesem Gerät nicht flüssig.</strong> Empfohlen ist die Grafik „{{ nameOf(advice) }}“. Ändern kannst du sie jederzeit unter „Einstellungen“.</span>
     <button class="btn btn-small" @click="takeAdvice">Umstellen</button>
     <button class="btn btn-small" @click="dismissAdvice">So lassen</button>
+  </p>
+  <p v-if="lowered" class="bar" role="status">
+    <span class="text"><strong>Damit das Spiel flüssiger läuft, zeigt es jetzt die Grafik „{{ nameOf(lowered) }}“.</strong> Am Spiel selbst ändert sich nichts. Du findest die Auswahl unter „Einstellungen“.</span>
+    <button class="btn btn-small" @click="setQuality('high')">Lieber volle Grafik</button>
+    <button class="btn btn-small" aria-label="Hinweis schließen" @click="lowered = undefined"><UiIcon name="close" /></button>
   </p>
   <p v-if="game.updating && !game.connected" class="bar" role="status">
     <strong>Das Update läuft gerade</strong>
