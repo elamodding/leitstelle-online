@@ -259,6 +259,9 @@ class WikiPages {
         facts.add(positive("Personal zu Beginn", staff));
         facts.add(positive("Betten", c.beds()));
         facts.add(positive("Zellen", c.cells()));
+        if (c.helipad()) {
+            facts.add(new Fact("Hubschrauberlandeplatz", "von Anfang an"));
+        }
         if (!c.departments().isEmpty()) {
             facts.add(new Fact("Fachabteilungen", String.join(", ", c.departments())));
         }

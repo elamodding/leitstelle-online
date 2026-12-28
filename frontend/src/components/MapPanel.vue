@@ -77,7 +77,7 @@ const memberMode = ref<MemberMode>(storedMode === 'shared' || storedMode === 'of
 /** Ohne die gemeinsame Karte meldet der Server andere Fahrzeuge nur zu freigegebenen Einsätzen. */
 const onlyShared = computed(() => memberMode.value === 'shared' || !game.has('allianceMap'))
 /** Ausgeschaltete Ebenen bleiben auch beim nächsten Besuch aus. */
-const LAYER_KEYS = ['buildings', 'hospitals', 'missions', 'alliance', 'vehicles', 'traffic', 'sites', 'memberBuildings', 'memberVehicles'] as const
+const LAYER_KEYS = ['buildings', 'hospitals', 'schools', 'missions', 'alliance', 'vehicles', 'traffic', 'sites', 'memberBuildings', 'memberVehicles'] as const
 const hidden = (localStorage.getItem('hiddenLayers') ?? '').split(',')
 const visible = reactive(Object.fromEntries(LAYER_KEYS.map((key) => [key, !hidden.includes(key)])) as Record<(typeof LAYER_KEYS)[number], boolean>)
 const coverage = reactive({ shown: false, minutes: Math.min(MAX_COVERAGE_MINUTES, game.limits.responseMinutes), org: '' as Org | '', loading: false, empty: false, failed: false })
@@ -99,6 +99,8 @@ let observer: ResizeObserver | undefined
 const layers = {
   buildings: L.layerGroup(),
   hospitals: L.layerGroup(),
+  /** Eigene Schulen, die des Verbunds und die des Teams. */
+  schools: L.layerGroup(),
   missions: missionCluster(),
   /** Einsätze anderer Mitglieder und Großlagen. */
   alliance: missionCluster(),
@@ -278,11 +280,10 @@ function removeMissing<T>(markers: Map<number, L.Marker>, current: Map<number, T
 }
 
 function syncBuildings() {
-  // Krankenhäuser liegen auf eigener Ebene. Nach einem Austritt verschwinden auch die Verbundsgebäude.
+  // Krankenhäuser und Schulen liegen auf eigenen Ebenen. Nach einem Austritt verschwinden auch die Verbundsgebäude.
   for (const [id, marker] of buildingMarkers) {
     if (game.buildings.has(id)) continue
-    layers.buildings.removeLayer(marker)
-    layers.hospitals.removeLayer(marker)
+    for (const l of [layers.hospitals, layers.schools, layers.buildings]) l.removeLayer(marker)
     buildingMarkers.delete(id)
   }
   for (const building of game.buildings.values()) {
@@ -294,9 +295,9 @@ function syncBuildings() {
     if (old?.look === look) continue
     // Nach dem Bau bekommt das Gebäude sein endgültiges Symbol.
     const org = type?.org ?? 'fire'
-    const layer = type?.capacity.beds ? layers.hospitals : layers.buildings
+    const layer = type?.capacity.beds ? layers.hospitals : type?.capacity.classrooms ? layers.schools : layers.buildings
     const finished = !!old && !site && !!old.look?.startsWith('true')
-    if (old) for (const l of [layers.hospitals, layers.buildings]) l.removeLayer(old)
+    if (old) for (const l of [layers.hospitals, layers.schools, layers.buildings]) l.removeLayer(old)
     const marker: LookMarker = L.marker([building.lat, building.lon], {
       icon: icon(pinOf(custom, `org-${org}${site ? ' marker-site' : ''}`, type?.icon, org), '', custom ? 36 : 30),
       title: building.name,
@@ -319,7 +320,7 @@ function syncSchools() {
   const schools = game.world.globalSchools
   for (const [id, marker] of schoolMarkers) {
     if (schools.some((s) => s.id === id)) continue
-    layers.buildings.removeLayer(marker)
+    layers.schools.removeLayer(marker)
     schoolMarkers.delete(id)
   }
   for (const school of schools) {
@@ -327,14 +328,14 @@ function syncSchools() {
     const look = [school.name, school.lat, school.lon, school.typeId].join('|')
     const old = schoolMarkers.get(school.id)
     if (old?.look === look) continue
-    if (old) layers.buildings.removeLayer(old)
+    if (old) layers.schools.removeLayer(old)
     const org = type?.org ?? 'fire'
     const marker: LookMarker = L.marker([school.lat, school.lon], { icon: icon(pinOf(undefined, `marker-global org-${org}`, type?.icon, org), '', 34), title: `${school.name}, für alle Spieler` })
       .bindTooltip(label(`${school.name}, für alle Spieler`), { direction: 'top', offset: [0, -14] })
       .on('click', () => (game.dialog = { kind: 'globalSchools', id: school.id }))
     marker.look = look
     schoolMarkers.set(school.id, marker)
-    layers.buildings.addLayer(marker)
+    layers.schools.addLayer(marker)
   }
 }
 
@@ -1270,6 +1271,7 @@ watch(visible, () => {
         <label><input v-model="visible.buildings" type="checkbox" /> Wachen</label>
         <label v-if="sites.available"><input v-model="visible.sites" type="checkbox" /> Vorgeplante Wachen</label>
         <label><input v-model="visible.hospitals" type="checkbox" /> Krankenhäuser</label>
+        <label><input v-model="visible.schools" type="checkbox" /> Schulen</label>
         <label><input v-model="visible.missions" type="checkbox" /> Einsätze</label>
         <label><input v-model="visible.alliance" type="checkbox" /> Verbundseinsätze</label>
         <label><input v-model="visible.vehicles" type="checkbox" /> Fahrzeuge</label>
@@ -1289,9 +1291,9 @@ watch(visible, () => {
           <p v-else-if="bordersMissing.some((kind) => borders[kind])" class="muted">Einen Teil davon liest der Server gerade noch ein.</p>
         </fieldset>
         <fieldset class="borders">
-          <legend>Echte Wachen</legend>
+          <legend>Echte Wachen und Schulen</legend>
           <label v-for="kind in REAL_STATIONS" :key="kind.key"><input v-model="realStations[kind.key]" type="checkbox" /> <i class="dot" :style="{ background: `var(${kind.color})` }" />{{ kind.name }}</label>
-          <p v-if="realStationsFailed" class="muted">Die echten Wachen ließen sich nicht laden.</p>
+          <p v-if="realStationsFailed" class="muted">Die echten Orte ließen sich nicht laden.</p>
           <p v-else-if="realStationsMissing.some((kind) => realStations[kind])" class="muted">Einen Teil davon liest der Server gerade noch ein, oder es ist keiner eingetragen.</p>
         </fieldset>
         <label><input v-model="game.darkMap" type="checkbox" /> Dunkle Karte</label>

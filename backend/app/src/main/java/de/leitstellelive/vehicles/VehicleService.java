@@ -361,6 +361,21 @@ public class VehicleService implements JobHandler, ApplicationRunner {
                 log.warn("Funkrufnamen von Spieler {} nicht umgestellt, das folgt beim nächsten Start", id, e);
             }
         });
+        renewCallsigns();
+    }
+
+    /** Neue Regeln aus einem Update gelten einmal auch für vorhandene Fahrzeuge, selbst geschriebene Namen bleiben. */
+    private void renewCallsigns() {
+        db.sql("SELECT user_id FROM callsign_renewals ORDER BY user_id").query(Long.class).list().forEach(id -> {
+            try {
+                tx.executeWithoutResult(status -> {
+                    renumber(id, false);
+                    db.sql("DELETE FROM callsign_renewals WHERE user_id = :id").param("id", id).update();
+                });
+            } catch (RuntimeException e) {
+                log.warn("Funkrufnamen von Spieler {} nicht erneuert, das folgt beim nächsten Start", id, e);
+            }
+        });
     }
 
     private void markOwnCallsigns(long userId) {

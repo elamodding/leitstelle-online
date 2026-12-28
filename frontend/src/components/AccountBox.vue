@@ -71,7 +71,7 @@ async function disconnect(provider: LoginProvider) {
 
 <template>
   <section v-if="state" class="account">
-    <h3>Konto</h3>
+    <h3>E-Mail-Adresse und Anmeldung</h3>
     <p v-if="state.email">
       E-Mail-Adresse: <strong>{{ state.email }}</strong>
       <span class="muted">{{ state.verified ? ' (bestätigt)' : ' (noch nicht bestätigt)' }}</span>

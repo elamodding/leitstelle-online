@@ -1,4 +1,4 @@
-/** Echte Wachen aus OpenStreetMap, die sich auf der Karte hervorheben lassen. */
+/** Echte Wachen und Schulen aus OpenStreetMap, die sich auf der Karte hervorheben lassen. */
 import type { FeatureCollection } from 'geojson'
 import L from 'leaflet'
 import { onBeforeUnmount, reactive, ref, watch } from 'vue'
@@ -6,7 +6,7 @@ import { api } from './api'
 import { buildingIcon, orgIcon } from './icons'
 import type { RealStationGroup } from './types'
 
-export const REAL_STATIONS: { key: RealStationGroup; name: string; one: string; color: string }[] = [
+export const REAL_STATIONS: { key: RealStationGroup; name: string; one: string; color: string; iconZoom?: number }[] = [
   { key: 'fire', name: 'Feuerwachen', one: 'Feuerwache', color: '--org-fire' },
   { key: 'ems', name: 'Rettungswachen', one: 'Rettungswache', color: '--org-ems' },
   { key: 'police', name: 'Polizeiwachen', one: 'Polizeiwache', color: '--org-police' },
@@ -14,6 +14,9 @@ export const REAL_STATIONS: { key: RealStationGroup; name: string; one: string; 
   { key: 'water', name: 'Wasserrettung', one: 'Wasserrettung', color: '--org-water' },
   { key: 'mountain', name: 'Bergrettung', one: 'Bergrettung', color: '--org-mountain' },
   { key: 'hospital', name: 'Krankenhäuser', one: 'Krankenhaus', color: '--org-ems' },
+  { key: 'academy', name: 'Schulen für Einsatzkräfte', one: 'Schule für Einsatzkräfte', color: '--real-academy' },
+  // In einer Großstadt gibt es Hunderte davon.
+  { key: 'school', name: 'Alle übrigen Schulen', one: 'Schule', color: '--real-school', iconZoom: 14 },
 ]
 export type RealStation = [lat: number, lon: number, name: string]
 
@@ -62,6 +65,11 @@ export function useRealStations(map: () => L.Map | undefined, pick: (at: { lat: 
   const loading = new Set<RealStationGroup>()
   const markers = L.layerGroup()
   const active = () => REAL_STATIONS.filter(({ key }) => shown[key] && known.has(key))
+  /** Aus der Nähe werden aus den Punkten einer Art Zeichen. */
+  const near = (zoom: number, kind: (typeof REAL_STATIONS)[number]) => zoom >= Math.max(tilted() ? ICON_ZOOM_TILTED : ICON_ZOOM, kind.iconZoom ?? 0)
+  const far = () => active().filter((kind) => !near(map()?.getZoom() ?? 0, kind))
+  /** Arten, die gerade als Punkte gezeichnet sind. */
+  let dotted = ''
 
   const colorOf = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim()
 
@@ -69,7 +77,7 @@ export function useRealStations(map: () => L.Map | undefined, pick: (at: { lat: 
     /** Dieselben Punkte für den Boden der 3D-Karte. */
     spots: (): FeatureCollection => ({
       type: 'FeatureCollection',
-      features: active().flatMap(({ key, color }) => [...known.get(key)!.values()].flat().map(([lat, lon]) => (
+      features: far().flatMap(({ key, color }) => [...known.get(key)!.values()].flat().map(([lat, lon]) => (
         { type: 'Feature' as const, geometry: { type: 'Point' as const, coordinates: [lon, lat] }, properties: { color: colorOf(color) } }))),
     }),
     redraw(this: L.GridLayer) {
@@ -88,7 +96,7 @@ export function useRealStations(map: () => L.Map | undefined, pick: (at: { lat: 
       const corner = L.point(coords.x, coords.y).multiplyBy(TILE)
       const nw = on.unproject(corner.subtract([radius, radius]), coords.z)
       const se = on.unproject(corner.add([TILE + radius, TILE + radius]), coords.z)
-      for (const { key, color } of active()) {
+      for (const { key, color } of far()) {
         context.fillStyle = colorOf(color)
         context.strokeStyle = '#fff'
         for (const [lat, lon] of within(known.get(key)!, se.lat, nw.lng, nw.lat, se.lng)) {
@@ -133,15 +141,18 @@ export function useRealStations(map: () => L.Map | undefined, pick: (at: { lat: 
     if (drawn?.zoom === on.getZoom() && drawn.tilted === tilted() && drawn.bounds.contains(on.getBounds())) return
     drawn = undefined
     markers.clearLayers()
-    const near = on.getZoom() >= (tilted() ? ICON_ZOOM_TILTED : ICON_ZOOM)
-    if (!active().length || near) dots.remove()
+    const points = far().map((k) => k.key).join()
+    const shownNear = active().filter((kind) => near(on.getZoom(), kind))
+    if (!points) dots.remove()
     else if (!on.hasLayer(dots)) dots.addTo(on)
-    if (!near) return
+    else if (points !== dotted) dots.redraw()
+    dotted = points
+    if (!shownNear.length) return
     const view = on.getBounds().pad(0.3)
     drawn = { bounds: view, zoom: on.getZoom(), tilted: tilted() }
-    for (const { key, one, color } of active()) {
+    for (const { key, one, color } of shownNear) {
       for (const [lat, lon, name] of within(known.get(key)!, view.getSouth(), view.getWest(), view.getNorth(), view.getEast())) {
-        const symbol = key === 'hospital' ? buildingIcon('hospital', 'ems') : orgIcon(key)
+        const symbol = key === 'hospital' ? buildingIcon('hospital', 'ems') : key === 'academy' || key === 'school' ? buildingIcon('school', 'fire') : orgIcon(key)
         const text = document.createElement('span')
         text.textContent = name || one
         const marker = L.marker([lat, lon], {

@@ -142,4 +142,77 @@ class CallsignTest extends AdminFixtures {
         ok(editor.send("POST", ADMIN + "/callsigns/renumber", Map.of(), true));
         assertThat(names(fire)).containsExactly("Florian Musterstadt 01/44-01");
     }
+
+    private long at(Client player, String type, double lat, double lon) {
+        long id = building(player, type, "Wache");
+        db.sql("UPDATE buildings SET place = 'Musterstadt', level = 9, geom = ST_SetSRID(ST_MakePoint(:lon, :lat), 4326)::geography WHERE id = :id")
+                .param("lat", lat).param("lon", lon).param("id", id).update();
+        return id;
+    }
+
+    @Test
+    void theNearestOfficeGivesItsWord() {
+        Client player = rich();
+        long hannover = at(player, "polizeirevier", 52.37, 9.73);
+        assertThat(nameOf(player, hannover, "fustw")).isEqualTo("Hanno 1/30-1");
+        assertThat(nameOf(player, at(player, "polizeirevier", 51.23, 6.78), "fustw")).isEqualTo("Düssel 2/30-1");
+        // Das gewählte Land entscheidet über die Liste.
+        choose(player, "HE");
+        assertThat(nameOf(player, hannover, "fustw")).isEqualTo("Falke 1/30-1");
+        // Ohne Kennwort bleibt es bei Organisation und Ort.
+        db.sql("UPDATE callsign_schemes SET words_json = '{\"police\": []}' WHERE key = 'SL'").update();
+        choose(player, "SL");
+        assertThat(nameOf(player, hannover, "fustw")).isEqualTo("Polizei Musterstadt 1/30-1");
+    }
+
+    @Test
+    void helicoptersCarryTheNumberOfTheirBase() {
+        Client player = rich();
+        // Die Luftrettung braucht vorher fünf fertige Gebäude.
+        for (int i = 0; i < 5; i++) building(player, "feuerwache", "Wache " + i);
+        vehicle(player, building(player, "rettungswache", "Rettung"), "rtw");
+        long hannover = at(player, "luftrettungsstation", 52.38, 9.80);
+        assertThat(fly(player, hannover)).isEqualTo("Christoph 4");
+        assertThat(fly(player, hannover)).isEqualTo("Christoph 4-2");
+        assertThat(fly(player, at(player, "luftrettungsstation", 52.75, 9.0))).isEqualTo("Christoph Musterstadt");
+    }
+
+    private String fly(Client player, long base) {
+        return value("SELECT callsign FROM vehicles WHERE id = :id", vehicle(player, base, "rth"), String.class);
+    }
+
+    @Test
+    void theUpdateRenewsNamesOnce() {
+        Client player = rich();
+        long police = at(player, "polizeirevier", 52.37, 9.73);
+        long given = vehicle(player, police, "fustw");
+        db.sql("UPDATE vehicles SET callsign = 'Polizei Musterstadt 1/30-1' WHERE id = :id").param("id", given).update();
+        vehicles.run(null);
+        assertThat(names(police)).containsExactly("Polizei Musterstadt 1/30-1");
+        db.sql("INSERT INTO callsign_renewals SELECT user_id FROM buildings WHERE id = :id").param("id", police).update();
+        vehicles.run(null);
+        assertThat(names(police)).containsExactly("Hanno 1/30-1");
+        assertThat(db.sql("SELECT count(*) FROM callsign_renewals").query(Long.class).single()).isZero();
+    }
+
+    @Test
+    void theTeamMaintainsTheWords() {
+        Client editor = admin(Role.CONTENT_EDITOR);
+        db.sql("INSERT INTO places (kind, name, postcode, population, geom) VALUES ('town', 'Kennwortstadt', '', 5000, ST_MakePoint(9.7, 52.4)::geography)").update();
+        var scheme = java.util.stream.StreamSupport.stream(editor.get(ADMIN + "/callsigns").body().get("schemes").spliterator(), false)
+                .filter(s -> s.get("key").asText().equals("TH")).findFirst().orElseThrow();
+        String path = ADMIN + "/callsigns/TH";
+        java.util.function.Function<Object, Response> save = words -> editor.send("PUT", path,
+                Map.of("patterns", scheme.get("patterns"), "codes", scheme.get("codes"), "words", words), true);
+        ok(save.apply(Map.of("eod", List.of(Map.of("place", "kennwortstadt", "word", "Donner")))));
+        assertThat(db.sql("SELECT words_json -> 'eod' -> 0 ->> 'lat' FROM callsign_schemes WHERE key = 'TH'").query(String.class).single()).startsWith("52.4");
+        for (Object bad : List.of(Map.of("eod", List.of(Map.of("place", "Gibt es nicht", "word", "Donner"))), Map.of("eod", List.of(Map.of("place", "Kennwortstadt", "word", "{nr}"))),
+                Map.of("gibt-es-nicht", List.of()))) {
+            assertThat(save.apply(bad).status()).isEqualTo(400);
+        }
+        // Ohne Kennwörter in der Anfrage bleiben sie, wie sie sind.
+        ok(editor.send("PUT", path, Map.of("patterns", scheme.get("patterns"), "codes", scheme.get("codes")), true));
+        assertThat(db.sql("SELECT words_json -> 'eod' -> 0 ->> 'word' FROM callsign_schemes WHERE key = 'TH'").query(String.class).single()).isEqualTo("Donner");
+        ok(save.apply(scheme.get("words")));
+    }
 }

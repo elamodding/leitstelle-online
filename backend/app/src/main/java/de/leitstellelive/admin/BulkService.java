@@ -11,6 +11,7 @@ import de.leitstellelive.staff.PersonnelService;
 import de.leitstellelive.users.InboxService;
 import de.leitstellelive.ranks.RankService;
 import java.sql.Types;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -29,7 +30,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 @Service
 public class BulkService implements JobHandler {
 
-    public enum Action { CREDITS, TRAINING, MESSAGE, MISSIONS }
+    public enum Action { CREDITS, TRAINING, MESSAGE, MISSIONS, VEHICLES }
 
     /**
      * @param allianceId nur dessen Mitglieder, bei Einsätzen auch die Großlagen des Verbunds, {@code null} = alle
@@ -59,6 +60,12 @@ public class BulkService implements JobHandler {
     private static final String JOB = "admin.bulk";
     /** So viele Spieler je Joblauf, deutlich innerhalb der Reservierungszeit eines Jobs. */
     private static final int STEP = 100;
+    /** Bei Fahrzeugen dauert ein einzelner Spieler länger, je Fahrzeug eine eigene Transaktion. */
+    private static final int VEHICLE_STEP = 3;
+    /** Danach endet ein Lauf nach dem Spieler, bei dem er gerade ist. Die Reservierung eines Jobs gilt eine Minute. */
+    private static final Duration LONGEST = Duration.ofSeconds(10);
+    /** So oft, falls ein Fahrzeug genau in diesem Moment ankommt oder losfährt. */
+    private static final int TRIES = 3;
     private static final String AUDIENCE = " FROM users u WHERE u.session_owner_id IS NULL AND (CAST(:alliance AS bigint) IS NULL OR EXISTS (SELECT 1 "
             + "FROM alliance_members m WHERE m.user_id = u.id AND m.alliance_id = :alliance)) "
             + "AND " + RankService.between("CAST(:rankFrom AS bigint)", "CAST(:rankTo AS bigint)") + " "
@@ -67,7 +74,8 @@ public class BulkService implements JobHandler {
     /** Bei Großlagen ist {@code user_id} nur, wer sie gestartet hat. Sie zählen deshalb allein zu ihrem Verbund, globale zu keinem. */
     private static final String OPEN_MISSIONS = " FROM missions m WHERE m.state = 'OPEN' AND NOT EXISTS (SELECT 1 FROM users s WHERE s.id = m.user_id AND s.session_owner_id IS NOT NULL) AND (CAST(:alliance AS bigint) IS NULL "
             + "OR m.alliance_id = :alliance OR NOT m.major AND EXISTS (SELECT 1 FROM alliance_members a WHERE a.user_id = m.user_id "
-            + "AND a.alliance_id = :alliance))";
+            + "AND a.alliance_id = :alliance)) "
+            + "AND (CAST(:users AS text) IS NULL OR NOT m.major AND m.user_id = ANY(CAST(string_to_array(:users, ',') AS bigint[])))";
 
     private final JdbcClient db;
     private final Json json;
@@ -94,7 +102,7 @@ public class BulkService implements JobHandler {
 
     public int count(Request r) {
         if (r.action == Action.MISSIONS) {
-            return db.sql("SELECT count(*)" + OPEN_MISSIONS).param("alliance", r.allianceId, Types.BIGINT).query(Integer.class).single();
+            return db.sql("SELECT count(*)" + OPEN_MISSIONS).param("alliance", r.allianceId, Types.BIGINT).param("users", users(r), Types.VARCHAR).query(Integer.class).single();
         }
         return audience(db.sql("SELECT count(*)" + AUDIENCE), r).query(Integer.class).single();
     }
@@ -102,8 +110,11 @@ public class BulkService implements JobHandler {
     private static JdbcClient.StatementSpec audience(JdbcClient.StatementSpec statement, Request r) {
         return statement.param("alliance", r.allianceId, Types.BIGINT)
                 .param("rankFrom", r.rankFrom, Types.BIGINT).param("rankTo", r.rankTo, Types.BIGINT)
-                .param("users", r.userIds == null ? null : r.userIds.stream().map(String::valueOf)
-                        .collect(Collectors.joining(",")), Types.VARCHAR);
+                .param("users", users(r), Types.VARCHAR);
+    }
+
+    private static String users(Request r) {
+        return r.userIds == null ? null : r.userIds.stream().map(String::valueOf).collect(Collectors.joining(","));
     }
 
     /** @param adminId {@code null}, wenn der Server sie selbst startet */
@@ -147,10 +158,14 @@ public class BulkService implements JobHandler {
         }
         Request r = progress.request;
         List<Long> batch = r.action == Action.MISSIONS ? nextMissions(id, progress) : nextUsers(id, progress);
+        Instant start = Sql.now();
         for (long target : batch) {
             step(id, target, r);
+            if (start.plus(LONGEST).isBefore(Sql.now())) {
+                return Sql.now();
+            }
         }
-        if (batch.size() < STEP) {
+        if (batch.size() < stepSize(r)) {
             // Was sich inzwischen von selbst erledigt hat, zählt am Ende nicht mehr mit.
             db.sql("UPDATE bulk_actions SET finished_at = :now, total = done + skipped WHERE id = :id").param("now", Sql.ts(Sql.now()))
                     .param("id", id).update();
@@ -164,7 +179,11 @@ public class BulkService implements JobHandler {
         return db.sql("SELECT m.id" + OPEN_MISSIONS + " AND m.id > :last AND m.created_at <= "
                         + "(SELECT created_at FROM bulk_actions WHERE id = :id) ORDER BY m.id LIMIT :limit")
                 .param("alliance", progress.request.allianceId, Types.BIGINT).param("last", progress.last).param("id", id)
-                .param("limit", STEP).query(Long.class).list();
+                .param("limit", STEP).param("users", users(progress.request), Types.VARCHAR).query(Long.class).list();
+    }
+
+    private static int stepSize(Request r) {
+        return r.action == Action.VEHICLES ? VEHICLE_STEP : STEP;
     }
 
     /** Wer sich erst nach dem Start angemeldet hat, gehört nicht mehr dazu. */
@@ -172,10 +191,16 @@ public class BulkService implements JobHandler {
         return audience(db.sql("SELECT u.id" + AUDIENCE + " AND u.id > :last AND u.created_at <= "
                         + "(SELECT created_at FROM bulk_actions WHERE id = :id) ORDER BY u.id LIMIT :limit"), progress.request)
                 .param("last", progress.last).param("id", id)
-                .param("limit", STEP).query(Long.class).list();
+                .param("limit", stepSize(progress.request)).query(Long.class).list();
     }
 
     private void step(long id, long target, Request r) {
+        if (r.action == Action.VEHICLES) {
+            // Jedes Fahrzeug für sich, sonst hielte der Lauf die Sperren aller Einsätze des Spielers auf einmal. Ein zweiter Durchgang schadet nicht.
+            String counter = bringHome(target) ? "done" : "skipped";
+            tx.executeWithoutResult(status -> advance(id, target, counter));
+            return;
+        }
         try {
             tx.executeWithoutResult(status -> {
                 if (advance(id, target, "done")) {
@@ -191,6 +216,35 @@ public class BulkService implements JobHandler {
         }
     }
 
+    /** @return falsch, wenn mindestens ein Fahrzeug nicht zu lösen war */
+    private boolean bringHome(long userId) {
+        List<Long> affected = db.sql("SELECT id FROM vehicles WHERE user_id = :user AND (status <> 2 OR staging_id IS NOT NULL) ORDER BY id")
+                .param("user", userId).query(Long.class).list();
+        boolean all = true;
+        for (long vehicle : affected) {
+            all &= bringHome(userId, vehicle);
+        }
+        return all;
+    }
+
+    private boolean bringHome(long userId, long vehicleId) {
+        RuntimeException last = null;
+        for (int i = 0; i < TRIES; i++) {
+            try {
+                missions.reset(vehicleId);
+                return true;
+            } catch (RuntimeException e) {
+                last = e;
+            }
+        }
+        // Verkauft oder gelöscht, während der Lauf unterwegs war.
+        if (db.sql("SELECT count(*) FROM vehicles WHERE id = :id").param("id", vehicleId).query(Integer.class).single() == 0) {
+            return true;
+        }
+        log.warn("Fahrzeug {} von Spieler {} blieb, wie es ist: {}", vehicleId, userId, last.toString());
+        return false;
+    }
+
     /** Falsch, wenn dieser Spieler oder Einsatz schon an der Reihe war. Beide merkt sich {@code last_user_id}. */
     private boolean advance(long id, long target, String counter) {
         return db.sql("UPDATE bulk_actions SET last_user_id = :target, " + counter + " = " + counter + " + 1 "
@@ -202,6 +256,7 @@ public class BulkService implements JobHandler {
             case CREDITS -> players.bookCredits(target, r.amount, r.text);
             case TRAINING -> personnel.teach(target, r.training, null);
             case MESSAGE -> inbox.send(target, r.title, r.text);
+            case VEHICLES -> throw new IllegalStateException("Fahrzeuge laufen über bringHome");
             case MISSIONS -> {
                 if (Boolean.TRUE.equals(r.handled)) {
                     operations.wrapUp(target);

@@ -105,7 +105,7 @@ export const LESSONS: Lesson[] = [
   {
     key: 'alliance', title: 'Gemeinsam im Verbund', summary: 'Mit anderen helfen und Großlagen schaffen.', picture: 'alliance',
     steps: [
-      [info('alliance-open', 'Einem Verbund beitreten', 'Hier findest du Verbünde oder gründest einen eigenen. Im Verbund gibst du Einsätze frei, dann schicken andere Fahrzeuge dazu. Große Lagen schafft ihr nur zusammen, und Schulen und Krankenhäuser des Verbunds darfst du mitbenutzen.', 'alliance'), MENU],
+      [info('alliance-open', 'Einem Verbund beitreten', 'Hier findest du Verbünde oder gründest einen eigenen. Im Verbund gibst du Einsätze frei, dann schicken andere Fahrzeuge dazu. Große Lagen schafft ihr nur zusammen, und Schulen und Krankenhäuser des Verbunds darfst du mitbenutzen.', 'alliance'), act('nav-community', 'Öffne „Gemeinschaft“', 'Der Verbund steckt in der Leiste am Rand unter „Gemeinschaft“.'), MENU],
     ],
   },
 ]

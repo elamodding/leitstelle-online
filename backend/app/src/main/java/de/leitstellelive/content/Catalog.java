@@ -45,6 +45,11 @@ public class Catalog {
                     && extensions.stream().flatMap(e -> e.bays().stream()).anyMatch(b -> b.types().contains(type.key()));
         }
 
+        /** Können hier Hubschrauber landen? */
+        public boolean landing(Collection<String> built) {
+            return capacity.helipad() || extensions.stream().anyMatch(e -> e.helipad() && built.contains(e.key()));
+        }
+
         /** Erweiterungen, von denen es für dieses Fahrzeug oder diese Ausrüstung mindestens eine braucht. */
         public List<Extension> unlocking(String key) {
             return extensions.stream().filter(e -> e.unlocks().contains(key)).toList();
@@ -74,12 +79,13 @@ public class Catalog {
      * @param firstStation darf trotz {@code minBuildings} das allererste Gebäude eines Spielers sein
      * @param firstCost  Baukosten als allererstes Gebäude, {@code null} = der übliche Preis
      * @param startEquipment Schlüssel der Ausrüstung, die mit dem ersten Fahrzeug des allerersten Gebäudes mitgekauft wird
+     * @param helipad    Hubschrauber mit Patienten können hier von Anfang an landen
      */
     public record Capacity(int beds, int cells, List<String> departments, int personnel, List<Staff> staff,
                            int classrooms, int seats, String owner, int minBuildings, String terrain,
                            boolean volunteerOption, boolean freeStaff, List<StartArea> startAreas, int buildMinutes, Levels levels,
                            int bonus, int maxPerPlayer, boolean controlCenter, String needs, Clinic clinic,
-                           boolean firstStation, Long firstCost, List<String> startEquipment) {
+                           boolean firstStation, Long firstCost, List<String> startEquipment, boolean helipad) {
         public Capacity {
             startEquipment = startEquipment == null ? List.of() : startEquipment;
             owner = owner == null ? "PLAYER" : owner;
@@ -168,13 +174,14 @@ public class Catalog {
      * @param control  womit sie eine Leitstelle besser ausstattet, {@code null} = nichts
      * @param series   Erweiterungen mit demselben Namen stehen im Ausbau als ein Block mit Stufen, {@code null} = einzeln
      * @param atBuild  Art der Wache, z. B. Werkfeuerwehr: nur beim Bau des Gebäudes wählbar, nicht im Ausbau
+     * @param helipad  Landeplatz: Erst damit können Hubschrauber Patienten herbringen
      */
     public record Extension(String key, String name, long cost, int slots, int beds, int cells,
                             List<String> departments, int personnel, int classrooms, int minutes, List<String> requires,
                             int minBeds, int bonus, int perBuildings, List<String> unlocks,
                             List<Bay> bays, int storage, String countsAs, String specialization, int staff, String teaches,
                             boolean controlCenter, int extraRadius, int extraMissions, boolean flexible, int refitPlaces, Care care,
-                            Clinic clinic, Control control, String series, boolean atBuild) {
+                            Clinic clinic, Control control, String series, boolean atBuild, boolean helipad) {
         public Extension {
             requires = requires == null ? List.of() : requires;
             departments = departments == null ? List.of() : departments;

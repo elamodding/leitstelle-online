@@ -20,10 +20,82 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 class TransportTest extends PersonFixtures {
 
+    private static void ok(Response response) {
+        assertThat(response.status()).as("%s", response.body()).isBetween(200, 299);
+    }
+
     @Autowired
     TransportService transports;
     @Autowired
     TransactionTemplate tx;
+
+    @Test
+    void helicoptersOnlyLandWithPad() {
+        Client player = rich();
+        for (int i = 0; i < 5; i++) {
+            building(player, "feuerwache", "Wache " + i);
+        }
+        long rtw = vehicle(player, building(player, "rettungswache", "Rettung"), "rtw");
+        long helicopter = vehicle(player, building(player, "luftrettungsstation", "Christoph"), "rth");
+        long hospital = building(player, "krankenhaus", "Klinik");
+        // Alles liegt neben der Einsatzstelle, sonst dauert der Flug zu lange für einen Test.
+        for (String table : List.of("buildings", "vehicles")) {
+            db.sql("UPDATE " + table + " SET geom = ST_SetSRID(ST_MakePoint(:lon, :lat), 4326)::geography WHERE user_id = :id")
+                    .param("lon", SCENE.lon()).param("lat", SCENE.lat()).param("id", player.id).update();
+        }
+        long mission = mission(player, NONE_REQUIRED, 1, 1000, patient("Chirurgie", 0, 1, 1), PersonGroup.NONE);
+        ok(player.alarm(mission, helicopter));
+        awaitStatus(helicopter, 5);
+        JsonNode options = options(player, helicopter).body();
+        assertThat(options.get("destinations")).isEmpty();
+        assertThat(options.get("noPad").asInt()).isEqualTo(1);
+        assertThat(depart(player, helicopter, hospital).status()).isEqualTo(409);
+
+        // Der RTW übernimmt, der Hubschrauber wird frei.
+        ok(player.alarm(mission, rtw));
+        awaitStatus(rtw, 5);
+        assertThat(status(helicopter)).isEqualTo(4);
+        assertThat(openRequests(helicopter)).isZero();
+        assertThat(options(player, rtw).body().get("destinations")).hasSize(1);
+        assertThat(options(player, rtw).body().get("noPad").asInt()).isZero();
+        ok(depart(player, rtw, hospital));
+
+        db.sql("UPDATE buildings SET extensions_json = '[\"hubschrauberlandeplatz\"]' WHERE id = :id").param("id", hospital).update();
+        awaitStatus(helicopter, 2);
+        long second = mission(player, NONE_REQUIRED, 1, 1000, patient("Chirurgie", 0, 1, 1), PersonGroup.NONE);
+        ok(player.alarm(second, helicopter));
+        awaitStatus(helicopter, 5);
+        assertThat(options(player, helicopter).body().get("destinations")).hasSize(1);
+        ok(depart(player, helicopter, hospital));
+        eventually().until(() -> state(second).equals("ADMITTED"));
+    }
+
+    /** Ein RTW nimmt nur einen Patienten. Der andere bleibt beim Hubschrauber und liegt nicht allein da. */
+    @Test
+    void ambulanceTakesOverOnlyWhomItCanCarry() {
+        Client player = rich();
+        for (int i = 0; i < 5; i++) {
+            building(player, "feuerwache", "Wache " + i);
+        }
+        long rtw = vehicle(player, building(player, "rettungswache", "Rettung"), "rtw");
+        long base = building(player, "luftrettungsstation", "Christoph");
+        long first = vehicle(player, base, "rth");
+        building(player, "krankenhaus", "Klinik");
+        for (String table : List.of("buildings", "vehicles")) {
+            db.sql("UPDATE " + table + " SET geom = ST_SetSRID(ST_MakePoint(:lon, :lat), 4326)::geography WHERE user_id = :id")
+                    .param("lon", SCENE.lon()).param("lat", SCENE.lat()).param("id", player.id).update();
+        }
+        long mission = mission(player, NONE_REQUIRED, 1, 1000, patients(2, 1, 1), PersonGroup.NONE);
+        ok(player.alarm(mission, first));
+        awaitStatus(first, 5);
+        ok(player.alarm(mission, rtw));
+        awaitStatus(rtw, 5);
+        // Der zweite Patient hatte noch niemanden, ihn nimmt der RTW. Der Hubschrauber behält seinen.
+        assertThat(db.sql("SELECT vehicle_id FROM mission_persons WHERE mission_id = :id").param("id", mission).query(Long.class).list())
+                .containsExactlyInAnyOrder(first, rtw);
+        assertThat(status(first)).isEqualTo(5);
+        assertThat(openRequests(first)).isEqualTo(1);
+    }
 
     @Test
     void patientIsTreatedTransportedAdmittedAndDischarged() {

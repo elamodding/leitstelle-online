@@ -339,8 +339,8 @@ Fahrzeugtyp (`vehicleTypes`):
   "requiredTrainings": [ { "key": "notarzt", "count": 1 } ] }
 ```
 
-Luftfahrzeuge tragen in `capabilities` zusätzlich `"air": true` und `speedKmh` (Vorgabe 220). Ihre Route hat nur Start
-und Ziel. `callsign` (`seg`, `air`, `police-air`) wählt ein eigenes Muster für den Funkrufnamen.
+Luftfahrzeuge tragen in `capabilities` zusätzlich `"air": true` und `speedKmh` (Vorgabe 220, die mitgelieferten Muster 240 bis 280). Ihre Route hat nur Start
+und Ziel. `callsign` (`seg`, `air`, `police-air`, `highway-police`) wählt ein eigenes Muster für den Funkrufnamen.
 `starter: true` heißt: als erstes Fahrzeug beim Bau einer Wache wählbar.
 
 Weitere Angaben in `capabilities`: `category` und `order` (Überschrift und Platz in der Kaufübersicht), `water`, `foam`
@@ -1189,9 +1189,11 @@ erreichbare mit freiem Platz, darunter passende Fachabteilungen vor unpassenden,
 { "person": { }, "persons": [ { } ],
   "destinations": [ { "buildingId": 9, "name": "Krankenhaus 1", "suitable": true, "free": 7, "capacity": 8,
                       "seconds": 210, "meters": 3400, "credits": 345, "far": false, "owner": "OWN" } ],
+  "noPad": 0,
   "escort": "Rettung Bremen 1/82-1" }
 ```
 
+Hubschrauber mit Patienten sehen nur Häuser mit Landeplatz (`helipad` an `capacity` oder einer gebauten Erweiterung), `noPad` zählt die übrigen. Andere Ziele lehnt der Server mit 409 ab.
 `escort` ist der Rufname des Notarztfahrzeugs, das bei schweren Verletzungen mitfährt, und fehlt sonst.
 `persons` sind alle im Fahrzeug, bei Großraumfahrzeugen mehrere, `person` ist die erste davon, beide aufgebaut wie in
 `persons` des Einsatzes. Wer am Ziel keinen Platz findet, bleibt an der Einsatzstelle. `credits` ist die Vergütung an diesem Ziel: bei passender
@@ -1960,9 +1962,9 @@ Ohne Anmeldung. Nginx liefert die ersten vier unter kurzen Adressen aus.
 `GET /api/v1/borders` liefert `regions` (`kind` `STATE`, `DISTRICT`, `CITY` für kreisfreie Städte, `SEAT` für Kreisstädte und Große Kreisstädte oder `TOWN` für alle anderen Städte, `name`, `lat`, `lon`) und `lines` (`kinds`, `path`). `path` ist eine kodierte Polylinie mit vier Nachkommastellen, gemeinsame
 Grenzen kommen nur einmal. Vor dem ersten Einlesen enthält die Antwort nur die Länder.
 
-## Echte Wachen
+## Echte Wachen und Schulen
 
-`GET /api/v1/real-stations/{art}` mit `fire`, `ems`, `police`, `thw`, `water`, `mountain` oder `hospital` liefert eine Liste aus `[lat, lon, name]`. Der Name kann leer sein. Leer ist die Liste, solange die
+`GET /api/v1/real-stations/{art}` mit `fire`, `ems`, `police`, `thw`, `water`, `mountain`, `hospital`, `academy` (Schulen für Einsatzkräfte, am Namen erkannt) oder `school` (alle übrigen) liefert eine Liste aus `[lat, lon, name]`. Der Name kann leer sein. Leer ist die Liste, solange die
 Ortsdaten noch eingelesen werden.
 
 ## Bank
@@ -2270,8 +2272,8 @@ Recht `BULK`.
 | Aufruf | Wirkung |
 |---|---|
 | `GET /bulk` | letzte 30 Läufe: `id`, `createdBy`, `request`, `done`, `skipped`, `total`, `createdAt`, `finishedAt` |
-| `GET /bulk/count?allianceId=&action=` | `{ "count" }`, mit `action=MISSIONS` offene Einsätze statt Konten |
-| `POST /bulk` | `{ "action": "CREDITS", "allianceId": 2, "amount": 1000, "text": "..." }`, Antwort `{ "id" }` |
+| `GET /bulk/count?allianceId=&userIds=1,2&action=` | `{ "count" }`, mit `action=MISSIONS` offene Einsätze statt Konten |
+| `POST /bulk` | `{ "action": "CREDITS", "allianceId": 2, "amount": 1000, "text": "..." }`, Antwort `{ "id" }`. `action`: `CREDITS`, `TRAINING`, `MESSAGE`, `MISSIONS`, `VEHICLES` (alle Fahrzeuge auf die Wache). Statt `allianceId` geht `userIds` mit 1 bis 500 Konten |
 
 `action`: `CREDITS` (`amount` 1 bis 100.000.000, `text` höchstens 200 Zeichen), `TRAINING` (`training`),
 `MESSAGE` (`title`, `text`), `MISSIONS` (`reward`: alle beim Start offenen Einsätze mit oder ohne Vergütung beenden, mit `allianceId` die der
@@ -2702,8 +2704,8 @@ Recht `CONTENT`.
 |---|---|
 | `GET /texts` | `[{ "key", "label", "placeholder", "maxLength", "optional", "values" }]` |
 | `PUT /texts/{key}` | `{ "values": [ ] }`, höchstens 2000; Antwort: alle Listen |
-| `GET /callsigns` | `{ "schemes": [{ "key", "name", "patterns", "codes" }], "standards" }`. `codes`: Kennung je Fahrzeugtyp, `standards`: dasselbe je Land, wie es mitgeliefert wird |
-| `PUT /callsigns/{key}` | `{ "patterns": { "fire", "ems", "police", "thw", "water", "mountain", "sea", "seg", "air", "police-air" }, "codes": { "hlf-20": "49/1" } }`, alle Muster Pflicht. Ein Fahrzeugtyp ohne Eintrag in `codes` nimmt seine allgemeine Kennung. Antwort wie `GET` |
+| `GET /callsigns` | `{ "schemes": [{ "key", "name", "patterns", "codes", "words" }], "standards" }`. `words`: je Bereich `[{ "place", "word", "lat", "lon" }]`. `codes`: Kennung je Fahrzeugtyp, `standards`: dasselbe je Land, wie es mitgeliefert wird |
+| `PUT /callsigns/{key}` | `{ "patterns": { "fire", "ems", "police", "thw", "water", "mountain", "sea", "seg", "air", "police-air" … }, "codes": { "hlf-20": "49/1" }, "words": { "police": [{ "place": "Hannover", "word": "Hanno" }] } }`, alle Muster Pflicht. Ohne `words` bleiben die Kennwörter, wie sie sind. Je Bereich höchstens 300, ein Kennwort hat höchstens 30 Zeichen, ohne `lat` und `lon` sucht der Server den Ort. Ein Fahrzeugtyp ohne Eintrag in `codes` nimmt seine allgemeine Kennung. Antwort wie `GET` |
 | `POST /callsigns/renumber` | vergibt automatische Namen aller Spieler neu, selbst geschriebene bleiben. Antwort: `{ "changed": 120 }` |
 | `GET /icons` | `[{ "id", "ref", "name", "used", "createdAt" }]` |
 | `POST /icons?name=` | Bild als Anfragekörper, `Content-Type` `image/png` oder `image/jpeg`; Antwort: Liste |

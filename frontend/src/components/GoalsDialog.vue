@@ -15,7 +15,7 @@ const reached = computed(() => guide.goals.filter((g) => g.reached).length)
 function go(goal: GoalView) {
   emit('close')
   if (goal.lesson) guide.start(goal.lesson)
-  else if (goal.open) game.dialog = { kind: goal.open.kind }
+  else if (goal.open) game.dialog = { kind: goal.open.kind, tab: goal.open.tab }
 }
 function hide() {
   emit('close')

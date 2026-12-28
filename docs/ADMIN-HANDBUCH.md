@@ -120,7 +120,7 @@ Nach dem Wiedereinschalten sehen Spieler die Schilder im Verbund, sobald sie neu
 | Live-Leitstand | Leitstand ansehen | Lage aller Spieler, Einsätze erzeugen und steuern |
 | Spieler | Spieler ansehen | Suche, Spielerakte, Eingriffe |
 | Verbünde | Verbünde verwalten | Profil, Mitglieder, Kasse, Zusammenlegen, Auflösen |
-| Massenaktionen | Massenaktionen | Credits, Ausbildung oder Nachricht für viele, offene Einsätze beenden |
+| Massenaktionen | Massenaktionen | Credits, Ausbildung oder Nachricht für viele, offene Einsätze beenden, alle Fahrzeuge auf Status 2 |
 | Inhalte | Inhalte bearbeiten | Einsatzvorlagen, Fahrzeug-, Gebäude- und Lehrgangstypen |
 | Texte und Symbole | Inhalte bearbeiten | Textbausteine, Funkrufnamen, eigene Symbole, Video-Fenster |
 | Wirtschaft | Wirtschaft | Preise und Vergütung, Auswertung |
@@ -372,7 +372,7 @@ Verbundsakte, aufgeteilt in Reiter:
 
 ## Massenaktionen
 
-Empfänger: alle Spieler (einschließlich Teamkonten) oder die Mitglieder eines Verbunds.
+Empfänger: alle Spieler (einschließlich Teamkonten), die Mitglieder eines Verbunds oder einzelne Spieler (bis zu 500, über die Suche hinzufügen).
 
 | Aktion | Angaben |
 |---|---|
@@ -380,6 +380,7 @@ Empfänger: alle Spieler (einschließlich Teamkonten) oder die Mitglieder eines 
 | Ausbildung | Lehrgang, geht an das gesamte passende Personal |
 | Nachricht | Betreff und Text ins Postfach |
 | Einsätze beenden | mit voller Vergütung wie nach regulärer Abarbeitung oder ohne Belohnung, Begründung (steht nur im Audit-Log) |
+| Alle Fahrzeuge auf Status 2 | Begründung (steht nur im Audit-Log) |
 
 Ablauf: Eingaben, „Vorschau“ mit Zahl der Betroffenen, „Jetzt starten“. Der Lauf arbeitet im Hintergrund,
 übersteht Neustarts und bedenkt niemanden doppelt. Später registrierte Konten zählen nicht. Spieler, bei
@@ -387,8 +388,13 @@ denen die Aktion scheitert, stehen unter „Übersprungen“.
 Ein Lauf lässt sich nicht abbrechen oder rückgängig machen.
 
 Bei Einsätzen heißt „alle Spieler“ jeder offene Einsatz, auch Großlagen und globale Lagen. Mit einem Verbund sind es die Einsätze seiner
-Mitglieder und seine Großlagen. Alle Fahrzeuge rücken ein, wer noch vor Ort versorgt wird, wird entlassen. Einsätze, die nach dem Start
+Mitglieder und seine Großlagen, bei einzelnen Spielern nur ihre eigenen ohne Großlagen. Alle Fahrzeuge rücken ein, wer noch vor Ort versorgt wird, wird entlassen. Einsätze, die nach dem Start
 dazukommen, bleiben offen.
+
+**Alle Fahrzeuge auf Status 2** stellt jedes Fahrzeug sofort auf seine Wache, auch von der Fahrt, vom Einsatz, vom Krankenhaus, vom Lehrgang und
+aus dem Bereitstellungsraum. Vorgemerkte Folgeeinsätze entfallen, Personen an Bord gelten als übergeben. Die Einsätze bleiben offen und brauchen
+neue Fahrzeuge. Auf Status 6 bleibt, was nicht ausrücken kann: außer Dienst, außerhalb der Dienstzeit, im Umbau oder ohne genug Personal.
+Für einen Spieler geht es auch auf seiner Seite unter „Gebäude und Fahrzeuge“ mit dem Knopf „Alle Fahrzeuge auf Status 2“. Beides braucht das Recht „Massenaktionen“.
 
 ## Inhalte
 
@@ -488,6 +494,9 @@ geleert wurde, bleibt leer.
 - **Funkrufnamen:** Oben wählst du das Bundesland. „Kennung je Fahrzeugtyp“ enthält die Zahl, die im Funkrufnamen für `{kennung}` steht, mit Suche und Beispiel. Länder ohne Kennzahlen sagen den
   Fahrzeugtyp an. Ist ein Feld leer, gilt die allgemeine Funkkennung aus „Inhalte“ → „Fahrzeuge“. „Aufbau je Organisation“ ist das Muster mit den Platzhaltern `{ort}`, `{wache}`, `{kennung}`,
   `{typ}`, `{nr}`, `{nr:2}` füllt auf zwei Stellen auf. Pflicht ist `{nr}` oder `{ov}`. Mit `{ov}` teilen sich alle Spieler die Namen, wie beim THW: Er steht für die Nummer des Ortsverbands am Ort
+  - **Kennwörter nach Ort:** Landespolizei, Autobahnpolizei, Bundespolizei, Zoll und Luftrettung melden sich mit dem Kennwort ihrer Dienststelle, zum Beispiel „Hanno“ in Hannover oder „Christoph 4“. Je Bereich gibt es
+    eine Liste, eine Zeile je Eintrag. Eine Wache bekommt das Kennwort des nächsten Ortes. Die Lage neuer Orte sucht das Spiel selbst, höchstens 300 Einträge je Bereich. Im Muster steht dafür `{kennwort}`.
+    `{folge}` ergänzt erst ab dem zweiten Fahrzeug eine Nummer. Findet sich kein Eintrag, bleibt es bei „Polizei“ und dem Ort
   - „Vorlage dieses Landes einsetzen“ holt die mitgelieferten Werte zurück, erst „Speichern“ übernimmt sie
   - Änderungen gelten für neue Fahrzeuge. „Für alle Spieler neu vergeben“ benennt auch vorhandene um, außer den Namen, die Spieler selbst geschrieben haben
 - **Symbole:** PNG oder JPEG bis 1 MB, wird quadratisch auf höchstens 96 Pixel gerechnet. Zuweisen unter

@@ -755,6 +755,11 @@ public class BuildingService {
                         rs.getString(4), rs.getDouble(5), rs.getDouble(6))).list();
     }
 
+    /** Fertiges Krankenhaus, an dem Hubschrauber mit Patienten landen können. */
+    public boolean canLand(Building building) {
+        return building.beds() > 0 && catalog.buildingType(building.typeId()).landing(building.extensions());
+    }
+
     public List<Building> ofAlliance(long allianceId) {
         return db.sql(SELECT + "WHERE b.alliance_id = :id ORDER BY b.id").param("id", allianceId)
                 .query(this::map).list();

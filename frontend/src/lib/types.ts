@@ -210,6 +210,8 @@ export interface BuildingExtension {
   controlCenter?: boolean
   /** Art der Wache, nur beim Bau wählbar. */
   atBuild?: boolean
+  /** Landeplatz für Hubschrauber mit Patienten. */
+  helipad?: boolean
   /** Erweiterungen mit demselben Namen stehen im Ausbau als ein Block mit Stufen. */
   series?: string
   /** Um so viele Meter reicht das Einsatzgebiet weiter. */
@@ -1065,6 +1067,8 @@ export interface TransportOptions {
   escort?: string
   destinations: TransportDestination[]
   posts: TransportPost[]
+  /** Krankenhäuser, die für einen Hubschrauber ausscheiden, weil ihnen der Landeplatz fehlt. */
+  noPad: number
 }
 
 /** Behandlungsplatz an der Einsatzstelle, genannt nach seinem Fahrzeug. */
@@ -2881,7 +2885,7 @@ export interface Friend {
 }
 
 /** Arten echter Wachen aus OpenStreetMap. */
-export type RealStationGroup = 'fire' | 'ems' | 'police' | 'thw' | 'water' | 'mountain' | 'hospital'
+export type RealStationGroup = 'fire' | 'ems' | 'police' | 'thw' | 'water' | 'mountain' | 'hospital' | 'academy' | 'school'
 
 export type BorderKind = 'STATE' | 'DISTRICT' | 'CITY' | 'SEAT' | 'TOWN'
 

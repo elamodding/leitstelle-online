@@ -55,6 +55,7 @@ class PersonCare {
     static final String PRISONER_ROLE = "FUSTW";
 
     private final PersonRepository persons;
+    private final MissionRepository missions;
     private final VehicleRepository vehicles;
     private final BuildingService buildings;
     private final Catalog catalog;
@@ -66,11 +67,12 @@ class PersonCare {
     private final Json json;
     private final ApplicationEventPublisher events;
 
-    PersonCare(PersonRepository persons, VehicleRepository vehicles, BuildingService buildings, Catalog catalog,
+    PersonCare(PersonRepository persons, MissionRepository missions, VehicleRepository vehicles, BuildingService buildings, Catalog catalog,
                GameSettings settings, RadioService radio, PatientConditions conditions, UserService users,
                JobService jobs, Json json,
                ApplicationEventPublisher events) {
         this.persons = persons;
+        this.missions = missions;
         this.vehicles = vehicles;
         this.buildings = buildings;
         this.catalog = catalog;
@@ -209,7 +211,9 @@ class PersonCare {
             list = persons.atScene(missionId);
         }
         Map<Long, Integer> occupied = persons.atPosts(missionId);
+        Set<Long> grounded = grounded(present, list.get(0));
         List<Person> waiting = new ArrayList<>();
+        List<Person> stuck = new ArrayList<>();
         for (Person p : list) {
             if (p.state() == State.WAITING) {
                 waiting.add(p);
@@ -223,21 +227,35 @@ class PersonCare {
                 waiting.add(persons.find(p.id()).orElseThrow());
             } else {
                 occupied.merge(p.vehicleId(), 1, Integer::sum);
+                if (p.state() == State.READY && p.needsTransport() && grounded.contains(p.vehicleId())) {
+                    stuck.add(p);
+                }
             }
         }
         // Schwere Fälle zuerst, außer der Spieler zieht jemanden vor.
-        waiting.sort(Comparator.comparing((Person p) -> !p.urgent()).thenComparing(Person::severity).thenComparing(Person::id));
+        Comparator<Person> order = Comparator.comparing((Person p) -> !p.urgent()).thenComparing(Person::severity).thenComparing(Person::id);
+        waiting.sort(order);
         for (Person p : waiting) {
             if (p.waitsForDoctor() && !doctor) {
                 continue;
             }
             // Mit Sprechwunsch wartet ein Fahrzeug schon auf sein Ziel und nimmt niemanden mehr auf.
             present.stream().filter(v -> v.status() == 4 && hasRole(v, p.role())
-                            && occupied.getOrDefault(v.id(), 0) < type(v).persons()).findFirst()
+                            && occupied.getOrDefault(v.id(), 0) < type(v).persons())
+                    // Ein Hubschrauber, der nirgends landen kann, nimmt jemanden für die Klinik nur mit, wenn sonst niemand da ist.
+                    .min(Comparator.comparing((Vehicle v) -> p.needsTransport() && grounded.contains(v.id())))
                     .ifPresent(v -> {
-                        Instant until = now.plusMillis(p.remainingMs());
-                        persons.treat(p.id(), v.id(), until);
-                        jobs.schedule(TREATED_JOB, p.id(), until);
+                        treat(p, v, now.plusMillis(p.remainingMs()));
+                        occupied.merge(v.id(), 1, Integer::sum);
+                    });
+        }
+        // Erst wenn alle Wartenden versorgt sind, übernehmen freie RTW die Patienten der Hubschrauber, die nirgends landen können.
+        stuck.sort(order);
+        for (Person p : stuck) {
+            present.stream().filter(v -> !grounded.contains(v.id()) && v.status() == 4 && hasRole(v, p.role())
+                    && occupied.getOrDefault(v.id(), 0) < type(v).persons()).findFirst().ifPresent(v -> {
+                        handOver(p, now);
+                        treat(p, v, now);
                         occupied.merge(v.id(), 1, Integer::sum);
                     });
         }
@@ -248,6 +266,41 @@ class PersonCare {
             jobs.schedule(WORSEN_JOB, p.id(), at);
         });
         requestDestinations(missionId, present, now);
+    }
+
+    /** Hubschrauber, die mit Patienten kein Krankenhaus anfliegen können, weil überall der Landeplatz fehlt. */
+    private Set<Long> grounded(List<Vehicle> present, Person person) {
+        return present.stream().filter(v -> type(v).isAirborne() && hasRole(v, PATIENT_ROLE)
+                && places(v.userId(), person).stream().noneMatch(buildings::canLand)).map(Vehicle::id).collect(Collectors.toSet());
+    }
+
+    /** Eigene und Verbundsgebäude, bei freigegebenen Einsätzen auch die des Spielers, dem der Einsatz gehört. */
+    List<Building> places(long userId, Person person) {
+        List<Building> result = new ArrayList<>(buildings.usableBy(userId));
+        missions.find(person.missionId()).filter(m -> m.userId() != userId && !m.major())
+                .ifPresent(m -> result.addAll(buildings.ofUser(m.userId())));
+        return result;
+    }
+
+    private void treat(Person person, Vehicle vehicle, Instant until) {
+        persons.treat(person.id(), vehicle.id(), until);
+        jobs.schedule(TREATED_JOB, person.id(), until);
+    }
+
+    /** Ein RTW ist da: Der wartende Hubschrauber gibt ihm den Patienten und ist wieder frei. */
+    private void handOver(Person person, Instant now) {
+        Vehicle helicopter = vehicles.find(person.vehicleId()).orElseThrow();
+        persons.interrupt(person.id(), 0);
+        if (!persons.allOfVehicle(helicopter.id(), State.READY).isEmpty()) {
+            // Der nächste Patient an Bord wartet weiter, der Sprechwunsch bleibt bestehen.
+            return;
+        }
+        radio.markHandled(helicopter.id());
+        if (helicopter.status() == 5) {
+            vehicles.update(helicopter, 4, helicopter.missionId(), helicopter.positionAt(now), null, null, null);
+            radio.send(helicopter.userId(), helicopter.id(), person.missionId(), 4, "Patient an den RTW übergeben, wieder frei an der Einsatzstelle");
+            events.publishEvent(new VehicleChanged(helicopter.userId(), helicopter.id()));
+        }
     }
 
     /** Ist ein Behandlungsplatz abgebaut oder abgefahren, müssen die Patienten von dort in eine Klinik. */

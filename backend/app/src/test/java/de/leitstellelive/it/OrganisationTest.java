@@ -251,7 +251,7 @@ class OrganisationTest extends StaffFixtures {
         var times = player.get("/api/v1/missions/" + mission + "/travel-times").body();
         assertThat(times).hasSize(1);
         assertThat(times.get(0).get("vehicleId").asLong()).isEqualTo(helicopter);
-        // 1,5 km Luftlinie mit 220 km/h
+        // 1,5 km Luftlinie mit 240 km/h
         assertThat(times.get(0).get("seconds").asInt()).isBetween(22, 28);
 
         assertThat(player.alarm(mission, helicopter).body().get("alarmed")).hasSize(1);

@@ -54,7 +54,8 @@ public class TextController {
     }
 
     record PatternsRequest(@NotNull(message = "Die Muster fehlen.") Map<String, String> patterns,
-                           @NotNull(message = "Die Funkkennungen fehlen.") Map<String, String> codes) {
+                           @NotNull(message = "Die Funkkennungen fehlen.") Map<String, String> codes,
+                           Map<String, List<CallsignService.Word>> words) {
     }
 
     private static final List<Definition> DEFINITIONS = List.of(
@@ -177,9 +178,9 @@ public class TextController {
     public Callsigns saveCallsigns(@AuthenticationPrincipal SessionUser admin, @PathVariable String key,
                                    @Valid @RequestBody PatternsRequest body) {
         var before = callsigns.schemes().stream().filter(s -> s.key().equals(key)).findFirst().orElse(null);
-        callsigns.save(key, body.patterns, body.codes);
+        callsigns.save(key, body.patterns, body.codes, body.words);
         audit.log(admin, "Funkrufnamen geändert", new Target("callsigns", key, before == null ? null : before.name()),
-                null, before == null ? null : Map.of("patterns", before.patterns(), "codes", before.codes()), body);
+                null, before == null ? null : Map.of("patterns", before.patterns(), "codes", before.codes(), "words", before.words()), body);
         return callsigns();
     }
 

@@ -45,8 +45,7 @@ onBeforeUnmount(() => window.removeEventListener('resize', arrange))
 .turn { transition: rotate var(--quick); opacity: 0.7; }
 [aria-expanded='true'] .turn { rotate: 180deg; }
 @media (min-width: 1200px) {
-  .turn { position: absolute; top: 12px; right: 7px; rotate: -90deg; }
-  [aria-expanded='true'] .turn { rotate: 90deg; }
+  .turn { display: none; }
   .panel { position: fixed; z-index: 1300; display: grid; gap: 2px; width: 230px; padding: 8px; background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius-large); box-shadow: var(--shadow); animation: unfold var(--quick) var(--ease); }
   .panel > strong { padding: 4px 12px 6px; color: var(--text-muted); font: 600 15px var(--font-head); overflow: hidden; text-overflow: ellipsis; }
 }

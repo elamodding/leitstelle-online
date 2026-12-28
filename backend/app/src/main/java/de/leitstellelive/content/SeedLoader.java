@@ -129,10 +129,10 @@ public class SeedLoader implements ApplicationRunner {
                 .param("extras", n.has("extras") ? n.get("extras").toString() : "[]")
                 .param("call", n.has("call") ? n.get("call").toString() : "null").update());
         // Im Admin-Bereich geänderte Kennungen gehen vor, neue Fahrzeugtypen kommen dazu.
-        each("callsigns", n -> db.sql("INSERT INTO callsign_schemes AS s (key, name, patterns_json, codes_json) VALUES (:key, :name, :patterns::jsonb, :codes::jsonb) "
-                        + "ON CONFLICT (key) DO UPDATE SET codes_json = EXCLUDED.codes_json || s.codes_json")
+        each("callsigns", n -> db.sql("INSERT INTO callsign_schemes AS s (key, name, patterns_json, codes_json, words_json) VALUES (:key, :name, :patterns::jsonb, :codes::jsonb, :words::jsonb) "
+                        + "ON CONFLICT (key) DO UPDATE SET codes_json = EXCLUDED.codes_json || s.codes_json, words_json = EXCLUDED.words_json || s.words_json")
                 .param("key", text(n, "key")).param("name", text(n, "name"))
-                .param("patterns", n.get("patterns").toString()).param("codes", object(n, "codes")).update());
+                .param("patterns", n.get("patterns").toString()).param("codes", object(n, "codes")).param("words", object(n, "words")).update());
         catalog.reload();
     }
 

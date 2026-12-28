@@ -35,7 +35,7 @@ class PersonCareTest {
     private final Catalog catalog = mock(Catalog.class);
     private final VehicleRepository vehicles = mock(VehicleRepository.class);
     private final BuildingService buildings = mock(BuildingService.class);
-    private final PersonCare care = new PersonCare(null, vehicles, buildings, catalog, null, null, null, null, null,
+    private final PersonCare care = new PersonCare(null, null, vehicles, buildings, catalog, null, null, null, null, null,
             new Json(MAPPER), null);
 
     @Test

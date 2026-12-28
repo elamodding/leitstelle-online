@@ -438,7 +438,7 @@ export interface Team {
 }
 
 export interface BulkRequest {
-  action: 'CREDITS' | 'TRAINING' | 'MESSAGE' | 'MISSIONS'
+  action: 'CREDITS' | 'TRAINING' | 'MESSAGE' | 'MISSIONS' | 'VEHICLES'
   allianceId?: number
   amount?: number
   training?: string
@@ -849,9 +849,21 @@ export interface TextList {
 export interface CallsignScheme {
   key: string
   name: string
-  patterns: Record<Org | keyof typeof CALLSIGN_GROUPS, string>
+  patterns: Record<CallsignGroup, string>
   /** Funkkennung je Fahrzeugtyp, leer oder ohne Eintrag gilt die allgemeine des Typs. */
   codes: Record<string, string>
+  /** Kennwörter nach Ort, je Muster eine Liste. */
+  words: Partial<Record<CallsignGroup, CallsignWord[]>>
+}
+
+export type CallsignGroup = Org | keyof typeof CALLSIGN_GROUPS
+
+/** Ohne Lage sucht der Server den Ort beim Speichern. */
+export interface CallsignWord {
+  place: string
+  word: string
+  lat?: number
+  lon?: number
 }
 
 export interface Callsigns {

@@ -40,6 +40,7 @@
   "sw-kats": ["SW 2000 KatS"],
   "abc-erkw": ["ABC-ErkW", "ABC-Erkunder"],
   "cbrn-erkw": ["CBRN-ErkKW", "CBRN-Erkunder"],
+  "rettungstreppe": ["RTF", "Rettungstreppenfahrzeug", "Rettungstreppen-Fahrzeug"],
   "flf": ["Flugfeldlöschfahrzeug", "Panther", "FLF 60/120"],
   "gtlf": ["GTLF 18", "Großtanklöschfahrzeug"],
   "rtw": ["RTW-C", "Rettungstransportwagen", "Mehrzweckfahrzeug Rettungsdienst", "RTH-Zubringer RTW", "RTW-MANV"],

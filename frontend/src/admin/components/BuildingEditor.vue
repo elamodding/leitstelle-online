@@ -1,15 +1,18 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue'
 import { formatNumber } from '@/lib/format'
 import type { Building, Vehicle } from '@/lib/types'
+import { adminApi } from '../api'
 import { fits, openRow, usePart } from '../lists'
 import { useAdmin } from '../store'
 import BuildingCreate from './building/BuildingCreate.vue'
 import BuildingDetail from './building/BuildingDetail.vue'
 import EquipmentList from './building/EquipmentList.vue'
 import VehicleList from './building/VehicleList.vue'
+import ConfirmButton from './ConfirmButton.vue'
 import MoreButton from './MoreButton.vue'
 
+const RELOAD_MS = 3000
 /** Gebäude eines Spielers oder Verbunds samt Fahrzeugen. Genau eines von `userId` und `allianceId` ist gesetzt. */
 const props = defineProps<{
   buildings: Building[]
@@ -58,6 +61,17 @@ function created(id: number) {
   emit('changed')
 }
 
+let reload: ReturnType<typeof setTimeout> | undefined
+onBeforeUnmount(() => clearTimeout(reload))
+/** Läuft als Massenaktion im Hintergrund, die Liste zeigt es kurz danach. */
+async function bringHome() {
+  if (props.userId === undefined) return
+  const userIds = [props.userId]
+  if (!(await admin.run('Alle Fahrzeuge werden zurückgeholt', () => adminApi.startBulk({ action: 'VEHICLES', userIds, amount: 0, text: 'Von der Spielerseite' })))) return
+  clearTimeout(reload)
+  reload = setTimeout(() => emit('changed'), RELOAD_MS)
+}
+
 function deleted() {
   selectedId.value = undefined
   emit('changed')
@@ -72,6 +86,7 @@ function deleted() {
         <button type="button" class="btn" :aria-pressed="list === 'vehicles'" @click="list = 'vehicles'">Fahrzeuge ({{ formatNumber(vehicles.length) }})</button>
       </template>
       <input v-if="buildings.length > 5 || (vehicles?.length ?? 0) > 5" v-model="search" class="input find" type="search" placeholder="Name, Typ oder Ort" aria-label="In der Liste suchen" />
+      <ConfirmButton v-if="userId && vehicles?.length && admin.can('BULK')" title="Alle Fahrzeuge auf Status 2" text="Jedes Fahrzeug steht danach sofort auf seiner Wache, auch von der Fahrt und vom Einsatz. Offene Einsätze brauchen neue Fahrzeuge. Was gerade nicht ausrücken kann, bleibt auf Status 6." @confirm="bringHome">Alle Fahrzeuge auf Status 2</ConfirmButton>
       <button v-if="editable" type="button" class="btn btn-primary" @click="creating = true">Gebäude anlegen</button>
     </div>
     <BuildingCreate v-if="creating" :user-id="userId" :alliance-id="allianceId" :buildings="buildings" @created="created" @close="creating = false" />

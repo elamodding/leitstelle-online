@@ -159,4 +159,11 @@ class MotionTest {
             assertThat(driven.timeMs()).isBetween(route.timeMs(), route.timeMs() + 60_000);
         }
     }
+
+    /** Ein Hubschrauber ist nach wenigen Hundert Metern auf Reisetempo, auch kurze Flüge gehen schnell. */
+    @Test
+    void helicoptersReachTheirCruisingSpeedSoon() {
+        Route route = Route.straight(new LatLon(50, 11), new LatLon(50.045, 11), 240);
+        assertThat(Motion.air().drive(route).timeMs()).isLessThan(route.timeMs() + 26_000);
+    }
 }

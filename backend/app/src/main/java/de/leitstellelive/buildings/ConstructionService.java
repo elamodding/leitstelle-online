@@ -518,7 +518,9 @@ public class ConstructionService implements JobHandler {
             return new Demolition(Math.max(0, paid(building, built)), 0, freeUntil);
         }
         long price = prices.building(catalog.buildingType(building.typeId()).cost());
-        int stages = 1 + building.level() + building.extensions().size();
+        // Den Landeplatz haben viele Krankenhäuser geschenkt bekommen, er verteuert den Abriss deshalb nicht.
+        int stages = 1 + building.level() + (int) catalog.buildingType(building.typeId()).extensions().stream()
+                .filter(e -> building.extensions().contains(e.key()) && !e.helipad()).count();
         return new Demolition(0, price * settings.getLong("demolition.feePercent") * stages / 100, freeUntil);
     }
 
