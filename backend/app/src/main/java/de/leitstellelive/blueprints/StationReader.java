@@ -59,7 +59,34 @@ class StationReader {
      * @param full   die Wörter mit den Klammern zum Dienst, falls der Typ nur dort steht: „1/83-1 (RTW, 24 h)“
      * @param likely sieht nach einem Fahrzeug aus, auch wenn keines passt
      */
-    private record Entry(String text, List<String> words, List<String> full, int count, boolean likely, LineTimes times) {
+    private record Entry(String text, List<String> words, List<String> full, int count, boolean likely, LineTimes times, Section section) {
+    }
+
+    /**
+     * Überschrift wie „Rollcontainer:“, unter der nur noch steht, was darin ist.
+     *
+     * @param firm mit Doppelpunkt: Auch was das Spiel nicht kennt, gehört sicher dazu
+     */
+    private record Section(Form form, boolean firm) {
+    }
+
+    /** Eine Zeile und die Überschrift darüber, {@code null} = keine. */
+    private record Row(String text, Section section) {
+    }
+
+    /** @param words so beginnen die Bezeichnungen dieser Art */
+    private enum Form {
+        RC(List.of("rc", "rollcontainer")), AB(List.of("ab", "abrollbehaelter")), ANH(List.of("anh", "fwa", "anhaenger"));
+
+        private final List<String> words;
+
+        Form(List<String> words) {
+            this.words = words;
+        }
+
+        String label() {
+            return this == ANH ? "Anh" : name();
+        }
     }
 
     static final int MAX_LENGTH = 40_000;
@@ -106,7 +133,15 @@ class StationReader {
         NAME_HINTS.put("abschlepp", "betriebshof");
     }
 
-    private static final Map<String, List<String>> SHORT_FORMS = Map.of("Abrollbehälter", List.of("AB"), "Anhänger", List.of("Anh", "FwA"));
+    private static final Map<String, List<String>> SHORT_FORMS = Map.of("Abrollbehälter", List.of("AB"), "Anhänger", List.of("Anh", "FwA"), "Rollcontainer", List.of("RC"));
+
+    /** Unter so einer Überschrift steht oft nur noch, was darin ist: „Rollcontainer:“, darunter „Atemschutz“, „Licht“. */
+    private static final Pattern SECTION = Pattern.compile("^(?:(Roll-?\\s?container|RC)|(Abroll-?\\s?behälter|AB)|(Feuerwehranhänger|Anhänger|FwA))\\s*(?:\\([^)]{0,60}\\)\\s*)?(?::\\s*(.*)|)$",
+            Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+    private static final int MAX_CONTENT = 60;
+    /** Kommas in Klammern trennen nichts: „Boot (Mo, Mi, 8-16 Uhr)“. */
+    private static final Pattern PART = Pattern.compile("[,;](?![^()]*\\))");
+    private static final Pattern AND_MORE = Pattern.compile("[(,;]?\\s*(u\\. ?a\\. ?m?\\.?|u\\. ?v\\. ?m\\.?|usw\\.?|etc\\.?|und (vieles )?(weitere|mehr)[ns]?|\\.{2,}|…)\\)?\\s*$", Pattern.CASE_INSENSITIVE);
 
     /** @param sure eigener Name des Typs oder eine eindeutige andere Schreibweise */
     private record Alias(List<String> tokens, String key, boolean sure) {
@@ -240,7 +275,8 @@ class StationReader {
     }
 
     private static List<Entry> entries(List<String> rows) {
-        return joined(rows).stream().map(row -> {
+        return sections(joined(rows)).stream().map(line -> {
+            String row = line.text;
             int count = 1;
             String rest = LineTimes.without(DRIVE.matcher(row).replaceAll(" ")).strip();
             Matcher front = FRONT_COUNT.matcher(rest);
@@ -257,8 +293,42 @@ class StationReader {
             List<String> words = retired ? List.of() : tokens(FORMER.matcher(rest).replaceAll(" "));
             List<String> full = retired ? List.of() : tokens(FORMER.matcher(LineTimes.withoutOthers(DRIVE.matcher(row).replaceAll(" "))).replaceAll(" "));
             return new Entry(row.length() > 120 ? row.substring(0, 119) + "…" : row, words, full, Math.max(1, Math.min(MAX_COUNT, count)),
-                    VEHICLE_LIKE.matcher(row).find(), LineTimes.of(row));
+                    VEHICLE_LIKE.matcher(row).find(), LineTimes.of(row), line.section);
         }).toList();
+    }
+
+    /** Merkt sich zu jeder Zeile die Überschrift darüber. Ob sie dorthin gehört, zeigt sich erst beim Vergleich mit den Bezeichnungen. */
+    private static List<Row> sections(List<String> rows) {
+        List<Row> result = new ArrayList<>();
+        Section section = null;
+        for (String row : rows) {
+            Matcher head = SECTION.matcher(row);
+            if (head.matches()) {
+                Form form = head.group(1) != null ? Form.RC : head.group(2) != null ? Form.AB : Form.ANH;
+                String rest = head.group(4);
+                section = new Section(form, rest != null);
+                if (rest != null && !rest.isBlank()) {
+                    // „Rollcontainer: Atemschutz, Licht, Hochwasser“ steht in einer Zeile.
+                    for (String part : PART.split(AND_MORE.matcher(rest).replaceAll(""))) {
+                        // Eigene Überschrift je Teil, damit ein unbekannter die übrigen nicht mitnimmt.
+                        add(result, part, new Section(form, true));
+                    }
+                    section = null;
+                }
+                continue;
+            }
+            if (row.endsWith(":") || row.length() > MAX_CONTENT || GOODS_END.matcher(row).matches()) {
+                section = null;
+            }
+            add(result, section == null ? row : AND_MORE.matcher(row).replaceAll(""), section);
+        }
+        return result;
+    }
+
+    private static void add(List<Row> rows, String text, Section section) {
+        if (!text.isBlank()) {
+            rows.add(new Row(text.strip(), section));
+        }
     }
 
     /** Eine Klammer allein in einer Zeile gehört zum Fahrzeug darüber, wenn sie nur etwas zum Dienst sagt: „(Springerbesatzung von BF-RTW)“. */
@@ -277,17 +347,39 @@ class StationReader {
 
     private static List<Line> lines(List<Entry> entries, List<Alias> aliases) {
         List<Line> result = new ArrayList<>();
+        Section over = null;
         for (Entry entry : entries) {
-            Alias hit = match(entry.words, aliases);
-            hit = hit == null ? match(entry.full, aliases) : hit;
-            if (hit != null || entry.likely) {
-                result.add(new Line(entry.text, hit == null ? null : hit.key, entry.count, hit != null && hit.sure, entry.times.duty(), entry.times.reserve(), entry.times.note()));
+            Section section = entry.section == over ? null : entry.section;
+            Alias hit = section == null ? null : inside(entry.words, section.form, aliases);
+            boolean within = hit != null;
+            if (hit == null) {
+                hit = match(entry.words, aliases);
+                hit = hit == null ? match(entry.full, aliases) : hit;
+            }
+            if (!within && section != null) {
+                boolean complete = !entry.words.isEmpty() && section.form.words.contains(entry.words.get(0));
+                within = hit == null && !entry.likely && section.firm && !entry.words.isEmpty();
+                // Das nächste Fahrzeug beendet den Abschnitt, ohne Doppelpunkt auch jede andere Zeile.
+                over = within || complete ? over : section;
+            }
+            if (hit != null || entry.likely || within) {
+                String text = within ? section.form.label() + " " + entry.text : entry.text;
+                result.add(new Line(text, hit == null ? null : hit.key, entry.count, hit != null && hit.sure, entry.times.duty(), entry.times.reserve(), entry.times.note()));
             }
             if (result.size() >= MAX_LINES) {
                 break;
             }
         }
         return result;
+    }
+
+    /** Mit dem Kürzel der Überschrift davor muss die Bezeichnung gleich am Anfang passen. */
+    private static Alias inside(List<String> words, Form form, List<Alias> aliases) {
+        if (words.isEmpty() || form.words.contains(words.get(0))) {
+            return null;
+        }
+        return aliases.stream().filter(a -> a.tokens.size() > 1 && a.tokens.size() <= words.size() + 1 && form.words.contains(a.tokens.get(0))
+                && words.subList(0, a.tokens.size() - 1).equals(a.tokens.subList(1, a.tokens.size()))).findFirst().orElse(null);
     }
 
     /** Die längste passende Bezeichnung, damit „LF 20 KatS“ nicht als „LF 20“ gilt. */

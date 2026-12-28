@@ -85,6 +85,7 @@ final class DiscordSetup {
     static final String ADS = "channel:ads";
     static final String TIKTOK = "channel:tiktok";
     static final String CREATORS = "channel:creators";
+    static final String SITES = "channel:sites";
     static final String TICKETS = "category:tickets";
     static final String LOG = "channel:log";
     static final String TICKET_BOARD = "channel:ticketboard";
@@ -191,6 +192,9 @@ final class DiscordSetup {
         message("text:rules", rules, "regeln", embed(options.rules()), List.of());
         List<Button> links = new ArrayList<>();
         url.ifPresent(address -> links.add(Button.link(address, "Zum Spiel").withEmoji(Emoji.fromUnicode("🌐"))));
+        if (options.life().sites().on()) {
+            links.add(link("🌐", "Alle Links", channel(SITES, start, DiscordSites.NAME, DiscordSites.TOPIC, Access.READ, true)));
+        }
         links.add(link("📜", "Regeln", rules));
         links.add(link("🎭", "Rollen", picks(start)));
         if (options.link().on()) {

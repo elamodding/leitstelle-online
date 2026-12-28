@@ -6,18 +6,8 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.OptionalLong;
-import java.util.Set;
-import net.dv8tion.jda.api.EmbedBuilder;
-import net.dv8tion.jda.api.Permission;
 import net.dv8tion.jda.api.entities.Guild;
-import net.dv8tion.jda.api.entities.Role;
-import net.dv8tion.jda.api.entities.channel.concrete.Category;
-import net.dv8tion.jda.api.entities.channel.concrete.TextChannel;
 import net.dv8tion.jda.api.entities.channel.middleman.StandardGuildMessageChannel;
-import net.dv8tion.jda.api.exceptions.ErrorResponseException;
-import net.dv8tion.jda.api.requests.ErrorResponse;
-import net.dv8tion.jda.api.requests.restaction.ChannelAction;
 import net.dv8tion.jda.api.utils.MarkdownSanitizer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -41,15 +31,17 @@ class DiscordCreators {
     private final CreatorService creators;
     private final DiscordSettings settings;
     private final GameAddress address;
+    private final DiscordNotices notices;
     private volatile Instant next = Instant.MIN;
     /** Was zuletzt geschrieben wurde, damit Unverändertes nicht noch einmal hinausgeht. */
     private volatile List<String> shown = List.of();
     private volatile long channelId;
 
-    DiscordCreators(CreatorService creators, DiscordSettings settings, GameAddress address) {
+    DiscordCreators(CreatorService creators, DiscordSettings settings, GameAddress address, DiscordNotices notices) {
         this.creators = creators;
         this.settings = settings;
         this.address = address;
+        this.notices = notices;
     }
 
     void tick(Guild guild) {
@@ -57,7 +49,8 @@ class DiscordCreators {
             return;
         }
         next = Instant.now().plus(PAUSE);
-        StandardGuildMessageChannel channel = channel(guild);
+        // Ältere Server haben ihre Nachrichtenkanäle noch im Bereich „Start“.
+        StandardGuildMessageChannel channel = notices.channel(guild, DiscordSetup.CREATORS, NAME, TOPIC, List.of("category:news", "category:start"), null);
         if (channel == null || !channel.canTalk()) {
             return;
         }
@@ -66,7 +59,8 @@ class DiscordCreators {
             return;
         }
         for (int i = 0; i < pages.size(); i++) {
-            write(channel, TEXT + (i + 1), i == 0 ? "🎬 Unsere Creator" : null, pages.get(i));
+            notices.write(channel, TEXT + (i + 1), DiscordEmbeds.of(channel.getJDA().getSelfUser(), settings.options().rgb())
+                    .setTitle(i == 0 ? "🎬 Unsere Creator" : null).setDescription(pages.get(i)), List.of());
         }
         // Sind es weniger Seiten als zuvor, verschwinden die übrigen.
         for (Map.Entry<String, Long> old : settings.objects(guild.getIdLong(), TEXT).entrySet()) {
@@ -77,34 +71,6 @@ class DiscordCreators {
         }
         channelId = channel.getIdLong();
         shown = pages;
-    }
-
-    /** Auf schon eingerichteten Servern kommt der Kanal von selbst dazu. Hat ihn jemand gelöscht, bleibt er weg. */
-    private StandardGuildMessageChannel channel(Guild guild) {
-        OptionalLong known = settings.object(guild.getIdLong(), DiscordSetup.CREATORS);
-        if (known.isPresent()) {
-            return guild.getChannelById(StandardGuildMessageChannel.class, known.getAsLong());
-        }
-        OptionalLong news = settings.object(guild.getIdLong(), "category:news");
-        // Ältere Server haben ihre Nachrichtenkanäle noch im Bereich „Start“.
-        OptionalLong area = news.isPresent() ? news : settings.object(guild.getIdLong(), "category:start");
-        Category category = area.isPresent() ? guild.getCategoryById(area.getAsLong()) : null;
-        if (category == null || !guild.getSelfMember().hasPermission(Permission.MANAGE_CHANNEL, Permission.MANAGE_ROLES)) {
-            return null;
-        }
-        ChannelAction<TextChannel> action = guild.createTextChannel(NAME, category).setTopic(TOPIC)
-                .addPermissionOverride(guild.getPublicRole(), Set.of(), DiscordSetup.WRITE)
-                .addPermissionOverride(guild.getSelfMember(), DiscordSetup.TALK, Set.of());
-        for (String key : DiscordSetup.STAFF) {
-            OptionalLong id = settings.object(guild.getIdLong(), key);
-            Role role = id.isPresent() ? guild.getRoleById(id.getAsLong()) : null;
-            if (role != null) {
-                action = action.addPermissionOverride(role, DiscordSetup.TALK, Set.of());
-            }
-        }
-        TextChannel channel = action.complete();
-        settings.remember(guild.getIdLong(), DiscordSetup.CREATORS, channel.getIdLong());
-        return channel;
     }
 
     private List<String> pages() {
@@ -127,22 +93,5 @@ class DiscordCreators {
         }
         pages.add(page.toString().strip());
         return pages;
-    }
-
-    private void write(StandardGuildMessageChannel channel, String key, String title, String text) {
-        EmbedBuilder embed = DiscordEmbeds.of(channel.getJDA().getSelfUser(), settings.options().rgb()).setTitle(title).setDescription(text);
-        OptionalLong known = settings.object(channel.getGuild().getIdLong(), key);
-        if (known.isPresent()) {
-            try {
-                channel.editMessageEmbedsById(known.getAsLong(), embed.build()).complete();
-                return;
-            } catch (ErrorResponseException e) {
-                // Gelöscht oder in einem inzwischen neu angelegten Kanal: neu schreiben.
-                if (e.getErrorResponse() != ErrorResponse.UNKNOWN_MESSAGE && e.getErrorResponse() != ErrorResponse.UNKNOWN_CHANNEL) {
-                    throw e;
-                }
-            }
-        }
-        settings.remember(channel.getGuild().getIdLong(), key, channel.sendMessageEmbeds(embed.build()).complete().getIdLong());
     }
 }

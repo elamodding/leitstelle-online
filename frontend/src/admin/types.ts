@@ -1118,6 +1118,7 @@ export interface DiscordOptions {
     counters: boolean
     weekly: boolean
     polls: boolean
+    sites: { on: boolean; more: string[] }
     creators: boolean
     /** Kanal, in dem die KI Fragen beantwortet, dazu eigene Hinweise des Teams. */
     questions: { on: boolean; perHour: number; perDay: number; hours: number; notes: string[] }

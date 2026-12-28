@@ -21,7 +21,7 @@ class BlueprintTest extends IntegrationTest {
             Florian Musterstadt 1/33-1 - DLA(K) 23/12
             Florian Musterstadt 1/65-1 - WLF
             AB-Atemschutz
-            RC Pumpe Phantasie
+            RC Phantasie
             Impressum und Datenschutz
             """;
 
@@ -120,7 +120,7 @@ class BlueprintTest extends IntegrationTest {
         assertThat(reading.get("lines").findValuesAsText("key")).containsExactly("elw-1", "hlf-20", "lf-20-kats", "dlk-23", "wlf", "ab-atemschutz");
         assertThat(reading.get("lines").get(2).get("count").asInt()).isEqualTo(2);
         // Die unbekannte Zeile bleibt sichtbar, damit der Spieler sie selbst zuordnet.
-        assertThat(reading.get("lines").get(6).get("text").asText()).isEqualTo("RC Pumpe Phantasie");
+        assertThat(reading.get("lines").get(6).get("text").asText()).isEqualTo("RC Phantasie");
         assertThat(reading.get("lines")).hasSize(7);
     }
 
@@ -283,6 +283,11 @@ class BlueprintTest extends IntegrationTest {
         expected.put("AB-Atem- und Strahlenschutz", "ab-atem-strahlenschutz");
         expected.put("AB-Universal", "ab-universal");
         expected.put("AB-Kommunikation", "ab-kommunikation");
+        expected.put("FwA Rüst", "anh-th");
+        expected.put("FwA Ölsperre", "anh-oelsperre");
+        expected.put("Florian Waldheim 11/36-01 - TLK 23/12", "dlk-23");
+        expected.put("FwA Transport", "anh-transport");
+        expected.put("FwA Jugendfeuerwehr", "anh-jugend");
         expected.put("2x Anh-MGV", "anh-luefter");
         JsonNode reading = ok(player.post("/api/v1/blueprints/read", Map.of("text", "Berufsfeuerwehr\n" + String.join("\n", expected.keySet()), "type", "feuerwache")));
         Map<String, String> found = new java.util.LinkedHashMap<>();
@@ -290,8 +295,58 @@ class BlueprintTest extends IntegrationTest {
         assertThat(found).isEqualTo(expected);
         assertThat(reading.get("lines").get(expected.size() - 1).get("count").asInt()).isEqualTo(2);
         JsonNode draft = ok(player.post("/api/v1/blueprints/draft", plan(item("uhf", 1), item("wlf", 2), item("ab-strab", 1), item("ab-pumpen", 1), item("ab-hochvolt", 1), item("ab-kommunikation", 1),
-                item("lf-20", 1), item("anh-kippmulde", 1))));
+                item("lf-20", 1), item("anh-kippmulde", 1), item("anh-oelsperre", 1), item("anh-transport", 1), item("anh-jugend", 1))));
         assertThat(draft.get("dropped")).as("%s", draft.get("dropped")).isEmpty();
+    }
+
+    @Test
+    void readsWhatStandsBelowAHeadingForRollingContainers() {
+        JsonNode reading = ok(player.post("/api/v1/blueprints/read", Map.of("text", """
+                Florian Crottendorf 11/01 - ELW 1
+                Florian Crottendorf 24/01 - TLF 20/40-SL
+                Florian Crottendorf 40/01 - LF 8/6
+                Florian Crottendorf 33/01 - DLA (K) 23/12
+                Florian Crottendorf 64/01 - SW 1000
+                Florian Crottendorf 70/01 - GW-L
+
+                Rollcontainer:
+                Atemschutz
+                technische Hilfe
+                Licht
+                Tragkraftspritze
+                Hochwasser
+                u.a.
+                """, "type", "feuerwache")));
+        assertThat(reading.get("lines").findValuesAsText("key")).containsExactly("elw-1", "tlf-20-40-sl", "lf-8-6", "dlk-23", "sw-1000", "gw-l1",
+                "rc-atemschutz", "rc-ruest", "rc-licht", "rc-tragkraftspritze", "rc-unwetter");
+        assertThat(reading.get("lines")).hasSize(11);
+        JsonNode draft = ok(player.post("/api/v1/blueprints/draft", plan(item("gw-l1", 1), item("rc-atemschutz", 1), item("rc-ruest", 1), item("rc-licht", 1),
+                item("rc-tragkraftspritze", 1), item("rc-unwetter", 1))));
+        assertThat(draft.get("dropped")).as("%s", draft.get("dropped")).isEmpty();
+        // In einer Zeile, mit Anzahl, und danach geht es mit normalen Fahrzeugen weiter.
+        JsonNode other = ok(player.post("/api/v1/blueprints/read", Map.of("type", "feuerwache", "text", """
+                Rollcontainer: 2x Licht, Schlauch, Gefahrgut usw.
+                MTW
+                Abrollbehälter:
+                Atemschutz
+                AB-Bau
+                Rüst
+                Rollcontainer
+                RC Öl
+                Licht
+                LF 10
+                """)));
+        assertThat(other.get("lines").findValuesAsText("key")).containsExactly("rc-licht", "rc-schlauch", "rc-gefahrgut", "mtf", "ab-atemschutz", "ab-bau", "ab-ruest", "rc-oel", "rc-licht", "lf-10");
+        assertThat(other.get("lines").get(0).get("count").asInt()).isEqualTo(2);
+        // „FwA: Boot“ gibt es nur als „FwA“, und Kommas in der Klammer trennen nichts.
+        JsonNode boat = ok(player.post("/api/v1/blueprints/read", Map.of("type", "feuerwache", "text", "FwA: Boot (Mo, Mi, 8-16 Uhr), Schaum, Phantasie\nDrehleiter")));
+        assertThat(boat.get("lines")).hasSize(4);
+        assertThat(boat.get("lines").findValuesAsText("key")).containsExactly("anh-mzb", "anh-sonderloeschmittel", "dlk-23");
+        assertThat(boat.get("lines").get(2).get("text").asText()).isEqualTo("Anh Phantasie");
+        // Ein Menü der Homepage ist keine Fahrzeugliste.
+        JsonNode menu = ok(player.post("/api/v1/blueprints/read", Map.of("type", "feuerwache", "text", "LF 10\nAnhänger\nÖlsperre\nMannschaft\nJugendfeuerwehr\nKontakt\nStand: 12.03.2024")));
+        assertThat(menu.get("lines").findValuesAsText("key")).containsExactly("lf-10", "anh-oelsperre");
+        assertThat(menu.get("lines")).hasSize(2);
     }
 
     @Test

@@ -1484,7 +1484,7 @@ class DiscordTest extends AdminFixtures {
         assertThat(places(4)).startsWith("Auf einen Blick", "Leitstelle", "Neuigkeiten", "Mitmachen", "Gemeinschaft")
                 .endsWith("Funkkreise", "Eigene Funkkreise", "Team", "Tickets", "Protokolle");
         assertThat(places(2)).startsWith("spiel.example.org", "Im Spiel", "Einsätze", "Mitglieder");
-        assertThat(places(0)).startsWith("willkommen", "regeln", "rollen", "konto-verknüpfen", "ticket-eröffnen", "frag-die-ki", "ankündigungen", "updates");
+        assertThat(places(0)).startsWith("willkommen", "regeln", "alle-links", "rollen", "konto-verknüpfen", "ticket-eröffnen", "frag-die-ki", "ankündigungen", "updates");
         assertThat(discord.channel("ankündigungen").get("id").asText()).as("umgezogen, nicht neu").isEqualTo(news);
         assertThat(discord.channel("ankündigungen").get("parent_id").asText()).isEqualTo(id("Neuigkeiten"));
         assertThat(discord.channel("spiel.example.org").get("permission_overwrites")).anyMatch(o -> (o.get("deny").asLong() & 1L << 20) != 0);
@@ -1965,6 +1965,36 @@ class DiscordTest extends AdminFixtures {
         minute();
         assertThat(posts("creator")).singleElement().satisfies(m -> assertThat(m.toString()).contains("1 Spieler · 1 neu und 1 aktiv"));
         db.sql("DELETE FROM creator_codes").update();
+    }
+
+    @Test
+    void allLinksStandInOneChannelAndStayCurrent() {
+        Object list = ReflectionTestUtils.getField(bot, "siteList");
+        connect();
+        setup();
+        // Wie auf einem Server, der vor dem Update eingerichtet wurde.
+        db.sql("DELETE FROM discord_objects WHERE key LIKE '%:sites'").update();
+        discord.channels.remove(discord.channel("alle-links").get("id").asText());
+        settings.set("sites.forum.address", "https://forum.spiel.example");
+        settings.set("sites.forum.shown", "ON");
+        settings.set("sites.wiki.shown", "OFF");
+        settings.set("donation.open", false);
+        settings.set("sites.donation.address", "https://spende.spiel.example");
+        settings.set("sites.donation.shown", "ON");
+        try {
+            ReflectionTestUtils.setField(list, "next", java.time.Instant.MIN);
+            minute();
+            assertThat(posts("alle-links")).singleElement().satisfies(m -> assertThat(m.toString()).contains("https://forum.spiel.example").doesNotContain("spende.spiel", "Wiki"));
+            settings.set("donation.open", true);
+            ReflectionTestUtils.setField(list, "next", java.time.Instant.MIN);
+            minute();
+            assertThat(posts("alle-links")).singleElement().satisfies(m -> assertThat(m.toString()).contains("https://forum.spiel.example", "https://spende.spiel.example"));
+        } finally {
+            settings.set("sites.forum.address", "");
+            settings.set("sites.donation.address", "");
+            settings.set("donation.open", false);
+            List.of("forum", "wiki", "donation").forEach(k -> settings.set("sites." + k + ".shown", "AUTO"));
+        }
     }
 
     @Test
