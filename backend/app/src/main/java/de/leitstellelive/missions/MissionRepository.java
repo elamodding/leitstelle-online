@@ -75,6 +75,13 @@ class MissionRepository {
                     : Math.max(0, Math.round(Duration.between(now, workEndsAt).toMillis() * workSpeed));
         }
 
+        /** @param work Arbeit nach den Abschnitten bei Tempo 1 @return geschaffter Teil von Abschnitten und Arbeit, 0 bis 1 */
+        double doneAt(Instant now, long work) {
+            long total = work + phases.stream().mapToLong(Phase::totalMs).sum();
+            long rest = Math.min(work, remainingAt(now)) + phases.stream().mapToLong(p -> Math.min(p.totalMs(), p.remainingAt(now))).sum();
+            return Math.max(0, 1 - (double) rest / total);
+        }
+
         /** Als Notruf eingegangen und noch von niemandem vor Ort geprüft. */
         /** Aus einem Verbandsevent, sonst ist ein Einsatz mit {@code major} eine Großlage. */
         boolean isAllianceEvent() {
@@ -454,9 +461,10 @@ class MissionRepository {
                 .param("id", id).update();
     }
 
-    /** War schon einmal ein Fahrzeug vor Ort? */
-    boolean hadArrival(long id) {
-        return db.sql("SELECT first_arrival_at IS NOT NULL FROM missions WHERE id = :id").param("id", id).query(Boolean.class).single();
+    /** Begann die Arbeit schon vor diesem Zeitpunkt? */
+    boolean startedBefore(long id, Instant at) {
+        return db.sql("SELECT coalesce(started_at <= :at, false) FROM missions WHERE id = :id").param("at", ts(at)).param("id", id)
+                .query(Boolean.class).single();
     }
 
     /** Für die Hilfsfrist zählt nur die erste Ankunft. */

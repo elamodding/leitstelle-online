@@ -187,7 +187,7 @@ export interface MissionContent {
   requirements: Requirement[]
   durationSeconds: number
   credits: number
-  unlock?: { buildings?: Record<string, number>; vehicles?: number; extensions?: string[] }
+  unlock?: { buildings?: Record<string, number>; anyBuildings?: string[]; vehicles?: number; extensions?: string[] }
   /** Schlüssel aus lib/places.ts. */
   locationTypes?: string[]
   weight?: number

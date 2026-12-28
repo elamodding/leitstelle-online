@@ -2,6 +2,13 @@
 
 Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 
+## 0.101.2
+
+- **Einsätze nach einem Update:** Bezahlt wird nur noch die geleistete Arbeit, nicht mehr jeder Einsatz mit einem Fahrzeug auf der Anfahrt. Das gilt schon für dieses Update. Voll bezahlt wird fertige Arbeit und solche, die seit mindestens 60 Minuten
+  läuft und mindestens zur Hälfte geschafft ist, sonst gibt es den geschafften Anteil. Wer nur anfährt, bekommt nichts. Beides stellt ihr unter „System“ → „Spieleinstellungen“ → „Updates“ ein
+- **Stichtag:** Es zählt der Moment, in dem die neue Version startet. Die wenigen Minuten der Installation laufen für die Arbeit also mit
+- Die Datenbankmigration V162 läuft automatisch. Sanitätseinsätze, die ihr selbst geändert habt, bleiben, wie sie sind
+
 ## 0.101.0
 
 - **3D-Karte:** Spieler können sie selbst zuschalten, die normale Karte bleibt Standard. Für alle abschalten geht unter „Funktionen“

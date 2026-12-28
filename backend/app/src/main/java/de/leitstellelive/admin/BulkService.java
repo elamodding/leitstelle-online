@@ -38,7 +38,7 @@ public class BulkService implements JobHandler {
      * @param userIds    nur diese Spieler, {@code null} = alle
      * @param text       Begründung oder Text der Nachricht
      * @param reward     beendete Einsätze werden voll vergütet, {@code null} bei anderen Aktionen
-     * @param handled    mit {@code reward}: nur Einsätze in Bearbeitung werden vergütet, alle anderen enden ohne
+     * @param handled    mit {@code reward}: vergütet wird nur die geleistete Arbeit, wie nach einem Update
      */
     public record Request(Action action, Long allianceId, long amount, String training, String title, String text,
                           Long rankFrom, Long rankTo, List<Long> userIds, Boolean reward, Boolean handled) {

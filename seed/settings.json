@@ -305,6 +305,8 @@
   "updates.plannedAt": null,
   "updates.noticeMinutes": 60,
   "updates.finishMissions": true,
+  "updates.fullMinutes": 60,
+  "updates.enrouteShare": 0,
   "updates.seenVersion": null,
   "economy.buildingCostFactor": 1.0,
   "economy.vehicleCostFactor": 1.0,

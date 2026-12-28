@@ -32,5 +32,7 @@ describe('Eigene Einsätze', () => {
     const choices = { templates: [], roles: [], trainings: [], departments: [], capabilities: [], buildings: [{ key: 'wache', name: 'Feuerwache', extensions: [{ key: 'e', name: 'Wasserrettung' }] }] }
     const lines = describeOrigin({ ...emptyMission('fire'), unlock: { buildings: { wache: 2 }, extensions: ['e'] }, locationTypes: ['SCHOOL'] }, choices)
     expect(lines).toEqual([{ label: 'Entsteht bei', text: '2× Feuerwache' }, { label: 'Mit Erweiterung', text: 'Wasserrettung' }, { label: 'Orte', text: 'Schule' }, { label: 'Häufigkeit', text: '15' }])
+    const any = describeOrigin({ ...emptyMission('fire'), unlock: { anyBuildings: ['wache', 'ov'] } }, choices)
+    expect(any[0]).toEqual({ label: 'Entsteht bei', text: 'Feuerwache oder ov' })
   })
 })

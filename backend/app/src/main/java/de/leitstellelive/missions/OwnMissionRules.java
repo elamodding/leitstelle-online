@@ -275,7 +275,7 @@ final class OwnMissionRules {
         if (data.path("patients").isObject() && data.path("patients").path("departments").isEmpty()) {
             return "Wähle für die Verletzten mindestens eine Fachabteilung.";
         }
-        if (data.path("unlock").path("buildings").isEmpty()) {
+        if (data.path("unlock").path("buildings").isEmpty() && data.path("unlock").path("anyBuildings").isEmpty()) {
             return "Wähle mindestens ein Gebäude, bei dem der Einsatz entsteht.";
         }
         if (data.path("locationTypes").isEmpty()) {

@@ -176,6 +176,14 @@
               "minimum": 1
             }
           },
+          "anyBuildings": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z0-9-]+$"
+            },
+            "minItems": 1
+          },
           "vehicles": {
             "type": "integer",
             "minimum": 1

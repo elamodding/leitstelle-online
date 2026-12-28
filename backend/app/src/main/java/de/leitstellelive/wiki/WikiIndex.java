@@ -177,6 +177,11 @@ class WikiIndex {
                             needed.add(b);
                         }
                     });
+                    t.unlock().path("anyBuildings").forEach(b -> {
+                        if (places.contains(b.asText())) {
+                            needed.add(b.asText());
+                        }
+                    });
                     return entry(Section.MISSIONS, t.key(), t.keyword(), "", t.org(), k.group, List.of(t.procedure() == Catalog.Procedure.GUARD ? t.durationSeconds() : Math.round(t.durationSeconds() / factor), words.credits(t)), List.copyOf(needed));
                 }).toList();
     }

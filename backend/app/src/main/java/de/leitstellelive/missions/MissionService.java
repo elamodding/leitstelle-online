@@ -69,6 +69,10 @@ import org.springframework.transaction.support.TransactionTemplate;
 public class MissionService {
 
     private static final Logger log = LoggerFactory.getLogger(MissionService.class);
+    /** Mit weniger Arbeit gibt es nach einem Update nichts. */
+    private static final double MIN_DONE = 0.1;
+    /** So viel muss mindestens geschafft sein, damit eine lange laufende Arbeit voll bezahlt wird. */
+    private static final double FULL_DONE = 0.5;
     static final String FINISH_JOB = "mission.finish";
     static final String NOT_READY_JOB = "vehicle.notReady";
     static final String DOCTOR_JOB = "vehicle.doctor";
@@ -1218,16 +1222,19 @@ public class MissionService {
 
     /** Schließt einen gesperrten Einsatz mit Vergütung ab. */
     void complete(Mission mission, Instant now) {
-        complete(mission, now, false);
+        complete(mission, now, false, 1);
     }
 
-    /** @param early vor dem Ende der Arbeit: Auch Fahrzeuge auf dem Weg dorthin zählen für die Aufteilung */
-    private void complete(Mission mission, Instant now, boolean early) {
+    /**
+     * @param early vor der Ankunft: Auch Fahrzeuge auf dem Weg dorthin zählen für die Aufteilung
+     * @param part  verdienter Teil der Vergütung, 1 nach getaner Arbeit
+     */
+    private void complete(Mission mission, Instant now, boolean early, double part) {
         long missionId = mission.id();
         care.clearPosts(missionId, now);
         long led = leadership(mission);
-        long bonus = led + extraCredits(mission) + depot.credits(mission) + seizure(mission, now) + boards.bonus(mission, now);
-        Map<Long, Long> shares = boosters.boosted(shares(mission, mission.credits() + bonus, led > 0, early));
+        long bonus = led + extraCredits(mission) + depot.credits(mission) + (part < 1 ? 0 : seizure(mission, now)) + boards.bonus(mission, now);
+        Map<Long, Long> shares = boosters.boosted(shares(mission, Math.round((mission.credits() + bonus) * part), led > 0, early));
         int before = 0;
         for (Vehicle vehicle : vehicles.ofMission(missionId)) {
             missions.setVehicleState(missionId, vehicle.id(), "RELEASED");
@@ -1238,7 +1245,8 @@ public class MissionService {
         }
         dropFollowers(missionId, v -> true);
         missions.close(missionId, State.DONE, now);
-        treasury.income(shares, (mission.global() ? "Globale Großschadenslage: " : mission.isAllianceEvent() ? "Verbandsevent: " : mission.major() ? "Großlage: " : "Einsatz: ") + mission.keyword(), "mission",
+        treasury.income(shares, (mission.global() ? "Globale Großschadenslage: " : mission.isAllianceEvent() ? "Verbandsevent: " : mission.major() ? "Großlage: " : "Einsatz: ") + mission.keyword()
+                        + (part < 1 ? " (Update, " + Math.round(100 * part) + " %)" : ""), "mission",
                 missionId);
         events.publishEvent(new MissionFinished(mission.userId(), mission.allianceId(), mission.global(), missionId, true, shares));
     }
@@ -1389,14 +1397,38 @@ public class MissionService {
         return false;
     }
 
-    /** Beendet einen gesperrten Einsatz vorzeitig: vergütet, wenn jemand dorthin unterwegs ist oder schon da war, sonst ohne. */
+    /**
+     * Beendet einen gesperrten Einsatz nach einem Update. Bezahlt wird die geleistete Arbeit, sonst lohnte es sich, kurz vorher viele
+     * Einsätze zu sammeln und nur je ein Fahrzeug loszuschicken.
+     */
     void wrapUp(Mission mission, Instant now) {
-        if (isWorkedOn(mission) || missions.hadArrival(mission.id())) {
-            care.dismissAll(mission.id());
-            complete(mission, now, true);
-        } else {
+        double done = earned(mission, now);
+        boolean onTheWay = done == 0 && (!vehicles.ofMission(mission.id()).isEmpty() || !vehicles.followersOf(mission.id()).isEmpty());
+        double share = onTheWay ? settings.getLong("updates.enrouteShare") / 100.0 : done;
+        if (share <= 0) {
             abort(mission, now);
+            return;
         }
+        care.dismissAll(mission.id());
+        complete(mission, now, onTheWay, Math.min(1, share));
+    }
+
+    /** Welcher Teil der Vergütung ist verdient? 0, solange nicht genug Kräfte da waren oder niemand mehr da ist. */
+    private double earned(Mission mission, Instant now) {
+        long id = mission.id();
+        if (present(id).isEmpty() && containers.ofMission(id).isEmpty()) {
+            return 0;
+        }
+        if (isWorkDone(mission)) {
+            return 1;
+        }
+        boolean running = mission.workEndsAt() != null || mission.phases().stream().anyMatch(p -> p.endsAt() != null);
+        double done = mission.doneAt(now, phases.workAfter(mission.phases(), mission.durationSeconds()));
+        // Eine Absicherung bringt ihre Credits immer nur für die gestandene Zeit.
+        if (running && done >= FULL_DONE && !mission.guard() && missions.startedBefore(id, now.minus(Duration.ofMinutes(settings.getLong("updates.fullMinutes"))))) {
+            return 1;
+        }
+        return done < MIN_DONE ? 0 : done;
     }
 
     /** Bricht einen gesperrten Einsatz ohne Vergütung ab. */

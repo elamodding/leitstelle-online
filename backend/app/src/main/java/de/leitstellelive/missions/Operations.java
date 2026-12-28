@@ -200,7 +200,7 @@ public class Operations implements JobHandler {
     }
 
     /**
-     * Beendet einen offenen Einsatz nach einem Update. Vergütet werden nur Einsätze in Bearbeitung, Kontrollstellen wie beim Beenden
+     * Beendet einen offenen Einsatz nach einem Update. Vergütet wird die geleistete Arbeit, Kontrollstellen wie beim Beenden
      * durch den Spieler nach der gestandenen Zeit.
      */
     @Transactional

@@ -213,6 +213,7 @@ public class WorldService {
         limits.put("reliefBonus", settings.getLong("plans.reliefPercent"));
         limits.put("exercisesPerDay", settings.getLong("exercise.perDay"));
         limits.put("updateNoticeMinutes", settings.getLong("updates.noticeMinutes"));
+        limits.put("updateFinishes", settings.getBoolean("updates.finishMissions") ? 1 : 0);
         limits.put("ticketImages", settings.getLong("tickets.images"));
         limits.put("dispatcherCost", settings.getLong("dispatch.hireCost"));
         Map<String, Boolean> features = new TreeMap<>();

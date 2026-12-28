@@ -1,5 +1,32 @@
 # Changelog
 
+## 0.101.2
+
+Feuerwachen mit einem GW-San bekommen jetzt auch die passenden Einsätze, ganz ohne Ortsverband. Und wenn ein Update alle Einsätze beendet, wird ab sofort die geleistete Arbeit bezahlt.
+
+Stand 2026-12-28.
+
+### Neu
+
+- **Sanitätseinsätze für die Feuerwache:** Steht auf deiner Feuerwache ein GW-San, brauchst du für diese vier Einsätze keinen Ortsverband Rettungsdienst mehr: „Sanitätsdienst beim Konzert“, „Hilfsstelle auf dem Volksfest“, „Kreislaufprobleme beim Volkslauf“ und „Viele Erkrankte nach Kantinenessen“. Mit einem Ortsverband bekommst du sie wie bisher
+- **Was du dafür brauchst:** Wie bei jedem Einsatz müssen die nötigen Fahrzeuge in deinem Fuhrpark sein. Unter „Mögliche Einsätze“ steht, was dir noch fehlt
+
+### Geändert
+
+- **Konzert und Volksfest:** Hier zählt jetzt jeder Krankentransportwagen, nicht mehr nur der KTW Typ B aus dem Ortsverband. Einen normalen KTW kaufst du auf der Feuerwache mit der Erweiterung „Rettungsdienst“ oder auf der Rettungswache
+- **Weiterhin nur mit Ortsverband:** Große Behandlungsplätze und das Drachenbootrennen verlangen Fahrzeuge, die es nur dort gibt, zum Beispiel den GW-Betreuung, den GW-TuS oder den Gerätewagen Behandlungsplatz
+- **Einsätze beim Update:** Nach einem Update beendet das Spiel einmal alle offenen Einsätze. Bisher reichte dafür ein Fahrzeug auf der Anfahrt, und es gab die volle Vergütung. Ab jetzt zählt, was deine Kräfte vor Ort schon geschafft haben
+- **Volle Vergütung beim Update:** Die Arbeit ist fertig, zum Beispiel warten nur noch Patienten auf den Transport. Oder sie läuft schon mindestens eine Stunde und ist mindestens zur Hälfte geschafft
+- **Anteilige Vergütung beim Update:** Die Arbeit läuft. Ist sie zu 40 Prozent geschafft, bekommst du 40 Prozent. Bei Absicherungen und Kontrollstellen zählt immer die gestandene Zeit
+- **Keine Vergütung beim Update:** Es ist noch niemand vor Ort, es fehlen noch Fahrzeuge und die Arbeit hat nicht begonnen, oder weniger als ein Zehntel ist geschafft
+- **Gilt für alle Einsätze:** Freigegebene Einsätze, Großlagen, Verbandsevents und globale Lagen werden genauso abgerechnet, erst danach wird unter allen geteilt, die vor Ort waren. Im Kassenbuch steht der Anteil hinter dem Einsatz
+- **Hinweis vor dem Update:** Der Hinweis oben im Spiel sagt jetzt dazu, dass offene Einsätze enden und nur geleistete Arbeit bezahlt wird. So kannst du laufende Einsätze noch abschließen
+
+### Für das Team
+
+- **Eigene Einsätze und Vorlagen:** Im Formular für Einsätze gibt es die neue Auswahl „Von diesen Gebäuden genügt eines“. So entsteht ein Einsatz zum Beispiel bei einem Ortsverband oder einer Feuerwache. Die bisherigen Felder verlangen weiterhin alle eingetragenen Gebäude
+- **Vergütung beim Update einstellen:** Unter „System“ → „Spieleinstellungen“ → „Updates“ legt ihr fest, nach wie vielen Minuten Arbeit es die volle Vergütung gibt, ab Werk 60, und wie viel Prozent es gibt, wenn nur Fahrzeuge unterwegs sind, ab Werk 0. Dort lässt sich das Beenden auch ganz abschalten
+
 ## 0.101.1
 
 Den GW-San gibt es jetzt auch auf Feuerwachen mit Rettungsdienst.

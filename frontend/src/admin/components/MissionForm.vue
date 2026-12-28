@@ -41,8 +41,9 @@ function addReinforcement() {
 }
 const EXTRAS = [['TOW', 'Abschleppdienst'], ['PSNV', 'Krisenintervention'], ['CARE', 'Betreuungsdienst'], ['BREATHING', 'Atemschutz-Nachschub']] as const
 const weathers = Object.entries(WEATHER_LABEL) as [keyof typeof WEATHER_LABEL, string][]
+const stations = computed(() => choices.value.buildings.filter((b) => b.baseSlots !== 0).map((b) => ({ value: b.key, label: b.name })))
 const extensions = computed(() => choices.value.buildings.flatMap((t) => t.extensions.map((e) => ({ value: e.key, label: `${t.name}: ${e.name}` }))))
-function setUnlock(change: { buildings?: Record<string, number>; vehicles?: number; extensions?: string[] }) {
+function setUnlock(change: { buildings?: Record<string, number>; anyBuildings?: string[]; vehicles?: number; extensions?: string[] }) {
   model.value.unlock = { ...model.value.unlock, ...change }
 }
 function setBuilding(key: string, count: number) {
@@ -148,6 +149,7 @@ const numberOf = (event: Event) => (event.target as HTMLInputElement).valueAsNum
             <input class="input" type="number" min="0" :value="model.unlock?.buildings?.[type.key] ?? 0" @change="setBuilding(type.key, numberOf($event))" />
           </label>
         </template>
+        <KeyPicker class="full" legend="Von diesen Gebäuden genügt eines" :options="stations" :model-value="model.unlock?.anyBuildings" @update:model-value="setUnlock({ anyBuildings: $event })" />
         <KeyPicker class="full" legend="Nur an Wachen mit einer dieser Erweiterungen" :options="extensions" :model-value="model.unlock?.extensions" @update:model-value="setUnlock({ extensions: $event })" />
       </div>
       <div class="group">

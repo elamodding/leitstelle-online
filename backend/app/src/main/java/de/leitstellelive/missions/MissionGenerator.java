@@ -388,7 +388,7 @@ public class MissionGenerator implements JobHandler {
     }
 
     private static boolean fits(MissionTemplate template, List<Station> stations) {
-        return template.unlock().path("buildings").isEmpty() && template.unlock().path("extensions").isEmpty()
+        return template.unlock().path("buildings").isEmpty() && template.unlock().path("anyBuildings").isEmpty() && template.unlock().path("extensions").isEmpty()
                 || stations.stream().anyMatch(s -> s.profile.suits(template.unlock()));
     }
 

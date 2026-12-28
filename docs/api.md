@@ -2637,7 +2637,9 @@ Recht `SYSTEM`; `restore`, `reset` und `routing` nur der Owner.
 | `system.registrationOpen` | `true`, `false` |
 | `updates.nightly` | `true`, `false`: fertige Updates nachts von selbst installieren |
 | `updates.hour` | 0 bis 23, Stunde deutscher Zeit |
-| `updates.finishMissions` | `true` oder `false`: beim ersten Start einer neuen Version einmal alle offenen Einsätze beenden, vergütet nur die in Bearbeitung |
+| `updates.finishMissions` | `true` oder `false`: beim ersten Start einer neuen Version einmal alle offenen Einsätze beenden, vergütet wird die geleistete Arbeit |
+| `updates.fullMinutes` | 0 bis 1440, läuft die Arbeit schon so viele Minuten und ist sie mindestens zur Hälfte geschafft, gibt es dabei die volle Vergütung, sonst den geschafften Anteil |
+| `updates.enrouteShare` | 0 bis 100, Prozent der Vergütung, wenn vor Ort noch nicht gearbeitet wurde |
 | `updates.noticeMinutes` | 0 bis 1440, so lange vorher sehen die Spieler ein geplantes Update, 0 = nie |
 | `economy.startCredits` | 0 bis 1.000.000.000 |
 | `economy.discordLinkCredits` | 0 bis 1.000.000.000, 0 = keine Belohnung |
