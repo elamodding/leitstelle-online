@@ -37,9 +37,11 @@ Stand 2026-12-28.
 ### Für das Team
 
 - **Kommunikation → „Forum“:** Bereiche anlegen, sortieren, ändern und löschen, festlegen, wer dort Themen eröffnet, den passenden Forenkanal auf Discord wählen, das Forum öffnen oder schließen und bestimmen, ob Gäste mitlesen
-- **Direkt im Forum:** Themen anheften, schließen, verschieben, Beiträge ändern und löschen. Alles steht im Protokoll
+- **Direkt im Forum:** Themen anheften, schließen, verschieben, Beiträge ändern und löschen. Alles steht im Protokoll. Dafür muss dein Code im Admin-Panel bestätigt sein
 - **Moderation:** Gemeldete Beiträge landen bei den anderen Meldungen, mit Verwarnen, Stummschalten und Sperren
 - **Spieleinstellungen → „Forum“:** Wie alt ein Konto zum Schreiben sein muss, wie viele Beiträge und Themen erlaubt sind und wie lange sich eigene Beiträge ändern lassen
+- **Admin-Panel merkt sich dein Gerät:** Bei der Eingabe des 2FA-Codes gibt es den Haken „Dieses Gerät 30 Tage merken“. Bis dahin öffnet sich die Verwaltung in diesem Browser ohne neuen Code. Unten links beim Schild-Symbol siehst du alle gemerkten Geräte und meldest sie einzeln oder alle auf einmal ab. Bei einem neuen Passwort oder einem anderen Rang passiert das von selbst
+- **Für den Owner:** „Team und Rechte“ zeigt, wer wie viele Geräte gemerkt hat, und meldet sie ab. Wie viele Tage gelten oder ob das Merken ganz aus ist, steht unter „Spieleinstellungen“ → „Anmeldung im Admin-Bereich“
 - **Discord-Tickets:** Der Name steht vorn, egal ob ihr das Ticket auf Discord oder im Admin-Bereich übernehmt. Discord erlaubt nur wenige Umbenennungen hintereinander, nach schnellen Wechseln kann es einige Minuten dauern
 
 ## 0.95.0

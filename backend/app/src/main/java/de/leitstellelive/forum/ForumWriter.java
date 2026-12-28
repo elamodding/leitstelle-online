@@ -133,6 +133,7 @@ public class ForumWriter {
         if (!mine && !moderates) {
             throw ApiException.forbidden("Das ist nicht dein Beitrag.");
         }
+        access.requireRankOver(user, post.userId);
         if (post.fromDiscord) {
             throw ApiException.conflict("Dieser Beitrag wurde auf Discord geschrieben und lässt sich nur dort ändern.");
         }
@@ -161,6 +162,7 @@ public class ForumWriter {
         if (!mine && !moderates) {
             throw ApiException.forbidden("Das ist nicht dein Beitrag.");
         }
+        access.requireRankOver(user, post.userId);
         if (post.opening) {
             throw ApiException.conflict("Das ist der erste Beitrag. Lösche stattdessen das ganze Thema.");
         }
@@ -174,17 +176,35 @@ public class ForumWriter {
         events.publishEvent(new ForumChanged());
     }
 
-    /** Vom Admin-Bereich aus, dort sind die Rechte schon geprüft. Der erste Beitrag nimmt sein Thema mit. */
+    /** @param opening es war der erste Beitrag, das ganze Thema ist weg */
+    public record Deleted(long topic, String title, boolean opening, String text) {
+    }
+
+    /**
+     * Vom Admin-Bereich aus, dort sind die Rechte schon geprüft. Der erste Beitrag nimmt sein Thema mit.
+     *
+     * @return leer, wenn der Beitrag schon gelöscht war
+     */
     @Transactional
-    public void deleteByTeam(long id) {
-        db.sql("SELECT opening FROM forum_posts WHERE id = :id AND deleted_at IS NULL").param("id", id).query(Boolean.class).optional().ifPresent(opening -> {
-            Written post = post(id);
-            if (opening) {
-                removeTopic(post.topicId);
-            } else {
-                remove(post);
-            }
-        });
+    public Optional<Deleted> deleteByTeam(long id) {
+        Optional<Deleted> found = db.sql("SELECT t.id, t.title, p.opening, p.text FROM forum_posts p JOIN forum_topics t ON t.id = p.topic_id "
+                        + "WHERE p.id = :id AND p.deleted_at IS NULL AND t.deleted_at IS NULL FOR UPDATE OF t").param("id", id)
+                .query((rs, i) -> new Deleted(rs.getLong("id"), rs.getString("title"), rs.getBoolean("opening"), rs.getString("text"))).optional();
+        if (found.isEmpty()) {
+            return found;
+        }
+        Written post;
+        try {
+            post = post(id);
+        } catch (ApiException e) {
+            return Optional.empty();
+        }
+        if (post.opening) {
+            removeTopic(post.topicId);
+        } else {
+            remove(post);
+        }
+        return found;
     }
 
     /** @return Stand davor und danach */
@@ -201,6 +221,10 @@ public class ForumWriter {
                 change.pinned == null ? before.pinned : change.pinned, change.closed == null ? before.closed : change.closed, before.userId);
         if (after.equals(before)) {
             return List.of(before, after);
+        }
+        // Anheften und verschieben ordnet nur, Titel und Sperre greifen in das Thema ein.
+        if (!after.title.equals(before.title) || after.closed != before.closed) {
+            access.requireRankOver(user, before.userId);
         }
         if (db.sql("SELECT count(*) FROM forum_boards WHERE id = :id").param("id", after.board).query(Long.class).single() == 0) {
             throw ApiException.notFound("Diesen Bereich gibt es nicht mehr.");
@@ -234,6 +258,7 @@ public class ForumWriter {
         if (!mine && !moderates) {
             throw ApiException.forbidden("Das ist nicht dein Thema.");
         }
+        access.requireRankOver(user, topic.userId);
         if (!moderates && db.sql("SELECT EXISTS (SELECT 1 FROM forum_posts WHERE topic_id = :id AND deleted_at IS NULL AND user_id IS DISTINCT FROM :user)")
                 .param("id", id).param("user", user.id()).query(Boolean.class).single()) {
             throw ApiException.conflict("Darauf haben schon andere geantwortet. Bitte das Team, das Thema zu löschen.");
@@ -303,7 +328,8 @@ public class ForumWriter {
             throw ApiException.badRequest("Deinen eigenen Beitrag kannst du nicht melden.");
         }
         boolean known = db.sql("SELECT EXISTS (SELECT 1 FROM forum_reports WHERE post_id = :id AND resolved_at IS NULL)").param("id", id).query(Boolean.class).single();
-        int added = db.sql("INSERT INTO forum_reports (post_id, user_id, reason) VALUES (:id, :user, :reason) ON CONFLICT DO NOTHING").param("id", id)
+        int added = db.sql("INSERT INTO forum_reports (post_id, user_id, reason) VALUES (:id, :user, :reason) ON CONFLICT (post_id, user_id) DO UPDATE "
+                        + "SET reason = excluded.reason, created_at = now(), resolved_at = NULL, resolution = NULL WHERE forum_reports.resolved_at IS NOT NULL").param("id", id)
                 .param("user", user.id()).param("reason", why).update();
         // Wer nur auf Discord schreibt, hat kein Konto, auf das der Hinweis zeigen könnte. In der Liste der Meldungen steht der Beitrag trotzdem.
         if (added > 0 && !known && post.userId != null) {
@@ -314,6 +340,9 @@ public class ForumWriter {
     /** Vor dem Löschen eines Kontos: Die Beiträge bleiben ohne Namen stehen, auch auf Discord. */
     @Transactional
     public void forget(long user) {
+        // Wie überall kommt das Thema vor seinen Beiträgen.
+        db.sql("SELECT id FROM forum_topics WHERE user_id = :id OR id IN (SELECT topic_id FROM forum_posts WHERE user_id = :id) ORDER BY id FOR UPDATE")
+                .param("id", user).query(Long.class).list();
         db.sql("UPDATE forum_posts SET discord_user = NULL, discord_name = NULL WHERE user_id = :id").param("id", user).update();
         db.sql("UPDATE forum_topics SET discord_user = NULL, discord_name = NULL, changed_at = now() WHERE user_id = :id").param("id", user).update();
         renamed(user);
@@ -371,6 +400,10 @@ public class ForumWriter {
             follow(author.userId, now.id);
             read(author.userId, now.id, post);
         }
+        // Beim Einlesen alter Beiträge bekommt niemand Post.
+        if (at.isBefore(Instant.now().minus(Duration.ofDays(1)))) {
+            return;
+        }
         tell(now, author.userId, author.userId != null
                 ? db.sql("SELECT name FROM users WHERE id = :id").param("id", author.userId).query(String.class).single()
                 : access.options().discordNames() ? author.name : "Jemand auf Discord");
@@ -384,6 +417,7 @@ public class ForumWriter {
     @Transactional
     public void editedOnDiscord(long message, String text) {
         String body = filter.mask(text);
+        lockOf(message);
         db.sql("UPDATE forum_posts SET text = :text, edited_at = now() WHERE discord_message = :id AND from_discord AND deleted_at IS NULL AND text <> :text RETURNING topic_id")
                 .param("text", body).param("id", message).query(Long.class).optional().ifPresent(this::changed);
     }
@@ -391,8 +425,32 @@ public class ForumWriter {
     /** Auch eine Nachricht des Bots, dann ist der Beitrag von der Website gemeint. */
     @Transactional
     public void deletedOnDiscord(long message) {
+        lockOf(message);
         db.sql("UPDATE forum_posts SET deleted_at = now(), discord_message = NULL, dirty = false WHERE discord_message = :id AND deleted_at IS NULL RETURNING topic_id")
                 .param("id", message).query(Long.class).optional().ifPresent(this::settle);
+    }
+
+    /** Sperrt das Thema dieser Nachricht, bevor sich ihr Beitrag ändert. */
+    private void lockOf(long message) {
+        db.sql("SELECT id FROM forum_topics WHERE id = (SELECT topic_id FROM forum_posts WHERE discord_message = :id) FOR UPDATE").param("id", message)
+                .query(Long.class).optional();
+    }
+
+    /** Während der Abgleich aus war, wurde die Nachricht auf Discord gelöscht. Der Beitrag bleibt und kommt dort noch einmal an. */
+    @Transactional
+    public void missingOnDiscord(long message) {
+        lockOf(message);
+        db.sql("UPDATE forum_posts SET discord_message = NULL, from_discord = false, dirty = false WHERE discord_message = :id AND deleted_at IS NULL")
+                .param("id", message).update();
+    }
+
+    /** Wie {@link #missingOnDiscord}, für das ganze Thema. */
+    @Transactional
+    public void threadMissing(long thread) {
+        db.sql("SELECT id FROM forum_topics WHERE discord_thread = :id AND deleted_at IS NULL FOR UPDATE").param("id", thread).query(Long.class).optional().ifPresent(topic -> {
+            db.sql("UPDATE forum_posts SET discord_message = NULL, from_discord = false, dirty = false WHERE topic_id = :id").param("id", topic).update();
+            db.sql("UPDATE forum_topics SET discord_thread = NULL, discord_read = 0, discord_retry = NULL, dirty = false WHERE id = :id").param("id", topic).update();
+        });
     }
 
     @Transactional

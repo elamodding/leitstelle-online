@@ -503,6 +503,7 @@ class SettingsService implements KnowledgeSource {
             system("Stimmen am Telefon", "speech.monthlyCharacters", "ElevenLabs: höchstens so viele Zeichen im Monat, 0 = nur schon Aufgenommenes", Kind.INTEGER, 0, 50_000_000),
             system("Stimmen am Telefon", "speech.perPlayerDay", "ElevenLabs: höchstens so viele neue Aufnahmen je Spieler und Tag", Kind.INTEGER, 1, 5_000),
             system("Stimmen am Telefon", "speech.keepDays", "Aufnahmen löschen, die so viele Tage niemand gehört hat", Kind.INTEGER, 1, 3_650),
+            system("Anmeldung im Admin-Bereich", "admin.deviceDays", "So viele Tage gilt ein gemerktes Gerät ohne neuen Code, 0 = Merken ausschalten", Kind.INTEGER, 0, 90),
             system("Forum", "forum.minAgeHours", "So viele Stunden muss ein Konto alt sein, um im Forum zu schreiben", Kind.INTEGER, 0, 720),
             system("Forum", "forum.postsPerHour", "So viele Beiträge darf ein Spieler in der Stunde schreiben", Kind.INTEGER, 1, 500),
             system("Forum", "forum.topicsPerDay", "So viele Themen darf ein Spieler am Tag eröffnen", Kind.INTEGER, 1, 200),

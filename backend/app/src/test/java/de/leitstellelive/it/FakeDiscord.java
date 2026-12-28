@@ -228,6 +228,9 @@ final class FakeDiscord implements AutoCloseable {
             removeThread(parts[1]);
             return gone;
         }
+        if (method.equals("PATCH") && parts[0].equals("channels") && parts.length == 2 && !channels.containsKey(parts[1])) {
+            return mapper.createObjectNode().put("message", "Unknown Channel").put("code", 10003);
+        }
         if (method.equals("PATCH") && parts[0].equals("channels") && parts.length == 2) {
             channels.get(parts[1]).setAll((ObjectNode) mapper.readTree(body));
             return null;
@@ -515,7 +518,6 @@ final class FakeDiscord implements AutoCloseable {
         while (!gateway.isClosed()) {
             try {
                 Socket socket = gateway.accept();
-                client = socket;
                 Thread thread = new Thread(() -> serve(socket), "fake-gateway-client");
                 thread.setDaemon(true);
                 thread.start();
@@ -567,6 +569,8 @@ final class FakeDiscord implements AutoCloseable {
                     }
                     dispatch("GUILD_MEMBERS_CHUNK", chunk);
                 } else if (message.path("op").asInt() == 2) {
+                    // Erst jetzt gilt die Verbindung. Eine des vorigen Tests, die noch einmal anklopft, bekäme sonst die Ereignisse.
+                    client = socket;
                     dispatch("READY", mapper.readTree("{\"v\": 10, \"session_id\": \"s\", \"resume_gateway_url\": \"ws://127.0.0.1:"
                             + gateway.getLocalPort() + "\", \"user\": " + user(BOT, "Funkbot", true) + ", \"private_channels\": [], "
                             + "\"guilds\": [{\"id\": \"" + GUILD + "\", \"unavailable\": true}], \"application\": {\"id\": \"" + BOT

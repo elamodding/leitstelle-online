@@ -4,8 +4,10 @@ import de.leitstellelive.core.ApiException;
 import de.leitstellelive.site.SearchSite;
 import de.leitstellelive.users.RateLimiter;
 import de.leitstellelive.users.SessionUser;
+import de.leitstellelive.users.Verified;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpSession;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
@@ -30,8 +32,11 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/v1/forum")
 class ForumController {
 
-    /** @param staff darf auch in Bereichen des Teams Themen eröffnen */
-    record Me(long id, String name, boolean staff, boolean moderates) {
+    /**
+     * @param staff  darf auch in Bereichen des Teams Themen eröffnen
+     * @param locked dürfte moderieren, hat sich aber nicht mit dem zweiten Faktor bestätigt
+     */
+    record Me(long id, String name, boolean staff, boolean moderates, boolean locked) {
     }
 
     /** @param game Adresse des Spiels, {@code null}, solange keine bekannt ist */
@@ -70,7 +75,7 @@ class ForumController {
     Info info(@AuthenticationPrincipal SessionUser user) {
         ForumAccess.Options options = access.options();
         Me me = user == null ? null : new Me(user.id(), db.sql("SELECT name FROM users WHERE id = :id").param("id", user.id()).query(String.class).single(),
-                user.role().isStaff(), access.moderates(user));
+                user.role().isStaff(), access.moderates(user), access.mayModerate(user) && !Verified.here());
         return new Info(me, options.open(), options.guests(), game.url().orElse(null), ForumWriter.TITLE, ForumWriter.TEXT);
     }
 
@@ -179,8 +184,8 @@ class ForumController {
 
     /** Vom Spiel aus aufgerufen: Der angemeldete Spieler möchte auch ins Forum. */
     @PostMapping("/code")
-    Map<String, String> code(@AuthenticationPrincipal SessionUser user, @RequestBody LoginRequest body) {
-        return Map.of("url", login.allow(user, body.state, body.path));
+    Map<String, String> code(@AuthenticationPrincipal SessionUser user, @RequestBody LoginRequest body, HttpSession session) {
+        return Map.of("url", login.allow(user, body.state, body.path, session.getAttribute(Verified.KEY)));
     }
 
     /** Vom Forum aus aufgerufen, ohne Anmeldung. */

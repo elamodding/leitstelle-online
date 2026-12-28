@@ -126,11 +126,15 @@ public class ModerationController {
             apply(admin, author.get(), new MeasureRequest(false, body.measure, body.until, body.reason), "Gemeldeten Beitrag im Forum bearbeitet", null);
         } else if (body.measure != Measure.NONE) {
             throw ApiException.badRequest("Der Verfasser hat kein Spielkonto. Eine Maßnahme ist nur auf Discord möglich.");
-        } else {
-            audit.log(admin, "Gemeldeten Beitrag im Forum bearbeitet", new Target("forum", id, null), body.text().isEmpty() ? null : body.text(), null, Map.of("deleted", body.delete));
         }
-        if (body.delete) {
-            forum.deleteByTeam(id);
+        String reason = body.text().isEmpty() ? null : body.text();
+        Optional<ForumWriter.Deleted> deleted = body.delete ? forum.deleteByTeam(id) : Optional.empty();
+        if (deleted.isPresent()) {
+            ForumWriter.Deleted gone = deleted.get();
+            audit.log(admin, gone.opening() ? "Gemeldetes Thema im Forum gelöscht" : "Gemeldeten Beitrag im Forum gelöscht",
+                    new Target("forum", gone.topic(), gone.title()), reason, Map.of("post", id, "text", gone.text()), null);
+        } else if (author.isEmpty()) {
+            audit.log(admin, "Gemeldeten Beitrag im Forum bearbeitet", new Target("forum", moderation.topicOf(id), null), reason, null, Map.of("post", id, "deleted", false));
         }
     }
 

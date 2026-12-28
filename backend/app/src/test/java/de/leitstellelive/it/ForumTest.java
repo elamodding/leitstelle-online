@@ -111,6 +111,11 @@ class ForumTest extends AdminFixtures {
         Client bert = player();
         Client team = staff(Role.MODERATOR);
         long id = open(anna, "Erstes Thema", "Mein Text");
+        // Ohne zweiten Faktor ist auch das Team nur Mitspieler.
+        assertThat(team.get(FORUM + "/info").body().get("me").get("locked").asBoolean()).isTrue();
+        assertThat(change(team, "PUT", FORUM + "/topics/" + id, Map.of("pinned", true)).status()).isEqualTo(403);
+        enrol(team);
+        assertThat(team.get(FORUM + "/info").body().get("me").get("moderates").asBoolean()).isTrue();
         reply(bert, id, "Eine Antwort");
         long answer = topic(anna, id).get("posts").get(1).get("id").asLong();
         assertThat(change(anna, "PUT", FORUM + "/posts/" + answer, Map.of("text", "Übernommen")).status()).isEqualTo(403);
@@ -127,6 +132,10 @@ class ForumTest extends AdminFixtures {
         ok(change(team, "DELETE", FORUM + "/topics/" + id, null));
         assertThat(anna.get(FORUM + "/topics/" + id).status()).isEqualTo(404);
         Client owner = admin(Role.OWNER);
+        long above = open(owner, "Vom Owner", "Bleibt stehen");
+        assertThat(change(team, "DELETE", FORUM + "/topics/" + above, null).status()).isEqualTo(403);
+        assertThat(change(team, "PUT", FORUM + "/topics/" + above, Map.of("closed", true)).status()).isEqualTo(403);
+        ok(change(team, "PUT", FORUM + "/topics/" + above, Map.of("pinned", true)));
         assertThat(audit(owner, "forum", id).toString()).contains("Thema im Forum gelöscht", "Beitrag im Forum gelöscht");
     }
 
@@ -144,6 +153,19 @@ class ForumTest extends AdminFixtures {
         ok(web.post(FORUM + "/login", Map.of("code", code, "state", STATE)));
         assertThat(web.get(FORUM + "/info").body().get("me").get("id").asLong()).isEqualTo(game.id);
         assertThat(new Client().post(FORUM + "/login", Map.of("code", code, "state", STATE)).status()).isEqualTo(400);
+        // Die Sitzung gilt nur für das Forum.
+        assertThat(web.get("/api/v1/state").status()).isEqualTo(401);
+        assertThat(web.get(ADMIN + "/session").status()).isEqualTo(401);
+        ok(web.get(FORUM));
+        ok(web.get("/api/v1/config"));
+        assertThat(web.post("/api/v1/auth/logout", null).status()).isEqualTo(204);
+        assertThat(web.get(FORUM + "/info").body().has("me")).isFalse();
+        // Die Bestätigung durch den zweiten Faktor kommt mit, der Admin-Bereich bleibt trotzdem zu.
+        Client team = admin(Role.MODERATOR);
+        String third = team.post(FORUM + "/code", Map.of("state", STATE, "path", "/")).body().get("url").asText().replaceAll(".*code=([^&]+).*", "$1");
+        ok(web.post(FORUM + "/login", Map.of("code", third, "state", STATE)));
+        assertThat(web.get(FORUM + "/info").body().get("me").get("moderates").asBoolean()).isTrue();
+        assertThat(web.get(ADMIN + "/session").status()).isEqualTo(401);
         // Ein Code aus einem fremden Fenster passt nicht, und fremde Seiten sind kein Ziel.
         String second = game.post(FORUM + "/code", Map.of("state", STATE, "path", "//boese.example")).body().get("url").asText();
         assertThat(second).endsWith("weiter=%2F");
@@ -231,11 +253,25 @@ class ForumTest extends AdminFixtures {
         assertThat(bert.post(FORUM + "/posts/" + post + "/report", Map.of("text", "Ich mich selbst")).status()).isEqualTo(400);
         JsonNode cases = team.get(ADMIN + "/moderation/reports").body().get("posts");
         assertThat(cases).hasSize(1);
+        // Dieselbe Meldung zweimal zählt einmal.
+        ok(anna.post(FORUM + "/posts/" + post + "/report", Map.of("text", "Noch einmal")));
         assertThat(cases.get(0).get("text").asText()).isEqualTo("Eine Gemeinheit");
         assertThat(cases.get(0).get("reporters").get(0).get("reason").asText()).isEqualTo("Beleidigt mich");
         ok(team.post(ADMIN + "/moderation/posts/" + post + "/resolve", Map.of("delete", true, "measure", "WARN", "reason", "Bitte freundlich bleiben")));
         assertThat(team.get(ADMIN + "/moderation/reports").body().get("posts")).isEmpty();
         assertThat(topic(anna, id).get("posts")).hasSize(1);
-        assertThat(detail(admin(Role.OWNER), bert).get("warnings").toString()).contains("Bitte freundlich bleiben");
+        Client owner = admin(Role.OWNER);
+        assertThat(audit(owner, "forum", id).toString()).contains("Gemeldeten Beitrag im Forum gelöscht", "Eine Gemeinheit");
+        // Nach einer erledigten Meldung kommt eine neue wieder an.
+        reply(bert, id, "Grenzwertig");
+        long next = topic(anna, id).get("posts").get(1).get("id").asLong();
+        ok(anna.post(FORUM + "/posts/" + next + "/report", Map.of("text", "Schon wieder")));
+        ok(team.post(ADMIN + "/moderation/posts/" + next + "/resolve", Map.of("delete", false, "measure", "NONE", "reason", "")));
+        assertThat(team.get(ADMIN + "/moderation/reports").body().get("posts")).isEmpty();
+        ok(anna.post(FORUM + "/posts/" + next + "/report", Map.of("text", "Er hört nicht auf")));
+        assertThat(team.get(ADMIN + "/moderation/reports").body().get("posts").get(0).get("reporters").get(0).get("reason").asText()).isEqualTo("Er hört nicht auf");
+        // Eine fremde Adresse bekäme die Codes der Anmeldung, darum darf das nicht jeder.
+        assertThat(change(team, "PUT", MANAGE + "/address", Map.of("address", "https://boese.example", "shown", "ON")).status()).isEqualTo(403);
+        assertThat(detail(owner, bert).get("warnings").toString()).contains("Bitte freundlich bleiben");
     }
 }

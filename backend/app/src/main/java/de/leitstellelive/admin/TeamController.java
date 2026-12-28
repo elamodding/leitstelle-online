@@ -41,7 +41,8 @@ class TeamController {
     record PermissionInfo(Permission key, String label) {
     }
 
-    record StaffMember(long id, String name, Role role, boolean secondFactor, Instant lastSeen) {
+    /** @param devices gemerkte Geräte, auf denen der Admin-Bereich ohne Code aufgeht */
+    record StaffMember(long id, String name, Role role, boolean secondFactor, Instant lastSeen, int devices) {
     }
 
     record Team(List<PermissionInfo> permissions, Map<Role, Set<Permission>> roles, List<StaffMember> members,
@@ -72,9 +73,11 @@ class TeamController {
     private final RankService ranks;
     private final Memberships memberships;
     private final ApplicationEventPublisher events;
+    private final AdminDevices devices;
 
     TeamController(JdbcClient db, AdminAccess access, AuditService audit, UserService users, RankService ranks, Memberships memberships,
-                   ApplicationEventPublisher events) {
+                   ApplicationEventPublisher events, AdminDevices devices) {
+        this.devices = devices;
         this.db = db;
         this.access = access;
         this.audit = audit;
@@ -87,11 +90,12 @@ class TeamController {
     @GetMapping("/team")
     @Requires
     Team team() {
+        Map<Long, Integer> remembered = devices.counts();
         return new Team(Arrays.stream(Permission.values()).map(p -> new PermissionInfo(p, p.label())).toList(),
                 access.all(), db.sql("SELECT id, name, role, totp_secret IS NOT NULL, last_seen FROM users "
                         + "WHERE role <> 'PLAYER' ORDER BY lower(name)")
                 .query((rs, i) -> new StaffMember(rs.getLong(1), rs.getString(2), Role.valueOf(rs.getString(3)),
-                        rs.getBoolean(4), Sql.instant(rs, "last_seen"))).list(), ranks.staff());
+                        rs.getBoolean(4), Sql.instant(rs, "last_seen"), remembered.getOrDefault(rs.getLong(1), 0))).list(), ranks.staff());
     }
 
     /** Name und Farbe eines Teamrangs, auch für Discord und die Anzeige im Spiel. */
@@ -155,6 +159,15 @@ class TeamController {
     public void resetSecondFactor(@AuthenticationPrincipal SessionUser admin, @PathVariable long id) {
         users.resetSecondFactor(id);
         audit.log(admin, "Zweiter Faktor zurückgesetzt", new Target("player", id, users.profile(id).name()), null);
+    }
+
+    /** Meldet dieses Teammitglied auch überall ab, denn auf einem verlorenen Gerät kann der Admin-Bereich noch offen sein. */
+    @DeleteMapping("/team/{id}/devices")
+    @Requires
+    @Transactional
+    public void forgetDevices(@AuthenticationPrincipal SessionUser admin, @PathVariable long id) {
+        devices.forget(admin, id, null);
+        users.signOut(id);
     }
 
     @GetMapping("/audit")

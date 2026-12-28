@@ -194,7 +194,7 @@ keep_streets() { # ZIEL
     echo "  ! Die Adresssuche ist leer, bis die Kartendaten neu geladen sind."
 }
 
-RESET_PARTS=(missions buildings alliances credits chats support graphics players team content settings logs)
+RESET_PARTS=(missions buildings alliances credits chats support forum graphics players team content settings logs)
 RESET_LABELS=(
   'Einsätze, Funk und Statistik'
   'Gebäude, Fahrzeuge und Personal (auch Einsätze)'

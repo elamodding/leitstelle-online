@@ -48,9 +48,13 @@ onMounted(() => {
 const toForum = ref(false)
 watch(() => game.phase, async (phase) => {
   const wish = toForum.value && (phase === 'game' || phase === 'discord') ? forumWish() : null
-  if (!wish) return
+  if (!wish) {
+    // Zu alt oder schon beantwortet: Dann geht es ganz normal ins Spiel.
+    if (phase === 'game' || phase === 'discord') toForum.value = false
+    return
+  }
   try {
-    location.replace(await answerForum(wish))
+    location.replace(await answerForum(wish, !!game.me && game.me.role !== 'PLAYER'))
   } catch (error) {
     toForum.value = false
     game.toast(error instanceof Error ? error.message : 'Die Anmeldung im Forum hat nicht geklappt.', 'error')

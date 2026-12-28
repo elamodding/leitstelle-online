@@ -49,7 +49,11 @@ export interface AdminSession {
   staffRanks: StaffRole[]
   /** Ränge der Spieler, vom niedrigsten zum höchsten. */
   ranks: PlayerRank[]
+  /** So viele Tage lässt sich ein Gerät merken, 0 = gar nicht. */
+  deviceDays: number
 }
+
+export interface AdminDevice { id: number; userAgent: string; ip: string; createdAt: string; lastUsedAt: string; expiresAt: string; current: boolean }
 
 export interface TemplateRef {
   key: string
@@ -427,7 +431,7 @@ export interface AuditEntry {
 export interface Team {
   permissions: { key: Permission; label: string }[]
   roles: Partial<Record<Role, Permission[]>>
-  members: { id: number; name: string; role: Role; secondFactor: boolean; lastSeen?: string }[]
+  members: { id: number; name: string; role: Role; secondFactor: boolean; lastSeen?: string; devices: number }[]
   ranks: StaffRole[]
 }
 

@@ -506,6 +506,10 @@ Ein neues Diagramm braucht nur eine Zeile in der passenden `…Sheet`-Klasse: Da
 `Totp` setzt RFC 6238 um (SHA-1, 6 Stellen, 30 s). `users.totp_secret` wird erst mit dem ersten gültigen Code
 gespeichert, `totp_step` verhindert die Wiederverwendung. Die Bestätigung steht als Zeitstempel in der
 Sitzung (`adminVerifiedAt`, 12 Stunden) und wird beim WebSocket-Handshake übernommen.
+`AdminDevices` merkt sich auf Wunsch den Browser: Im Cookie `LLDEVICE` (HttpOnly, SameSite=Strict, nur unter `/api/v1/admin`) steht ein Zufallswert, in `admin_devices` nur sein Hash,
+gebunden an Konto und `users.session_version`. `AdminGuard` erneuert damit eine abgelaufene Bestätigung.
+
+Das Forum läuft unter eigener Adresse und bekommt eine eigene Sitzung. `SignIn.loginOnly` beschränkt sie auf `/api/v1/forum`, der `SessionCheckFilter` behandelt jeden anderen Aufruf wie ohne Anmeldung.
 
 ### Audit
 

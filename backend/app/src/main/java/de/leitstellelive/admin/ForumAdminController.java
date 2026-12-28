@@ -76,7 +76,9 @@ class ForumAdminController {
         return state();
     }
 
+    /** Dorthin gehen die Codes der Anmeldung, darum zählt das Recht für den Server. */
     @PutMapping("/address")
+    @Requires(Permission.SYSTEM)
     @Transactional
     public State address(@AuthenticationPrincipal SessionUser admin, @RequestBody Address body) {
         Subsites.State before = sites.state(Subsites.FORUM);

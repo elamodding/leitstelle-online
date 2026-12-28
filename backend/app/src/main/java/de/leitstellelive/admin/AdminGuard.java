@@ -23,8 +23,10 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 class AdminGuard implements WebMvcConfigurer, HandlerInterceptor {
 
     private final AdminAccess access;
+    private final AdminDevices devices;
 
-    AdminGuard(AdminAccess access) {
+    AdminGuard(AdminAccess access, AdminDevices devices) {
+        this.devices = devices;
         this.access = access;
     }
 
@@ -43,7 +45,7 @@ class AdminGuard implements WebMvcConfigurer, HandlerInterceptor {
             return true;
         }
         HttpSession session = request.getSession(false);
-        if (session == null || !AdminAccess.isVerified(session.getAttribute(AdminAccess.VERIFIED_AT))) {
+        if (!devices.verified(session) && !devices.recognise(user, request)) {
             throw new ApiException(HttpStatus.PRECONDITION_REQUIRED, "Bitte bestätige zuerst den zweiten Faktor.");
         }
         Requires requires = AnnotatedElementUtils.findMergedAnnotation(method.getMethod(), Requires.class);

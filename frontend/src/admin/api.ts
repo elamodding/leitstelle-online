@@ -3,7 +3,7 @@ import type { OwnMissionEntry, OwnVideos, AllianceBoard, EarnedMedal, ForumPost,
 import type { InsightChoices, Report } from './insights'
 import type {
   ForumBoardAdmin, ForumDraft, ForumState, PostCase, SubsiteState, AdminPopup, AllianceFilter, AllianceSearch, PlayerBalance, PlayerFilter, VideoState, VideoUsage, AdminOverview, AdminTask, PlayerSearch, SearchHit, OwnMissionWork,
-  Account, Address, AdminSession, HolidayOverview, HolidayPlan, GlobalArea, GlobalSchoolDraft, AiAttempt, AiState, SpeechChoices, SpeechState, LoginsState, SiteState, MailState, MilestoneOverview, MilestonePlan, MedalOverview, QuestAdminOverview, QuestPlan, NewsletterAdmin, RadioLines, DiscordGiveaway, DiscordQuestion, QuestionTrial, DiscordMode, DiscordOptions, DiscordPortal, DiscordState, DiscordTikTok, ServerUsage, UsageSample, AllianceDetail, AllianceImage, AllianceRow, Announcement, AuditEntry, BoosterGrant, BoosterOverview, CreatorAdminCode, CreatorOverview, CreatorPlayer, BulkOverview, BulkRequest,
+  Account, Address, AdminDevice, AdminSession, HolidayOverview, HolidayPlan, GlobalArea, GlobalSchoolDraft, AiAttempt, AiState, SpeechChoices, SpeechState, LoginsState, SiteState, MailState, MilestoneOverview, MilestonePlan, MedalOverview, QuestAdminOverview, QuestPlan, NewsletterAdmin, RadioLines, DiscordGiveaway, DiscordQuestion, QuestionTrial, DiscordMode, DiscordOptions, DiscordPortal, DiscordState, DiscordTikTok, ServerUsage, UsageSample, AllianceDetail, AllianceImage, AllianceRow, Announcement, AuditEntry, BoosterGrant, BoosterOverview, CreatorAdminCode, CreatorOverview, CreatorPlayer, BulkOverview, BulkRequest,
   Callsigns, CallsignScheme, Choices, Communication, ContentData, ContentItem, ContentKind, ContentVersion, DashboardData,
   DeployRequest, Deployment, Economy, EventDraft, EventRow, EventTemplate, GraphicsWork, SoundsWork, Icon, IpBlock, Login, LoginKind,
   MeasureRequest, MessageCase, MissionContent, MissionDetail, ModerationWaiting, Named, Permission, PlayerDetail, PlayerRow,
@@ -30,7 +30,11 @@ export type AllianceProfile = OwnProfile & { notice: string }
 export const adminApi = {
   session: () => get<AdminSession>('/session'),
   setup: (password: string) => post<{ secret: string; uri: string }>('/session/setup', { password }),
-  verify: (code: string) => post<AdminSession>('/session/verify', { code }),
+  verify: (code: string, remember: boolean) => post<AdminSession>('/session/verify', { code, remember }),
+  devices: () => get<AdminDevice[]>('/devices'),
+  /** Ohne Nummer alle. */
+  forgetDevice: (id?: number) => remove(id === undefined ? '/devices' : `/devices/${id}`),
+  forgetDevicesOf: (user: number) => remove(`/team/${user}/devices`),
   leave: () => remove('/session'),
   choices: () => get<Choices>('/choices'),
   targets: (q: string) => get<{ players: Named[]; alliances: Named[] }>(`/targets${query({ q })}`),

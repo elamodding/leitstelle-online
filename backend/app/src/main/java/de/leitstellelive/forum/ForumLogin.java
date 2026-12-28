@@ -5,6 +5,7 @@ import de.leitstellelive.users.RateLimiter;
 import de.leitstellelive.users.SessionUser;
 import de.leitstellelive.users.SignIn;
 import de.leitstellelive.users.UserService;
+import de.leitstellelive.users.Verified;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.net.URLEncoder;
@@ -45,9 +46,10 @@ public class ForumLogin {
     /**
      * @param state Zufallswert, den sich die Seite des Forums gemerkt hat
      * @param path  Seite, auf die es danach geht
+     * @param verifiedAt Bestätigung durch den zweiten Faktor im Spiel, sie gilt im Forum bis zum selben Zeitpunkt
      * @return Adresse, zu der der Browser zurückkehrt
      */
-    String allow(SessionUser user, String state, String path) {
+    String allow(SessionUser user, String state, String path, Object verifiedAt) {
         if (user.owner() != null) {
             throw ApiException.forbidden("Beende zuerst die temporäre Sitzung, dann kannst du dich im Forum anmelden.");
         }
@@ -57,7 +59,7 @@ public class ForumLogin {
         byte[] bytes = new byte[32];
         random.nextBytes(bytes);
         String code = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
-        redis.opsForValue().set(PREFIX + code, user.id() + " " + user.version() + " " + state, VALID);
+        redis.opsForValue().set(PREFIX + code, user.id() + " " + user.version() + " " + state + " " + (Verified.valid(verifiedAt) ? verifiedAt : 0), VALID);
         String back = path != null && path.length() <= 200 && path.matches("/(?!/)[A-Za-z0-9/_.?=&%-]*") ? path : "/";
         return address + "/anmelden?code=" + code + "&state=" + state + "&weiter=" + URLEncoder.encode(back, StandardCharsets.UTF_8);
     }
@@ -73,11 +75,15 @@ public class ForumLogin {
         if (login.sessionVersion() != Integer.parseInt(kept[1])) {
             throw failed();
         }
-        signIn.login(login, request, response);
+        signIn.loginOnly("/api/v1/forum", login, request, response);
+        long verifiedAt = Long.parseLong(kept[3]);
+        if (verifiedAt > 0) {
+            request.getSession().setAttribute(Verified.KEY, verifiedAt);
+        }
     }
 
     private static String[] split(String value) {
-        return value == null ? null : value.split(" ", 3);
+        return value == null ? null : value.split(" ", 4);
     }
 
     private static ApiException failed() {

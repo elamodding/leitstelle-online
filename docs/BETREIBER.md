@@ -12,7 +12,9 @@ Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 - **Datenschutz:** Ist das Lesen ohne Anmeldung erlaubt, sind Beiträge und Spielernamen öffentlich, auch für Suchmaschinen. Beiträge gehen an Discord, und Beiträge von Discord stehen im Forum, ohne verknüpftes
   Konto auf Wunsch ohne Namen. Nennt beides in eurer Datenschutzerklärung. Impressum und Datenschutzerklärung müssen auch vom Forum aus erreichbar sein
 - **Discord-Tickets:** Übernommene Tickets tragen den Namen des Zuständigen im Kanalnamen. Alle, die den Kanal sehen, sehen damit auch diesen Namen. Der Bot braucht dafür wie bisher das Recht „Kanäle verwalten“
-- Die Datenbankmigrationen V155 und V156 laufen automatisch
+- **Gemerkte Geräte im Admin-Bereich:** Wer den Haken setzt, braucht 30 Tage lang keinen neuen Code. Die Dauer stellt ihr unter „System“ → „Spieleinstellungen“ → „Anmeldung im Admin-Bereich“ ein, 0 schaltet es aus.
+  Gespeichert sind je Gerät Browserkennung, IP-Adresse und Zeitpunkte, bis es abgemeldet wird oder abläuft
+- Die Datenbankmigrationen V155 bis V157 laufen automatisch
 
 ## 0.91.0
 

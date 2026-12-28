@@ -200,6 +200,10 @@ public class ModerationService {
         return Optional.ofNullable(db.sql("SELECT user_id FROM forum_posts WHERE id = :id").param("id", post).query((rs, i) -> Sql.nullableLong(rs, "user_id")).list().get(0));
     }
 
+    long topicOf(long post) {
+        return db.sql("SELECT topic_id FROM forum_posts WHERE id = :id").param("id", post).query(Long.class).single();
+    }
+
     @Transactional(propagation = Propagation.MANDATORY)
     public void resolveProfile(long userId, String resolution) {
         if (db.sql("UPDATE profile_reports SET resolved_at = now(), resolution = :resolution WHERE user_id = :id "

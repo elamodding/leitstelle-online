@@ -255,6 +255,12 @@ public class UserService {
                 .param("id", id).update();
     }
 
+    /** Beendet alle Anmeldungen dieses Kontos. */
+    @Transactional
+    public void signOut(long id) {
+        db.sql("UPDATE users SET session_version = session_version + 1 WHERE id = :id").param("id", id).update();
+    }
+
     /** Wie {@link #resetSecondFactor(long)}, nach Namen (nur Kommandozeile). */
     @Transactional
     public boolean resetSecondFactor(String name) {

@@ -26,10 +26,10 @@ public class ForumBoards {
     public record Draft(String name, String description, boolean teamOnly, boolean synced, String channel) {
     }
 
-    /** Was auf Discord fehlt. {@code b} ist der Bereich. */
+    /** Was auf Discord fehlt. {@code b} ist der Bereich. Einen dort gelöschten ersten Beitrag kann der Bot nicht ersetzen, der zählt nicht. */
     private static final String WAITING = "(SELECT count(*) FROM forum_topics t WHERE t.board_id = b.id AND (t.deleted_at IS NULL AND (t.discord_thread IS NULL OR t.dirty) "
             + "OR t.deleted_at IS NOT NULL AND t.discord_thread IS NOT NULL)) + (SELECT count(*) FROM forum_posts p JOIN forum_topics t ON t.id = p.topic_id "
-            + "WHERE t.board_id = b.id AND t.deleted_at IS NULL AND t.discord_thread IS NOT NULL AND (p.deleted_at IS NULL AND (p.discord_message IS NULL OR p.dirty) "
+            + "WHERE t.board_id = b.id AND t.deleted_at IS NULL AND t.discord_thread IS NOT NULL AND (p.deleted_at IS NULL AND (p.discord_message IS NULL OR p.dirty) AND NOT (p.opening AND p.discord_message IS NULL) "
             + "OR p.deleted_at IS NOT NULL AND p.discord_message IS NOT NULL))";
 
     private final JdbcClient db;
@@ -87,7 +87,7 @@ public class ForumBoards {
         Draft draft = check(entered);
         Board before = get(id);
         db.sql("UPDATE forum_boards SET name = :name, description = :description, team_only = :team, synced = :synced, discord_error = NULL, "
-                        + "discord_stale = discord_stale OR name <> :name OR description <> :description OR team_only <> :team WHERE id = :id")
+                        + "discord_resumed = discord_resumed OR NOT synced AND :synced, discord_stale = discord_stale OR name <> :name OR description <> :description OR team_only <> :team WHERE id = :id")
                 .param("name", draft.name).param("description", draft.description).param("team", draft.teamOnly).param("synced", draft.synced).param("id", id).update();
         if (!draft.channel.isEmpty() && !draft.channel.equals(before.channel)) {
             unlink(id);
@@ -114,6 +114,8 @@ public class ForumBoards {
     @Transactional
     public void unlink(Long board) {
         String mine = board == null ? "true" : "board_id = " + board;
+        // Wie überall kommt das Thema vor seinen Beiträgen.
+        db.sql("SELECT id FROM forum_topics WHERE " + mine + " ORDER BY id FOR UPDATE").query(Long.class).list();
         db.sql("UPDATE forum_posts SET discord_message = NULL, from_discord = false, dirty = false WHERE topic_id IN (SELECT id FROM forum_topics WHERE " + mine + ")").update();
         db.sql("UPDATE forum_topics SET discord_thread = NULL, discord_read = 0, discord_retry = NULL, dirty = false WHERE " + mine).update();
         db.sql("UPDATE forum_boards SET discord_channel = NULL, discord_own = false, discord_stale = false WHERE " + (board == null ? "true" : "id = " + board)).update();

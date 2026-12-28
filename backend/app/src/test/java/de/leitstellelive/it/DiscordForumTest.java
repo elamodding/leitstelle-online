@@ -30,6 +30,7 @@ class DiscordForumTest extends AdminFixtures {
     private static final String LENA = "310000000000000001";
     /** Schreibt nur in einem Test, sonst hielte der Spamschutz die vielen Nachrichten für eine Flut. */
     private static final String TOM = "330000000000000001";
+    private static final String ANNA = "340000000000000001";
     private static final String MOD = "320000000000000001";
 
     @Value("${app.discord-url}")
@@ -264,6 +265,95 @@ class DiscordForumTest extends AdminFixtures {
         ReflectionTestUtils.invokeMethod(forum, "lost");
         run();
         assertThat(client.get(FORUM + "/topics/" + early).status()).isEqualTo(404);
+    }
+
+    @Test
+    void whileTheExchangeIsOffDeletionsStayOnDiscord() throws Exception {
+        String channel = connect();
+        String thread = discord.post(channel, ANNA, "Bleibt hier", "Anfang");
+        long id = byTitle("Bleibt hier");
+        String answer = discord.write(thread, ANNA, "Bitte behalten");
+        Client client = player();
+        eventually().until(() -> topic(client, id).toString().contains("Bitte behalten"));
+        String whole = discord.post(channel, ANNA, "Ganz weg", "Auf Discord");
+        long second = byTitle("Ganz weg");
+
+        exchange(channel, false);
+        discord.erase(thread, answer);
+        discord.removeThread(whole);
+        Thread.sleep(300);
+        idle();
+        assertThat(topic(client, id).toString()).contains("Bitte behalten");
+        ok(client.get(FORUM + "/topics/" + second));
+
+        // Wieder eingeschaltet, kommt beides auf Discord noch einmal an.
+        exchange(channel, true);
+        ReflectionTestUtils.invokeMethod(forum, "lost");
+        run();
+        eventually().until(() -> shown(thread).contains("Bitte behalten"));
+        assertThat(shown(thread(second))).contains("Auf Discord");
+        assertThat(topic(client, id).toString()).contains("Bitte behalten");
+        assertThat(value("SELECT discord_resumed FROM forum_boards WHERE id = :id", board, Boolean.class)).isFalse();
+    }
+
+    /** Ohne das Recht, Nachrichten zu lesen, holt der Bot nichts nach. Eine wartende Antwort darf das Thema trotzdem nicht löschen. */
+    @Test
+    void aWaitingAnswerBringsAMissingThreadBack() throws Exception {
+        String channel = connect();
+        String thread = discord.post(channel, TOM, "Antwort wartet", "Anfang auf Discord");
+        long id = byTitle("Antwort wartet");
+        exchange(channel, false);
+        discord.removeThread(thread);
+        Client client = player();
+        ok(client.post(FORUM + "/topics/" + id + "/posts", Map.of("text", "Antwort im Web")));
+        Object application = ReflectionTestUtils.getField(bot, "application");
+        ReflectionTestUtils.setField(bot, "application", null);
+        try {
+            exchange(channel, true);
+            run();
+            eventually().until(() -> db.sql("SELECT coalesce(discord_thread, 0) FROM forum_topics WHERE id = :id").param("id", id).query(Long.class).single() > 0);
+            run();
+            eventually().until(() -> shown(thread(id)).contains("Antwort im Web"));
+            assertThat(thread(id)).isNotEqualTo(thread);
+            assertThat(shown(thread(id))).contains("Anfang auf Discord");
+        } finally {
+            ReflectionTestUtils.setField(bot, "application", application);
+        }
+    }
+
+    private void exchange(String channel, boolean on) {
+        ok(owner.send("PUT", BOARDS + "/" + board, Map.of("name", "Testbereich", "description", "Nur zum Prüfen", "teamOnly", false, "synced", on, "channel", channel), true));
+        idle();
+    }
+
+    /** Das Nachholen endet auch dann, wenn die letzte Nachricht gelöscht ist oder viele Beiträge keinen Verfasser mehr haben. */
+    @Test
+    void catchingUpComesToAnEnd() throws Exception {
+        String channel = connect();
+        discord.offline = true;
+        for (int i = 0; i < 18; i++) {
+            String thread = discord.post(channel, MOD, "Leer " + i, "Weg");
+            discord.erase(thread, thread);
+        }
+        String last = discord.post(channel, LENA, "Gegen Ende", "Text");
+        discord.erase(last, discord.write(last, LENA, "Gleich gelöscht"));
+        discord.offline = false;
+        ReflectionTestUtils.invokeMethod(forum, "lost");
+        run();
+        byTitle("Gegen Ende");
+        eventually().until(() -> ((java.util.Set<?>) ReflectionTestUtils.getField(forum, "current")).contains(Long.parseLong(channel)));
+    }
+
+    @Test
+    void onlyTheTeamOpensTopicsInItsBoards() throws Exception {
+        String channel = connect();
+        db.sql("UPDATE forum_boards SET team_only = true WHERE id = :id").param("id", board).update();
+        String thread = discord.post(channel, TOM, "Von irgendwem", "Ich bin nicht im Team");
+        eventually().until(() -> shown(thread).contains("Nicht auf der Website angekommen"));
+        db.sql("INSERT INTO discord_links (user_id, discord_id, discord_name) VALUES (:user, :id, 'Mod')").param("user", owner.id).param("id", Long.parseLong(MOD)).update();
+        discord.post(channel, MOD, "Vom Team", "Wichtig");
+        byTitle("Vom Team");
+        assertThat(value("SELECT count(*) FROM forum_topics WHERE :id > 0", 1, Long.class)).isEqualTo(1);
     }
 
     @Test

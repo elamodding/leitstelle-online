@@ -97,11 +97,12 @@ function stand(b: ForumBoardAdmin): { text: string; bad?: boolean; good?: boolea
         <p v-else class="muted">Noch keine Adresse. Trage hier eine ein oder gib dem Spiel zuerst eine Domain.</p>
         <p v-if="state.site.problem">{{ state.site.problem }}</p>
         <p v-if="state.site.checkedAt" class="muted">Geprüft {{ formatStamp(state.site.checkedAt) }}. {{ state.site.linked ? 'Der Link steht im Spiel in der Seitenleiste.' : 'Im Spiel steht zurzeit kein Link.' }}</p>
-        <form class="part" @submit.prevent="saveAddress">
+        <form v-if="admin.can('SYSTEM')" class="part" @submit.prevent="saveAddress">
           <label class="field">Andere Adresse, leer für die Subdomain „forum.“ <input v-model="address.address" class="input" maxlength="200" placeholder="https://forum.example.de" autocomplete="off" /></label>
           <label class="field">Link im Spiel <select v-model="address.shown" class="input"><option value="AUTO">Sobald die Adresse erreichbar ist</option><option value="ON">Immer</option><option value="OFF">Nie</option></select></label>
           <div class="actions"><button class="btn btn-primary" :disabled="busy || !addressChanged">Speichern</button><button type="button" class="btn" :disabled="busy || !state.site.url" @click="check">Jetzt prüfen</button></div>
         </form>
+        <p v-else class="muted">Die Adresse ändert nur, wer das Recht für Wartung und Spieleinstellungen hat.</p>
       </section>
       <section class="box">
         <h2>Zugang und Discord</h2>

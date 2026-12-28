@@ -109,6 +109,7 @@ import net.dv8tion.jda.api.entities.channel.concrete.ForumChannel;
 import net.dv8tion.jda.api.entities.channel.concrete.TextChannel;
 import net.dv8tion.jda.api.entities.channel.concrete.ThreadChannel;
 import net.dv8tion.jda.api.entities.channel.middleman.StandardGuildMessageChannel;
+import net.dv8tion.jda.api.events.GenericEvent;
 import net.dv8tion.jda.api.events.channel.ChannelDeleteEvent;
 import net.dv8tion.jda.api.events.channel.update.ChannelUpdateLockedEvent;
 import net.dv8tion.jda.api.events.channel.update.ChannelUpdateNameEvent;
@@ -265,6 +266,8 @@ public class DiscordBot extends ListenerAdapter {
     private volatile String error;
     /** Nach einem Ausfall noch einmal versuchen, bei einem falschen Token nicht. */
     private volatile boolean retry;
+    /** Gehalten, solange eine neue Verbindung entsteht. */
+    private final Object building = new Object();
     private volatile Instant tiktokNext = Instant.MIN;
     private volatile Instant tiktokAt;
     private volatile String tiktokError;
@@ -485,14 +488,16 @@ public class DiscordBot extends ListenerAdapter {
             if (application.members) {
                 intents.add(GatewayIntent.GUILD_MEMBERS);
             }
-            jda = JDABuilder.createLight(config.token(), intents).setActivity(activity(config.options())).setRestConfig(new RestConfig().setBaseUrl(url + "/v10/"))
-                    .enableCache(CacheFlag.MEMBER_OVERRIDES, CacheFlag.VOICE_STATE).setMemberCachePolicy(MemberCachePolicy.VOICE).setEventPool(events).setEnableShutdownHook(false)
-                    .setSessionController(new ConcurrentSessionController() {
-                        @Override
-                        public String getGateway() {
-                            return gateway;
-                        }
-                    }).addEventListeners(this).build();
+            synchronized (building) {
+                jda = JDABuilder.createLight(config.token(), intents).setActivity(activity(config.options())).setRestConfig(new RestConfig().setBaseUrl(url + "/v10/"))
+                        .enableCache(CacheFlag.MEMBER_OVERRIDES, CacheFlag.VOICE_STATE).setMemberCachePolicy(MemberCachePolicy.VOICE).setEventPool(events).setEnableShutdownHook(false)
+                        .setSessionController(new ConcurrentSessionController() {
+                            @Override
+                            public String getGateway() {
+                                return gateway;
+                            }
+                        }).addEventListeners(this).build();
+            }
         } catch (ApiException e) {
             retry = e.status().value() == 409;
             fail(e.getMessage());
@@ -640,6 +645,9 @@ public class DiscordBot extends ListenerAdapter {
                     .method("PATCH", HttpRequest.BodyPublishers.ofString(mapper.writeValueAsString(body))).build(),
                     HttpResponse.BodyHandlers.ofString());
             if (answer.statusCode() / 100 != 2) {
+                if (mapper.readTree(answer.body()).path("code").asInt() == ErrorResponse.UNKNOWN_CHANNEL.getCode()) {
+                    throw new DiscordForum.UnknownChannel();
+                }
                 throw ApiException.conflict("Discord antwortet: " + mapper.readTree(answer.body()).path("message").asText("Fehler " + answer.statusCode()));
             }
         } catch (InterruptedException e) {
@@ -853,11 +861,21 @@ public class DiscordBot extends ListenerAdapter {
         }
     }
 
+    /** Die ersten Ereignisse können schon da sein, bevor {@link #jda} gesetzt ist. Dann gälten sie als die einer alten Verbindung und gingen verloren. */
+    @Override
+    public void onGenericEvent(GenericEvent event) {
+        synchronized (building) {
+            // Nur warten, bis die Verbindung eingetragen ist.
+        }
+    }
+
     @Override
     public void onReady(ReadyEvent event) {
         if (event.getJDA() == jda) {
             error = null;
             status = Status.ONLINE;
+            // Die Ereignisse laufen nebeneinander. War der Server schon vorher bereit, bliebe dessen Abgleich sonst bis zum nächsten Takt liegen.
+            alliances(null);
         }
     }
 

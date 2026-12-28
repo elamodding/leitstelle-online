@@ -5,11 +5,13 @@ import de.leitstellelive.core.ApiException;
 import de.leitstellelive.core.GameSettings;
 import de.leitstellelive.users.Role;
 import de.leitstellelive.users.SessionUser;
+import de.leitstellelive.users.Verified;
 import java.time.Duration;
 import java.util.Map;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 /** Wer das Forum sehen, darin schreiben und es betreuen darf. */
 @Service
@@ -39,16 +41,35 @@ public class ForumAccess {
                 settings.getBoolean("forum.discordNames"));
     }
 
+    @Transactional
     public void save(Options options) {
+        if (options.discord && !settings.getBoolean("forum.discord")) {
+            db.sql("UPDATE forum_boards SET discord_resumed = true").update();
+        }
         Map.of("forum.open", options.open, "forum.guests", options.guests, "forum.discord", options.discord, "forum.discordNames", options.discordNames)
                 .forEach(settings::set);
     }
 
-    /** Ob jemand fremde Beiträge ändern und löschen darf. Dafür zählt dasselbe Recht wie für Meldungen im Admin-Bereich. */
+    /** Ob jemand fremde Beiträge ändern und löschen darf. Dafür zählt dasselbe wie im Admin-Bereich: das Recht für Meldungen und der zweite Faktor. */
     boolean moderates(SessionUser user) {
+        return mayModerate(user) && Verified.here();
+    }
+
+    boolean mayModerate(SessionUser user) {
         return user != null && user.owner() == null && (user.role() == Role.OWNER || user.role().isStaff()
                 && db.sql("SELECT EXISTS (SELECT 1 FROM role_permissions WHERE role = :role AND permission = 'MODERATION')")
                 .param("role", user.role().name()).query(Boolean.class).single());
+    }
+
+    /** Beiträge von Teammitgliedern mit gleichem oder höherem Rang ändert nur der Owner. */
+    void requireRankOver(SessionUser user, Long author) {
+        if (user.role() == Role.OWNER || author == null || author == user.id()) {
+            return;
+        }
+        Role role = db.sql("SELECT role FROM users WHERE id = :id").param("id", author).query(Role.class).single();
+        if (role.isStaff() && role.ordinal() >= user.role().ordinal()) {
+            throw ApiException.forbidden("Das darf bei diesem Teammitglied nur der Owner.");
+        }
     }
 
     void requireRead(SessionUser user) {

@@ -8,6 +8,7 @@ import de.leitstellelive.users.Role;
 import de.leitstellelive.users.SessionUser;
 import de.leitstellelive.users.UserService;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
@@ -29,7 +30,8 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * Zugang zum Admin-Bereich. Zusätzlich zur normalen Anmeldung ist ein Einmalcode nötig, er gilt zwölf Stunden für
- * diese Sitzung. Beim ersten Mal wird die Authenticator-App eingerichtet.
+ * diese Sitzung. Beim ersten Mal wird die Authenticator-App eingerichtet. Auf Wunsch
+ * merkt sich der Server das Gerät, siehe {@link AdminDevices}.
  */
 @RestController
 @ConditionalOnWebApplication
@@ -40,9 +42,10 @@ class AdminSessionController {
      * @param enrolled   eine Authenticator-App ist eingerichtet
      * @param staffRanks Teamränge mit ihren Namen
      * @param ranks      Ränge der Spieler für Zielgruppen und Anzeigen
+     * @param deviceDays so viele Tage lässt sich ein Gerät merken, 0 = gar nicht
      */
     record Session(long id, String name, Role role, boolean enrolled, boolean verified, Set<Permission> permissions,
-                   List<RankService.StaffRank> staffRanks, List<RankService.Rank> ranks) {
+                   List<RankService.StaffRank> staffRanks, List<RankService.Rank> ranks, int deviceDays) {
     }
 
     record Setup(String secret, String uri) {
@@ -53,7 +56,7 @@ class AdminSessionController {
     }
 
     record CodeRequest(@NotNull(message = "Bitte gib den Code ein.")
-                       @Pattern(regexp = "\\d{6}", message = "Der Code hat sechs Ziffern.") String code) {
+                       @Pattern(regexp = "\\d{6}", message = "Der Code hat sechs Ziffern.") String code, boolean remember) {
     }
 
     private static final String PENDING_SECRET = "adminPendingSecret";
@@ -64,9 +67,11 @@ class AdminSessionController {
     private final LoginLog logins;
     private final RankService ranks;
     private final ApplicationEventPublisher events;
+    private final AdminDevices devices;
 
     AdminSessionController(UserService users, AdminAccess access, RateLimiter limiter, LoginLog logins,
-                           RankService ranks, ApplicationEventPublisher events) {
+                           RankService ranks, ApplicationEventPublisher events, AdminDevices devices) {
+        this.devices = devices;
         this.ranks = ranks;
         this.events = events;
         this.users = users;
@@ -76,12 +81,20 @@ class AdminSessionController {
     }
 
     @GetMapping
-    Session session(@AuthenticationPrincipal SessionUser user, HttpSession session) {
-        boolean verified = AdminAccess.isVerified(session.getAttribute(AdminAccess.VERIFIED_AT));
+    Session session(@AuthenticationPrincipal SessionUser user, HttpServletRequest request) {
+        HttpSession session = request.getSession();
+        if (!devices.verified(session) && user.role().isStaff()) {
+            devices.recognise(user, request);
+        }
+        return state(user, session);
+    }
+
+    private Session state(SessionUser user, HttpSession session) {
+        boolean verified = devices.verified(session);
         return new Session(user.id(), users.profile(user.id()).name(), user.role(),
                 users.secondFactor(user.id()).secret() != null, verified,
                 verified ? access.permissions(user.role()) : Set.of(),
-                ranks.staff(), ranks.all());
+                ranks.staff(), ranks.all(), devices.days());
     }
 
     /** Beginnt die Einrichtung. Das Passwort wird noch einmal verlangt, falls eine Sitzung in fremde Hände gerät. */
@@ -105,7 +118,7 @@ class AdminSessionController {
 
     @PostMapping("/verify")
     Session verify(@AuthenticationPrincipal SessionUser user, @Valid @RequestBody CodeRequest body,
-                   HttpServletRequest request) {
+                   HttpServletRequest request, HttpServletResponse response) {
         limit(user);
         HttpSession session = request.getSession();
         UserService.SecondFactor factor = users.secondFactor(user.id());
@@ -121,15 +134,20 @@ class AdminSessionController {
         }
         limiter.reset(attempts(user));
         session.removeAttribute(PENDING_SECRET);
+        session.removeAttribute(AdminDevices.DEVICE);
         session.setAttribute(AdminAccess.VERIFIED_AT, System.currentTimeMillis());
         logins.add(user.id(), LoginLog.Kind.ADMIN, request);
-        return session(user, session);
+        if (body.remember) {
+            devices.remember(user, request, response);
+        }
+        return state(user, session);
     }
 
     /** Verlässt den Admin-Bereich, die Anmeldung im Spiel bleibt bestehen. */
     @DeleteMapping
     void leave(@AuthenticationPrincipal SessionUser user, HttpSession session) {
         session.removeAttribute(AdminAccess.VERIFIED_AT);
+        session.removeAttribute(AdminDevices.DEVICE);
         events.publishEvent(new AdminLeft(user.id()));
     }
 

@@ -535,6 +535,42 @@ write_subsite() { # SEITE
   systemctl reload nginx
 }
 
+# Nach einem Wechsel von Domain oder Port passen die alten Dateien nicht mehr und hielten Nginx an. setup_subsites legt sie neu an.
+drop_stale_subsites() {
+  local page file
+  for page in "${SUBSITES[@]}"; do
+    file="$SITE-$page"
+    [[ -e $file || -L /etc/nginx/sites-enabled/leitstelle-live-$page ]] || continue
+    if has_domain && grep -qsF "server_name $(subsite_host "$page");" "$file"; then
+      if own_port; then
+        if grep -qs leitstelle_from_proxy "$file" && grep -qsE "listen ${HTTP_PORT}[; ]" "$file"; then continue; fi
+      elif ! grep -qs leitstelle_from_proxy "$file"; then continue; fi
+    fi
+    remove_subsite "$page"
+  done
+}
+
+# Eine kaputte Nebenseite, zum Beispiel ohne ihr Zertifikat, darf das Spiel nicht aufhalten. Liegt es nicht an ihr, bleibt sie.
+drop_broken_subsites() {
+  local page linked=()
+  if nginx -t 2> /dev/null; then return; fi
+  for page in "${SUBSITES[@]}"; do
+    if [[ -L /etc/nginx/sites-enabled/leitstelle-live-$page ]]; then linked+=("$page"); fi
+  done
+  if ((${#linked[@]} == 0)); then return; fi
+  for page in "${linked[@]}"; do rm "/etc/nginx/sites-enabled/leitstelle-live-$page"; done
+  if nginx -t 2> /dev/null; then
+    for page in "${linked[@]}"; do
+      ln -s "$SITE-$page" "/etc/nginx/sites-enabled/leitstelle-live-$page"
+      nginx -t 2> /dev/null && continue
+      remove_subsite "$page"
+      warn "Die Seite $(subsite_host "$page") war kaputt und wurde abgeschaltet. Der Installer richtet sie mit --repair neu ein."
+    done
+  else
+    for page in "${linked[@]}"; do ln -s "$SITE-$page" "/etc/nginx/sites-enabled/leitstelle-live-$page"; done
+  fi
+}
+
 # Richtet die Subdomains ein. Klappt das bei einer nicht, läuft das Spiel trotzdem weiter.
 setup_subsites() {
   local page host file
@@ -601,7 +637,10 @@ setup_nginx() {
     fi
   fi
   write_nginx_app
+  drop_stale_subsites
   ln -sfn "$SITE" /etc/nginx/sites-enabled/leitstelle-live
+  # Vor der Prüfung, sonst verlöre das Spiel wegen einer Nebenseite sein TLS.
+  drop_broken_subsites
   # Eine funktionierende Datei bleibt stehen, weil certbot darin TLS eingetragen hat.
   local used wanted=80 template=nginx-site.conf
   used=$(sed -n 's/^# Eigener Port: //p' "$SITE" 2>/dev/null || true)
@@ -614,6 +653,7 @@ setup_nginx() {
     if own_port; then sed -i "1i # Eigener Port: $HTTP_PORT" "$SITE"; fi
     has_ipv6 || sed -i '/listen \[::\]/d' "$SITE"
   fi
+  drop_broken_subsites
   nginx -t 2>&1 | sed 's/^/  /'
   systemctl reload-or-restart nginx
   ok "Webserver ausgeliefert unter $(base_url)"
@@ -1037,6 +1077,7 @@ apply_update() {
   install_release
   setup_units
   write_nginx_app
+  drop_broken_subsites
   nginx -t 2>&1 | sed 's/^/  /'
   systemctl reload nginx
   setup_routing

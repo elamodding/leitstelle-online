@@ -19,8 +19,12 @@ export function forumWish(): Wish | null {
     return wish && Date.now() - wish.at < VALID_MS ? wish : null
   } catch { return null }
 }
-/** @returns Adresse, zu der es geht. Jeder Wunsch gilt nur einmal. */
-export async function answerForum(wish: Wish): Promise<string> {
+/**
+ * @param staff Teammitglied: Kennt der Admin-Bereich dieses Gerät, gilt die Bestätigung auch im Forum.
+ * @returns Adresse, zu der es geht. Jeder Wunsch gilt nur einmal.
+ */
+export async function answerForum(wish: Wish, staff: boolean): Promise<string> {
   sessionStorage.removeItem(KEY)
+  if (staff) await request('GET', '/api/v1/admin/session').catch(() => undefined)
   return (await request<{ url: string }>('POST', '/api/v1/forum/code', { state: wish.state, path: wish.path })).url
 }

@@ -3,7 +3,7 @@ package de.leitstellelive.admin;
 import de.leitstellelive.core.ApiException;
 import de.leitstellelive.users.Role;
 import de.leitstellelive.users.SessionUser;
-import java.time.Duration;
+import de.leitstellelive.users.Verified;
 import java.util.Collection;
 import java.util.EnumMap;
 import java.util.EnumSet;
@@ -18,8 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class AdminAccess {
 
     /** Sitzungswert mit dem Zeitpunkt (Millisekunden) der letzten Bestätigung durch den zweiten Faktor. */
-    public static final String VERIFIED_AT = "adminVerifiedAt";
-    private static final Duration VALID = Duration.ofHours(12);
+    public static final String VERIFIED_AT = Verified.KEY;
 
     private final JdbcClient db;
 
@@ -29,7 +28,7 @@ public class AdminAccess {
 
     /** @param verifiedAt Sitzungswert {@link #VERIFIED_AT} */
     public static boolean isVerified(Object verifiedAt) {
-        return verifiedAt instanceof Long at && System.currentTimeMillis() - at < VALID.toMillis();
+        return Verified.valid(verifiedAt);
     }
 
     public Set<Permission> permissions(Role role) {

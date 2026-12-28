@@ -7,6 +7,8 @@ import { useAdmin } from './store'
 const admin = useAdmin()
 const password = ref('')
 const code = ref('')
+const remember = ref(false)
+const days = computed(() => admin.session?.deviceDays ?? 0)
 const setup = ref<{ secret: string; uri: string }>()
 const error = ref('')
 const busy = ref(false)
@@ -39,7 +41,7 @@ const begin = () => act(async () => {
 })
 const verify = () => act(async () => {
   try {
-    await admin.enter(await adminApi.verify(code.value.replace(/\s/g, '')))
+    await admin.enter(await adminApi.verify(code.value.replace(/\s/g, ''), remember.value))
   } finally {
     code.value = ''
   }
@@ -67,6 +69,7 @@ const verify = () => act(async () => {
         Sechsstelliger Code aus der App
         <input v-model="code" class="input code" inputmode="numeric" autocomplete="one-time-code" pattern="\d{3}\s?\d{3}" title="Sechs Ziffern" required autofocus />
       </label>
+      <label v-if="days" class="check"><input v-model="remember" type="checkbox" /> <span>Dieses Gerät {{ days === 1 ? 'einen Tag' : `${days} Tage` }} merken<small class="muted">Bis dahin brauchst du hier keinen neuen Code. Nur auf eigenen Geräten ankreuzen.</small></span></label>
       <p v-if="error" class="error" role="alert">{{ error }}</p>
       <button class="btn btn-primary" :disabled="busy">Bestätigen</button>
       <p v-if="!setup" class="muted">Telefon verloren? Der Owner kann den zweiten Faktor zurücksetzen.</p>
@@ -76,12 +79,15 @@ const verify = () => act(async () => {
 </template>
 
 <style scoped>
-.page { height: 100%; overflow: auto; display: grid; place-content: center; padding: 24px; }
+.page { height: 100%; overflow: auto; display: grid; grid-template-columns: auto; place-content: center; padding: 24px; }
 .card { width: min(380px, 90vw); display: grid; gap: 14px; }
 h1 { font-size: 22px; }
 label { display: grid; gap: 5px; font-weight: 600; }
 .input { font-weight: 400; font-size: 15px; padding: 9px 10px; }
 .code { font-size: 22px; letter-spacing: 4px; text-align: center; font-variant-numeric: tabular-nums; }
+.check { display: flex; align-items: start; gap: 9px; }
+.check input { margin-top: 3px; }
+.check small { display: block; font-weight: 400; }
 .btn { padding: 10px; font-size: 15px; }
 img { justify-self: center; width: 230px; border-radius: var(--radius); image-rendering: pixelated; }
 .secret { text-align: center; font-family: monospace; font-size: 14px; user-select: all; }

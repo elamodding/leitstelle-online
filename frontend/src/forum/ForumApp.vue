@@ -49,6 +49,11 @@ const search = () => { if (words.value.trim()) go(`/suche?q=${encodeURIComponent
     <PageProblem v-if="offline" :problem="{ status: 0, text: 'Der Server ist gerade nicht erreichbar.' }" @retry="start" />
     <template v-else-if="info">
       <p v-if="!info.open" class="sheet closed">Das Forum ist für Spieler geschlossen, zurzeit sieht es nur das Team.</p>
+      <div v-if="info.me?.locked && info.game" class="sheet closed locked">
+        <span>Zum Moderieren fehlt noch dein Code: Öffne das Admin-Panel, bestätige ihn dort und melde dich hier neu an.</span>
+        <a class="btn btn-small" :href="`${info.game}/admin`" target="_blank" rel="noopener">Admin-Panel öffnen</a>
+        <button class="btn btn-small" @click="signIn">Neu anmelden</button>
+      </div>
       <HomePage v-if="route.name === 'home'" />
       <BoardView v-else-if="route.name === 'board'" :id="route.id" :key="`b${route.id}`" :page="route.page" :write="route.write" />
       <TopicView v-else-if="route.name === 'topic'" :id="route.id" :key="`t${route.id}`" :page="route.page" :post="route.post" />
@@ -78,6 +83,8 @@ form { display: flex; flex: 1; gap: 4px; min-width: 180px; max-width: 420px; mar
 .me { max-width: 180px; overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 main { min-height: 70vh; padding-block: 22px 40px; }
 .closed { margin-bottom: 14px; padding: 10px 14px; border-color: var(--brand-red); }
+.locked { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.locked span { flex: 1 1 260px; }
 .sign { display: grid; justify-items: center; gap: 12px; padding: 48px 20px; text-align: center; }
 .foot { display: flex; flex-wrap: wrap; gap: 6px 18px; padding-block: 18px; border-top: 1px solid var(--line); font-size: 13px; }
 .foot span { margin-right: auto; }

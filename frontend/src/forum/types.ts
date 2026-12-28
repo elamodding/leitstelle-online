@@ -1,5 +1,5 @@
 /** Antworten von `/api/v1/forum`, siehe ForumReader. */
-export interface Me { id: number; name: string; staff: boolean; moderates: boolean }
+export interface Me { id: number; name: string; staff: boolean; moderates: boolean; locked: boolean }
 export interface Info { me: Me | null; open: boolean; guests: boolean; game: string | null; title: number; text: number }
 export interface Author { id: number | null; name: string; team: boolean; alliance: string | null; discord: boolean }
 export interface Topic {

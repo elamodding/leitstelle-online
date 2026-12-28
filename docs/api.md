@@ -1912,15 +1912,17 @@ Eigene Seite unter einer Subdomain mit eigener Sitzung. Lesen dürfen Gäste nur
 | `GET /posts/{id}`, `GET /search?q` | Stelle eines Beitrags (`id`, `topicId`, `page`) und Suche |
 | `POST /boards/{id}/topics` | `{ "title", "text" }`, Antwort `id` |
 | `POST /topics/{id}/posts` | `{ "text" }`, Antwort ist die Stelle des Beitrags |
-| `PUT /posts/{id}`, `DELETE /posts/{id}` | eigenen Beitrag ändern oder löschen, das Team auch fremde |
+| `PUT /posts/{id}`, `DELETE /posts/{id}` | eigenen Beitrag ändern oder löschen, das Team auch fremde, aber nicht die von Teammitgliedern mit gleichem oder höherem Rang |
 | `POST /posts/{id}/report` | `{ "text" }`, meldet dem Team |
 | `PUT /topics/{id}`, `DELETE /topics/{id}` | nur Team: `{ "title", "board", "pinned", "closed" }` |
 | `PUT /topics/{id}/follow`, `DELETE …/follow` | Thema folgen, bei Antworten kommt eine Nachricht ins Postfach |
 | `POST /topics/{id}/read/{post}`, `POST /read` | gelesen bis zu diesem Beitrag, alles gelesen |
 | `POST /code` | im Spiel: `{ "state", "path" }`, Antwort `url` zurück ins Forum mit einem Code, der einmal und 60 Sekunden gilt |
-| `POST /login` | im Forum: `{ "code", "state" }`, beginnt die Sitzung |
+| `POST /login` | im Forum: `{ "code", "state" }`, beginnt eine Sitzung, die nur unter `/api/v1/forum` gilt. War der zweite Faktor im Spiel bestätigt, gilt das im Forum bis zum selben Zeitpunkt |
 
-Verwaltung unter `/api/v1/admin/forum` (Recht „Kommunikation“): `GET`, `PUT /options`, `PUT /address`, `POST /address/check`, `POST /boards`, `PUT /boards/{id}`, `POST /boards/order`, `DELETE /boards/{id}?into&topics`.
+Moderieren kann nur, wer den zweiten Faktor bestätigt hat. Sonst meldet `GET /info` in `me` das Feld `locked`.
+
+Verwaltung unter `/api/v1/admin/forum` (Recht „Kommunikation“, die Adresse ändert nur `SYSTEM`): `GET`, `PUT /options`, `PUT /address`, `POST /address/check`, `POST /boards`, `PUT /boards/{id}`, `POST /boards/order`, `DELETE /boards/{id}?into&topics`.
 Gemeldete Beiträge erledigt `POST /api/v1/admin/moderation/posts/{id}/resolve`.
 
 ## Suchmaschinen
@@ -2056,10 +2058,12 @@ Kein Recht nötig, nur eine Teamrolle.
 
 | Aufruf | Wirkung |
 |---|---|
-| `GET /session` | `{ "id", "name", "role", "enrolled", "verified", "permissions", "staffRanks", "ranks" }`; `permissions` leer, solange nicht bestätigt |
+| `GET /session` | `{ "id", "name", "role", "enrolled", "verified", "permissions", "staffRanks", "ranks", "deviceDays" }`; `permissions` leer, solange nicht bestätigt. Ein gemerktes Gerät (Cookie `LLDEVICE`) bestätigt die Sitzung dabei von selbst, ebenso bei jedem anderen Aufruf unter `/api/v1/admin`. `deviceDays` 0: Merken ist ausgeschaltet |
 | `POST /session/setup` | `{ "password" }`, Antwort `{ "secret", "uri" }` (`otpauth://`). Schon eingerichtet: 409, Passwort falsch: 403 |
-| `POST /session/verify` | `{ "code": "123456" }` (TOTP, 30 s, ein Fenster Toleranz, jeder Code nur einmal). Antwort wie `GET /session` |
-| `DELETE /session` | Bestätigung verwerfen, die Anmeldung bleibt |
+| `POST /session/verify` | `{ "code": "123456", "remember": false }` (TOTP, 30 s, ein Fenster Toleranz, jeder Code nur einmal). Antwort wie `GET /session` |
+| `DELETE /session` | Bestätigung verwerfen, die Anmeldung bleibt. Ein gemerktes Gerät bleibt gemerkt |
+| `GET /devices` | eigene gemerkte Geräte: `id`, `userAgent`, `ip`, `createdAt`, `lastUsedAt`, `expiresAt`, `current` |
+| `DELETE /devices`, `DELETE /devices/{id}` | alle oder eines abmelden |
 
 ### Allgemein, Übersicht und Team
 
@@ -2074,7 +2078,8 @@ Kein Recht nötig, nur eine Teamrolle.
 | `GET /insights` | `STATISTICS` | `topics` (`key`, `label`), `days` (wählbare Zeiträume). `support` nur mit `AUDIT`, `server` nur mit `SYSTEM` |
 | `GET /insights/{topic}?days=&fresh=` | `STATISTICS` | `at` (Stand), `figures` (`label`, `value`, `before`, `unit`, `trend`, `note`), `charts` (`title`, `hint`, `kind`, `unit`, `labels`, `names`, `series`), `tables` (`title`, `hint`, `columns`, `rows`). `fresh=true` übergeht den Zwischenspeicher. Ohne `PLAYERS_VIEW` fehlen Listen und Spalten mit Spielern. 202 ohne Inhalt: Die Auswertung läuft noch, bitte ohne `fresh` erneut fragen. 409: Sie dauert länger als erlaubt |
 | `GET /audit?q=&type=&target=&before=` | `AUDIT` | 50 Einträge, neueste zuerst: `id`, `adminId`, `adminName`, `action`, `targetType`, `targetId`, `targetName`, `reason`, `before`, `after`, `ip`, `createdAt` |
-| `GET /team` | Owner | `permissions` (`key`, `label`), `roles` (Rechte je Rolle), `members` (`id`, `name`, `role`, `secondFactor`, `lastSeen`), `ranks` (`role`, `name`, `color`) |
+| `GET /team` | Owner | `permissions` (`key`, `label`), `roles` (Rechte je Rolle), `members` (`id`, `name`, `role`, `secondFactor`, `lastSeen`, `devices`: Zahl der gemerkten Geräte), `ranks` (`role`, `name`, `color`) |
+| `DELETE /team/{id}/devices` | Owner | alle gemerkten Geräte dieses Teammitglieds abmelden |
 | `POST /team/members` | Owner | `{ "login": { "name", "email" }, "role" }`, Antwort `{ "id", "password" }`. `PLAYER`: 400, vergeben: 409 |
 | `PUT /team/roles/{role}` | Owner | `{ "permissions": [ ] }`; nicht für `OWNER` und `PLAYER` (400). Meldet alle Konten der Rolle ab |
 | `PUT /team/roles/{role}/look` | Owner | `{ "name", "color": "#E3141B" }`: Name und Farbe des Teamrangs. Name schon vergeben: 409 |

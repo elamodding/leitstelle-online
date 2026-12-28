@@ -455,7 +455,7 @@ public class DiscordTickets {
         db.sql("""
                 SELECT channel_id, '🎫' AS icon, 'ticket' AS kind, id, claimed_by AS admin FROM discord_tickets WHERE guild_id = :guild AND closed_at IS NULL AND channel_id IS NOT NULL
                 UNION ALL
-                SELECT g.channel_id, '🎮', 'spiel', t.id, coalesce(u.name, g.claimed_by) FROM discord_game_tickets g JOIN tickets t ON t.id = g.ticket_id
+                SELECT g.channel_id, '🎮', 'spiel', t.id, CASE WHEN t.state = 'IN_PROGRESS' THEN coalesce(u.name, g.claimed_by) END FROM discord_game_tickets g JOIN tickets t ON t.id = g.ticket_id
                     LEFT JOIN users u ON u.id = t.assignee_id WHERE g.guild_id = :guild AND g.channel_id IS NOT NULL AND t.state <> 'DONE'""")
                 .param("guild", guild.getIdLong()).query((rs, i) -> Map.entry(rs.getLong("channel_id"),
                         label(rs.getString("icon"), rs.getString("kind"), rs.getLong("id"), rs.getString("admin")))).list().forEach(e -> rename(guild.getTextChannelById(e.getKey()), e.getValue()));
