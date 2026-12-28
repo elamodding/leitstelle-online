@@ -462,7 +462,7 @@ export async function openScene(flat: L.Map, element: HTMLElement, options: Scen
     },
     close() {
       const { lng, lat } = gl.getCenter()
-      const zoom = Math.round(gl.getZoom() + ZOOM_SHIFT)
+      const zoom = gl.getZoom() + ZOOM_SHIFT
       closed = true
       flat.off({ layeradd: onAdd, layerremove: onRemove, move: onFlatMove, viewreset: unsettle })
       spots?.off('spots', drawSpots)
