@@ -12,6 +12,7 @@ Stand 2026-12-28.
 - **Datenschutzerklärung:** Du kannst nachlesen, welche Daten wir über dich speichern, wofür und wie lange. Dort stehen auch alle Dienste, die wir nutzen, und wie du Auskunft bekommst oder dein Konto löschen lässt
 - **Wo du beides findest:** Die Links stehen auf der Anmeldeseite, im Spiel oben im Fenster „Hilfe“ und in den Einstellungen unter „Konto“. Im Forum, im Wiki, bei den News und auf der Spendenseite sind sie ganz unten
 - **Ohne Anmeldung:** Beide Seiten kann jeder öffnen, auch während der Wartung. Zu sehen sind sie, sobald wir sie veröffentlicht haben
+- **„Echte Wache übernehmen“ genauer:** „Außer Dienst“ zählt nur noch mit Doppelpunkt als Überschrift. Steht es ohne Doppelpunkt allein in einer Zeile, bleiben die Fahrzeuge darunter im Plan. Nennt schon das Menü einer kopierten Seite die Fahrzeuge, kommen sie nicht mehr doppelt
 
 ### Für das Team
 

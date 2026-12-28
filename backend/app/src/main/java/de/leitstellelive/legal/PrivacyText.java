@@ -144,7 +144,7 @@ class PrivacyText {
 
                 Rechtsgrundlage ist Art. 6 Abs. 1 Buchst. b DSGVO, bei Umfragen deine Einwilligung nach Art. 6 Abs. 1 Buchst. a DSGVO.""".formatted(images == 0
                 ? "Bilder bleiben, solange das Ticket besteht" : "Bilder löschen wir " + images + (images == 1 ? " Tag" : " Tage") + " nach dem Erledigen",
-                on.discord && discord.options().feedback() ? ". Das Team liest sie mit deinem Spielernamen in einem internen Kanal auf unserem Server bei Discord" : ""));
+                on.discord && discord.options().feedback() ? ". Das Team liest sie mit deinem Spielernamen in einem internen Kanal auf unserem Server bei Discord. Dort bleibt sie auch nach dem Löschen deines Kontos, bis du uns bittest, sie zu entfernen" : ""));
         if (on.mail) {
             part(text, "E-Mails und Newsletter", """
                     Wir schicken dir E-Mails, wenn du deine Adresse bestätigst oder ein neues Passwort brauchst. Änderst du deine Adresse, bekommt auch die alte eine Nachricht, damit niemand sie heimlich austauscht. %s
@@ -157,7 +157,7 @@ class PrivacyText {
         if (on.google || on.discordLogin) {
             String names = on.google && on.discordLogin ? "Google oder Discord" : on.google ? "Google" : "Discord";
             part(text, "Anmelden mit " + names, "Du kannst dich mit " + names + " anmelden, musst es aber nicht. Entscheidest du dich dafür, erfährt der Anbieter, dass du unser Spiel nutzt. Wir bekommen von ihm eine Kennung und "
-                    + "deinen Namen dort" + (on.google ? ", von Google außerdem deine E-Mail-Adresse" : "") + ". Lösen kannst du die Verbindung in den Einstellungen. Die Kennung merken wir uns auch danach, wenn es für die Registrierung eine Belohnung geben kann, damit es sie nicht mehrfach gibt.\n\nRechtsgrundlage ist Art. 6 Abs. 1 Buchst. b DSGVO."
+                    + "deinen Namen dort" + (on.google ? ", von Google außerdem deine E-Mail-Adresse" : "") + ". Lösen kannst du die Verbindung in den Einstellungen. Registrierst du dich so und wir bekommen dabei keine bestätigte E-Mail-Adresse, merken wir uns die Kennung auch nach dem Löschen des Kontos, damit es Belohnungen nicht mehrfach gibt.\n\nRechtsgrundlage ist Art. 6 Abs. 1 Buchst. b DSGVO."
                     + (on.google ? " Datenschutzerklärung von Google: https://policies.google.com/privacy" : ""));
         }
         if (on.discord) {

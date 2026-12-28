@@ -439,6 +439,11 @@ class BlueprintTest extends IntegrationTest {
                 """)).containsExactly("rtw R", "mtf", "hlf-10 R", "ab-ruest", "anh-mzb", "rtw", "ktw R");
         // Zwei Listen mit eigener Überschrift zählen beide, die Reserve der ersten endet dort.
         assertThat(marked("Fahrzeugliste\nFuhrpark:\nHLF 20\nReserve:\nLF 10\nFuhrpark:\nRTW")).containsExactly("hlf-20", "lf-10 R", "rtw");
+        assertThat(marked("Fuhrpark: HLF 20\nRTW\nFuhrpark: LF 10\nMTW")).containsExactly("hlf-20", "rtw", "lf-10", "mtf");
+        // Ohne Doppelpunkt gehört „außer Dienst“ nicht zu allem darunter, und ein Menü verdoppelt nichts.
+        assertThat(marked("HLF 20\naußer Dienst\nLF 10\nRTW")).contains("hlf-20", "lf-10", "rtw");
+        assertThat(marked("Fuhrpark\nHLF 20\nLF 10\nTermin 12-05-2026\nFuhrpark\nHLF 20\nLF 10\nKontakt")).containsExactly("hlf-20", "lf-10");
+        assertThat(marked("RTW\nAußer Dienst:\nLF 10 (24 h)\nHLF 20")).containsExactly("rtw");
     }
 
     /** Erkannte Schlüssel, mit R für Reserve und S für Springerfahrzeuge. */
