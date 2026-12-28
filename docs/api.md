@@ -95,7 +95,7 @@ Bei einem Ausfall ist `status` `"gestört"`.
 ```
 
 `holidays`: laufender Feiertag und die der nächsten drei Wochen, ohne Überschneidung, auch in `world.holidays`. `key` ist einer von `NEW_YEAR`, `CHRISTMAS`,
-`NICHOLAS`, `EMERGENCY_DAY`, `VALENTINE`, `EASTER`, `MAY`, `UNITY`, `HALLOWEEN`, `CARNIVAL`, `WINTER`. Alle `catchSeconds` Sekunden zeigt der Client eine Figur zum
+`EPIPHANY`, `NICHOLAS`, `EMERGENCY_DAY`, `VALENTINE`, `EASTER`, `MAY`, `FATHERS_DAY`, `PENTECOST`, `UNITY`, `HALLOWEEN`, `MARTIN`, `CARNIVAL`, `WINTER`. Alle `catchSeconds` Sekunden zeigt der Client eine Figur zum
 Anklicken, bei 0 keine. `missions` ist nur eine Kennung: Ändert sie sich, hat das Team die Missionen geändert.
 
 `logins`: Anbieter, mit denen man sich gerade registrieren und anmelden kann.
@@ -1567,7 +1567,7 @@ erfolgreich abgeschlossenen Einsätze mit Vergütung während des Events.
   Rabatt gilt der höchste, je Vorlage der höchste `templateFactor`.
 - Der Zuschlag wird beim Entstehen des Einsatzes eingerechnet, bei Transporten beim Buchen.
 - Mit `area` gelten Einsatzrate und Vorlagen nur bei Wachen darin, Zuschlag, Rabatt und Belohnung überall.
-- Vorlagen mit Saison (`season`) entstehen nur, solange ein Event sie nennt.
+- Vorlagen mit Saison (`season`) entstehen nur, solange ein Event sie nennt oder der gleichnamige Feiertag läuft.
 
 ### POST /api/v1/events/{id}/claim
 
@@ -1831,7 +1831,7 @@ Zum Beginn entsteht ein gewöhnlicher Einsatz, und die erste Schicht wird alarmi
 
 | Endpunkt | Bedeutung |
 |---|---|
-| `GET /api/v1/missions/possible` | alle Einsätze mit dem, was dafür noch fehlt. `filter` = `READY`, `NEAR` (höchstens zwei fehlende Dinge) oder `ALL`, dazu `org`, `q` (Suche) und `offset`. Antwort `entries`, `total`, `ready`, `near`, `all` |
+| `GET /api/v1/missions/possible` | alle Einsätze mit dem, was dafür noch fehlt. `filter` = `READY`, `NEAR` (höchstens zwei fehlende Dinge) oder `ALL`, dazu `org`, `q` (Suche) und `offset`. Antwort `entries`, `total`, `ready`, `near`, `all`. Ein Feiertagseinsatz trägt in `holiday` den Namen des laufenden Feiertags, sonst `null` |
 | `POST /api/v1/missions/{id}/recall-surplus` | eigene Fahrzeuge heimschicken, die dort niemand mehr braucht. Antwort `{ "vehicles" }` |
 | `POST /api/v1/operations/checkpoint` | `{ "buildingId", "guard", "vehicles", "minutes" }`: Kontrollstelle in der Nähe der Wache. Antwort `{ "id" }`, ein Einsatz mit `special` = `CHECKPOINT` |
 | `POST /api/v1/operations/exercise` | `{ "buildingId", "template" }`: Übung nach einer Einsatzvorlage, ohne Credits. Antwort `{ "id" }`, `special` = `EXERCISE` |
@@ -2377,8 +2377,8 @@ wöchentlichen und mehr `DAYS`, als der Zeitraum hat.
 
 ### Feiertage
 
-Recht `BOOSTERS`. `GET /api/v1/admin/holidays` liefert `questsEnabled`, `active` und `holidays` mit `key`, `name`, `movable`, `changed`, `plan`, `start`, `end` und
-`stats`. `PUT /api/v1/admin/holidays/{key}` speichert einen Plan (`enabled`, `from`, `to`, `decoration`, `falling`, `catchSeconds`, `quests`), `DELETE` stellt die
+Recht `BOOSTERS`. `GET /api/v1/admin/holidays` liefert `questsEnabled`, `active` und `holidays` mit `key`, `name`, `movable`, `changed`, `plan`, `start`, `end`,
+`stats` und `missions` (`key`, `keyword`, `org` der Vorlagen, deren `season` so heißt wie der Feiertag). `PUT /api/v1/admin/holidays/{key}` speichert einen Plan (`enabled`, `from`, `to`, `decoration`, `falling`, `catchSeconds`, `missionPercent` von 0 bis 100, `quests`), `DELETE` stellt die
 Vorgabe wieder her. `from` und `to` sind Monat mal 100 plus Tag, bei `movable` Tage ab Ostersonntag. 400 bei ungültigem Datum, mehr als 150 Tagen, `catchSeconds`
 zwischen 1 und 9 oder über 3600 sowie Zielen `DAILIES` und `WEEKLIES`.
 

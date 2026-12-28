@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { LOOKS } from '@/lib/holidays'
 import { computed } from 'vue'
 import { useMissionChoices } from '@/lib/missionChoices'
 import { formatDuration } from '@/lib/format'
@@ -132,7 +133,9 @@ const numberOf = (event: Event) => (event.target as HTMLInputElement).valueAsNum
         </label>
         <template v-else>
           <label class="field">Häufigkeit (Gewicht) <input v-model.number="model.weight" class="input" type="number" min="1" required /></label>
-          <label class="field">Saison <input class="input" :value="model.season" placeholder="ganzjährig" @input="model.season = ($event.target as HTMLInputElement).value.trim() || undefined" /></label>
+          <label class="field">Saison <input class="input" :value="model.season" placeholder="ganzjährig" list="mission-seasons" @input="model.season = ($event.target as HTMLInputElement).value.trim() || undefined" /></label>
+          <datalist id="mission-seasons"><option v-for="look in Object.values(LOOKS).filter((l) => l !== LOOKS.WINTER)" :key="look.name" :value="look.name" /></datalist>
+          <p class="muted full">Mit einer Saison entsteht der Einsatz nur, solange ein Event ihn nennt. Heißt sie wie ein Feiertag, zum Beispiel „Silvester“, entsteht er auch an diesem Feiertag.</p>
           <label class="check"><input type="checkbox" :checked="model.major" @change="model.major = ($event.target as HTMLInputElement).checked || undefined" /> Großlage für Verbünde</label>
         </template>
         <label class="field">Ab Fahrzeugen <input class="input" type="number" min="0" :value="model.unlock?.vehicles ?? 0" @change="setUnlock({ vehicles: numberOf($event) || undefined })" /></label>

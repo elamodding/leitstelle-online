@@ -3,6 +3,7 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import HolidayFigure from '@/components/HolidayFigure.vue'
 import ChristmasTrim from '@/components/ChristmasTrim.vue'
 import HolidayTrim from '@/components/HolidayTrim.vue'
+import OrgIcon from '@/components/OrgIcon.vue'
 import { formatNumber } from '@/lib/format'
 import { LOOKS, spanText, type Falling } from '@/lib/holidays'
 import { METRIC_NAME } from '@/lib/quests'
@@ -87,6 +88,12 @@ function setDay(plan: HolidayPlan, key: 'from' | 'to', month: number, day: numbe
           <label class="field">Sekunden zwischen zwei Figuren, 0 für keine <input v-model.number="plans[row.key]!.catchSeconds" class="input" type="number" min="0" max="3600" required /></label>
           <p class="muted full">Figur zum Anklicken: {{ LOOKS[row.key].figure[1] }}. Sie kommen nur, solange ein Spieler eine Mission dazu offen hat.</p>
         </div>
+        <fieldset class="missions">
+          <legend>Feiertagseinsätze</legend>
+          <label class="field">Anteil an allen neuen Einsätzen in Prozent, 0 für keine <input v-model.number="plans[row.key]!.missionPercent" class="input" type="number" min="0" max="100" required /></label>
+          <p class="muted">{{ row.missions.length ? `Zurzeit gibt es ${formatNumber(row.missions.length)} Einsätze für diesen Feiertag. Jeder Spieler bekommt nur, was sein Fuhrpark schafft.` : 'Für diesen Feiertag gibt es noch keine Einsätze.' }} Eigene legst du unter „Inhalte“ → „Einsätze“ an: Trage dort bei „Saison“ genau „{{ row.name }}“ ein.</p>
+          <details v-if="row.missions.length"><summary>Einsätze ansehen</summary><ul><li v-for="m in row.missions" :key="m.key"><OrgIcon :org="m.org" :size="20" /> {{ m.keyword }}</li></ul></details>
+        </fieldset>
         <TrackFields v-model="plans[row.key]!.quests" :metrics="metrics" :min="0" :max="MAX_QUESTS" :holiday="row.key" />
         <p class="muted">Jeder Spieler bekommt die ersten dieser Missionen, die er schaffen kann. Eine Mission für den Rettungsdienst braucht zum Beispiel ein eigenes Rettungsfahrzeug.</p>
         <div class="actions">
@@ -113,4 +120,9 @@ form { display: grid; gap: 14px; margin-top: 14px; }
 fieldset { display: flex; gap: 6px; margin: 0; padding: 0; border: 0; }
 legend { padding: 0 0 4px; color: var(--text-muted); font-size: 13px; }
 .day { width: 74px; }
+.missions { display: grid; gap: 8px; }
+.missions legend { color: var(--text); font: 600 17px var(--font-head); }
+.missions p { margin: 0; }
+.missions ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 6px 14px; margin: 10px 0 0; padding: 0; list-style: none; }
+.missions li { display: flex; align-items: center; gap: 8px; }
 </style>

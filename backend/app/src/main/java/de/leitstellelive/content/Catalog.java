@@ -8,6 +8,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import de.leitstellelive.core.GameSettings;
 import de.leitstellelive.core.Json;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -548,7 +549,7 @@ public class Catalog {
 
     private record Data(Map<Long, BuildingType> buildings, Map<Long, VehicleType> vehicles,
                         Map<String, VehicleRole> roles, List<MissionTemplate> missions,
-                        List<MissionTemplate> majors, List<MissionTemplate> seasonal,
+                        List<MissionTemplate> majors, List<MissionTemplate> seasonal, Map<String, String> seasons,
                         Map<Long, Training> trainings, Map<Long, EquipmentType> equipment) {
     }
 
@@ -617,10 +618,14 @@ public class Catalog {
                 && !closedBuildings.containsAll(json.read(rs.getString("allowed_building_types_json"), STRINGS)))).list();
         var roles = db.sql("SELECT * FROM vehicle_roles").query((rs, i) -> new VehicleRole(
                 rs.getString("key"), rs.getString("label"), rs.getString("label_plural"))).list();
+        Map<String, String> seasons = new HashMap<>();
+        db.sql("SELECT key, season FROM mission_templates WHERE season IS NOT NULL").query(rs -> {
+            seasons.put(rs.getString(1), rs.getString(2));
+        });
         var missions = templates("season IS NULL AND NOT major", closed);
         data = new Data(byKey(buildings, BuildingType::id), byKey(vehicles, VehicleType::id),
                 byKey(roles, VehicleRole::key), missions, templates("season IS NULL AND major", closed),
-                templates("season IS NOT NULL AND NOT major", closed), byKey(trainings, Training::id),
+                templates("season IS NOT NULL AND NOT major", closed), seasons, byKey(trainings, Training::id),
                 byKey(equipment, EquipmentType::id));
     }
 
@@ -725,9 +730,19 @@ public class Catalog {
         return data().missions;
     }
 
-    /** Vorlagen einer Saison. Sie kommen nur während eines Events vor, das sie nennt. */
+    /** Vorlagen aller Saisons. Sie kommen nur vor, während ein Event sie nennt oder ein Feiertag läuft, der so heißt wie ihre Saison. */
     public List<MissionTemplate> seasonalTemplates() {
         return data().seasonal;
+    }
+
+    /** Vorlagen dieser Saison. Groß- und Kleinschreibung sind egal, weil das Team sie von Hand einträgt. */
+    public List<MissionTemplate> seasonalTemplates(String season) {
+        return data().seasonal.stream().filter(t -> season.equalsIgnoreCase(season(t.key()))).toList();
+    }
+
+    /** Saison einer Vorlage, sonst {@code null}. */
+    public String season(String key) {
+        return data().seasons.get(key);
     }
 
     /** Großlagen, die ein Verbund starten kann. */

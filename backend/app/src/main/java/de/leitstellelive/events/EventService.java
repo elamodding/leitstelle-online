@@ -118,10 +118,9 @@ public class EventService {
                 .mapToInt(GameEvent::templateFactor).max().orElse(0);
     }
 
-    /** Liegt die Wache im Gebiet eines Events, das diese Vorlage nennt? */
+    /** Nennt ein Event, das bei dieser Wache gilt, die Vorlage? */
     public boolean isBoosted(String template, LatLon station) {
-        return running().stream().anyMatch(e -> e.area() != null && e.templates().contains(template)
-                && e.covers(station));
+        return running().stream().anyMatch(e -> e.templates().contains(template) && e.covers(station));
     }
 
     public List<GameEvent> all() {

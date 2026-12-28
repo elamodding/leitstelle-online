@@ -539,6 +539,8 @@ export interface HolidayPlan {
   decoration: boolean
   falling: boolean
   catchSeconds: number
+  /** So viel Prozent der neuen Einsätze gehören zum Feiertag, 0 = keine. */
+  missionPercent: number
   quests: QuestTrack
 }
 export interface HolidayRow {
@@ -551,6 +553,8 @@ export interface HolidayRow {
   start: string
   end: string
   stats?: { players: number; quests: number; done: number; claimed: number }
+  /** Einsätze, die an diesem Feiertag entstehen können. */
+  missions: { key: string; keyword: string; org: Org }[]
 }
 export interface HolidayOverview {
   questsEnabled: boolean

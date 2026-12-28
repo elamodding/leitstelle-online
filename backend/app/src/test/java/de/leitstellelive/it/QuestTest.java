@@ -10,7 +10,6 @@ import de.leitstellelive.users.Role;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationEventPublisher;
@@ -25,11 +24,6 @@ class QuestTest extends AdminFixtures {
     QuestCounter counter;
     @Autowired
     ApplicationEventPublisher events;
-
-    @BeforeEach
-    void onlyRegular() {
-        holidaysOff();
-    }
 
     @AfterEach
     void restore() {

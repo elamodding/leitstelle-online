@@ -23,15 +23,22 @@ import java.util.stream.Stream;
 public enum Holiday {
     NEW_YEAR("Silvester", false, plan(1231, 102, big(quest(Metric.MISSIONS, "fire", 10, 15_000)))),
     CHRISTMAS("Weihnachten", false, plan(1223, 1226, big(quest(Metric.MISSIONS, "ems", 10, 15_000)))),
+    EPIPHANY("Heilige Drei Könige", false, plan(106, 106, small(quest(Metric.CALLS, 5, 7_500)))),
     NICHOLAS("Nikolaus", false, plan(1205, 1206, small(quest(Metric.PERSONS, 5, 7_500)))),
     EMERGENCY_DAY("Tag des Notrufs", false, quiet(plan(211, 211, small(quest(Metric.CALLS, 5, 10_000))))),
     VALENTINE("Valentinstag", false, plan(214, 214, small(quest(Metric.HELPED, 2, 10_000)))),
     EASTER("Ostern", true, plan(-2, 1, big(quest(Metric.PERSONS, 15, 15_000)))),
     MAY("Maifeiertag", false, plan(430, 501, small(quest(Metric.MISSIONS, "police", 4, 7_500)))),
+    FATHERS_DAY("Vatertag", true, plan(39, 39, small(quest(Metric.PERSONS, 5, 7_500)))),
+    PENTECOST("Pfingsten", true, plan(48, 50, big(quest(Metric.PERSONS, 15, 15_000)))),
     UNITY("Tag der Deutschen Einheit", false, plan(1003, 1003, small(quest(Metric.MISSIONS, "thw", 3, 7_500)))),
     HALLOWEEN("Halloween", false, plan(1029, 1031, big(quest(Metric.MISSIONS, "police", 10, 15_000)))),
+    MARTIN("St. Martin", false, plan(1110, 1111, small(quest(Metric.MISSIONS, "fire", 4, 7_500)))),
     CARNIVAL("Karneval", true, plan(-52, -47, big(quest(Metric.MISSIONS, "ems", 10, 15_000)))),
-    WINTER("Winter", false, new HolidayPlan(true, 1101, 201, true, true, 0, new Track(1, new Bonus(0, false, List.of()), List.of())));
+    WINTER("Winter", false, new HolidayPlan(true, 1101, 201, true, true, 0, 0, new Track(1, new Bonus(0, false, List.of()), List.of())));
+
+    /** Vorgabe: So viel Prozent der neuen Einsätze gehören zum Feiertag. */
+    private static final int MISSION_PERCENT = 25;
 
     /** Vom ersten bis zum letzten Tag, beide zählen mit. */
     public record Run(LocalDate start, LocalDate end) {
@@ -51,8 +58,14 @@ public enum Holiday {
         this.plan = plan;
     }
 
+    /** Zugleich die Saison der Einsatzvorlagen, die an diesem Feiertag entstehen. */
     public String label() {
         return label;
+    }
+
+    /** Hat die Saison eigene Einsätze an ihrem Feiertag? Der Winter ist ab Werk nur Gestaltung. */
+    public static boolean isHoliday(String season) {
+        return all().anyMatch(h -> h.plan.missionPercent() > 0 && h.label.equalsIgnoreCase(season));
     }
 
     public boolean isMovable() {
@@ -65,12 +78,12 @@ public enum Holiday {
     }
 
     private static HolidayPlan plan(int from, int to, Track quests) {
-        return new HolidayPlan(true, from, to, true, true, 30, quests);
+        return new HolidayPlan(true, from, to, true, true, 30, MISSION_PERCENT, quests);
     }
 
     /** Ohne Fallendes, wo Konfetti nicht zum Anlass passt. */
     private static HolidayPlan quiet(HolidayPlan plan) {
-        return new HolidayPlan(plan.enabled(), plan.from(), plan.to(), plan.decoration(), false, plan.catchSeconds(), plan.quests());
+        return new HolidayPlan(plan.enabled(), plan.from(), plan.to(), plan.decoration(), false, plan.catchSeconds(), plan.missionPercent(), plan.quests());
     }
 
     /** Für mehrere Tage. */

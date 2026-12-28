@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { readFileSync } from 'node:fs'
 import { currentPhase, LOOKS, nextFigure, spanText } from '@/lib/holidays'
 import { METRIC_NAME, questText, roundName } from '@/lib/quests'
 import type { HolidayPhase, QuestRound } from '@/lib/types'
@@ -23,6 +24,11 @@ describe('Feiertage', () => {
     expect(questText(quest(2))).toBe('Klicke 2 Figuren an')
     expect(roundName({ period: 'HOLIDAY', holiday: 'EASTER' } as QuestRound)).toBe(LOOKS.EASTER.name)
     expect(METRIC_NAME.CATCH).toBeTruthy()
+  })
+
+  it('haben jeder eine eigene Figur', () => {
+    const drawn = readFileSync('src/components/HolidayFigure.vue', 'utf8')
+    for (const key of Object.keys(LOOKS)) if (key !== 'WINTER') expect(drawn).toContain(`holiday === '${key}'`)
   })
 
   it('lassen Figuren nie schneller kommen, als der Server sie zählt', () => {

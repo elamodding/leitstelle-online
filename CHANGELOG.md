@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.107.0
+
+An Feiertagen wird es in der Leitstelle verrückt: Dann klingeln Notrufe, die es nur an diesem Tag gibt.
+
+Stand 2026-12-28.
+
+### Für Spieler
+
+- **Feiertagseinsätze:** An Feiertagen kommen zwischen den normalen Einsätzen welche, die es im echten Leben nie geben würde. Der Weihnachtsmann steckt im Kamin fest, ein Rentier traut sich nicht vom Dach, und aus dem Hydranten läuft Glühwein. 103 solche Einsätze sind neu
+  - Etwa jeder vierte neue Einsatz gehört zum Feiertag. Du musst nichts einschalten
+  - Du bekommst nur, was dein Fuhrpark schafft. Schon mit deinem ersten Löschfahrzeug, Rettungswagen oder Streifenwagen ist etwas dabei. Mit mehr Fahrzeugen kommen größere dazu, auch für THW, Wasserrettung, Kampfmittelräumdienst, Zoll und Abschleppdienst
+  - Du bearbeitest sie wie jeden anderen Einsatz, mit Notruf und Alarmierung. Dafür gibt es etwas mehr Credits als für einen vergleichbaren Einsatz im Alltag
+  - An Karneval, Ostern und Halloween kommen außerdem ein paar ernste Einsätze dazu, die es bisher nur bei Events gab
+  - Ist der Feiertag vorbei, kommen keine neuen mehr. Offene Einsätze kannst du noch zu Ende bringen
+- **An diesen Tagen:** Silvester und Neujahr, Heilige Drei Könige, Valentinstag, Tag des Notrufs am 11. Februar, Karneval, Ostern, Maifeiertag, Vatertag, Pfingsten, Tag der Deutschen Einheit, Halloween, St. Martin, Nikolaus und Weihnachten
+- **Vier neue Feiertage im Spiel:** Heilige Drei Könige, Vatertag, Pfingsten und St. Martin haben jetzt auch eine eigene Girlande, eigene Missionen und Figuren zum Anklicken: Sterne, Bollerwagen, Pfingstrosen und Laternen
+- **Vorher nachsehen:** In der Liste der möglichen Einsätze stehen die Feiertagseinsätze mit dem Hinweis „Nur jetzt“, solange der Feiertag läuft
+
+### Für das Team
+
+- **Anteil einstellen:** Auf der Seite „Feiertage“ legst du für jeden Feiertag fest, wie viel Prozent der neuen Einsätze dazugehören, von 0 bis 100. Darunter siehst du alle Einsätze, die an dem Tag kommen können
+- **Eigene Feiertagseinsätze:** Trag bei einem Einsatz unter „Saison“ den Namen eines Feiertags ein, zum Beispiel „Ostern“. Das Feld schlägt dir die Namen vor
+- **Events ohne Gebiet:** Die bevorzugten Einsätze eines bundesweiten Events kommen jetzt wirklich so viel häufiger, wie du es einstellst. Bisher wirkte die Einstellung nur bei Events mit Gebiet
+
 ## 0.106.0
 
 Die Karte zoomt jetzt stufenlos.
