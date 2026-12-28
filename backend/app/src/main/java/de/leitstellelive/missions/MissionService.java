@@ -71,8 +71,6 @@ public class MissionService {
     private static final Logger log = LoggerFactory.getLogger(MissionService.class);
     /** Mit weniger Arbeit gibt es nach einem Update nichts. */
     private static final double MIN_DONE = 0.1;
-    /** So viel muss mindestens geschafft sein, damit eine lange laufende Arbeit voll bezahlt wird. */
-    private static final double FULL_DONE = 0.5;
     static final String FINISH_JOB = "mission.finish";
     static final String NOT_READY_JOB = "vehicle.notReady";
     static final String DOCTOR_JOB = "vehicle.doctor";
@@ -1037,10 +1035,8 @@ public class MissionService {
         List<Vehicle> counting = new ArrayList<>(vehicles.ofMission(missionId).stream().filter(Vehicle::atScene)
                 .toList());
         counting.addAll(without(vehicles.transportedFrom(missionId), counting));
-        List<Unit> units = new ArrayList<>(units(counting));
-        units.addAll(standing(missionId, counting));
-        boolean fulfilled = !counting.isEmpty() && rules.evaluate(mission.requirements(), units).stream()
-                .allMatch(s -> s.missing() == 0);
+        List<Unit> units = units(missionId, counting);
+        boolean fulfilled = !counting.isEmpty() && isFulfilled(mission, units);
         // Eine Absicherung dauert, so lange sie angesetzt ist.
         double speed = mission.guard() ? 1 : rules.pumpSpeed(mission.requirements(), units, settings.getDouble("missions.pumpMaxFactor"))
                 * users.workTempo() * depot.workFactor(mission) * airFactor(mission, units) * (mission.global() ? 1 : boosters.factor(mission.userId(), BoosterService.Kind.WORK));
@@ -1403,32 +1399,44 @@ public class MissionService {
      */
     void wrapUp(Mission mission, Instant now) {
         double done = earned(mission, now);
-        boolean onTheWay = done == 0 && (!vehicles.ofMission(mission.id()).isEmpty() || !vehicles.followersOf(mission.id()).isEmpty());
-        double share = onTheWay ? settings.getLong("updates.enrouteShare") / 100.0 : done;
+        boolean assigned = !vehicles.ofMission(mission.id()).isEmpty() || !vehicles.followersOf(mission.id()).isEmpty();
+        double enroute = assigned ? settings.getLong("updates.enrouteShare") / 100.0 : 0;
+        double share = Math.max(done, enroute);
         if (share <= 0) {
             abort(mission, now);
             return;
         }
         care.dismissAll(mission.id());
-        complete(mission, now, onTheWay, Math.min(1, share));
+        complete(mission, now, enroute > done, share);
     }
 
-    /** Welcher Teil der Vergütung ist verdient? 0, solange nicht genug Kräfte da waren oder niemand mehr da ist. */
+    /**
+     * Welcher Teil der Vergütung ist verdient? Abschnitte wie eine Gleissperrung schafft schon das erste Fahrzeug, sie zählen darum
+     * nur, wenn alle nötigen Kräfte da sind oder waren.
+     */
     private double earned(Mission mission, Instant now) {
-        long id = mission.id();
-        if (present(id).isEmpty() && containers.ofMission(id).isEmpty()) {
-            return 0;
-        }
         if (isWorkDone(mission)) {
             return 1;
         }
-        boolean running = mission.workEndsAt() != null || mission.phases().stream().anyMatch(p -> p.endsAt() != null);
-        double done = mission.doneAt(now, phases.workAfter(mission.phases(), mission.durationSeconds()));
-        // Eine Absicherung bringt ihre Credits immer nur für die gestandene Zeit.
-        if (running && done >= FULL_DONE && !mission.guard() && missions.startedBefore(id, now.minus(Duration.ofMinutes(settings.getLong("updates.fullMinutes"))))) {
-            return 1;
+        List<Vehicle> present = present(mission.id());
+        long work = phases.workAfter(mission.phases(), mission.durationSeconds());
+        boolean begun = !mission.inPhases() && mission.remainingAt(now) < work;
+        if (present.isEmpty() || !begun && !isFulfilled(mission, units(mission.id(), present))) {
+            return 0;
         }
+        double done = mission.doneAt(now, work);
         return done < MIN_DONE ? 0 : done;
+    }
+
+    /** Fahrzeuge vor Ort samt abgesetzten Behältern. */
+    private List<Unit> units(long missionId, List<Vehicle> present) {
+        List<Unit> units = new ArrayList<>(units(present));
+        units.addAll(standing(missionId, present));
+        return units;
+    }
+
+    private boolean isFulfilled(Mission mission, List<Unit> units) {
+        return rules.evaluate(mission.requirements(), units).stream().allMatch(s -> s.missing() == 0);
     }
 
     /** Bricht einen gesperrten Einsatz ohne Vergütung ab. */

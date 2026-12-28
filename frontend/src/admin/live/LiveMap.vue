@@ -204,7 +204,7 @@ watch(() => props.focus, (f) => f && map.setView([f.lat, f.lon], Math.max(13, ma
 </template>
 
 <style scoped>
-.map { height: 100%; min-height: 320px; isolation: isolate; }
+.map { height: 100%; isolation: isolate; }
 .canvas { height: 100%; }
 .drawing .canvas { cursor: crosshair; }
 /* Beim Zeichnen gehen Klicks durch Symbole hindurch auf die Karte. */

@@ -461,12 +461,6 @@ class MissionRepository {
                 .param("id", id).update();
     }
 
-    /** Begann die Arbeit schon vor diesem Zeitpunkt? */
-    boolean startedBefore(long id, Instant at) {
-        return db.sql("SELECT coalesce(started_at <= :at, false) FROM missions WHERE id = :id").param("at", ts(at)).param("id", id)
-                .query(Boolean.class).single();
-    }
-
     /** Für die Hilfsfrist zählt nur die erste Ankunft. */
     void markArrival(long id, Instant at) {
         db.sql("UPDATE missions SET first_arrival_at = :at WHERE id = :id AND first_arrival_at IS NULL")

@@ -14,7 +14,7 @@ const find = () => { if (words.value.trim()) go(`/suche?q=${encodeURIComponent(w
     <div class="wrap">
       <a class="brand" href="/" :aria-label="`Leitstelle-Live ${name}, Übersicht`"><img :src="logo" alt="Leitstelle-Live" /><span>{{ name }}</span></a>
       <form v-if="search" role="search" @submit.prevent="find"><input v-model="words" class="input" type="search" maxlength="100" :placeholder="search" :aria-label="search" /><button class="btn" aria-label="Suchen"><UiIcon name="search" :size="16" /></button></form>
-      <div class="actions"><a v-if="game" class="btn btn-quiet game" :href="game">Zum Spiel</a><slot name="actions" /></div>
+      <div class="actions"><a v-if="game" class="btn btn-quiet game" :href="game" aria-label="Zum Spiel"><span class="wide">Zum </span>Spiel</a><slot name="actions" /></div>
     </div>
   </header>
   <main class="wrap"><slot /></main>
@@ -40,7 +40,8 @@ main { min-height: 70vh; padding-block: 22px 40px; }
 .foot :deep(a) { color: inherit; }
 @media (max-width: 700px) {
   .brand img { height: 32px; }
-  .game { display: none; }
+  .wide { display: none; }
+  .bar .wrap { column-gap: 8px; }
   form { order: 3; flex-basis: 100%; max-width: none; }
   .bar .actions { margin-left: auto; }
 }

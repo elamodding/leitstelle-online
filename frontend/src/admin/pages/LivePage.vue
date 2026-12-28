@@ -190,4 +190,6 @@ aside { display: flex; flex-direction: column; min-height: 0; border-left: 1px s
 .row:hover { background: var(--surface-2); }
 .counts { text-align: right; white-space: nowrap; }
 @media (max-width: 1000px) { .live { grid-template: 45vh minmax(0, 1fr) / minmax(0, 1fr); } aside { border-left: 0; } }
+/* Handy im Querformat: übereinander bliebe für beides kein Platz. */
+@media (max-width: 1000px) and (max-height: 500px) { .live { grid-template: minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1fr); } }
 </style>

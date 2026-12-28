@@ -301,6 +301,12 @@ async function buy(offer: Offer) {
 .price { font-weight: 600; }
 .price small { display: block; color: var(--text-muted); font-weight: 400; }
 .short { display: block; color: var(--text-muted); font-size: 11px; }
+/* Nie höher als das Fenster, sonst läge der Kaufknopf auf Tablets und kleinen Laptops bis zum Ende der Liste unter dem Rand. */
+@media (min-width: 901px) {
+  .detail { max-height: calc(94vh - 84px); overflow-y: auto; }
+  .detail .buy { position: sticky; z-index: 1; bottom: -14px; margin: 0 -14px -14px; padding: 10px 14px 14px; background: var(--surface-2); }
+  @supports (height: 100dvh) { .detail { max-height: calc(94dvh - 84px); } }
+}
 @media (max-width: 900px) {
   .layout { grid-template-columns: minmax(0, 1fr); }
   .detail, .groups { grid-column: 1; grid-row: auto; position: static; }

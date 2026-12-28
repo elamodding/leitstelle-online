@@ -6,26 +6,28 @@ Feuerwachen mit einem GW-San bekommen jetzt auch die passenden Einsätze, ganz o
 
 Stand 2026-12-28.
 
-### Neu
+### Für Spieler
 
 - **Sanitätseinsätze für die Feuerwache:** Steht auf deiner Feuerwache ein GW-San, brauchst du für diese vier Einsätze keinen Ortsverband Rettungsdienst mehr: „Sanitätsdienst beim Konzert“, „Hilfsstelle auf dem Volksfest“, „Kreislaufprobleme beim Volkslauf“ und „Viele Erkrankte nach Kantinenessen“. Mit einem Ortsverband bekommst du sie wie bisher
 - **Was du dafür brauchst:** Wie bei jedem Einsatz müssen die nötigen Fahrzeuge in deinem Fuhrpark sein. Unter „Mögliche Einsätze“ steht, was dir noch fehlt
-
-### Geändert
-
-- **Konzert und Volksfest:** Hier zählt jetzt jeder Krankentransportwagen, nicht mehr nur der KTW Typ B aus dem Ortsverband. Einen normalen KTW kaufst du auf der Feuerwache mit der Erweiterung „Rettungsdienst“ oder auf der Rettungswache
+- **Konzert, Volksfest und Volkslauf:** Hier zählt jetzt jeder Krankentransportwagen, nicht mehr nur der KTW Typ B aus dem Ortsverband. Einen normalen KTW kaufst du auf der Feuerwache mit der Erweiterung „Rettungsdienst“ oder auf der Rettungswache
 - **Weiterhin nur mit Ortsverband:** Große Behandlungsplätze und das Drachenbootrennen verlangen Fahrzeuge, die es nur dort gibt, zum Beispiel den GW-Betreuung, den GW-TuS oder den Gerätewagen Behandlungsplatz
 - **Einsätze beim Update:** Nach einem Update beendet das Spiel einmal alle offenen Einsätze. Bisher reichte dafür ein Fahrzeug auf der Anfahrt, und es gab die volle Vergütung. Ab jetzt zählt, was deine Kräfte vor Ort schon geschafft haben
-- **Volle Vergütung beim Update:** Die Arbeit ist fertig, zum Beispiel warten nur noch Patienten auf den Transport. Oder sie läuft schon mindestens eine Stunde und ist mindestens zur Hälfte geschafft
-- **Anteilige Vergütung beim Update:** Die Arbeit läuft. Ist sie zu 40 Prozent geschafft, bekommst du 40 Prozent. Bei Absicherungen und Kontrollstellen zählt immer die gestandene Zeit
-- **Keine Vergütung beim Update:** Es ist noch niemand vor Ort, es fehlen noch Fahrzeuge und die Arbeit hat nicht begonnen, oder weniger als ein Zehntel ist geschafft
+- **Volle Vergütung beim Update:** Die Arbeit ist fertig, zum Beispiel warten nur noch Patienten auf den Transport
+- **Anteilige Vergütung beim Update:** Alle nötigen Kräfte sind da und arbeiten. Ist die Arbeit zu 40 Prozent geschafft, bekommst du 40 Prozent. Bei Absicherungen zählt genauso die gestandene Zeit
+- **Keine Vergütung beim Update:** Es ist niemand vor Ort, die Arbeit hat nicht richtig begonnen, weil noch Fahrzeuge fehlen, oder weniger als ein Zehntel ist geschafft. Eine Gleissperrung, Suche oder Evakuierung allein reicht also nicht, wenn die übrigen Kräfte fehlen
 - **Gilt für alle Einsätze:** Freigegebene Einsätze, Großlagen, Verbandsevents und globale Lagen werden genauso abgerechnet, erst danach wird unter allen geteilt, die vor Ort waren. Im Kassenbuch steht der Anteil hinter dem Einsatz
 - **Hinweis vor dem Update:** Der Hinweis oben im Spiel sagt jetzt dazu, dass offene Einsätze enden und nur geleistete Arbeit bezahlt wird. So kannst du laufende Einsätze noch abschließen
+- **Fahrzeuge kaufen auf Tablet und Laptop:** Im Kaufmenü lag der Knopf zum Kaufen auf Tablets im Querformat und auf Laptops mit niedrigem Bildschirm unter dem Rand. Man kam erst am Ende der langen Liste an ihn heran. Jetzt bleiben Anzahl, Preis und Kaufknopf beim Blättern immer sichtbar
+- **Echte Wache übernehmen und Baufenster:** Die Zusammenfassung rechts und die Liste der Organisationen links passen jetzt auch auf niedrige Bildschirme und lassen sich einzeln schieben
+- **Gehaltene Anrufe auf dem Handy:** Der Balken „Einzelruf gehalten“ konnte auf kleinen Handys die letzten Knöpfe eines Fensters verdecken. Jetzt lässt sich jedes Fenster so weit schieben, dass alles erreichbar ist
+- **Zurück zum Spiel:** Im Forum, im Wiki, auf der News-Seite und der Spendenseite fehlte auf dem Handy oben der Weg zurück. Jetzt steht dort der Knopf „Spiel“
 
 ### Für das Team
 
+- **Live-Leitstand auf dem Handy:** Im Querformat lag die Karte über der Liste, die Einsätze ließen sich nicht antippen. Jetzt stehen Karte und Liste nebeneinander
 - **Eigene Einsätze und Vorlagen:** Im Formular für Einsätze gibt es die neue Auswahl „Von diesen Gebäuden genügt eines“. So entsteht ein Einsatz zum Beispiel bei einem Ortsverband oder einer Feuerwache. Die bisherigen Felder verlangen weiterhin alle eingetragenen Gebäude
-- **Vergütung beim Update einstellen:** Unter „System“ → „Spieleinstellungen“ → „Updates“ legt ihr fest, nach wie vielen Minuten Arbeit es die volle Vergütung gibt, ab Werk 60, und wie viel Prozent es gibt, wenn nur Fahrzeuge unterwegs sind, ab Werk 0. Dort lässt sich das Beenden auch ganz abschalten
+- **Vergütung beim Update einstellen:** Unter „System“ → „Spieleinstellungen“ → „Updates“ legt ihr auf Wunsch eine Mindestvergütung für alle Einsätze fest, zu denen ein Fahrzeug alarmiert ist, ab Werk 0 Prozent. Dort lässt sich das Beenden auch ganz abschalten
 
 ## 0.101.1
 
