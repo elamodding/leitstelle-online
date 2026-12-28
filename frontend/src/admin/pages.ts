@@ -45,7 +45,7 @@ export const GROUPS: { key: string; label: string; pages: Page[] }[] = [
       { key: 'texte', label: 'Texte und Symbole', about: 'Rückmeldungen, Funkrufnamen, eigene Symbole und das Video-Fenster.', icon: 'rules', permission: 'CONTENT', words: 'icons namen video film' },
       { key: 'schulen', label: 'Globale Schulen', about: 'Schulen des Teams, an denen alle Spieler Lehrgänge besuchen können.', icon: 'school', permission: 'CONTENT', words: 'lehrgang ausbildung' },
       { key: 'events', label: 'Events', about: 'Zeitlich begrenzte Aktionen mit Zuschlägen, Rabatten und Belohnungen.', icon: 'calendar', permission: 'EVENTS', words: 'aktion rabatt gemeinschaftsziel' },
-      { key: 'feiertage', label: 'Feiertage', about: 'Schmuck und Extra-Missionen, die sich jedes Jahr von selbst einschalten.', icon: 'star', permission: 'BOOSTERS', words: 'weihnachten silvester schnee' },
+      { key: 'feiertage', label: 'Feiertage', about: 'Schmuck, besondere Einsätze und Extra-Missionen, die sich jedes Jahr von selbst einschalten.', icon: 'star', permission: 'BOOSTERS', words: 'weihnachten silvester schnee' },
     ],
   },
   {
