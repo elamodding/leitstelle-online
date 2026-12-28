@@ -21,6 +21,7 @@ import de.leitstellelive.geo.Poi;
 import de.leitstellelive.help.Wording;
 import de.leitstellelive.missions.RequirementRule;
 import de.leitstellelive.missions.RequirementRules;
+import de.leitstellelive.quests.Holiday;
 import de.leitstellelive.wiki.Wiki.Block;
 import de.leitstellelive.wiki.Wiki.Drawing;
 import de.leitstellelive.wiki.Wiki.Entry;
@@ -340,7 +341,9 @@ class WikiPages {
             facts.add(new Fact("Nur bei", t.weather().stream().map(WikiPages::weather).collect(Collectors.joining(", "))));
         }
         if (entry.group().equals(WikiIndex.SEASON)) {
-            facts.add(new Fact("Gibt es", "nur während eines Events, zu dem er gehört"));
+            String season = catalog.season(t.key());
+            facts.add(new Fact("Gibt es", Holiday.isHoliday(season) ? "nur zum Feiertag „" + season + "“ oder während eines Events, zu dem er gehört"
+                    : "nur während eines Events, zu dem er gehört"));
         }
         if (runs(t.procedure())) {
             facts.add(new Fact("Ablauf", switch (t.procedure()) {

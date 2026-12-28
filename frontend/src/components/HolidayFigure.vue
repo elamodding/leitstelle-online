@@ -20,6 +20,10 @@ defineProps<{ holiday: HolidayKey; size?: number }>()
       <circle cx="20.5" cy="18" r="1.3" fill="#222" /><circle cx="27.5" cy="18" r="1.3" fill="#222" /><circle cx="24" cy="21.5" r="2" fill="#e8836b" />
       <path d="M14 14C15 5 24 0 36 6c3 2 4 5 3 9l-4-3-1 2z" fill="#d0141d" /><circle cx="39" cy="16" r="3" fill="#fff" /><rect x="12" y="11.5" width="24" height="5" rx="2.5" fill="#fff" />
     </g>
+    <g v-else-if="holiday === 'EPIPHANY'">
+      <path d="M29 22L3 40l6-1-4 6 27-17z" fill="#ffe8a3" /><path d="M28 24L10 38M31 27L14 42" stroke="#fff" stroke-width="1.4" stroke-linecap="round" />
+      <path d="M32 2l3.600 9.800L46 11.500l-7.200 7.500L43 29l-10-4-9 6 .8-11L16 13.500l10.500-1.700z" fill="#ffd43b" /><path d="M32 2l3.600 9.800L46 11.500 32 18z" fill="#fff3bf" /><path d="M33 25l-9 6 .8-11L32 18z" fill="#e0a800" />
+    </g>
     <g v-else-if="holiday === 'NICHOLAS'">
       <path d="M17 6h7v12h-7z" fill="#ffd43b" /><path d="M20 6h1.500v12H20z" fill="#e3121b" /><path d="M27 17c-1-5 0-10 5-10 4 0 4 5 2 5s-1-2 0-2" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" /><path d="M28 14l3 1M29 9l3 1" stroke="#e3121b" stroke-width="2" />
       <path d="M14 20h18v11c4 3 9 3 9 9v4H14z" fill="#c4101a" /><path d="M14 41h27v4H14z" fill="#5c0a0f" /><rect x="11" y="16" width="24" height="7" rx="3.5" fill="#fff" />
@@ -39,6 +43,17 @@ defineProps<{ holiday: HolidayKey; size?: number }>()
       <path d="M24 6v39" stroke="#f1f3f5" stroke-width="3.5" /><path d="M24 14v31" stroke="#e3121b" stroke-width="3.5" stroke-dasharray="4 5" /><path d="M24 1l6 9H18zM24 5l8 9H16z" fill="#3f8f3a" />
       <ellipse cx="24" cy="21" rx="14" ry="5" fill="none" stroke="#3f8f3a" stroke-width="4" /><path d="M11 23l-2 12M16 25l-1 13M32 25l1 13M37 23l2 12" stroke-width="2.2" stroke="#ffd43b" /><path d="M16 25l-1 13M37 23l2 12" stroke="#ff6b6b" stroke-width="2.2" />
     </g>
+    <g v-else-if="holiday === 'FATHERS_DAY'">
+      <path d="M33 25L45 8" stroke="#c9a26b" stroke-width="2.4" stroke-linecap="round" /><path d="M42 6l6 4" stroke="#8a5a2b" stroke-width="3" stroke-linecap="round" />
+      <path d="M8 20c0-5 2-7 6-7s6 2 6 7zM21 20V9h4V5h3v4h3v11z" fill="#69a84c" /><path d="M21 13h10v4H21z" fill="#fff3bf" /><path d="M9 20c1-3 3-4 5-4" fill="none" stroke="#b7e08a" stroke-width="1.6" stroke-linecap="round" />
+      <path d="M3 20h33l-3 15H6z" fill="#b5702f" /><path d="M4 25h31M5 30h29" stroke="#7a4517" stroke-width="1.6" /><path d="M3 18.500h33v3H3z" fill="#8a5a2b" />
+      <circle cx="12" cy="38" r="6.500" fill="#2b2f33" /><circle cx="28" cy="38" r="6.500" fill="#2b2f33" /><circle cx="12" cy="38" r="3" fill="#e3121b" /><circle cx="28" cy="38" r="3" fill="#e3121b" />
+    </g>
+    <g v-else-if="holiday === 'PENTECOST'">
+      <path d="M24 28q1 9-1 18" fill="none" stroke="#3f8f3a" stroke-width="3" stroke-linecap="round" /><path d="M23 41C14 42 9 38 7 32c8-1 14 2 16 9zM25 38c7 1 13-2 15-8-7-1-13 1-15 8z" fill="#4c9a3f" />
+      <circle cx="13" cy="19" r="9" fill="#e64980" /><circle cx="35" cy="19" r="9" fill="#e64980" /><circle cx="24" cy="25" r="9" fill="#d6336c" /><circle cx="18" cy="11" r="8.500" fill="#f06595" /><circle cx="30" cy="11" r="8.500" fill="#f06595" />
+      <circle cx="24" cy="17" r="9" fill="#f783ac" /><path d="M18 17c1-5 11-5 12 0-1 5-11 5-12 0z" fill="#ffc2d8" /><circle cx="24" cy="17" r="3" fill="#ffe066" />
+    </g>
     <g v-else-if="holiday === 'UNITY'">
       <path d="M24 34q-4 5 0 12" fill="none" stroke="#ced4da" stroke-width="1.3" /><clipPath id="balloon"><path d="M24 2c9 0 14 7 14 15 0 9-8 16-14 17-6-1-14-8-14-17C10 9 15 2 24 2z" /></clipPath>
       <g clip-path="url(#balloon)"><path d="M8 0h32v13H8z" fill="#2b2f33" /><path d="M8 13h32v10H8z" fill="#e3121b" /><path d="M8 23h32v14H8z" fill="#ffd43b" /></g><path d="M22 33h4l1.500 3.500h-7z" fill="#ffd43b" /><path d="M16 14c0-4 2-7 5-8" fill="none" stroke="#fff" stroke-opacity=".6" stroke-width="2.5" stroke-linecap="round" />
@@ -46,6 +61,11 @@ defineProps<{ holiday: HolidayKey; size?: number }>()
     <g v-else-if="holiday === 'HALLOWEEN'">
       <path d="M23 12c0-4 1-7 5-9l2 3c-3 1-3 3-3 6z" fill="#4c7a2e" /><path d="M24 11c4-3 21-1 21 15 0 12-9 18-14 18-2 0-5-1-7-1s-5 1-7 1C12 44 3 38 3 26 3 10 20 8 24 11z" fill="#e8720c" />
       <path d="M17 12c-6 6-6 25 0 31M31 12c6 6 6 25 0 31M24 11v32" fill="none" stroke="#b9520a" stroke-width="1.6" /><path d="M12 24l5-6 4 6zM27 24l4-6 5 6zM22 29l2-4 2 4zM10 31q14 5 28 0-3 9-14 9T10 31z" fill="#ffe066" /><path d="M17 33v3h3v-2.500zM28 38v-3h3v2z" fill="#e8720c" />
+    </g>
+    <g v-else-if="holiday === 'MARTIN'">
+      <path d="M4 3l24 6" stroke="#8a5a2b" stroke-width="2.600" stroke-linecap="round" /><path d="M27 9v5" stroke="#ced4da" stroke-width="1.400" />
+      <circle cx="27" cy="29" r="15" fill="#ffd43b" fill-opacity="0.25" /><ellipse cx="27" cy="29" rx="13" ry="14" fill="#f08c00" /><path d="M27 15c-7 4-7 24 0 28M27 15c7 4 7 24 0 28M14.500 25h25M14.500 33h25" fill="none" stroke="#c25e00" stroke-width="1.500" />
+      <path d="M21 13.500h12v3.500H21zM21 41h12v3.500H21z" fill="#7a2b12" /><path d="M27 22c4 4 4 6 4 8a4 4 0 0 1-8 0c0-2 1-4 4-8z" fill="#fff3bf" />
     </g>
     <g v-else-if="holiday === 'CARNIVAL'">
       <path d="M12 24L2 15l1 9-2 9zM36 24l10-9-1 9 2 9z" fill="#f783ac" /><circle cx="24" cy="24" r="13" fill="#e64980" /><path d="M24 11c8 4 8 22 0 26M16 14c6 6 6 14 0 20M32 14c4 6 4 14 0 20" fill="none" stroke="#ffe066" stroke-width="3" />

@@ -27,6 +27,10 @@ public class HolidayCalendar {
     public record Phase(Holiday key, Instant startsAt, Instant endsAt, boolean decoration, boolean falling, int catchSeconds, int missions) {
     }
 
+    /** Einsätze, die es nur jetzt gibt: {@code percent} aller neuen kommen aus Vorlagen dieser Saison. */
+    public record Missions(String season, int percent) {
+    }
+
     record Current(Holiday holiday, HolidayPlan plan, Holiday.Run run) {
 
         /** Endet mit dem letzten Tag, an dem kein Feiertag mit Vorrang ihn verdeckt. */
@@ -69,6 +73,12 @@ public class HolidayCalendar {
     static Optional<Current> current(Map<Holiday, HolidayPlan> plans, LocalDate day) {
         return plans.entrySet().stream().filter(e -> e.getValue().enabled())
                 .map(e -> new Current(e.getKey(), e.getValue(), e.getKey().at(day, e.getValue()))).filter(c -> c.run != null).findFirst();
+    }
+
+    /** Leer, wenn gerade kein Feiertag ist oder er keine eigenen Einsätze haben soll. */
+    public Optional<Missions> missions() {
+        return current(plans(), LocalDate.now(ZONE)).filter(c -> c.plan.missionPercent() > 0)
+                .map(c -> new Missions(c.holiday.label(), c.plan.missionPercent()));
     }
 
     /** Laufende und in den nächsten Wochen beginnende Abschnitte. */

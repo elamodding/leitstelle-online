@@ -3,12 +3,14 @@ package de.leitstellelive.missions;
 import de.leitstellelive.content.Catalog.MissionTemplate;
 import de.leitstellelive.content.Catalog;
 import de.leitstellelive.content.Weather;
+import de.leitstellelive.quests.HolidayCalendar;
 import de.leitstellelive.users.SessionUser;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -22,10 +24,11 @@ class PossibleMissions {
 
     /**
      * @param missing leer, wenn der Einsatz schon entstehen kann, sonst je Zeile etwas, das fehlt
+     * @param holiday gibt es nur an diesem Feiertag, der gerade läuft, sonst {@code null}
      * @param weather nur bei diesem Wetter, leer = bei jedem
      */
     record Entry(String key, String keyword, String org, String description, long credits, int durationSeconds, int patients, int prisoners,
-                 List<String> needs, List<String> missing, List<Weather> weather) {
+                 List<String> needs, List<String> missing, List<Weather> weather, String holiday) {
     }
 
     /** @param ready so viele Einsätze aus der Auswahl von Organisation und Suche können schon entstehen */
@@ -38,8 +41,10 @@ class PossibleMissions {
 
     private final Shortfall shortfall;
     private final Catalog catalog;
+    private final HolidayCalendar holidays;
 
-    PossibleMissions(Shortfall shortfall, Catalog catalog) {
+    PossibleMissions(Shortfall shortfall, Catalog catalog, HolidayCalendar holidays) {
+        this.holidays = holidays;
         this.shortfall = shortfall;
         this.catalog = catalog;
     }
@@ -48,7 +53,8 @@ class PossibleMissions {
     Page list(@AuthenticationPrincipal SessionUser user, @RequestParam(defaultValue = "READY") Filter filter,
               @RequestParam(required = false) String org, @RequestParam(defaultValue = "") String q, @RequestParam(defaultValue = "0") int offset) {
         String text = q.strip().toLowerCase(Locale.GERMAN);
-        List<MissionTemplate> matching = catalog.missionTemplates().stream()
+        List<MissionTemplate> festive = holidays.missions().map(m -> catalog.seasonalTemplates(m.season())).orElse(List.of());
+        List<MissionTemplate> matching = Stream.concat(festive.stream(), catalog.missionTemplates().stream())
                 .filter(t -> org == null || org.isEmpty() || t.org().equals(org))
                 .filter(t -> text.isEmpty() || (t.keyword() + " " + t.description()).toLowerCase(Locale.GERMAN).contains(text)).toList();
         List<List<String>> missing = shortfall.of(user.id(), matching);
@@ -75,6 +81,6 @@ class PossibleMissions {
 
     private Entry entry(MissionTemplate t, List<String> missing) {
         return new Entry(t.key(), t.keyword(), t.org(), t.description(), t.credits(), t.durationSeconds(), t.patients().max(), t.prisoners().max(),
-                shortfall.needs(t), missing, t.weather());
+                shortfall.needs(t), missing, t.weather(), catalog.season(t.key()));
     }
 }

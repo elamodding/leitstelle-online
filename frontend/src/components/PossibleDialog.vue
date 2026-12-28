@@ -62,7 +62,7 @@ const tabs = [
       <li v-for="m in entries" :key="m.key" :class="{ ready: !m.missing.length }">
         <OrgIcon :org="m.org" :size="24" />
         <div>
-          <h3>{{ m.keyword }}</h3>
+          <h3>{{ m.keyword }} <span v-if="m.holiday" class="festive">Nur jetzt: {{ m.holiday }}</span></h3>
           <p>{{ m.description }}</p>
           <p class="muted">{{ [...m.needs, m.patients ? `bis ${m.patients} Verletzte` : '', m.prisoners ? `bis ${m.prisoners} Festnahmen` : '', m.weather.length ? `nur bei ${m.weather.map((w) => WEATHER_LABEL[w]).join(', ')}` : ''].filter(Boolean).join(' · ') }}</p>
           <p v-if="m.missing.length" class="missing"><b>Dir fehlt:</b> {{ m.missing.join(', ') }}</p>
@@ -92,6 +92,7 @@ li div { display: grid; gap: 4px; min-width: 0; }
 h3, p { margin: 0; }
 h3 { font-size: 17px; }
 .missing { color: #ffb86b; }
+.festive { display: inline-block; padding: 1px 8px; border: 1px solid #ffd43b; border-radius: var(--radius); color: #ffd43b; font: 13px var(--font-body); vertical-align: 2px; }
 .pay { display: grid; justify-items: end; align-content: start; font-size: 13px; font-variant-numeric: tabular-nums; }
 .pay strong { font-size: 17px; }
 .more { display: block; margin: 4px auto 14px; }

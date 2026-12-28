@@ -95,7 +95,7 @@ Bei einem Ausfall ist `status` `"gestört"`.
 ```
 
 `holidays`: laufender Feiertag und die der nächsten drei Wochen, ohne Überschneidung, auch in `world.holidays`. `key` ist einer von `NEW_YEAR`, `CHRISTMAS`,
-`NICHOLAS`, `EMERGENCY_DAY`, `VALENTINE`, `EASTER`, `MAY`, `UNITY`, `HALLOWEEN`, `CARNIVAL`, `WINTER`. Alle `catchSeconds` Sekunden zeigt der Client eine Figur zum
+`EPIPHANY`, `NICHOLAS`, `EMERGENCY_DAY`, `VALENTINE`, `EASTER`, `MAY`, `FATHERS_DAY`, `PENTECOST`, `UNITY`, `HALLOWEEN`, `MARTIN`, `CARNIVAL`, `WINTER`. Alle `catchSeconds` Sekunden zeigt der Client eine Figur zum
 Anklicken, bei 0 keine. `missions` ist nur eine Kennung: Ändert sie sich, hat das Team die Missionen geändert.
 
 `logins`: Anbieter, mit denen man sich gerade registrieren und anmelden kann.
@@ -2377,8 +2377,8 @@ wöchentlichen und mehr `DAYS`, als der Zeitraum hat.
 
 ### Feiertage
 
-Recht `BOOSTERS`. `GET /api/v1/admin/holidays` liefert `questsEnabled`, `active` und `holidays` mit `key`, `name`, `movable`, `changed`, `plan`, `start`, `end` und
-`stats`. `PUT /api/v1/admin/holidays/{key}` speichert einen Plan (`enabled`, `from`, `to`, `decoration`, `falling`, `catchSeconds`, `quests`), `DELETE` stellt die
+Recht `BOOSTERS`. `GET /api/v1/admin/holidays` liefert `questsEnabled`, `active` und `holidays` mit `key`, `name`, `movable`, `changed`, `plan`, `start`, `end`,
+`stats` und `missions` (`key`, `keyword`, `org` der Vorlagen, deren `season` so heißt wie der Feiertag). `PUT /api/v1/admin/holidays/{key}` speichert einen Plan (`enabled`, `from`, `to`, `decoration`, `falling`, `catchSeconds`, `missionPercent` von 0 bis 100, `quests`), `DELETE` stellt die
 Vorgabe wieder her. `from` und `to` sind Monat mal 100 plus Tag, bei `movable` Tage ab Ostersonntag. 400 bei ungültigem Datum, mehr als 150 Tagen, `catchSeconds`
 zwischen 1 und 9 oder über 3600 sowie Zielen `DAILIES` und `WEEKLIES`.
 

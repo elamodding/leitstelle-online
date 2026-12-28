@@ -561,7 +561,7 @@ Laufen mehrere, zählen Zuschläge und Einsatzraten zusammen, beim Rabatt gilt d
 
 Mit Gebiet entstehen die zusätzlichen Einsätze nur bei Wachen darin. Wer dort keine Wache hat, bekommt keine.
 
-Saison-Vorlagen entstehen nur, während ein Event sie nennt. Spieler holen die Belohnung über „Events“ ab, bis
+Saison-Vorlagen entstehen nur, während ein Event sie nennt. Heißt die Saison wie ein Feiertag, entstehen sie auch an diesem Feiertag, siehe [Feiertage](#feiertage). Spieler holen die Belohnung über „Events“ ab, bis
 7 Tage nach dem Ende. Löschen beendet ein laufendes Event sofort, offene Belohnungen verfallen.
 
 ## Booster und Belohnungen
@@ -617,8 +617,12 @@ Recht `BOOSTERS`. Zu jedem Feiertag gehören ein Zeitraum, das Aussehen des Spie
 | Erster und letzter Tag | Tag und Monat, auch über den Jahreswechsel. Bei Ostern und Karneval zählen Tage vor oder nach dem Ostersonntag |
 | Deko, Fallendes | Girlande unter der Kopfzeile sowie Schnee, Feuerwerk, Blüten oder Ähnliches über der Seite. Spieler können beides für ihr Gerät abschalten |
 | Sekunden zwischen zwei Figuren | So oft taucht etwas zum Anklicken auf, solange ein Spieler dazu eine Mission offen hat. 0 für keine |
+| Anteil der Feiertagseinsätze | So viel Prozent der neuen Einsätze gehören zum Feiertag, Vorgabe 25. Mit 0 gibt es keine |
 | Missionen und Bonus | Wie im Bereich „Missionen“, dazu das Ziel „Figuren anklicken“ |
 
+- Welche Einsätze an einem Feiertag kommen können, steht dort unter „Einsätze ansehen“. Jeder Spieler bekommt nur, was sein Fuhrpark schafft
+- Eigene Feiertagseinsätze legst du unter „Inhalte“ → „Einsätze“ an. Trag bei „Saison“ genau den Namen des Feiertags ein, zum Beispiel „Halloween“
+- Vor dem Feiertag und danach entstehen sie nicht. Einsätze, die schon offen sind, bleiben
 - Überschneiden sich zwei, gilt der weiter oben in der Liste. Ein unterbrochener Feiertag läuft danach mit demselben Stand weiter
 - Geschaffte, nicht abgeholte Missionen schreibt das Spiel am Ende gut
 - Änderungen am Zeitraum und Aussehen gelten sofort. Missionen, die ein Spieler schon hat, bleiben. Verlängerst du einen vergangenen Feiertag, geht es mit demselben Stand weiter, Abgeholtes gibt es nicht noch einmal

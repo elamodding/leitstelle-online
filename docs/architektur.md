@@ -567,7 +567,9 @@ Einsatzrate und bevorzugte Vorlagen. Verwendet wird das beim Erzeugen der Einsä
 Festlegen der Vergütung und bei den Preisen (`economy/Prices`). Der Fortschritt wird in der Transaktion des
 Einsatzabschlusses gezählt (`MissionFinished`, Erfolg und eigener Anteil über 0). Beginn und Ende plant der Job
 `world.refresh`. Vorlagen mit `season` erzeugt der Generator nur, solange ein laufendes Event sie nennt und
-eine Wache des Spielers in dessen Gebiet liegt.
+eine Wache des Spielers in dessen Gebiet liegt, oder solange der Feiertag läuft, der so heißt wie ihre Saison.
+Dann würfelt er zuerst, ob der Einsatz zum Feiertag gehört (`missionPercent` im Plan), und zieht erst danach
+die Vorlage. So bleibt der Anteil gleich, egal wie viele gewöhnliche Vorlagen es gibt.
 
 ## Aufträge an den Server
 
@@ -1096,7 +1098,7 @@ füllt er neue Felder vorhandener Einträge: fehlende Schlüssel in der Ausstatt
 Gebäudetyps und noch nie befüllte Pflichtausbildungen eines Fahrzeugtyps. Vorhandene Werte haben Vorrang. Eine
 leere Liste bzw. `{}` bleibt und schaltet die Funktion ab. Im Editor bearbeitete Gebäudetypen (Eintrag in
 `content_versions`) ergänzt er nicht, dort geleerte Felder bleiben leer. Vorlagen mit `season` entstehen nur
-während eines [Events](#events), das sie nennt. Neue Tabellen und Spalten kommen als weitere Migration unter
+während eines [Events](#events), das sie nennt, oder am gleichnamigen Feiertag. Neue Tabellen und Spalten kommen als weitere Migration unter
 `db/migration`.
 
 ## Abweichungen von der Spezifikation mit Begründung

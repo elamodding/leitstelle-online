@@ -4,12 +4,17 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import de.leitstellelive.missions.MissionGenerator;
+import de.leitstellelive.routing.RoutingClient;
 import de.leitstellelive.users.Role;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.List;
+import java.util.Optional;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 
 /** Feiertage: Verwaltung, Gestaltung, Figuren und eigene Missionen. */
 class HolidayPlanTest extends AdminFixtures {
@@ -18,6 +23,8 @@ class HolidayPlanTest extends AdminFixtures {
     private static final LocalDate TODAY = LocalDate.now(ZoneId.of("Europe/Berlin"));
 
     private Client admin;
+    @Autowired
+    private MissionGenerator generator;
 
     /** Unabhängig vom Datum läuft kein Feiertag, bis ein Test einen einschaltet. */
     @BeforeEach
@@ -139,6 +146,38 @@ class HolidayPlanTest extends AdminFixtures {
         ok(save("CHRISTMAS", plan("CHRISTMAS").put("enabled", false)));
         assertThat(festive(quests(player)).get("holiday").asText()).isEqualTo("MAY");
         assertThat(caught(quests(player))).isEqualTo(1);
+    }
+
+    private List<String> generated(Client player, int count) {
+        db.sql("DELETE FROM missions WHERE user_id = :id").param("id", player.id).update();
+        for (int i = 0; i < count; i++) {
+            generator.run(player.id);
+        }
+        return db.sql("SELECT t.season FROM missions m JOIN mission_templates t ON t.id = m.template_id WHERE m.user_id = :id").param("id", player.id)
+                .query((rs, i) -> String.valueOf(rs.getString(1))).list();
+    }
+
+    @Test
+    void missionsOfTheHolidayComeOnlyWhileItRuns() {
+        routing.snaps = p -> Optional.of(new RoutingClient.SnappedPoint(BERLIN.lat(), BERLIN.lon(), "Teststraße", 5));
+        Client player = player();
+        vehicle(player, station(player));
+        db.sql("UPDATE users SET last_seen = now() WHERE id = :id").param("id", player.id).update();
+        assertThat(generated(player, 5)).isNotEmpty().containsOnly("null");
+        assertThat(player.get("/api/v1/missions/possible?filter=ALL&q=Weihnachtsmann%20steckt").body().get("total").asInt()).isZero();
+
+        ok(save("CHRISTMAS", today("CHRISTMAS").put("missionPercent", 100)));
+        assertThat(generated(player, 5)).isNotEmpty().containsOnly("Weihnachten");
+        JsonNode santa = player.get("/api/v1/missions/possible?filter=ALL&q=Weihnachtsmann%20steckt").body().at("/entries/0");
+        assertThat(santa.get("key").asText()).isEqualTo("fest-weihnacht-kamin");
+        assertThat(santa.get("holiday").asText()).isEqualTo("Weihnachten");
+
+        ok(save("CHRISTMAS", today("CHRISTMAS").put("missionPercent", 0)));
+        assertThat(generated(player, 5)).isNotEmpty().containsOnly("null");
+        assertThat(save("CHRISTMAS", plan("CHRISTMAS").put("missionPercent", 101)).status()).isEqualTo(400);
+        for (JsonNode row : admin.get(PATH).body().get("holidays")) {
+            assertThat(row.get("missions")).as(row.get("name").asText()).hasSizeGreaterThanOrEqualTo(3);
+        }
     }
 
     @Test

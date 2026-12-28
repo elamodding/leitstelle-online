@@ -33,6 +33,8 @@ class HolidayTest {
         assertThat(on(2026, 12, 31)).isEqualTo(Holiday.NEW_YEAR);
         assertThat(on(2027, 1, 2)).isEqualTo(Holiday.NEW_YEAR);
         assertThat(on(2027, 1, 3)).isEqualTo(Holiday.WINTER);
+        assertThat(on(2027, 1, 6)).isEqualTo(Holiday.EPIPHANY);
+        assertThat(on(2026, 11, 11)).isEqualTo(Holiday.MARTIN);
         assertThat(on(2027, 2, 1)).isEqualTo(Holiday.WINTER);
         assertThat(on(2027, 2, 2)).isNull();
         assertThat(on(2035, 12, 31)).isEqualTo(Holiday.NEW_YEAR);
@@ -50,12 +52,18 @@ class HolidayTest {
         assertThat(on(2027, 2, 4)).as("Weiberfastnacht").isEqualTo(Holiday.CARNIVAL);
         assertThat(on(2027, 2, 9)).as("Faschingsdienstag").isEqualTo(Holiday.CARNIVAL);
         assertThat(on(2027, 2, 10)).isNull();
+        assertThat(on(2027, 5, 6)).as("Christi Himmelfahrt").isEqualTo(Holiday.FATHERS_DAY);
+        assertThat(on(2027, 5, 7)).isNull();
+        assertThat(on(2027, 5, 15)).as("Pfingstsamstag").isEqualTo(Holiday.PENTECOST);
+        assertThat(on(2027, 5, 17)).as("Pfingstmontag").isEqualTo(Holiday.PENTECOST);
+        assertThat(on(2027, 5, 18)).isNull();
     }
 
     @Test
     void phasesChangeAtMidnightInBerlin() {
         var phases = HolidayCalendar.phases(plans, LocalDate.of(2026, 12, 26));
-        assertThat(phases).extracting(HolidayCalendar.Phase::key).containsExactly(Holiday.CHRISTMAS, Holiday.WINTER, Holiday.NEW_YEAR, Holiday.WINTER);
+        assertThat(phases).extracting(HolidayCalendar.Phase::key).containsExactly(Holiday.CHRISTMAS, Holiday.WINTER, Holiday.NEW_YEAR, Holiday.WINTER,
+                Holiday.EPIPHANY, Holiday.WINTER);
         assertThat(phases.get(2).startsAt()).isEqualTo("2026-12-30T23:00:00Z");
         assertThat(phases.get(2).endsAt()).isEqualTo("2027-01-02T23:00:00Z").isEqualTo(phases.get(3).startsAt());
     }
@@ -71,7 +79,7 @@ class HolidayTest {
 
     private static HolidayPlan plan(Holiday holiday, int from, int to) {
         HolidayPlan s = holiday.standard();
-        return new HolidayPlan(s.enabled(), from, to, s.decoration(), s.falling(), s.catchSeconds(), s.quests());
+        return new HolidayPlan(s.enabled(), from, to, s.decoration(), s.falling(), s.catchSeconds(), s.missionPercent(), s.quests());
     }
 
     @Test
@@ -79,7 +87,7 @@ class HolidayTest {
         HolidayPlan plan = Holiday.CHRISTMAS.standard();
         assertThat(QuestService.festive(plan, Set.of("fire"), 4)).hasSize(4).noneMatch(q -> "ems".equals(q.org()));
         assertThat(QuestService.festive(plan, Set.of("ems"), 4)).hasSize(5);
-        HolidayPlan quiet = new HolidayPlan(true, 1223, 1226, true, true, 0, plan.quests());
+        HolidayPlan quiet = new HolidayPlan(true, 1223, 1226, true, true, 0, 25, plan.quests());
         assertThat(QuestService.festive(quiet, Set.of("ems"), 4)).hasSize(2).noneMatch(q -> q.metric() == Metric.CATCH);
         assertThat(QuestService.festive(Holiday.WINTER.standard(), Set.of("ems"), 4)).isEmpty();
     }

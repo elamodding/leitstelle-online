@@ -6,6 +6,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.networknt.schema.JsonSchemaFactory;
 import com.networknt.schema.SpecVersion;
+import de.leitstellelive.quests.Holiday;
 import java.io.IOException;
 import java.io.InputStream;
 import java.math.BigDecimal;
@@ -41,6 +42,22 @@ class SeedDataTest {
         assertThat(read("seed/" + name + ".json").findValuesAsText("key")).isNotEmpty();
         Set<String> seen = new HashSet<>();
         read("seed/" + name + ".json").forEach(entry -> assertThat(seen.add(entry.get("key").asText())).as(entry.get("key").asText()).isTrue());
+    }
+
+    /** Auch wer erst ein Fahrzeug hat, soll an jedem Feiertag etwas davon merken. Der Winter ist keiner. */
+    @Test
+    void everyHolidayHasMissionsForBeginners() throws IOException {
+        Map<String, Map<String, Integer>> easy = new HashMap<>();
+        read("seed/mission-templates.json").forEach(m -> {
+            if (m.has("season") && m.get("requirements").size() <= 1) {
+                easy.computeIfAbsent(m.get("season").asText(), k -> new HashMap<>()).merge(m.get("org").asText(), 1, Integer::sum);
+            }
+        });
+        for (Holiday holiday : Holiday.values()) {
+            if (holiday != Holiday.WINTER) {
+                assertThat(easy.getOrDefault(holiday.label(), Map.of())).as(holiday.label()).containsKeys("fire", "ems", "police");
+            }
+        }
     }
 
     @Test

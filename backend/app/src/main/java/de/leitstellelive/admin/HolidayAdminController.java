@@ -3,6 +3,7 @@ package de.leitstellelive.admin;
 import de.leitstellelive.admin.AuditService.Target;
 import de.leitstellelive.admin.QuestAdminController.BonusRequest;
 import de.leitstellelive.admin.QuestAdminController.QuestRequest;
+import de.leitstellelive.content.Catalog;
 import de.leitstellelive.core.ApiException;
 import de.leitstellelive.quests.Holiday;
 import de.leitstellelive.quests.HolidayCalendar;
@@ -42,8 +43,13 @@ public class HolidayAdminController {
 
     private static final int MAX_DAYS = 150;
 
+    /** Einsatzvorlage, die an dem Feiertag entstehen kann. */
+    record Mission(String key, String keyword, String org) {
+    }
+
     /** @param start laufender oder nächster Durchlauf, {@code changed} weicht vom Auslieferungszustand ab */
-    record Row(Holiday key, String name, boolean movable, HolidayPlan plan, boolean changed, LocalDate start, LocalDate end, Stats stats) {
+    record Row(Holiday key, String name, boolean movable, HolidayPlan plan, boolean changed, LocalDate start, LocalDate end, Stats stats,
+               List<Mission> missions) {
     }
 
     /** @param active bestimmt gerade die Gestaltung, sonst {@code null} */
@@ -53,6 +59,8 @@ public class HolidayAdminController {
     record PlanRequest(boolean enabled, int from, int to, boolean decoration, boolean falling,
                        @Min(value = 0, message = "Figuren kommen alle 10 bis 3600 Sekunden, 0 schaltet sie ab.")
                        @Max(value = 3600, message = "Figuren kommen alle 10 bis 3600 Sekunden, 0 schaltet sie ab.") int catchSeconds,
+                       @Min(value = 0, message = "Der Anteil liegt zwischen 0 und 100 Prozent.")
+                       @Max(value = 100, message = "Der Anteil liegt zwischen 0 und 100 Prozent.") int missionPercent,
                        @NotNull(message = "Die Missionen fehlen.") @Valid HolidayTrack quests) {
     }
 
@@ -67,8 +75,10 @@ public class HolidayAdminController {
     private final HolidayCalendar calendar;
     private final QuestService quests;
     private final AuditService audit;
+    private final Catalog catalog;
 
-    HolidayAdminController(HolidayCalendar calendar, QuestService quests, AuditService audit) {
+    HolidayAdminController(HolidayCalendar calendar, QuestService quests, AuditService audit, Catalog catalog) {
+        this.catalog = catalog;
         this.calendar = calendar;
         this.quests = quests;
         this.audit = audit;
@@ -84,7 +94,8 @@ public class HolidayAdminController {
             Holiday holiday = e.getKey();
             Holiday.Run run = calendar.next(holiday, e.getValue());
             return new Row(holiday, holiday.label(), holiday.isMovable(), e.getValue(), !e.getValue().equals(holiday.standard()), run.start(), run.end(),
-                    run.start().isAfter(today) ? null : quests.stats(holiday, run.start()));
+                    run.start().isAfter(today) ? null : quests.stats(holiday, run.start()),
+                    catalog.seasonalTemplates(holiday.label()).stream().map(t -> new Mission(t.key(), t.keyword(), t.org())).toList());
         }).toList());
     }
 
@@ -107,7 +118,7 @@ public class HolidayAdminController {
         HolidayPlan before = calendar.plans().get(holiday);
         HolidayTrack track = body.quests;
         HolidayPlan after = new HolidayPlan(body.enabled, body.from, body.to, body.decoration, body.falling, body.catchSeconds,
-                new Track(track.count, track.bonus.bonus(), track.quests.stream().map(QuestRequest::quest).toList()));
+                body.missionPercent, new Track(track.count, track.bonus.bonus(), track.quests.stream().map(QuestRequest::quest).toList()));
         calendar.save(holiday, after);
         audit.log(admin, "Feiertag geändert", target(holiday), null, before, after);
         return overview();

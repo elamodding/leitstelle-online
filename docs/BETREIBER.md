@@ -2,6 +2,14 @@
 
 Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 
+## 0.107.0
+
+- **Feiertagseinsätze:** An jedem Feiertag im Kalender des Spiels gehört ab Werk ein Viertel aller neuen Einsätze dazu. Den Anteil ändert ihr unter „Spielinhalte“ → „Feiertage“, je Feiertag. Mit 0 gibt es keine. Dort seht ihr auch, welche Einsätze kommen können
+- **Vier neue Feiertage:** Heilige Drei Könige (6. Januar), Vatertag, Pfingsten und St. Martin (10. und 11. November) haben eigene Deko, Figuren und Missionen. Alles lässt sich dort abschalten
+- **Eigene Feiertagseinsätze:** Legt unter „Inhalte“ → „Einsätze“ eine Vorlage an und tragt bei „Saison“ genau den Namen des Feiertags ein. Vorhandene Vorlagen mit so einer Saison, zum Beispiel „Halloween“, kommen ab jetzt auch ohne Event an diesem Feiertag
+- **Geänderte Feiertage:** Pläne, die ihr schon angepasst habt, bleiben und bekommen ebenfalls 25 Prozent
+- **Migration V171** läuft automatisch
+
 ## 0.105.0
 
 - **Funkrufnamen werden einmal erneuert:** Beim ersten Start nach dem Update benennt der Server alle Fahrzeuge mit automatischem Namen neu. Namen, die Spieler selbst geschrieben haben, bleiben, ebenso alle beim THW. Muster, die ihr geändert habt, bleiben auch

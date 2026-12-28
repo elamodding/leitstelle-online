@@ -1645,6 +1645,8 @@ export interface PossibleMission {
   /** Leer, wenn der Einsatz schon entstehen kann. */
   missing: string[]
   weather: WeatherKind[]
+  /** Gibt es nur an diesem Feiertag, der gerade läuft. */
+  holiday?: string
 }
 export interface PossiblePage {
   entries: PossibleMission[]
@@ -2151,7 +2153,7 @@ export interface Limits {
 }
 
 /** Abschaltbare Funktionen. */
-export type HolidayKey = 'NEW_YEAR' | 'CHRISTMAS' | 'NICHOLAS' | 'EMERGENCY_DAY' | 'VALENTINE' | 'EASTER' | 'MAY' | 'UNITY' | 'HALLOWEEN' | 'CARNIVAL' | 'WINTER'
+export type HolidayKey = 'NEW_YEAR' | 'CHRISTMAS' | 'EPIPHANY' | 'NICHOLAS' | 'EMERGENCY_DAY' | 'VALENTINE' | 'EASTER' | 'MAY' | 'FATHERS_DAY' | 'PENTECOST' | 'UNITY' | 'HALLOWEEN' | 'MARTIN' | 'CARNIVAL' | 'WINTER'
 /** Abschnitt, in dem ein Feiertag die Gestaltung bestimmt. `catchSeconds`: so oft taucht eine Figur auf, 0 = nie. */
 export interface HolidayPhase {
   key: HolidayKey

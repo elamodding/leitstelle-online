@@ -17,6 +17,7 @@ import de.leitstellelive.core.Sql;
 import de.leitstellelive.events.EventService;
 import de.leitstellelive.jobs.JobHandler;
 import de.leitstellelive.jobs.JobService;
+import de.leitstellelive.quests.HolidayCalendar;
 import de.leitstellelive.routing.LatLon;
 import de.leitstellelive.vehicles.VehicleRepository.Vehicle;
 import de.leitstellelive.vehicles.VehicleRepository;
@@ -84,12 +85,14 @@ public class MissionGenerator implements JobHandler {
     private final EventService gameEvents;
     private final WeatherService weather;
     private final OwnTemplates ownTemplates;
+    private final HolidayCalendar holidays;
 
     MissionGenerator(JdbcClient db, BuildingService buildings, VehicleRepository vehicles, MissionRepository missions,
                      MissionService missionService, PersonCare care, RequirementRules rules, Json json,
                      LocationFinder locations, Catalog catalog,
                      GameSettings settings, DayNight dayNight, JobService jobs, EventService gameEvents, WeatherService weather,
-                     OwnTemplates ownTemplates) {
+                     OwnTemplates ownTemplates, HolidayCalendar holidays) {
+        this.holidays = holidays;
         this.ownTemplates = ownTemplates;
         this.weather = weather;
         this.db = db;
@@ -410,11 +413,14 @@ public class MissionGenerator implements JobHandler {
                 boost.put(t.key(), factor);
             }
         });
-        // Saisonale Vorlagen kommen nur vor, solange ein Event sie nennt.
+        // Saisonale Vorlagen kommen nur vor, solange ein Event sie nennt oder ihr Feiertag läuft.
+        HolidayCalendar.Missions holiday = holidays.missions().orElse(null);
+        Set<String> festive = holiday == null ? Set.of()
+                : catalog.seasonalTemplates(holiday.season()).stream().map(MissionTemplate::key).collect(Collectors.toSet());
         List<MissionTemplate> unlocked = new ArrayList<>();
         Map<Building, Map<MissionTemplate, Double>> perStation = new LinkedHashMap<>();
         Instant now = Sql.now();
-        Stream.of(catalog.missionTemplates().stream(), ownTemplates.of(userId).stream(), catalog.seasonalTemplates().stream().filter(t -> boost.containsKey(t.key())))
+        Stream.of(catalog.missionTemplates().stream(), ownTemplates.of(userId).stream(), catalog.seasonalTemplates().stream().filter(t -> boost.containsKey(t.key()) || festive.contains(t.key())))
                 .flatMap(s -> s).filter(t -> weight(t) > 0 && (orgs.isEmpty() || orgs.contains(t.org())) && isPossible(t, usable, fleet) && (!strict || fits(t, stations))).forEach(t -> {
                     List<Building> near = near(t, stations).stream().filter(free::contains).filter(b -> weather.suits(t, b.position(), now)).toList();
                     if (!near.isEmpty()) {
@@ -423,6 +429,13 @@ public class MissionGenerator implements JobHandler {
                     near.forEach(b -> perStation.computeIfAbsent(b, k -> new LinkedHashMap<>()).put(t, weight(t)
                             * (boost.containsKey(t.key()) && gameEvents.isBoosted(t.key(), b.position()) ? boost.get(t.key()) : 1)));
                 });
+        // Der Feiertag bekommt seinen Anteil, egal wie viele gewöhnliche Vorlagen es gibt. Passt keine zum Fuhrpark, bleibt es beim Alltag.
+        if (!festive.isEmpty()) {
+            boolean special = ThreadLocalRandom.current().nextDouble(100) < holiday.percent()
+                    && perStation.values().stream().anyMatch(m -> m.keySet().stream().anyMatch(t -> festive.contains(t.key())));
+            perStation.values().forEach(m -> m.keySet().removeIf(t -> special != festive.contains(t.key()) && (special || !boost.containsKey(t.key()))));
+            perStation.values().removeIf(Map::isEmpty);
+        }
         // Erst die Wache, dann der Einsatz: Sonst bekämen Wachen mit vielen verschiedenen Einsätzen fast alle. Wo ein Event
         // etwas häufiger macht, entsteht entsprechend mehr.
         Map<Building, Double> shares = new LinkedHashMap<>();
