@@ -98,6 +98,7 @@ function removeStaff(index: number) {
     <label class="check"><input type="checkbox" :checked="data.capacity.volunteerOption" @change="setVolunteerOption(($event.target as HTMLInputElement).checked)" /> Ehrenamtlich oder hauptamtlich wählbar</label>
     <label class="check"><input type="checkbox" :checked="data.capacity.freeStaff" @change="setFreeStaff(($event.target as HTMLInputElement).checked)" /> Hauptamtliche kosten hier kein Gehalt</label>
     <label class="check"><input v-model="data.capacity.controlCenter" type="checkbox" /> Leitstelle, in der Disponenten arbeiten</label>
+    <label v-if="data.capacity.beds" class="check"><input v-model="data.capacity.helipad" type="checkbox" /> Hubschrauber können hier ohne Ausbau landen</label>
     <ListField v-model="data.capacity.departments" label="Fachabteilungen" />
     <NumberField v-model="data.capacity.bonus" label="Aufschlag für deren Patienten in Prozent" :min="0" />
   </div>

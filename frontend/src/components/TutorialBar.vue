@@ -23,7 +23,7 @@ const goal = computed(() => guide.next)
 const number = computed(() => guide.goals.findIndex((g) => g.key === goal.value?.key) + 1)
 function show() {
   if (goal.value?.lesson) guide.start(goal.value.lesson)
-  else if (goal.value?.open) game.dialog = { kind: goal.value.open.kind }
+  else if (goal.value?.open) game.dialog = { kind: goal.value.open.kind, tab: goal.value.open.tab }
 }
 const part = computed(() => TUTORIAL_PART[step.value])
 /** Die gewählte Organisation: erst nach der Stelle auf der Karte, dann nach der Wache. */

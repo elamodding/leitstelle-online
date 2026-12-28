@@ -48,7 +48,7 @@ async function save(active: boolean) {
       <p v-if="state.reward" class="gift">{{ offerText(state) }}</p>
       <div v-if="state.verified" class="buttons"><button type="button" class="btn btn-small btn-primary" :disabled="busy" @click="save(true)">Newsletter aktivieren</button></div>
       <p v-else-if="!offer" class="muted">Bestätige zuerst oben deine E-Mail-Adresse.</p>
-      <div v-else class="buttons"><button type="button" class="btn btn-small" @click="game.dialog = { kind: 'settings' }">Zuerst E-Mail-Adresse bestätigen</button></div>
+      <div v-else class="buttons"><button type="button" class="btn btn-small" @click="game.dialog = { kind: 'settings', tab: 'account' }">Zuerst E-Mail-Adresse bestätigen</button></div>
     </template>
   </section>
 </template>

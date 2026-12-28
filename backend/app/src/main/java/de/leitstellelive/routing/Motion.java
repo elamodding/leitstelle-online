@@ -10,8 +10,9 @@ import java.util.List;
  * @param pull    Beschleunigung aus dem Stand in m/s², bei hohem Tempo lässt sie nach
  * @param brake   Verzögerung in m/s²
  * @param lateral Querbeschleunigung in Kurven in m/s²
+ * @param half    bei diesem Tempo in m/s zieht das Fahrzeug nur noch halb so stark
  */
-public record Motion(double pull, double brake, double lateral) {
+public record Motion(double pull, double brake, double lateral, double half) {
 
     /** Kürzere Stücke ohne Strecke sind Rundungsreste der Karte und kein Halt. */
     private static final long HALT_MS = 500;
@@ -19,8 +20,9 @@ public record Motion(double pull, double brake, double lateral) {
     /** Abstand der Rechenpunkte in Metern, abhängig vom Tempo. */
     private static final double FINEST = 4;
     private static final double COARSEST = 20;
-    /** Bei diesem Tempo in m/s zieht ein Fahrzeug nur noch halb so stark. */
-    private static final double HALF_PULL = 25;
+    private static final double ON_ROAD = 25;
+    /** Am Boden nimmt der Motor viel früher die Kraft weg als ein Rotor in der Luft. */
+    private static final double IN_AIR = 90;
     /** So langsam kommt jeder um jede Ecke, in m/s. */
     private static final double SLOWEST = 4;
     /** Dichter beieinander bremst eine Blaulichtfahrt nicht vor jeder Kreuzung, in Metern. */
@@ -36,16 +38,16 @@ public record Motion(double pull, double brake, double lateral) {
     /** @param size Größenklasse aus {@code VehicleType.size()} */
     public static Motion of(String size, boolean emergency) {
         Motion plain = switch (size) {
-            case "car" -> new Motion(2.4, 3, 3.2);
-            case "van" -> new Motion(1.9, 2.7, 2.8);
-            case "truck" -> new Motion(1.3, 2.3, 2.3);
-            default -> new Motion(1.1, 2.1, 2);
+            case "car" -> new Motion(2.4, 3, 3.2, ON_ROAD);
+            case "van" -> new Motion(1.9, 2.7, 2.8, ON_ROAD);
+            case "truck" -> new Motion(1.3, 2.3, 2.3, ON_ROAD);
+            default -> new Motion(1.1, 2.1, 2, ON_ROAD);
         };
-        return emergency ? new Motion(plain.pull * 1.3, plain.brake * 1.3, plain.lateral * 1.3) : plain;
+        return emergency ? new Motion(plain.pull * 1.3, plain.brake * 1.3, plain.lateral * 1.3, plain.half) : plain;
     }
 
     public static Motion air() {
-        return new Motion(3, 3, 5);
+        return new Motion(3.5, 3, 5, IN_AIR);
     }
 
     /** Alle Rechenpunkte einer Fahrt. {@code source} ist der Stützpunkt der Route oder -1 für einen Punkt dazwischen. */
@@ -167,7 +169,7 @@ public record Motion(double pull, double brake, double lateral) {
     }
 
     private double pull(double speed) {
-        return pull / (1 + speed * speed / HALF_PULL / HALF_PULL);
+        return pull / (1 + speed * speed / half / half);
     }
 
     private static double reached(double speed, double change, double meters) {

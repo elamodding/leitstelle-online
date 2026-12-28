@@ -361,7 +361,7 @@ const badges = computed<Partial<Record<string, number>>>(() => ({
     <RewardDialog v-else-if="game.dialog?.kind === 'rewards'" @close="game.dialog = null" />
     <TempoDialog v-else-if="game.dialog?.kind === 'tempo'" @close="game.dialog = null" />
     <LayoutDialog v-else-if="game.dialog?.kind === 'layout'" @close="game.dialog = null" />
-    <SettingsDialog v-else-if="game.dialog?.kind === 'settings'" @close="game.dialog = null" />
+    <SettingsDialog v-else-if="game.dialog?.kind === 'settings'" :tab="game.dialog.tab" @close="game.dialog = null" />
     <RankDialog v-else-if="game.dialog?.kind === 'ranks'" @close="game.dialog = null" />
     <GlobalSchools v-else-if="game.dialog?.kind === 'globalSchools'" :start="game.dialog.id" @close="game.dialog = null" />
     <StatisticsDialog v-else-if="game.dialog?.kind === 'statistics'" :start="game.dialog.tab" @close="game.dialog = null" />

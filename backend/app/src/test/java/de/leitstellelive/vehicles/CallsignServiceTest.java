@@ -27,4 +27,27 @@ class CallsignServiceTest {
         assertThat(schemes).hasSize(16);
         schemes.forEach(s -> assertThat(types).as(s.get("name").asText()).containsAll(() -> s.get("codes").fieldNames()));
     }
+
+    /** Eine vertauschte oder erfundene Lage gäbe einer ganzen Gegend das falsche Kennwort. */
+    @Test
+    void everyWordLiesInItsState() throws Exception {
+        var mapper = new com.fasterxml.jackson.databind.ObjectMapper();
+        var states = new de.leitstellelive.geo.FederalStates(mapper);
+        mapper.readTree(getClass().getResourceAsStream("/seed/callsigns.json")).forEach(s -> {
+            assertThat(s.get("words").has("police")).as(s.get("key").asText()).isTrue();
+            s.get("words").forEach(list -> list.forEach(w -> assertThat(near(states, w.get("lat").asDouble(), w.get("lon").asDouble()))
+                    .as(w.toString()).contains(s.get("key").asText())));
+        });
+    }
+
+    /** Die Grenzen im Spiel sind vereinfacht, Orte direkt an einer Landesgrenze dürfen ein paar Kilometer danebenliegen. */
+    private static java.util.Set<String> near(de.leitstellelive.geo.FederalStates states, double lat, double lon) {
+        var found = new java.util.HashSet<String>();
+        for (double north : new double[]{-0.04, 0, 0.04}) {
+            for (double east : new double[]{-0.06, 0, 0.06}) {
+                states.at(new de.leitstellelive.routing.LatLon(lat + north, lon + east)).ifPresent(found::add);
+            }
+        }
+        return found;
+    }
 }

@@ -41,6 +41,7 @@ const abilities = (e: BuildingExtension) => [
   e.unlocks.length && `Schaltet frei: ${names(e.unlocks, opened.value.has(e.key) ? 99 : 6)}`,
   e.countsAs && `Bringt Einsätze wie bei: ${nameOf(e.countsAs)}.`,
   e.teaches && `Bietet auch alle Lehrgänge von: ${nameOf(e.teaches)}.`,
+  e.helipad && 'Rettungshubschrauber können Patienten hierher bringen. Ohne Landeplatz kommen sie nur mit dem RTW.',
   e.controlCenter && `Leitstelle direkt in der Wache: ${game.limits.dispatchers} Arbeitsplätze für Disponenten, und sie nimmt einen Teil der Lagemeldungen am Funk an.`,
   e.refitPlaces && `Rüstet ${e.refitPlaces === 1 ? 'ein Fahrzeug' : `${e.refitPlaces} Fahrzeuge zugleich`} der Feuerwehr um: mehr Tank, Pumpe, Ladefläche oder Tempo. Das geht für alle deine Feuerwachen.`,
   e.care === 'HOSES' && 'Gepflegte Schläuche: Deine Feuerwehreinsätze in der Umgebung gehen schneller.',
@@ -51,7 +52,7 @@ const abilities = (e: BuildingExtension) => [
 const opened = ref(new Set<string>())
 const toggle = (key: string) => (opened.value.has(key) ? opened.value.delete(key) : opened.value.add(key))
 
-const icon = (e: BuildingExtension) => (e.flexible ? 'stations' : e.controlCenter || e.control ? 'radio' : e.departments.length || e.beds || e.clinic ? 'person' : e.classrooms || e.teaches ? 'school'
+const icon = (e: BuildingExtension) => (e.flexible ? 'stations' : e.helipad ? 'target' : e.controlCenter || e.control ? 'radio' : e.departments.length || e.beds || e.clinic ? 'person' : e.classrooms || e.teaches ? 'school'
   : e.extraRadius ? 'target' : e.refitPlaces ? 'wrench' : e.specialization ? 'filter' : e.cells ? 'shield' : e.countsAs ? 'missions' : e.unlocks.length ? 'bolt' : e.slots || e.bays.length || e.storage ? 'stations' : 'people')
 
 const stateOf = (e: BuildingExtension): State => (props.building.extensions.includes(e.key) ? 'built' : inProgress(e) ? 'building' : reason(e) ? 'locked' : 'open')

@@ -88,7 +88,7 @@ const stateOf = (pack: OwnSoundPack) => [
             <option value="">den Tönen des Spiels</option>
             <option v-for="p in usable" :key="p.id" :value="p.id">{{ p.name }}</option>
           </select>
-          <small class="muted">Das gewählte Pack gilt für dein ganzes Spiel: für jede Wache und für jedes Fahrzeug auf der Karte, auch für die deines Verbunds. Hören kannst nur du es. Wie laut einzelne Töne sind, stellst du unter „Spiel und Konto“ ein.</small>
+          <small class="muted">Das gewählte Pack gilt für dein ganzes Spiel: für jede Wache und für jedes Fahrzeug auf der Karte, auch für die deines Verbunds. Hören kannst nur du es. Wie laut einzelne Töne sind, stellst du in den Einstellungen unter „Ton und Stimmen“ ein.</small>
         </label>
         <form v-if="!overview.blocked" class="row" @submit.prevent="create">
           <input v-model="name" class="input" maxlength="40" required placeholder="Name für ein neues Pack" aria-label="Name für ein neues Pack" />

@@ -63,6 +63,7 @@ public class Wording {
                 e.care() == Care.HOSES ? "Eigene Feuerwehreinsätze in der Umgebung gehen schneller" : e.care() == Care.BREATHING ? "Eigene Feuerwehreinsätze in der Umgebung bringen mehr Credits" : "",
                 e.clinic() == null ? "" : clinic(e.clinic()), e.control() == null ? "" : control(e.control()),
                 e.minBeds() > 0 ? "Braucht mindestens " + e.minBeds() + " Betten im Haus" : "", e.perBuildings() > 1 ? "Geht nur in jedem " + e.perBuildings() + ". eigenen Gebäude dieser Art" : "",
+                e.helipad() ? "Landeplatz: Rettungshubschrauber können Patienten herbringen" : "",
                 e.atBuild() ? "Nur beim Bau einer neuen Wache wählbar, nicht im Ausbau" : "",
                 e.requires().isEmpty() ? "" : "Braucht vorher: " + e.requires().stream().map(names::extension).distinct().collect(Collectors.joining(", ")),
                 e.unlocks().isEmpty() ? "" : "Schaltet frei: " + e.unlocks().stream().map(names::goods).distinct().collect(Collectors.joining(", ")));

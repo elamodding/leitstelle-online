@@ -126,7 +126,7 @@ class UpgradeTest extends StaffFixtures {
 
             assertThat(old.sql("SELECT string_agg((e ->> 'key') || ' ' || (e ->> 'cost'), ', ') FROM building_types, "
                     + "jsonb_array_elements(extensions_json) e WHERE building_types.key = 'krankenhaus'" + NOT_CLINIC)
-                    .query(String.class).single()).isEqualTo("kardiologie 1, urologie 2, gynaekologie 70000, "
+                    .query(String.class).single()).isEqualTo("hubschrauberlandeplatz 60000, kardiologie 1, urologie 2, gynaekologie 70000, "
                     + "neurochirurgie 70000, kardiochirurgie 70000, grosskrankenhaus 200000, "
                     + "rettungswache 60000, rettungswache-ausbau 45000, kinderrettung 70000");
         } finally {
@@ -246,7 +246,7 @@ class UpgradeTest extends StaffFixtures {
             // 2 × 4, 2 × 3, 2 × 3 + 9 mit höchstens 9 Stufen, 2 × 3 ohne neuen Gebäudetyp.
             assertThat(stages).containsEntry("feuerwache", "7/0/[]").containsEntry("rettungswache", "5/0/[]")
                     .containsEntry("polizeirevier", "9/5/[\"zellentrakt\"]").containsEntry("thw-ortsverband", "1/2/[]")
-                    .containsEntry("krankenhaus", "1/0/[]");
+                    .containsEntry("krankenhaus", "1/0/[\"hubschrauberlandeplatz\"]");
             Map<String, Object> type = old.sql("SELECT base_slots, base_cost, "
                     + "jsonb_path_exists(extensions_json, '$[*] ? (@.key == \"stellplaetze\")') AS old, "
                     + "properties_json->>'volunteerOption' AS option FROM building_types WHERE key = 'feuerwache'")
@@ -545,7 +545,7 @@ class UpgradeTest extends StaffFixtures {
 
             assertThat(old.sql("SELECT string_agg(concat_ws(' ', e ->> 'key', e ->> 'cost', e ->> 'minutes', e ->> 'premium'), ', ') "
                     + "FROM building_types, jsonb_array_elements(extensions_json) e WHERE building_types.key = 'krankenhaus'" + NOT_CLINIC)
-                    .query(String.class).single()).isEqualTo("a 1 480, b 2 720, c 3 45, "
+                    .query(String.class).single()).isEqualTo("hubschrauberlandeplatz 60000 240, a 1 480, b 2 720, c 3 45, "
                     + "rettungswache 60000 120, rettungswache-ausbau 45000 180, kinderrettung 70000 180");
             assertThat(old.sql("SELECT count(*) FROM building_types WHERE jsonb_path_exists(extensions_json, "
                     + "'$[*] ? (@.minutes > 720 || exists (@.premium))')").query(Long.class).single()).isZero();
@@ -816,6 +816,38 @@ class UpgradeTest extends StaffFixtures {
             Flyway.configure().dataSource(source).schemas(schema).target("156").load().migrate();
             String json = old.sql("SELECT extensions_json::text FROM building_types WHERE key = 'feuerwache'").query(String.class).single();
             assertThat(json).contains("[\"anh-schlauch\", \"anh-wassergefahren\"]", "{\"count\": 2, \"types\": [\"wlf\"]}", "{\"key\": \"eigen\", \"name\": \"Unser Ausbau\"}");
+        } finally {
+            db.sql("DROP SCHEMA IF EXISTS " + schema + " CASCADE").update();
+        }
+    }
+
+    /** V169 nimmt für die neuen Stufen, was das Team bei der letzten eingestellt hat. V170 schenkt vorhandenen Krankenhäusern den Landeplatz. */
+    @Test
+    void stationsGetMorePlacesAndHospitalsTheirPad() {
+        String schema = "upgrade_" + uniqueName();
+        var source = new DriverManagerDataSource(url + "?currentSchema=" + schema + ",public", username, password);
+        try {
+            Flyway.configure().dataSource(source).schemas(schema).target("168").load().migrate();
+            JdbcClient old = JdbcClient.create(source);
+            copyFromPublic(old, schema, "building_types");
+            old.sql("UPDATE building_types SET extensions_json = :own::jsonb WHERE key = 'feuerwache'").param("own", """
+                    [{"key": "anhaenger-stellplatz-2", "name": "Platz", "series": "Hof", "cost": 1000, "minutes": 100, "bays": [{"count": 1, "types": ["anh-schlauch"]}]},
+                     {"key": "anhaenger-stellplatz-4", "name": "Unser Platz"}, {"key": "eigen", "name": "Unser Ausbau"}]""").update();
+            old.sql("UPDATE building_types SET extensions_json = '[]' WHERE key IN ('ftz', 'krankenhaus')").update();
+            old.sql("UPDATE building_types SET properties_json = '{\"beds\": 5}' WHERE key = 'rettungswache'").update();
+            old.sql("INSERT INTO users (name, password_hash) VALUES ('Alt', 'x')").update();
+            old.sql("INSERT INTO buildings (user_id, type_id, name, geom, extensions_json) SELECT u.id, t.id, t.key, ST_SetSRID(ST_MakePoint(13, 52), 4326)::geography, "
+                    + "'[\"urologie\"]' FROM users u, building_types t WHERE t.key IN ('krankenhaus', 'feuerwache')").update();
+            Flyway.configure().dataSource(source).schemas(schema).target("170").load().migrate();
+            assertThat(old.sql("SELECT e ->> 'key' FROM building_types, jsonb_array_elements(extensions_json) e WHERE building_types.key = 'feuerwache'").query(String.class).list())
+                    .containsExactly("anhaenger-stellplatz-2", "anhaenger-stellplatz-3", "anhaenger-stellplatz-5", "anhaenger-stellplatz-6", "anhaenger-stellplatz-4", "eigen");
+            assertThat(old.sql("SELECT (extensions_json -> 1)::text FROM building_types WHERE key = 'feuerwache'").query(String.class).single())
+                    .contains("\"cost\": 2000", "\"minutes\": 200", "\"series\": \"Hof\"", "\"count\": 2", "\"requires\": [\"anhaenger-stellplatz-2\"]");
+            assertThat(old.sql("SELECT extensions_json::text FROM building_types WHERE key = 'ftz'").query(String.class).single()).isEqualTo("[]");
+            assertThat(old.sql("SELECT key FROM building_types WHERE properties_json @> '{\"helipad\": true}' ORDER BY key").query(String.class).list())
+                    .containsExactly("bundeswehrkrankenhaus", "rettungswache");
+            assertThat(old.sql("SELECT extensions_json::text FROM buildings ORDER BY name").query(String.class).list())
+                    .containsExactly("[\"urologie\"]", "[\"urologie\", \"hubschrauberlandeplatz\"]");
         } finally {
             db.sql("DROP SCHEMA IF EXISTS " + schema + " CASCADE").update();
         }

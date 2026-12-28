@@ -536,7 +536,8 @@ Einträgen zu diesem Spieler.
 `deployment_items` an und plant `deployment.item`; die Zeile verhindert doppelte Einsätze bei
 Wiederholungen. `missions.special` kennzeichnet diese Einsätze, sie zählen nicht zur Höchstzahl und lösen
 keine Wartezeit für Großlagen aus. `BulkService` bearbeitet Spieler aufsteigend nach ID, je Spieler eine
-Transaktion samt Fortschritt (`bulk_actions.last_user_id`).
+Transaktion samt Fortschritt (`bulk_actions.last_user_id`). Bei `VEHICLES` bekommt jedes Fahrzeug eine eigene Transaktion
+(`MissionControl.reset`), sonst hielte ein Lauf die Sperren aller Einsätze eines Spielers zugleich.
 
 ### Live-Leitstand
 
@@ -643,6 +644,12 @@ aus der Einstellung des Spielers oder aus der Lage der Wache (`geo/FederalStates
 eines Orts über alle Spieler (`buildings.radio_number`), eine Sperre hält die Namen eindeutig. Ohne Schema gilt `Florian {ort} {wache}/{kennung}-{nr}`. Die 16 Schemata stehen in
 `callsign_schemes`, `codes_json` hält die Kennung je Fahrzeugtyp; `seed/callsigns.json` füllt nur fehlende. `vehicles.callsign_own` merkt sich, dass ein Spieler den Namen selbst geschrieben hat. Ortsverbände des Rettungsdienstes (`seg`) und Hubschrauber haben eigene Muster, die
 `capabilities.callsign` des Fahrzeugtyps wählt.
+
+`{kennwort}` steht für den Rufnamen der Dienststelle. `words_json` hält je Bereich (`police`, `highway-police`, `federal-police`, `customs`, `air`) eine
+Liste aus Ort, Kennwort und Lage, `CallsignService.word` nimmt den Eintrag, der der Wache am nächsten liegt. Bei Hubschraubern zählt nur ein Standort im
+Umkreis von 25 km, sonst heißt die Maschine „Christoph {ort}“. Die Autobahnpolizei nimmt ohne eigene Liste die der Polizei, ohne jeden Eintrag bleibt es bei
+„Polizei {ort}“. `{folge}` ist beim ersten Fahrzeug leer, danach „-2“, „-3“. Nach einem Update, das Muster ändert, stehen die Spieler in
+`callsign_renewals`; `VehicleService.renewCallsigns` benennt ihre automatischen Namen beim Start einmal um.
 
 ## Symbole
 
@@ -846,7 +853,15 @@ als eigene Route, etwas dahinter und bis zum Aufholen schneller. Browser und Ser
 ## Echte Wachen auf der Karte
 
 `PoiKinds` im Routing-Modul erkennt Wachen, Ortsverbände und Krankenhäuser an ihren OpenStreetMap-Angaben und legt sie als eigene Arten in `pois` ab. `geo/RealStationController` gibt sie je Art aus, der Browser
-zeichnet sie weit weg als Punkte auf Kacheln und ab Zoom 11 als Zeichen (`lib/realStations.ts`). Einsätze entstehen an Polizei-, Rettungs- und THW-Standorten dadurch nicht.
+zeichnet sie weit weg als Punkte auf Kacheln und ab Zoom 11 als Zeichen (`lib/realStations.ts`). Einsätze entstehen an Polizei-, Rettungs- und THW-Standorten dadurch nicht. Schulen für Einsatzkräfte haben in OpenStreetMap kein eigenes Merkmal, der Controller erkennt sie am Namen.
+
+## Lehrgänge aus der Wachenübersicht
+
+`lib/courseplan.ts` stellt aus den Lücken der Wachen fertige Anmeldungen zusammen: Leute, Fahrzeuge und Lehrsäle, niemand und nichts doppelt. `CourseStarter.vue` zeigt den Plan und schickt je Lehrgang die üblichen Anfragen `POST /buildings/{id}/courses` oder `POST /courses/{id}/participants`. Alle Regeln prüft weiter der Server.
+
+## Hubschrauber und Landeplätze
+
+`helipad` an `capacity` oder an einer Erweiterung macht ein Haus mit Betten anfliegbar (`BuildingType.landing`). `TransportService.reachable` filtert die Ziele. Erreicht ein Hubschrauber gar keine Klinik, gibt `PersonCare.handOver` den versorgten Patienten an ein anderes Fahrzeug vor Ort ab.
 
 `PlayArea.contains` rechnet mit einer vereinfachten Landesgrenze. An Nord- und Ostsee und am Bodensee gilt deshalb ein Rand von rund 3 km, sonst wären Häfen und Inseln gesperrt. An den Landgrenzen sind es rund 300 Meter.
 

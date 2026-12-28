@@ -19,7 +19,7 @@ const verdict = computed(() => {
 
 <template>
   <fieldset class="quality" :disabled="testing">
-    <legend>Grafik (nur auf diesem Gerät)</legend>
+    <legend>Grafik</legend>
     <label class="choice" :class="{ on: automatic }">
       <input type="radio" name="quality" :checked="automatic" @change="setAutomatic" />
       <span>Automatisch<small class="muted">Das Spiel wählt nach deinem Gerät und schaltet herunter, sobald es ruckelt.<template v-if="automatic"> Gerade: „{{ nameOf(chosenQuality) }}“.</template></small></span>

@@ -67,6 +67,20 @@ class EquipmentTest extends StaffFixtures {
     }
 
     @Test
+    void furtherStepsHoldMoreTrailersAndContainers() {
+        Client player = rich();
+        long station = fireStation(player, "anhaenger-stellplatz-1", "anhaenger-stellplatz-2", "anhaenger-stellplatz-3", "abroll-stellplatz-1", "abroll-stellplatz-2", "abroll-stellplatz-3");
+        for (int i = 0; i < 4; i++) {
+            equipped(player, station, "anh-schlauch");
+        }
+        assertThat(equip(player, station, "anh-schlauch").status()).isEqualTo(409);
+        for (int i = 0; i < 9; i++) {
+            equipped(player, station, "ab-ruest");
+        }
+        assertThat(equip(player, station, "ab-ruest").status()).isEqualTo(409);
+    }
+
+    @Test
     void vehiclesAndEquipmentCanBeSold() {
         Client player = rich();
         Client stranger = rich();

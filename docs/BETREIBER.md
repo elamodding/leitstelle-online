@@ -2,6 +2,18 @@
 
 Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 
+## 0.105.0
+
+- **Funkrufnamen werden einmal erneuert:** Beim ersten Start nach dem Update benennt der Server alle Fahrzeuge mit automatischem Namen neu. Namen, die Spieler selbst geschrieben haben, bleiben, ebenso alle beim THW. Muster, die ihr geändert habt, bleiben auch
+- **Herkunft der Kennwörter:** Zusammengestellt nach öffentlich zugänglichen Listen auf funkfrequenzen01.de. Die Seite ist nicht amtlich, viele Kennwörter stammen aus der Zeit des Analogfunks, und Polizeidirektionen wurden seither neu zugeschnitten. Fehlt etwas oder ist es überholt, ändert ihr es unter „Texte und Symbole“ → „Funkrufnamen“ → „Kennwörter nach Ort“
+- **Kennzahlen der Fahrzeuge:** Ergänzt sind Hessen, Rheinland-Pfalz und Bayern. Für Nordrhein-Westfalen und Niedersachsen waren die vorhandenen Angaben neuer, sie bleiben. Für die übrigen Länder nennt die Seite keine Kennzahlen je Fahrzeug
+- **Mehr Stellplätze:** Die neuen Stufen übernehmen Preis, Bauzeit und erlaubte Typen von „Anhänger-Stellplatz 2“ und „Abrollbehälter-Stellplatz 2“, im FTZ von der ersten Stufe, auch wenn ihr diese geändert habt. Bei den Anhängern bringt eine Stufe zwei Plätze und kostet deshalb das Doppelte. Ändern könnt ihr sie unter „Inhalte“ → „Gebäudetypen“
+- **Massenaktion „Alle Fahrzeuge auf Status 2“:** Einzelheiten stehen im [Admin-Handbuch](ADMIN-HANDBUCH.md#massenaktionen). Abbrechen oder rückgängig machen lässt sie sich nicht
+- **Landeplatz am Krankenhaus:** Alle vorhandenen Krankenhäuser, auch die der Verbünde, bekommen die Erweiterung kostenlos. Preis (60.000 Credits) und Bauzeit (240 Minuten) sind eigene Annahmen. Beim Rückbau gibt es für den geschenkten nichts zurück, und beim Abriss des Hauses zählt ein Landeplatz nicht mit. Gebäude mit Betten, die ihr selbst angelegt habt, können Hubschrauber weiter ohne Ausbau anfliegen. Ändern könnt ihr das am Gebäudetyp
+- **Tempo der Hubschrauber:** Die neuen Werte sind an den üblichen Reisegeschwindigkeiten der Muster ausgerichtet. Habt ihr das Tempo eines Hubschraubers selbst geändert, bleibt euer Wert. Hubschrauber, die beim Update in der Luft sind, beenden ihren Flug mit dem alten Tempo
+- **Schulen auf der Karte:** Die echten Schulen kommen aus den Ortsdaten, die schon auf dem Server liegen. Neu einzulesen ist nichts. Schulen für Einsatzkräfte erkennt das Spiel am Namen
+- **Migrationen V168 bis V170** laufen automatisch
+
 ## 0.104.0
 
 - **Pop-ups mit Feedback-Frage:** Unter „Kommunikation“ → „Pop-ups“ hängt ihr eine Frage an, mit Sternen, Gesichtern, Skala, Ja oder Nein, eigenen Antworten oder Freitext. Einzelheiten stehen im [Admin-Handbuch](ADMIN-HANDBUCH.md#feedback-fragen)

@@ -141,7 +141,8 @@ export const adminApi = {
   mergeAlliance: (id: number, sourceId: number) => post(`/alliances/${id}/merge`, { sourceId }),
 
   bulk: () => get<BulkOverview[]>('/bulk'),
-  bulkCount: (action: BulkRequest['action'], allianceId?: number) => get<{ count: number }>(`/bulk/count${query({ action, allianceId })}`),
+  bulkCount: ({ action, allianceId, userIds }: Pick<BulkRequest, 'action' | 'allianceId' | 'userIds'>) =>
+    get<{ count: number }>(`/bulk/count${query({ action, allianceId, userIds: userIds?.join(',') })}`),
   startBulk: (body: BulkRequest) => post<{ id: number }>('/bulk', body),
 
   content: (kind: ContentKind) => get<ContentItem[]>(`/content/${kind}`),
@@ -306,8 +307,8 @@ export const adminApi = {
   texts: () => get<TextList[]>('/texts'),
   saveTexts: (key: string, values: string[]) => put<TextList[]>(`/texts/${key}`, { values }),
   callsigns: () => get<Callsigns>('/callsigns'),
-  saveCallsigns: (key: string, patterns: CallsignScheme['patterns'], codes: CallsignScheme['codes']) =>
-    put<Callsigns>(`/callsigns/${key}`, { patterns, codes }),
+  saveCallsigns: (key: string, patterns: CallsignScheme['patterns'], codes: CallsignScheme['codes'], words: CallsignScheme['words']) =>
+    put<Callsigns>(`/callsigns/${key}`, { patterns, codes, words }),
   renumberCallsigns: () => post<{ changed: number }>('/callsigns/renumber'),
   icons: () => get<Icon[]>('/icons'),
   uploadIcon: (name: string, file: File) => upload<Icon[]>(`${ROOT}/icons${query({ name })}`, file),

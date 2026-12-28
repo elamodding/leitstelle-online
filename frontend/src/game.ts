@@ -90,6 +90,9 @@ export type Placing =
   | { kind: 'patrol'; name: string; id: number; points: { lat: number; lon: number }[] }
   | { kind: 'move'; name: string; type: BuildingType; alliance: boolean; building: Building }
 
+/** Bereiche des Fensters „Einstellungen“. */
+export type SettingsTab = 'play' | 'view' | 'sound' | 'names' | 'community' | 'account'
+
 type Dialog =
   | { kind: 'mission'; id: number }
   | { kind: 'building'; id: number; tab?: 'statistics' | 'expansion' | 'staff' }
@@ -149,7 +152,7 @@ type Dialog =
   | { kind: 'discordAsk' }
   /** Häufigkeit neuer Einsätze. */
   | { kind: 'tempo' }
-  | { kind: 'settings' }
+  | { kind: 'settings'; tab?: SettingsTab }
   | { kind: 'layout' }
   | { kind: 'statistics'; tab?: 'online' }
   | { kind: 'ranks' }
@@ -952,7 +955,7 @@ export const useGame = defineStore('game', () => {
         break
       case 'friends.changed':
         useFriends().renew()
-        if (event.data.request) toast(`${event.data.request} möchte mit dir befreundet sein. Antworten kannst du unter „Kontakte“, „Freunde“.`)
+        if (event.data.request) toast(`${event.data.request} möchte mit dir befreundet sein. Antworten kannst du unter „Gemeinschaft“ → „Freunde“.`)
         break
       case 'medals.earned': {
         const { names, credits } = event.data

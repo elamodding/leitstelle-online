@@ -326,6 +326,44 @@ class AdminPlayerTest extends AdminFixtures {
     }
 
     @Test
+    void allVehiclesOfChosenPlayersStandReadyAgain() {
+        Client admin = admin(Role.ADMIN);
+        Client player = settled();
+        Client other = settled();
+        long station = home(player);
+        long driving = vehicle(player, station);
+        long resting = vehicle(player, station);
+        long foreign = vehicle(other, home(other));
+        long id = mission(player, 300, 1000);
+        travelMillis = 60_000;
+        ok(player.alarm(id, driving));
+        ok(other.alarm(mission(other, 300, 1000), foreign));
+        awaitStatus(driving, 3);
+        awaitStatus(foreign, 3);
+        db.sql("UPDATE vehicles SET out_of_service = true, status = 6 WHERE id = :id").param("id", resting).update();
+        String count = ADMIN + "/bulk/count?action=VEHICLES";
+        assertThat(admin.get(count + "&userIds=" + player.id).body().get("count").asInt()).isEqualTo(1);
+        assertThat(admin.get(count + "&userIds=" + player.id + "," + other.id).body().get("count").asInt()).isEqualTo(2);
+        assertThat(admin.post(ADMIN + "/bulk", Map.of("action", "VEHICLES", "amount", 0, "text", "x", "userIds", List.of())).status()).isEqualTo(400);
+        assertThat(admin.post(ADMIN + "/bulk", Map.of("action", "VEHICLES", "amount", 0, "text", "x", "allianceId", 1, "userIds", List.of(player.id))).status()).isEqualTo(400);
+        assertThat(player.post(ADMIN + "/bulk", Map.of("action", "VEHICLES", "amount", 0, "text", "x")).status()).isIn(401, 403, 404);
+
+        ok(admin.post(ADMIN + "/bulk", Map.of("action", "VEHICLES", "amount", 0, "text", "Störung", "userIds", List.of(player.id))));
+        eventually().untilAsserted(() -> {
+            JsonNode run = admin.get(ADMIN + "/bulk").body().get(0);
+            assertThat(run.get("request").get("userIds")).hasSize(1);
+            assertThat(run.has("finishedAt")).isTrue();
+            assertThat(run.get("done").asInt()).isEqualTo(1);
+            assertThat(run.get("skipped").asInt()).isZero();
+        });
+        assertThat(status(driving)).isEqualTo(2);
+        assertThat(missionView(player, id).get("vehicleIds")).as("der Einsatz bleibt offen").isEmpty();
+        assertThat(status(resting)).as("vom Spieler außer Dienst").isEqualTo(6);
+        assertThat(status(foreign)).as("anderer Spieler").isEqualTo(3);
+        ok(player.alarm(id, driving));
+    }
+
+    @Test
     void openMissionsEndTogetherWithOrWithoutReward() {
         Client admin = admin(Role.ADMIN);
         List<Client> group = alliance(2);
@@ -340,6 +378,7 @@ class AdminPlayerTest extends AdminFixtures {
         assertThat(admin.post(ADMIN + "/bulk", Map.of("action", "MISSIONS", "allianceId", alliance, "amount", 0, "text", "Störung")).status())
                 .as("ohne Wahl der Belohnung").isEqualTo(400);
 
+        assertThat(admin.get(count + "&userIds=" + group.get(0).id).body().get("count").asInt()).as("nur dieser Spieler").isEqualTo(2);
         endMissions(admin, Map.of("action", "MISSIONS", "allianceId", alliance, "amount", 0, "text", "Störung", "reward", true), 3);
         assertThat(openMissions(alliance)).isZero();
         // 500 davon für den ersten Aufstieg.

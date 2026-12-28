@@ -7,12 +7,13 @@ import { allGaps, orderStations, stationNeeds, type Gap, type StaffingOrder, typ
 import type { Org } from '@/lib/types'
 import { useStaff } from '@/staff'
 import BaseDialog from './BaseDialog.vue'
+import CourseStarter from './CourseStarter.vue'
 import OrgIcon from './OrgIcon.vue'
 
 /** Alle Wachen auf einen Blick: Wie viele Leute da sind, wie viele es braucht und welche Ausbildungen fehlen. */
 const emit = defineEmits<{ close: [] }>()
 const game = useGame()
-const { members, loaded } = useStaff()
+const { members, loaded, reload } = useStaff()
 
 const state = ref<StationNeed['state'] | 'all'>('all')
 const org = ref<Org | ''>('')
@@ -21,6 +22,8 @@ const training = ref('')
 const reserve = ref(false)
 const order = ref<StaffingOrder>('missing')
 const open = ref(new Set<number>())
+/** Lehrgänge starten: für eine Wache oder für alle, die gerade in der Liste stehen. */
+const starting = ref<{ station?: number; training?: string }>()
 
 const all = computed(() => stationNeeds({
   buildings: [...game.buildings.values()].filter((b) => b.userId === game.me?.id && !b.allianceId),
@@ -36,6 +39,9 @@ const gaps = computed(() => allGaps(matching.value))
 const picked = computed(() => gaps.value.find((g) => g.key === training.value)?.key)
 const shown = computed(() => orderStations(matching.value.filter((s) => (state.value === 'all' || s.state === state.value)
   && (!picked.value || s.gaps.some((g) => g.key === picked.value))), order.value))
+const startStations = computed(() => (starting.value?.station ? all.value.filter((s) => s.id === starting.value!.station) : matching.value))
+/** Ausbildungen, für die noch jemand in den Lehrgang müsste. */
+const lacking = (list: Gap[]) => list.some((g) => g.missing > g.learning)
 const count = (key: StationNeed['state'] | 'all') => (key === 'all' ? matching.value.length : matching.value.filter((s) => s.state === key).length)
 const missing = computed(() => matching.value.reduce((sum, s) => sum + s.missing, 0))
 const TABS = [
@@ -55,8 +61,9 @@ function toggle(id: number) {
 </script>
 
 <template>
-  <BaseDialog title="Wachenübersicht" wide @close="emit('close')">
+  <BaseDialog :title="starting ? 'Lehrgänge starten' : 'Wachenübersicht'" wide @close="emit('close')">
     <p v-if="!loaded" class="hint muted">Personal wird geladen …</p>
+    <CourseStarter v-else-if="starting" :stations="startStations" :members="members" :training="starting.training" :reload="reload" @close="starting = undefined" />
     <template v-else>
       <div class="tabs" role="group" aria-label="Auswahl">
         <button v-for="t in TABS" :key="t.key" :aria-pressed="state === t.key" @click="state = t.key"><strong>{{ formatNumber(count(t.key)) }}</strong>{{ t.label }}</button>
@@ -72,6 +79,7 @@ function toggle(id: number) {
         <div v-if="gaps.length" class="chips" role="group" aria-label="Fehlende Ausbildungen">
           <span class="muted">Ausbildungen:</span>
           <button v-for="g in gaps" :key="g.key" class="btn btn-small" :class="{ on: picked === g.key }" :aria-pressed="picked === g.key" :title="`Nur Wachen zeigen, denen ${g.name} fehlt`" @click="training = picked === g.key ? '' : g.key">{{ gapText(g) }}</button>
+          <button v-if="lacking(picked ? gaps.filter((g) => g.key === picked) : gaps)" class="btn btn-small btn-primary" @click="starting = { training: picked }">{{ picked ? `${gaps.find((g) => g.key === picked)?.name}: Lehrgang für alle Wachen starten` : 'Alle fehlenden Lehrgänge starten' }}</button>
         </div>
       </section>
       <ul>
@@ -88,6 +96,7 @@ function toggle(id: number) {
             </div>
             <div class="buttons">
               <button class="btn btn-small" :aria-expanded="open.has(s.id)" @click="toggle(s.id)">Fahrzeuge ({{ s.vehicles.length }})</button>
+              <button v-if="lacking(s.gaps)" class="btn btn-small" :class="{ 'btn-primary': !s.missing }" @click="starting = { station: s.id }">Lehrgang starten</button>
               <button class="btn btn-small" :class="{ 'btn-primary': s.missing }" @click="game.dialog = { kind: 'building', id: s.id, tab: 'staff' }">{{ s.missing && !s.building.campaign ? 'Personal werben' : 'Personal' }}</button>
             </div>
           </div>
@@ -110,7 +119,6 @@ function toggle(id: number) {
         </li>
       </ul>
       <p v-if="!shown.length" class="hint muted">{{ all.length ? 'Dazu gibt es keine Wache.' : 'Du hast noch keine Wache mit Personal.' }}</p>
-      <p v-if="gaps.length" class="hint muted">Lehrgänge startest du in einer Schule unter „Lehrgänge“, in deiner eigenen, einer aus dem Verbund oder einer globalen.</p>
     </template>
   </BaseDialog>
 </template>
@@ -142,7 +150,7 @@ h3 { font-size: 16px; }
 .meter { height: 5px; margin-top: 4px; overflow: hidden; background: var(--surface-3); border-radius: 3px; }
 .meter i { display: block; height: 100%; background: #69db7c; }
 .people .meter i { background: var(--brand-red); }
-.buttons { display: flex; gap: 6px; }
+.buttons { display: flex; flex-wrap: wrap; gap: 6px; }
 .lack { font-size: 14px; }
 .lack b { color: #ffb3a8; }
 .training .lack b { color: #f0c36a; }

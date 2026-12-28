@@ -53,7 +53,7 @@ const reset = () => { for (const { key } of CHANNELS) volumes[key] = 100 }
 
 <template>
   <fieldset class="volumes">
-    <legend>Lautstärke (nur auf diesem Gerät)</legend>
+    <legend>Lautstärke</legend>
     <div v-for="c in shown" :key="c.key" class="line" :class="{ all: c.key === 'master' }">
       <label :for="`volume-${c.key}`">{{ c.label }}</label>
       <input :id="`volume-${c.key}`" v-model.number="volumes[c.key]" type="range" min="0" :max="c.key === 'master' ? 100 : MAX_VOLUME" step="5" :aria-valuetext="`${volumes[c.key]} Prozent`" />

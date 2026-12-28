@@ -1,5 +1,47 @@
 # Changelog
 
+## 0.105.0
+
+Polizei, Bundespolizei, Zoll und Luftrettung funken jetzt mit echten Kennwörtern. Die Leiste links ist viel leerer geworden, das Einstellungsfenster ist nach Bereichen geordnet, und auf der Feuerwache ist Platz für mehr Anhänger und Abrollbehälter. Fehlende Lehrgänge startest du für alle Wachen auf einmal, Krankenhäuser haben Landeplätze, und Hubschrauber fliegen schneller.
+
+Stand 2026-12-28.
+
+### Für Spieler
+
+- **Echte Kennwörter im Funk:** Bisher hieß jeder Streifenwagen „Polizei“ und der Ort. Jetzt meldet er sich mit dem Kennwort der Dienststelle, die deiner Wache am nächsten liegt. In Hannover ist das zum Beispiel „Hanno 1/30-1“. Das gilt in allen 16 Bundesländern für Landespolizei und Bundespolizei, dazu für die Autobahnpolizei und den Zoll. Kennt das Spiel für eine Gegend kein Kennwort, bleibt es beim Ort
+- **Rettungshubschrauber mit ihrer Nummer:** Steht deine Luftrettungsstation in der Nähe eines echten Standorts, heißt die Maschine wie dort, in Hannover also „Christoph 4“. Die zweite heißt „Christoph 4-2“. Liegt kein Standort in der Nähe, bleibt es bei „Christoph“ und dem Ort
+- **Weitere Rufnamen:** Polizeihubschrauber und Wasserschutzpolizei haben je Bundesland ihr eigenes Kennwort, zum Beispiel „Edelweiß“ für die Hubschrauber in Bayern. Dazu kommen „Pelikan“ für die Wasserrettung (in Bayern „Neptun“), „Bergwacht“, „Triton“ für die Seenotrettung, „Rafael“ für die Notfallseelsorge, „Aurora“ für die Feldjäger und „Pirol“ für die Hubschrauber der Bundespolizei
+- **Mehr Kennzahlen für Fahrzeuge:** In Hessen, Rheinland-Pfalz und Bayern haben weitere Fahrzeuge die Nummer, die dort üblich ist, etwa Motorräder, Tanklöschfahrzeuge und die Fahrzeuge der Bergwacht
+- **Deine Fahrzeuge bekommen die neuen Namen von selbst**, einmal beim Update. Hast du einem Fahrzeug selbst einen Namen gegeben, behält es ihn. Auch gerade verliehene Fahrzeuge behalten ihren. Beim THW ändert sich nichts
+- **Bis zu zehn Anhänger je Feuerwache:** Nach „Anhänger-Stellplatz 2“ gibt es vier weitere Stufen mit je zwei Plätzen. Jede kostet 150.000 Credits und dauert 10 Stunden. Du findest sie in der Wache unter „Ausbau“ im Block „Anhänger-Stellplätze“
+- **Bis zu 18 Abrollbehälter je Feuerwache:** Auch bei „Abrollbehälter-Stellplätze“ gibt es vier weitere Stufen. Jede bringt drei Plätze für Behälter und einen für ein Wechselladerfahrzeug, kostet 100.000 Credits und dauert 12 Stunden. Der Gebäudekomplex kommt mit seinen 15 Plätzen wie bisher dazu
+- **Mehr Abrollbehälter im Feuerwehrtechnischen Zentrum:** Zwei weitere Stufen, zusammen Platz für neun Behälter und drei Wechselladerfahrzeuge
+- **Lehrgänge direkt aus der Wachenübersicht starten:** Fehlt einer Wache eine Ausbildung, steht dort jetzt der Knopf „Lehrgang starten“. Mit „Alle fehlenden Lehrgänge starten“ oben machst du das für alle Wachen, die du gerade siehst. Klickst du vorher auf eine Ausbildung, geht es nur um diese
+  - Das Spiel wählt die Leute, das Fahrzeug für die Fahrt und die günstigste Schule mit Platz. Wer zu dem Fahrzeug gehört, dem die Ausbildung fehlt, kommt zuerst dran
+  - Du siehst vorher alles mit Preis und Dauer. Einzelne Wachen oder Lehrgänge wählst du ab, die Schule kannst du wechseln: deine eigene, eine des Verbunds, die eines Mitglieds oder eine Schule für alle
+  - Die Leute mehrerer Wachen lernen zusammen in einem Lehrgang, solange Plätze frei sind. Wer schon im Lehrgang sitzt, wird mitgezählt. Bleibt etwas offen, steht der Grund dabei
+- **Landeplatz am Krankenhaus:** Rettungshubschrauber bringen Patienten nur noch in Krankenhäuser mit Hubschrauberlandeplatz. Du baust ihn im Krankenhaus unter „Ausbau“ für 60.000 Credits in 4 Stunden, auch bei Krankenhäusern des Verbunds. **Alle Krankenhäuser, die es schon gibt, bekommen ihn geschenkt.** Das Bundeswehrkrankenhaus hat immer einen
+- **Hubschrauber ohne Landeplatz in Reichweite:** Kann ein Hubschrauber nirgends landen, versorgt er den Patienten vor Ort. Schickst du einen RTW dazu, übernimmt der den Patienten, und der Hubschrauber ist wieder frei
+- **Hubschrauber fliegen schneller:** Sie brauchten bisher rund eine Minute, bis sie ihr Reisetempo erreicht hatten. Jetzt sind sie nach etwa 20 Sekunden so weit. Dazu fliegt jedes Muster mit seinem eigenen Tempo: Rettungs- und Polizeihubschrauber mit 240 km/h, die Maschinen der Bundespolizei mit 255 und 270 km/h, die der Bundeswehr mit 275 und 280 km/h. Für 5 Kilometer braucht ein Rettungshubschrauber jetzt gut 1:35 Minuten statt fast 2 Minuten
+- **Schulen auf der Karte:** Unter „Ebenen“ gibt es den Punkt „Schulen“. Er blendet deine Schulen, die des Verbunds und die Schulen für alle ein und aus, getrennt von den Wachen
+- **Echte Schulen auf der Karte:** Weiter unten bei „Echte Wachen und Schulen“ kannst du auch „Schulen für Einsatzkräfte“ einblenden, also Feuerwehrschulen, Rettungsdienstschulen und Polizeischulen, und „Alle übrigen Schulen“. Wie bei den Feuerwachen sind es weit weg Punkte und aus der Nähe Zeichen mit Namen
+- **Rettungstreppe beim Übernehmen erkannt:** Übernimmst du die echte Wache einer Flughafenfeuerwehr, erkennt das Spiel jetzt auch das „RTF“. Das ist das Rettungstreppenfahrzeug, im Spiel „Fahrbare Rettungstreppe“. Sie braucht die Erweiterung „Flughafenfeuerwehr“
+- **Leiste links aufgeräumt:** Es stehen nur noch wenige Punkte da, mit mehr Abstand und ohne Pfeile. Der geöffnete Punkt trägt einen roten Strich:
+  - Oben: „Ebenen“, „Planung“, „Wachen“, „Belohnungen“ und neu „Gemeinschaft“
+  - „Gemeinschaft“ fasst Verbund, Postfach, Freunde und die Liste der Spieler zusammen, die gerade online sind. Die rote Zahl daran zählt neue Nachrichten, Anfragen und Offenes im Verbund
+  - Ganz unten: „Hilfe“ und „Einstellungen“
+- **Einstellungen nach Bereichen:** Statt einer langen Liste gibt es sechs Bereiche: „Spielweise“, „Karte und Grafik“, „Ton und Stimmen“, „Funkrufnamen“, „Gemeinschaft“ und „Konto“. Am PC wählst du sie links, am Handy oben. Du öffnest das Fenster über „Einstellungen“ → „Alle Einstellungen“
+- **Kein Speichern mehr nötig:** Jede Änderung in den Einstellungen gilt sofort. Oben in jedem Bereich steht, ob sie nur für dieses Gerät gilt oder für dein Konto auf allen Geräten
+
+### Für das Team
+
+- **Kennwörter pflegen:** Unter „Texte und Symbole“ → „Funkrufnamen“ gibt es je Bundesland den neuen Teil „Kennwörter nach Ort“. Dort änderst, ergänzt und löschst du Einträge für Landespolizei, Autobahnpolizei, Bundespolizei, Zoll und Luftrettung. Du gibst Ort und Kennwort ein, die Lage sucht das Spiel selbst
+- **Neue Platzhalter im Muster:** `{kennwort}` setzt das Kennwort der nächsten Dienststelle ein, `{folge}` zählt erst ab dem zweiten Fahrzeug. Die Autobahnpolizei hat ein eigenes Muster
+- **Alle Fahrzeuge auf Status 2:** Neue Massenaktion unter „Massenaktionen“. Sie stellt alle Fahrzeuge der gewählten Spieler sofort auf ihre Wache, auch von der Fahrt, vom Einsatz und aus dem Bereitstellungsraum. Die Einsätze bleiben offen. Auf Status 6 bleibt nur, was gerade nicht ausrücken kann, zum Beispiel außer Dienst oder ohne genug Personal. Für einen einzelnen Spieler gibt es den Knopf auch auf seiner Seite unter „Gebäude und Fahrzeuge“
+- **Massenaktionen für einzelne Spieler:** Bisher ging nur „Alle“ oder ein Verbund. Jetzt suchst du bis zu 500 Spieler zusammen, das gilt für jede Massenaktion
+- **Landeplatz einstellen:** Unter „Inhalte“ → „Gebäudetypen“ hat jede Erweiterung mit Betten und jedes Gebäude mit Betten einen Haken dafür, ob Hubschrauber dort landen können. Preis und Bauzeit änderst du wie bei jeder Erweiterung
+- **Admin-Bereich:** Den Weg dorthin findest du im Spiel jetzt unter „Einstellungen“ → „Admin-Bereich“
+
 ## 0.104.0
 
 Ehrenamtliche Wachen haben jetzt einen Führungsdienst, damit Führungsfahrzeuge immer besetzt werden können. Die Leiste links ist neu geordnet, und das Team kann euch direkt im Spiel nach eurer Meinung fragen.

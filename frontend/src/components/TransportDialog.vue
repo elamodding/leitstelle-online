@@ -83,7 +83,11 @@ async function answer(action: () => Promise<void>) {
         </p>
       </template>
       <label v-if="options && light" class="auto"><input type="checkbox" :checked="game.me?.settings.autoTransport" @change="autoTransport" /> Leichtverletzte und Krankentransporte künftig ohne Rückfrage ins nächste passende Krankenhaus bringen</label>
-      <p v-if="options && !options.destinations.length && !options.posts.length" class="empty">Du hast dafür noch kein Gebäude.</p>
+      <p v-if="options?.noPad" class="hint">
+        {{ options.noPad === 1 ? 'Ein Krankenhaus fehlt hier, weil es' : `${options.noPad} Krankenhäuser fehlen hier, weil sie` }} keinen Hubschrauberlandeplatz {{ options.noPad === 1 ? 'hat' : 'haben' }}. Du baust ihn im Krankenhaus unter „Ausbau“.
+        <template v-if="!options.destinations.length">Alarmiere bis dahin einen RTW, er übernimmt den Patienten vor Ort.</template>
+      </p>
+      <p v-else-if="options && !options.destinations.length && !options.posts.length" class="empty">Du hast dafür noch kein Gebäude.</p>
     </div>
   </BaseDialog>
 </template>

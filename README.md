@@ -188,6 +188,7 @@ Veröffentlicht wird von selbst: Kommt eine neue `VERSION` auf `main` und ist di
 
 - Karten-, Straßen-, Adress- und Grenzdaten: © OpenStreetMap-Mitwirkende, ODbL
   (https://www.openstreetmap.org/copyright)
+- Lage der Orte bei den Kennwörtern (`seed/callsigns.json`): GeoNames, CC BY 4.0
 - Landesgrenze (`seed/geo/germany.geojson`): aus geo-maps, Datenquelle OpenStreetMap, ODbL
 - Grenzen der Bundesländer (`seed/geo/states.geojson`, vereinfacht): Natural Earth, gemeinfrei
 - Schriften Exo 2, Saira Condensed und Barlow: SIL Open Font License (OFL), lokal ausgeliefert

@@ -79,8 +79,9 @@ public class TransportService {
      * @param persons alle im Fahrzeug, bei einem Großraumfahrzeug mehrere
      * @param escort  Rufname des Notarztfahrzeugs, das bei schweren Verletzungen mitfährt
      * @param posts   Behandlungsplätze an derselben Einsatzstelle
+     * @param noPad   so viele Krankenhäuser scheiden für den Hubschrauber aus, weil ihnen der Landeplatz fehlt
      */
-    public record Options(Person person, List<Person> persons, List<Destination> destinations, String escort, List<Post> posts) {
+    public record Options(Person person, List<Person> persons, List<Destination> destinations, String escort, List<Post> posts, int noPad) {
     }
 
     /** @param vehicleId das Fahrzeug, das ihn aufgebaut hat @param credits Vergütung für alle, die noch Platz finden */
@@ -192,7 +193,8 @@ public class TransportService {
         Vehicle vehicle = requireWaiting(userId, vehicleId);
         List<Person> aboard = requireReady(vehicle);
         return new Options(aboard.get(0).visible(conditions), aboard.stream().map(p -> p.visible(conditions)).toList(),
-                destinations(userId, vehicle, aboard), escort(vehicle, aboard).map(Vehicle::callsign).orElse(null), posts(vehicle, aboard));
+                destinations(userId, vehicle, aboard), escort(vehicle, aboard).map(Vehicle::callsign).orElse(null), posts(vehicle, aboard),
+                (int) care.places(userId, aboard.get(0)).stream().filter(b -> b.beds() > 0 && !reachable(b, vehicle, aboard.get(0).kind())).count());
     }
 
     /** Behandlungsplätze an der Einsatzstelle, auch die der anderen Spieler. Die mit den meisten freien Plätzen zuerst. */
@@ -252,8 +254,8 @@ public class TransportService {
         Person person = aboard.get(0);
         LatLon start = vehicle.positionAt(Sql.now());
         Catalog.VehicleType type = catalog.typeOf(vehicle);
-        return places(userId, person).stream()
-                .filter(b -> capacity(b, person.kind()) > 0)
+        return care.places(userId, person).stream()
+                .filter(b -> capacity(b, person.kind()) > 0 && reachable(b, vehicle, person.kind()))
                 .sorted(Comparator.comparing((Building b) -> isFull(b, person.kind()))
                         .thenComparing(b -> !isSuitable(b, aboard))
                         .thenComparingDouble(b -> airDistance(start, b.position())))
@@ -283,17 +285,15 @@ public class TransportService {
                 && seconds > settings.getLong("patients.farMinutes") * 60;
     }
 
-    /** Eigene und Verbundsgebäude, bei freigegebenen Einsätzen auch die des Spielers, dem der Einsatz gehört. */
-    private List<Building> places(long userId, Person person) {
-        List<Building> result = new ArrayList<>(buildings.usableBy(userId));
-        missions.find(person.missionId()).filter(m -> m.userId() != userId && !m.major())
-                .ifPresent(m -> result.addAll(buildings.ofUser(m.userId())));
-        return result;
+    /** Mit Patienten an Bord braucht ein Hubschrauber einen Landeplatz. */
+    private boolean reachable(Building building, Vehicle vehicle, Kind kind) {
+        return kind != Kind.PATIENT || !catalog.typeOf(vehicle).isAirborne() || buildings.canLand(building);
     }
 
     /** Kann der Spieler die Personen dieses Fahrzeugs dort anmelden? */
     boolean isDestination(long userId, Person person, long buildingId) {
-        return places(userId, person).stream().anyMatch(b -> b.id() == buildingId && capacity(b, person.kind()) > 0);
+        Vehicle vehicle = vehicles.find(person.vehicleId()).orElseThrow();
+        return care.places(userId, person).stream().anyMatch(b -> b.id() == buildingId && capacity(b, person.kind()) > 0 && reachable(b, vehicle, person.kind()));
     }
 
     /**
@@ -366,11 +366,14 @@ public class TransportService {
     public void depart(long userId, long vehicleId, long buildingId) {
         Vehicle known = requireWaiting(userId, vehicleId);
         Person person = requireReady(known).get(0);
-        Building target = places(userId, person).stream().filter(b -> b.id() == buildingId).findFirst()
+        Building target = care.places(userId, person).stream().filter(b -> b.id() == buildingId).findFirst()
                 .orElseThrow(() -> ApiException.notFound("Gebäude nicht gefunden."));
         if (capacity(target, person.kind()) == 0) {
             throw ApiException.badRequest(person.kind() == Kind.PATIENT ? "Dort gibt es keine Betten."
                     : "Dort gibt es keine Zellen.");
+        }
+        if (!reachable(target, known, person.kind())) {
+            throw ApiException.conflict(target.name() + " hat keinen Landeplatz für Hubschrauber.");
         }
         LatLon start = known.positionAt(Sql.now());
         Route route = journeys.route(userId, catalog.typeOf(known), start, target.position(),
@@ -388,7 +391,7 @@ public class TransportService {
             // Zeilensperre, damit das letzte Bett nicht doppelt vergeben wird.
             Building building = buildings.lock(buildingId)
                     .orElseThrow(() -> ApiException.notFound("Gebäude nicht gefunden."));
-            if (places(userId, person).stream().noneMatch(b -> b.id() == buildingId)) {
+            if (care.places(userId, person).stream().noneMatch(b -> b.id() == buildingId)) {
                 throw ApiException.notFound("Gebäude nicht gefunden.");
             }
             if (!building.position().equals(target.position())) {

@@ -20,7 +20,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Massenaktionen für alle Spieler oder die Mitglieder eines Verbunds und deren offene Einsätze. */
+/** Massenaktionen für alle Spieler, einzelne oder die Mitglieder eines Verbunds, für ihre Fahrzeuge und offenen Einsätze. */
 @RestController
 @ConditionalOnWebApplication
 @RequestMapping("/api/v1/admin/bulk")
@@ -31,12 +31,14 @@ public class BulkController {
 
     /**
      * @param text   Begründung oder Nachricht
+     * @param userIds nur diese Spieler, dann ohne Verbund
      * @param reward nur bei Einsätzen und dort Pflicht: mit voller Vergütung beenden
      */
     record BulkRequest(@NotNull(message = "Die Aktion fehlt.") BulkService.Action action, Long allianceId, long amount,
                        String training, @Size(max = 100, message = "Der Betreff ist zu lang.") String title,
                        @NotBlank(message = "Bitte gib eine Begründung oder einen Text an.")
-                       @Size(max = 4000, message = "Der Text ist zu lang.") String text, Boolean reward) {
+                       @Size(max = 4000, message = "Der Text ist zu lang.") String text, Boolean reward,
+                       @Size(min = 1, max = 500, message = "Wähle zwischen 1 und 500 Spieler.") List<@NotNull Long> userIds) {
     }
 
     private final BulkService bulk;
@@ -57,13 +59,16 @@ public class BulkController {
     /** So viele Spieler oder Einsätze wären betroffen. */
     @GetMapping("/count")
     Map<String, Integer> count(@RequestParam(required = false) Long allianceId,
-                               @RequestParam(required = false) BulkService.Action action) {
-        return Map.of("count", bulk.count(new BulkService.Request(action, allianceId, 0, null, null, null, null, null, null, null)));
+                               @RequestParam(required = false) BulkService.Action action, @RequestParam(required = false) List<Long> userIds) {
+        return Map.of("count", bulk.count(new BulkService.Request(action, allianceId, 0, null, null, null, null, null, userIds == null || userIds.isEmpty() ? null : userIds, null)));
     }
 
     @PostMapping
     @Transactional
     public Map<String, Long> create(@AuthenticationPrincipal SessionUser admin, @Valid @RequestBody BulkRequest body) {
+        if (body.userIds != null && body.allianceId != null) {
+            throw ApiException.badRequest("Wähle entweder einen Verbund oder einzelne Spieler.");
+        }
         switch (body.action) {
             case CREDITS -> {
                 if (body.amount < 1 || body.amount > MAX_CREDITS) {
@@ -83,6 +88,8 @@ public class BulkController {
                     throw ApiException.badRequest("Der Betreff fehlt.");
                 }
             }
+            case VEHICLES -> {
+            }
             case MISSIONS -> {
                 if (body.reward == null) {
                     throw ApiException.badRequest("Wähle, ob die Einsätze vergütet werden.");
@@ -90,7 +97,7 @@ public class BulkController {
             }
         }
         long id = bulk.create(admin.id(), new BulkService.Request(body.action, body.allianceId, body.amount,
-                body.training, body.title, body.text.trim(), null, null, null,
+                body.training, body.title, body.text.trim(), null, null, body.userIds == null ? null : body.userIds.stream().distinct().sorted().toList(),
                 body.action == BulkService.Action.MISSIONS ? body.reward : null));
         audit.log(admin, "Massenaktion gestartet", new Target("bulk", id, body.action.name()), body.text, null, body);
         return Map.of("id", id);

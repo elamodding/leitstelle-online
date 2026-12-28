@@ -79,6 +79,7 @@ const add = () => extensions.value.push({ key: '', name: '', cost: 0 })
     <label v-if="extension.slots" class="check full"><input v-model="extension.flexible" type="checkbox" /> Ihre Stellplätze nehmen auch Anhänger und Abrollbehälter auf</label>
     <label class="check full"><input v-model="extension.controlCenter" type="checkbox" /> Leitstelle in der Wache, in der Disponenten arbeiten</label>
     <label class="check full"><input v-model="extension.atBuild" type="checkbox" /> Art der Wache: nur beim Bau wählbar, nicht im Ausbau. Der Preis kommt zum Gebäude dazu, gebaut wird so lange wie das Längere von beiden</label>
+    <label v-if="beds" class="check full"><input v-model="extension.helipad" type="checkbox" /> Landeplatz: Hubschrauber können Patienten herbringen</label>
     <ClinicFields v-if="beds" v-model="extension.clinic" />
     <ControlFields v-if="center || extensions.some((e) => e.controlCenter)" v-model="extension.control" />
     <KeyPicker v-model="extension.requires" class="full" legend="Vorher nötige Erweiterungen (stehen weiter oben)" :options="sameList.slice(0, i)" />

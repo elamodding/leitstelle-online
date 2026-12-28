@@ -91,6 +91,26 @@ class AddressSearchTest extends IntegrationTest {
     }
 
     @Test
+    void schoolsForRescuersAreApartFromTheOthers() {
+        List.of("SCHOOL|Goetheschule", "SCHOOL|", "SCHOOL|Grundschule am Zollstock", "SCHOOL|Landesfeuerwehrschule", "FIRE_STATION|Freiwillige Feuerwehr Schulenburg",
+                "UNIVERSITY|Hochschule der Polizei", "UNIVERSITY|Universität", "FIRE_STATION|Feuerwehr- und Rettungsdienstakademie").forEach(p -> db.sql(
+                "INSERT INTO pois (kind, name, geom) VALUES (:kind, :name, ST_SetSRID(ST_MakePoint(11.5, 50.25), 4326)::geography)")
+                .param("kind", p.split("\\|")[0]).param("name", p.substring(p.indexOf('|') + 1)).update());
+        try {
+            assertThat(names("academy")).containsExactlyInAnyOrder("Landesfeuerwehrschule", "Hochschule der Polizei", "Feuerwehr- und Rettungsdienstakademie");
+            assertThat(names("school")).containsExactlyInAnyOrder("Goetheschule", "", "Grundschule am Zollstock");
+        } finally {
+            db.sql("DELETE FROM pois WHERE kind IN ('SCHOOL', 'UNIVERSITY') OR name LIKE '%Schulenburg' OR name LIKE '%akademie'").update();
+        }
+    }
+
+    private List<String> names(String group) {
+        List<String> names = new java.util.ArrayList<>();
+        player.get("/api/v1/real-stations/" + group).body().forEach(s -> names.add(s.get(2).asText()));
+        return names;
+    }
+
+    @Test
     void findsHousesByStreetNumberAndTown() {
         assertThat(find("Hauptstr. 12, Beburg")).containsExactly("Hauptstraße 12|address|20002|50.002");
         assertThat(find("hauptstrasse 12a adorf")).containsExactly("Hauptstraße 12a|address|10001|52.002");

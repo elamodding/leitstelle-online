@@ -64,6 +64,7 @@ export interface ExtensionData {
   teaches?: string
   controlCenter?: boolean
   atBuild?: boolean
+  helipad?: boolean
   series?: string
   extraRadius?: number
   extraMissions?: number
@@ -92,6 +93,7 @@ export interface BuildingData extends ContentData {
     terrain?: Terrain
     clinic?: ClinicPart
     beds?: number
+    helipad?: boolean
     cells?: number
     personnel?: number
     classrooms?: number

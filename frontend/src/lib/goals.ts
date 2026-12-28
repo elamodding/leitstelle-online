@@ -31,7 +31,7 @@ export interface Goal {
   /** Diese Lektion zeigt den Weg im Spiel. */
   lesson?: LessonKey
   /** Sonst führt der Knopf in dieses Fenster. */
-  open?: { kind: 'settings'; label: string }
+  open?: { kind: 'settings'; tab: 'play'; label: string }
   done: (state: GoalState) => boolean
 }
 
@@ -41,10 +41,10 @@ export const GOALS: Goal[] = [
   { key: 'staff', title: 'Gewinne neue Leute', text: 'Jedes Fahrzeug braucht eine Besatzung. Eine Werbung bringt nach und nach neue Leute.', picture: 'staff', lesson: 'staff', done: (s) => s.recruiting },
   { key: 'station', title: 'Baue eine zweite Wache', text: 'Jede Wache bringt eigene Einsätze in ihrer Umgebung.', picture: 'grow', lesson: 'grow', done: (s) => s.stations > 1 },
   { key: 'aao', title: 'Lege eine Alarmvorlage an', text: 'Mit einer Vorlage wählst du deine Fahrzeuge auf einen Tastendruck aus.', picture: 'aao', lesson: 'aao', done: (s) => s.presets > 0 },
-  { key: 'calls', title: 'Nimm Notrufe selbst an', text: 'Dann klingelt es, und du fragst den Anrufer aus. Einschalten kannst du das in den Einstellungen.', picture: 'calls', open: { kind: 'settings', label: 'Einstellungen öffnen' }, done: (s) => s.calls !== false },
+  { key: 'calls', title: 'Nimm Notrufe selbst an', text: 'Dann klingelt es, und du fragst den Anrufer aus. Einschalten kannst du das in den Einstellungen.', picture: 'calls', open: { kind: 'settings', tab: 'play', label: 'Einstellungen öffnen' }, done: (s) => s.calls !== false },
   { key: 'training', title: 'Lerne die Lehrgänge kennen', text: 'Fachkräfte öffnen dir besondere Fahrzeuge und größere Einsätze.', picture: 'training', lesson: 'training', done: (s) => s.lessons.includes('training') },
   { key: 'alliance', title: 'Tritt einem Verbund bei', text: 'Zusammen schafft ihr Großlagen, und andere helfen dir bei deinen Einsätzen.', picture: 'alliance', lesson: 'alliance', done: (s) => s.alliance },
-  { key: 'view', title: 'Schalte alle Bereiche frei', text: 'Du kennst dich jetzt aus. In den Einstellungen stellst du auf die volle Ansicht um.', picture: 'map', open: { kind: 'settings', label: 'Einstellungen öffnen' }, done: (s) => !s.simple },
+  { key: 'view', title: 'Schalte alle Bereiche frei', text: 'Du kennst dich jetzt aus. In den Einstellungen stellst du auf die volle Ansicht um.', picture: 'map', open: { kind: 'settings', tab: 'play', label: 'Einstellungen öffnen' }, done: (s) => !s.simple },
 ]
 
 /** Übersprungene Ziele stehen neben den Lektionen im Konto. */
