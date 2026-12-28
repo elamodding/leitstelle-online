@@ -20,6 +20,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import org.springframework.stereotype.Component;
@@ -106,6 +107,7 @@ class StationReader {
     private static final Pattern DRIVE = Pattern.compile("\\b[468]\\s?[x×]\\s?[468]\\b", Pattern.CASE_INSENSITIVE);
     /** Überschriften einer Wachen-Seite, deren ganzer Text eingefügt wurde. */
     private static final Pattern GOODS_START = Pattern.compile("^(Fahrzeuge\\s*/\\s*Einsatzmittel|Fuhrpark|Fahrzeugliste)\\s*:?\\s*", Pattern.CASE_INSENSITIVE);
+    private static final Pattern DATE = Pattern.compile("\\b\\d{1,2}[-/]\\d{1,2}[-/](19|20)\\d\\d\\b");
     private static final Pattern GOODS_END = Pattern.compile("^(Adresse|Anschrift|Kontakt.*|Website.*|Impressum)\\b.*", Pattern.CASE_INSENSITIVE);
     private static final Pattern NAME = Pattern.compile("^Wache:\\s*(.+)$", Pattern.CASE_INSENSITIVE);
     /** „Stapler (ehem. Radlader)“ ist ein Stapler. */
@@ -200,9 +202,12 @@ class StationReader {
         // Meistens ist nur der letzte Treffer die Liste, die davor sind Menüpunkte. Zwei eingefügte Listen zählen beide.
         List<String> earlier = new ArrayList<>();
         for (int i = 0; i + 1 < starts.size(); i++) {
-            List<String> part = rows.subList(starts.get(i) + 1, goodsEnd(rows, starts.get(i) + 1, starts.get(i + 1)));
-            List<String> likely = part.stream().filter(r -> VEHICLE_LIKE.matcher(r).find()).toList();
-            if (likely.size() > 2 || likely.stream().anyMatch(r -> r.chars().anyMatch(Character::isDigit))) {
+            List<String> part = new ArrayList<>(rows.subList(starts.get(i) + 1, goodsEnd(rows, starts.get(i) + 1, starts.get(i + 1))));
+            part.add(0, GOODS_START.matcher(rows.get(starts.get(i))).replaceFirst(""));
+            Set<String> likely = part.stream().filter(r -> VEHICLE_LIKE.matcher(DATE.matcher(r).replaceAll("")).find()).collect(Collectors.toSet());
+            // Nennt schon das Menü einer Seite die Fahrzeuge, stehen sie weiter unten alle noch einmal.
+            boolean repeated = likely.size() > 1 && rows.subList(starts.get(i + 1), rows.size()).containsAll(likely);
+            if (!repeated && (likely.size() > 2 || likely.stream().anyMatch(r -> r.chars().anyMatch(Character::isDigit)))) {
                 earlier.addAll(part);
                 // Beendet eine „Reserve:“ aus der vorigen Liste.
                 earlier.add("Fahrzeuge:");
@@ -329,7 +334,8 @@ class StationReader {
         Duty duty = null;
         for (String row : rows) {
             Matcher service = DUTY_HEAD.matcher(row);
-            if (service.matches()) {
+            // „außer Dienst“ allein in einer Zeile ist meistens der Zustand des Fahrzeugs darüber. Als Überschrift ließe es alles darunter weg.
+            if (service.matches() && (service.group(3) == null || service.group(4) != null)) {
                 section = null;
                 duty = service.group(1) != null ? Duty.RESERVE : service.group(2) != null ? Duty.JUMP : Duty.RETIRED;
                 String rest = service.group(4);
@@ -362,7 +368,7 @@ class StationReader {
                 section = null;
             }
             // Eine andere Überschrift oder ein Fahrzeug mit eigener Dienstzeit wie „RTW (24 h)“ gehört nicht mehr zur Reserve.
-            if (row.endsWith(":") || OTHER_HEAD.matcher(row).find() || GOODS_END.matcher(row).matches() || duty != null && LineTimes.of(row).staffed()) {
+            if (row.endsWith(":") || OTHER_HEAD.matcher(row).find() || GOODS_END.matcher(row).matches() || duty != null && duty != Duty.RETIRED && LineTimes.of(row).staffed()) {
                 duty = null;
             }
             add(result, section == null ? row : AND_MORE.matcher(row).replaceAll(""), section, duty);

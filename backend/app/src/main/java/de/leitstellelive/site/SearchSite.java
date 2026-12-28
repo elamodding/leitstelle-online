@@ -2,6 +2,7 @@ package de.leitstellelive.site;
 
 import de.leitstellelive.core.GameSettings;
 import de.leitstellelive.core.Json;
+import de.leitstellelive.legal.LegalPages;
 import de.leitstellelive.system.Changelog;
 import de.leitstellelive.users.SiteAddress;
 import java.io.IOException;
@@ -36,12 +37,14 @@ public class SearchSite {
     private final GameSettings settings;
     private final SiteAddress address;
     private final Json json;
+    private final LegalPages legal;
     private final Path index;
 
-    SearchSite(GameSettings settings, SiteAddress address, Json json, @Value("${app.web-dir}") String web) {
+    SearchSite(GameSettings settings, SiteAddress address, Json json, LegalPages legal, @Value("${app.web-dir}") String web) {
         this.settings = settings;
         this.address = address;
         this.json = json;
+        this.legal = legal;
         this.index = Path.of(web, "index.html");
     }
 
@@ -68,7 +71,7 @@ public class SearchSite {
         Content content = content();
         String page = Files.readString(index, StandardCharsets.UTF_8);
         String body = "<div id=\"app\"><div class=\"vorab\"><h1>" + Markup.escape(content.title) + "</h1>\n" + Markup.html(content.text, 2)
-                + "<p><a href=\"" + NEWS + "\">Neuigkeiten</a></p></div></div>";
+                + "<p><a href=\"" + NEWS + "\">Neuigkeiten</a></p>" + legal.html() + "</div></div>";
         return page.replaceFirst("<title>[^<]*</title>", Matcher.quoteReplacement(head(content, content.title, content.description, "/")
                         // Wer schon spielt, soll den Text nicht kurz aufblitzen sehen.
                         + "<style>.vorab{max-width:720px;margin:0 auto;padding:32px 20px;opacity:0;animation:vorab 0s 1.5s forwards}@keyframes vorab{to{opacity:1}}</style>"
@@ -106,10 +109,10 @@ public class SearchSite {
                 <h1>Neuigkeiten bei Leitstelle-Live</h1>
                 <p>%s</p>
                 <p><a class="start" href="/">Zum Spiel</a></p>
-                %s</main></body>
+                %s%s</main></body>
                 </html>
                 """.formatted(head(content, "Neuigkeiten und Updates bei Leitstelle-Live", "Alle Neuerungen im Browserspiel Leitstelle-Live, Version für Version erklärt.", NEWS),
-                Markup.escape(content.description), text);
+                Markup.escape(content.description), text, legal.html());
     }
 
     String robots() {

@@ -7,6 +7,7 @@ import { api } from '@/lib/api'
 import { formatClock, formatNumber } from '@/lib/format'
 import type { Profile } from '@/lib/types'
 import GuidePicture from './GuidePicture.vue'
+import LegalLinks from './LegalLinks.vue'
 
 /** Vor dem Spiel: Das Konto muss mit Discord verknüpft sein. Danach öffnet sich das Spiel von selbst. */
 const game = useGame()
@@ -88,6 +89,7 @@ async function renew() {
       <a v-if="staff" class="btn" href="/admin">Zum Admin-Bereich</a>
       <button class="btn btn-quiet" @click="game.logout">Abmelden</button>
     </p>
+    <p class="legal muted"><LegalLinks /></p>
   </main>
 </template>
 
@@ -109,6 +111,8 @@ a.btn { text-decoration: none; color: inherit; }
 a.btn-primary { color: #fff; }
 .code { display: block; margin-top: 4px; font: 700 1.7rem ui-monospace, monospace; letter-spacing: 0.12em; user-select: all; color: #fff; }
 .buttons, .foot { display: flex; flex-wrap: wrap; gap: 8px; }
+.legal { display: flex; gap: 22px; }
+.legal :deep(a) { padding: 6px 0; color: inherit; }
 .wait { color: var(--guide); font-weight: 600; }
 details { max-width: 66ch; }
 summary { cursor: pointer; }

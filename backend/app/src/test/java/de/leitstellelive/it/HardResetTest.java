@@ -135,7 +135,10 @@ class HardResetTest extends AdminFixtures {
                 "discord_leftovers");
         for (String table : db.sql("SELECT tablename FROM pg_tables WHERE schemaname = 'public'").query(String.class)
                 .list()) {
-            if (!kept.contains(table)) {
+            if (table.equals("game_settings")) {
+                assertThat(db.sql("SELECT key FROM game_settings").query(String.class).list()).as("Impressum und Datenschutzerklärung bleiben")
+                        .containsExactlyInAnyOrder("legal.imprintOpen", "legal.privacyOpen", "legal.imprint", "legal.privacy");
+            } else if (!kept.contains(table)) {
                 assertThat(count(table)).as(table).isZero();
             }
         }

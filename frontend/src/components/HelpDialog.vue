@@ -7,6 +7,7 @@ import type { Article } from '@/lib/types'
 import BaseDialog from './BaseDialog.vue'
 import FormattedText from './FormattedText.vue'
 import GuidePanel from './GuidePanel.vue'
+import LegalLinks from './LegalLinks.vue'
 import TicketPanel from './TicketPanel.vue'
 
 const props = defineProps<{ initial?: HelpTab }>()
@@ -32,6 +33,7 @@ watch(tab, (now) => now === 'news' && articles.value && game.markNewsRead())
       <button :aria-pressed="tab === 'news'" @click="tab = 'news'">Neuigkeiten</button>
       <button :aria-pressed="tab === 'guide'" @click="tab = 'guide'">Anleitung</button>
       <button :aria-pressed="tab === 'tickets'" @click="tab = 'tickets'">Tickets</button>
+      <span class="legal"><LegalLinks /></span>
     </nav>
     <TicketPanel v-if="tab === 'tickets'" />
     <GuidePanel v-else-if="tab === 'guide'" @start="emit('close')" />
@@ -47,9 +49,11 @@ watch(tab, (now) => now === 'news' && articles.value && game.markNewsRead())
 </template>
 
 <style scoped>
-nav { display: flex; border-bottom: 1px solid var(--line); }
+nav { display: flex; flex-wrap: wrap; border-bottom: 1px solid var(--line); }
 nav button { padding: 10px 14px; background: none; border: 0; border-bottom: 3px solid transparent; }
 nav button[aria-pressed='true'] { border-color: var(--accent); color: #fff; font-weight: 600; }
+.legal { display: flex; align-items: center; gap: 16px; margin-left: auto; padding: 0 14px; font-size: 13px; }
+.legal :deep(a) { padding: 8px 0; color: var(--text-muted); }
 article { padding: 12px 14px; border-bottom: 1px solid var(--line); }
 h3 { font-size: 16px; }
 .text { margin-top: 6px; overflow-wrap: anywhere; }

@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import logo from '@branding/logo.png'
+import LegalLinks from '@/components/LegalLinks.vue'
 import UiIcon from '@/components/UiIcon.vue'
 import { go } from './nav'
 
 /** Kopf, Suche und Fuß, gleich für jede Website neben dem Spiel. `game` fehlt, solange das Spiel keine Adresse kennt. */
-defineProps<{ name: string; game?: string | null; search?: string }>()
+defineProps<{ name: string; game?: string | null; search?: string; imprint?: string; privacy?: string }>()
 const words = defineModel<string>('words', { default: '' })
 const find = () => { if (words.value.trim()) go(`/suche?q=${encodeURIComponent(words.value.trim())}`) }
 </script>
@@ -21,6 +22,7 @@ const find = () => { if (words.value.trim()) go(`/suche?q=${encodeURIComponent(w
   <footer class="wrap foot muted">
     <span>Leitstelle-Live, die kostenlose Einsatz-Simulation im Browser</span>
     <template v-if="game"><a :href="`${game}/`">Spielen</a><a :href="`${game}/neuigkeiten`">Neuigkeiten</a></template>
+    <LegalLinks outside :imprint="imprint" :privacy="privacy" />
     <slot name="foot" />
   </footer>
 </template>

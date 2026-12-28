@@ -3,6 +3,7 @@ package de.leitstellelive.donations;
 import de.leitstellelive.core.ApiException;
 import de.leitstellelive.core.GameSettings;
 import de.leitstellelive.core.Json;
+import de.leitstellelive.legal.LegalPages;
 import java.net.URI;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -42,10 +43,12 @@ public class Donations {
 
     private final GameSettings settings;
     private final Json json;
+    private final LegalPages legal;
 
-    Donations(GameSettings settings, Json json) {
+    Donations(GameSettings settings, Json json, LegalPages legal) {
         this.settings = settings;
         this.json = json;
+        this.legal = legal;
     }
 
     public boolean open() {
@@ -54,6 +57,13 @@ public class Donations {
 
     public Page page() {
         return json.read(settings.get(KEY).toString(), Page.class);
+    }
+
+    /** Wie Besucher sie sehen: Eigene Adressen für Impressum und Datenschutz zählen nur, solange das Spiel die Seite nicht selbst hat. Sonst stünde der Link doppelt da. */
+    public Page shown() {
+        Page page = page();
+        return new Page(page.text, page.operator, page.receipts, legal.outside(LegalPages.IMPRINT).isPresent() ? "" : page.imprint,
+                legal.outside(LegalPages.PRIVACY).isPresent() ? "" : page.privacy, page.ways, page.goal);
     }
 
     /** Offen ist die Seite nur, wenn klar ist, an wen und wie jemand spendet. */

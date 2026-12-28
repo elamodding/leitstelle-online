@@ -84,7 +84,7 @@ function move(index: number, by: number) {
           <p class="muted">Ohne Haken steht auf der Seite, dass es keine Spendenquittung gibt.</p>
           <label class="field">Adresse des Impressums <input v-model="form.imprint" class="input" type="url" maxlength="300" placeholder="https://" /></label>
           <label class="field">Adresse der Datenschutzerklärung <input v-model="form.privacy" class="input" type="url" maxlength="300" placeholder="https://" /></label>
-          <p class="muted">Beide Links stehen unten auf der Seite. Eine öffentliche Seite, die um Geld bittet, braucht ein Impressum und eine Datenschutzerklärung.</p>
+          <p class="muted">Hast du beides unter „Impressum und Datenschutz“ veröffentlicht, bleiben diese Felder leer. Die Links stehen dann von selbst unten auf der Seite, und hier Eingetragenes zählt nicht mehr. Eine öffentliche Seite, die um Geld bittet, braucht beides.</p>
         </section>
 
         <section class="box">

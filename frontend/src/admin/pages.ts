@@ -2,7 +2,7 @@ import type { Permission } from './types'
 
 export type PageKey =
   | 'dashboard' | 'statistik' | 'live' | 'spieler' | 'raenge' | 'verbuende' | 'massenaktionen' | 'inhalte' | 'texte' | 'wirtschaft'
-  | 'events' | 'booster' | 'meilensteine' | 'missionen' | 'auszeichnungen' | 'feiertage' | 'creator' | 'schulen' | 'moderation' | 'kommunikation' | 'tickets' | 'sicherheit' | 'system' | 'server' | 'audit' | 'team' | 'spenden'
+  | 'events' | 'booster' | 'meilensteine' | 'missionen' | 'auszeichnungen' | 'feiertage' | 'creator' | 'schulen' | 'moderation' | 'kommunikation' | 'tickets' | 'sicherheit' | 'system' | 'server' | 'audit' | 'team' | 'spenden' | 'rechtliches'
 
 /** Zeichen aus `UiIcon`. */
 type IconName = 'target' | 'chart' | 'map' | 'person' | 'people' | 'shield' | 'help' | 'mail' | 'hide' | 'missions' | 'rules' | 'school' | 'coins' | 'up' | 'calendar' | 'bolt' | 'flag' | 'star' | 'gift' | 'share' | 'sliders' | 'wrench' | 'filter' | 'search' | 'windows' | 'bell'
@@ -64,6 +64,7 @@ export const GROUPS: { key: string; label: string; pages: Page[] }[] = [
       { key: 'system', label: 'System', about: 'Regeln des Spiels, Wartung und Sicherungen.', icon: 'sliders', permission: 'SYSTEM', words: 'einstellungen konfiguration' },
       { key: 'server', label: 'Server und KI', about: 'Dienste, Anbindungen und Updates. Nur für den Owner.', icon: 'windows', words: 'neustart tls smtp bot elevenlabs' },
       { key: 'spenden', label: 'Spendenseite', about: 'Die öffentliche Seite für freiwillige Spenden, ohne Gegenleistung im Spiel.', icon: 'coins', words: 'donation geld paypal website unterstützen adresse subdomain' },
+      { key: 'rechtliches', label: 'Impressum und Datenschutz', about: 'Wer die Website betreibt und welche Daten sie speichert. Beides steht im Spiel und auf allen Websites.', icon: 'rules', words: 'dsgvo anschrift adresse betreiber rechtliches gdpr datenschutzerklärung legal' },
       { key: 'team', label: 'Team und Rechte', about: 'Wer zum Team gehört und was jeder Rang darf.', icon: 'shield', words: 'rollen admin moderator support' },
       { key: 'audit', label: 'Audit-Log', about: 'Wer wann was geändert hat. Einträge lassen sich nicht löschen.', icon: 'search', permission: 'AUDIT', words: 'protokoll wer hat was geändert' },
     ],

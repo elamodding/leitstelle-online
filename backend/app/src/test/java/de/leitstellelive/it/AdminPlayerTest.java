@@ -285,10 +285,13 @@ class AdminPlayerTest extends AdminFixtures {
         ok(money(admin, member, "ADD", 1));
         assertThat(delete(admin, ADMIN + "/players/" + group.get(0).id).status()).as("Leitung mit Mitgliedern")
                 .isEqualTo(409);
+        db.sql("INSERT INTO admin_audit_log (admin_name, action, target_type, target_id, after_json) VALUES ('Test', 'Creator-Code angelegt', 'creator', '1', "
+                + "jsonb_build_object('userId', :id::bigint, 'owner', :name::text))").param("id", member.id).param("name", member.name).update();
         ok(delete(admin, ADMIN + "/players/" + member.id));
         assertThat(admin.get(ADMIN + "/players/" + member.id).status()).isEqualTo(404);
         assertThat(member.get("/api/v1/state").status()).isEqualTo(401);
         assertThat(audit(admin, "player", member.id).toString()).doesNotContain(member.name);
+        assertThat(db.sql("SELECT count(*) FROM admin_audit_log WHERE after_json ->> 'owner' = :name").param("name", member.name).query(Long.class).single()).isZero();
 
         // Als einziges Mitglied geht der Verbund mit unter.
         long alliance = allianceOf(group.get(0));

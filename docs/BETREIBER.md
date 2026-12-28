@@ -2,6 +2,15 @@
 
 Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 
+## 0.108.0
+
+- **Impressum und Datenschutzerklärung:** Das Spiel bringt jetzt beide Seiten mit, unter `/impressum` und `/datenschutz` der Domain des Spiels. Angaben, Vorschau und Veröffentlichen stehen unter „Betrieb“ → „Impressum und Datenschutz“, nur für den Owner. Nach dem Update sind beide Seiten noch leer und nicht erreichbar
+- **Text zum Datenschutz:** Das Spiel schreibt ihn selbst, aus dem, was es speichert und welche Dienste eingeschaltet sind. Ihr tragt nur ein, wer den Server und die E-Mails betreibt. Ein eigener Text geht auch, passt sich dann aber nicht mehr an. Beides ist eine Vorlage und keine Rechtsberatung, lasst es prüfen
+- **Links:** Alle Websites verlinken von selbst dorthin. Auf der Spendenseite zählen die bisher eingetragenen Adressen nur noch, solange die eigene Seite nicht veröffentlicht ist. Im Newsletter steht der Link zum Impressum, wenn das Feld „Angaben zum Betreiber“ leer ist
+- **Löschen auf Wunsch:** Ein Spielerkonto löscht ihr wie bisher unter „Spieler“. Punkte und Name eines Mitglieds auf dem Discord-Server bleiben dabei stehen. Bittet jemand auch darum, löscht ihr die Zeile auf dem Server in der Datenbank: `DELETE FROM discord_members WHERE discord_id = KENNUNG;`
+- **Suchmaschinen:** Beide Seiten bitten darum, nicht aufgenommen zu werden. Eine Garantie ist das nicht
+- **Zurücksetzen des Spiels:** Die Angaben bleiben dabei erhalten, auch wenn ihr die Einstellungen zurücksetzt
+
 ## 0.107.2
 
 - **Gebäudekomplex in sechs Stufen:** Die Stufen 2 bis 6 haben je 20 Plätze und Platz für 60 Leute. Ihr Preis richtet sich nach der ersten Stufe, ab Werk 750.000, 1.000.000, 1.250.000, 1.500.000 und 1.750.000 Credits. Die Bauzeit ist dieselbe wie bei der ersten. Preise und Plätze sind eigene Annahmen, ändern könnt ihr sie unter „Inhalte“ → „Gebäudetypen“ bei jeder Wache
@@ -303,7 +312,7 @@ Das Admin-Panel ist neu aufgebaut. Alle bisherigen Funktionen sind noch da, manc
 
 - **Google:** „Server und KI“ → „Google“ legt Titel, Beschreibung und Text der Startseite fest. Dort steht auch Schritt für Schritt, wie du das Spiel bei Google anmeldest. Der Server liefert dafür
   `/robots.txt`, `/sitemap.xml`, `/neuigkeiten` und ein Vorschaubild. Voraussetzung ist eine eigene Domain mit HTTPS
-- **Impressum und Datenschutz:** Das Spiel bringt dafür keine Seiten mit. In Deutschland brauchen öffentliche Angebote in der Regel beides
+- **Impressum und Datenschutz:** In Deutschland brauchen öffentliche Angebote in der Regel beides. Seit 0.108.0 bringt das Spiel eigene Seiten dafür mit
 - **Höchsttempo:** Neue Werte unter „System“ → „Einsatztempo“, mit und ohne Sonderrechte je Fahrzeugklasse. „Fahrzeuge halten ihr Höchsttempo ein“ schaltet die Grenze ab. Einen eigenen Wert je Fahrzeug trägst
   du unter „Inhalte“ → „Fahrzeuge“ ein
 - **Ampeln:** Beim Update liest der Server die Ortsdaten einmal neu ein, damit er die Standorte der Ampeln kennt. Das Spiel läuft dabei schon. Bis dahin gilt ein Teil der Kreuzungen als Ampel. Wie oft rot

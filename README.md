@@ -68,6 +68,7 @@ echten Karte, kaufen Fahrzeuge und alarmieren sie zu Einsätzen. Die Fahrzeuge f
   Spieler- und Verbundsverwaltung, Massenaktionen, Inhalts-Editor, Texte und Symbole, Wirtschaft, Events,
   Moderation mit Wortfilter, Kommunikation, Tickets, Sicherheit, System, Audit-Log
   ([Handbuch](docs/ADMIN-HANDBUCH.md))
+- Impressum und Datenschutzerklärung für das Spiel und alle Websites, im Admin-Bereich auszufüllen
 - Admin-Einsätze, Events mit Belohnung, Ankündigungen, Neuigkeiten, Tickets, Postfach, Spieler melden
 - Wartungsmodus mit Ankündigung, Backups und Wiederherstellung (auch aus dem Admin-Bereich), Installer mit
   Update und Rollback für Debian 12
@@ -78,7 +79,7 @@ echten Karte, kaufen Fahrzeuge und alarmieren sie zu Einsätzen. Die Fahrzeuge f
 - Schiffe auf dem Wasser: Boote fahren auf Anhängern über Straßen ans Ufer
 - Automatische Maßnahmen gegen Betrug (Auffälligkeiten sind nur Hinweise) und Ortsbestimmung zu Anmeldungen
 - Verkauf von Fahrzeugen
-- Impressum, Datenschutzerklärung, Konto-Löschung durch Spieler und Datenexport
+- Konto-Löschung durch Spieler und Datenexport, beides erledigt das Team auf Anfrage
 
 Der vollständige Zielumfang steht in [docs/SPEZIFIKATION.md](docs/SPEZIFIKATION.md).
 

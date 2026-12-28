@@ -56,7 +56,7 @@ class DonationSite {
         String path = request.getServletPath().substring(PATH.length());
         boolean start = path.isEmpty() || path.equals("/");
         Shown shown = !start ? new Shown(404, "Nicht gefunden – " + NAME, ABOUT, path, false, "")
-                : donations.open() ? new Shown(200, NAME, ABOUT, "/", true, body(donations.page())) : new Shown(200, NAME, ABOUT, "/", false, "");
+                : donations.open() ? new Shown(200, NAME, ABOUT, "/", true, body(donations.shown())) : new Shown(200, NAME, ABOUT, "/", false, "");
         return site.answer(Subsites.DONATION, NAME, indexed(), shown);
     }
 

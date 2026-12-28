@@ -78,9 +78,9 @@ public class AuditService {
         db.sql("UPDATE admin_audit_log SET target_name = NULL, before_json = NULL, after_json = NULL "
                         + "WHERE target_type = 'player' AND target_id = :id AND action <> 'Konto gelöscht'")
                 .param("id", Long.toString(playerId)).update();
-        // Mitgliedschaften stehen beim Verbund, dort nennt erst der Inhalt den Spieler.
+        // Mitgliedschaften stehen beim Verbund, Creator-Codes beim Code. Dort nennt erst der Inhalt den Spieler.
         db.sql("UPDATE admin_audit_log SET before_json = NULL, after_json = NULL "
-                        + "WHERE target_type = 'alliance' AND coalesce(after_json, before_json) ->> 'userId' = :id")
+                        + "WHERE target_type IN ('alliance', 'creator') AND :id IN (before_json ->> 'userId', after_json ->> 'userId')")
                 .param("id", Long.toString(playerId)).update();
     }
 

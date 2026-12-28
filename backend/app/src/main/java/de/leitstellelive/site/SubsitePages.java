@@ -1,6 +1,7 @@
 package de.leitstellelive.site;
 
 import de.leitstellelive.core.Json;
+import de.leitstellelive.legal.LegalPages;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -41,10 +42,12 @@ public class SubsitePages {
     private static final String APP = "<div id=\"app\"></div>";
 
     private final Subsites sites;
+    private final LegalPages legal;
     private final Path web;
 
-    SubsitePages(Subsites sites, @Value("${app.web-dir}") String web) {
+    SubsitePages(Subsites sites, LegalPages legal, @Value("${app.web-dir}") String web) {
         this.sites = sites;
+        this.legal = legal;
         this.web = Path.of(web);
     }
 
@@ -85,7 +88,7 @@ public class SubsitePages {
         String html = Files.readString(web.resolve(site + ".html"), StandardCharsets.UTF_8).replaceFirst("<title>[^<]*</title>", Matcher.quoteReplacement(head
                 // Wer die Seite im Browser öffnet, soll den Text nicht kurz aufblitzen sehen.
                 + "<style>.vorab{max-width:960px;margin:0 auto;padding:32px 20px;opacity:0;animation:vorab 0s 1.5s forwards}@keyframes vorab{to{opacity:1}}</style>"));
-        return reply(page.status, HTML, page.body.isEmpty() ? html : html.replace(APP, "<div id=\"app\"><div class=\"vorab\">" + page.body + "</div></div>"));
+        return reply(page.status, HTML, page.body.isEmpty() ? html : html.replace(APP, "<div id=\"app\"><div class=\"vorab\">" + page.body + legal.outsideHtml() + "</div></div>"));
     }
 
     /** Zum Abonnieren in einem Feedreader. */
