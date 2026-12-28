@@ -9,6 +9,7 @@ import { useTab } from '../tabs'
 import type { Communication } from '../types'
 import AnnouncementList from './communication/AnnouncementList.vue'
 import ForumPanel from './communication/ForumPanel.vue'
+import WikiPanel from './communication/WikiPanel.vue'
 import MessageForm from './communication/MessageForm.vue'
 import NewsletterPanel from './communication/NewsletterPanel.vue'
 import NewsList from './communication/NewsList.vue'
@@ -29,6 +30,7 @@ onMounted(load)
     <div class="page-head"><h1>Kommunikation</h1></div>
     <TabBar :tabs="tabs" :tab="tab" @open="open($event as typeof tab)" />
     <ForumPanel v-if="tab === 'forum'" />
+    <WikiPanel v-else-if="tab === 'wiki'" />
     <template v-else-if="data">
       <AnnouncementList v-if="tab === 'ankuendigungen'" :items="data.announcements" @changed="load" />
       <PopupList v-else-if="tab === 'popups'" :items="data.popups" @changed="load" />

@@ -3,8 +3,8 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import BaseDialog from '@/components/BaseDialog.vue'
 import { formatNumber } from '@/lib/format'
 import { adminApi } from '../../api'
+import AddressBox from '../../components/AddressBox.vue'
 import ConfirmButton from '../../components/ConfirmButton.vue'
-import { formatStamp } from '../../dates'
 import { useAdmin } from '../../store'
 import type { ForumBoardAdmin, ForumDraft, ForumState } from '../../types'
 import { useUnsaved } from '../../unsaved'
@@ -14,16 +14,13 @@ const state = ref<ForumState>()
 const busy = ref(false)
 
 const options = reactive({ open: true, guests: true, discord: true, discordNames: true })
-const address = reactive({ address: '', shown: 'AUTO' as ForumState['site']['shown'] })
 const optionsChanged = computed(() => !!state.value && JSON.stringify(options) !== JSON.stringify(pick(state.value.options)))
-const addressChanged = computed(() => !!state.value && (address.address.trim() !== state.value.site.typed || address.shown !== state.value.site.shown))
 const pick = (o: ForumState['options']) => ({ open: o.open, guests: o.guests, discord: o.discord, discordNames: o.discordNames })
 
 function take(fresh?: ForumState) {
   if (!fresh) return
   state.value = fresh
   Object.assign(options, pick(fresh.options))
-  Object.assign(address, { address: fresh.site.typed, shown: fresh.site.shown })
 }
 const load = async () => take(await admin.attempt(adminApi.forum))
 onMounted(load)
@@ -36,18 +33,10 @@ async function work<T>(done: string, call: () => Promise<T>): Promise<boolean> {
   return !!ok
 }
 const saveOptions = () => work('Forum gespeichert', () => adminApi.forumOptions({ ...options }))
-const saveAddress = () => work('Adresse gespeichert', async () => { await adminApi.forumAddress({ ...address }); await adminApi.checkForum() })
-async function check() {
-  busy.value = true
-  const site = await admin.attempt(adminApi.checkForum)
-  busy.value = false
-  if (site && state.value) state.value.site = site
-}
-
 const edited = ref<{ id?: number }>()
 const form = reactive<ForumDraft>({ name: '', description: '', teamOnly: false, synced: true, channel: '' })
 const original = ref('')
-useUnsaved(() => optionsChanged.value || addressChanged.value || (!!edited.value && JSON.stringify(form) !== original.value))
+useUnsaved(() => optionsChanged.value || (!!edited.value && JSON.stringify(form) !== original.value))
 function edit(board?: ForumBoardAdmin) {
   Object.assign(form, { name: board?.name ?? '', description: board?.description ?? '', teamOnly: board?.teamOnly ?? false, synced: board?.synced ?? true, channel: board?.channel ?? '' })
   original.value = JSON.stringify(form)
@@ -91,19 +80,7 @@ function stand(b: ForumBoardAdmin): { text: string; bad?: boolean; good?: boolea
 <template>
   <template v-if="state">
     <div class="boxes">
-      <section class="box">
-        <h2>Adresse</h2>
-        <p v-if="state.site.url"><a :href="state.site.url" target="_blank" rel="noopener">{{ state.site.url }}</a>{{ ' ' }}<span v-if="state.site.reachable !== null" class="tag" :class="state.site.reachable ? 'tag-good' : 'tag-bad'">{{ state.site.reachable ? 'erreichbar' : 'nicht erreichbar' }}</span></p>
-        <p v-else class="muted">Noch keine Adresse. Trage hier eine ein oder gib dem Spiel zuerst eine Domain.</p>
-        <p v-if="state.site.problem">{{ state.site.problem }}</p>
-        <p v-if="state.site.checkedAt" class="muted">Geprüft {{ formatStamp(state.site.checkedAt) }}. {{ state.site.linked ? 'Der Link steht im Spiel in der Seitenleiste.' : 'Im Spiel steht zurzeit kein Link.' }}</p>
-        <form v-if="admin.can('SYSTEM')" class="part" @submit.prevent="saveAddress">
-          <label class="field">Andere Adresse, leer für die Subdomain „forum.“ <input v-model="address.address" class="input" maxlength="200" placeholder="https://forum.example.de" autocomplete="off" /></label>
-          <label class="field">Link im Spiel <select v-model="address.shown" class="input"><option value="AUTO">Sobald die Adresse erreichbar ist</option><option value="ON">Immer</option><option value="OFF">Nie</option></select></label>
-          <div class="actions"><button class="btn btn-primary" :disabled="busy || !addressChanged">Speichern</button><button type="button" class="btn" :disabled="busy || !state.site.url" @click="check">Jetzt prüfen</button></div>
-        </form>
-        <p v-else class="muted">Die Adresse ändert nur, wer das Recht für Wartung und Spieleinstellungen hat.</p>
-      </section>
+      <AddressBox :site="state.site" :save="adminApi.forumAddress" :check="adminApi.checkForum" @saved="load" @checked="state.site = $event" />
       <section class="box">
         <h2>Zugang und Discord</h2>
         <form class="part" @submit.prevent="saveOptions">

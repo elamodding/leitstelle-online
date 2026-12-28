@@ -2,6 +2,16 @@
 
 Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 
+## 0.98.0
+
+- **Wiki:** Es läuft unter `wiki.` vor der Domain des Spiels, bei `spiel.example.de` also unter `wiki.spiel.example.de`. Eine andere Adresse tragt ihr unter „Kommunikation“ → „Wiki“ ein
+- **DNS:** Legt beim Anbieter der Domain einen A-Eintrag für die Adresse auf den Server an. Zeigt er schon vor dem Update dorthin, richtet das Update die Adresse mit ein. Sonst wählt ihr danach „Server und KI“ → „Domain und HTTPS“ → „Neu einrichten und reparieren“.
+  Hinter einem eigenen Proxy leitet ihr sie weiter wie das Spiel, an denselben Port
+- **Sichtbar ab Werk:** Das Wiki ist geöffnet, und Suchmaschinen nehmen es auf, sofern sie das Spiel aufnehmen dürfen. Schließen lässt es sich im selben Reiter
+- **Discord:** Der neue Befehl `/wiki` meldet sich beim Start des Bots von selbst an
+- **Impressum und Datenschutzerklärung** müssen auch vom Wiki aus erreichbar sein. Es setzt nur ein technisch nötiges Cookie und verlangt keine Anmeldung
+- Die Datenbankmigration V159 läuft automatisch
+
 ## 0.97.0
 
 - **Discord:** Der Bot legt den Kanal „ticket-übersicht“ für das Team selbst an und erinnert in „ticket-protokoll“, wenn ein Spieler 24 Stunden auf eine Antwort wartet

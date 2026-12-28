@@ -45,6 +45,7 @@ import net.dv8tion.jda.api.requests.restaction.MessageCreateAction;
 import de.leitstellelive.discord.DiscordSettings.TikTok;
 import de.leitstellelive.discord.TikTokFeed.Video;
 import net.dv8tion.jda.api.requests.GatewayIntent;
+import net.dv8tion.jda.api.interactions.commands.Command;
 import net.dv8tion.jda.api.interactions.commands.build.OptionData;
 import net.dv8tion.jda.api.interactions.commands.DefaultMemberPermissions;
 import net.dv8tion.jda.api.events.message.MessageUpdateEvent;
@@ -116,6 +117,7 @@ import net.dv8tion.jda.api.events.channel.update.ChannelUpdateNameEvent;
 import net.dv8tion.jda.api.events.guild.GuildJoinEvent;
 import net.dv8tion.jda.api.events.guild.GuildReadyEvent;
 import net.dv8tion.jda.api.events.interaction.ModalInteractionEvent;
+import net.dv8tion.jda.api.events.interaction.command.CommandAutoCompleteInteractionEvent;
 import net.dv8tion.jda.api.events.interaction.command.SlashCommandInteractionEvent;
 import net.dv8tion.jda.api.events.interaction.component.ButtonInteractionEvent;
 import net.dv8tion.jda.api.events.interaction.component.StringSelectInteractionEvent;
@@ -225,6 +227,7 @@ public class DiscordBot extends ListenerAdapter {
     private final DiscordAlliances alliances;
     private final DiscordAllianceChat allianceChat;
     private final DiscordForum forum;
+    private final DiscordWiki wiki;
     private final AtomicBoolean foruming = new AtomicBoolean();
     private final GameAddress address;
     private final ModerationNews moderationNews;
@@ -280,7 +283,7 @@ public class DiscordBot extends ListenerAdapter {
 
     DiscordBot(DiscordSettings settings, DiscordTickets tickets, DiscordTicketHelp ticketHelp, DiscordLinks links, DiscordRanks ranks, DiscordMirror mirror,
                DiscordModeration moderation, DiscordBase base, DiscordRooms rooms, DiscordLevels levels, DiscordGames games,
-               DiscordGiveaways giveaways, DiscordPulse pulse, DiscordCreators creatorList, DiscordTicketBoard ticketBoard, DiscordQuestions questions, DiscordAlliances alliances, DiscordAllianceChat allianceChat, DiscordForum forum, GameAddress address, ModerationNews moderationNews, AllianceAds ads, MilestoneService milestones, RewardService rewards, TikTokFeed tiktok, JdbcClient db, Presence presence,
+               DiscordGiveaways giveaways, DiscordPulse pulse, DiscordCreators creatorList, DiscordTicketBoard ticketBoard, DiscordQuestions questions, DiscordAlliances alliances, DiscordAllianceChat allianceChat, DiscordForum forum, DiscordWiki wiki, GameAddress address, ModerationNews moderationNews, AllianceAds ads, MilestoneService milestones, RewardService rewards, TikTokFeed tiktok, JdbcClient db, Presence presence,
                ObjectMapper mapper, @Value("${app.discord-url}") String url,
                @Value("${app.discord-gateway}") String gateway, @Value("${app.version}") String version) {
         this.settings = settings;
@@ -289,6 +292,7 @@ public class DiscordBot extends ListenerAdapter {
         this.links = links;
         this.ranks = ranks;
         this.mirror = mirror;
+        this.wiki = wiki;
         this.moderation = moderation;
         this.base = base;
         this.rooms = rooms;
@@ -922,6 +926,8 @@ public class DiscordBot extends ListenerAdapter {
                                 new OptionData(OptionType.BOOLEAN, "mehrfach", "Mehrere Antworten erlauben?", false)),
                 Commands.slash("frage", "Stell der KI eine Frage zum Spiel, die Antwort steht nicht im Kanal")
                         .addOptions(new OptionData(OptionType.STRING, "text", "Was willst du wissen?", true).setMaxLength(DiscordQuestions.LONGEST)),
+                Commands.slash("wiki", "Schlägt Fahrzeuge, Gebäude, Lehrgänge, Einsätze und Anleitungen nach")
+                        .addOptions(new OptionData(OptionType.STRING, "suche", "Was suchst du?", true, true).setMaxLength(100)),
                 Commands.slash("profil", "Zeigt dein verknüpftes Spielkonto"),
                 Commands.slash("auszeichnungen", "Zeigt deine Auszeichnungen im Spiel und welche bald kommen"),
                 Commands.slash("verknuepfen", "Verknüpft Discord mit deinem Spielkonto")
@@ -1391,6 +1397,20 @@ public class DiscordBot extends ListenerAdapter {
         }
     }
 
+    /** Vorschläge beim Tippen. Klappt es nicht, gibt es keine, suchen lässt sich trotzdem. */
+    @Override
+    public void onCommandAutoCompleteInteraction(CommandAutoCompleteInteractionEvent event) {
+        List<Command.Choice> choices = List.of();
+        try {
+            if (event.getName().equals("wiki") && event.isFromGuild() && ours(event.getGuild())) {
+                choices = wiki.choices(event.getFocusedOption().getValue());
+            }
+        } catch (RuntimeException e) {
+            LOG.warn("Keine Vorschläge aus dem Wiki", e);
+        }
+        event.replyChoices(choices).queue(null, e -> { });
+    }
+
     /** Befehle rund um Konto und Moderation. */
     private boolean member(SlashCommandInteractionEvent event, Member member) {
         switch (event.getName()) {
@@ -1400,6 +1420,7 @@ public class DiscordBot extends ListenerAdapter {
             case "bestenliste" -> best(event);
             case "umfrage" -> poll(event);
             case "frage" -> questions.privately(event, event.getOption("text").getAsString());
+            case "wiki" -> lookUp(event);
             case "profil" -> show(event, links::profile);
             case "auszeichnungen" -> show(event, links::medals);
             case "verknuepfen" -> answer(event, () -> link(event, event.getOption("code").getAsString()));
@@ -1415,6 +1436,24 @@ public class DiscordBot extends ListenerAdapter {
             }
         }
         return true;
+    }
+
+    private void lookUp(SlashCommandInteractionEvent event) {
+        EmbedBuilder embed = DiscordEmbeds.of(event.getJDA().getSelfUser(), settings.options().rgb());
+        String wanted = event.getOption("suche").getAsString();
+        String problem = null;
+        try {
+            problem = !wiki.open() ? "Das Wiki ist zurzeit geschlossen."
+                    : wiki.show(embed, wanted) ? null : "Dazu steht nichts im Wiki. Versuch es mit einem kürzeren Wort oder einer Abkürzung.";
+        } catch (RuntimeException e) {
+            LOG.warn("Suche im Wiki fehlgeschlagen", e);
+            problem = "Das hat nicht geklappt. Bitte sag dem Team Bescheid.";
+        }
+        if (problem == null) {
+            event.replyEmbeds(embed.build()).setAllowedMentions(Set.of()).queue();
+        } else {
+            event.replyEmbeds(note(problem)).setEphemeral(true).queue();
+        }
     }
 
     private void card(SlashCommandInteractionEvent event) {

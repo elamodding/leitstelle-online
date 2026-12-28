@@ -1963,6 +1963,21 @@ Ortsdaten noch eingelesen werden.
 `GET /api/v1/clinics/{id}` liefert dazu Bereiche, Anfahrende, Patienten mit allen Behandlungsschritten, zuletzt Entlassene, die letzten 14 Tage, häufige Diagnosen und fehlende Fachabteilungen. Fremde Häuser:
 404. Wer gerade behandelt wird und wer wartet, berechnet der Browser aus `start` und `end` der Schritte.
 
+## Wiki
+
+Öffentlich, ohne Anmeldung. Ist das Wiki geschlossen, antwortet alles außer der Übersicht mit 403. Inhalte und Suche kommen aus einem Stand im Speicher, der höchstens eine Minute alt ist.
+
+| Endpunkt unter `/api/v1/wiki` | Bedeutung |
+|---|---|
+| `GET` | `open`, `game`, `forum`, `sections` mit der Zahl der Einträge |
+| `GET /{bereich}` | Liste mit Filtern: `org`, `gruppe`, `art` (Funktion eines Fahrzeugs, Ausbildung oder Gebäude), `q`, `sort` (Spalte ab 0, `-1` = Name), `ab`, `seite`. Bereiche: `fahrzeuge`, `gebaeude`, `ausruestung`, `lehrgaenge`, `einsaetze`, `anleitungen` |
+| `GET /{bereich}/{schluessel}` | Seite eines Eintrags: `facts`, `blocks` mit Verweisen, `notes` vom Team, `drawing` |
+| `GET /suche?q=` | beste Treffer je Bereich |
+
+`GET /api/v1/site/wiki/**` liefert dieselben Seiten als HTML für Suchmaschinen, dazu `robots.txt` und `sitemap.xml`.
+
+Verwaltung unter `/api/v1/admin/wiki` (Recht „Kommunikation“, die Adresse ändert nur `SYSTEM`): `GET`, `PUT /options`, `PUT /address`, `POST /address/check`, `GET /search?q=`, `POST /articles`, `PUT /articles/{id}`, `DELETE /articles/{id}`.
+
 ## Termine, Umfragen und Forum im Verbund
 
 Alles unter `/api/v1/alliance/board`. `GET` liefert Termine, Umfragen und Themen. Termine und Umfragen anlegen und löschen braucht das Recht `BOARD`, fremde Beiträge löschen `CHAT`.

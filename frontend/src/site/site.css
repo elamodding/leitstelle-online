@@ -1,4 +1,4 @@
-/* Anders als das Spiel ist das Forum eine gewöhnliche Seite, die scrollt. */
+/* Gemeinsam für die Websites neben dem Spiel. Anders als das Spiel sind sie gewöhnliche Seiten, die scrollen. */
 html, body, #app { height: auto; min-height: 100%; }
 body { overflow: auto; }
 .wrap { width: min(1080px, 100%); margin: 0 auto; padding: 0 16px; }

@@ -352,6 +352,11 @@ public class Catalog {
                     .allMatch(n -> trainings.getOrDefault(n.key(), 0) >= n.count());
         }
 
+        /** In der Fahrzeugwerkstatt lassen sich nur Fahrzeuge der Feuerwehr umbauen. */
+        public boolean isRefittable() {
+            return org.equals("fire") && !isAirborne();
+        }
+
         /** Luftfahrzeuge fliegen in gerader Linie mit eigener Geschwindigkeit. */
         public boolean isAirborne() {
             return capabilities.path("air").asBoolean();

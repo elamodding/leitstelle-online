@@ -42,13 +42,13 @@ public class MaintenanceFilter extends OncePerRequestFilter {
         chain.doFilter(request, response);
     }
 
-    /** Anmeldung und Konfiguration bleiben erreichbar, damit sich das Team anmelden kann, das Forum läuft weiter, und wer den Newsletter abbestellt, soll nie warten. */
+    /** Anmeldung und Konfiguration bleiben erreichbar, damit sich das Team anmelden kann, Forum und Wiki laufen weiter, und wer den Newsletter abbestellt, soll nie warten. */
     private static boolean isPlayerRequest(HttpServletRequest request) {
         String path = request.getServletPath();
         if (path.startsWith("/api/v1/auth/register")) {
             return true;
         }
-        if (!path.startsWith("/api/v1/") || path.equals("/api/v1/config") || path.startsWith("/api/v1/site/") || path.startsWith("/api/v1/forum") || path.equals(NewsletterController.UNSUBSCRIBE) || path.startsWith("/api/v1/auth/")) {
+        if (!path.startsWith("/api/v1/") || path.equals("/api/v1/config") || path.startsWith("/api/v1/site/") || path.startsWith("/api/v1/forum") || path.startsWith("/api/v1/wiki") || path.equals(NewsletterController.UNSUBSCRIBE) || path.startsWith("/api/v1/auth/")) {
             return false;
         }
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();

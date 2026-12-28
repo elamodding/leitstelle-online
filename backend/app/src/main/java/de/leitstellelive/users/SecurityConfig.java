@@ -45,7 +45,7 @@ class SecurityConfig {
                 .authorizeHttpRequests(a -> a
                         .requestMatchers(HttpMethod.GET, "/api/health", "/api/v1/config", "/api/v1/icons/*", "/api/v1/alliance-images/*", "/api/v1/discord/callback",
                                 GoogleIdentity.CALLBACK, "/api/v1/auth/external", CreatorController.OFFER, NewsletterController.UNSUBSCRIBE,
-                                "/api/v1/forum", "/api/v1/forum/**").permitAll()
+                                "/api/v1/forum", "/api/v1/forum/**", "/api/v1/wiki", "/api/v1/wiki/**").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/login", "/api/v1/auth/register", "/api/v1/auth/forgot",
                                 "/api/v1/auth/reset", "/api/v1/auth/external/*", "/api/v1/auth/register/external",
                                 NewsletterController.UNSUBSCRIBE, "/api/v1/forum/login").permitAll()
