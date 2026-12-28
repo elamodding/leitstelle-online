@@ -11,6 +11,12 @@ Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 - **Suchmaschinen:** Beide Seiten bitten darum, nicht aufgenommen zu werden. Eine Garantie ist das nicht
 - **Zurücksetzen des Spiels:** Die Angaben bleiben dabei erhalten, auch wenn ihr die Einstellungen zurücksetzt
 
+## 0.107.2
+
+- **Gebäudekomplex in sechs Stufen:** Die Stufen 2 bis 6 haben je 20 Plätze und Platz für 60 Leute. Ihr Preis richtet sich nach der ersten Stufe, ab Werk 750.000, 1.000.000, 1.250.000, 1.500.000 und 1.750.000 Credits. Die Bauzeit ist dieselbe wie bei der ersten. Preise und Plätze sind eigene Annahmen, ändern könnt ihr sie unter „Inhalte“ → „Gebäudetypen“ bei jeder Wache
+- **Eigene Änderungen bleiben:** Habt ihr den Gebäudekomplex bei einer Wache entfernt, kommen dort auch keine Stufen dazu. Dasselbe gilt, wenn ihr dort schon eine Erweiterung mit dem Schlüssel „gebaeudekomplex-2“ bis „gebaeudekomplex-6“ angelegt habt
+- **Migration V172** läuft automatisch
+
 ## 0.107.1
 
 - **Einsätze nach einem Update:** Großlagen der Verbünde und globale Lagen beendet der Server beim ersten Start einer neuen Version nicht mehr. Das gilt schon für dieses Update. Alle übrigen Einsätze enden wie bisher, auch freigegebene und die aus Verbandsevents. Der Schalter unter „System“ → „Spieleinstellungen“ → „Updates“ bleibt derselbe

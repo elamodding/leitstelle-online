@@ -55,7 +55,7 @@ class StationPlanner {
                  List<TrainingNeed> trainings, String notice) {
     }
 
-    static final int MAX_ITEMS = 100;
+    static final int MAX_ITEMS = 150;
 
     private final Catalog catalog;
     private final BuildingService buildings;

@@ -20,6 +20,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import org.springframework.stereotype.Component;
 
@@ -62,6 +63,11 @@ class StationReader {
     private record Entry(String text, List<String> words, List<String> full, int count, boolean likely, LineTimes times, Section section) {
     }
 
+    /** Was eine Überschrift über den Dienst aller Fahrzeuge darunter sagt: „Reserve:“, „Springerfahrzeuge:“, „Außer Dienst:“. */
+    private enum Duty {
+        RESERVE, JUMP, RETIRED
+    }
+
     /**
      * Überschrift wie „Rollcontainer:“, unter der nur noch steht, was darin ist.
      *
@@ -70,8 +76,8 @@ class StationReader {
     private record Section(Form form, boolean firm) {
     }
 
-    /** Eine Zeile und die Überschrift darüber, {@code null} = keine. */
-    private record Row(String text, Section section) {
+    /** Eine Zeile und die Überschriften darüber, {@code null} = keine. */
+    private record Row(String text, Section section, Duty duty) {
     }
 
     /** @param words so beginnen die Bezeichnungen dieser Art */
@@ -90,7 +96,7 @@ class StationReader {
     }
 
     static final int MAX_LENGTH = 40_000;
-    private static final int MAX_LINES = 80;
+    private static final int MAX_LINES = 200;
     private static final int MAX_ROWS = 1500;
     private static final int MAX_ROW = 300;
     private static final int MAX_COUNT = 20;
@@ -138,6 +144,13 @@ class StationReader {
     /** Unter so einer Überschrift steht oft nur noch, was darin ist: „Rollcontainer:“, darunter „Atemschutz“, „Licht“. */
     private static final Pattern SECTION = Pattern.compile("^(?:(Roll-?\\s?container|RC)|(Abroll-?\\s?behälter|AB)|(Feuerwehranhänger|Anhänger|FwA))\\s*(?:\\([^)]{0,60}\\)\\s*)?(?::\\s*(.*)|)$",
             Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+    /** „Reserve:“, „Reservefahrzeuge“ oder „Reserve: HLF 10, RTW“. Zusätze gehen nur mit Doppelpunkt, denn „Reservefahrzeug (RTW)“ ist ein Fahrzeug. */
+    private static final Pattern DUTY_HEAD = Pattern.compile("^(?:in |als |technische |taktische )?(?:(Reserve(?:n|[- ]?fahrzeuge?|bestand|pool)?|Ersatz(?:[- ]?fahrzeuge?)?|Fahrzeuge (?:in|der) Reserve)"
+            + "|(Springer(?:[- ]?fahrzeuge?|besatzung)?)|((?:ehemalige|ausgemusterte|außer Dienst(?: gestellte)?)(?: Fahrzeuge)?|ausgemustert|ehemals|(?:Fahrzeuge )?(?:a\\. ?D\\.|außer Dienst)))"
+            + "\\s*(?:(?:\\([^)]{0,60}\\)|(?:der|des|im|in|bei) [^:]{1,40})?\\s*:\\s*(.*)|)$", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+    /** Andere Überschriften ohne Doppelpunkt, unter denen wieder Fahrzeuge im Dienst stehen. */
+    private static final Pattern OTHER_HEAD = Pattern.compile("^(?:Einsatz|Lösch|Sonder|Rettungsdienst|Dienst)?fahrzeuge|^(?:Rettungsdienst|Löschzug|Im Dienst|Brandschutz|Fuhrpark|Führungsdienst)$",
+            Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
     private static final int MAX_CONTENT = 60;
     /** Kommas in Klammern trennen nichts: „Boot (Mo, Mi, 8-16 Uhr)“. */
     private static final Pattern PART = Pattern.compile("[,;](?![^()]*\\))");
@@ -180,20 +193,24 @@ class StationReader {
 
     /** Aus einer ganzen Seite zählen nur der Abschnitt mit den Fahrzeugen und die Angaben davor, nicht das Menü. */
     private static Page page(List<String> rows) {
-        int start = -1;
-        for (int i = 0; i < rows.size(); i++) {
-            if (GOODS_START.matcher(rows.get(i)).find()) {
-                start = i;
-            }
-        }
-        if (start < 0) {
+        List<Integer> starts = IntStream.range(0, rows.size()).filter(i -> GOODS_START.matcher(rows.get(i)).find()).boxed().toList();
+        if (starts.isEmpty()) {
             return new Page(null, rows.subList(0, Math.min(5, rows.size())), rows, null);
         }
-        int end = start + 1;
-        while (end < rows.size() && !GOODS_END.matcher(rows.get(end)).matches()) {
-            end++;
+        // Meistens ist nur der letzte Treffer die Liste, die davor sind Menüpunkte. Zwei eingefügte Listen zählen beide.
+        List<String> earlier = new ArrayList<>();
+        for (int i = 0; i + 1 < starts.size(); i++) {
+            List<String> part = rows.subList(starts.get(i) + 1, goodsEnd(rows, starts.get(i) + 1, starts.get(i + 1)));
+            List<String> likely = part.stream().filter(r -> VEHICLE_LIKE.matcher(r).find()).toList();
+            if (likely.size() > 2 || likely.stream().anyMatch(r -> r.chars().anyMatch(Character::isDigit))) {
+                earlier.addAll(part);
+                // Beendet eine „Reserve:“ aus der vorigen Liste.
+                earlier.add("Fahrzeuge:");
+            }
         }
-        List<String> goods = new ArrayList<>();
+        int start = starts.get(starts.size() - 1);
+        int end = goodsEnd(rows, start + 1, rows.size());
+        List<String> goods = new ArrayList<>(earlier);
         String first = GOODS_START.matcher(rows.get(start)).replaceFirst("");
         if (!first.isEmpty()) {
             goods.add(first);
@@ -209,6 +226,14 @@ class StationReader {
             }
         }
         return new Page(name, rows.subList(head, start), goods, address(rows, end));
+    }
+
+    private static int goodsEnd(List<String> rows, int from, int limit) {
+        int end = from;
+        while (end < limit && !GOODS_END.matcher(rows.get(end)).matches()) {
+            end++;
+        }
+        return end;
     }
 
     /** Straße und Ort nach „Adresse“, wenn eine Postleitzahl folgt. */
@@ -262,7 +287,7 @@ class StationReader {
         if (!type.capacity().volunteerOption()) {
             return "PROFESSIONAL";
         }
-        if (text.contains("berufsfeuerwehr") || text.contains(" bf ") || text.contains("hauptamtlich")) {
+        if (text.contains("berufsfeuerwehr") || text.contains(" bf ") || text.contains(" furw ") || text.contains("hauptamtlich")) {
             return "PROFESSIONAL";
         }
         return "VOLUNTEER";
@@ -289,29 +314,45 @@ class StationReader {
                 rest = rest.substring(0, back.start());
             }
             // Außer Dienst gestellte Fahrzeuge stehen zwar noch in der Liste, aber nicht mehr in der Halle.
-            boolean retired = RETIRED.matcher(row).find();
+            boolean retired = line.duty == Duty.RETIRED || RETIRED.matcher(row).find();
             List<String> words = retired ? List.of() : tokens(FORMER.matcher(rest).replaceAll(" "));
             List<String> full = retired ? List.of() : tokens(FORMER.matcher(LineTimes.withoutOthers(DRIVE.matcher(row).replaceAll(" "))).replaceAll(" "));
             return new Entry(row.length() > 120 ? row.substring(0, 119) + "…" : row, words, full, Math.max(1, Math.min(MAX_COUNT, count)),
-                    VEHICLE_LIKE.matcher(row).find(), LineTimes.of(row), line.section);
+                    line.duty != Duty.RETIRED && VEHICLE_LIKE.matcher(row).find(), LineTimes.of(row).below(line.duty == Duty.RESERVE, line.duty == Duty.JUMP), line.section);
         }).toList();
     }
 
-    /** Merkt sich zu jeder Zeile die Überschrift darüber. Ob sie dorthin gehört, zeigt sich erst beim Vergleich mit den Bezeichnungen. */
+    /** Merkt sich zu jeder Zeile die Überschriften darüber. Ob sie dorthin gehört, zeigt sich erst beim Vergleich mit den Bezeichnungen. */
     private static List<Row> sections(List<String> rows) {
         List<Row> result = new ArrayList<>();
         Section section = null;
+        Duty duty = null;
         for (String row : rows) {
+            Matcher service = DUTY_HEAD.matcher(row);
+            if (service.matches()) {
+                section = null;
+                duty = service.group(1) != null ? Duty.RESERVE : service.group(2) != null ? Duty.JUMP : Duty.RETIRED;
+                String rest = service.group(4);
+                if (rest != null && !rest.isBlank()) {
+                    // „Reserve: HLF 10, RTW“ steht in einer Zeile, danach geht es normal weiter.
+                    for (String part : PART.split(AND_MORE.matcher(rest).replaceAll(""))) {
+                        add(result, part, null, duty);
+                    }
+                    duty = null;
+                }
+                continue;
+            }
             Matcher head = SECTION.matcher(row);
             if (head.matches()) {
                 Form form = head.group(1) != null ? Form.RC : head.group(2) != null ? Form.AB : Form.ANH;
                 String rest = head.group(4);
                 section = new Section(form, rest != null);
+                duty = rest == null ? duty : null;
                 if (rest != null && !rest.isBlank()) {
                     // „Rollcontainer: Atemschutz, Licht, Hochwasser“ steht in einer Zeile.
                     for (String part : PART.split(AND_MORE.matcher(rest).replaceAll(""))) {
                         // Eigene Überschrift je Teil, damit ein unbekannter die übrigen nicht mitnimmt.
-                        add(result, part, new Section(form, true));
+                        add(result, part, new Section(form, true), null);
                     }
                     section = null;
                 }
@@ -320,14 +361,18 @@ class StationReader {
             if (row.endsWith(":") || row.length() > MAX_CONTENT || GOODS_END.matcher(row).matches()) {
                 section = null;
             }
-            add(result, section == null ? row : AND_MORE.matcher(row).replaceAll(""), section);
+            // Eine andere Überschrift oder ein Fahrzeug mit eigener Dienstzeit wie „RTW (24 h)“ gehört nicht mehr zur Reserve.
+            if (row.endsWith(":") || OTHER_HEAD.matcher(row).find() || GOODS_END.matcher(row).matches() || duty != null && LineTimes.of(row).staffed()) {
+                duty = null;
+            }
+            add(result, section == null ? row : AND_MORE.matcher(row).replaceAll(""), section, duty);
         }
         return result;
     }
 
-    private static void add(List<Row> rows, String text, Section section) {
+    private static void add(List<Row> rows, String text, Section section, Duty duty) {
         if (!text.isBlank()) {
-            rows.add(new Row(text.strip(), section));
+            rows.add(new Row(text.strip(), section, duty));
         }
     }
 

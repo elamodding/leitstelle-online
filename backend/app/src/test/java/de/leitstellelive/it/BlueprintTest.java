@@ -417,6 +417,167 @@ class BlueprintTest extends IntegrationTest {
         assertThat(lines.get(12).get("key").asText()).startsWith("dlk");
     }
 
+    @Test
+    void aHeadingIsNotMistakenForAVehicle() {
+        assertThat(marked("""
+                Reservefahrzeug (RTW)
+                MTW
+                Reserve:
+                HLF 10
+                Abrollbehälter:
+                Rüst
+                Außer Dienst:
+                LF 8/6
+                Anhänger:
+                Boot
+                Fahrzeuge außer Dienst:
+                TSF
+                Fahrzeuge:
+                Rettung 1/83-1 (RTW, bei Bedarf)
+                Fahrzeuge in Reserve:
+                KTW
+                """)).containsExactly("rtw R", "mtf", "hlf-10 R", "ab-ruest", "anh-mzb", "rtw", "ktw R");
+        // Zwei Listen mit eigener Überschrift zählen beide, die Reserve der ersten endet dort.
+        assertThat(marked("Fahrzeugliste\nFuhrpark:\nHLF 20\nReserve:\nLF 10\nFuhrpark:\nRTW")).containsExactly("hlf-20", "lf-10 R", "rtw");
+    }
+
+    /** Erkannte Schlüssel, mit R für Reserve und S für Springerfahrzeuge. */
+    private List<String> marked(String text) {
+        List<String> found = new java.util.ArrayList<>();
+        ok(player.post("/api/v1/blueprints/read", Map.of("type", "feuerwache", "text", text))).get("lines")
+                .forEach(l -> found.add(l.path("key").asText() + (l.get("reserve").asBoolean() ? " R" : "") + (l.path("note").asText("").startsWith("Springer") ? " S" : "")));
+        return found;
+    }
+
+    private static final String RESCUE = """
+            Florian Dresden 02/83-02 - RTW (24 h)
+            Florian Dresden 02/85-01 - KTW (24 h)
+
+            Florian Dresden 02/85-02 - KTW (Langstrecke)
+
+            Florian Dresden 02/83-20 - RTW-Infektion (Springerbesatzung von RTW oder KTW)
+            Florian Dresden 02/83-21 - RTW-MANV (Springerbesatzung von HLF 10)
+
+            Florian Dresden 09/83-01 - RTW-Ausbildung (tageweise auf FuRW 3 bzw. 5 im Dienst)
+
+            Florian Dresden 02/83-01 - RTW (Reserve, Rotation mit 83-02)
+            Florian Dresden 02/85-01 - KTW (Reserve, Rotation mit 85-02 und 85-03)
+            Florian Dresden 02/85-02 - KTW (Reserve, Rotation mit 85-01 und 85-03)
+
+            Florian Dresden 06/83-01 - RTW (Reserve)
+            Florian Dresden 06/83-02 - RTW (Reserve)
+            """;
+    private static final String FIRE = """
+            Florian Dresden 02/10-01 - KdoW C-Dienst
+            Florian Dresden 02/14-01 - ELW U-Dienst
+            Florian Dresden 02/18-01 - MZF
+            Florian Dresden 02/33-01 - DLA(K) 23/12
+            Florian Dresden 02/40-01 - HLF 10
+            Florian Dresden 02/49-01 - HLF 20
+            Florian Dresden 02/59-01 - GW-Tier
+            Florian Dresden 02/65-01 - WLF
+            Florian Dresden 02/65-02 - WLF
+            Florian Dresden 02/65-04 - WLF
+            Florian Dresden 02/66-02 - WLF-Kran
+
+            Florian Dresden 07/12-01 - ELW 2
+
+            Florian Dresden 02/67-01 - AB-Schlauch
+            Florian Dresden 02/67-02 - AB-Mulde
+            Florian Dresden 02/67-03 - AB-Pritsche/Kultur
+            Florian Dresden 02/67-06 - AB-Pumpen
+            Florian Dresden 02/68-01 - AB-Atemschutz
+            Florian Dresden 02/68-02 - AB-Umweltschutz
+            Florian Dresden 02/68-03 - AB-Universal 1 / Umweltschutz
+            Florian Dresden 02/68-04 - AB-Universal 2 / Umweltschutz
+            Florian Dresden 02/68-05 - AB-Ölwehr/Löschwasserrückhaltung
+            Florian Dresden 02/68-06 - AB-Ölsperre
+            Florian Dresden 02/68-07 - AB-Schaummittel
+            Florian Dresden 02/68-08 - AB-Dekon Feuerwehr
+            Florian Dresden 02/68-09 - AB-Dekon Zivil
+
+            FwA-R-Boot 2 - Rettungsboot
+            FwA-S-Boote 2 - Schlauchboote
+            FwA-MKS
+            FwA-Kippmulde
+
+            AB-KatS 1
+            AB-Mulde 1
+            AB-Mulde 2
+            AB-Mulde 4
+            AB-Mulde 5
+
+            Reserve:
+
+            Florian Dresden 06/10-01 - KdoW
+            Florian Dresden 06/14-02 - ELW U-Dienst
+            Florian Dresden 06/24-01 - TLF 24/50
+            Florian Dresden 06/33-01 - DLA(K) 23/12
+            Florian Dresden 06/40-01 - HLF 10
+            Florian Dresden 06/40-02 - HLF 10
+            Florian Dresden 06/49-01 - HLF 20
+            Florian Dresden 06/49-03 - HLF 20/20
+            Florian Dresden 06/59-01 - GW-Tier
+            """;
+
+    /** Eine große Berufsfeuerwehr mit Rettungsdienst: Alles wird erkannt, die Reserve steht unter einer Überschrift, und alles passt hinein. */
+    @Test
+    void aLargeProfessionalStationFitsWithItsReserve() {
+        for (String text : List.of(RESCUE + "\n" + FIRE, FIRE + "\n" + RESCUE)) {
+            JsonNode reading = read(text);
+            assertThat(reading.get("type").asText()).isEqualTo("feuerwache");
+            assertThat(reading.get("staffing").asText()).isEqualTo("PROFESSIONAL");
+            JsonNode lines = reading.get("lines");
+            List<String> unknown = new java.util.ArrayList<>();
+            Map<String, Boolean> reserve = new java.util.LinkedHashMap<>();
+            lines.forEach(l -> {
+                if (!l.hasNonNull("key")) {
+                    unknown.add(l.get("text").asText());
+                }
+                reserve.put(l.get("text").asText(), l.get("reserve").asBoolean());
+            });
+            assertThat(unknown).isEmpty();
+            assertThat(lines).hasSize(54);
+            assertThat(lines.findValuesAsText("key")).contains("ab-dekon-zivil", "ab-dekon-p", "ab-kats", "anh-kippmulde", "anh-mks");
+            reserve.forEach((line, is) -> assertThat(is).as(line).isEqualTo(line.contains("Reserve") || line.contains(" 06/")));
+            lines.forEach(l -> assertThat(l.hasNonNull("duty")).as(l.get("text").asText()).isFalse());
+            Map<String, Integer> counts = new java.util.LinkedHashMap<>();
+            lines.forEach(l -> counts.merge(l.get("key").asText(), l.get("count").asInt(), Integer::sum));
+            Map<String, Object> plan = Map.of("type", "feuerwache", "volunteer", false,
+                    "items", counts.entrySet().stream().map(e -> item(e.getKey(), e.getValue())).toList());
+            JsonNode draft = ok(player.post("/api/v1/blueprints/draft", plan));
+            assertThat(draft.get("dropped")).as("%s", draft.get("dropped")).isEmpty();
+            assertThat(draft.get("extensions").toString()).contains("\"gebaeudekomplex\"", "\"gebaeudekomplex-2\"");
+        }
+    }
+
+    @Test
+    void headingsSayHowTheVehiclesBelowAreStaffed() {
+        assertThat(marked("""
+                HLF 20
+                Reservefahrzeuge der BF:
+                LF 10
+                Drehleiter
+                Rettungsdienst:
+                RTW
+                Reserve: HLF 10, KTW
+                MTW
+                Ersatzfahrzeuge
+                TLF 3000
+                RTW (24 h)
+                KTW
+                Springerfahrzeuge:
+                GW-Tier
+                Außer Dienst:
+                LF 8/6
+                TSF
+                Einsatzfahrzeuge
+                NEF
+                Reserve HLF 20
+                RTW
+                """)).containsExactly("hlf-20", "lf-10 R", "dlk-23 R", "rtw", "hlf-10 R", "ktw R", "mtf", "tlf-3000 R", "rtw", "ktw", "gw-tier S", "nef", "hlf-20 R", "rtw");
+    }
+
     private static String times(JsonNode line) {
         List<String> days = new java.util.ArrayList<>();
         line.get("duty").get("days").forEach(d -> days.add(d.get("day").asInt() + " " + d.get("from").asText() + "-" + d.get("to").asText()));
@@ -494,10 +655,10 @@ class BlueprintTest extends IntegrationTest {
 
     @Test
     void explainsWhatDoesNotFit() {
-        JsonNode draft = ok(player.post("/api/v1/blueprints/draft", plan(item("lf-20", 90), item("rtw", 1), item("turboloescher", 1))));
+        JsonNode draft = ok(player.post("/api/v1/blueprints/draft", plan(item("lf-20", 140), item("rtw", 1), item("turboloescher", 1))));
         assertThat(draft.get("dropped").findValuesAsText("key")).contains("lf-20", "rtw", "turboloescher");
         assertThat(draft.get("dropped").toString()).contains("Werkfeuerwehr");
-        assertThat(player.post("/api/v1/blueprints/draft", plan(item("lf-20", 60), item("tsf", 60))).status()).isEqualTo(400);
+        assertThat(player.post("/api/v1/blueprints/draft", plan(item("lf-20", 90), item("tsf", 90))).status()).isEqualTo(400);
         assertThat(player.post("/api/v1/blueprints/draft", plan(item("raumschiff", 1))).status()).isEqualTo(400);
     }
 

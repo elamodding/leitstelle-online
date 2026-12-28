@@ -821,6 +821,35 @@ class UpgradeTest extends StaffFixtures {
         }
     }
 
+    /** V172 richtet Preis und Bauzeit der neuen Stufen nach der ersten und lässt eigene Erweiterungen des Teams in Ruhe. */
+    @Test
+    void theComplexGrowsInStages() {
+        String schema = "upgrade_" + uniqueName();
+        var source = new DriverManagerDataSource(url + "?currentSchema=" + schema + ",public", username, password);
+        try {
+            Flyway.configure().dataSource(source).schemas(schema).target("171").load().migrate();
+            JdbcClient old = JdbcClient.create(source);
+            copyFromPublic(old, schema, "building_types");
+            old.sql("UPDATE building_types SET extensions_json = :own::jsonb WHERE key = 'feuerwache'").param("own", """
+                    [{"key": "gebaeudekomplex", "name": "Anbau", "cost": 1000, "minutes": 100, "slots": 15, "flexible": true, "unlocks": ["ab-bau"]}, {"key": "eigen", "name": "Unser Ausbau"}]""").update();
+            old.sql("UPDATE building_types SET extensions_json = :own::jsonb WHERE key = 'rettungswache'").param("own", """
+                    [{"key": "gebaeudekomplex", "name": "Anbau", "cost": 1000}, {"key": "gebaeudekomplex-3", "name": "Unser Platz"}]""").update();
+            old.sql("UPDATE building_types SET extensions_json = '[]' WHERE key = 'ftz'").update();
+            Flyway.configure().dataSource(source).schemas(schema).target("172").load().migrate();
+            String keys = "SELECT e ->> 'key' FROM building_types t, jsonb_array_elements(extensions_json) WITH ORDINALITY AS x (e, i) WHERE t.key = :key ORDER BY i";
+            assertThat(old.sql(keys).param("key", "feuerwache").query(String.class).list())
+                    .containsExactly("gebaeudekomplex", "gebaeudekomplex-2", "gebaeudekomplex-3", "gebaeudekomplex-4", "gebaeudekomplex-5", "gebaeudekomplex-6", "eigen");
+            assertThat(old.sql(keys).param("key", "rettungswache").query(String.class).list()).containsExactly("gebaeudekomplex", "gebaeudekomplex-3");
+            assertThat(old.sql(keys).param("key", "ftz").query(String.class).list()).isEmpty();
+            assertThat(old.sql("SELECT (extensions_json -> 0)::text FROM building_types WHERE key = 'feuerwache'").query(String.class).single())
+                    .contains("\"name\": \"Anbau\"", "\"series\": \"Gebäudekomplex\"", "\"unlocks\": [\"ab-bau\"]");
+            assertThat(old.sql("SELECT (extensions_json -> 2)::text FROM building_types WHERE key = 'feuerwache'").query(String.class).single())
+                    .contains("\"cost\": 2000", "\"minutes\": 100", "\"slots\": 20", "\"personnel\": 60", "\"flexible\": true", "\"requires\": [\"gebaeudekomplex-2\"]");
+        } finally {
+            db.sql("DROP SCHEMA IF EXISTS " + schema + " CASCADE").update();
+        }
+    }
+
     /** V169 nimmt für die neuen Stufen, was das Team bei der letzten eingestellt hat. V170 schenkt vorhandenen Krankenhäusern den Landeplatz. */
     @Test
     void stationsGetMorePlacesAndHospitalsTheirPad() {

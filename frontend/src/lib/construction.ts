@@ -137,6 +137,7 @@ export function stageArt(e: BuildingExtension): StageArt {
   if (e.classrooms) return 'class'
   if (e.control) return 'desk'
   if (e.refitPlaces) return 'lift'
+  if (e.flexible) return 'garage'
   if (types.length && types.every((t) => /nea-/.test(t))) return 'power'
   if (some(/boot/)) return 'boat'
   if (some(/^ab-/)) return 'container'

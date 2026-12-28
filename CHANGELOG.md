@@ -17,6 +17,27 @@ Stand 2026-12-28.
 
 - **Impressum und Datenschutz im Admin-Bereich:** Unter „Betrieb“ trägt der Owner seine Angaben ein, sieht beide Seiten in einer Vorschau und veröffentlicht sie. Andere Teammitglieder haben dort keinen Zugriff
 
+## 0.107.2
+
+Deine Wachen können jetzt viel größer werden, und „Echte Wache übernehmen“ versteht Überschriften wie „Reserve:“.
+
+Stand 2026-12-28.
+
+### Für Spieler
+
+- **Noch größere Wachen:** Den Gebäudekomplex gibt es jetzt in sechs Stufen statt einer. Die erste bringt wie bisher 15 Plätze, jede weitere 20. Zusammen sind das 115 Plätze zusätzlich zu den normalen Ausbaustufen
+  - Auf jedem Platz darf ein Fahrzeug, ein Anhänger oder ein Abrollbehälter stehen
+  - Die Stufen 2 bis 6 bringen außerdem je Platz für 60 Leute mehr, damit du die vielen Fahrzeuge auch besetzen kannst
+  - Das gilt für alle Wachen, die schon einen Gebäudekomplex bauen konnten, auch für Rettungswachen, Polizei, THW und Bundeswehr
+  - Du findest die Stufen unter „Ausbau“ in einem gemeinsamen Block. Hast du den Gebäudekomplex schon, baust du einfach mit Stufe 2 weiter
+- **Große Berufsfeuerwehren übernehmen:** Bei „Echte Wache übernehmen“ passen jetzt bis zu 150 Fahrzeuge und Geräte in einen Plan, vorher waren es 100. Aus der eingefügten Liste werden bis zu 200 Zeilen gelesen, vorher 80. Der Plan nimmt die neuen Stufen von selbst dazu, wenn der Platz nicht reicht
+- **„Reserve:“ als Überschrift:** Steht in der Liste „Reserve:“, „Reservefahrzeuge“ oder „Ersatzfahrzeuge“, werden alle Fahrzeuge darunter als Reserve eingetragen, auch wenn bei ihnen selbst nichts dabeisteht. Das geht auch in einer Zeile, etwa „Reserve: HLF 10, RTW“
+  - Eine andere Überschrift mit Doppelpunkt beendet die Reserve, ebenso ein Fahrzeug mit eigener Dienstzeit wie „RTW (24 h)“. Du kannst also zwei Listen derselben Wache hintereinander einfügen
+  - Unter „Springerfahrzeuge:“ bekommt jedes Fahrzeug den Hinweis, dass freies Personal der Wache es besetzt
+  - Was unter „Außer Dienst:“ oder „Ehemalige Fahrzeuge:“ steht, wird nicht übernommen
+- **Fahrzeuge, die nur tageweise da sind:** Bei „tageweise“ oder „bei Bedarf“ erinnert dich das Spiel daran, die Dienstzeit selbst zu prüfen
+- **Besser erkannt:** „AB-Dekon Zivil“ wird jetzt der Abrollbehälter für Zivilpersonen. Steht „FuRW“ in der Liste, schlägt das Spiel eine Berufsfeuerwehr vor
+
 ## 0.107.1
 
 Großlagen und globale Lagen laufen nach einem Update einfach weiter.

@@ -106,6 +106,7 @@
   "ab-wasser-schaum": ["AB Schaum", "AB Sonderlösch"],
   "ab-tank": ["AB Wasser", "AB Löschwasser"],
   "ab-dekon-p": ["AB Dekon"],
+  "ab-dekon-zivil": ["AB-Dekon Zivil", "AB-Dekon Z"],
   "ab-manv": ["AB MANV", "AB Rettung", "AB San"],
   "ab-mzb": ["AB Boot"],
   "anh-mzb": ["MZB", "Mehrzweckboot", "FwA-Boot", "FwA MZB"],
