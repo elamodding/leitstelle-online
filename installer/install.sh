@@ -571,6 +571,16 @@ drop_broken_subsites() {
   fi
 }
 
+# Führt die Adresse auf diesen Server? Nginx braucht nach dem Neuladen einen Moment, bis es die neue Seite kennt.
+leads_here() { # ADRESSE
+  local end=$((SECONDS + 15))
+  while true; do
+    if [[ $(curl -fsS -m 5 "http://$1/.well-known/leitstelle-live" 2> /dev/null || true) == "$SUBSITE_MARK" ]]; then return 0; fi
+    if ((SECONDS >= end)) || ! getent ahosts "$1" > /dev/null; then return 1; fi
+    sleep 1
+  done
+}
+
 # Richtet die Subdomains ein. Klappt das bei einer nicht, läuft das Spiel trotzdem weiter.
 setup_subsites() {
   local page host file
@@ -601,7 +611,7 @@ setup_subsites() {
       continue
     fi
     # Nur fragen, wenn die Adresse wirklich hierher führt. Let's Encrypt sperrt nach mehreren Fehlversuchen.
-    if [[ $(curl -fsS -m 10 "http://$host/.well-known/leitstelle-live" 2> /dev/null || true) != "$SUBSITE_MARK" ]]; then
+    if ! leads_here "$host"; then
       remove_subsite "$page"
       systemctl reload nginx
       info "$host zeigt noch nicht auf diesen Server. Lege beim Anbieter der Domain einen A-Eintrag an und wähle danach im Admin-Bereich „Server und KI“ → „Domain und HTTPS“ → „Neu einrichten und reparieren“."

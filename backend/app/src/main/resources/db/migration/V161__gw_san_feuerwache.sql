@@ -8,3 +8,7 @@ UPDATE building_types t SET extensions_json = (SELECT jsonb_agg(CASE WHEN x ->> 
         THEN x || jsonb_build_object('unlocks', coalesce(x -> 'unlocks', '[]') || '["gw-san"]') ELSE x END ORDER BY n)
     FROM jsonb_array_elements(t.extensions_json) WITH ORDINALITY e(x, n))
 WHERE key = 'feuerwache' AND extensions_json @> '[{"key": "rettungsdienst"}]';
+
+-- Was die Fahrzeuge einer Feuerwache brauchen, lehrt auch die Feuerwehrschule.
+UPDATE trainings SET also_at_json = also_at_json || '["feuerwehrschule"]'
+WHERE key = 'sanitaetseinsatz' AND school <> 'feuerwehrschule' AND NOT jsonb_exists(also_at_json, 'feuerwehrschule');
