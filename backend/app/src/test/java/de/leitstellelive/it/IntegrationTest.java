@@ -32,6 +32,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.Callable;
 import org.awaitility.core.ConditionFactory;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -113,6 +114,12 @@ abstract class IntegrationTest {
         routing.routes = (from, to) -> Optional.of(route(from, to));
         routing.matrices = (from, to) -> List.of();
         routing.coverages = (sources, seconds) -> new RoutingClient.Coverage(0, new int[0]);
+    }
+
+    /** Globale Lagen sehen alle Spieler, auch die des nächsten Tests in derselben Datenbank. */
+    @AfterEach
+    void endGlobalMissions() {
+        db.sql("UPDATE missions SET state = 'EXPIRED', finished_at = now() WHERE global AND state = 'OPEN'").update();
     }
 
     Route route(LatLon from, LatLon to) {
