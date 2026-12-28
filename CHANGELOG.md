@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.101.1
+
+Den GW-San gibt es jetzt auch auf Feuerwachen mit Rettungsdienst.
+
+Stand 2026-12-28.
+
+### Für Spieler
+
+- **GW-San auf der Feuerwache:** Hat deine Feuerwache die Erweiterung „Rettungsdienst“, kaufst du dort jetzt auch den Gerätewagen Sanitätsdienst. Du findest ihn im Kaufmenü der Wache beim Rettungsdienst. Er braucht einen freien Stellplatz und mindestens vier Leute, zwei davon mit dem Lehrgang „Sanitätseinsatz“. Den Lehrgang gibt es an der Rettungsdienstschule und an der Katastrophenschutzschule
+- **Was er dort kann:** Dasselbe wie im Ortsverband Rettungsdienst. Bei vielen Verletzten baut er an der Einsatzstelle einen Behandlungsplatz auf, an dem Rettungswagen ihre Patienten übergeben
+- **Vorhandene Fahrzeuge:** Einen GW-San aus deinem Ortsverband kannst du auf eine solche Feuerwache versetzen. Im Ortsverband steht er im Kaufmenü jetzt ebenfalls beim Rettungsdienst
+- **Eigene Einsätze:** Einsätze, die eigens einen GW-San verlangen, zum Beispiel den Sanitätsdienst beim Konzert, bekommst du weiterhin nur mit einem Ortsverband Rettungsdienst
+
 ## 0.101.0
 
 Die Karte gibt es jetzt auch in 3D. Du kannst sie kippen und drehen und siehst deine Fahrzeuge zwischen Häusern, Bergen und Tälern fahren.
