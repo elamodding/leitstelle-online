@@ -22,9 +22,13 @@ Stand 2026-12-28.
 - **Echte Wache übernehmen und Baufenster:** Die Zusammenfassung rechts und die Liste der Organisationen links passen jetzt auch auf niedrige Bildschirme und lassen sich einzeln schieben
 - **Gehaltene Anrufe auf dem Handy:** Der Balken „Einzelruf gehalten“ konnte auf kleinen Handys die letzten Knöpfe eines Fensters verdecken. Jetzt lässt sich jedes Fenster so weit schieben, dass alles erreichbar ist
 - **Zurück zum Spiel:** Im Forum, im Wiki, auf der News-Seite und der Spendenseite fehlte auf dem Handy oben der Weg zurück. Jetzt steht dort der Knopf „Spiel“
+- **Neuer Abrollbehälter Kommunikation:** Den AB-Kommunikation kaufst du auf der Feuerwache für 32.000 Credits, sobald sie einen Abrollbehälter-Stellplatz oder den Gebäudekomplex hat. Ein WLF bringt ihn zum Einsatz. Er braucht zwei Leute mit dem Führungslehrgang für den ELW 2 und zählt dort auch als ELW 1
+- **Fünf Einsätze dazu:** Waldbrand mitten im Funkloch, Notruf in der Stadt ausgefallen, Führungsstelle bei großem Stromausfall, Räumung mit vielen Einsatzabschnitten sowie Rauch im Straßentunnel mit gestörtem Funk
+- **Echte Wache übernehmen:** Der AB-Kommunikation wird jetzt in deiner Fahrzeugliste erkannt, auch als AB-IuK, AB-Funk oder AB-Fernmelde. Bei allen Abrollbehältern und Anhängern genügt außerdem die halb ausgeschriebene Form, zum Beispiel „AB-Atem- und Strahlenschutz“ oder „AB-Massenanfall von Verletzten“
 
 ### Für das Team
 
+- **Tickets zu fehlenden Fahrzeugen:** Meldet jemand beim Übernehmen einer Wache unbekannte Fahrzeuge, steht jetzt auch die Spielversion im Ticket. So seht ihr sofort, ob das Fahrzeug inzwischen schon im Spiel ist
 - **Live-Leitstand auf dem Handy:** Im Querformat lag die Karte über der Liste, die Einsätze ließen sich nicht antippen. Jetzt stehen Karte und Liste nebeneinander
 - **Eigene Einsätze und Vorlagen:** Im Formular für Einsätze gibt es die neue Auswahl „Von diesen Gebäuden genügt eines“. So entsteht ein Einsatz zum Beispiel bei einem Ortsverband oder einer Feuerwache. Die bisherigen Felder verlangen weiterhin alle eingetragenen Gebäude
 - **Vergütung beim Update einstellen:** Unter „System“ → „Spieleinstellungen“ → „Updates“ legt ihr auf Wunsch eine Mindestvergütung für alle Einsätze fest, zu denen ein Fahrzeug alarmiert ist, ab Werk 0 Prozent. Dort lässt sich das Beenden auch ganz abschalten

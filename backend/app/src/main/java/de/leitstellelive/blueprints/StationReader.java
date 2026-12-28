@@ -106,6 +106,8 @@ class StationReader {
         NAME_HINTS.put("abschlepp", "betriebshof");
     }
 
+    private static final Map<String, List<String>> SHORT_FORMS = Map.of("Abrollbehälter", List.of("AB"), "Anhänger", List.of("Anh", "FwA"));
+
     /** @param sure eigener Name des Typs oder eine eindeutige andere Schreibweise */
     private record Alias(List<String> tokens, String key, boolean sure) {
         int length() {
@@ -317,6 +319,12 @@ class StationReader {
     private void add(Map<List<String>, Alias> found, String key, String shortName, String name) {
         put(found, new Alias(tokens(shortName), key, true), true);
         put(found, new Alias(tokens(name), key, true), true);
+        // Listen kürzen gern nur das erste Wort: „AB-Atem- und Strahlenschutz“, „FwA-Mehrzweckboot“.
+        SHORT_FORMS.forEach((word, forms) -> {
+            if (name.startsWith(word + " ")) {
+                forms.forEach(form -> put(found, new Alias(tokens(form + name.substring(word.length())), key, true), false));
+            }
+        });
         for (String other : others.getOrDefault(key, List.of())) {
             List<String> tokens = tokens(other);
             // Ein einzelnes Kürzel wie „LF“ kann vieles sein.
