@@ -2,7 +2,7 @@ import { ref } from 'vue'
 import { request } from './lib/api'
 
 /** Weitere Websites des Spiels mit eigener Adresse, Forum, Wiki und News. Der Server nennt nur, was gerade erreichbar ist. */
-export const subsites = ref<{ forum?: string; wiki?: string; news?: string }>({})
+export const subsites = ref<{ forum?: string; wiki?: string; news?: string; donation?: string }>({})
 
 const load = async () => { subsites.value = await request<typeof subsites.value>('GET', '/api/v1/site/links').catch(() => subsites.value) }
 let started = false

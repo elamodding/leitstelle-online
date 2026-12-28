@@ -1,5 +1,35 @@
 # Changelog
 
+## 0.100.0
+
+Leitstelle-Live hat jetzt eine Spendenseite. Wer das Spiel freiwillig unterstützen möchte, findet dort alle Wege dazu. Außerdem legt das Spiel die Credits eigener Einsätze jetzt genauer fest und zeigt sie schon beim Bauen.
+
+Stand 2026-12-28.
+
+### Für Spieler
+
+Den Link „Spenden“ siehst du im Spiel links in der Leiste, sobald die Seite geöffnet ist. Lesen kannst du sie ohne Anmeldung, auch am Handy.
+
+- **Ganz ohne Gegenleistung:** Für eine Spende bekommst du im Spiel nichts, weder Credits noch Fahrzeuge noch einen Rang. Alle spielen unter denselben Bedingungen, und das Spiel bleibt kostenlos
+- **So läuft es ab:** Auf der Seite steht, wofür das Geld gebraucht wird, wer es bekommt und wie du spenden kannst. Ein Knopf führt zum jeweiligen Anbieter und zeigt vorher, wohin. Bankdaten kopierst du mit einem Klick
+- **Deine Daten:** Bezahlt wird beim Anbieter. Das Spiel fragt keine Zahlungsdaten ab und erfährt nicht, ob dein Konto gespendet hat
+- **Ziel:** Hat das Team eins eingetragen, zum Beispiel für die Serverkosten eines Monats, zeigt ein Balken, wie weit es erreicht ist und von welchem Tag der Stand ist
+
+**Eigene Einsätze: Das Spiel legt die Credits fest**
+
+Baust du unter „Übersicht“ → „Eigene Einsätze“ einen Einsatz, bestimmt das Spiel aus deinen Angaben, wie viele Credits er bringt. Eintragen kannst du sie nicht, ändern kann sie nur das Team.
+
+- **Sofort zu sehen:** Bei „Bedarf“, „Personen“, „Verlauf“ und „Prüfen“ steht die Vergütung jetzt unten dabei und rechnet mit, während du baust. Bisher kam sie erst ganz am Ende, nach dem Speichern
+- **Woraus sie entsteht:** Ein Klick darauf zeigt, wie viel Fahrzeuge, Arbeitszeit, Ausbildungen, Verletzte und Festgenommene ausmachen und was jede Nachforderung zusätzlich bringt
+- **Gerechter berechnet:** Verlangte Mengen wie Löschwasser, Schaummittel oder warme Mahlzeiten zählen jetzt mit. Wer 60.000 Liter verlangt, braucht dafür mehrere Fahrzeuge, und das wird bezahlt. Auch jeder weitere Verletzte bringt mehr. Kommen Verletzte nur selten vor, zählen sie entsprechend weniger. Einsätze, die schon in der Galerie stehen, behalten ihre Credits. Eigene Entwürfe bekommen den neuen Wert beim nächsten Speichern oder Einreichen
+
+### Für das Team
+
+- **Einrichten:** Der Owner findet die Seite unter „Betrieb“ → „Spendenseite“. Dort schreibt er den Text und trägt ein, wer das Geld bekommt und wie gespendet werden kann, zum Beispiel mit einem PayPal-Link oder einer Bankverbindung. Auch Ziel und Adresse der Seite stehen dort
+- **Zu Beginn geschlossen:** Öffnen lässt sich die Seite erst, wenn Empfänger und mindestens ein Weg eingetragen sind
+- **Nur für den Owner:** Andere Teammitglieder können die Seite nicht ändern, damit niemand Spenden auf ein anderes Konto umleitet
+- **Credits eigener Einsätze:** Unter „Moderation“ kannst du die berechnete Vergütung eines Spieler-Einsatzes weiterhin beim Freigeben oder später ändern. Reicht jemand eine neue Fassung ein, siehst du jetzt, wenn sie eine andere Vergütung hat als die freigegebene. So geht ein von dir gesetzter Wert nicht unbemerkt verloren. Wie hoch das Spiel allgemein rechnet, stellst du unter „Einnahmen“ mit „Eigene Einsätze der Spieler: berechnete Vergütung“ ein
+
 ## 0.99.1
 
 Am Handy und am Tablet kommst du jetzt aus jedem Menü wieder heraus.

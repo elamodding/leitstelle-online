@@ -2,7 +2,7 @@ import { request, requestFile, upload } from '@/lib/api'
 import type { OwnMissionEntry, OwnVideos, AllianceBoard, EarnedMedal, ForumPost, HolidayKey, Medal, AllianceAd, AllianceEvents, AllianceFunds, AllianceImageKind, AllianceProfile as OwnProfile, RankDraft as AllianceRankDraft, Article, Booster, Building, CreatorPlan, DutyHours, GalleryEntry, SoundGalleryEntry, GameEvent, GlobalSchool, Gift, PersonKind, ProjectKind, Ticket, TicketImage, TicketState, SpecialReward, StagingArea, TicketThread, Transaction, RefitKind, Vehicle } from '@/lib/types'
 import type { InsightChoices, Report } from './insights'
 import type {
-  ForumBoardAdmin, ForumDraft, ForumState, WikiDraft, WikiHits, WikiState, NewsSiteState, PostCase, SubsiteState, AdminPopup, AllianceFilter, AllianceSearch, PlayerBalance, PlayerFilter, VideoState, VideoUsage, AdminOverview, AdminTask, PlayerSearch, SearchHit, OwnMissionWork,
+  ForumBoardAdmin, ForumDraft, ForumState, WikiDraft, WikiHits, WikiState, DonationState, NewsSiteState, PostCase, SubsiteState, AdminPopup, AllianceFilter, AllianceSearch, PlayerBalance, PlayerFilter, VideoState, VideoUsage, AdminOverview, AdminTask, PlayerSearch, SearchHit, OwnMissionWork,
   Account, Address, AdminDevice, AdminSession, HolidayOverview, HolidayPlan, GlobalArea, GlobalSchoolDraft, AiAttempt, AiState, SpeechChoices, SpeechState, LoginsState, SiteState, MailState, MilestoneOverview, MilestonePlan, MedalOverview, QuestAdminOverview, QuestPlan, NewsletterAdmin, RadioLines, DiscordGiveaway, DiscordQuestion, QuestionTrial, DiscordMode, DiscordOptions, DiscordPortal, DiscordState, DiscordTikTok, ServerUsage, UsageSample, AllianceDetail, AllianceImage, AllianceRow, Announcement, AuditEntry, BoosterGrant, BoosterOverview, CreatorAdminCode, CreatorOverview, CreatorPlayer, BulkOverview, BulkRequest,
   Callsigns, CallsignScheme, Choices, Communication, ContentData, ContentItem, ContentKind, ContentVersion, DashboardData,
   DeployRequest, Deployment, Economy, EventDraft, EventRow, EventTemplate, GraphicsWork, SoundsWork, Icon, IpBlock, Login, LoginKind,
@@ -10,6 +10,7 @@ import type {
   Position, ProfileCase, Release, Requirement, Restrictions, Role, ServerLog, ServerState, Setting, SettingValues, Situation, Suspicion, SystemOverview,
   RankDraft, RankOverview, StaffRole, Team, TextList, TicketCounts, TicketFilter, TicketOptions, TicketPresence, TicketTemplate, TicketValues, UploadedImage, UploadedSound,
 } from './types'
+import type { DonationPage } from '@/donation/types'
 
 const ROOT = '/api/v1/admin'
 const get = <T>(path: string) => request<T>('GET', ROOT + path)
@@ -276,6 +277,10 @@ export const adminApi = {
   newsSite: () => get<NewsSiteState>('/news-site'),
   newsSiteOptions: (body: { open: boolean }) => put<NewsSiteState>('/news-site/options', body),
   newsSiteAddress: (body: { address: string; shown: string }) => put<NewsSiteState>('/news-site/address', body),
+  donation: () => get<DonationState>('/donation'),
+  saveDonation: (body: { open: boolean; page: DonationPage }) => put<DonationState>('/donation', body),
+  donationAddress: (body: { address: string; shown: string }) => put<DonationState>('/donation/address', body),
+  checkDonation: () => post<SubsiteState>('/donation/address/check'),
   checkNewsSite: () => post<SubsiteState>('/news-site/address/check'),
   deleteNews: (id: number) => remove(`/communication/news/${id}`),
   sendMessage: (body: { allianceId?: number; rankFrom?: number; rankTo?: number; names?: string[]; title: string; text: string }) =>

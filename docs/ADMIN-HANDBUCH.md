@@ -134,6 +134,7 @@ Nach dem Wiedereinschalten sehen Spieler die Schilder im Verbund, sobald sie neu
 | Sicherheit | Auffälligkeiten | Auffälligkeiten, Adressen, Anmeldungen, IP-Sperren |
 | System | Wartung | Wartung, Warteschlange, Backups, Spieleinstellungen |
 | Server und KI | nur Owner | KI, Discord-Bot, E-Mail, Anmeldung, Dienste, Auslastung, Updates, Domain, Speicher, Straßendaten, Protokolle |
+| Spendenseite | nur Owner | Text, Wege zum Spenden, Empfänger und Ziel der Spendenseite |
 | Audit-Log | Audit-Log ansehen | Nachvollziehen aller Änderungen |
 | Team und Rechte | nur Owner | Teamkonten, Teamränge, Rechte, zweiter Faktor |
 
@@ -841,6 +842,19 @@ Unter „Kommunikation“ → „Forum“. Es ist eine eigene Webseite, die Spie
 - **Abgleich pausieren:** Ist er aus, wirken Löschungen auf Discord nicht im Web. Schaltest du ihn wieder ein, kommt dort Gelöschtes aus dem Web noch einmal an. Nur einen einzeln gelöschten ersten Beitrag kann der Bot auf Discord nicht ersetzen, im Web bleibt er stehen
 - **Moderieren:** Direkt im Forum heftest du Themen an, schließt, verschiebst oder löschst sie. Gemeldete Beiträge stehen unter „Moderation“. Dafür brauchst du das Recht für Meldungen und einen im Admin-Bereich bestätigten Code. Fehlt er, sagt dir das Forum, was zu tun ist. Beiträge von Teammitgliedern mit gleichem oder höherem Rang ändert nur der Owner
 - **Grenzen:** „System“ → „Spieleinstellungen“ → „Forum“
+
+### Spendenseite
+
+Unter „Betrieb“ → „Spendenseite“, nur für den Owner. Die Seite sammelt freiwillige Spenden mit echtem Geld und verspricht keine Gegenleistung im Spiel.
+
+- **Text:** Warum ihr um Spenden bittet und wofür ihr sie braucht, mit Formatierung und Vorschau
+- **Wege zum Spenden:** Bis zu acht, jeder mit Namen und entweder einer Adresse beim Anbieter oder Angaben wie einer Bankverbindung. Die Reihenfolge auf der Seite ist dieselbe wie hier
+- **Empfänger:** Wer das Geld bekommt. Der Haken für Spendenquittungen ist nur richtig, wenn der Empfänger als gemeinnützig anerkannt ist. Ohne ihn steht auf der Seite, dass es keine gibt. Die Adressen von Impressum und Datenschutzerklärung erscheinen als Links unten auf der Seite
+- **Ziel:** Freiwillig. Den Stand tragt ihr von Hand nach, denn das Spiel sieht keine Zahlungen. Auf der Seite steht dazu ein Tag. Ohne Angabe ist es der heutige
+- **Öffnen:** Geht erst mit Empfänger und mindestens einem Weg. Solange die Seite geschlossen ist, fehlt der Link im Spiel
+- **Adresse:** Ab Werk „donation.“ vor der Domain des Spiels, eingerichtet wird sie wie beim Forum
+
+Jede Änderung steht mit ihrem Inhalt im Audit-Log, also auch eine Bankverbindung oder Anschrift. Lesen können sie dort alle mit dem Recht für das Audit-Log.
 
 ### News-Website
 

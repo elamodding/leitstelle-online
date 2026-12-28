@@ -11,7 +11,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
-import java.util.function.BiPredicate;
 
 /** Was in einem Einsatz stehen darf, den ein Spieler baut, und was er einbringt. Die Vergütung bestimmt nie der Spieler selbst. */
 final class OwnMissionRules {
@@ -21,10 +20,13 @@ final class OwnMissionRules {
     private static final int DEFAULT_WEIGHT = 15;
     private static final int MAX_LIST = 12;
     private static final int MAX_FOLLOWING = 5;
+    private static final int MAX_READ = 20;
     private static final int MAX_VEHICLES = 40;
     private static final int MAX_PERSONNEL = 300;
     private static final int MAX_AMOUNT = 1_000_000;
     private static final int CREW = 6;
+    private static final int MAX_TRAINED = 20;
+    private static final int MAX_PERSONS = 10;
     /** Weniger hat jedes Löschfahrzeug vielfach, damit wäre die Arbeit im Nu getan. */
     private static final int MIN_PUMP = 400;
     private static final List<String> FIELDS = List.of("keyword", "org", "description", "call", "requirements", "durationSeconds", "unlock",
@@ -55,9 +57,9 @@ final class OwnMissionRules {
     /**
      * Nur bekannte Felder, mit eigenem Schlüssel, einheitlichen Bezeichnungen und ausgerechneter Vergütung.
      *
-     * @param together ob es ein Fahrzeug mit beiden Funktionen gibt
+     * Was der Spieler als Vergütung mitschickt, zählt nicht.
      */
-    static ObjectNode clean(JsonNode input, String key, double creditsFactor, BiPredicate<String, String> together) {
+    static ObjectNode clean(JsonNode input, String key, double creditsFactor, Fleet fleet) {
         ObjectNode result = JsonNodeFactory.instance.objectNode();
         result.put("key", key);
         for (String field : FIELDS) {
@@ -77,13 +79,16 @@ final class OwnMissionRules {
         }
         result.put("weight", Math.max(1, Math.min(MAX_WEIGHT, result.path("weight").asInt(DEFAULT_WEIGHT))));
         label(result.path("requirements"));
+        Pay pay = pay(result, creditsFactor, fleet);
+        int i = 0;
         for (JsonNode more : result.path("reinforcements")) {
             if (more instanceof ObjectNode node) {
                 label(node.path("requirements"));
-                node.put("credits", round(300 * units(node.path("requirements"), together) * creditsFactor));
+                node.put("credits", pay.reinforcements.get(i));
             }
+            i++;
         }
-        result.put("credits", pay(result, creditsFactor, together));
+        result.put("credits", pay.credits);
         return result;
     }
 
@@ -95,29 +100,94 @@ final class OwnMissionRules {
         }
     }
 
+    /** Was die Fahrzeuge des Spiels können. */
+    interface Fleet {
+        /** Ob ein Fahrzeug beide Funktionen zugleich erfüllen kann. */
+        boolean together(String role, String other);
+
+        /** So viel bringt das stärkste Fahrzeug mit seinem Anhänger oder Aufbau von einer Menge mit, 0 = keins. */
+        long most(String capability);
+    }
+
+    /** @param label wofür @param credits gerundet auf ganze Credits */
+    public record Part(String label, long credits) {
+    }
+
+    /** @param reinforcements zusätzliche Vergütung je Nachforderung, in ihrer Reihenfolge */
+    public record Pay(long credits, List<Part> parts, List<Long> reinforcements) {
+    }
+
     /**
-     * Übliche Vergütung eines Einsatzes dieser Größe. Die Zahlen beschreiben die mitgelieferten Einsätze: so viel je Fahrzeug, je Minute und
-     * je Ausbildung.
+     * Übliche Vergütung eines Einsatzes dieser Größe. Die Zahlen beschreiben die mitgelieferten Einsätze: so viel je Fahrzeug, je Minute,
+     * je Ausbildung und je Verletztem.
      */
-    static long pay(JsonNode data, double factor, BiPredicate<String, String> together) {
-        double units = units(data.path("requirements"), together);
+    static Pay pay(JsonNode data, double factor, Fleet fleet) {
+        double units = units(data.path("requirements"), fleet);
         double minutes = Math.max(0, Math.min(86_400, data.path("durationSeconds").asInt())) / 60.0;
-        double sum = 490 * units + minutes * (135 + 9.6 * units) + 105 * count(data.path("requirements"), "training", 20)
-                + (data.path("patients").path("max").asInt() > 0 ? 165 : 0) + (data.path("prisoners").path("max").asInt() > 0 ? 165 : 0);
-        return round(sum * factor);
+        long trained = count(data.path("requirements"), "training", MAX_TRAINED);
+        Map<String, Double> parts = new LinkedHashMap<>();
+        parts.put((long) units == 1 ? "1 Fahrzeug" : (long) units + " Fahrzeuge", 490 * units);
+        parts.put("Arbeit am Einsatzort", minutes * (135 + 9.6 * units));
+        parts.put("Ausbildungen", 105.0 * trained);
+        parts.put("Verletzte", people(data.path("patients"), 45));
+        parts.put("Festgenommene", people(data.path("prisoners"), 0));
+        List<Long> more = new ArrayList<>();
+        for (JsonNode r : data.path("reinforcements")) {
+            more.add(round(300 * units(r.path("requirements"), fleet) * factor));
+        }
+        return new Pay(round(parts.values().stream().mapToDouble(Double::doubleValue).sum() * factor),
+                parts.entrySet().stream().map(e -> new Part(e.getKey(), Math.round(e.getValue() * factor))).filter(e -> e.credits > 0).toList(), more);
+    }
+
+    /** Was Personen im Mittel einbringen: Ist es unwahrscheinlich, dass jemand da ist, zählt es entsprechend weniger. */
+    private static double people(JsonNode group, double further) {
+        int max = Math.min(MAX_PERSONS, group.path("max").asInt());
+        if (max <= 0) {
+            return 0;
+        }
+        int min = Math.max(1, Math.min(max, group.path("min").asInt()));
+        double probability = Math.max(0, Math.min(1, group.path("probability").asDouble(1)));
+        return probability * (165 + further * ((min + max) / 2.0 - 1));
+    }
+
+    /** Mehr nimmt das Spiel gar nicht erst an, sonst dauert schon das Ausrechnen zu lange. */
+    static boolean isTooLong(JsonNode data) {
+        if (data.path("requirements").size() > MAX_READ || data.path("reinforcements").size() > MAX_READ) {
+            return true;
+        }
+        for (JsonNode more : data.path("reinforcements")) {
+            if (more.path("requirements").size() > MAX_READ) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static long round(double credits) {
         return Math.max(0, Math.min(1_000_000, 50 * Math.round(credits / 50)));
     }
 
-    /** So viele Fahrzeuge braucht es mindestens. */
-    private static double units(JsonNode requirements, BiPredicate<String, String> together) {
-        return Math.max(1, Math.max(vehicles(requirements, together), Math.ceil(count(requirements, "personnel", MAX_PERSONNEL) / (double) CREW)));
+    /** So viele Fahrzeuge braucht es mindestens: für die Funktionen, für die Leute und für die größte verlangte Menge. */
+    private static double units(JsonNode requirements, Fleet fleet) {
+        double crews = Math.ceil(count(requirements, "personnel", MAX_PERSONNEL) / (double) CREW);
+        return Math.max(1, Math.max(vehicles(requirements, fleet), Math.max(crews, carriers(requirements, fleet))));
+    }
+
+    /** So viele der stärksten Fahrzeuge bringen die verlangten Mengen mit. Dasselbe Fahrzeug kann mehrere mitbringen, deshalb zählt nur die größte. */
+    private static long carriers(JsonNode requirements, Fleet fleet) {
+        long result = 0;
+        for (JsonNode r : requirements) {
+            if (r.path("type").asText().equals("capability")) {
+                long most = fleet.most(r.path("key").asText());
+                long amount = Math.max(0, Math.min(MAX_AMOUNT, r.path("amount").asLong()));
+                result = Math.max(result, most > 0 ? (amount + most - 1) / most : 0);
+            }
+        }
+        return Math.min(MAX_VEHICLES, result);
     }
 
     /** Kann ein Fahrzeug zwei verlangte Funktionen zugleich erfüllen, zählt nur die mit der größeren Anzahl. */
-    private static long vehicles(JsonNode requirements, BiPredicate<String, String> together) {
+    private static long vehicles(JsonNode requirements, Fleet fleet) {
         Map<String, Long> wanted = new TreeMap<>();
         for (JsonNode r : requirements) {
             if (r.path("type").asText().equals("vehicle")) {
@@ -127,7 +197,7 @@ final class OwnMissionRules {
         List<String> apart = new ArrayList<>();
         long sum = 0;
         for (String role : wanted.keySet().stream().sorted((a, b) -> Long.compare(wanted.get(b), wanted.get(a))).toList()) {
-            if (apart.stream().noneMatch(other -> together.test(role, other))) {
+            if (apart.stream().noneMatch(other -> fleet.together(role, other))) {
                 apart.add(role);
                 sum += wanted.get(role);
             }
@@ -198,8 +268,8 @@ final class OwnMissionRules {
             if (persons.isObject() && (persons.path("treatmentSeconds").asInt() < 10 || persons.path("treatmentSeconds").asInt() > 1800)) {
                 return "Die Versorgung einer Person dauert zwischen 10 Sekunden und 30 Minuten.";
             }
-            if (persons.isObject() && persons.path("max").asInt() > 10) {
-                return "Mehr als 10 Personen gehen nicht.";
+            if (persons.isObject() && persons.path("max").asInt() > MAX_PERSONS) {
+                return "Mehr als " + MAX_PERSONS + " Personen gehen nicht.";
             }
         }
         if (data.path("patients").isObject() && data.path("patients").path("departments").isEmpty()) {
@@ -275,8 +345,8 @@ final class OwnMissionRules {
                     }
                 }
                 case "training" -> {
-                    if (r.path("count").asLong() > 20) {
-                        return "Mehr als 20 Ausgebildete gehen nicht.";
+                    if (r.path("count").asLong() > MAX_TRAINED) {
+                        return "Mehr als " + MAX_TRAINED + " Ausgebildete gehen nicht.";
                     }
                 }
                 case "capability" -> {

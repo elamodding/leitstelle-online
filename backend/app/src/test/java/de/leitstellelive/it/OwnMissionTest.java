@@ -153,6 +153,71 @@ class OwnMissionTest extends AdminFixtures {
         assertThat(own(player, build(player, apart)).get("data").get("credits").asLong()).isGreaterThan(one);
     }
 
+    private JsonNode pay(Client player, ObjectNode data) {
+        Response response = player.post(API + "/pay", Map.of("data", data));
+        ok(response);
+        return response.body();
+    }
+
+    @Test
+    void theGameSetsThePayFromTheDemands() {
+        Client player = rich();
+        ObjectNode plain = draft("Vergütung");
+        long base = pay(player, plain).get("credits").asLong();
+        assertThat(base).as("wie nach dem Speichern, der mitgeschickte Wert zählt nicht")
+                .isEqualTo(own(player, build(player, plain)).get("data").get("credits").asLong()).isLessThan(999_999);
+
+        ObjectNode water = draft("Viel Wasser");
+        ((ObjectNode) water.get("requirements").get(1)).put("amount", 60_000);
+        assertThat(pay(player, water).get("credits").asLong()).as("so viel Wasser braucht mehrere Fahrzeuge").isGreaterThan(base);
+
+        ObjectNode one = draft("Ein Verletzter");
+        one.putObject("patients").put("max", 1);
+        ObjectNode five = draft("Fünf Verletzte");
+        five.putObject("patients").put("max", 5);
+        long hurt = pay(player, one).get("credits").asLong();
+        assertThat(hurt).isGreaterThan(base);
+        assertThat(pay(player, five).get("credits").asLong()).isGreaterThan(hurt);
+
+        ObjectNode more = draft("Mit Nachforderung");
+        more.putArray("reinforcements").addObject().put("credits", 500_000).set("requirements", plain.get("requirements"));
+        JsonNode result = pay(player, more);
+        assertThat(result.get("reinforcements").get(0).asLong()).isBetween(50L, 5000L);
+        assertThat(result.get("parts").get(0).get("label").asText()).isEqualTo("1 Fahrzeug");
+        ok(player.post(API + "/pay", Map.of("data", Map.of())));
+
+        ObjectNode rare = draft("Fast nie ein Verletzter");
+        rare.putObject("patients").put("min", 0).put("max", 10).put("probability", 0.01);
+        assertThat(pay(player, rare).get("credits").asLong()).as("seltene Verletzte bringen kaum etwas").isLessThanOrEqualTo(base + 50);
+
+        ObjectNode huge = draft("Zu viel");
+        for (int i = 0; i < 500; i++) {
+            huge.withArray("requirements").addObject().put("type", "vehicle").put("role", "R" + i).put("count", 1);
+        }
+        assertThat(player.post(API + "/pay", Map.of("data", huge)).status()).isEqualTo(400);
+        assertThat(player.post(API, Map.of("data", huge)).status()).isEqualTo(400);
+    }
+
+    @Test
+    void submittingCountsThePayAgainAndTheTeamSeesTheOldOne() {
+        Client player = rich();
+        long id = build(player, draft("Neu gerechnet"));
+        long right = own(player, id).get("data").get("credits").asLong();
+        db.sql("UPDATE own_missions SET data_json = jsonb_set(data_json, '{credits}', '90000') WHERE id = :id").param("id", id).update();
+        ok(player.post(API + "/" + id + "/submission", Map.of("consent", false)));
+        assertThat(own(player, id).get("data").get("credits").asLong()).isEqualTo(right);
+
+        db.sql("UPDATE own_missions SET state = 'APPROVED', data_json = jsonb_set(data_json, '{credits}', '350') WHERE origin_id = :id").param("id", id).update();
+        assertThat(own(player, id).get("credits").asLong()).as("was in der Galerie gilt").isEqualTo(350);
+        ok(player.post(API + "/" + id + "/submission", Map.of("consent", false)));
+        JsonNode pending = admin(Role.ADMIN).get("/api/v1/admin/moderation/own-missions").body().get("pending");
+        assertThat(pending).anySatisfy(m -> {
+            assertThat(m.get("data").get("keyword").asText()).isEqualTo("Neu gerechnet");
+            assertThat(m.get("credits").asLong()).isEqualTo(350);
+            assertThat(m.get("data").get("credits").asLong()).isEqualTo(right);
+        });
+    }
+
     @Test
     void aTrialRunsWithoutCredits() {
         Client player = rich();

@@ -2,7 +2,7 @@ import type { MissionContent } from '@/admin/types'
 import type { RealStationGroup, OwnVideos,
   AllianceFunds, BoosterKind, GoalKind, ProjectKind,
 } from './types'
-import type { OwnMissionChoices, OwnMissionEntry, OwnMissionOverview,
+import type { OwnMissionChoices, OwnMissionEntry, OwnMissionOverview, OwnMissionPay,
   Bank, PlanOverview, BoardSummary, MissionBoard, Puzzle, PuzzleOutcome, Blueprint, StationDraft, StationReading, StationWish, ClinicDetail, ClinicOverview, Market, PlannedSite, PriceRange, AllianceBoard, DateAnswer, ForumThread, Friend, MedalProgress, PlayerCard,
   NoteKind,
   PatrolRoute,
@@ -323,6 +323,8 @@ export const api = {
     request<PossiblePage>('GET', `/api/v1/missions/possible?${new URLSearchParams({ filter, org, q: text, offset: String(offset) })}`),
   ownMissions: () => request<OwnMissionOverview>('GET', '/api/v1/own-missions'),
   ownMissionChoices: () => request<OwnMissionChoices>('GET', '/api/v1/own-missions/choices'),
+  /** Was ein Einsatz mit diesen Angaben bringt. Speichert nichts. */
+  ownMissionPay: (data: MissionContent) => request<OwnMissionPay>('POST', '/api/v1/own-missions/pay', { data }),
   createOwnMission: (data: MissionContent) => request<{ id: number; overview: OwnMissionOverview }>('POST', '/api/v1/own-missions', { data }),
   saveOwnMission: (id: number, data: MissionContent, base: string) => request<OwnMissionOverview>('PUT', `/api/v1/own-missions/${id}`, { data, base }),
   deleteOwnMission: (id: number) => request<OwnMissionOverview>('DELETE', `/api/v1/own-missions/${id}`),

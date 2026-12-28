@@ -29,6 +29,7 @@ const find = () => { if (words.value.trim()) go(`/suche?q=${encodeURIComponent(w
 .bar { position: sticky; top: 0; z-index: 5; background: #000; border-bottom: 1px solid var(--line); }
 .bar .wrap { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding-block: 8px; }
 .brand { display: flex; align-items: center; gap: 10px; color: #fff; text-decoration: none; }
+.brand + .actions { margin-left: auto; }
 .brand img { height: 40px; mix-blend-mode: lighten; }
 .brand span { font: 700 22px/1 var(--font-head); }
 form { display: flex; flex: 1; gap: 4px; min-width: 180px; max-width: 420px; margin-left: auto; }

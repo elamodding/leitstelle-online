@@ -6,6 +6,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import de.leitstellelive.content.Catalog;
 import de.leitstellelive.content.Catalog.BuildingType;
 import de.leitstellelive.content.Catalog.MissionTemplate;
+import de.leitstellelive.content.Catalog.VehicleType;
 import de.leitstellelive.content.ContentService;
 import de.leitstellelive.content.ContentService.Change;
 import de.leitstellelive.core.ApiException;
@@ -24,6 +25,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.Locale;
 import java.util.Set;
 import java.util.function.Consumer;
@@ -51,18 +53,19 @@ public class OwnMissions {
      * @param inGame     steht im Spiel für alle
      */
     public record Own(long id, JsonNode data, String problem, boolean published, int users, String submission, String reason, boolean consent,
-                      boolean asked, boolean inGame, Instant updatedAt) {
+                      boolean asked, boolean inGame, Instant updatedAt, Long credits) {
     }
 
     /**
      * @param users   so viele Spieler haben ihn übernommen
      * @param update  ersetzt eine schon freigegebene Fassung
      * @param consent der Verfasser ist einverstanden, dass er ins Spiel für alle kommt
+     * @param credits Vergütung der freigegebenen Fassung, die er ersetzt
      * @param key     Schlüssel der Vorlage, sobald er dort steht
      * @param missing was dem Betrachter dafür noch fehlt, nur in der Galerie
      */
     public record Entry(long id, JsonNode data, long authorId, String author, int users, boolean adopted, boolean update, boolean consent,
-                        String key, Instant updatedAt, List<String> missing) {
+                        String key, Instant updatedAt, List<String> missing, Long credits) {
 
         public String keyword() {
             return data.path("keyword").asText();
@@ -102,7 +105,8 @@ public class OwnMissions {
             SELECT m.*, u.name AS author, o.consent AS allowed, o.template_key AS game_key,
                 (SELECT count(*) FROM own_mission_adoptions a JOIN users x ON x.id = a.user_id WHERE a.mission_id = m.id AND NOT x.social) AS users,
                 EXISTS (SELECT 1 FROM own_mission_adoptions a WHERE a.mission_id = m.id AND a.user_id = :viewer) AS adopted,
-                EXISTS (SELECT 1 FROM own_missions g WHERE g.origin_id = m.origin_id AND g.state = 'APPROVED' AND g.id <> m.id) AS known
+                EXISTS (SELECT 1 FROM own_missions g WHERE g.origin_id = m.origin_id AND g.state = 'APPROVED' AND g.id <> m.id) AS known,
+                (SELECT (g.data_json->>'credits')::bigint FROM own_missions g WHERE g.origin_id = m.origin_id AND g.state = 'APPROVED' AND g.id <> m.id) AS known_credits
             FROM own_missions m JOIN users u ON u.id = m.user_id JOIN own_missions o ON o.id = m.origin_id""";
 
     private final JdbcClient db;
@@ -137,7 +141,7 @@ public class OwnMissions {
     private Entry entry(ResultSet rs) throws SQLException {
         return new Entry(rs.getLong("id"), json.read(rs.getString("data_json"), JsonNode.class), rs.getLong("user_id"), rs.getString("author"),
                 rs.getInt("users"), rs.getBoolean("adopted"), rs.getBoolean("known"), rs.getBoolean("allowed"), rs.getString("game_key"),
-                Sql.instant(rs, "updated_at"), List.of());
+                Sql.instant(rs, "updated_at"), List.of(), rs.getObject("known_credits", Long.class));
     }
 
     private void requireActive() {
@@ -168,14 +172,15 @@ public class OwnMissions {
     public Overview overview(long userId) {
         requireActive();
         List<Own> own = db.sql("""
-                        SELECT o.*, w.state AS submission, w.reason AS answer, a.id AS published,
+                        SELECT o.*, w.state AS submission, w.reason AS answer, a.id AS published, (a.data_json->>'credits')::bigint AS published_credits,
                             (SELECT count(*) FROM own_mission_adoptions x JOIN users u ON u.id = x.user_id WHERE x.mission_id = a.id AND NOT u.social) AS users
                         FROM own_missions o LEFT JOIN own_missions w ON w.origin_id = o.id AND w.state IN ('PENDING', 'REJECTED')
                             LEFT JOIN own_missions a ON a.origin_id = o.id AND a.state = 'APPROVED'
                         WHERE o.user_id = :user AND o.state = 'OWN' ORDER BY o.id DESC""").param("user", userId)
                 .query((rs, i) -> new Own(rs.getLong("id"), json.read(rs.getString("data_json"), JsonNode.class), rs.getString("problem"),
                         Sql.nullableLong(rs, "published") != null, rs.getInt("users"), rs.getString("submission"), rs.getString("answer"),
-                        rs.getBoolean("consent"), rs.getObject("consent_asked_at") != null, isInGame(rs.getString("template_key")), Sql.instant(rs, "updated_at"))).list();
+                        rs.getBoolean("consent"), rs.getObject("consent_asked_at") != null, isInGame(rs.getString("template_key")), Sql.instant(rs, "updated_at"),
+                        rs.getObject("published_credits", Long.class))).list();
         List<Entry> adopted = db.sql(ENTRY + " JOIN own_mission_adoptions mine ON mine.mission_id = m.id AND mine.user_id = :viewer ORDER BY mine.created_at DESC")
                 .param("viewer", userId).query((rs, i) -> entry(rs)).list();
         return new Overview(own, withMissing(userId, adopted), settings.getLong("ownMissions.maxOwn"), settings.getLong("ownMissions.maxAdopted"), maxSeconds(),
@@ -200,7 +205,7 @@ public class OwnMissions {
         List<List<String>> missing = shortfall.of(userId, readable);
         return IntStream.range(0, entries.size()).mapToObj(i -> {
             Entry e = entries.get(i);
-            return new Entry(e.id, e.data, e.authorId, e.author, e.users, e.adopted, e.update, e.consent, isInGame(e.key) ? e.key : null, e.updatedAt, missing.get(i));
+            return new Entry(e.id, e.data, e.authorId, e.author, e.users, e.adopted, e.update, e.consent, isInGame(e.key) ? e.key : null, e.updatedAt, missing.get(i), e.credits);
         }).toList();
     }
 
@@ -249,17 +254,39 @@ public class OwnMissions {
     }
 
     private ObjectNode clean(JsonNode input, long origin) {
-        if (json.write(input).length() > MAX_CHARS) {
-            throw ApiException.badRequest("Der Einsatz ist zu umfangreich.");
-        }
-        ObjectNode data = OwnMissionRules.clean(input, PREFIX + origin, settings.getDouble("ownMissions.creditsFactor"), this::together);
+        requireShort(input);
+        ObjectNode data = OwnMissionRules.clean(input, PREFIX + origin, settings.getDouble("ownMissions.creditsFactor"), fleet);
         filter.requireClean(OwnMissionRules.texts(data));
         return data;
     }
 
-    /** Ob ein Fahrzeug beide Funktionen zugleich erfüllen kann. */
-    private boolean together(String role, String other) {
-        return catalog.vehicleTypes().stream().anyMatch(t -> t.hasRole(role) && t.hasRole(other));
+    private void requireShort(JsonNode input) {
+        if (OwnMissionRules.isTooLong(input) || json.write(input).length() > MAX_CHARS) {
+            throw ApiException.badRequest("Der Einsatz ist zu umfangreich.");
+        }
+    }
+
+    private final OwnMissionRules.Fleet fleet = new OwnMissionRules.Fleet() {
+        @Override
+        public boolean together(String role, String other) {
+            return catalog.vehicleTypes().stream().anyMatch(t -> t.hasRole(role) && t.hasRole(other));
+        }
+
+        @Override
+        public long most(String capability) {
+            Map<String, Long> alone = catalog.vehicleTypes().stream().filter(VehicleType::active)
+                    .collect(Collectors.toMap(VehicleType::key, t -> t.capabilities().path(capability).asLong()));
+            long carried = catalog.equipmentTypes().stream().filter(e -> e.active() && e.capabilities().path(capability).asLong() > 0)
+                    .mapToLong(e -> e.capabilities().path(capability).asLong() + e.carriers().stream().mapToLong(c -> alone.getOrDefault(c, 0L)).max().orElse(0)).max().orElse(0);
+            return Math.max(carried, alone.values().stream().mapToLong(Long::longValue).max().orElse(0));
+        }
+    };
+
+    /** Was der Einsatz mit diesen Angaben bringt, auch halb fertig. Speichert nichts. */
+    public OwnMissionRules.Pay pay(JsonNode input) {
+        requireActive();
+        requireShort(input);
+        return OwnMissionRules.pay(input, settings.getDouble("ownMissions.creditsFactor"), fleet);
     }
 
     private String problem(ObjectNode data) {
@@ -314,8 +341,9 @@ public class OwnMissions {
     @Transactional
     public void submit(long userId, long id, boolean consent) {
         begin(userId);
+        // Seit dem letzten Speichern kann sich geändert haben, was das Spiel für diesen Einsatz zahlt.
+        store(id, requireComplete(userId, id));
         ObjectNode data = requireComplete(userId, id);
-        filter.requireClean(OwnMissionRules.texts(data));
         db.sql("UPDATE own_missions SET consent = :consent WHERE id = :id").param("consent", consent).param("id", id).update();
         boolean waiting = db.sql("DELETE FROM own_missions WHERE origin_id = :id AND state IN ('PENDING', 'REJECTED') RETURNING state")
                 .param("id", id).query(String.class).list().contains("PENDING");

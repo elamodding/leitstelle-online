@@ -1829,7 +1829,7 @@ Zum Beginn entsteht ein gewöhnlicher Einsatz, und die erste Schicht wird alarmi
 
 ## Einsätze der Spieler
 
-Schalter `ownMissions`. Alle Pfade unter `/api/v1/own-missions`. Aufrufe, die etwas ändern, antworten mit der Übersicht.
+Schalter `ownMissions`. Alle Pfade unter `/api/v1/own-missions`. Aufrufe, die etwas ändern, antworten mit der Übersicht. Die Vergütung (`credits`) berechnet immer der Server, mitgeschickte Werte zählen nur in den Aufrufen des Teams. `POST /pay` mit `{ "data" }` rechnet sie für einen Entwurf aus, ohne zu speichern: `{ "credits", "parts": [{ "label", "credits" }], "reinforcements": [Credits je Nachforderung] }`. Zu lange Listen beantworten Speichern und `/pay` mit `400`. Beim Einreichen rechnet der Server noch einmal. In der Übersicht und in der Prüfung steht unter `credits` die Vergütung der freigegebenen Fassung, falls es eine gibt.
 
 | Aufruf | Wirkung |
 |---|---|
@@ -1977,6 +1977,12 @@ Ortsdaten noch eingelesen werden.
 `GET /api/v1/site/wiki/**` liefert dieselben Seiten als HTML für Suchmaschinen, dazu `robots.txt` und `sitemap.xml`.
 
 Verwaltung unter `/api/v1/admin/wiki` (Recht „Kommunikation“, die Adresse ändert nur `SYSTEM`): `GET`, `PUT /options`, `PUT /address`, `POST /address/check`, `GET /search?q=`, `POST /articles`, `PUT /articles/{id}`, `DELETE /articles/{id}`.
+
+## Spendenseite
+
+`GET /api/v1/donation` ist öffentlich und liefert `open`, `game`, `forum` und, solange die Seite geöffnet ist, `page` mit `text`, `operator`, `receipts`, `imprint`, `privacy`, `ways` und `goal`. `GET /api/v1/site/donation/**` liefert sie als HTML für Suchmaschinen, dazu `robots.txt` und `sitemap.xml`.
+
+Verwaltung unter `/api/v1/admin/donation`, nur für den Owner: `GET`, `PUT` mit `open` und `page`, `PUT /address`, `POST /address/check`. Beträge sind ganze Euro. Der Tag des Stands (`goal.asOf`) ist ohne Angabe heute und nie in der Zukunft.
 
 ## News-Website
 

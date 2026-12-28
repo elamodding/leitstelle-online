@@ -48,7 +48,7 @@ public class MaintenanceFilter extends OncePerRequestFilter {
         if (path.startsWith("/api/v1/auth/register")) {
             return true;
         }
-        if (!path.startsWith("/api/v1/") || path.equals("/api/v1/config") || path.startsWith("/api/v1/site/") || path.startsWith("/api/v1/forum") || path.startsWith("/api/v1/wiki") || path.startsWith("/api/v1/news/web") || path.equals(NewsletterController.UNSUBSCRIBE) || path.startsWith("/api/v1/auth/")) {
+        if (!path.startsWith("/api/v1/") || path.equals("/api/v1/config") || path.startsWith("/api/v1/site/") || path.startsWith("/api/v1/forum") || path.startsWith("/api/v1/wiki") || path.startsWith("/api/v1/news/web") || path.equals("/api/v1/donation") || path.equals(NewsletterController.UNSUBSCRIBE) || path.startsWith("/api/v1/auth/")) {
             return false;
         }
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
