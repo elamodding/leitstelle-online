@@ -24,6 +24,8 @@ CONF_FILE="$ETC/installer.conf"
 DONE_MARK="$ETC/installed"
 UPDATE_STATE="$ETC/update-laeuft"
 SITE=/etc/nginx/sites-available/leitstelle-live
+# Weitere Websites des Spiels, jede unter einer eigenen Subdomain. Das Backend kennt dieselbe Liste (Subsites).
+SUBSITES=(forum)
 DB=leitstelle_live
 # Spiel, Routing, Datenbank und Redis, nur auf diesem Rechner erreichbar.
 INTERNAL_PORTS='8080 8990 5432 6379'
@@ -243,6 +245,8 @@ load_conf() {
 }
 
 ram_gb() { awk '/MemTotal/ {printf "%d", ($2 + 524288) / 1048576}' /proc/meminfo; }
+# Beim Schreiben der Konfiguration gewürfelt, siehe setup_subsites.
+SUBSITE_MARK=$(tr -dc a-z0-9 < /dev/urandom | head -c 24 || true)
 has_ipv6() { [[ -s /proc/net/if_inet6 ]]; }
 has_domain() { [[ -n $DOMAIN && $DOMAIN != keine ]]; }
 own_port() { [[ -n $HTTP_PORT && $HTTP_PORT != 80 ]]; }
@@ -494,6 +498,123 @@ write_nginx_app() {
   fi
   sed -e "s|@RESOLVER@|${resolvers:-1.1.1.1}|" -e "s|@VERSION@|$VERSION|" -e "s|@BASE_URL@|$(base_url)|g" \
     "$TEMPLATES/nginx-app.conf" > /etc/nginx/leitstelle-live/app.conf
+  # Versionen vor 0.96.0 haben keine weiteren Websites. Nach einem Rollback bleiben deren Dateien einfach liegen.
+  [[ -f $TEMPLATES/nginx-subsite.conf ]] || return 0
+  # Das Backend soll immer die Adresse des Spiels sehen, nie die der Subdomain.
+  if has_domain; then
+    sed "s|^proxy_set_header Host .*|proxy_set_header Host $DOMAIN;|" /etc/nginx/leitstelle-live/proxy.conf > /etc/nginx/leitstelle-live/subsite-proxy.conf
+  else cp /etc/nginx/leitstelle-live/proxy.conf /etc/nginx/leitstelle-live/subsite-proxy.conf; fi
+  local page
+  for page in "${SUBSITES[@]}"; do
+    sed -e "s|@PAGE@|$page|g" -e "s|@MARK@|$SUBSITE_MARK|" "$TEMPLATES/nginx-subsite.conf" > "/etc/nginx/leitstelle-live/subsite-$page.conf"
+  done
+}
+
+subsite_host() { echo "$1.${DOMAIN#www.}"; }
+
+remove_subsite() { rm -f "/etc/nginx/sites-enabled/leitstelle-live-$1" "$SITE-$1"; }
+
+# Schreibt die Site-Datei einer Subdomain und nimmt sie wieder weg, wenn Nginx sie nicht annimmt.
+write_subsite() { # SEITE
+  local page=$1 host port=80
+  host=$(subsite_host "$page")
+  if own_port; then port=$HTTP_PORT; fi
+  sed -e "s|@SERVER_NAME@|$host|" -e "s|@PORT@|$port|" -e "s|@PAGE@|$page|" "$TEMPLATES/nginx-subsite-site.conf" > "$SITE-$page"
+  if own_port; then
+    # Wie beim Spiel kommt nur der Proxy durch, und von ihm stammt die Adresse des Besuchers.
+    sed -n '/if (\$leitstelle_from_proxy/,/real_ip_recursive/p' "$TEMPLATES/nginx-site-proxy.conf" > "$SITE-$page.neu"
+    sed -i -e "/server_name/r $SITE-$page.neu" "$SITE-$page"
+    rm "$SITE-$page.neu"
+  fi
+  has_ipv6 || sed -i '/listen \[::\]/d' "$SITE-$page"
+  ln -sfn "$SITE-$page" "/etc/nginx/sites-enabled/leitstelle-live-$page"
+  if ! nginx -t 2> /dev/null; then
+    remove_subsite "$page"
+    return 1
+  fi
+  systemctl reload nginx
+}
+
+# Nach einem Wechsel von Domain oder Port passen die alten Dateien nicht mehr und hielten Nginx an. setup_subsites legt sie neu an.
+drop_stale_subsites() {
+  local page file
+  for page in "${SUBSITES[@]}"; do
+    file="$SITE-$page"
+    [[ -e $file || -L /etc/nginx/sites-enabled/leitstelle-live-$page ]] || continue
+    if has_domain && grep -qsF "server_name $(subsite_host "$page");" "$file"; then
+      if own_port; then
+        if grep -qs leitstelle_from_proxy "$file" && grep -qsE "listen ${HTTP_PORT}[; ]" "$file"; then continue; fi
+      elif ! grep -qs leitstelle_from_proxy "$file"; then continue; fi
+    fi
+    remove_subsite "$page"
+  done
+}
+
+# Eine kaputte Nebenseite, zum Beispiel ohne ihr Zertifikat, darf das Spiel nicht aufhalten. Liegt es nicht an ihr, bleibt sie.
+drop_broken_subsites() {
+  local page linked=()
+  if nginx -t 2> /dev/null; then return; fi
+  for page in "${SUBSITES[@]}"; do
+    if [[ -L /etc/nginx/sites-enabled/leitstelle-live-$page ]]; then linked+=("$page"); fi
+  done
+  if ((${#linked[@]} == 0)); then return; fi
+  for page in "${linked[@]}"; do rm "/etc/nginx/sites-enabled/leitstelle-live-$page"; done
+  if nginx -t 2> /dev/null; then
+    for page in "${linked[@]}"; do
+      ln -s "$SITE-$page" "/etc/nginx/sites-enabled/leitstelle-live-$page"
+      nginx -t 2> /dev/null && continue
+      remove_subsite "$page"
+      warn "Die Seite $(subsite_host "$page") war kaputt und wurde abgeschaltet. Der Installer richtet sie mit --repair neu ein."
+    done
+  else
+    for page in "${linked[@]}"; do ln -s "$SITE-$page" "/etc/nginx/sites-enabled/leitstelle-live-$page"; done
+  fi
+}
+
+# Richtet die Subdomains ein. Klappt das bei einer nicht, läuft das Spiel trotzdem weiter.
+setup_subsites() {
+  local page host file
+  for page in "${SUBSITES[@]}"; do
+    host=$(subsite_host "$page") file="$SITE-$page"
+    if ! has_domain || [[ $DOMAIN != *.* ]]; then
+      remove_subsite "$page"
+      continue
+    fi
+    # Bedient Nginx die Adresse schon mit einer anderen Seite, bleibt sie unangetastet.
+    if grep -RlsE "^[^#]*server_name[^;]*[[:space:]]${host//./\\.}[;[:space:]]" /etc/nginx/sites-enabled /etc/nginx/conf.d | grep -qv "/leitstelle-live-$page$"; then
+      warn "$host gehört auf diesem Server schon zu einer anderen Seite und wurde nicht eingerichtet."
+      continue
+    fi
+    if own_port; then
+      if write_subsite "$page"; then info "https://$host ist vorbereitet. Leite die Adresse in deinem Proxy genauso weiter wie das Spiel, an Port $HTTP_PORT."
+      else warn "$host konnte nicht eingerichtet werden."; fi
+      continue
+    fi
+    # certbot hat TLS in die vorhandene Datei eingetragen, sie bleibt darum stehen.
+    if grep -qs ssl_certificate "$file" && grep -qF "server_name $host;" "$file" && nginx -t 2> /dev/null; then
+      certbot --nginx -d "$host" -m "$LE_EMAIL" --agree-tos --no-eff-email --redirect --non-interactive --keep-until-expiring > /dev/null 2>&1 ||
+        warn "Das Zertifikat für $host konnte nicht geprüft werden. Das vorhandene bleibt aktiv."
+      continue
+    fi
+    if ! write_subsite "$page"; then
+      warn "$host konnte nicht eingerichtet werden."
+      continue
+    fi
+    # Nur fragen, wenn die Adresse wirklich hierher führt. Let's Encrypt sperrt nach mehreren Fehlversuchen.
+    if [[ $(curl -fsS -m 10 "http://$host/.well-known/leitstelle-live" 2> /dev/null || true) != "$SUBSITE_MARK" ]]; then
+      remove_subsite "$page"
+      systemctl reload nginx
+      info "$host zeigt noch nicht auf diesen Server. Lege beim Anbieter der Domain einen A-Eintrag an und wähle danach im Admin-Bereich „Server und KI“ → „Domain und HTTPS“ → „Neu einrichten und reparieren“."
+    elif ! has_tls; then
+      ok "http://$host eingerichtet"
+    elif certbot --nginx -d "$host" -m "$LE_EMAIL" --agree-tos --no-eff-email --redirect --non-interactive --keep-until-expiring; then
+      ok "https://$host eingerichtet"
+    else
+      remove_subsite "$page"
+      systemctl reload nginx
+      warn "Für $host gab es kein Zertifikat. Ist Port 80 von außen erreichbar? Danach: Installer mit --repair starten."
+    fi
+  done
 }
 
 setup_nginx() {
@@ -516,7 +637,10 @@ setup_nginx() {
     fi
   fi
   write_nginx_app
+  drop_stale_subsites
   ln -sfn "$SITE" /etc/nginx/sites-enabled/leitstelle-live
+  # Vor der Prüfung, sonst verlöre das Spiel wegen einer Nebenseite sein TLS.
+  drop_broken_subsites
   # Eine funktionierende Datei bleibt stehen, weil certbot darin TLS eingetragen hat.
   local used wanted=80 template=nginx-site.conf
   used=$(sed -n 's/^# Eigener Port: //p' "$SITE" 2>/dev/null || true)
@@ -529,6 +653,7 @@ setup_nginx() {
     if own_port; then sed -i "1i # Eigener Port: $HTTP_PORT" "$SITE"; fi
     has_ipv6 || sed -i '/listen \[::\]/d' "$SITE"
   fi
+  drop_broken_subsites
   nginx -t 2>&1 | sed 's/^/  /'
   systemctl reload-or-restart nginx
   ok "Webserver ausgeliefert unter $(base_url)"
@@ -861,6 +986,7 @@ run_install() {
   setup_units
   setup_nginx
   setup_tls
+  setup_subsites
   setup_firewall
   setup_routing
   create_admin
@@ -917,6 +1043,7 @@ run_update() {
   if ((RESULT == 0)); then
     rm -f "$UPDATE_STATE"
     trap : INT TERM HUP
+    setup_subsites
     STEP=6
     refresh_geodata
     trap - INT TERM HUP
@@ -950,6 +1077,7 @@ apply_update() {
   install_release
   setup_units
   write_nginx_app
+  drop_broken_subsites
   nginx -t 2>&1 | sed 's/^/  /'
   systemctl reload nginx
   setup_routing
@@ -1004,6 +1132,7 @@ run_repair() {
   setup_units
   setup_nginx
   setup_tls
+  setup_subsites
   setup_firewall
   setup_maintenance_jobs
   install -m 755 "$TOOL" /usr/local/bin/leitstelle-live
@@ -1059,7 +1188,7 @@ run_uninstall() {
   systemctl disable -q --now leitstelle-live leitstelle-live-routing leitstelle-live-task.{path,service} leitstelle-live-info.path 2>/dev/null || true
   rm -f /etc/systemd/system/leitstelle-live{,-routing,-task,-info}.service /etc/systemd/system/leitstelle-live-{task,info}.path /etc/cron.d/leitstelle-live \
     /etc/logrotate.d/leitstelle-live /etc/nginx/sites-enabled/leitstelle-live "$SITE" \
-    /etc/nginx/conf.d/leitstelle-live.conf /usr/local/bin/leitstelle-live "$DONE_MARK"
+    /etc/nginx/sites-enabled/leitstelle-live-* "$SITE"-* /etc/nginx/conf.d/leitstelle-live.conf /usr/local/bin/leitstelle-live "$DONE_MARK"
   rm -rf "$TASKS" /etc/nginx/leitstelle-live /var/cache/nginx/leitstelle-tiles "$OPT"
   systemctl daemon-reload
   systemctl reload nginx 2>/dev/null || true

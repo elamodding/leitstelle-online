@@ -801,4 +801,23 @@ class UpgradeTest extends StaffFixtures {
             db.sql("DROP SCHEMA IF EXISTS " + schema + " CASCADE").update();
         }
     }
+
+    /** V156 stellt den neuen Anhänger nur dorthin, wo die eingebauten Anhänger stehen. */
+    @Test
+    void fireStationsGetTheTrailerForFloods() {
+        String schema = "upgrade_" + uniqueName();
+        var source = new DriverManagerDataSource(url + "?currentSchema=" + schema + ",public", username, password);
+        try {
+            Flyway.configure().dataSource(source).schemas(schema).target("155").load().migrate();
+            JdbcClient old = JdbcClient.create(source);
+            copyFromPublic(old, schema, "building_types");
+            old.sql("UPDATE building_types SET extensions_json = :own::jsonb WHERE key = 'feuerwache'").param("own", """
+                    [{"key": "anhaenger-stellplatz-1", "bays": [{"count": 1, "types": ["anh-schlauch"]}, {"count": 2, "types": ["wlf"]}]}, {"key": "eigen", "name": "Unser Ausbau"}]""").update();
+            Flyway.configure().dataSource(source).schemas(schema).target("156").load().migrate();
+            String json = old.sql("SELECT extensions_json::text FROM building_types WHERE key = 'feuerwache'").query(String.class).single();
+            assertThat(json).contains("[\"anh-schlauch\", \"anh-wassergefahren\"]", "{\"count\": 2, \"types\": [\"wlf\"]}", "{\"key\": \"eigen\", \"name\": \"Unser Ausbau\"}");
+        } finally {
+            db.sql("DROP SCHEMA IF EXISTS " + schema + " CASCADE").update();
+        }
+    }
 }

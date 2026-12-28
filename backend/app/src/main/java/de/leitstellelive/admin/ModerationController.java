@@ -5,6 +5,7 @@ import de.leitstellelive.admin.ModerationService.Measure;
 import de.leitstellelive.admin.PlayerService.Account;
 import de.leitstellelive.core.ApiException;
 import de.leitstellelive.core.GameSettings;
+import de.leitstellelive.forum.ForumWriter;
 import de.leitstellelive.graphics.GalleryService;
 import de.leitstellelive.missions.OwnMissions;
 import de.leitstellelive.moderation.ModerationNews;
@@ -18,6 +19,7 @@ import java.time.Instant;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.transaction.annotation.Transactional;
@@ -64,10 +66,12 @@ public class ModerationController {
     private final OwnMissions ownMissions;
     private final SoundGallery sounds;
     private final ModerationNews news;
+    private final ForumWriter forum;
 
     ModerationController(ModerationService moderation, PlayerService players, GameSettings settings,
                          AuditService audit, GalleryService gallery, ModerationNews news, OwnMissions ownMissions,
-                         SoundGallery sounds) {
+                         SoundGallery sounds, ForumWriter forum) {
+        this.forum = forum;
         this.sounds = sounds;
         this.ownMissions = ownMissions;
         this.gallery = gallery;
@@ -111,6 +115,27 @@ public class ModerationController {
                                @Valid @RequestBody MeasureRequest body) {
         long author = moderation.resolveMessage(admin.id(), id, body.delete, body.measure.name());
         apply(admin, author, body, "Gemeldete Nachricht bearbeitet", id);
+    }
+
+    /** Beitrag im Forum. Ohne Spielkonto des Verfassers bleibt nur, ihn zu löschen oder stehen zu lassen. */
+    @PostMapping("/posts/{id}/resolve")
+    @Transactional
+    public void resolvePost(@AuthenticationPrincipal SessionUser admin, @PathVariable long id, @Valid @RequestBody MeasureRequest body) {
+        Optional<Long> author = moderation.resolvePost(id, body.measure.name());
+        if (author.isPresent()) {
+            apply(admin, author.get(), new MeasureRequest(false, body.measure, body.until, body.reason), "Gemeldeten Beitrag im Forum bearbeitet", null);
+        } else if (body.measure != Measure.NONE) {
+            throw ApiException.badRequest("Der Verfasser hat kein Spielkonto. Eine Maßnahme ist nur auf Discord möglich.");
+        }
+        String reason = body.text().isEmpty() ? null : body.text();
+        Optional<ForumWriter.Deleted> deleted = body.delete ? forum.deleteByTeam(id) : Optional.empty();
+        if (deleted.isPresent()) {
+            ForumWriter.Deleted gone = deleted.get();
+            audit.log(admin, gone.opening() ? "Gemeldetes Thema im Forum gelöscht" : "Gemeldeten Beitrag im Forum gelöscht",
+                    new Target("forum", gone.topic(), gone.title()), reason, Map.of("post", id, "text", gone.text()), null);
+        } else if (author.isEmpty()) {
+            audit.log(admin, "Gemeldeten Beitrag im Forum bearbeitet", new Target("forum", moderation.topicOf(id), null), reason, null, Map.of("post", id, "deleted", false));
+        }
     }
 
     @PostMapping("/profiles/{userId}/resolve")

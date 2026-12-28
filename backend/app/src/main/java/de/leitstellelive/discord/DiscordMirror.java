@@ -114,6 +114,7 @@ class DiscordMirror {
             attached(guild).forEach(row -> drop(guild, row));
         }
         tidy(guild);
+        discordTickets.names(guild);
     }
 
     /**
@@ -602,6 +603,8 @@ class DiscordMirror {
         long id = row.get().ticketId;
         tx.executeWithoutResult(s -> {
             Map<String, Object> before = values(id);
+            db.sql("UPDATE discord_game_tickets SET claimed_by = :name WHERE ticket_id = :id")
+                    .param("name", state == State.IN_PROGRESS && assignee == null ? member.getEffectiveName() : null, java.sql.Types.VARCHAR).param("id", id).update();
             tickets.update(id, state, assignee);
             if (!staff) {
                 return;

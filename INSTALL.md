@@ -152,6 +152,20 @@ Ohne `--domain` ist das Spiel mit `--port 8090` direkt unter `http://SERVER-IP:8
 und nur zum Testen gedacht. Der Port wird gespeichert und gilt auch bei Updates. Ändern oder zurückstellen:
 `--repair --port 8091` oder `--repair --port 80`. Aktualisiere eine ältere Installation vorher auf die neue Version.
 
+## Forum auf einer eigenen Adresse
+
+Das Forum läuft auf demselben Server unter einer eigenen Subdomain, ab Werk `forum.` vor der Domain des Spiels.
+
+1. Lege beim Anbieter der Domain einen A-Eintrag für `forum.spiel.example.de` auf die IP-Adresse des Servers an.
+2. Starte im Admin-Bereich „Server und KI“ → „Domain und HTTPS“ → „Neu einrichten und reparieren“ oder auf dem Server:
+
+```bash
+sudo bash leitstelle-live-installer-0.96.0.run --repair
+```
+
+Der Installer legt die Nginx-Seite an und holt das Zertifikat. Zeigt die Adresse noch nicht auf den Server, überspringt er sie, und das Spiel läuft weiter wie bisher. Bei jedem Update prüft er es erneut.
+Hinter einem vorhandenen Proxy leitest du die Adresse genauso weiter wie das Spiel, an denselben Port, und holst das Zertifikat dort. Eine andere Adresse stellst du im Admin-Bereich unter „Kommunikation“ → „Forum“ ein.
+
 ## Update und Rollback
 
 Die neue Installer-Datei ausführen, entweder direkt oder über den Verwaltungsbefehl:

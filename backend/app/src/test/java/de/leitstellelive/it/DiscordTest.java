@@ -40,12 +40,16 @@ class DiscordTest extends AdminFixtures {
     DiscordBot bot;
     @Autowired
     MilestoneService milestones;
+    @Autowired
+    de.leitstellelive.core.GameSettings game;
     private FakeDiscord discord;
     private Client owner;
 
     @BeforeEach
     void start() throws Exception {
         clearAll();
+        // Dafür gibt es DiscordForumTest, hier stünden die Kanäle nur im Weg.
+        transaction.executeWithoutResult(s -> game.set("forum.discord", false));
         discord = new FakeDiscord(URI.create(url).getPort(), URI.create(gateway).getPort());
         owner = admin(Role.OWNER);
     }
@@ -57,6 +61,7 @@ class DiscordTest extends AdminFixtures {
             eventually().until(() -> state().get("bot").get("status").asText().equals("OFF"));
         } finally {
             discord.close();
+            transaction.executeWithoutResult(s -> game.set("forum.discord", true));
             clearAll();
         }
     }
@@ -227,6 +232,8 @@ class DiscordTest extends AdminFixtures {
         click(MOD, List.of(mod), channel, "ticket:claim");
         expectReply("übernommen");
         assertThat(state().get("tickets").get(0).has("claimedBy")).isTrue();
+        // Wer sich kümmert, steht vorn im Namen des Kanals.
+        eventually().until(() -> discord.channels.get(channel).get("name").asText().matches("🎫┃.+-ticket-\\d{4}"));
         discord.write(channel, LENA, "Hier noch ein Hinweis");
         click("330000000000000001", List.of(), channel, "ticket:close");
         expectReply("nur das Team");
@@ -1068,6 +1075,7 @@ class DiscordTest extends AdminFixtures {
         expectReply("nur das Team");
         click(MOD, List.of(roleId("Moderation")), channel, "game:claim");
         expectReply("übernommen");
+        eventually().until(() -> discord.channels.get(channel).get("name").asText().matches("🎮┃.+-spiel-\\d{4}"));
         click(MOD, List.of(roleId("Moderation")), channel, "game:done");
         eventually().until(() -> !discord.channels.containsKey(channel));
         assertThat(client.get("/api/v1/tickets/" + ticket).body().toString()).contains("\"DONE\"").doesNotContain("Ich bin fremd");

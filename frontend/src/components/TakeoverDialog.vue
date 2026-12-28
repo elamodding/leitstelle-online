@@ -97,7 +97,7 @@ function showTicket() {
 function choosePlace() {
   if (!plan.value || !type.value) return
   emit('close')
-  game.placing = { kind: 'takeover', name: plan.value.name || type.value.name, type: type.value, address: plan.value.address }
+  game.placing = { kind: 'takeover', name: plan.value.name || type.value.name, type: type.value, address: plan.value.address, site: plan.value.site }
 }
 </script>
 

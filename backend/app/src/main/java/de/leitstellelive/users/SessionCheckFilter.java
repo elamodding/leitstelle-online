@@ -22,6 +22,10 @@ class SessionCheckFilter extends OncePerRequestFilter {
         this.signIn = signIn;
     }
 
+    private static boolean within(String area, String path) {
+        return path.equals(area) || path.startsWith(area + "/");
+    }
+
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
@@ -43,6 +47,10 @@ class SessionCheckFilter extends OncePerRequestFilter {
                 }
                 SecurityContextHolder.clearContext();
             }
+        }
+        HttpSession session = request.getSession(false);
+        if (session != null && session.getAttribute(SignIn.AREA) instanceof String area && !within(area, request.getRequestURI())) {
+            SecurityContextHolder.clearContext();
         }
         chain.doFilter(request, response);
     }

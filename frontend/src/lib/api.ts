@@ -512,6 +512,7 @@ export const api = {
   readStation: (text: string, type?: string) => request<StationReading>('POST', '/api/v1/blueprints/read', { text, type }),
   draftStation: (wish: StationWish) => request<StationDraft>('POST', '/api/v1/blueprints/draft', wish),
   startBlueprint: (name: string, keep: number, plan: StationWish) => request<Building>('POST', '/api/v1/blueprints', { name, keep, plan }),
+  planBlueprint: (name: string, keep: number, plan: StationWish, replaces?: number) => request<PlannedSite[]>('POST', '/api/v1/blueprints/sites', { start: { name, keep, plan }, replaces }),
   changeBlueprint: (id: number, paused: boolean, keep: number) => request<Blueprint[]>('PUT', `/api/v1/blueprints/${id}`, { paused, keep }),
   skipBlueprintStep: (id: number, key: string) => request<Blueprint[]>('DELETE', `/api/v1/blueprints/${id}/steps/${key}`),
   cancelBlueprint: (id: number) => request<Blueprint[]>('DELETE', `/api/v1/blueprints/${id}`),

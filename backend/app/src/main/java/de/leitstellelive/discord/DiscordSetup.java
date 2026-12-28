@@ -325,6 +325,8 @@ final class DiscordSetup {
         if (life.quiz().on()) {
             channel(QUIZ, fun, "🧠┃quiz", "Jeden Tag eine Frage", Access.READ, true);
         }
+        // Die Kanäle darin legt DiscordForum an, hier geht es nur um ihren Platz.
+        settings.object(guild.getIdLong(), DiscordForum.CATEGORY).stream().mapToObj(guild::getCategoryById).filter(Objects::nonNull).forEach(categories::add);
     }
 
     private void rooms() {

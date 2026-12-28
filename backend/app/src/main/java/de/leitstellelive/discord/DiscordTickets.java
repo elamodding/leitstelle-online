@@ -8,6 +8,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
@@ -15,11 +16,14 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalLong;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.TimeUnit;
 import java.util.zip.GZIPOutputStream;
 import net.dv8tion.jda.api.EmbedBuilder;
 import net.dv8tion.jda.api.Permission;
@@ -72,10 +76,17 @@ public class DiscordTickets {
     record Unclaimed(long userId, String topic, String subject, int answers) {
     }
 
+    /** Letzter Versuch, einen Kanal umzubenennen. */
+    private record Renamed(Instant at) {
+    }
+
+    private static final Duration RENAME_PAUSE = Duration.ofMinutes(5);
+
     private final JdbcClient db;
     private final DiscordSettings settings;
     /** Kanäle, die gerade geschlossen werden. */
     private final Set<Long> closing = ConcurrentHashMap.newKeySet();
+    private final Map<Long, Renamed> renamed = new ConcurrentHashMap<>();
 
     DiscordTickets(JdbcClient db, DiscordSettings settings) {
         this.db = db;
@@ -235,6 +246,7 @@ public class DiscordTickets {
                 .param("name", member.getEffectiveName()).param("id", channel.getIdLong()).update() == 0) {
             return "Hier ist kein offenes Ticket.";
         }
+        names(channel.getGuild());
         channel.sendMessageEmbeds(new EmbedBuilder().setColor(DiscordEmbeds.GOOD)
                 .setDescription("🙋 " + member.getAsMention() + " kümmert sich um dieses Ticket.").build()).setAllowedMentions(Set.of()).queue();
         return "Du hast das Ticket übernommen.";
@@ -427,6 +439,39 @@ public class DiscordTickets {
     private Optional<TextChannel> log(Guild guild) {
         OptionalLong id = settings.object(guild.getIdLong(), DiscordSetup.LOG);
         return id.isPresent() ? Optional.ofNullable(guild.getTextChannelById(id.getAsLong())) : Optional.empty();
+    }
+
+    /** Kanalname, nach dem Übernehmen mit dem Namen des Zuständigen davor. */
+    private static String label(String icon, String kind, long id, String admin) {
+        String name = admin == null ? "" : admin.toLowerCase(Locale.ROOT).replaceAll("[^\\p{L}\\p{N}]+", "-").replaceAll("^-|-$", "");
+        return icon + "┃" + (name.isEmpty() ? "" : name.substring(0, name.offsetByCodePoints(0, Math.min(30, name.codePointCount(0, name.length())))) + "-") + kind + String.format("-%04d", id);
+    }
+
+    /**
+     * Bringt die Namen aller Ticketkanäle auf den Stand: Ist ein Ticket übernommen, steht der Name des Zuständigen vorn.
+     * Discord erlaubt je Kanal nur zwei Umbenennungen in zehn Minuten, deshalb wartet eine weitere bis zu einem späteren Abgleich.
+     */
+    void names(Guild guild) {
+        db.sql("""
+                SELECT channel_id, '🎫' AS icon, 'ticket' AS kind, id, claimed_by AS admin FROM discord_tickets WHERE guild_id = :guild AND closed_at IS NULL AND channel_id IS NOT NULL
+                UNION ALL
+                SELECT g.channel_id, '🎮', 'spiel', t.id, CASE WHEN t.state = 'IN_PROGRESS' THEN coalesce(u.name, g.claimed_by) END FROM discord_game_tickets g JOIN tickets t ON t.id = g.ticket_id
+                    LEFT JOIN users u ON u.id = t.assignee_id WHERE g.guild_id = :guild AND g.channel_id IS NOT NULL AND t.state <> 'DONE'""")
+                .param("guild", guild.getIdLong()).query((rs, i) -> Map.entry(rs.getLong("channel_id"),
+                        label(rs.getString("icon"), rs.getString("kind"), rs.getLong("id"), rs.getString("admin")))).list().forEach(e -> rename(guild.getTextChannelById(e.getKey()), e.getValue()));
+    }
+
+    private void rename(TextChannel channel, String wanted) {
+        if (channel == null || channel.getName().equals(wanted)) {
+            return;
+        }
+        Renamed last = renamed.get(channel.getIdLong());
+        if (last != null && last.at.isAfter(Instant.now().minus(RENAME_PAUSE))) {
+            return;
+        }
+        renamed.values().removeIf(r -> r.at.isBefore(Instant.now().minus(RENAME_PAUSE)));
+        renamed.put(channel.getIdLong(), new Renamed(Instant.now()));
+        channel.getManager().setName(wanted).timeout(30, TimeUnit.SECONDS).queue(null, e -> LOG.debug("Ticketkanal nicht umbenannt: {}", e.getMessage()));
     }
 
     private static String name(long id) {

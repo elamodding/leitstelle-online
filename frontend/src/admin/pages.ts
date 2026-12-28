@@ -78,6 +78,7 @@ export const TABS = {
   ],
   kommunikation: [
     { key: 'ankuendigungen', label: 'Ankündigungen' }, { key: 'popups', label: 'Pop-ups', words: 'popup fenster nachricht an alle spieler' }, { key: 'neuigkeiten', label: 'Neuigkeiten' }, { key: 'nachrichten', label: 'Nachrichten' }, { key: 'newsletter', label: 'Newsletter' },
+    { key: 'forum', label: 'Forum', words: 'bereiche themen discord adresse subdomain website' },
   ],
   texte: [{ key: 'bausteine', label: 'Textbausteine' }, { key: 'funkrufnamen', label: 'Funkrufnamen' }, { key: 'symbole', label: 'Symbole' }, { key: 'video', label: 'Video-Fenster', words: 'videos der spieler youtube speicher' }],
   missionen: [{ key: 'taeglich', label: 'Täglich' }, { key: 'woechentlich', label: 'Wöchentlich' }, { key: 'monatlich', label: 'Monatlich' }],

@@ -194,7 +194,7 @@ keep_streets() { # ZIEL
     echo "  ! Die Adresssuche ist leer, bis die Kartendaten neu geladen sind."
 }
 
-RESET_PARTS=(missions buildings alliances credits chats support graphics players team content settings logs)
+RESET_PARTS=(missions buildings alliances credits chats support forum graphics players team content settings logs)
 RESET_LABELS=(
   'Einsätze, Funk und Statistik'
   'Gebäude, Fahrzeuge und Personal (auch Einsätze)'
@@ -202,6 +202,7 @@ RESET_LABELS=(
   'Kontostände, zurück auf das Startkapital'
   'Chats und Postfächer'
   'Tickets, Meldungen, Verwarnungen, Neuigkeiten, Ankündigungen und Pop-ups'
+  'Themen und Beiträge im Forum, die Bereiche bleiben'
   'Grafikpacks, Bilder, Videos, Gestaltung der Wachen, Soundpacks und eigene Einsätze der Spieler'
   'Konten aller Spieler (auch Verbände und Einsätze)'
   'Konten des Teams, auch dein eigenes (auch Verbände und Einsätze)'

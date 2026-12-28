@@ -5,6 +5,7 @@ import MessagePage from '@/components/MessagePage.vue'
 import UiIcon from '@/components/UiIcon.vue'
 import { MISSION_CHOICES } from '@/lib/missionChoices'
 import './admin.css'
+import DevicesDialog from './components/DevicesDialog.vue'
 import AdminNav from './components/AdminNav.vue'
 import GlobalSearch from './components/GlobalSearch.vue'
 import FactorPage from './FactorPage.vue'
@@ -17,6 +18,7 @@ onMounted(admin.load)
 const { tasks, open } = useWaiting()
 /** Ausgeklapptes Menü auf schmalen Bildschirmen. */
 const menu = ref(false)
+const devices = ref(false)
 const here = computed(() => PAGES.find((p) => p.key === admin.page)?.label)
 provide(MISSION_CHOICES, computed(() => admin.missionChoices))
 
@@ -73,11 +75,13 @@ const VIEWS: Record<PageKey, Component> = {
         <AdminNav :tasks="tasks" @opened="menu = false" />
         <div class="foot">
           <span class="muted">{{ admin.session?.name }}<br />{{ admin.session ? admin.roleName(admin.session.role) : '' }}</span>
+          <button class="btn btn-small" title="Gemerkte Geräte" aria-label="Gemerkte Geräte" @click="devices = true"><UiIcon name="shield" :size="15" /></button>
           <button class="btn btn-small" @click="admin.leave">Zum Spiel</button>
         </div>
       </div>
     </aside>
     <main @click="menu = false"><component :is="VIEWS[admin.page]" v-if="admin.page" :key="admin.page" /></main>
+    <Teleport to="body"><DevicesDialog v-if="devices" @close="devices = false" /></Teleport>
   </div>
   <MessagePage v-else title="Verbindung wird aufgebaut" />
 </template>
@@ -92,6 +96,7 @@ aside { display: flex; flex-direction: column; min-height: 0; background: var(--
 .burger, .here { display: none; }
 .foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px; border-top: 1px solid var(--line); font-size: 13px; }
 .foot .btn { flex: none; }
+.foot > span { flex: 1; min-width: 0; }
 main { min-width: 0; min-height: 0; overflow: auto; background: var(--surface-1); }
 @media (max-width: 800px) {
   .admin { position: relative; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); }

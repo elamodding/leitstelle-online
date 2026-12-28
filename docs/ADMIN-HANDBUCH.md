@@ -22,11 +22,23 @@ Einmalig beim ersten Öffnen von `/admin`:
 
 Hinweise:
 
-- Bestätigung gilt 12 Stunden für diese Sitzung. Danach oder nach neuer Anmeldung ist wieder ein Code fällig
+- Bestätigung gilt 12 Stunden für diese Sitzung. Danach oder nach neuer Anmeldung ist wieder ein Code fällig, außer das Gerät ist gemerkt
 - Jeder Code gilt nur einmal. Nach „Der Code wurde schon benutzt“ den nächsten abwarten
 - Uhr des Telefons und des Servers müssen stimmen (Toleranz ein Zeitfenster von 30 Sekunden)
 - Höchstens 8 Versuche in 15 Minuten
 - „Zum Spiel“ verlässt den Admin-Bereich und verwirft die Bestätigung, die Anmeldung im Spiel bleibt
+
+### Gerät merken
+
+Setzt du bei der Eingabe des Codes den Haken „Dieses Gerät 30 Tage merken“, öffnet sich die Verwaltung in diesem Browser 30 Tage lang ohne neuen Code. Danach ist einmal wieder einer fällig.
+
+- **Anmelden musst du dich trotzdem:** Gemerkt wird nur der Code, nicht dein Passwort. Ein anderes Konto hat im selben Browser nichts davon
+- **Geräte ansehen und abmelden:** Unten links im Admin-Bereich auf das Schild-Symbol. Dort steht, welcher Browser gemerkt ist, wann er zuletzt benutzt wurde und wie lange er noch gilt
+- **Von selbst abgemeldet:** Ein neues Passwort, ein anderer Teamrang, geänderte Rechte des Rangs und „2FA zurücksetzen“ melden alle Geräte des Kontos ab
+- **Owner:** „Team und Rechte“ zeigt je Mitglied, wie viele Geräte gemerkt sind, und meldet sie mit „Geräte abmelden“ ab. Das Mitglied wird dabei auch überall aus dem Spiel abgemeldet, damit auf einem verlorenen Gerät nichts offen bleibt
+- **Dauer:** „System“ → „Spieleinstellungen“ → „Anmeldung im Admin-Bereich“, 1 bis 90 Tage. Mit 0 ist das Merken ausgeschaltet, auch für schon gemerkte Geräte
+
+Kreuze das nur auf eigenen Geräten an. Ist eines verloren, melde es hier ab und ändere dein Passwort.
 
 ### Verlorenes Telefon
 
@@ -818,6 +830,19 @@ Liste ist nach der Installation leer.
 
 Nachrichten lassen sich nicht zurückholen, vor dem Senden fragt die Seite nach.
 
+### Forum
+
+Unter „Kommunikation“ → „Forum“. Es ist eine eigene Webseite, die Spieler melden sich mit ihrem Spielkonto an.
+
+- **Adresse:** Ab Werk „forum.“ vor der Domain des Spiels. Hier siehst du, ob sie erreichbar ist, und prüfst sie neu. Der Link im Spiel erscheint von selbst, sobald die Adresse antwortet. Ändern darf sie nur, wer das Recht „System“ hat. Was dafür am Server nötig ist, steht in der
+  [Installationsanleitung](../INSTALL.md#forum-auf-einer-eigenen-adresse)
+- **Zugang:** Forum öffnen oder schließen und festlegen, ob Gäste mitlesen. Nur dann finden es auch Suchmaschinen
+- **Bereiche:** Anlegen, sortieren, ändern und löschen. Beim Löschen wählst du, ob die Themen in einen anderen Bereich umziehen. In Bereichen „nur das Team“ eröffnet nur ihr Themen, antworten darf jeder
+- **Discord:** Je Bereich wählst du einen Forenkanal. Beiträge laufen dann in beide Richtungen, auch Änderungen und Löschungen. Vorhandene Beiträge holt der Bot ins Forum. Dafür braucht er den „Message Content Intent“
+- **Abgleich pausieren:** Ist er aus, wirken Löschungen auf Discord nicht im Web. Schaltest du ihn wieder ein, kommt dort Gelöschtes aus dem Web noch einmal an. Nur einen einzeln gelöschten ersten Beitrag kann der Bot auf Discord nicht ersetzen, im Web bleibt er stehen
+- **Moderieren:** Direkt im Forum heftest du Themen an, schließt, verschiebst oder löschst sie. Gemeldete Beiträge stehen unter „Moderation“. Dafür brauchst du das Recht für Meldungen und einen im Admin-Bereich bestätigten Code. Fehlt er, sagt dir das Forum, was zu tun ist. Beiträge von Teammitgliedern mit gleichem oder höherem Rang ändert nur der Owner
+- **Grenzen:** „System“ → „Spieleinstellungen“ → „Forum“
+
 ### Pop-ups
 
 „Neues Pop-up“ legt eine Nachricht an, die bei allen Spielern als Fenster im Spiel aufgeht: sofort bei denen, die gerade spielen, bei den übrigen nach dem Anmelden, solange der Zeitraum läuft.
@@ -852,6 +877,10 @@ Gesperrte Konten und nicht bestätigte Adressen bekommen nichts. In den ersten 4
 warnt, danach bieten viele Mailprogramme auch selbst einen Knopf zum Abmelden an (nur mit HTTPS).
 
 ## Tickets
+
+Übernimmt jemand ein Ticket, steht der Name auf Discord vorn im Namen des Kanals, zum Beispiel „elias-ticket-0012“. Gibt jemand anderes das Ticket weiter, ändert er sich mit. Discord lässt je Kanal nur zwei Umbenennungen
+in zehn Minuten zu, danach holt der Bot es nach.
+
 
 Solange niemand vom Team ein neues Ticket übernommen oder beantwortet hat, antwortet darin die KI-Hilfe mit dem Wissen aus Handbuch, Einstellungen und Änderungsliste. Übernimmst du das Ticket oder antwortest du dem Spieler, ist
 sie still, eine interne Notiz zählt nicht. Schreibt der Spieler, dass sein Problem gelöst ist, schließt sie das Ticket. Voraussetzung ist ein Schlüssel unter „Server und KI“ → „KI“. Schalter und Grenzen stehen unter „System“.

@@ -6,8 +6,8 @@ import { useAdmin } from '../store'
 import type { MeasureRequest } from '../types'
 import QuickTimes from './QuickTimes.vue'
 
-/** Maßnahme gegen einen Spieler. `resolves` schließt damit eine Meldung ab, dann ist auch „keine“ möglich. */
-const props = defineProps<{ apply: (request: MeasureRequest) => Promise<unknown>; resolves?: boolean; message?: boolean }>()
+/** Maßnahme gegen einen Spieler. `resolves` schließt damit eine Meldung ab, dann ist auch „keine“ möglich. `message`: was sich dabei löschen lässt. `none`: Es gibt kein Spielkonto, also auch keine Maßnahme. */
+const props = defineProps<{ apply: (request: MeasureRequest) => Promise<unknown>; resolves?: boolean; message?: string; none?: boolean }>()
 const emit = defineEmits<{ done: [] }>()
 const admin = useAdmin()
 const DAY = 86_400_000
@@ -31,7 +31,7 @@ async function submit() {
 
 <template>
   <form class="measure" @submit.prevent="submit">
-    <div class="fields">
+    <div v-if="!none" class="fields">
       <label class="field">Maßnahme
         <select v-model="form.measure" class="input"><option v-for="m in choices" :key="m" :value="m">{{ MEASURE_LABEL[m] }}</option></select>
       </label>
@@ -44,7 +44,7 @@ async function submit() {
     </div>
     <QuickTimes v-if="timed" v-model="form.until" :hours="[1, 24, 72, 168]" />
     <div class="actions">
-      <label v-if="message" class="check"><input v-model="form.delete" type="checkbox" /> Nachricht löschen</label>
+      <label v-if="message" class="check"><input v-model="form.delete" type="checkbox" /> {{ message }} löschen</label>
       <button class="btn btn-primary" :disabled="busy">{{ resolves ? 'Meldung erledigen' : 'Maßnahme verhängen' }}</button>
     </div>
   </form>

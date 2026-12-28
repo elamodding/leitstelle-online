@@ -1542,6 +1542,8 @@ export interface PlannedSite {
   name: string
   lat: number
   lon: number
+  /** Fahrzeugliste einer echten Wache, die hier entstehen soll. */
+  wish?: { keep: number; plan: StationWish }
 }
 export interface Offer {
   id: number
@@ -2083,6 +2085,7 @@ export interface Limits {
   /** Eigene Bereitstellungsräume je Spieler. */
   stagingAreas: number
   plannedSites: number
+  blueprints: number
   /** So viel Prozent bringt jede Stufe einer Umrüstung. */
   /** Höchsttempo mit Sonderrechten je Größenklasse in km/h. */
   speedCar: number

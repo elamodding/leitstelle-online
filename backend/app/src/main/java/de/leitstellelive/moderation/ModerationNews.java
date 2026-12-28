@@ -22,7 +22,8 @@ public class ModerationNews {
         SOUND_PACK("Neues Soundpack zur Freigabe", true), SOUND_REPORT("Soundpack gemeldet"),
         MESSAGE_REPORT("Chatnachricht gemeldet"), PROFILE_REPORT("Profil gemeldet"),
         ALLIANCE_IMAGE("Neues Logo oder Banner", true), IMAGE("Neues Bild für die Bildersuche", true),
-        OWN_MISSION("Neuer Einsatz eines Spielers zur Freigabe", true), OWN_MISSION_REPORT("Einsatz eines Spielers gemeldet");
+        OWN_MISSION("Neuer Einsatz eines Spielers zur Freigabe", true), OWN_MISSION_REPORT("Einsatz eines Spielers gemeldet"),
+        FORUM_REPORT("Beitrag im Forum gemeldet");
 
         public final String title;
         /** Eine Einreichung und keine Meldung. */

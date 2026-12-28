@@ -7,6 +7,7 @@ import { formatNumber } from '@/lib/format'
 import { buildingIcon } from '@/lib/icons'
 import { ORG_NAMES } from '@/lib/orgs'
 import type { BuildingType, Org } from '@/lib/types'
+import { takeover, totalOf } from '@/lib/takeover'
 import { useBlueprints, useSites } from '@/lists'
 import BaseDialog from './BaseDialog.vue'
 import OrgIcon from './OrgIcon.vue'
@@ -91,6 +92,8 @@ const running = computed(() => (blueprints.data ?? []).flatMap((p) => {
   return building ? [{ ...p, building, org: game.buildingType.get(building.typeId)?.org ?? 'fire' }] : []
 }))
 function takeOver() {
+  // Die Liste einer vorgeplanten Wache gehört nur zu ihr.
+  if (takeover.value?.site) takeover.value = undefined
   emit('close')
   game.dialog = { kind: 'takeover' }
 }
@@ -133,7 +136,7 @@ function chooseArea() {
         </section>
         <section v-if="planned.length && !section && !text.trim()">
           <h3>Vorgeplant <small>zusammen {{ formatNumber(planned.reduce((sum, s) => sum + s.price, 0)) }} Credits</small></h3>
-          <ul class="sites"><li v-for="s in planned" :key="s.id"><button class="btn" @click="showSite(s.id, s.lat, s.lon)"><OrgIcon :org="s.type.org" :size="14" /> {{ s.name }} <small>{{ formatNumber(s.price) }}</small></button></li></ul>
+          <ul class="sites"><li v-for="s in planned" :key="s.id"><button class="btn" @click="showSite(s.id, s.lat, s.lon)"><OrgIcon :org="s.type.org" :size="14" /> {{ s.name }} <small>{{ s.wish ? `echte Wache, ${totalOf(s.wish.plan)} Fahrzeuge und Geräte, ` : '' }}{{ formatNumber(s.price) }}</small></button></li></ul>
         </section>
         <section v-for="g in shown" :key="g.key">
           <h3>{{ g.title }}</h3>

@@ -1,8 +1,9 @@
 import { request, requestFile, upload } from '@/lib/api'
 import type { OwnMissionEntry, OwnVideos, AllianceBoard, EarnedMedal, ForumPost, HolidayKey, Medal, AllianceAd, AllianceEvents, AllianceFunds, AllianceImageKind, AllianceProfile as OwnProfile, RankDraft as AllianceRankDraft, Article, Booster, Building, CreatorPlan, DutyHours, GalleryEntry, SoundGalleryEntry, GameEvent, GlobalSchool, Gift, PersonKind, ProjectKind, Ticket, TicketCategory, TicketState, SpecialReward, StagingArea, TicketThread, Transaction, RefitKind, Vehicle } from '@/lib/types'
 import type { InsightChoices, Report } from './insights'
-import type { AdminPopup, AllianceFilter, AllianceSearch, PlayerBalance, PlayerFilter, VideoState, VideoUsage, AdminOverview, AdminTask, PlayerSearch, SearchHit, OwnMissionWork,
-  Account, Address, AdminSession, HolidayOverview, HolidayPlan, GlobalArea, GlobalSchoolDraft, AiAttempt, AiState, SpeechChoices, SpeechState, LoginsState, SiteState, MailState, MilestoneOverview, MilestonePlan, MedalOverview, QuestAdminOverview, QuestPlan, NewsletterAdmin, RadioLines, DiscordGiveaway, DiscordQuestion, QuestionTrial, DiscordMode, DiscordOptions, DiscordPortal, DiscordState, DiscordTikTok, ServerUsage, UsageSample, AllianceDetail, AllianceImage, AllianceRow, Announcement, AuditEntry, BoosterGrant, BoosterOverview, CreatorAdminCode, CreatorOverview, CreatorPlayer, BulkOverview, BulkRequest,
+import type {
+  ForumBoardAdmin, ForumDraft, ForumState, PostCase, SubsiteState, AdminPopup, AllianceFilter, AllianceSearch, PlayerBalance, PlayerFilter, VideoState, VideoUsage, AdminOverview, AdminTask, PlayerSearch, SearchHit, OwnMissionWork,
+  Account, Address, AdminDevice, AdminSession, HolidayOverview, HolidayPlan, GlobalArea, GlobalSchoolDraft, AiAttempt, AiState, SpeechChoices, SpeechState, LoginsState, SiteState, MailState, MilestoneOverview, MilestonePlan, MedalOverview, QuestAdminOverview, QuestPlan, NewsletterAdmin, RadioLines, DiscordGiveaway, DiscordQuestion, QuestionTrial, DiscordMode, DiscordOptions, DiscordPortal, DiscordState, DiscordTikTok, ServerUsage, UsageSample, AllianceDetail, AllianceImage, AllianceRow, Announcement, AuditEntry, BoosterGrant, BoosterOverview, CreatorAdminCode, CreatorOverview, CreatorPlayer, BulkOverview, BulkRequest,
   Callsigns, CallsignScheme, Choices, Communication, ContentData, ContentItem, ContentKind, ContentVersion, DashboardData,
   DeployRequest, Deployment, Economy, EventDraft, EventRow, EventTemplate, GraphicsWork, SoundsWork, Icon, IpBlock, Login, LoginKind,
   MeasureRequest, MessageCase, MissionContent, MissionDetail, ModerationWaiting, Named, Permission, PlayerDetail, PlayerRow,
@@ -29,7 +30,11 @@ export type AllianceProfile = OwnProfile & { notice: string }
 export const adminApi = {
   session: () => get<AdminSession>('/session'),
   setup: (password: string) => post<{ secret: string; uri: string }>('/session/setup', { password }),
-  verify: (code: string) => post<AdminSession>('/session/verify', { code }),
+  verify: (code: string, remember: boolean) => post<AdminSession>('/session/verify', { code, remember }),
+  devices: () => get<AdminDevice[]>('/devices'),
+  /** Ohne Nummer alle. */
+  forgetDevice: (id?: number) => remove(id === undefined ? '/devices' : `/devices/${id}`),
+  forgetDevicesOf: (user: number) => remove(`/team/${user}/devices`),
   leave: () => remove('/session'),
   choices: () => get<Choices>('/choices'),
   targets: (q: string) => get<{ players: Named[]; alliances: Named[] }>(`/targets${query({ q })}`),
@@ -192,7 +197,8 @@ export const adminApi = {
   deleteEvent: (id: number) => remove(`/events/${id}`),
 
   waiting: (after?: number) => get<ModerationWaiting>(`/moderation/waiting${after === undefined ? '' : `?after=${after}`}`),
-  reports: () => get<{ messages: MessageCase[]; profiles: ProfileCase[] }>('/moderation/reports'),
+  reports: () => get<{ messages: MessageCase[]; profiles: ProfileCase[]; posts: PostCase[] }>('/moderation/reports'),
+  resolvePost: (id: number, body: MeasureRequest) => post(`/moderation/posts/${id}/resolve`, body),
   resolveMessage: (id: number, body: MeasureRequest) => post(`/moderation/messages/${id}/resolve`, body),
   resolveProfile: (userId: number, body: MeasureRequest) => post(`/moderation/profiles/${userId}/resolve`, body),
   measure: (userId: number, body: MeasureRequest) => post(`/moderation/players/${userId}`, body),
@@ -240,6 +246,14 @@ export const adminApi = {
     put<Announcement>(`/communication/announcements/${id}`, body),
   deleteAnnouncement: (id: number) => remove(`/communication/announcements/${id}`),
   savePopup: (id: number, body: Omit<AdminPopup, 'id' | 'alliance' | 'reach' | 'read'> & { again: boolean }) => put<AdminPopup>(`/communication/popups/${id}`, body),
+  forum: () => get<ForumState>('/forum'),
+  forumOptions: (body: ForumState['options']) => put<ForumState>('/forum/options', body),
+  forumAddress: (body: { address: string; shown: string }) => put<ForumState>('/forum/address', body),
+  checkForum: () => post<SubsiteState>('/forum/address/check'),
+  addForumBoard: (body: ForumDraft) => post<ForumBoardAdmin>('/forum/boards', body),
+  saveForumBoard: (id: number, body: ForumDraft) => put<ForumBoardAdmin>(`/forum/boards/${id}`, body),
+  orderForum: (ids: number[]) => post('/forum/boards/order', { ids }),
+  deleteForumBoard: (id: number, into: number | undefined, topics: number) => remove(`/forum/boards/${id}${query({ into, topics })}`),
   deletePopup: (id: number) => remove(`/communication/popups/${id}`),
   saveNews: (id: number, body: { title: string; text: string; published: boolean }) =>
     put<Article>(`/communication/news/${id}`, body),

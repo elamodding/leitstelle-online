@@ -1,6 +1,7 @@
 package de.leitstellelive.admin;
 
 import de.leitstellelive.core.GameEvents.AllianceChanged;
+import de.leitstellelive.forum.ForumWriter;
 import de.leitstellelive.missions.GlobalMissions;
 import de.leitstellelive.alliances.AllianceAdminService;
 import de.leitstellelive.alliances.Memberships;
@@ -92,10 +93,14 @@ public class PlayerService {
     /** Fehlt in den Befehlen der Konsole, dort ist niemand verbunden. */
     private final ObjectProvider<Presence> presence;
 
+    private final ForumWriter forum;
+
     PlayerService(JdbcClient db, BuildingService buildings, VehicleRepository vehicles, PersonnelService personnel,
                   MissionService missions, GlobalMissions globals, EconomyService economy, LoginLog logins,
                   ExternalLogins external, Memberships memberships,
-                  AllianceAdminService alliances, BoosterService boosters, VehicleTrade trade, ApplicationEventPublisher events, ObjectProvider<Presence> presence) {
+                  AllianceAdminService alliances, BoosterService boosters, VehicleTrade trade, ApplicationEventPublisher events, ObjectProvider<Presence> presence,
+                  ForumWriter forum) {
+        this.forum = forum;
         this.presence = presence;
         this.db = db;
         this.buildings = buildings;
@@ -243,12 +248,16 @@ public class PlayerService {
         if (email == null && account(id).email() != null) {
             throw ApiException.badRequest("Die E-Mail-Adresse fehlt.");
         }
+        boolean renamed = !name.trim().equals(account(id).name());
         try {
             db.sql("UPDATE users SET name = :name, email = :email, email_verified_at = CASE WHEN lower(email) = lower(:email) "
                             + "THEN email_verified_at END WHERE id = :id").param("name", name.trim())
                     .param("email", email, java.sql.Types.VARCHAR).param("id", id).update();
         } catch (DuplicateKeyException e) {
             throw ApiException.conflict("Name oder E-Mail-Adresse ist bereits vergeben.");
+        }
+        if (renamed) {
+            forum.renamed(id);
         }
         events.publishEvent(new ProfileChanged(id));
     }
@@ -319,6 +328,7 @@ public class PlayerService {
             throw ApiException.conflict("Zwischen diesem Konto und anderen Spielern laufen noch Transporte. Versuche "
                     + "es in ein paar Minuten noch einmal.");
         }
+        forum.forget(id);
         db.sql("DELETE FROM users WHERE id = :id").param("id", id).update();
         open.forEach(mission -> events.publishEvent(new MissionDeleted(Set.of(id), mission)));
     }

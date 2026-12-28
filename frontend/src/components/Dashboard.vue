@@ -134,7 +134,7 @@ const buildAt = ref<{ lat: number; lon: number }>()
 watch(() => game.placing, (placing) => {
   if (!placing) buildAt.value = undefined
   // Der Bauplatz steht schon fest, es fehlt nur noch die Bestätigung.
-  else if (placing.kind === 'building' && placing.site) buildAt.value = { lat: placing.site.lat, lon: placing.site.lon }
+  else if ((placing.kind === 'building' || placing.kind === 'takeover') && placing.site) buildAt.value = { lat: placing.site.lat, lon: placing.site.lon }
 })
 const sites = useSites()
 async function place(at: { lat: number; lon: number }) {
@@ -146,7 +146,7 @@ async function place(at: { lat: number; lon: number }) {
 }
 function closeBuild() {
   buildAt.value = undefined
-  if (game.placing?.kind === 'building' && game.placing.site) game.placing = null
+  if ((game.placing?.kind === 'building' || game.placing?.kind === 'takeover') && game.placing.site) game.placing = null
 }
 
 // Karte zeigen, wenn dort etwas platziert oder zentriert werden soll.
@@ -308,7 +308,7 @@ const badges = computed<Partial<Record<string, number>>>(() => ({
     <SetupDialog v-if="setup" />
     <MajorDialog v-if="game.placing?.kind === 'major' && buildAt" :template="game.placing.template" :position="buildAt" @close="buildAt = undefined" />
     <AllianceEventDialog v-else-if="game.placing?.kind === 'event' && buildAt" :plan="game.placing" :position="buildAt" @close="buildAt = undefined" />
-    <TakeoverConfirm v-else-if="game.placing?.kind === 'takeover' && buildAt" :position="buildAt" @close="buildAt = undefined" />
+    <TakeoverConfirm v-else-if="game.placing?.kind === 'takeover' && buildAt" :position="buildAt" @close="closeBuild" />
     <StagingCreate v-else-if="game.placing?.kind === 'staging' && buildAt" :position="buildAt" @close="buildAt = undefined" />
     <MoveDialog v-else-if="game.placing?.kind === 'move' && buildAt" :building="game.placing.building" :position="buildAt" @close="buildAt = undefined" />
     <BuildDialog v-else-if="game.placing?.kind === 'building' && buildAt" :type="game.placing.type" :alliance="game.placing.alliance" :position="buildAt" :site="game.placing.site?.id" @close="closeBuild" />

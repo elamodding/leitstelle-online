@@ -2,6 +2,7 @@ package de.leitstellelive.it;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import de.leitstellelive.admin.TotpCodes;
 import de.leitstellelive.users.Role;
 import java.time.Instant;
@@ -45,6 +46,75 @@ class AdminAccessTest extends AdminFixtures {
         ok(owner.post(ADMIN + "/session/verify", Map.of("code", TotpCodes.next(secret))));
         assertThat(owner.post(ADMIN + "/session/verify", Map.of("code", TotpCodes.next(secret))).status())
                 .isEqualTo(403);
+    }
+
+    @Test
+    void rememberedDevicesNeedNoNewCode() {
+        Client owner = admin(Role.OWNER);
+        Client moderator = staff(Role.MODERATOR);
+        Response setup = moderator.post(ADMIN + "/session/setup", Map.of("password", PASSWORD));
+        ok(setup);
+        String secret = setup.body().get("secret").asText();
+        Response verified = moderator.post(ADMIN + "/session/verify", Map.of("code", TotpCodes.current(secret), "remember", true));
+        ok(verified);
+        assertThat(verified.body().get("deviceDays").asInt()).isEqualTo(30);
+        String token = moderator.cookie("LLDEVICE");
+        assertThat(token).hasSize(43);
+        assertThat(value("SELECT token_hash FROM admin_devices WHERE user_id = :id", moderator.id, String.class)).isNotEqualTo(token);
+
+        // Neue Anmeldung im selben Browser: gleich beim ersten Aufruf wieder bestätigt.
+        ok(login(moderator));
+        ok(moderator.get(ADMIN + "/devices"));
+        ok(login(moderator));
+        assertThat(moderator.get(ADMIN + "/session").body().get("verified").asBoolean()).isTrue();
+        JsonNode devices = moderator.get(ADMIN + "/devices").body();
+        assertThat(devices).hasSize(1);
+        assertThat(devices.get(0).get("current").asBoolean()).isTrue();
+
+        // Ein anderer Browser und ein anderes Konto haben nichts davon.
+        Client other = new Client();
+        ok(other.post("/api/v1/auth/login", Map.of("login", moderator.name, "password", PASSWORD)));
+        assertThat(other.get(ADMIN + "/devices").status()).isEqualTo(428);
+        Client stranger = staff(Role.MODERATOR);
+        java.net.HttpCookie stolen = new java.net.HttpCookie("LLDEVICE", token);
+        stolen.setPath("/");
+        stolen.setVersion(0);
+        stranger.cookies.getCookieStore().add(java.net.URI.create("http://127.0.0.1/"), stolen);
+        assertThat(stranger.get(ADMIN + "/devices").status()).isEqualTo(428);
+
+        // Abgelaufen, ausgeschaltet oder abgemeldet gilt es nicht mehr.
+        db.sql("UPDATE admin_devices SET expires_at = now() - interval '1 minute' WHERE user_id = :id").param("id", moderator.id).update();
+        ok(login(moderator));
+        assertThat(moderator.get(ADMIN + "/devices").status()).isEqualTo(428);
+        db.sql("UPDATE admin_devices SET expires_at = now() + interval '5 days' WHERE user_id = :id").param("id", moderator.id).update();
+        settings.set("admin.deviceDays", 0);
+        try {
+            assertThat(moderator.get(ADMIN + "/devices").status()).isEqualTo(428);
+        } finally {
+            settings.set("admin.deviceDays", 30);
+        }
+        ok(moderator.get(ADMIN + "/devices"));
+
+        // Abgemeldet endet auch die offene Sitzung, die das Gerät bestätigt hat.
+        ok(delete(moderator, ADMIN + "/devices"));
+        assertThat(moderator.get(ADMIN + "/devices").status()).isEqualTo(428);
+        assertThat(moderator.get(ADMIN + "/session").body().get("verified").asBoolean()).isFalse();
+        db.sql("UPDATE users SET totp_step = 0 WHERE id = :id").param("id", moderator.id).update();
+        ok(moderator.post(ADMIN + "/session/verify", Map.of("code", TotpCodes.current(secret), "remember", true)));
+        JsonNode members = owner.get(ADMIN + "/team").body().get("members");
+        assertThat(members).anyMatch(m -> m.get("id").asLong() == moderator.id && m.get("devices").asInt() == 1);
+        assertThat(delete(moderator, ADMIN + "/team/" + owner.id + "/devices").status()).isEqualTo(403);
+        ok(delete(owner, ADMIN + "/team/" + moderator.id + "/devices"));
+        assertThat(moderator.get(ADMIN + "/devices").status()).isEqualTo(401);
+        ok(login(moderator));
+        assertThat(moderator.get(ADMIN + "/devices").status()).isEqualTo(428);
+        assertThat(audit(owner, "player", moderator.id).toString()).contains("Gerät für den Admin-Bereich gemerkt", "Gemerkte Geräte abgemeldet");
+
+        // Ein anderer Rang meldet alle Geräte ab, ein neues Passwort genauso.
+        ok(moderator.post(ADMIN + "/session/verify", Map.of("code", TotpCodes.next(secret), "remember", true)));
+        users.setRole(moderator.id, Role.ADMIN);
+        ok(login(moderator));
+        assertThat(moderator.get(ADMIN + "/devices").status()).isEqualTo(428);
     }
 
     @Test

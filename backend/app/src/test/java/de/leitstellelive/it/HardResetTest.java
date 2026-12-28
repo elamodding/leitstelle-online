@@ -130,7 +130,7 @@ class HardResetTest extends AdminFixtures {
         hardReset.reset(HardReset.parse(HardReset.choices().stream().map(HardReset.Choice::key).toList()));
         List<String> kept = List.of("places", "addresses", "streets", "terrain", "pois", "role_permissions", "flyway_schema_history",
                 "spatial_ref_sys", "player_ranks", "jobs", "admin_audit_log", "ai_settings",
-                "special_rewards", "newsletter_state");
+                "special_rewards", "newsletter_state", "forum_boards");
         for (String table : db.sql("SELECT tablename FROM pg_tables WHERE schemaname = 'public'").query(String.class)
                 .list()) {
             if (!kept.contains(table)) {

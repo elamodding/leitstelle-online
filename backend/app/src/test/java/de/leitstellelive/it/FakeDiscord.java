@@ -58,6 +58,8 @@ final class FakeDiscord implements AutoCloseable {
     final ObjectNode guildChanges = mapper.createObjectNode();
     final Map<String, ObjectNode> memberChanges = new ConcurrentHashMap<>();
     final Map<String, List<String>> memberRoles = new ConcurrentHashMap<>();
+    /** Beiträge in Forenkanälen, ihre Nachrichten stehen unter derselben Kennung in {@link #messages}. */
+    final Map<String, ObjectNode> threads = new ConcurrentHashMap<>();
     volatile boolean keepChannels;
     volatile boolean community;
     volatile boolean invitesGone;
@@ -115,7 +117,7 @@ final class FakeDiscord implements AutoCloseable {
             try {
                 // Der Verlauf passt immer auf die erste Seite.
                 String query = exchange.getRequestURI().getQuery();
-                result = query != null && query.contains("before=") && !query.contains("before=0") ? mapper.createArrayNode()
+                result = query != null && !path.contains("/threads/") && query.contains("before=") && !query.contains("before=0") ? mapper.createArrayNode()
                         : answer(method, path, query, body);
             } catch (RuntimeException e) {
                 e.printStackTrace();
@@ -196,6 +198,38 @@ final class FakeDiscord implements AutoCloseable {
                 channels.get(moved.get("id").asText()).set("position", moved.get("position"));
             }
             return null;
+        }
+        if (method.equals("PATCH") && parts[0].equals("channels") && parts.length == 2 && threads.containsKey(parts[1])) {
+            JsonNode change = mapper.readTree(body);
+            changeThread(parts[1], change.path("name").asText(threads.get(parts[1]).get("name").asText()),
+                    change.path("locked").asBoolean(locked(parts[1])), change.path("archived").asBoolean(false));
+            return threads.get(parts[1]);
+        }
+        if (method.equals("GET") && path.endsWith("/threads/active")) {
+            return listed(threads.values().stream().filter(t -> !t.at("/thread_metadata/archived").asBoolean()).toList());
+        }
+        if (method.equals("GET") && path.endsWith("/threads/archived/public")) {
+            String before = query == null || !query.contains("before=") ? "9" : query.replaceFirst(".*before=([0-9T:-]+).*", "$1");
+            return listed(threads.values().stream().filter(t -> t.get("parent_id").asText().equals(parts[1]) && t.at("/thread_metadata/archived").asBoolean()
+                    && t.at("/thread_metadata/archive_timestamp").asText().compareTo(before) < 0).toList());
+        }
+        if (method.equals("POST") && parts[0].equals("channels") && parts.length == 3 && parts[2].equals("threads")) {
+            JsonNode post = mapper.readTree(body);
+            String id = thread(parts[1], BOT, post.get("name").asText());
+            ObjectNode first = message(id, BOT, "Funkbot", post.at("/message/content").asText()).put("id", id);
+            post.at("/message/embeds").forEach(e -> first.withArray("embeds").add(((ObjectNode) e).put("type", "rich")));
+            messages.computeIfAbsent(id, k -> new CopyOnWriteArrayList<>()).add(first);
+            ObjectNode answer = threads.get(id).deepCopy();
+            answer.set("message", first);
+            return answer;
+        }
+        if (method.equals("DELETE") && parts[0].equals("channels") && parts.length == 2 && threads.containsKey(parts[1])) {
+            JsonNode gone = threads.get(parts[1]);
+            removeThread(parts[1]);
+            return gone;
+        }
+        if (method.equals("PATCH") && parts[0].equals("channels") && parts.length == 2 && !channels.containsKey(parts[1])) {
+            return mapper.createObjectNode().put("message", "Unknown Channel").put("code", 10003);
         }
         if (method.equals("PATCH") && parts[0].equals("channels") && parts.length == 2) {
             channels.get(parts[1]).setAll((ObjectNode) mapper.readTree(body));
@@ -343,7 +377,14 @@ final class FakeDiscord implements AutoCloseable {
 
     /** Ein Mitglied schreibt in einen Kanal. */
     String write(String channel, String user, String text) throws IOException {
-        ObjectNode message = message(channel, user, "Lena", text);
+        return send(message(channel, user, "Lena", text), user);
+    }
+
+    private String send(ObjectNode message, String user) throws IOException {
+        String channel = message.get("channel_id").asText();
+        if (threads.containsKey(channel)) {
+            threads.get(channel).set("last_message_id", message.get("id"));
+        }
         message.put("guild_id", GUILD).set("member", member(user));
         ((ObjectNode) message.get("member")).remove("user");
         messages.computeIfAbsent(channel, k -> new CopyOnWriteArrayList<>()).add(message);
@@ -356,7 +397,67 @@ final class FakeDiscord implements AutoCloseable {
     /** Jemand löscht eine Nachricht von Hand. */
     void erase(String channel, String id) throws IOException {
         messages.get(channel).removeIf(m -> m.get("id").asText().equals(id));
+        if (offline) {
+            return;
+        }
         dispatch("MESSAGE_DELETE", mapper.createObjectNode().put("id", id).put("channel_id", channel).put("guild_id", GUILD));
+    }
+
+    private ObjectNode listed(List<ObjectNode> list) {
+        ObjectNode result = mapper.createObjectNode().put("has_more", false);
+        result.set("threads", mapper.valueToTree(list));
+        result.set("members", mapper.createArrayNode());
+        return result;
+    }
+
+    boolean locked(String thread) {
+        return threads.get(thread).at("/thread_metadata/locked").asBoolean();
+    }
+
+    private String thread(String forum, String user, String title) throws IOException {
+        String id = id();
+        ObjectNode thread = (ObjectNode) mapper.readTree("{\"type\": 11, \"message_count\": 0, \"total_message_sent\": 0, \"member_count\": 1, \"rate_limit_per_user\": 0, "
+                + "\"applied_tags\": [], \"flags\": 0, \"thread_metadata\": {\"archived\": false, \"locked\": false, \"auto_archive_duration\": 1440, "
+                + "\"archive_timestamp\": \"2026-12-24T12:00:00+00:00\", \"create_timestamp\": \"2026-12-24T12:00:00+00:00\"}}");
+        thread.put("id", id).put("guild_id", GUILD).put("parent_id", forum).put("owner_id", user).put("name", title).put("last_message_id", id);
+        threads.put(id, thread);
+        if (!offline) {
+            dispatch("THREAD_CREATE", thread);
+        }
+        return id;
+    }
+
+    /** Ein Mitglied eröffnet einen Beitrag in einem Forenkanal. */
+    String post(String forum, String user, String title, String text) throws IOException {
+        String id = thread(forum, user, title);
+        send(message(id, user, "Lena", text).put("id", id), user);
+        return id;
+    }
+
+    /** Jemand ändert den Beitrag selbst. */
+    void changeThread(String id, String title, boolean locked, boolean archived) throws IOException {
+        ObjectNode thread = threads.get(id).put("name", title);
+        ((ObjectNode) thread.get("thread_metadata")).put("locked", locked).put("archived", archived);
+        if (!offline) {
+            dispatch("THREAD_UPDATE", thread);
+        }
+    }
+
+    void removeThread(String id) throws IOException {
+        JsonNode thread = threads.remove(id);
+        messages.remove(id);
+        if (!offline) {
+            dispatch("THREAD_DELETE", mapper.createObjectNode().put("id", id).put("guild_id", GUILD).put("type", 11).put("parent_id", thread.get("parent_id").asText()));
+        }
+    }
+
+    /** Ein Mitglied ändert seine Nachricht. */
+    void edit(String channel, String id, String text) throws IOException {
+        ObjectNode message = messages.get(channel).stream().filter(m -> m.get("id").asText().equals(id)).findFirst().orElseThrow();
+        message.put("content", text).put("edited_timestamp", "2026-12-24T12:30:00+00:00");
+        if (!offline) {
+            dispatch("MESSAGE_UPDATE", message);
+        }
     }
 
     /** Discord lädt zu einem Link die Vorschau nach. */
@@ -417,7 +518,6 @@ final class FakeDiscord implements AutoCloseable {
         while (!gateway.isClosed()) {
             try {
                 Socket socket = gateway.accept();
-                client = socket;
                 Thread thread = new Thread(() -> serve(socket), "fake-gateway-client");
                 thread.setDaemon(true);
                 thread.start();
@@ -469,6 +569,8 @@ final class FakeDiscord implements AutoCloseable {
                     }
                     dispatch("GUILD_MEMBERS_CHUNK", chunk);
                 } else if (message.path("op").asInt() == 2) {
+                    // Erst jetzt gilt die Verbindung. Eine des vorigen Tests, die noch einmal anklopft, bekäme sonst die Ereignisse.
+                    client = socket;
                     dispatch("READY", mapper.readTree("{\"v\": 10, \"session_id\": \"s\", \"resume_gateway_url\": \"ws://127.0.0.1:"
                             + gateway.getLocalPort() + "\", \"user\": " + user(BOT, "Funkbot", true) + ", \"private_channels\": [], "
                             + "\"guilds\": [{\"id\": \"" + GUILD + "\", \"unavailable\": true}], \"application\": {\"id\": \"" + BOT
@@ -509,6 +611,8 @@ final class FakeDiscord implements AutoCloseable {
                 + "\", \"position\": 90, \"color\": 0, \"colors\": {\"primary_color\": 0}, \"hoist\": false, \"managed\": true, \"mentionable\": false}"));
         guild.set("roles", mapper.valueToTree(all));
         guild.set("channels", mapper.valueToTree(channels));
+        guild.set("threads", id.equals(GUILD) ? mapper.valueToTree(threads.values().stream().filter(t -> !t.at("/thread_metadata/archived").asBoolean()).toList())
+                : mapper.createArrayNode());
         guild.set("members", mapper.readTree("[{\"user\": " + user(BOT, "Funkbot", true) + ", \"roles\": [\"250000000000000001\""
                 + (extraBotRole == null ? "" : ", \"" + extraBotRole + "\"") + "], "
                 + "\"joined_at\": \"2026-12-01T12:00:00+00:00\", \"deaf\": false, \"mute\": false, \"flags\": 0}]"));

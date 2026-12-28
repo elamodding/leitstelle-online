@@ -5,7 +5,7 @@ import { api } from '@/lib/api'
 import { formatNumber } from '@/lib/format'
 import { marksText, takeover, wishOf } from '@/lib/takeover'
 import type { StationDraft } from '@/lib/types'
-import { useBlueprints } from '@/lists'
+import { useBlueprints, useSites } from '@/lists'
 import BaseDialog from './BaseDialog.vue'
 import TakeoverSummary from './TakeoverSummary.vue'
 
@@ -14,6 +14,10 @@ const props = defineProps<{ position: { lat: number; lon: number } }>()
 const emit = defineEmits<{ close: [] }>()
 const game = useGame()
 const blueprints = useBlueprints()
+const sites = useSites()
+/** Vorgeplante Wache, die hier gebaut wird. */
+const site = game.placing?.kind === 'takeover' ? game.placing.site?.id : undefined
+const full = computed(() => (blueprints.data?.length ?? 0) >= game.limits.blueprints)
 const type = computed(() => (game.placing?.kind === 'takeover' ? game.placing.type : undefined))
 const name = ref(takeover.value?.name || type.value?.name || '')
 const keep = ref(takeover.value?.keep ?? 0)
@@ -39,6 +43,16 @@ function back() {
   game.placing = null
   game.dialog = { kind: 'takeover' }
 }
+async function preplan() {
+  busy.value = true
+  const done = await sites.change(() => api.planBlueprint(name.value.trim(), Math.max(0, Math.round(keep.value || 0)), wish(), site))
+  busy.value = false
+  if (!done) return
+  takeover.value = undefined
+  game.placing = null
+  game.toast(site ? 'Vorgeplante Wache geändert' : 'Wache vorgeplant. Du findest sie auf der Karte und unter „Bauen“ bei „Vorgeplant“.', 'success')
+  emit('close')
+}
 async function start() {
   busy.value = true
   const building = await game.attempt(() => api.startBlueprint(name.value.trim(), Math.max(0, Math.round(keep.value || 0)), wish()))
@@ -47,6 +61,7 @@ async function start() {
   takeover.value = undefined
   game.apply({ type: 'building.updated', at: '', data: building })
   blueprints.renew()
+  if (site) void sites.change(() => api.removeSite(site))
   game.placing = null
   game.focusOn(building.lat, building.lon, 13)
   game.dialog = { kind: 'building', id: building.id }
@@ -67,13 +82,15 @@ async function start() {
         <TakeoverSummary :type="type" :draft="draft" />
         <p>Jetzt bezahlst du nur das Gebäude. Alles Weitere kauft und baut der Plan von selbst, einzeln und zum normalen Preis, auch wenn du nicht spielst. Fehlen Credits, wartet er. Du kannst ihn jederzeit anhalten oder abbrechen, Gebautes bleibt.</p>
         <p v-if="missing > 0" class="muted">Für den ganzen Plan fehlen dir heute noch {{ formatNumber(missing) }} Credits.</p>
+        <p v-if="full" class="note" role="status">Es laufen schon {{ game.limits.blueprints }} Baupläne, mehr gehen nicht zugleich. Plane die Wache jetzt vor, dann bleibt die ganze Liste erhalten, und du baust sie mit einem Klick, sobald ein Bauplan fertig ist.</p>
         <label>So viele Credits sollen immer übrig bleiben <input v-model.number="keep" class="input" type="number" min="0" step="1000" /></label>
       </template>
       <p v-else class="muted" role="status">Der Bauplatz wird geprüft …</p>
     </form>
     <template #footer>
       <button class="btn" @click="back">Zurück zum Vergleich</button>
-      <button class="btn btn-primary" form="takeover-start" :disabled="busy || !draft || !name.trim() || draft.first > game.funds">{{ draft?.first ? `Für ${formatNumber(draft.first)} Credits beginnen` : 'Bauplan beginnen' }}</button>
+      <button v-if="sites.available" class="btn" :class="{ 'btn-primary': full }" title="Kostet nichts. Du baust später." :disabled="busy || !draft || !name.trim()" @click="preplan">{{ site ? 'Vorplanung speichern' : 'Nur vorplanen' }}</button>
+      <button class="btn" :class="{ 'btn-primary': !full }" form="takeover-start" :disabled="busy || !draft || !name.trim() || draft.first > game.funds || full">{{ draft?.first ? `Für ${formatNumber(draft.first)} Credits beginnen` : 'Bauplan beginnen' }}</button>
     </template>
   </BaseDialog>
 </template>
@@ -84,4 +101,5 @@ async function start() {
 h3 { margin: 0 0 6px; font-size: 16px; }
 label { display: grid; gap: 5px; font-weight: 600; }
 .input { font-weight: 400; }
+.note { padding: 10px 12px; background: var(--surface-2); border-left: 3px solid var(--accent); }
 </style>

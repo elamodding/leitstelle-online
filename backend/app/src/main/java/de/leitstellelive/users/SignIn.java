@@ -21,6 +21,9 @@ import org.springframework.stereotype.Component;
 @ConditionalOnWebApplication
 public class SignIn {
 
+    /** Sitzungswert: Nur Adressen darunter sind erreichbar. */
+    static final String AREA = "onlyArea";
+
     private final SecurityContextRepository contexts;
     private final IpBlocks blocks;
     private final LoginLog logins;
@@ -31,8 +34,14 @@ public class SignIn {
         this.logins = logins;
     }
 
+    /** Wie {@link #login}, die Sitzung gilt aber nur für diesen Teil der Schnittstelle, etwa das Forum unter eigener Adresse. */
+    public void loginOnly(String area, UserService.Login login, HttpServletRequest request, HttpServletResponse response) {
+        login(login, request, response);
+        request.getSession().setAttribute(AREA, area);
+    }
+
     /** Lehnt gesperrte Konten und Anschlüsse ab. */
-    void login(UserService.Login login, HttpServletRequest request, HttpServletResponse response) {
+    public void login(UserService.Login login, HttpServletRequest request, HttpServletResponse response) {
         Instant bannedUntil = login.bannedUntil();
         if (bannedUntil != null && bannedUntil.isAfter(Instant.now())) {
             String reason = login.banReason();

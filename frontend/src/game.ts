@@ -80,7 +80,7 @@ export type Placing =
   /** `plan`: nur vormerken. `site`: vorgemerkter Bauplatz, der jetzt bebaut wird. */
   | { kind: 'building'; name: string; type: BuildingType; alliance: boolean; plan?: boolean; site?: { id: number; lat: number; lon: number } }
   /** Echte Wache: Die Fahrzeugliste ist bestätigt, es fehlt nur der Bauplatz. */
-  | { kind: 'takeover'; name: string; type: BuildingType; address?: string }
+  | { kind: 'takeover'; name: string; type: BuildingType; address?: string; site?: { id: number; lat: number; lon: number } }
   | { kind: 'major'; name: string; template: MajorTemplate }
   | { kind: 'event'; name: string; radius: number; minutes: number; price: number }
   | { kind: 'staging'; name: string }
@@ -186,7 +186,7 @@ const DEFAULT_LIMITS: World['limits'] = {
   minBreathing: 2, pauseMinutes: 5, switchHours: 0, buildTimeFactor: 1, buildMaxHours: 12, skipPerMinute: 0, followUps: 5, missionRadius: 3000, terrainRadius: 10000,
   pumpMaxFactor: 3, treatmentMinPatients: 5, refundHours: 24, demolitionPercent: 10, courseFactor: 1, courseSharing: 0, courseMaxFee: 0, allianceMissionKm: 0, thwMissionKm: 0, courseMaxWait: 0, leaderBonus: 0, extraBonus: 0, breathingSpeed: 0, standbyVehicles: 6, leaderVehicles: 0, dutyMin: 0, dutyMax: 0, foundingCost: 0, maxMembers: 0, ownerShare: 0,
   majorMinMembers: 0, eventMaxMinutes: 120, eventInterval: 60, eventMaxOpen: 60, eventMaxKm: 50, eventMinMembers: 2, eventCostPerMinute: 0, eventBonus: 0, eventLeftover: 60, maxMajors: 0, globalMaxRoadKm: 0, buildingFactor: 1, vehicleFactor: 1, freeStations: 0, graphicPacks: 0, soundPacks: 0, soundFiles: 0, soundMegabytes: 0, soundSeconds: 0, graphicImages: 0, graphicMegabytes: 0, graphicLights: 0, graphicRotors: 0, graphicFrames: 0, maxSpeed: 5, missionSeconds: 75, responseMinutes: 12, callBonus: 0, airHornCost: 0,
-  updateNoticeMinutes: 60, stagingAreas: 3, plannedSites: 100, loanDays: 14, speedCar: 150, speedVan: 130, speedTruck: 100, speedHeavy: 90, globalStagingHours: 12, dispatchers: 5, dispatchPerDay: 5, dispatchTrainingMinutes: 360, dispatchCredits: 0.5, dispatcherCost: 0,
+  updateNoticeMinutes: 60, stagingAreas: 3, plannedSites: 100, blueprints: 10, loanDays: 14, speedCar: 150, speedVan: 130, speedTruck: 100, speedHeavy: 90, globalStagingHours: 12, dispatchers: 5, dispatchPerDay: 5, dispatchTrainingMinutes: 360, dispatchCredits: 0.5, dispatcherCost: 0,
   dispatchInterval: 10, dispatchLevel2: 15, dispatchLevel3: 50, dispatchLevel4: 120, dispatchLevel5: 250, dispatchLevelMissions: 1, dispatchLevelCredits: 0.02, dispatchLeadMissions: 1,
   dispatchFocusCredits: 0.1, dispatchFocusCost: 0, dispatchFocusMinutes: 240,
 }

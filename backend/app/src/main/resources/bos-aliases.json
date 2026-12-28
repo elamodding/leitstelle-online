@@ -168,5 +168,7 @@
   "ab-atem-strahlenschutz": ["AB-Atem-/Strahlenschutz", "AB-A/S", "AB-Atemschutz/Strahlenschutz", "AB-AS/S"],
   "ab-hochvolt": ["AB-E-Fahrzeug", "AB-E-Mobilität", "AB-Elektro", "AB-HV"],
   "anh-kippmulde": ["FwA-Kippmulde", "Anh Mulde", "FwA-Mulde"],
-  "anh-mks": ["FwA-MKS", "FwA Motorkettensägen", "Anh Kettensägen"]
+  "anh-mks": ["FwA-MKS", "FwA Motorkettensägen", "Anh Kettensägen"],
+  "anh-wassergefahren": ["FwA-Logistik Wassergefahren", "FwA Wassergefahren", "Anh Logistik Wassergefahren", "Geräteanhänger Wassergefahren", "FwA-Hochwasser", "Anh Hochwasser"],
+  "ktlf": ["KTLF 1000", "Klein-TLF", "Kleintanklöschfahrzeug", "Klein-Tanklöschfahrzeug"]
 }

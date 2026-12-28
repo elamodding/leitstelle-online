@@ -21,7 +21,6 @@ import org.springframework.stereotype.Component;
 public class SearchSite {
 
     public static final String NEWS = "/neuigkeiten";
-    private static final String PICTURE = "/vorschau.png";
     private static final String APP = "<div id=\"app\"></div>";
     /** So viele Versionen stehen unter Neuigkeiten. */
     private static final int VERSIONS = 15;
@@ -124,30 +123,11 @@ public class SearchSite {
     }
 
     private String head(Content content, String title, String description, String path) {
-        StringBuilder head = new StringBuilder("<title>" + Markup.escape(title) + "</title>\n");
-        meta(head, "name", "description", description);
-        meta(head, "name", "robots", content.indexed ? "index, follow, max-image-preview:large" : "noindex");
+        StringBuilder head = new StringBuilder(PageHead.of("Leitstelle-Live", title, description, content.indexed, url().orElse(null), path));
         if (!content.code.isEmpty()) {
-            meta(head, "name", "google-site-verification", content.code);
+            PageHead.meta(head, "name", "google-site-verification", content.code);
         }
-        meta(head, "property", "og:type", "website");
-        meta(head, "property", "og:site_name", "Leitstelle-Live");
-        meta(head, "property", "og:locale", "de_DE");
-        meta(head, "property", "og:title", title);
-        meta(head, "property", "og:description", description);
-        meta(head, "name", "twitter:card", "summary_large_image");
-        url().ifPresent(u -> {
-            head.append("<link rel=\"canonical\" href=\"").append(Markup.escape(u + path)).append("\" />\n");
-            meta(head, "property", "og:url", u + path);
-            meta(head, "property", "og:image", u + PICTURE);
-            meta(head, "property", "og:image:width", "1200");
-            meta(head, "property", "og:image:height", "630");
-        });
         return head.toString();
-    }
-
-    private static void meta(StringBuilder head, String kind, String name, String value) {
-        head.append("<meta ").append(kind).append("=\"").append(name).append("\" content=\"").append(Markup.escape(value)).append("\" />\n");
     }
 
     /** Angaben zum Spiel in der Form, die Suchmaschinen auswerten. */
@@ -165,7 +145,7 @@ public class SearchSite {
         game.put("offers", Map.of("@type", "Offer", "price", "0", "priceCurrency", "EUR"));
         url().ifPresent(u -> {
             game.put("url", u + "/");
-            game.put("image", u + PICTURE);
+            game.put("image", u + PageHead.PICTURE);
         });
         return "<script type=\"application/ld+json\">" + json.write(game).replace("<", "\\u003c") + "</script>\n";
     }

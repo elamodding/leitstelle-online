@@ -3,7 +3,7 @@ package de.leitstellelive.site;
 import java.util.regex.Pattern;
 
 /** Überschriften, Listen, Absätze und fette Stellen als HTML. Andere Formatierungen fallen weg, der Text bleibt. */
-final class Markup {
+public final class Markup {
 
     private static final Pattern BOLD = Pattern.compile("\\*\\*(.+?)\\*\\*");
 
@@ -12,12 +12,12 @@ final class Markup {
     private Markup() {
     }
 
-    static String escape(String text) {
+    public static String escape(String text) {
         return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;").replace("'", "&#39;");
     }
 
     /** @param top Ebene der größten Überschrift */
-    static String html(String text, int top) {
+    public static String html(String text, int top) {
         StringBuilder html = new StringBuilder();
         StringBuilder open = new StringBuilder();
         String tag = "";
