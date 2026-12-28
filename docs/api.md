@@ -1829,7 +1829,7 @@ Zum Beginn entsteht ein gewöhnlicher Einsatz, und die erste Schicht wird alarmi
 
 ## Einsätze der Spieler
 
-Schalter `ownMissions`. Alle Pfade unter `/api/v1/own-missions`. Aufrufe, die etwas ändern, antworten mit der Übersicht.
+Schalter `ownMissions`. Alle Pfade unter `/api/v1/own-missions`. Aufrufe, die etwas ändern, antworten mit der Übersicht. Die Vergütung (`credits`) berechnet immer der Server, mitgeschickte Werte zählen nur in den Aufrufen des Teams. `POST /pay` mit `{ "data" }` rechnet sie für einen Entwurf aus, ohne zu speichern: `{ "credits", "parts": [{ "label", "credits" }], "reinforcements": [Credits je Nachforderung] }`.
 
 | Aufruf | Wirkung |
 |---|---|

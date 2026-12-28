@@ -71,6 +71,13 @@ class OwnMissionController {
         limiter.check("ownmission:" + user.id(), 60, Duration.ofMinutes(10));
     }
 
+    /** Für die Anzeige beim Bauen. Die Vergütung legt immer das Spiel fest. */
+    @PostMapping("/pay")
+    OwnMissionRules.Pay pay(@AuthenticationPrincipal SessionUser user, @Valid @RequestBody SaveRequest body) {
+        limiter.check("ownmissionpay:" + user.id(), 600, Duration.ofMinutes(10));
+        return missions.pay(body.data);
+    }
+
     @PostMapping
     Created create(@AuthenticationPrincipal SessionUser user, @Valid @RequestBody SaveRequest body) {
         limitSaves(user);

@@ -1686,6 +1686,13 @@ interface NamedKey {
   key: string
   name: string
 }
+/** Vom Spiel berechnete Vergütung eines eigenen Einsatzes. `reinforcements` steht in der Reihenfolge der Nachforderungen. */
+export interface OwnMissionPay {
+  credits: number
+  parts: { label: string; credits: number }[]
+  reinforcements: number[]
+}
+
 export interface OwnMissionChoices {
   buildings: (NamedKey & { org: Org; extensions: NamedKey[] })[]
   roles: NamedKey[]

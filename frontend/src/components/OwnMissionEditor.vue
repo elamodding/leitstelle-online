@@ -1,12 +1,14 @@
 <script setup lang="ts">
-import { computed, provide, ref } from 'vue'
+import { computed, onBeforeUnmount, provide, ref, watch } from 'vue'
 import { useGame } from '@/game'
 import MissionForm from '@/admin/components/MissionForm.vue'
 import { describeMission, describeOrigin } from '@/admin/missionText'
 import type { MissionContent, MissionSection } from '@/admin/types'
 import { MISSION_CHOICES, type MissionChoices } from '@/lib/missionChoices'
 import { cleanDraft, firstStation } from '@/lib/ownMissions'
-import type { OwnMission, OwnMissionChoices } from '@/lib/types'
+import { api } from '@/lib/api'
+import { formatNumber } from '@/lib/format'
+import type { OwnMission, OwnMissionChoices, OwnMissionPay } from '@/lib/types'
 
 /** Baukasten für einen eigenen Einsatz, Schritt für Schritt. Speichern geht jederzeit, auch halb fertig. */
 const props = defineProps<{ mission?: OwnMission; choices: OwnMissionChoices; trialsLeft: number; busy: boolean; dirty: boolean }>()
@@ -22,13 +24,15 @@ provide(MISSION_CHOICES, shared)
 type Step = MissionSection | 'DONE'
 const STEPS: { key: Step; label: string; hint: string }[] = [
   { key: 'SITUATION', label: 'Lage', hint: 'Was ist los? Schreib die Lage so, wie sie im Einsatzfenster stehen soll, in eigenen Worten und ohne echte Namen.' },
-  { key: 'NEEDS', label: 'Bedarf', hint: 'Welche Fahrzeuge, Leute und Mengen braucht es? Danach richtet sich auch, wer den Einsatz bekommen kann. Die Credits rechnet das Spiel daraus aus.' },
+  { key: 'NEEDS', label: 'Bedarf', hint: 'Welche Fahrzeuge, Leute und Mengen braucht es? Danach richtet sich auch, wer den Einsatz bekommen kann.' },
   { key: 'PERSONS', label: 'Personen', hint: 'Gibt es Verletzte oder Festgenommene? Beides ist freiwillig.' },
   { key: 'COURSE', label: 'Verlauf', hint: 'Alles hier ist freiwillig: ein besonderer Ablauf, Nachforderungen und was passiert, wenn niemand kommt.' },
   { key: 'CALL', label: 'Notruf', hint: 'Mit diesen Texten kann der Einsatz als Anruf hereinkommen. Ohne sie erscheint er einfach in der Liste.' },
   { key: 'ORIGIN', label: 'Wo und wann', hint: 'Bei welchen Wachen, an welchen Orten und bei welchem Wetter entsteht der Einsatz?' },
   { key: 'DONE', label: 'Prüfen', hint: 'So sieht dein Einsatz aus. Probier ihn aus, bevor du ihn einreichst.' },
 ]
+/** Hier entscheidet sich, was der Einsatz bringt. */
+const PAID_STEPS: Step[] = ['NEEDS', 'PERSONS', 'COURSE', 'DONE']
 const step = ref<Step>('SITUATION')
 const index = computed(() => STEPS.findIndex((s) => s.key === step.value))
 const lines = computed(() => {
@@ -39,6 +43,25 @@ const lines = computed(() => {
 const stations = computed(() => [...game.buildings.values()].filter((b) => b.slots && b.userId === game.me?.id).sort((a, b) => a.name.localeCompare(b.name, 'de')))
 const station = ref(firstStation(stations.value, data.value.org, (b) => game.buildingType.get(b.typeId)?.org))
 const asCall = ref(false)
+
+/** Die Vergütung legt das Spiel fest. Gefragt wird erst nach einer kurzen Pause, und nur, wenn sich daran etwas geändert haben kann. */
+const PAY_DELAY_MS = 500
+const pay = ref<OwnMissionPay>()
+const asked = computed(() => {
+  const { org, requirements, durationSeconds, patients, prisoners, reinforcements } = cleanDraft(data.value)
+  return JSON.stringify({ org, requirements, durationSeconds, patients, prisoners, reinforcements })
+})
+let timer: ReturnType<typeof setTimeout> | undefined
+let round = 0
+watch(asked, (now, before) => {
+  clearTimeout(timer)
+  const mine = ++round
+  timer = setTimeout(async () => {
+    const result = await api.ownMissionPay(JSON.parse(now) as MissionContent).catch(() => undefined)
+    if (mine === round) pay.value = result
+  }, before === undefined ? 0 : PAY_DELAY_MS)
+}, { immediate: true })
+onBeforeUnmount(() => { clearTimeout(timer); round++ })
 </script>
 
 <template>
@@ -49,12 +72,20 @@ const asCall = ref(false)
     <div class="body">
       <p class="muted">{{ STEPS[index]?.hint }}</p>
       <MissionForm v-show="step !== 'DONE'" v-model="data" community :section="step === 'DONE' ? 'SITUATION' : step" />
+      <details v-if="pay && PAID_STEPS.includes(step)" class="pay">
+        <summary>Vergütung: <strong>{{ formatNumber(pay.credits) }} Credits</strong><small class="muted">berechnet das Spiel aus deinen Angaben</small></summary>
+        <dl>
+          <template v-for="part in pay.parts" :key="part.label"><dt>{{ part.label }}</dt><dd>{{ formatNumber(part.credits) }}</dd></template>
+          <template v-for="(credits, i) in pay.reinforcements" :key="i"><dt>Nachforderung {{ i + 1 }}</dt><dd>{{ formatNumber(credits) }} zusätzlich</dd></template>
+        </dl>
+        <p class="muted">Mehr Fahrzeuge, Leute, Ausbildungen, Verletzte und längere Arbeit bringen mehr. Die Summe ist auf 50 Credits gerundet. Selbst eintragen kannst du sie nicht, nur das Team kann sie bei der Prüfung ändern.</p>
+      </details>
       <template v-if="step === 'DONE'">
         <dl><template v-for="(line, i) in lines" :key="i"><dt>{{ line.label }}</dt><dd>{{ line.text }}</dd></template></dl>
-        <p v-if="dirty" class="note">Speichere zuerst, dann prüft das Spiel deinen Einsatz und rechnet die Credits aus.</p>
+        <p v-if="dirty" class="note">Speichere zuerst, dann prüft das Spiel deinen Einsatz.</p>
         <p v-else-if="mission?.problem" class="note">{{ mission.problem }}</p>
         <template v-else-if="mission">
-          <p class="fine">Alles da. Vergütung: <strong>{{ mission.data.credits.toLocaleString('de-DE') }} Credits</strong></p>
+          <p class="fine">Alles da.</p>
           <fieldset>
             <legend>Probelauf</legend>
             <p class="muted">Der Einsatz entsteht einmal bei der Wache, die du wählst. Er bringt keine Credits. Heute sind noch {{ trialsLeft }} möglich.</p>
@@ -92,6 +123,10 @@ dt { color: var(--text-muted); }
 dd { margin: 0; overflow-wrap: anywhere; }
 .note { padding: 10px 12px; background: var(--surface-2); border-left: 3px solid var(--fms-3); }
 .fine { padding: 10px 12px; background: var(--surface-2); border-left: 3px solid #69db7c; }
+.pay { padding: 10px 12px; background: var(--surface-2); border-left: 3px solid var(--brand-red); }
+.pay summary { cursor: pointer; }
+.pay small { margin-left: 10px; }
+.pay dl { padding: 10px 0; }
 .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
 .row select { flex: 0 1 260px; }
 footer { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 14px; background: var(--surface-1); border-top: 1px solid var(--line); }

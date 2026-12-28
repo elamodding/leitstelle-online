@@ -6,6 +6,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import de.leitstellelive.content.Catalog;
 import de.leitstellelive.content.Catalog.BuildingType;
 import de.leitstellelive.content.Catalog.MissionTemplate;
+import de.leitstellelive.content.Catalog.VehicleType;
 import de.leitstellelive.content.ContentService;
 import de.leitstellelive.content.ContentService.Change;
 import de.leitstellelive.core.ApiException;
@@ -252,14 +253,26 @@ public class OwnMissions {
         if (json.write(input).length() > MAX_CHARS) {
             throw ApiException.badRequest("Der Einsatz ist zu umfangreich.");
         }
-        ObjectNode data = OwnMissionRules.clean(input, PREFIX + origin, settings.getDouble("ownMissions.creditsFactor"), this::together);
+        ObjectNode data = OwnMissionRules.clean(input, PREFIX + origin, settings.getDouble("ownMissions.creditsFactor"), fleet);
         filter.requireClean(OwnMissionRules.texts(data));
         return data;
     }
 
-    /** Ob ein Fahrzeug beide Funktionen zugleich erfüllen kann. */
-    private boolean together(String role, String other) {
-        return catalog.vehicleTypes().stream().anyMatch(t -> t.hasRole(role) && t.hasRole(other));
+    private final OwnMissionRules.Fleet fleet = new OwnMissionRules.Fleet() {
+        @Override
+        public boolean together(String role, String other) {
+            return catalog.vehicleTypes().stream().anyMatch(t -> t.hasRole(role) && t.hasRole(other));
+        }
+
+        @Override
+        public long most(String capability) {
+            return catalog.vehicleTypes().stream().filter(VehicleType::active).mapToLong(t -> t.capabilities().path(capability).asLong()).max().orElse(0);
+        }
+    };
+
+    /** Was der Einsatz mit diesen Angaben bringt, auch halb fertig. Speichert nichts. */
+    public OwnMissionRules.Pay pay(JsonNode input) {
+        return OwnMissionRules.pay(input, settings.getDouble("ownMissions.creditsFactor"), fleet);
     }
 
     private String problem(ObjectNode data) {

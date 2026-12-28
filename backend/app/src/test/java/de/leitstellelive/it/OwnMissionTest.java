@@ -153,6 +153,40 @@ class OwnMissionTest extends AdminFixtures {
         assertThat(own(player, build(player, apart)).get("data").get("credits").asLong()).isGreaterThan(one);
     }
 
+    private JsonNode pay(Client player, ObjectNode data) {
+        Response response = player.post(API + "/pay", Map.of("data", data));
+        ok(response);
+        return response.body();
+    }
+
+    @Test
+    void theGameSetsThePayFromTheDemands() {
+        Client player = rich();
+        ObjectNode plain = draft("Vergütung");
+        long base = pay(player, plain).get("credits").asLong();
+        assertThat(base).as("wie nach dem Speichern, der mitgeschickte Wert zählt nicht")
+                .isEqualTo(own(player, build(player, plain)).get("data").get("credits").asLong()).isLessThan(999_999);
+
+        ObjectNode water = draft("Viel Wasser");
+        ((ObjectNode) water.get("requirements").get(1)).put("amount", 60_000);
+        assertThat(pay(player, water).get("credits").asLong()).as("so viel Wasser braucht mehrere Fahrzeuge").isGreaterThan(base);
+
+        ObjectNode one = draft("Ein Verletzter");
+        one.putObject("patients").put("max", 1);
+        ObjectNode five = draft("Fünf Verletzte");
+        five.putObject("patients").put("max", 5);
+        long hurt = pay(player, one).get("credits").asLong();
+        assertThat(hurt).isGreaterThan(base);
+        assertThat(pay(player, five).get("credits").asLong()).isGreaterThan(hurt);
+
+        ObjectNode more = draft("Mit Nachforderung");
+        more.putArray("reinforcements").addObject().put("credits", 500_000).set("requirements", plain.get("requirements"));
+        JsonNode result = pay(player, more);
+        assertThat(result.get("reinforcements").get(0).asLong()).isBetween(50L, 5000L);
+        assertThat(result.get("parts").get(0).get("label").asText()).isEqualTo("1 Fahrzeug");
+        ok(player.post(API + "/pay", Map.of("data", Map.of())));
+    }
+
     @Test
     void aTrialRunsWithoutCredits() {
         Client player = rich();
