@@ -17,6 +17,8 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Pattern;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 
 /**
@@ -49,6 +51,8 @@ public class Subsites {
     public static final List<String> KEYS = List.of(FORUM, WIKI, NEWS);
     private static final Pattern ADDRESS = Pattern.compile("https?://[A-Za-z0-9.-]+(:\\d{1,5})?");
     private static final Duration KEEP = Duration.ofMinutes(30);
+    /** Eine gescheiterte Prüfung gilt kürzer, denn gleich nach dem Start ist oft nur der Webserver noch nicht so weit. */
+    private static final Duration RETRY = Duration.ofMinutes(5);
 
     private final GameSettings settings;
     private final SiteAddress game;
@@ -83,6 +87,12 @@ public class Subsites {
         return Optional.of(uri.getScheme() + "://" + key + "." + host.replaceFirst("^www\\.", ""));
     }
 
+    /** Schon beim Start, sonst fehlte der Link in der Meldung zum Update, die der Bot gleich danach schreibt. */
+    @EventListener(ApplicationReadyEvent.class)
+    void warmUp() {
+        KEYS.forEach(this::linked);
+    }
+
     /** Für den Link im Spiel. Wartet nie auf die Prüfung. */
     public Optional<String> linked(String key) {
         Shown shown = shown(key);
@@ -91,7 +101,7 @@ public class Subsites {
             return shown == Shown.OFF ? Optional.empty() : url;
         }
         Checked last = checks.get(key);
-        if (last == null || !last.url.equals(url.get()) || last.at.plus(KEEP).isBefore(Instant.now())) {
+        if (last == null || !last.url.equals(url.get()) || last.at.plus(last.reachable ? KEEP : RETRY).isBefore(Instant.now())) {
             running.computeIfAbsent(key, k -> CompletableFuture.runAsync(() -> check(k)).whenComplete((v, e) -> running.remove(k)));
         }
         return url.filter(u -> last != null && last.reachable && last.url.equals(u));

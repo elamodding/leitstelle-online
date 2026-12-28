@@ -19,7 +19,7 @@ Den Link findest du im Spiel links in der Leiste, sobald die Adresse eingerichte
 
 ### Für das Team
 
-- **Artikel schreiben:** Wie bisher unter „Kommunikation“ → „Neuigkeiten“, jetzt mit Knöpfen für die Formatierung, Vorschau und Titelbild. Bei jedem Artikel legst du fest, ob er auch auf der News-Seite steht oder nur im Spiel und ob er oben angeheftet ist
+- **Artikel schreiben:** Wie bisher unter „Kommunikation“ → „Neuigkeiten“, jetzt mit Knöpfen für die Formatierung, Vorschau und Titelbild. Bei jedem Artikel legst du fest, ob er auch auf der News-Seite steht oder nur im Spiel und ob er oben angeheftet ist. Einen Artikel nur für das Spiel schreibt auch der Discord-Bot nicht in die Ankündigungen
 - **Events vorher ankündigen:** Beim Event gibt es dafür einen Haken. Ohne ihn erscheint es auf der News-Seite erst, wenn es beginnt
 - **Einstellungen der Seite:** Im selben Reiter klappst du „News-Website“ auf. Dort steht, ob die Adresse erreichbar ist, und du kannst eine andere eintragen oder die Seite schließen
 

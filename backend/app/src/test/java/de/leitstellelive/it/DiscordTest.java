@@ -292,6 +292,7 @@ class DiscordTest extends AdminFixtures {
         db.sql("INSERT INTO discord_posts (kind, ref) VALUES ('release', '0.46.0'), ('release', '0.9.0')").update();
         db.sql("INSERT INTO news (title, text, author, published_at) VALUES ('Früher', 'Alt', 'Team', now() - interval '1 day'), "
                 + "('Wartung am Abend', 'Um 22 Uhr', 'Team', now())").update();
+        db.sql("INSERT INTO news (title, text, author, published_at, on_site) VALUES ('Nur im Spiel', 'Intern', 'Team', now(), false)").update();
         Object running = ReflectionTestUtils.getField(bot, "version");
         ReflectionTestUtils.setField(bot, "version", "0.48.0");
         settings.set("sites.news.address", "https://news.example.org");
@@ -304,7 +305,7 @@ class DiscordTest extends AdminFixtures {
             settings.set("sites.news.address", "");
             settings.set("sites.news.shown", "AUTO");
             ReflectionTestUtils.setField(bot, "version", running);
-            db.sql("DELETE FROM news WHERE title IN ('Früher', 'Wartung am Abend')").update();
+            db.sql("DELETE FROM news WHERE title IN ('Früher', 'Wartung am Abend', 'Nur im Spiel')").update();
         }
 
         assertThat(posts("ankündigungen")).singleElement().satisfies(m -> assertThat(m.toString()).contains("Wartung am Abend", "https://news.example.org/ankuendigungen/"));

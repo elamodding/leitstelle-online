@@ -2002,7 +2002,7 @@ public class DiscordBot extends ListenerAdapter {
     private void news(StandardGuildMessageChannel channel, Config config) {
         record Article(long id, String title, String text) {
         }
-        db.sql("SELECT id, title, text FROM news n WHERE published_at > :since AND NOT EXISTS (SELECT 1 FROM discord_posts p "
+        db.sql("SELECT id, title, text FROM news n WHERE published_at > :since AND on_site AND NOT EXISTS (SELECT 1 FROM discord_posts p "
                         + "WHERE p.kind = 'news' AND p.ref = n.id::text) ORDER BY published_at LIMIT 5")
                 .param("since", java.sql.Timestamp.from(config.postsSince()))
                 .query((rs, i) -> new Article(rs.getLong(1), rs.getString(2), rs.getString(3))).list().forEach(a -> {

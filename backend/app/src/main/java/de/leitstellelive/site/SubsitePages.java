@@ -55,7 +55,7 @@ public class SubsitePages {
 
     /** @param hidden Pfade, die Suchmaschinen nicht lesen sollen */
     public ResponseEntity<String> robots(String site, boolean indexed, String... hidden) {
-        StringBuilder text = new StringBuilder("User-agent: *\nDisallow: /api/\n");
+        StringBuilder text = new StringBuilder("User-agent: *\nDisallow: /api/\nAllow: /api/v1/icons/\nAllow: /api/v1/news/web/bild/\n");
         for (String path : hidden) {
             text.append("Disallow: ").append(path).append('\n');
         }

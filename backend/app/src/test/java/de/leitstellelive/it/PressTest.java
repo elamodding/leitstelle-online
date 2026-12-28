@@ -129,6 +129,13 @@ class PressTest extends AdminFixtures {
         // Im Spiel stehen weiterhin alle.
         assertThat(titles(player().get("/api/v1/news").body())).contains("Nur im Spiel", "Wichtig").doesNotContain("Entwurf");
 
+        // Anheften ändert den Text nicht und gilt deshalb nicht als Überarbeitung.
+        db.sql("UPDATE news SET published_at = now() - interval '2 days', updated_at = now() - interval '2 days' WHERE id = :id").param("id", pinned).update();
+        article(owner, pinned, "Wichtig", "Bitte lesen", true, true, false);
+        assertThat(web("/ankuendigungen/" + pinned).has("changedAt")).isFalse();
+        article(owner, pinned, "Wichtig", "Bitte genau lesen", true, true, true);
+        assertThat(web("/ankuendigungen/" + pinned).has("changedAt")).isTrue();
+
         article(owner, pinned, "Wichtig", "Bitte lesen", false, true, true);
         assertThat(new Client().get(WEB + "/ankuendigungen/" + pinned).status()).isEqualTo(404);
     }
@@ -201,7 +208,7 @@ class PressTest extends AdminFixtures {
         assertThat(page("/updates?seite=2")).contains("Vorige Seite", "Nächste Seite");
         assertThat(raw("/api/v1/site/news/updates/99.0.0").statusCode()).isEqualTo(404);
         assertThat(page("/sitemap.xml")).contains(SITE + path, SITE + "/updates/0.98.0");
-        assertThat(page("/robots.txt")).contains(SITE + "/sitemap.xml");
+        assertThat(page("/robots.txt")).contains(SITE + "/sitemap.xml", "Allow: /api/v1/news/web/bild/");
         HttpResponse<byte[]> feed = raw("/api/v1/site/news/feed.xml");
         assertThat(feed.headers().firstValue("Content-Type").orElse("")).startsWith("application/rss+xml");
         var items = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(new ByteArrayInputStream(feed.body())).getElementsByTagName("item");

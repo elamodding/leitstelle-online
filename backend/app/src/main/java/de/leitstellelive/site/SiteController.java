@@ -34,7 +34,8 @@ class SiteController {
         return answer(HTML, site.home());
     }
 
-    @GetMapping("/news")
+    /** Heißt nicht „news“, denn darunter steht die News-Website. */
+    @GetMapping("/changelog")
     ResponseEntity<String> news() {
         return answer(HTML, site.news());
     }

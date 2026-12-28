@@ -1937,7 +1937,7 @@ Ohne Anmeldung. Nginx liefert die ersten vier unter kurzen Adressen aus.
 | Aufruf | Zweck |
 |---|---|
 | `GET /api/v1/site/page` | Startseite `/` mit Titel, Beschreibung, Vorschau und lesbarem Text |
-| `GET /api/v1/site/news` | `/neuigkeiten`, die letzten Versionen aus dem Changelog |
+| `GET /api/v1/site/changelog` | `/neuigkeiten`, die letzten Versionen aus dem Changelog |
 | `GET /api/v1/site/robots`, `GET /api/v1/site/sitemap` | `/robots.txt` und `/sitemap.xml`; die Sitemap gibt es erst mit bekannter Adresse |
 | `GET /api/v1/site/intro` | `text` unter der Anmeldung |
 | `GET`, `PUT /api/v1/admin/site` | `content` mit `title`, `description`, `text`, `code` und `indexed`, dazu `url` |

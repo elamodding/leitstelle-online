@@ -56,20 +56,24 @@ async function save(published: boolean) {
   const id = editedId.value
   if (id === undefined) return
   busy.value = true
+  let drafted = false
   const done = await admin.run(published ? 'Neuigkeit veröffentlicht' : 'Entwurf gespeichert', async () => {
-    // Das Bild kommt vor der Veröffentlichung, sonst stünde der Artikel erst einmal ohne da. Ein ganz neuer braucht dafür eine Nummer.
     const body = { title: form.title, text: form.text, onSite: form.onSite, pinned: form.pinned }
+    // Wird ein Artikel zurückgezogen, darf das neue Bild nicht vorher öffentlich sein.
+    if (id && !published) await adminApi.saveNews(id, { ...body, published })
+    // Das Bild kommt vor der Veröffentlichung, sonst stünde der Artikel erst einmal ohne da. Ein ganz neuer braucht dafür eine Nummer.
     const saved = id || !picture.value ? id : (await adminApi.saveNews(0, { ...body, published: false })).id
+    drafted = !id && !!saved
     if (saved) editedId.value = saved
     if (picture.value) await adminApi.saveNewsImage(saved, picture.value)
     else if (picture.value === null && saved) await adminApi.removeNewsImage(saved)
     picture.value = undefined
-    return adminApi.saveNews(saved, { ...body, published })
+    if (published || !id) await adminApi.saveNews(saved, { ...body, published })
   })
   busy.value = false
-  if (!done) return
-  editedId.value = undefined
-  emit('changed')
+  if (done) editedId.value = undefined
+  // Auch wenn das Bild scheitert, ist der Entwurf schon da und gehört in die Liste.
+  if (done || drafted) emit('changed')
 }
 async function remove(id: number) {
   if (await admin.run('Neuigkeit gelöscht', () => adminApi.deleteNews(id))) emit('changed')

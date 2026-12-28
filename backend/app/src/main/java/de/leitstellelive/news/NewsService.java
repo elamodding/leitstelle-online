@@ -141,7 +141,9 @@ public class NewsService {
         if (picture != null) {
             db.sql("INSERT INTO news_images (news_id, media_type, data) VALUES (:id, :type, :data)").param("id", id).param("type", picture.mediaType).param("data", picture.data).update();
         }
-        events.publishEvent(new WorldChanged());
+        if (article(id).filter(a -> a.publishedAt() != null).isPresent()) {
+            events.publishEvent(new WorldChanged());
+        }
     }
 
     /** Zeitpunkt der letzten Veröffentlichung, daran erkennt der Client Ungelesenes. */
@@ -164,7 +166,8 @@ public class NewsService {
     public long saveArticle(long id, String title, String text, String author, boolean publish, boolean onSite, boolean pinned) {
         var statement = id == 0 ? db.sql("INSERT INTO news (title, text, on_site, pinned, author, published_at) VALUES (:title, :text, :onSite, :pinned, "
                         + ":author, CASE WHEN :publish THEN now() END) RETURNING id").param("author", author)
-                : db.sql("UPDATE news SET title = :title, text = :text, on_site = :onSite, pinned = :pinned, updated_at = now(), "
+                : db.sql("UPDATE news SET title = :title, text = :text, on_site = :onSite, pinned = :pinned, "
+                        + "updated_at = CASE WHEN title <> :title OR text <> :text THEN now() ELSE updated_at END, "
                         + "published_at = CASE WHEN :publish THEN coalesce(published_at, now()) END "
                         + "WHERE id = :id RETURNING id").param("id", id);
         long saved = statement.param("title", title).param("text", text).param("publish", publish).param("onSite", onSite).param("pinned", pinned).query(Long.class)

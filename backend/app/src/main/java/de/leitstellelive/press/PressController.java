@@ -49,7 +49,7 @@ class PressController {
     ResponseEntity<byte[]> picture(@PathVariable long id) {
         open();
         NewsService.Picture picture = reader.picture(id).orElseThrow(() -> ApiException.notFound("Dieses Bild gibt es nicht."));
-        return ResponseEntity.ok().contentType(MediaType.parseMediaType(picture.mediaType())).cacheControl(CacheControl.maxAge(Duration.ofDays(30))).body(picture.data());
+        return ResponseEntity.ok().contentType(MediaType.parseMediaType(picture.mediaType())).cacheControl(CacheControl.maxAge(Duration.ofDays(1)).cachePrivate()).body(picture.data());
     }
 
     private void open() {
