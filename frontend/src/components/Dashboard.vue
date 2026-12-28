@@ -6,6 +6,7 @@ import { useLayout } from '@/layout'
 import { secondRole } from '@/lib/second'
 import { useSites } from '@/lists'
 import { useSecond } from '@/second'
+import { startBack, useBack } from '@/lib/back'
 import { api, viewedPlayer } from '@/lib/api'
 import { firstLook } from '@/creator'
 import { isRinging } from '@/lib/call'
@@ -180,6 +181,10 @@ watch([() => setup.value || game.me?.settings.tutorial || game.me?.practice || g
 }, { immediate: true })
 
 const menu = ref(false)
+onBeforeUnmount(startBack())
+useBack(() => menu.value, () => (menu.value = false))
+useBack(() => game.layerMenu, () => (game.layerMenu = false))
+useBack(() => !!game.placing && !game.me?.practice, () => (game.placing = null))
 const reload = () => location.reload()
 const stage = useTemplateRef<HTMLElement>('stage')
 const observer = new ResizeObserver(([entry]) => {

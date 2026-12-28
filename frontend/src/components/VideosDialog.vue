@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useGame } from '@/game'
+import { confirmLeave } from '@/lib/leave'
 import { api, ApiError, viewedPlayer } from '@/lib/api'
 import type { OwnVideo, OwnVideos } from '@/lib/types'
 import { allowYoutube, hideVideo, showVideo, videoPlace, youtubeAllowed, youtubeOf, type VideoSource } from '@/lib/videoWindow'
@@ -84,7 +85,7 @@ async function upload() {
   round.value++
 }
 const uploading = computed(() => progress.value !== undefined)
-const mayClose = () => !uploading.value || window.confirm('Das Video wird noch hochgeladen. Trotzdem schließen? Dann musst du von vorne anfangen.')
+const mayClose = () => !uploading.value || confirmLeave('Das Video wird noch hochgeladen. Trotzdem schließen? Dann musst du von vorne anfangen.')
 
 const link = ref('')
 const linkName = ref('')

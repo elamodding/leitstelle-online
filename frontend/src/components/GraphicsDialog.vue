@@ -2,6 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { useGame } from '@/game'
 import { packDrafts, useGraphics } from '@/graphics'
+import { confirmLeave } from '@/lib/leave'
 import { api } from '@/lib/api'
 import { imageUrl, previewOf, summaryOf } from '@/lib/graphics'
 import type { ImageKind, OwnPack } from '@/lib/types'
@@ -54,7 +55,7 @@ onMounted(async () => {
 })
 
 function mayLeave() {
-  if (dirty.value && !window.confirm('Die letzten Änderungen am Grafikpack sind nicht gespeichert. Trotzdem verlassen?')) return false
+  if (dirty.value && !confirmLeave('Die letzten Änderungen am Grafikpack sind nicht gespeichert. Trotzdem verlassen?')) return false
   if (editing.value !== undefined) packDrafts.delete(editing.value)
   return true
 }

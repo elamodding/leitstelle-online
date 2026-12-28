@@ -2,6 +2,7 @@
 import { onBeforeUnmount, ref, watch } from 'vue'
 import { useBoard } from '@/board'
 import { useGame } from '@/game'
+import { confirmLeave } from '@/lib/leave'
 import { api } from '@/lib/api'
 import { formatDateTime, formatRelative } from '@/lib/format'
 import type { ForumPost, ForumThread, ForumTopic } from '@/lib/types'
@@ -42,7 +43,7 @@ async function open(topic: ForumTopic) {
   void board.load()
 }
 function back() {
-  if (text.value.trim() && !confirm('Den angefangenen Beitrag verwerfen?')) return
+  if (text.value.trim() && !confirmLeave('Den angefangenen Beitrag verwerfen?')) return
   reset()
   thread.value = undefined
 }
@@ -69,7 +70,7 @@ async function send() {
   thread.value = result
 }
 function edit(post: ForumPost) {
-  if (text.value.trim() && text.value !== editing.value?.text && !confirm('Den angefangenen Beitrag verwerfen?')) return
+  if (text.value.trim() && text.value !== editing.value?.text && !confirmLeave('Den angefangenen Beitrag verwerfen?')) return
   editing.value = post
   text.value = post.text
 }

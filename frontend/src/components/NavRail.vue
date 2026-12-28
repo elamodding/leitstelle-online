@@ -69,6 +69,10 @@ function choose(event: MouseEvent) {
   open.value = false
   group.value = undefined
 }
+function shut() {
+  open.value = false
+  document.querySelector<HTMLElement>('.menu-toggle')?.focus()
+}
 function outside(event: MouseEvent) {
   if ((event.target as Element).closest('.rail, .menu-toggle')) return
   open.value = false
@@ -80,6 +84,7 @@ onBeforeUnmount(() => document.removeEventListener('click', outside))
 
 <template>
   <nav id="menu" class="rail" :class="{ open }" aria-label="Hauptmenü" @click="choose" @keydown.esc="open = false">
+    <button type="button" class="item shut" @click.stop="shut"><UiIcon name="close" :size="20" /><span>Menü schließen</span></button>
     <button v-if="second.parts.map" class="item" data-guide="layers" title="Wachen, Grenzen, Abdeckung und mehr auf der Karte ein- und ausblenden" :aria-expanded="game.layerMenu" @click="game.layerMenu = !game.layerMenu"><UiIcon name="map" :size="20" /><span>Ebenen</span></button>
     <button
       v-if="quests.available" class="item" title="Tägliche, wöchentliche und monatliche Missionen"
@@ -170,6 +175,7 @@ onBeforeUnmount(() => document.removeEventListener('click', outside))
 .rail :deep(.event) { color: #8ce99a; }
 .space { flex: 1; }
 @media (min-width: 1200px) {
+  .rail .shut { display: none; }
   .rail :deep(.panel .item) { display: flex; align-items: center; gap: 12px; padding: 9px 12px; color: var(--text); font-size: 15px; text-align: left; }
   .rail :deep(.panel .item:hover) { background: var(--surface-3); }
   .rail :deep(.panel .item b) { position: static; margin-left: auto; }
@@ -180,7 +186,8 @@ onBeforeUnmount(() => document.removeEventListener('click', outside))
 }
 @media (min-width: 1200px) and (max-height: 700px) { .rail { overflow-y: auto; } }
 @media (max-width: 1199px) {
-  .rail { display: none; position: absolute; z-index: 1300; top: 6px; right: 10px; width: min(290px, calc(100vw - 20px)); max-height: calc(100% - 12px); overflow: auto; padding: 8px; background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius-large); box-shadow: var(--shadow); }
+  .rail { display: none; position: fixed; z-index: 2010; top: max(8px, env(safe-area-inset-top)); right: max(10px, env(safe-area-inset-right)); width: min(290px, calc(100vw - 20px)); max-height: calc(100vh - 16px); max-height: calc(100dvh - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); overflow: auto; overscroll-behavior: contain; padding: 0 8px 8px; background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius-large); box-shadow: var(--shadow); }
+  .rail > .item.shut { position: sticky; z-index: 1; top: 0; width: calc(100% + 16px); margin: 0 -8px; padding-inline: 20px; background: var(--surface-2); border-bottom: 1px solid var(--line); border-radius: 0; }
   .rail.open { display: flex; animation: unfold var(--quick) var(--ease); }
   .rail :deep(.item) { display: flex; flex: none; align-items: center; gap: 12px; min-height: 44px; padding: 8px 12px; color: var(--text); font-size: 15px; text-align: left; }
   .rail :deep(.item b) { position: static; margin-left: auto; }

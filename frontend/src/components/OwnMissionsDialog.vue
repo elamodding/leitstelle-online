@@ -2,6 +2,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import type { MissionContent } from '@/admin/types'
 import { useGame } from '@/game'
+import { confirmLeave } from '@/lib/leave'
 import { api } from '@/lib/api'
 import { cleanDraft, emptyMission, sameDraft, stateOfMission } from '@/lib/ownMissions'
 import type { OwnMission, OwnMissionChoices, OwnMissionOverview } from '@/lib/types'
@@ -67,7 +68,7 @@ async function save() {
   else saved.value = JSON.parse(sent) as MissionContent
   game.toast(now.problem ? 'Entwurf gespeichert, es fehlt noch etwas' : 'Einsatz gespeichert', 'success')
 }
-const leave = () => !dirty.value || confirm('Du hast etwas geändert und noch nicht gespeichert. Trotzdem verlassen?')
+const leave = () => !dirty.value || confirmLeave('Du hast etwas geändert und noch nicht gespeichert. Trotzdem verlassen?')
 function back() {
   if (leave()) editing.value = undefined
 }
