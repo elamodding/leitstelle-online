@@ -18,9 +18,10 @@ function reserve() {
 }
 function back(event: PopStateEvent) {
   const now = depthOf(event.state)
-  const steps = depth - now
+  const backwards = now < depth
   depth = now
-  for (let i = 0; i < steps && layers.length > now; i++) layers.at(-1)!.close()
+  // Immer nur eins, egal wie viele Einträge noch von geschlossenen Fenstern übrig sind.
+  if (backwards) layers.at(-1)?.close()
   // Will ein Fenster offen bleiben, braucht es wieder einen Eintrag.
   setTimeout(reserve)
 }

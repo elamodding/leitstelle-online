@@ -45,12 +45,14 @@ function closed() {
 </template>
 
 <style scoped>
-dialog { width: min(720px, 95vw); max-width: none; max-height: 92vh; padding: 0; border: 1px solid var(--border); border-radius: var(--radius-large); background: var(--surface-1); color: inherit; overflow: hidden; overflow: clip; }
+dialog { width: min(720px, 95vw); max-width: none; max-height: 92vh; padding: 0; border: 1px solid var(--border); border-radius: var(--radius-large); background: var(--surface-1); color: inherit; overflow: hidden; }
+/* Eigener Block: Hintereinander geschrieben bliebe nach dem Bauen nur der zweite Wert übrig, und ältere iPhones hätten keinen. */
+@supports (overflow: clip) { dialog { overflow: clip; } }
 dialog:focus-visible { outline: none; }
 dialog.wide { width: 95vw; height: 94vh; max-height: none; }
 /* So hoch wie der Inhalt, höchstens wie ein großes Fenster. */
 dialog.fit:not(.full) { width: min(95vw, 1150px); height: fit-content; max-height: 94vh; }
-dialog.full { width: 100vw; height: 100vh; height: 100dvh; max-height: none; border: 0; border-radius: 0; }
+dialog.full { width: 100vw; height: 100vh; max-height: none; border: 0; border-radius: 0; }
 .frame:focus { outline: none; }
 dialog::backdrop { background: rgb(0 0 0 / 68%); }
 dialog[open] { animation: rise var(--calm) var(--ease); }
@@ -70,11 +72,15 @@ footer { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 14px; backgroun
 @media (pointer: coarse) { .close { min-width: 44px; min-height: 44px; font-size: 20px; background: var(--surface-3); border-color: var(--border); } }
 /* Am Handy füllt jedes Fenster den Bildschirm, auch quer. Kopf und Fuß weichen Kamera und Statusleiste aus. */
 @media (max-width: 600px), (max-height: 500px) {
-  dialog, dialog.wide, dialog.full, dialog.fit:not(.full) { width: 100vw; height: 100vh; height: 100dvh; max-height: none; border: 0; border-radius: 0; }
+  dialog, dialog.wide, dialog.full, dialog.fit:not(.full) { width: 100vw; height: 100vh; max-height: none; border: 0; border-radius: 0; }
   .frame, .fit:not(.full) .frame { box-sizing: border-box; height: 100%; max-height: none; padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left); }
   h2 { flex: 1; align-self: center; }
   footer { padding-bottom: max(10px, env(safe-area-inset-bottom)); }
 }
 /* Als Vollbild auf dem Tablet liegt der Kopf sonst ebenfalls unter der Statusleiste. */
 .full .frame { box-sizing: border-box; padding-top: env(safe-area-inset-top); }
+@supports (height: 100dvh) {
+  dialog.full { height: 100dvh; }
+  @media (max-width: 600px), (max-height: 500px) { dialog, dialog.wide, dialog.full, dialog.fit:not(.full) { height: 100dvh; } }
+}
 </style>

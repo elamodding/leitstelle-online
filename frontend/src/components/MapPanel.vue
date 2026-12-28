@@ -50,8 +50,8 @@ function arrangeLayers() {
 }
 watch([() => game.layerMenu, docked], ([open], [before]) => open && void nextTick(() => {
   arrangeLayers()
-  // Am PC hängt das Menü am Ende der Seite, mit der Tastatur wäre es sonst kaum zu erreichen.
-  if (!before && docked.value) layerBox.value?.focus()
+  // Das Menü hängt am Ende der Seite, mit der Tastatur wäre es sonst kaum zu erreichen.
+  if (!before && !fullscreen.value) layerBox.value?.focus()
 }))
 function closeLayers() {
   game.layerMenu = false
@@ -1206,7 +1206,7 @@ form.hint p { flex-basis: 100%; margin: 0; }
 .close { display: grid; place-items: center; width: 28px; height: 28px; margin-right: -6px; padding: 0; background: none; border: 0; border-radius: var(--radius); color: var(--text-muted); }
 .close:hover { background: var(--surface-2); color: #fff; }
 /* Über Karte, Bereichsleiste und wartenden Anrufen: Am Handy ist sonst nicht genug Platz, um das Menü zu bedienen und zu schließen. */
-.menu.floating { position: fixed; z-index: 2010; right: max(8px, env(safe-area-inset-right)); top: max(8px, env(safe-area-inset-top)); margin: 0; max-height: calc(100vh - 16px); max-height: calc(100dvh - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); overflow-y: auto; overscroll-behavior: contain; box-shadow: var(--shadow); }
+.menu.floating { position: fixed; outline: none; z-index: 2010; right: max(8px, env(safe-area-inset-right)); top: max(8px, env(safe-area-inset-top)); margin: 0; max-height: calc(100vh - 16px); max-height: calc(100dvh - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); overflow-y: auto; overscroll-behavior: contain; box-shadow: var(--shadow); }
 .menu.floating header { position: sticky; z-index: 1; top: -8px; margin: -8px -12px 0; padding: 4px 12px; background: var(--surface-3); }
 @media (pointer: coarse) { .close { width: 44px; height: 44px; } }
 .menu.docked { position: fixed; outline: none; z-index: 1300; margin: 0; max-height: calc(100vh - 16px); overflow-y: auto; border-radius: var(--radius-large); box-shadow: var(--shadow); }

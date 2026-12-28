@@ -36,6 +36,20 @@ it('braucht für das nächste Fenster keinen neuen Eintrag, wenn einer übrig is
   expect(page.count()).toBe(1)
 })
 
+it('schließt beim ersten „Zurück“, auch wenn Einträge von früher übrig sind', async () => {
+  const page = browser()
+  const { openLayer, startBack } = await import('@/lib/back')
+  startBack()
+  const a = openLayer(() => undefined)
+  const b = openLayer(() => undefined)
+  b()
+  a()
+  const close = vi.fn()
+  openLayer(close)
+  page.back()
+  expect(close).toHaveBeenCalledTimes(1)
+})
+
 it('merkt sich ein Fenster, das offen bleiben will', async () => {
   const page = browser()
   const { openLayer, startBack } = await import('@/lib/back')
