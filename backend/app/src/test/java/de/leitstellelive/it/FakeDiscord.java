@@ -88,11 +88,21 @@ final class FakeDiscord implements AutoCloseable {
         return String.valueOf(ids.addAndGet(1 << 22));
     }
 
+    private byte[] picture = {};
+
     private void handle(HttpExchange exchange) throws IOException {
         String path = exchange.getRequestURI().getPath().replaceFirst("^/api/v10", "");
         String method = exchange.getRequestMethod();
         String body = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
         String raw = body;
+        if (path.equals("/bild.png")) {
+            // Discord liefert Anhänge ohne Anmeldung aus.
+            exchange.sendResponseHeaders(200, picture.length);
+            try (OutputStream out = exchange.getResponseBody()) {
+                out.write(picture);
+            }
+            return;
+        }
         if (body.startsWith("--") && body.contains("name=\"payload_json\"")) {
             // Mit Dateien schickt die Bibliothek mehrere Teile, die Angaben stehen in einem davon.
             int start = body.indexOf("\r\n\r\n", body.indexOf("name=\"payload_json\"")) + 4;
@@ -378,6 +388,16 @@ final class FakeDiscord implements AutoCloseable {
     /** Ein Mitglied schreibt in einen Kanal. */
     String write(String channel, String user, String text) throws IOException {
         return send(message(channel, user, "Lena", text), user);
+    }
+
+    /** Ein Mitglied schickt ein Bild. */
+    String write(String channel, String user, String text, byte[] png) throws IOException {
+        picture = png;
+        String url = "http://127.0.0.1:" + rest.getAddress().getPort() + "/bild.png";
+        ObjectNode message = message(channel, user, "Lena", text);
+        message.withArray("attachments").add(mapper.readTree("{\"id\": \"" + id() + "\", \"filename\": \"bild.png\", \"content_type\": \"image/png\", \"size\": " + png.length
+                + ", \"width\": 60, \"height\": 40, \"url\": \"" + url + "\", \"proxy_url\": \"" + url + "\"}"));
+        return send(message, user);
     }
 
     private String send(ObjectNode message, String user) throws IOException {

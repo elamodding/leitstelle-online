@@ -6,6 +6,7 @@ import de.leitstellelive.graphics.GalleryService;
 import de.leitstellelive.missions.OwnMissions;
 import de.leitstellelive.realtime.Presence;
 import de.leitstellelive.sounds.SoundGallery;
+import de.leitstellelive.support.TicketService;
 import de.leitstellelive.users.Role;
 import de.leitstellelive.users.SessionUser;
 import java.time.Instant;
@@ -108,10 +109,11 @@ class OverviewController {
         if (rights.contains(Permission.TICKETS)) {
             db.sql("""
                             SELECT count(*) FILTER (WHERE state = 'OPEN' AND assignee_id IS NULL) AS free,
-                                count(*) FILTER (WHERE assignee_id = :me AND last = 'PLAYER') AS mine,
+                                count(*) FILTER (WHERE assignee_id = :me AND needs_answer) AS mine,
+                                count(*) FILTER (WHERE priority = 'URGENT' AND state <> 'WAITING') AS urgent,
                                 min(created_at) FILTER (WHERE state = 'OPEN' AND assignee_id IS NULL) AS oldest
-                            FROM (SELECT t.*, (SELECT kind FROM ticket_messages m WHERE m.ticket_id = t.id AND m.kind <> 'NOTE' ORDER BY m.id DESC LIMIT 1) AS last
-                                FROM tickets t WHERE t.state <> 'DONE') t""").param("me", admin.id()).query(rs -> {
+                            FROM (SELECT t.*, %s AS needs_answer
+                                FROM tickets t WHERE t.state <> 'DONE') t""".formatted(TicketService.NEEDS_ANSWER)).param("me", admin.id()).query(rs -> {
                 long free = rs.getLong("free");
                 Instant oldest = Sql.instant(rs, "oldest");
                 long hours = oldest == null ? 0 : java.time.Duration.between(oldest, Instant.now()).toHours();
@@ -119,6 +121,7 @@ class OverviewController {
                     result.add(new Task("tickets", "tickets", null, "Tickets ohne Bearbeiter", free, hours >= 24 ? Level.URGENT : Level.WARN,
                             hours < 1 ? null : "das älteste wartet seit " + (hours < 48 ? hours + " Stunden" : hours / 24 + " Tagen"), true));
                 }
+                add(result, "urgentTickets", "tickets", null, "dringende Tickets", rs.getLong("urgent"), Level.URGENT);
                 add(result, "myTickets", "tickets", null, "deiner Tickets warten auf Antwort", rs.getLong("mine"), Level.WARN);
             });
         }

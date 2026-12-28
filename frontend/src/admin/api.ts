@@ -1,5 +1,5 @@
 import { request, requestFile, upload } from '@/lib/api'
-import type { OwnMissionEntry, OwnVideos, AllianceBoard, EarnedMedal, ForumPost, HolidayKey, Medal, AllianceAd, AllianceEvents, AllianceFunds, AllianceImageKind, AllianceProfile as OwnProfile, RankDraft as AllianceRankDraft, Article, Booster, Building, CreatorPlan, DutyHours, GalleryEntry, SoundGalleryEntry, GameEvent, GlobalSchool, Gift, PersonKind, ProjectKind, Ticket, TicketCategory, TicketState, SpecialReward, StagingArea, TicketThread, Transaction, RefitKind, Vehicle } from '@/lib/types'
+import type { OwnMissionEntry, OwnVideos, AllianceBoard, EarnedMedal, ForumPost, HolidayKey, Medal, AllianceAd, AllianceEvents, AllianceFunds, AllianceImageKind, AllianceProfile as OwnProfile, RankDraft as AllianceRankDraft, Article, Booster, Building, CreatorPlan, DutyHours, GalleryEntry, SoundGalleryEntry, GameEvent, GlobalSchool, Gift, PersonKind, ProjectKind, Ticket, TicketImage, TicketState, SpecialReward, StagingArea, TicketThread, Transaction, RefitKind, Vehicle } from '@/lib/types'
 import type { InsightChoices, Report } from './insights'
 import type {
   ForumBoardAdmin, ForumDraft, ForumState, PostCase, SubsiteState, AdminPopup, AllianceFilter, AllianceSearch, PlayerBalance, PlayerFilter, VideoState, VideoUsage, AdminOverview, AdminTask, PlayerSearch, SearchHit, OwnMissionWork,
@@ -8,7 +8,7 @@ import type {
   DeployRequest, Deployment, Economy, EventDraft, EventRow, EventTemplate, GraphicsWork, SoundsWork, Icon, IpBlock, Login, LoginKind,
   MeasureRequest, MessageCase, MissionContent, MissionDetail, ModerationWaiting, Named, Permission, PlayerDetail, PlayerRow,
   Position, ProfileCase, Release, Requirement, Restrictions, Role, ServerLog, ServerState, Setting, SettingValues, Situation, Suspicion, SystemOverview,
-  RankDraft, RankOverview, StaffRole, Team, TextList, TicketOptions, UploadedImage, UploadedSound,
+  RankDraft, RankOverview, StaffRole, Team, TextList, TicketCounts, TicketFilter, TicketOptions, TicketPresence, TicketTemplate, TicketValues, UploadedImage, UploadedSound,
 } from './types'
 
 const ROOT = '/api/v1/admin'
@@ -266,18 +266,21 @@ export const adminApi = {
   sendMessage: (body: { allianceId?: number; rankFrom?: number; rankTo?: number; names?: string[]; title: string; text: string }) =>
     post<{ count: number }>('/communication/messages', body),
 
-  ticketCounts: () => get<Partial<Record<TicketState, number>>>('/tickets/counts'),
-  tickets: (filter: { q: string; state?: TicketState; category?: TicketCategory; mine: boolean; oldest: boolean; page: number }) =>
-    get<Ticket[]>(`/tickets${query(filter)}`),
+  ticketCounts: () => get<TicketCounts>('/tickets/counts'),
+  tickets: (filter: TicketFilter) => get<Ticket[]>(`/tickets${query({ ...filter })}`),
   ticketOptions: () => get<TicketOptions>('/tickets/options'),
   ticket: (id: number) => get<TicketThread>(`/tickets/${id}`),
   /** Nur die genannten Werte ändern sich, `assigneeId` 0 hebt die Zuweisung auf. */
   inviteToTicket: (id: number, name: string) => post<TicketThread>(`/tickets/${id}/players`, { name }),
   removeFromTicket: (id: number, player: number) => remove<TicketThread>(`/tickets/${id}/players/${player}`),
-  updateTicket: (id: number, values: { state?: TicketState; assigneeId?: number }) =>
-    put<TicketThread>(`/tickets/${id}`, values),
-  answerTicket: (id: number, text: string, note: boolean) =>
-    post<TicketThread>(`/tickets/${id}/messages`, { text, note }),
+  updateTicket: (id: number, values: TicketValues) => put<TicketThread>(`/tickets/${id}`, values),
+  updateTickets: (ids: number[], values: Omit<TicketValues, 'removeLabel' | 'related'>) => post<{ changed: number }>('/tickets/bulk', { ids, ...values }),
+  answerTicket: (id: number, message: { text: string; note: boolean; images: string[]; then?: TicketState; related: boolean }) => post<TicketThread>(`/tickets/${id}/messages`, message),
+  ticketPresence: (id: number, typing: boolean) => post<TicketPresence>(`/tickets/${id}/presence`, { typing }),
+  uploadTicketImage: (image: Blob) => upload<TicketImage>(`${ROOT}/tickets/images`, image),
+  saveTicketTemplate: (id: number | undefined, values: Omit<TicketTemplate, 'id'>) =>
+    id === undefined ? post<TicketTemplate[]>('/tickets/templates', values) : put<TicketTemplate[]>(`/tickets/templates/${id}`, values),
+  deleteTicketTemplate: (id: number) => remove<TicketTemplate[]>(`/tickets/templates/${id}`),
 
   texts: () => get<TextList[]>('/texts'),
   saveTexts: (key: string, values: string[]) => put<TextList[]>(`/texts/${key}`, { values }),

@@ -118,6 +118,7 @@ import net.dv8tion.jda.api.events.guild.GuildReadyEvent;
 import net.dv8tion.jda.api.events.interaction.ModalInteractionEvent;
 import net.dv8tion.jda.api.events.interaction.command.SlashCommandInteractionEvent;
 import net.dv8tion.jda.api.events.interaction.component.ButtonInteractionEvent;
+import net.dv8tion.jda.api.events.interaction.component.StringSelectInteractionEvent;
 import net.dv8tion.jda.api.events.session.ReadyEvent;
 import net.dv8tion.jda.api.events.session.SessionDisconnectEvent;
 import net.dv8tion.jda.api.events.session.SessionRecreateEvent;
@@ -219,6 +220,7 @@ public class DiscordBot extends ListenerAdapter {
     private final DiscordGiveaways giveaways;
     private final DiscordPulse pulse;
     private final DiscordCreators creatorList;
+    private final DiscordTicketBoard ticketBoard;
     private final DiscordQuestions questions;
     private final DiscordAlliances alliances;
     private final DiscordAllianceChat allianceChat;
@@ -243,6 +245,8 @@ public class DiscordBot extends ListenerAdapter {
     private final ExecutorService worker = Executors.newSingleThreadExecutor(r -> daemon(r, "discord"));
     /** TikTok antwortet manchmal langsam, das darf den Minutentakt nicht aufhalten. */
     private final ExecutorService clips = Executors.newSingleThreadExecutor(r -> daemon(r, "discord-tiktok"));
+    /** Nachrichten in Tickets nacheinander: Bilder zu laden dauert, und die Reihenfolge muss stimmen. */
+    private final ExecutorService incoming = Executors.newSingleThreadExecutor(r -> daemon(r, "discord-tickets"));
     private final ReentrantLock clipLock = new ReentrantLock();
     private final ReentrantLock postLock = new ReentrantLock();
     /** Zählt hoch, sobald eine laufende Suche veraltet ist. */
@@ -276,7 +280,7 @@ public class DiscordBot extends ListenerAdapter {
 
     DiscordBot(DiscordSettings settings, DiscordTickets tickets, DiscordTicketHelp ticketHelp, DiscordLinks links, DiscordRanks ranks, DiscordMirror mirror,
                DiscordModeration moderation, DiscordBase base, DiscordRooms rooms, DiscordLevels levels, DiscordGames games,
-               DiscordGiveaways giveaways, DiscordPulse pulse, DiscordCreators creatorList, DiscordQuestions questions, DiscordAlliances alliances, DiscordAllianceChat allianceChat, DiscordForum forum, GameAddress address, ModerationNews moderationNews, AllianceAds ads, MilestoneService milestones, RewardService rewards, TikTokFeed tiktok, JdbcClient db, Presence presence,
+               DiscordGiveaways giveaways, DiscordPulse pulse, DiscordCreators creatorList, DiscordTicketBoard ticketBoard, DiscordQuestions questions, DiscordAlliances alliances, DiscordAllianceChat allianceChat, DiscordForum forum, GameAddress address, ModerationNews moderationNews, AllianceAds ads, MilestoneService milestones, RewardService rewards, TikTokFeed tiktok, JdbcClient db, Presence presence,
                ObjectMapper mapper, @Value("${app.discord-url}") String url,
                @Value("${app.discord-gateway}") String gateway, @Value("${app.version}") String version) {
         this.settings = settings;
@@ -293,6 +297,7 @@ public class DiscordBot extends ListenerAdapter {
         this.giveaways = giveaways;
         this.pulse = pulse;
         this.creatorList = creatorList;
+        this.ticketBoard = ticketBoard;
         this.questions = questions;
         this.alliances = alliances;
         this.allianceChat = allianceChat;
@@ -529,6 +534,7 @@ public class DiscordBot extends ListenerAdapter {
     void stop() {
         worker.shutdownNow();
         clips.shutdownNow();
+        incoming.shutdownNow();
         try {
             worker.awaitTermination(2, TimeUnit.SECONDS);
         } catch (InterruptedException e) {
@@ -1032,7 +1038,7 @@ public class DiscordBot extends ListenerAdapter {
             return;
         }
         if (mirror.mirrors(event.getChannel().getIdLong())) {
-            mirror.received(event.getMessage());
+            incoming.execute(() -> mirror.received(event.getMessage()));
             return;
         }
         if (!moderation.inspect(event.getMessage(), false)) {
@@ -1189,6 +1195,12 @@ public class DiscordBot extends ListenerAdapter {
         } else if (id.equals("game:claim") || id.equals("game:done")) {
             answer(event, () -> mirror.update(member, event.getChannel().asTextChannel(),
                     id.equals("game:done") ? TicketService.State.DONE : TicketService.State.IN_PROGRESS));
+        } else if (id.equals("game:wait") || id.equals("game:finish")) {
+            if (tickets.isStaff(member)) {
+                event.replyModal(mirror.form(id.equals("game:wait") ? TicketService.State.WAITING : TicketService.State.DONE)).queue();
+            } else {
+                event.replyEmbeds(note("Das kann nur das Team.")).setEphemeral(true).queue();
+            }
         } else if (id.startsWith("quiz:")) {
             String[] parts = id.split(":");
             answer(event, () -> games.answer(Long.parseLong(parts[1]), Integer.parseInt(parts[2]), event.getUser()));
@@ -1212,6 +1224,14 @@ public class DiscordBot extends ListenerAdapter {
             answer(event, () -> questions.rate(event.getUser().getIdLong(), Long.parseLong(id.substring(yes ? 8 : 7)), yes));
         } else if (id.startsWith("role:")) {
             answer(event, () -> toggle(event.getGuild(), member, options, id.substring("role:".length())));
+        }
+    }
+
+    @Override
+    public void onStringSelectInteraction(StringSelectInteractionEvent event) {
+        Member member = event.getMember();
+        if (ours(event.getGuild()) && member != null && event.getComponentId().equals("game:priority") && !event.getValues().isEmpty()) {
+            answer(event, () -> mirror.prioritise(member, event.getChannel().getIdLong(), event.getValues().get(0)));
         }
     }
 
@@ -1310,6 +1330,9 @@ public class DiscordBot extends ListenerAdapter {
             answer(event, () -> allianceChat.submit(event.getUser().getIdLong(), event.getChannel().getIdLong(), event.getValue("text").getAsString()));
         } else if (id.equals("game:replying")) {
             answer(event, () -> mirror.reply(member, event.getChannel().getIdLong(), event.getValue("text").getAsString()));
+        } else if (id.startsWith("game:then:") && event.getChannelType() == ChannelType.TEXT) {
+            answer(event, () -> mirror.reply(member, event.getChannel().asTextChannel(), event.getValue("text").getAsString(),
+                    TicketService.State.valueOf(id.substring("game:then:".length()))));
         } else if (id.equals("ticket:closing") && event.getChannelType() == ChannelType.TEXT) {
             String reason = event.getValue("reason") == null ? "" : event.getValue("reason").getAsString();
             close(event, member, event.getChannel().asTextChannel(), reason);
@@ -1483,7 +1506,7 @@ public class DiscordBot extends ListenerAdapter {
 
     /** Was den Server lebendig hält. Scheitert eines, läuft der Rest trotzdem. */
     private void life(Guild guild) {
-        for (Consumer<Guild> part : List.<Consumer<Guild>>of(rooms::sweep, levels::voices, games::tick, giveaways::tick, pulse::counters, creatorList::tick, questions::tick, this::week)) {
+        for (Consumer<Guild> part : List.<Consumer<Guild>>of(rooms::sweep, levels::voices, games::tick, giveaways::tick, pulse::counters, creatorList::tick, ticketBoard::tick, questions::tick, this::week)) {
             try {
                 part.accept(guild);
             } catch (RuntimeException e) {

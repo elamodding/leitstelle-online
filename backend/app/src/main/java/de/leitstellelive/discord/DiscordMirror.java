@@ -1,16 +1,21 @@
 package de.leitstellelive.discord;
 
 import de.leitstellelive.admin.AuditService;
+import de.leitstellelive.content.Images;
 import de.leitstellelive.core.Sql;
+import de.leitstellelive.support.TicketImages;
 import de.leitstellelive.support.TicketService.Kind;
 import de.leitstellelive.support.TicketService.State;
 import de.leitstellelive.support.TicketService.Ticket;
 import de.leitstellelive.support.TicketService;
 import de.leitstellelive.users.RateLimiter;
+import java.io.IOException;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
@@ -19,6 +24,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalLong;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.stream.Collectors;
@@ -26,6 +32,8 @@ import net.dv8tion.jda.api.EmbedBuilder;
 import net.dv8tion.jda.api.components.actionrow.ActionRow;
 import net.dv8tion.jda.api.components.buttons.Button;
 import net.dv8tion.jda.api.components.label.Label;
+import net.dv8tion.jda.api.components.selections.SelectOption;
+import net.dv8tion.jda.api.components.selections.StringSelectMenu;
 import net.dv8tion.jda.api.components.textinput.TextInput;
 import net.dv8tion.jda.api.components.textinput.TextInputStyle;
 import net.dv8tion.jda.api.entities.Guild;
@@ -39,6 +47,7 @@ import net.dv8tion.jda.api.exceptions.ErrorResponseException;
 import net.dv8tion.jda.api.modals.Modal;
 import net.dv8tion.jda.api.requests.ErrorResponse;
 import net.dv8tion.jda.api.requests.restaction.ChannelAction;
+import net.dv8tion.jda.api.utils.FileUpload;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -69,6 +78,10 @@ class DiscordMirror {
     private static final int BATCH = 20;
     private static final int HISTORY = 100;
     private static final int MAX_TEXT = 4000;
+    /** Größere Anhänge lädt der Bot nicht herunter, sie stehen nur mit Namen im Spiel. */
+    private static final int MAX_IMAGE = 25_000_000;
+    /** Darauf verkleinert Discord die Bilder schon beim Herunterladen. */
+    private static final int MAX_SIDE = 1920;
 
     /** Discord-Konten der hinzugefügten Spieler. Das Konto dessen, der das Ticket eröffnet hat, führt {@code owner_id}. */
     private static final String WANTED = "SELECT l.discord_id FROM ticket_players p JOIN discord_links l ON l.user_id = p.user_id WHERE p.ticket_id = t.id";
@@ -78,19 +91,21 @@ class DiscordMirror {
     private final DiscordTickets discordTickets;
     private final DiscordLinks links;
     private final TicketService tickets;
+    private final TicketImages images;
     private final AuditService audit;
     private final TransactionTemplate tx;
     private final RateLimiter limiter;
     /** Der Abgleich und das Öffnen auf Discord legen Kanäle an, nacheinander, sonst entstünde einer doppelt. */
     private final ReentrantLock lock = new ReentrantLock();
 
-    DiscordMirror(JdbcClient db, DiscordSettings settings, DiscordTickets discordTickets, DiscordLinks links, TicketService tickets,
+    DiscordMirror(JdbcClient db, DiscordSettings settings, DiscordTickets discordTickets, DiscordLinks links, TicketService tickets, TicketImages images,
                   AuditService audit, TransactionTemplate tx, RateLimiter limiter) {
         this.db = db;
         this.settings = settings;
         this.discordTickets = discordTickets;
         this.links = links;
         this.tickets = tickets;
+        this.images = images;
         this.audit = audit;
         this.tx = tx;
         this.limiter = limiter;
@@ -318,7 +333,12 @@ class DiscordMirror {
                         .addField("Ticket", "#" + ticket.id(), true).setTimestamp(ticket.createdAt()).build())
                 .addComponents(ActionRow.of(Button.primary("game:reply", "Antworten").withEmoji(Emoji.fromUnicode("💬")),
                         Button.success("game:claim", "Übernehmen").withEmoji(Emoji.fromUnicode("🙋")),
-                        Button.danger("game:done", "Erledigt").withEmoji(Emoji.fromUnicode("✅")))).complete();
+                        Button.secondary("game:wait", "Rückfrage").withEmoji(Emoji.fromUnicode("⏳")),
+                        Button.danger("game:done", "Erledigt").withEmoji(Emoji.fromUnicode("✅")),
+                        Button.secondary("game:finish", "Mit Antwort erledigen").withEmoji(Emoji.fromUnicode("📨"))),
+                        ActionRow.of(StringSelectMenu.create("game:priority").setPlaceholder("Dringlichkeit ändern (nur Team)")
+                                .addOptions(Arrays.stream(TicketService.Priority.values()).map(p -> SelectOption.of(p.label(), p.name())
+                                        .withEmoji(Emoji.fromUnicode(DiscordTicketBoard.mark(p)))).toList()).build())).complete();
     }
 
     private static String plain(String name) {
@@ -329,10 +349,32 @@ class DiscordMirror {
         // Der Spieler liest mit, Namen des Teams gehen ihn wie im Spiel nichts an.
         boolean team = post.kind == Kind.STAFF;
         boolean ai = post.kind == Kind.AI;
+        List<FileUpload> files = new ArrayList<>();
+        List<TicketImages.File> pictures = images.ofMessage(post.id);
+        for (TicketImages.File image : pictures) {
+            files.add(FileUpload.fromData(image.data(), "bild-" + (files.size() + 1) + (image.mediaType().endsWith("png") ? ".png" : ".jpg")));
+        }
+        // Zusammen zu groß für diesen Server: Dann bleibt der Hinweis, wo die Bilder stehen.
+        boolean fits = pictures.stream().mapToLong(i -> i.data().length).sum() < channel.getGuild().getMaxFileSize();
+        try {
+            post(channel, post, team, ai, fits ? files : List.of(), !fits && !files.isEmpty());
+        } catch (ErrorResponseException e) {
+            // Was Discord einmal ablehnt, nimmt es auch beim nächsten Mal nicht. Alles danach käme sonst nie an.
+            if (files.isEmpty() || e.isServerError() || e.getErrorCode() == ErrorResponse.UNKNOWN_CHANNEL.getCode()) {
+                throw e;
+            }
+            LOG.warn("Bilder aus Ticket-Nachricht {} nimmt Discord nicht an: {}", post.id, e.getMessage());
+            post(channel, post, team, ai, List.of(), true);
+        }
+    }
+
+    /** @param elsewhere die Bilder fehlen hier */
+    private void post(TextChannel channel, Post post, boolean team, boolean ai, List<FileUpload> files, boolean elsewhere) {
+        String text = elsewhere ? DiscordTickets.cut(post.text, MAX_TEXT - 60) + "\n\n📎 Die Bilder dazu stehen im Spiel beim Ticket." : DiscordTickets.cut(post.text, MAX_TEXT);
         channel.sendMessageEmbeds(new EmbedBuilder().setColor(team ? DiscordEmbeds.GOOD : settings.options().rgb())
-                .setAuthor(DiscordTickets.cut(team ? "🎧 Team" : ai ? "🤖 KI-Hilfe" : "🎮 " + post.author, 250))
-                .setDescription(DiscordTickets.cut(post.text, MAX_TEXT)).setFooter(ai ? DiscordTicketHelp.FOOTER : null).setTimestamp(post.createdAt).build())
-                .setAllowedMentions(Set.of()).complete();
+                .setAuthor(DiscordTickets.cut(team ? "🎧 Team" : ai ? "🤖 KI-Hilfe" : post.kind == Kind.SYSTEM ? "ℹ️ Hinweis" : "🎮 " + post.author, 250))
+                .setDescription(text.isBlank() ? null : text.strip()).setFooter(ai ? DiscordTicketHelp.FOOTER : null).setTimestamp(post.createdAt).build())
+                .addFiles(files).setAllowedMentions(Set.of()).complete();
     }
 
     /** Lässt das verknüpfte Discord-Konto des Spielers in den Kanal und ein früheres nicht mehr. */
@@ -487,12 +529,31 @@ class DiscordMirror {
     /** Eine Nachricht im Kanal des Tickets geht ins Spiel. */
     void received(Message message) {
         // Namen in einem Stück, damit die Hilfe der KI sie ganz unkenntlich machen kann.
+        List<Message.Attachment> files = message.getAttachments();
+        List<Images.Encoded> pictures = pictures(files);
         String text = DiscordTicketHelp.renamed(message, name -> name.replaceAll("[^\\p{L}\\d_.\\-]+", "_"));
-        String files = message.getAttachments().stream().map(a -> "📎 Anhang auf Discord: " + a.getFileName()).collect(Collectors.joining("\n"));
-        String all = text.isBlank() ? files : files.isEmpty() ? text : text + "\n" + files;
-        if (!all.isBlank()) {
-            write(message.getChannel().getIdLong(), author(message), all, message.getIdLong());
+        // Was sich nicht als Bild übernehmen ließ, steht wenigstens mit Namen da.
+        String rest = pictures.size() == files.size() ? "" : files.stream().map(a -> "📎 Anhang auf Discord: " + a.getFileName()).collect(Collectors.joining("\n"));
+        String all = text.isBlank() ? rest : rest.isEmpty() ? text : text + "\n" + rest;
+        if (!all.isBlank() || !pictures.isEmpty()) {
+            write(message.getChannel().getIdLong(), author(message), all, pictures, message.getIdLong());
         }
+    }
+
+    /** Lädt die Bilder einer Nachricht, alle nebeneinander und zusammen höchstens ein paar Sekunden lang. Große kommen schon verkleinert. */
+    private List<Images.Encoded> pictures(List<Message.Attachment> files) {
+        List<CompletableFuture<Optional<Images.Encoded>>> loading = files.stream()
+                .filter(a -> a.isImage() && a.getWidth() > 0 && a.getHeight() > 0 && a.getSize() < MAX_IMAGE).limit(images.most()).map(a -> {
+                    double scale = Math.min(1, (double) MAX_SIDE / Math.max(a.getWidth(), a.getHeight()));
+                    return a.getProxy().download(Math.max(1, (int) (a.getWidth() * scale)), Math.max(1, (int) (a.getHeight() * scale))).thenApply(in -> {
+                        try (in) {
+                            return images.readable(in.readNBytes(MAX_IMAGE));
+                        } catch (IOException e) {
+                            return Optional.<Images.Encoded>empty();
+                        }
+                    }).completeOnTimeout(Optional.empty(), 10, TimeUnit.SECONDS).exceptionally(e -> Optional.empty());
+                }).toList();
+        return loading.stream().map(CompletableFuture::join).flatMap(Optional::stream).toList();
     }
 
     /** Nachgeladene Nachrichten nennen das Mitglied nicht. */
@@ -515,11 +576,43 @@ class DiscordMirror {
                 TextInput.create("text", TextInputStyle.PARAGRAPH).setRequiredRange(1, 4000).build())).build();
     }
 
-    String reply(Member member, long channelId, String text) {
-        return write(channelId, member, text, null) ? "Gesendet." : "Das können hier nur das Team und die Spieler im Ticket.";
+    /** @param state danach wartet das Ticket auf den Spieler oder ist erledigt */
+    Modal form(State state) {
+        return Modal.create("game:then:" + state.name(), state == State.DONE ? "Mit Antwort erledigen" : "Rückfrage an den Spieler").addComponents(
+                Label.of("Nachricht", state == State.DONE ? "Danach ist das Ticket erledigt." : "Danach wartet das Ticket auf den Spieler.",
+                        TextInput.create("text", TextInputStyle.PARAGRAPH).setRequiredRange(1, 4000).build())).build();
     }
 
-    private boolean write(long channelId, Member member, String text, Long message) {
+    /** Antwort des Teams, danach wechselt der Stand. */
+    String reply(Member member, TextChannel channel, String text, State then) {
+        if (!discordTickets.isStaff(member) || !write(channel.getIdLong(), member, text, List.of(), null)) {
+            return "Das kann nur das Team.";
+        }
+        return update(member, channel, then);
+    }
+
+    /** Dringlichkeit, die nur das Team sieht. */
+    String prioritise(Member member, long channelId, String value) {
+        Optional<Row> row = row("channel_id", channelId);
+        if (row.isEmpty() || !discordTickets.isStaff(member)) {
+            return "Das kann nur das Team.";
+        }
+        TicketService.Priority priority = TicketService.Priority.valueOf(value);
+        Optional<DiscordLinks.Link> link = links.ofMember(member.getIdLong());
+        long id = row.get().ticketId;
+        tx.executeWithoutResult(s -> {
+            Map<String, Object> before = values(id);
+            tickets.update(id, new TicketService.Change(null, null, priority, null, null, null), name(member, link));
+            audit(member, link, "Ticket geändert", id, before, values(id));
+        });
+        return "Dringlichkeit: " + priority.label() + ". Der Spieler sieht das nicht.";
+    }
+
+    String reply(Member member, long channelId, String text) {
+        return write(channelId, member, text, List.of(), null) ? "Gesendet." : "Das können hier nur das Team und die Spieler im Ticket.";
+    }
+
+    private boolean write(long channelId, Member member, String text, List<Images.Encoded> pictures, Long message) {
         Optional<Ticket> ticket = row("channel_id", channelId).flatMap(r -> tickets.find(r.ticketId));
         if (ticket.isEmpty() || member == null) {
             return false;
@@ -535,7 +628,7 @@ class DiscordMirror {
         long id = ticket.get().id();
         tx.executeWithoutResult(s -> {
             if (tickets.fromDiscord(id, link.map(DiscordLinks.Link::userId).orElse(null), name(member, link), kind,
-                    DiscordTickets.cut(text, MAX_TEXT), message) && kind == Kind.STAFF) {
+                    DiscordTickets.cut(text, MAX_TEXT), pictures, message) && kind == Kind.STAFF) {
                 audit(member, link, "Ticket beantwortet", id, null, null);
             }
         });
@@ -556,6 +649,7 @@ class DiscordMirror {
         tickets.find(ticket).ifPresent(t -> {
             result.put("state", t.state());
             result.put("assignee", t.assignee());
+            result.put("priority", t.priority());
         });
         return result;
     }
@@ -597,7 +691,7 @@ class DiscordMirror {
         }
         // Zuständig im Admin-Bereich wird nur, wer dort auch ein Teamkonto hat.
         Optional<DiscordLinks.Link> link = links.ofMember(member.getIdLong());
-        Long assignee = state == State.DONE ? null : link.map(DiscordLinks.Link::userId)
+        Long assignee = state != State.IN_PROGRESS ? null : link.map(DiscordLinks.Link::userId)
                 .filter(user -> db.sql("SELECT role <> 'PLAYER' FROM users WHERE id = :id").param("id", user).query(Boolean.class).single())
                 .orElse(null);
         long id = row.get().ticketId;
@@ -605,7 +699,7 @@ class DiscordMirror {
             Map<String, Object> before = values(id);
             db.sql("UPDATE discord_game_tickets SET claimed_by = :name WHERE ticket_id = :id")
                     .param("name", state == State.IN_PROGRESS && assignee == null ? member.getEffectiveName() : null, java.sql.Types.VARCHAR).param("id", id).update();
-            tickets.update(id, state, assignee);
+            tickets.update(id, new TicketService.Change(state, state == State.IN_PROGRESS ? assignee : null, null, null, null, null), name(member, link));
             if (!staff) {
                 return;
             }
@@ -613,6 +707,11 @@ class DiscordMirror {
         });
         if (state == State.DONE) {
             return null;
+        }
+        if (state == State.WAITING) {
+            channel.sendMessageEmbeds(new EmbedBuilder().setColor(settings.options().rgb())
+                    .setDescription("⏳ Das Team wartet auf deine Antwort. Schreib einfach hier oder im Spiel weiter.").build()).setAllowedMentions(Set.of()).queue();
+            return "Das Ticket wartet jetzt auf den Spieler. Sobald er schreibt, geht es wieder an dich.";
         }
         channel.sendMessageEmbeds(new EmbedBuilder().setColor(DiscordEmbeds.GOOD)
                 .setDescription("🙋 " + member.getAsMention() + " kümmert sich um dieses Ticket.").build()).setAllowedMentions(Set.of()).queue();

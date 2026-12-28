@@ -22,6 +22,10 @@ final class Names {
             Map.entry("trade", "Fahrzeugmarkt"), Map.entry("sale", "Verkäufe"), Map.entry("refund", "Erstattungen"), Map.entry("demolition", "Abriss"),
             Map.entry("relocation", "Umzüge"), Map.entry("doctor", "Notarztabholung"), Map.entry("admin", "Buchungen des Teams"));
 
+    static String priority(String priority) {
+        return TicketService.Priority.valueOf(priority).label();
+    }
+
     static String ticket(String category) {
         return TicketService.Category.valueOf(category).label();
     }

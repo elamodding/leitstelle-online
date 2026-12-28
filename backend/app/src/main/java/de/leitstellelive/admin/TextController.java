@@ -59,7 +59,7 @@ public class TextController {
 
     private static final List<Definition> DEFINITIONS = List.of(
             new Definition("texts.reports", "Rückmeldungen im Einsatz", null, 300, true),
-            new Definition("texts.ticketAnswers", "Antwortvorlagen für Tickets", null, 2000, true),
+            new Definition("texts.ticketLabels", "Etiketten für Tickets zum Auswählen", null, 30, true),
             new Definition("texts.radio.accepted", "Funk: Einsatz übernommen", null, 150, false),
             new Definition("texts.radio.turnout", "Funk: Ehrenamtliche alarmiert", null, 150, false),
             new Definition("texts.radio.duty", "Funk: Alarm während eines Dienstes", null, 150, false),

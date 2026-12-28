@@ -30,7 +30,7 @@ watch(tab, (now) => now === 'news' && articles.value && game.markNewsRead())
     <nav aria-label="Bereiche der Hilfe">
       <button :aria-pressed="tab === 'news'" @click="tab = 'news'">Neuigkeiten</button>
       <button :aria-pressed="tab === 'guide'" @click="tab = 'guide'">Anleitung</button>
-      <button :aria-pressed="tab === 'tickets'" @click="tab = 'tickets'">Fragen an das Team</button>
+      <button :aria-pressed="tab === 'tickets'" @click="tab = 'tickets'">Tickets</button>
     </nav>
     <TicketPanel v-if="tab === 'tickets'" />
     <GuidePanel v-else-if="tab === 'guide'" @start="emit('close')" />

@@ -1952,6 +1952,8 @@ export interface Limits {
   videoFiles: number
   videoMegabytes: number
   videoLinks: number
+  /** Bilder je Nachricht in einem Ticket. */
+  ticketImages: number
   /** Längste Dauer einer Kontrollstelle. */
   checkpointMinutes: number
   /** Credits je Fahrzeug und Minute. */
@@ -2169,7 +2171,7 @@ export interface QuestClaim {
   quests: QuestOverview
 }
 
-export type Feature = 'chat' | 'allianceBuildings' | 'allianceMap' | 'majorMissions' | 'allianceEvents' | 'globalMissions' | 'allianceAds' | 'tickets' | 'emergencyCalls' | 'graphicPacks' | 'graphicGallery' | 'imageSearch' | 'videoWindow' | 'playerVideos' | 'youtubeVideos' | 'soundPacks' | 'phoneVoice' | 'realVoices' | 'soundGallery' | 'callTalk' | 'aiRating' | 'ticketAi' | 'dailyRewards' | 'boosters' | 'dispatchCenter' | 'practice' | 'radioVoice' | 'onlineList' | 'quests' | 'staging' | 'weather' | 'checkpoints' | 'exercises' | 'patrols' | 'traffic' | 'allianceBoard' | 'medals' | 'friends' | 'sitePlans' | 'blueprints' | 'vehicleTrade' | 'bank' | 'refits' | 'ownMissions' | 'clinics' | 'treatmentPosts' | 'missionPlans' | 'missionBoards' | 'allianceFunds'
+export type Feature = 'chat' | 'allianceBuildings' | 'allianceMap' | 'majorMissions' | 'allianceEvents' | 'globalMissions' | 'allianceAds' | 'tickets' | 'emergencyCalls' | 'graphicPacks' | 'graphicGallery' | 'imageSearch' | 'videoWindow' | 'playerVideos' | 'youtubeVideos' | 'soundPacks' | 'phoneVoice' | 'realVoices' | 'soundGallery' | 'callTalk' | 'aiRating' | 'ticketAi' | 'dailyRewards' | 'boosters' | 'dispatchCenter' | 'practice' | 'radioVoice' | 'onlineList' | 'quests' | 'staging' | 'weather' | 'checkpoints' | 'exercises' | 'patrols' | 'traffic' | 'allianceBoard' | 'medals' | 'friends' | 'sitePlans' | 'blueprints' | 'vehicleTrade' | 'bank' | 'refits' | 'ownMissions' | 'clinics' | 'treatmentPosts' | 'missionPlans' | 'missionBoards' | 'allianceFunds' | 'ticketRating'
 
 export type BoosterKind = 'SPEED' | 'WORK' | 'CREDITS' | 'BUILD' | 'TRAINING' | 'STAFF'
 
@@ -2410,7 +2412,10 @@ export interface Article {
 }
 
 export type TicketCategory = 'QUESTION' | 'BUG' | 'ACCOUNT' | 'PLAYER' | 'IDEA'
-export type TicketState = 'OPEN' | 'IN_PROGRESS' | 'DONE'
+export type TicketState = 'OPEN' | 'IN_PROGRESS' | 'WAITING' | 'DONE'
+export type TicketPriority = 'LOW' | 'NORMAL' | 'HIGH' | 'URGENT'
+
+export interface TicketImage { id: string; width: number; height: number }
 
 export interface Ticket {
   id: number
@@ -2419,8 +2424,16 @@ export interface Ticket {
   subject: string
   category: TicketCategory
   state: TicketState
+  /** Ab hier bis `needsAnswer` nur für das Team. */
+  priority?: TicketPriority
+  labels?: string[]
   assigneeId?: number
   assignee?: string
+  parentId?: number
+  needsAnswer?: boolean
+  rating?: number
+  ratingText?: string
+  closedAt?: string
   /** Ungelesene Antwort für den Spieler. */
   unread: boolean
   createdAt: string
@@ -2429,11 +2442,18 @@ export interface Ticket {
 
 export interface TicketThread {
   ticket: Ticket
-  messages: { id: number; kind: 'PLAYER' | 'STAFF' | 'NOTE' | 'AI'; authorId?: number; author: string; text: string; createdAt: string }[]
+  messages: { id: number; kind: 'PLAYER' | 'STAFF' | 'NOTE' | 'AI' | 'SYSTEM'; authorId?: number; author: string; text: string; images: TicketImage[]; createdAt: string }[]
   /** Weitere Spieler, die mitlesen und antworten. */
   players: { id: number; name: string }[]
   /** Ob die KI auf die nächste Nachricht antwortet. */
   ai: boolean
+  /** Angaben zum Gerät, die der Spieler mitgeschickt hat. */
+  tech?: Record<string, string>
+  /** Dann schließt sich ein wartendes Ticket von selbst. */
+  closes?: string
+  /** Verlauf und zugehörige Tickets, nur für das Team. */
+  events?: { id: number; actor: string; text: string; createdAt: string }[]
+  related?: Ticket[]
 }
 
 export interface TravelTime {

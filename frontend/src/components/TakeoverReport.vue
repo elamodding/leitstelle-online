@@ -21,7 +21,7 @@ async function report() {
   if (!plan || busy.value) return
   busy.value = true
   const lines = chosen.value
-  const thread = await game.attempt(() => api.createTicket('IDEA', `Fehlende Fahrzeuge: ${plan.name || props.type.name}`.slice(0, 100), reportText(plan, props.type.name, lines, nameOf)))
+  const thread = await game.attempt(() => api.createTicket('IDEA', `Fehlende Fahrzeuge: ${plan.name || props.type.name}`.slice(0, 100), reportText(plan, props.type.name, lines, nameOf), []))
   busy.value = false
   if (thread) plan.ticket = { id: thread.ticket.id, lines: lines.map((l) => l.id) }
 }

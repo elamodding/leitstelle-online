@@ -130,7 +130,7 @@ public class HardReset implements ApplicationRunner {
                 case ALLIANCES -> clear("boosters WHERE alliance_id IS NOT NULL", "chat_messages WHERE alliance_id IS NOT NULL", "alliance_requests", "alliance_events", "alliances");
                 case CREDITS -> credits(startCredits);
                 case CHATS -> clear("chat_reports", "chat_messages", "inbox_messages");
-                case SUPPORT -> clear("tickets", "profile_reports", "warnings", "announcements", "popups", "news",
+                case SUPPORT -> clear("tickets", "ticket_images", "profile_reports", "warnings", "announcements", "popups", "news",
                         "newsletters WHERE source LIKE 'news:%'");
                 // Der Bot fände seine Themen auf Discord sonst wieder und holte sie zurück. So legt er neue Kanäle an.
                 case FORUM -> {

@@ -3,8 +3,12 @@ import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useGame } from '@/game'
 import { api } from '@/lib/api'
 import { formatDateTime } from '@/lib/format'
-import { CATEGORY_LABEL, TICKET_STATE_LABEL } from '@/lib/tickets'
-import type { Ticket, TicketCategory, TicketThread } from '@/lib/types'
+import { nameOf, quality } from '@/lib/quality'
+import { CATEGORY_LABEL, playerState, techData } from '@/lib/tickets'
+import type { Ticket, TicketCategory, TicketImage, TicketThread } from '@/lib/types'
+import PictureInput from './PictureInput.vue'
+import PictureRow from './PictureRow.vue'
+import UiIcon from './UiIcon.vue'
 
 /** Tickets des Spielers: Liste, neues Ticket und Gespräch mit dem Team. */
 const game = useGame()
@@ -16,6 +20,11 @@ const now = ref(Date.now())
 const clock = setInterval(() => { now.value = Date.now() }, 5000)
 onBeforeUnmount(() => clearInterval(clock))
 const answer = ref('')
+const IMAGES = '/api/v1/tickets/images'
+const answerImages = ref<TicketImage[]>([])
+const answerInput = ref<InstanceType<typeof PictureInput>>()
+const formInput = ref<InstanceType<typeof PictureInput>>()
+const upload = (image: Blob) => game.attempt(() => api.uploadTicketImage(image))
 const name = ref('')
 const own = computed(() => thread.value?.ticket.userId === game.me?.id)
 /** Das Ticket hat noch niemand vom Team übernommen, die KI spricht mit. */
@@ -25,7 +34,19 @@ const waiting = computed(() => {
   const last = thread.value?.messages.at(-1)
   return thread.value?.ai === true && last?.kind === 'PLAYER' && now.value - Date.parse(last.createdAt) < 60_000
 })
-const form = reactive({ category: 'QUESTION' as TicketCategory, subject: '', text: '' })
+const form = reactive({ category: 'QUESTION' as TicketCategory, subject: '', text: '', steps: '', expected: '', images: [] as TicketImage[], withTech: true })
+const tech = computed(() => techData(game.config?.version, nameOf(quality.value)))
+/** Bei Fehlern fragt das Formular genauer nach, im Ticket steht alles untereinander. */
+const description = computed(() => form.category !== 'BUG' ? form.text.trim() : [form.text.trim(), form.steps.trim() && `So kam es dazu:\n${form.steps.trim()}`,
+  form.expected.trim() && `Das hätte ich erwartet:\n${form.expected.trim()}`].filter(Boolean).join('\n\n'))
+const stars = ref(0)
+const opinion = ref('')
+watch(() => thread.value?.ticket.id, () => {
+  stars.value = thread.value?.ticket.rating ?? 0
+  opinion.value = thread.value?.ticket.ratingText ?? ''
+  answer.value = ''
+  answerImages.value = []
+})
 const complete = computed(() => form.subject.trim() !== '' && form.text.trim() !== '')
 
 async function load() {
@@ -46,27 +67,40 @@ watch(() => game.ticketChange, async (change) => {
 })
 
 async function create() {
-  if (!complete.value || busy.value) return
+  if (!complete.value || busy.value || formInput.value?.loading) return
   busy.value = true
-  const result = await game.attempt(() => api.createTicket(form.category, form.subject.trim(), form.text.trim()))
+  const result = await game.attempt(() => api.createTicket(form.category, form.subject.trim(), description.value, form.images.map((i) => i.id),
+    form.category === 'BUG' && form.withTech ? tech.value : undefined))
   busy.value = false
   if (!result) return
   thread.value = result
   writing.value = false
-  form.subject = ''
-  form.text = ''
+  Object.assign(form, { subject: '', text: '', steps: '', expected: '', images: [] })
   await load()
 }
 
 async function send() {
   const id = thread.value?.ticket.id
-  if (id === undefined || !answer.value.trim() || busy.value) return
+  if (id === undefined || !(answer.value.trim() || answerImages.value.length) || busy.value || answerInput.value?.loading) return
   busy.value = true
-  const result = await game.attempt(() => api.answerTicket(id, answer.value.trim()))
+  const result = await game.attempt(() => api.answerTicket(id, answer.value.trim(), answerImages.value.map((i) => i.id)))
   busy.value = false
   if (!result) return
   thread.value = result
   answer.value = ''
+  answerImages.value = []
+  await load()
+}
+
+/** Schließen, wieder öffnen und bewerten. */
+async function change(action: (id: number) => Promise<TicketThread>) {
+  const id = thread.value?.ticket.id
+  if (id === undefined || busy.value) return
+  busy.value = true
+  const result = await game.attempt(() => action(id))
+  busy.value = false
+  if (!result) return
+  thread.value = result
   await load()
 }
 
@@ -104,8 +138,11 @@ async function remove(player: number) {
     <div class="row">
       <button class="btn btn-small" @click="thread = undefined">Zurück</button>
       <h3>{{ thread.ticket.subject }}</h3>
-      <span class="muted">{{ TICKET_STATE_LABEL[thread.ticket.state] }}</span>
+      <span class="state" :class="thread.ticket.state.toLowerCase()">{{ playerState(thread.ticket.state) }}</span>
+      <button v-if="own && thread.ticket.state !== 'DONE'" class="btn btn-small" :disabled="busy" @click="change(api.closeTicket)">Ist erledigt</button>
+      <button v-else-if="own" class="btn btn-small" :disabled="busy" @click="change(api.reopenTicket)">Wieder öffnen</button>
     </div>
+    <p v-if="thread.ticket.state === 'WAITING'" class="notice">Das Team hat eine Frage an dich und wartet auf deine Antwort.<template v-if="thread.closes"> Ohne Antwort schließt sich das Ticket am {{ formatDateTime(thread.closes) }} von selbst.</template></p>
     <section class="players">
       <p class="muted"><template v-if="!own">Ticket von {{ thread.ticket.player }}. </template>{{ thread.players.length ? 'Lesen mit und können antworten:' : 'Andere Spieler können hier mitlesen und antworten.' }}</p>
       <ul v-if="thread.players.length">
@@ -120,18 +157,35 @@ async function remove(player: number) {
       <p v-if="own" class="muted small">Wer dazukommt, sieht den ganzen bisherigen Verlauf.</p>
     </section>
     <ol>
-      <li v-for="message in thread.messages" :key="message.id" :class="{ team: message.kind === 'STAFF' || message.kind === 'AI' }">
-        <p class="muted"><strong>{{ message.kind === 'STAFF' ? 'Team' : message.kind === 'AI' ? 'KI-Hilfe' : message.authorId === game.me?.id ? 'Du' : message.author }}</strong> · {{ formatDateTime(message.createdAt) }}</p>
-        <p class="text">{{ message.text }}</p>
+      <li v-for="message in thread.messages" :key="message.id" :class="{ team: message.kind === 'STAFF' || message.kind === 'AI', system: message.kind === 'SYSTEM' }">
+        <p class="muted"><strong>{{ message.kind === 'STAFF' ? 'Team' : message.kind === 'SYSTEM' ? 'Hinweis' : message.kind === 'AI' ? 'KI-Hilfe' : message.authorId === game.me?.id ? 'Du' : message.author }}</strong> · {{ formatDateTime(message.createdAt) }}</p>
+        <p v-if="message.text" class="text">{{ message.text }}</p>
+        <PictureRow :images="message.images" :root="IMAGES" />
         <p v-if="message.kind === 'AI'" class="muted small">Antwort einer KI, sie kann sich irren.</p>
       </li>
     </ol>
     <p v-if="waiting" class="muted" role="status">Die KI-Hilfe schreibt gerade eine Antwort …</p>
     <p v-else-if="talking" class="muted small">Bis jemand vom Team übernimmt, antwortet die KI-Hilfe. <template v-if="own">Ist dein Problem gelöst, schreib das einfach, dann schließt sie das Ticket. </template>Lieber nur mit dem Team sprechen? Schreib auch das.</p>
+    <details v-if="thread.tech" class="players">
+      <summary>Mitgeschickte Angaben zum Gerät</summary>
+      <dl><template v-for="(value, key) in thread.tech" :key="key"><dt>{{ key }}</dt><dd>{{ value }}</dd></template></dl>
+    </details>
+    <form v-if="own && thread.ticket.state === 'DONE' && game.has('ticketRating')" class="players" @submit.prevent="change((id) => api.rateTicket(id, stars, opinion.trim()))">
+      <p>{{ thread.ticket.rating ? 'Danke für deine Bewertung! Ändern kannst du sie hier.' : 'Wie zufrieden bist du mit der Hilfe?' }}</p>
+      <fieldset class="stars">
+        <legend class="unseen">Bewertung</legend>
+        <label v-for="n in 5" :key="n" :class="{ lit: n <= stars }"><input v-model="stars" class="unseen" type="radio" name="stars" :value="n" :aria-label="n === 1 ? '1 Stern' : `${n} Sterne`" /><UiIcon name="star" /></label>
+      </fieldset>
+      <template v-if="stars">
+        <label>Möchtest du etwas dazu sagen? <textarea v-model="opinion" class="input" rows="2" maxlength="500" /></label>
+        <button class="btn" :disabled="busy || (stars === thread.ticket.rating && opinion.trim() === (thread.ticket.ratingText ?? ''))">Bewertung abschicken</button>
+      </template>
+    </form>
     <form @submit.prevent="send">
-      <label>Antwort <textarea v-model="answer" class="input" rows="3" maxlength="4000" /></label>
+      <label>Antwort <textarea v-model="answer" class="input" rows="3" maxlength="4000" @paste="answerInput?.paste($event)" /></label>
+      <PictureInput ref="answerInput" v-model="answerImages" :max="game.limits.ticketImages" :root="IMAGES" :upload="upload" />
       <p v-if="thread.ticket.state === 'DONE'" class="muted">Das Ticket ist erledigt. Mit einer Antwort öffnest du es wieder.</p>
-      <button class="btn btn-primary" :disabled="busy || !answer.trim()">Antworten</button>
+      <button class="btn btn-primary" :disabled="busy || !!answerInput?.loading || !(answer.trim() || answerImages.length)">Antworten</button>
     </form>
   </div>
 
@@ -140,10 +194,21 @@ async function remove(player: number) {
       <select v-model="form.category" class="input"><option v-for="(label, key) in CATEGORY_LABEL" :key="key" :value="key">{{ label }}</option></select>
     </label>
     <label>Betreff <input v-model="form.subject" class="input" maxlength="100" required /></label>
-    <label>Beschreibung <textarea v-model="form.text" class="input" rows="6" maxlength="4000" required /></label>
+    <label>{{ form.category === 'BUG' ? 'Was ist passiert?' : 'Beschreibung' }} <textarea v-model="form.text" class="input" :rows="form.category === 'BUG' ? 4 : 6" :maxlength="form.category === 'BUG' ? 2000 : 4000" required @paste="formInput?.paste($event)" /></label>
+    <template v-if="form.category === 'BUG'">
+      <label>Was hast du vorher gemacht? <textarea v-model="form.steps" class="input" rows="3" maxlength="1200" placeholder="Zum Beispiel: Einsatz geöffnet, auf „Alarmieren“ gedrückt, …" /></label>
+      <label>Was hättest du erwartet? <textarea v-model="form.expected" class="input" rows="2" maxlength="600" /></label>
+    </template>
+    <PictureInput ref="formInput" v-model="form.images" :max="game.limits.ticketImages" :root="IMAGES" :upload="upload" />
+    <div v-if="form.category === 'BUG'" class="players">
+      <label class="check"><input v-model="form.withTech" type="checkbox" /> Angaben zu meinem Gerät mitschicken, damit das Team den Fehler schneller findet</label>
+      <details v-if="form.withTech"><summary>Was wird mitgeschickt?</summary>
+        <dl><template v-for="(value, key) in tech" :key="key"><dt>{{ key }}</dt><dd>{{ value }}</dd></template></dl>
+      </details>
+    </div>
     <p v-if="game.has('ticketAi')" class="muted small">Bis jemand vom Team übernimmt, antwortet eine KI, die das Spiel kennt. Dein Text geht dafür ohne deinen Namen an ihren Anbieter. Schreib bitte keine Passwörter und nichts Persönliches hinein.</p>
     <div class="row">
-      <button class="btn btn-primary" :disabled="busy || !complete">Absenden</button>
+      <button class="btn btn-primary" :disabled="busy || !!formInput?.loading || !complete">Absenden</button>
       <button type="button" class="btn" @click="writing = false">Abbrechen</button>
     </div>
   </form>
@@ -154,7 +219,7 @@ async function remove(player: number) {
     <button v-for="ticket in tickets" :key="ticket.id" class="card" :class="{ unread: ticket.unread }" @click="open(ticket.id)">
       <strong>{{ ticket.subject }}</strong>
       <span v-if="ticket.userId !== game.me?.id" class="muted">von {{ ticket.player }}</span>
-      <span class="muted">{{ TICKET_STATE_LABEL[ticket.state] }} · {{ formatDateTime(ticket.updatedAt) }}<template v-if="ticket.unread"> · neue Antwort</template></span>
+      <span class="muted">Nr. {{ ticket.id }} · {{ playerState(ticket.state) }} · {{ formatDateTime(ticket.updatedAt) }}<template v-if="ticket.unread"> · neue Antwort</template></span>
     </button>
     <p v-if="tickets && !tickets.length" class="muted">Du hast noch kein Ticket geschrieben.</p>
   </div>
@@ -180,5 +245,22 @@ li { padding: 8px 12px; background: var(--surface-2); border-radius: var(--radiu
 .players .input { flex: 1 1 160px; min-width: 0; }
 .small { font-size: 12px; }
 .team { background: var(--surface-3); }
+.system { background: none; border: 1px dashed var(--border); }
+.state { padding: 1px 8px; border: 1px solid var(--border); border-radius: var(--radius); font-size: 12px; }
+.state.waiting { border-color: var(--fms-3); }
+.state.done { border-color: #2b8a3e; }
+.notice { padding: 9px 12px; background: var(--surface-2); border-left: 3px solid var(--fms-3); border-radius: var(--radius); }
+.check { display: flex; align-items: center; gap: 7px; }
+summary { cursor: pointer; }
+dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 3px 12px; margin: 8px 0 0; font-size: 12px; }
+dt { color: var(--text-muted); }
+dd { margin: 0; overflow-wrap: anywhere; }
+.stars { display: flex; gap: 2px; margin: 0; padding: 0; border: 0; }
+.stars label { position: relative; display: block; padding: 4px; color: var(--text-muted); cursor: pointer; }
+.stars label:focus-within { outline: 2px solid #fff; border-radius: var(--radius); }
+.unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; opacity: 0; }
+.stars :deep(svg) { width: 26px; height: 26px; }
+.stars .lit { color: #ffd43b; }
+.stars .lit :deep(svg) { fill: currentColor; }
 .text { white-space: pre-wrap; overflow-wrap: anywhere; }
 </style>

@@ -286,7 +286,7 @@ für hängende Fahrzeuge, ein laufender Transport endet).
 - Buchungen im Kontoauszug als „Admin-Buchung: <Begründung>“. Die Begründung ist also für den Spieler lesbar
 - Ankündigungen und ein Wartungshinweis (in der letzten Stunde mit Countdown) als Leiste über der Spielfläche
 - „Belohnungen“ → „Events“ im Hauptmenü, solange eines läuft oder eine Belohnung offen ist
-- „Hilfe“ mit den Reitern „Neuigkeiten“ und „Fragen an das Team“ (Tickets)
+- „Hilfe“ mit den Reitern „Neuigkeiten“ und „Tickets“
 - Klick auf den eigenen Namen: Einstellungen, darunter das Funkrufnamen-Schema
 - Bei Verwarnung oder Stummschaltung durch die Moderation: Nachricht im Postfach
 - Bei Sperre: Abmeldung, bei der Anmeldung Ende und Sperrgrund
@@ -479,9 +479,8 @@ geleert wurde, bleibt leer.
 
 ## Texte und Symbole
 
-- **Textbausteine:** Rückmeldungen (Auswahl im Einsatzfenster), Antwortvorlagen für Tickets, Funkmeldungen und
-  die Namen für Patienten, Gefangene und Personal. Ein Eintrag je Zeile, Antwortvorlagen werden durch eine
-  Zeile `---` getrennt. Manche Listen brauchen in jedem Eintrag
+- **Textbausteine:** Rückmeldungen (Auswahl im Einsatzfenster), Etiketten für Tickets, Funkmeldungen und
+  die Namen für Patienten, Gefangene und Personal. Ein Eintrag je Zeile. Antwortvorlagen stehen bei den Tickets. Manche Listen brauchen in jedem Eintrag
   einen Platzhalter, zum Beispiel `{lage}` bei der Eskalation; die Seite nennt ihn. Dazu gehören auch die
   Antworten des Anrufers zu Ort und Verletzten, die fünf Sätze im Funk mit der Leitstelle, Fragen und Antworten beim Einzelruf und die
   Bauplätze der Übungsstadt, je Zeile „Name; Breite; Länge“. Eigene Sätze im Funk haben keine Stimme und bleiben stumm
@@ -881,14 +880,28 @@ warnt, danach bieten viele Mailprogramme auch selbst einen Knopf zum Abmelden an
 Übernimmt jemand ein Ticket, steht der Name auf Discord vorn im Namen des Kanals, zum Beispiel „elias-ticket-0012“. Gibt jemand anderes das Ticket weiter, ändert er sich mit. Discord lässt je Kanal nur zwei Umbenennungen
 in zehn Minuten zu, danach holt der Bot es nach.
 
-
 Solange niemand vom Team ein neues Ticket übernommen oder beantwortet hat, antwortet darin die KI-Hilfe mit dem Wissen aus Handbuch, Einstellungen und Änderungsliste. Übernimmst du das Ticket oder antwortest du dem Spieler, ist
 sie still, eine interne Notiz zählt nicht. Schreibt der Spieler, dass sein Problem gelöst ist, schließt sie das Ticket. Voraussetzung ist ein Schlüssel unter „Server und KI“ → „KI“. Schalter und Grenzen stehen unter „System“.
 
-Liste mit Filter nach Status und Art, „Nur meine“ und Suche. „Wartet am längsten zuerst“ dreht die Reihenfolge um. Im Ticket: mit einem Klick übernehmen oder erledigen, antworten, weitere Spieler hinzufügen und entfernen, „Antwortvorlage einfügen“, Status
-(offen, in Arbeit, erledigt) und Zuständige setzen. „Interne Notiz“ sieht nur das Team. Spieler sehen als
-Absender „Team“. Eine Antwort ändert den Status nicht, eine Rückfrage des Spielers öffnet ein erledigtes
-Ticket wieder.
+**Liste:** Die Knöpfe oben zeigen mit einem Klick, wo das Team dran ist, was niemandem gehört, was dir gehört und was dringend ist. Darunter stehen Suche (Nummer, Betreff, Spieler, ab drei Zeichen auch Nachrichten) und Filter für Status, Art, Dringlichkeit,
+Zuständige und Etikett. „Reihenfolge“ sortiert nach Dringlichkeit, letzter Änderung oder Wartezeit. Hakst du Tickets an, änderst du alle auf einmal: Status, Zuständige, Dringlichkeit, Etikett oder Sammelticket.
+
+**Im Ticket:**
+
+- **Antworten:** mit Text und Bildern (auswählen oder mit Strg+V einfügen). Spieler sehen als Absender „Team“. „Antworten und warten“ setzt das Ticket auf „Wartet auf Spieler“, „Antworten und erledigen“ schließt es.
+  „Antworten“ allein lässt den Status, wie er ist, nur ein wartendes oder erledigtes Ticket bleibt dabei nicht hängen: Schreibt der Spieler, geht es zurück an das Team
+- **Interne Notiz:** sieht nur das Team
+- **Wer ist noch da:** Oben steht, wer das Ticket gerade offen hat und wer schreibt
+- **Dringlichkeit und Etiketten:** sieht der Spieler nicht. Vorschläge für Etiketten stehen unter „Texte und Symbole“, jedes andere Wort geht auch
+- **Sammelticket:** Trag die Nummer eines anderen Tickets ein, dann hängt dieses daran. Im Sammelticket stehen alle zugehörigen. Deine Antwort geht mit einem Haken an alle, Bilder und Notizen nicht. „Alle zusammen erledigen“ schließt sie
+- **Gerät des Spielers:** Version, Browser, Fenster, Grafikstufe, Sprache und Zeitzone, wenn der Spieler sie mitgeschickt hat
+- **Verlauf:** jede Änderung mit Name und Zeit
+- **Bewertung:** Sterne und Kommentar des Spielers nach dem Erledigen
+
+**Antwortvorlagen** (Knopf über der Liste) haben Titel, Art und Text. `{spieler}`, `{nummer}` und `{betreff}` füllt das Spiel beim Einfügen aus. Ändern darf sie, wer das Recht für Inhalte hat, benutzen darf sie jeder im Ticketbereich.
+
+**Von selbst:** Antwortet ein Spieler auf eine Rückfrage nicht, erinnert ihn das Spiel nach 3 Tagen und schließt das Ticket nach 7. Bilder werden 180 Tage nach dem Erledigen gelöscht. Wartet ein Spieler 24 Stunden auf das Team,
+erinnert der Bot einmal im Kanal „ticket-protokoll“. Alles stellst du unter „System“ → „Spieleinstellungen“ → „Tickets“ ein. Die Bewertung schaltest du unter „Funktionen“ ab.
 
 ## Sicherheit
 
@@ -1155,7 +1168,8 @@ höchsten: Zieh die Rolle, die er beim Einladen bekommen hat, in den Servereinst
 | Übernehmen, Schließen | Knöpfe im Ticket. Schließen darf auch, wer es eröffnet hat |
 | Verlauf | Beim Schließen als Textdatei in „ticket-protokoll“, danach verschwindet der Kanal. Bilder werden nur mit Dateinamen genannt |
 | Konto verknüpfen | Der Spieler drückt im Spiel auf „Mit Discord verknüpfen“ und bestätigt auf der Seite von Discord, sobald unter „Bot und Aufbau“ das Client-Secret hinterlegt ist. Oder er holt sich in den Einstellungen des Spiels einen Code (10 Minuten gültig) und gibt ihn auf Discord ein. Danach trägt er die Rolle seines Rangs, im Team auch die seines Teamrangs. Aufstiege kommen nach höchstens einer Minute an. Ist die Verknüpfung Pflicht (Vorgabe), kommt niemand ohne sie ins Spiel. Der Admin-Bereich bleibt offen, und ohne verbundenen Bot ruht die Pflicht. Für das Verknüpfen gibt es einmalig 15.000 Credits, je Spielkonto und je Discord-Konto nur einmal. Den Betrag änderst du unter „Einstellungen“ im Bereich „Start“, mit 0 schaltest du die Belohnung ab |
-| Ticket aus dem Spiel | bekommt einen Kanal „spiel-0001“ für das Team, den verknüpften Spieler und alle verknüpften Spieler, die im Spiel zum Ticket hinzugefügt wurden. Nachrichten erscheinen auf beiden Seiten, interne Notizen nur im Admin-Bereich. „Erledigt“ schließt es überall |
+| Ticket aus dem Spiel | bekommt einen Kanal „spiel-0001“ für das Team, den verknüpften Spieler und alle verknüpften Spieler, die im Spiel zum Ticket hinzugefügt wurden. Nachrichten erscheinen auf beiden Seiten, interne Notizen nur im Admin-Bereich, Bilder gehen in beide Richtungen. „Rückfrage“ und „Mit Antwort erledigen“ öffnen ein Formular, das Menü setzt die Dringlichkeit. „Erledigt“ schließt es überall |
+| Übersicht | Der Kanal „ticket-übersicht“, nur für das Team, zeigt alle offenen Tickets aus dem Spiel nach Dringlichkeit. Der Bot legt ihn selbst an und hält ihn jede Minute aktuell |
 | Rollen für Ränge | legt der Bot selbst an und hält Name, Farbe und Reihenfolge aktuell. Sie haben keine Rechte: Wer moderieren soll, braucht weiter „Leitung“, „Moderation“ oder „Support“ |
 | Rollen für alle | „Nicht verknüpft“ und die Überschriften trägt jeder, auch wer schon vor dem Bot da war. Mit der Verknüpfung wird daraus „Verknüpft“. Die Überschrift des Teams kommt mit dem ersten Teamrang oder einer Rolle des Teams und geht mit ihm |
 | Eigene Sprachkanäle | Wer „Kanal öffnen“ betritt, landet im eigenen Kanal. Knöpfe im Chat des Kanals: umbenennen, Plätze, schließen, übernehmen. Ist er leer, verschwindet er |

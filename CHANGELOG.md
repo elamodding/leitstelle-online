@@ -1,5 +1,37 @@
 # Changelog
 
+## 0.97.0
+
+Das Ticketsystem ist rundum überarbeitet: Bilder mitschicken, selbst schließen, sehen, wer dran ist, und am Ende Sterne vergeben. Im Spiel, im Admin-Panel und auf Discord.
+
+Stand 2026-12-28.
+
+### Für Spieler
+
+Deine Tickets findest du im Spiel unter „Hilfe“ im Reiter „Tickets“, der bisher „Fragen an das Team“ hieß.
+
+- **Bilder mitschicken:** Häng Bilder an ein neues Ticket oder an eine Antwort. Wähle sie aus oder füge einen Screenshot mit Strg+V direkt ein. Große Bilder verkleinert das Spiel von selbst. Ein Klick auf ein Bild zeigt es groß
+- **Fehler leichter melden:** Wählst du „Fehler im Spiel“, fragt das Formular nacheinander: Was ist passiert? Was hast du vorher gemacht? Was hättest du erwartet? So muss das Team seltener nachfragen
+- **Angaben zu deinem Gerät:** Bei Fehlern kannst du Angaben wie Spielversion, Browser und Bildschirmgröße mitschicken. Unter „Was wird mitgeschickt?“ siehst du vorher alles, und mit dem Haken schaltest du es aus
+- **Sehen, wer dran ist:** An jedem Ticket steht, ob das Team am Zug ist oder auf deine Antwort wartet
+- **Selbst schließen und wieder öffnen:** Hat sich etwas geklärt, drück auf „Ist erledigt“. Kommt das Problem zurück, drück auf „Wieder öffnen“ oder schreib einfach weiter
+- **Erinnerung statt Vergessen:** Wartet das Team mehrere Tage auf deine Antwort, erinnert dich das Spiel. Im Ticket steht, wann es sich sonst von selbst schließt. Auch danach öffnet es deine Antwort wieder
+- **Sterne vergeben:** Ist ein Ticket erledigt, bewertest du die Hilfe mit einem bis fünf Sternen und schreibst auf Wunsch etwas dazu. Das ist freiwillig
+- **Auf Discord genauso:** Bilder wandern in beide Richtungen. Was du in den Kanal deines Tickets stellst, steht auch im Spiel, und umgekehrt
+
+### Für das Team
+
+- **Dringlichkeit:** Niedrig, normal, hoch oder dringend. Dringende Tickets stehen in der Liste oben
+- **Neuer Status „Wartet auf Spieler“:** „Antworten und warten“ schickt die Antwort und wartet auf den Spieler. Meldet er sich, geht das Ticket wieder an das Team
+- **Etiketten:** Eigene Stichwörter an Tickets hängen und danach filtern
+- **Sammeltickets:** Melden viele denselben Fehler, hängt ihr die Tickets an eines. Eine Antwort geht dann auf Wunsch an alle, und mit einem Klick sind alle erledigt
+- **Mehrere auf einmal:** Tickets in der Liste anhaken und zusammen zuweisen, erledigen oder mit einem Etikett versehen
+- **Nicht doppelt antworten:** Im Ticket steht, wer es gerade noch offen hat und wer schon schreibt
+- **Antwortvorlagen:** Mit Titel und Kategorie, der Name des Spielers wird von selbst eingesetzt. Die bisherigen Vorlagen sind übernommen
+- **Verlauf:** Wer hat wann was geändert? Das steht jetzt im Ticket
+- **Discord:** Im Kanal gibt es Knöpfe für Rückfragen und zum Erledigen mit Antwort und ein Menü für die Dringlichkeit. Der neue Kanal „ticket-übersicht“ zeigt alle offenen Tickets auf einen Blick. Bleibt ein Spieler zu lange ohne Antwort, erinnert der Bot das Team
+- **Statistik:** Zeit bis zur Erledigung, Bewertungen, Dringlichkeit und häufigste Etiketten
+
 ## 0.96.0
 
 Leitstelle-Live bekommt ein eigenes Forum im Web, das mit Discord Hand in Hand läuft. Dazu lassen sich echte Wachen jetzt vorplanen, und es gibt zwei neue Fahrzeuge für die Feuerwehr mit neun eigenen Einsätzen.
