@@ -5,6 +5,7 @@ import de.leitstellelive.legal.LegalPages.Imprint;
 import de.leitstellelive.site.Markup;
 import de.leitstellelive.site.PageHead;
 import java.util.List;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.springframework.stereotype.Component;
 
@@ -17,6 +18,7 @@ public class LegalView {
     }
 
     private static final Pattern URL = Pattern.compile("https://[^\\s<>\"']+[^\\s<>\"'.,;:)]");
+    private static final Pattern NAMED = Pattern.compile("\\[([^\\]]+)]\\((https://[^)\\s]+)\\)");
     private static final Pattern EMAIL = Pattern.compile("[\\w.+-]+@[\\w-]+(\\.[\\w-]+)+");
 
     private final LegalPages pages;
@@ -45,16 +47,22 @@ public class LegalView {
         if (!i.responsible().isEmpty()) {
             html.append("<h2>Verantwortlich für redaktionelle Inhalte nach § 18 Abs. 2 MStV</h2>\n<p>").append(lines(i.responsible())).append("</p>\n");
         }
-        html.append(linked(Markup.html(i.extra(), 2)));
+        html.append(written(i.extra()));
         return page("Impressum", "Wer Leitstelle-Live betreibt.", LegalPages.IMPRINT, html.toString());
     }
 
     String privacy(Draft draft) {
-        return page("Datenschutzerklärung", "Welche Daten Leitstelle-Live speichert und wofür.", LegalPages.PRIVACY, linked(Markup.html(privacy.of(draft), 2)));
+        return page("Datenschutzerklärung", "Welche Daten Leitstelle-Live speichert und wofür.", LegalPages.PRIVACY, written(privacy.of(draft)));
     }
 
     String missing(String title) {
         return page(title, "", null, "<p>Diese Seite ist noch nicht veröffentlicht.</p>");
+    }
+
+    /** Links mit eigener Aufschrift behalten ihr Ziel, es steht in Klammern dahinter. */
+    private static String written(String text) {
+        String shown = NAMED.matcher(text).replaceAll(m -> Matcher.quoteReplacement(m.group(1).equals(m.group(2)) ? m.group(2) : m.group(1) + " (" + m.group(2) + ")"));
+        return linked(Markup.html(shown, 2));
     }
 
     private static String lines(String text) {

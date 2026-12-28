@@ -88,7 +88,7 @@ public class SubsitePages {
         String html = Files.readString(web.resolve(site + ".html"), StandardCharsets.UTF_8).replaceFirst("<title>[^<]*</title>", Matcher.quoteReplacement(head
                 // Wer die Seite im Browser öffnet, soll den Text nicht kurz aufblitzen sehen.
                 + "<style>.vorab{max-width:960px;margin:0 auto;padding:32px 20px;opacity:0;animation:vorab 0s 1.5s forwards}@keyframes vorab{to{opacity:1}}</style>"));
-        return reply(page.status, HTML, page.body.isEmpty() ? html : html.replace(APP, "<div id=\"app\"><div class=\"vorab\">" + page.body + legal.html() + "</div></div>"));
+        return reply(page.status, HTML, page.body.isEmpty() ? html : html.replace(APP, "<div id=\"app\"><div class=\"vorab\">" + page.body + legal.outsideHtml() + "</div></div>"));
     }
 
     /** Zum Abonnieren in einem Feedreader. */

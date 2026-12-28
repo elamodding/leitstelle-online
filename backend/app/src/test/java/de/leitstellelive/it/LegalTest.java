@@ -100,8 +100,8 @@ class LegalTest extends AdminFixtures {
         settings.set("tickets.imageDays", 0);
         assertThat(page("datenschutz").body()).contains("<h2>Forum</h2>", "<h2>Spenden</h2>", "solange das Ticket besteht");
 
-        ok(save(owner, draft(true, Map.of(), Map.of("own", true, "text", "Nur **mein** Text, https://example.org/mehr."))));
-        assertThat(page("datenschutz").body()).contains("Nur <strong>mein</strong> Text", "<a href=\"https://example.org/mehr\"").doesNotContain("LLSESSION");
+        ok(save(owner, draft(true, Map.of(), Map.of("own", true, "text", "Nur **mein** Text, https://example.org/mehr. [Hier](https://example.org/dort?a=1) steht es."))));
+        assertThat(page("datenschutz").body()).contains("Nur <strong>mein</strong> Text", "<a href=\"https://example.org/mehr\"", "Hier (<a href=\"https://example.org/dort?a=1\"").doesNotContain("LLSESSION");
     }
 
     @Test

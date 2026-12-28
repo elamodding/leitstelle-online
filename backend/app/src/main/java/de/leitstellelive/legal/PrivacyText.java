@@ -8,6 +8,7 @@ import de.leitstellelive.mail.Mailer;
 import de.leitstellelive.recruiting.AiSettings;
 import de.leitstellelive.speech.SpeechSettings;
 import de.leitstellelive.users.IdentityProvider;
+import de.leitstellelive.users.LoginSettings;
 import java.net.URI;
 import java.util.ArrayList;
 import java.util.List;
@@ -51,20 +52,22 @@ class PrivacyText {
     private final AiSettings ai;
     private final SpeechSettings speech;
     private final List<IdentityProvider> providers;
+    private final LoginSettings login;
 
-    PrivacyText(GameSettings settings, Mailer mailer, DiscordSettings discord, AiSettings ai, SpeechSettings speech, List<IdentityProvider> providers) {
+    PrivacyText(GameSettings settings, Mailer mailer, DiscordSettings discord, AiSettings ai, SpeechSettings speech, List<IdentityProvider> providers, LoginSettings login) {
         this.settings = settings;
         this.mailer = mailer;
         this.discord = discord;
         this.ai = ai;
         this.speech = speech;
         this.providers = providers;
+        this.login = login;
     }
 
     Services services() {
         // Ob der Bot gerade verbunden ist, zählt hier nicht. Sonst fehlte der Abschnitt nach jedem Neustart für kurze Zeit.
         boolean bot = discord.connected();
-        return new Services(mailer.available(), providers.stream().anyMatch(p -> p.key().equals("GOOGLE") && p.ready()), bot, bot && discord.hasSecret(),
+        return new Services(mailer.available(), providers.stream().anyMatch(p -> p.key().equals("GOOGLE") && p.ready()), bot, bot && discord.hasSecret() && login.current().discord(),
                 ai.current().active() ? provider(ai.current().url()) : null, speech.current().active(),
                 settings.getBoolean("feature.playerVideos") && settings.getBoolean("feature.youtubeVideos"), settings.getBoolean("forum.open"), settings.getBoolean("donation.open"));
     }
@@ -105,7 +108,7 @@ class PrivacyText {
                 - Eine Nachricht genügt, und wir geben dir Auskunft oder löschen dein Konto""");
         part(text, "Server und Protokolle", "Das Spiel und seine Websites laufen auf einem Server bei: " + given(oneLine(draft.privacy().host())) + "\n\n"
                 + """
-                Rufst du eine Seite auf, verarbeitet der Server deine IP-Adresse, den Zeitpunkt, die aufgerufene Adresse, die Seite, von der du kommst, und die Kennung deines Browsers. Ohne diese Angaben kann er nicht antworten. Er hält sie in Protokollen fest, damit wir Fehler und Angriffe erkennen. Die Zugriffsprotokolle löscht er in der Regel nach 14 Tagen, technische Protokolle des Spiels nach etwa zwei Monaten.
+                Rufst du eine Seite auf, verarbeitet der Server deine IP-Adresse, den Zeitpunkt, die aufgerufene Adresse, die Seite, von der du kommst, und die Kennung deines Browsers. Ohne diese Angaben kann er nicht antworten. Er hält sie in Protokollen fest, damit wir Fehler und Angriffe erkennen. Die Zugriffsprotokolle löscht er in der Regel nach 14 Tagen, technische Protokolle des Spiels weichen neueren, sobald ihr Speicherplatz voll ist.
 
                 Jeden Tag entsteht eine Sicherung aller Daten. Sie wird in der Regel nach 14 Tagen gelöscht. Bis dahin kann sie auch Daten enthalten, die im Spiel schon gelöscht sind.
 
@@ -129,7 +132,7 @@ class PrivacyText {
         part(text, "Schutz vor Missbrauch", """
                 Bei Registrierung, Anmeldung und fehlgeschlagenen Versuchen speichern wir IP-Adresse, Browserkennung und Zeitpunkt für 90 Tage. Damit erkennen wir fremde Zugriffe und mehrere Konten derselben Person. Verstößt jemand gegen die Regeln, speichern wir Verwarnungen und Sperren samt Grund, bei gesperrten IP-Adressen auch diese.
 
-                Was das Team im Admin-Bereich ändert, steht in einem Protokoll, damit es nachvollziehbar bleibt. Es kann auch deinen Spielernamen und geänderte Angaben deines Kontos enthalten. Löschen wir dein Konto, entfernen wir beides dort.
+                Was das Team im Admin-Bereich ändert, steht in einem Protokoll, damit es nachvollziehbar bleibt. Es kann auch deinen Spielernamen und geänderte Angaben deines Kontos enthalten. Löschen wir dein Konto, entfernen wir die Angaben dort. Die Nummer deines Kontos und Begründungen, die das Team geschrieben hat, bleiben stehen.
 
                 Rechtsgrundlage ist Art. 6 Abs. 1 Buchst. f DSGVO. Unser berechtigtes Interesse ist ein faires und sicheres Spiel.""");
         long images = settings.getLong("tickets.imageDays");
@@ -137,13 +140,14 @@ class PrivacyText {
                 - **Chat:** Nachrichten löschen wir nach 30 Tagen. Gemeldete bleiben, bis die Meldung bearbeitet ist, und danach noch 30 Tage. Das Team kann Nachrichten lesen, wenn es Meldungen bearbeitet
                 - **Tickets:** Wir speichern, was du uns schreibst, solange dein Konto besteht. Auf deinen Wunsch gehen Angaben zu deinem Gerät mit, etwa Browser, Fenstergröße, Sprache und Zeitzone. %s
                 - **Eigene Inhalte:** Hochgeladene Bilder, Töne und Videos, selbst gebaute Einsätze und Notizen speichern wir, bis du sie oder dein Konto löschst. Was du für andere freigibst, können andere sehen und benutzen
-                - **Umfragen:** Beantwortest du eine Frage im Spiel, speichern wir die Antwort mit deinem Konto, damit wir nachfragen können
+                - **Umfragen:** Beantwortest du eine Frage im Spiel, speichern wir die Antwort mit deinem Konto, damit wir nachfragen können%s
 
                 Rechtsgrundlage ist Art. 6 Abs. 1 Buchst. b DSGVO, bei Umfragen deine Einwilligung nach Art. 6 Abs. 1 Buchst. a DSGVO.""".formatted(images == 0
-                ? "Bilder bleiben, solange das Ticket besteht" : "Bilder löschen wir " + images + (images == 1 ? " Tag" : " Tage") + " nach dem Erledigen"));
+                ? "Bilder bleiben, solange das Ticket besteht" : "Bilder löschen wir " + images + (images == 1 ? " Tag" : " Tage") + " nach dem Erledigen",
+                on.discord && discord.options().feedback() ? ". Das Team liest sie mit deinem Spielernamen in einem internen Kanal auf unserem Server bei Discord" : ""));
         if (on.mail) {
             part(text, "E-Mails und Newsletter", """
-                    Wir schicken dir E-Mails, wenn du deine Adresse bestätigst oder ein neues Passwort brauchst. %s
+                    Wir schicken dir E-Mails, wenn du deine Adresse bestätigst oder ein neues Passwort brauchst. Änderst du deine Adresse, bekommt auch die alte eine Nachricht, damit niemand sie heimlich austauscht. %s
 
                     Den Newsletter bekommst du nur, wenn du ihn selbst bestellst. Abbestellen geht jederzeit in den Einstellungen oder über den Link in jeder Ausgabe. Bist du jünger als 16, frag vorher deine Eltern.
 
@@ -153,16 +157,18 @@ class PrivacyText {
         if (on.google || on.discordLogin) {
             String names = on.google && on.discordLogin ? "Google oder Discord" : on.google ? "Google" : "Discord";
             part(text, "Anmelden mit " + names, "Du kannst dich mit " + names + " anmelden, musst es aber nicht. Entscheidest du dich dafür, erfährt der Anbieter, dass du unser Spiel nutzt. Wir bekommen von ihm eine Kennung und "
-                    + "deinen Namen dort" + (on.google ? ", von Google außerdem deine E-Mail-Adresse" : "") + ". Lösen kannst du die Verbindung in den Einstellungen.\n\nRechtsgrundlage ist Art. 6 Abs. 1 Buchst. b DSGVO."
+                    + "deinen Namen dort" + (on.google ? ", von Google außerdem deine E-Mail-Adresse" : "") + ". Lösen kannst du die Verbindung in den Einstellungen. Die Kennung merken wir uns auch danach, wenn es für die Registrierung eine Belohnung geben kann, damit es sie nicht mehrfach gibt.\n\nRechtsgrundlage ist Art. 6 Abs. 1 Buchst. b DSGVO."
                     + (on.google ? " Datenschutzerklärung von Google: https://policies.google.com/privacy" : ""));
         }
         if (on.discord) {
+            DiscordSettings.Link link = discord.options().link();
             part(text, "Discord", """
-                    Wir betreiben einen Server bei Discord und verbinden ihn mit dem Spiel. Verknüpfst du dein Konto, speichern wir deine Kennung und deinen Namen bei Discord, bis du die Verknüpfung löst oder dein Konto gelöscht wird. Auf unserem Server speichert der Bot je Mitglied Kennung, Name, Punkte, Zahl der Nachrichten und Minuten im Gespräch, aber keine Inhalte. Eingriffe der Moderation löschen wir nach 180 Tagen.
+                    Wir betreiben einen Server bei Discord und verbinden ihn mit dem Spiel. Verknüpfst du dein Konto, speichern wir deine Kennung und deinen Namen bei Discord, bis du die Verknüpfung löst oder dein Konto gelöscht wird. %s Hast du für das Verknüpfen Credits bekommen, behalten wir die Kennung auch danach, damit es sie nicht mehrfach gibt. Auf unserem Server speichert der Bot je Mitglied Kennung, Name, Punkte, Zahl der Nachrichten und Minuten im Gespräch, aber keine Inhalte. Das bleibt gespeichert, bis du uns um die Löschung bittest. Antworten im Quiz löschen wir nach 30 Tagen, Tickets ohne Spielkonto 90 Tage nach dem Schließen, Eingriffe der Moderation nach 180 Tagen.
 
                     Aus dem Spiel gehen unter anderem Spielernamen, Namen und Nachrichten der Verbünde, neue Registrierungen und Tickets an unseren Server bei Discord, je nachdem, was eingeschaltet ist. Das kann auch dich betreffen, wenn du Discord selbst nicht nutzt. E-Mail- und IP-Adressen geben wir nie weiter.
 
-                    Rechtsgrundlage ist Art. 6 Abs. 1 Buchst. b DSGVO, wenn du dein Konto verknüpfst, sonst Art. 6 Abs. 1 Buchst. f DSGVO. Unser berechtigtes Interesse ist der Austausch in der Gemeinschaft. Für alles, was du auf Discord selbst tust, gilt die Datenschutzerklärung von Discord: https://discord.com/privacy""");
+                    Rechtsgrundlage ist Art. 6 Abs. 1 Buchst. b DSGVO, wenn du dein Konto verknüpfst, sonst Art. 6 Abs. 1 Buchst. f DSGVO. Unser berechtigtes Interesse ist der Austausch in der Gemeinschaft. Für alles, was du auf Discord selbst tust, gilt die Datenschutzerklärung von Discord: https://discord.com/privacy""".formatted(!link.on() ? "Neue Verknüpfungen sind zurzeit abgeschaltet."
+                    : link.required() ? "Zum Spielen ist die Verknüpfung zurzeit nötig. Ohne sie kommst du nicht ins Spiel, solange die Verbindung zu Discord besteht." : "Die Verknüpfung ist freiwillig."));
         }
         if (on.forum) {
             boolean guests = settings.getBoolean("forum.guests");
@@ -201,7 +207,7 @@ class PrivacyText {
                     + "soweit der Anbieter danach zertifiziert ist, sonst sind es die Standardvertragsklauseln der EU.");
         }
         part(text, "Wie lange wir Daten behalten", """
-                Dein Konto und alles, was dazugehört, bleibt gespeichert, bis du es löschen lässt. Schreib uns dafür ein Ticket im Spiel oder eine E-Mail. Danach sind die Daten nur noch in den Sicherungen, bis auch diese ablaufen. Kürzere Fristen stehen oben beim jeweiligen Punkt.
+                Dein Konto und alles, was dazugehört, bleibt gespeichert, bis du es löschen lässt. Schreib uns dafür ein Ticket im Spiel oder eine E-Mail. Danach sind die Daten nur noch in den Sicherungen, bis auch diese ablaufen. Andere Fristen und was nach dem Löschen bleibt, stehen oben beim jeweiligen Punkt.
 
                 Müssen wir etwas nach dem Gesetz länger aufbewahren, löschen wir es nach Ablauf dieser Frist.""");
         part(text, "Deine Rechte", """
@@ -214,7 +220,9 @@ class PrivacyText {
 
                 Für alles genügt eine E-Mail an die Adresse oben. Du kannst dich außerdem bei einer Datenschutzbehörde beschweren, zum Beispiel in dem Bundesland, in dem du wohnst (Art. 77 DSGVO).
 
-                E-Mail-Adresse und Spielername brauchen wir für ein Konto. Ohne sie kannst du nicht spielen. Entscheidungen mit rechtlichen Folgen trifft hier kein Computer allein.""");
+                %s Entscheidungen mit rechtlichen Folgen trifft hier kein Computer allein.""".formatted(on.google || on.discordLogin
+                ? "Für ein Konto brauchen wir einen Spielernamen und entweder eine E-Mail-Adresse oder eine Anmeldung über einen anderen Anbieter. Ohne diese Angaben kannst du nicht spielen."
+                : "E-Mail-Adresse und Spielername brauchen wir für ein Konto. Ohne sie kannst du nicht spielen."));
         if (!draft.privacy().extra().isEmpty()) {
             text.append(draft.privacy().extra()).append('\n');
         }

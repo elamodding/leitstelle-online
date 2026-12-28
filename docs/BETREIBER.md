@@ -7,6 +7,7 @@ Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 - **Impressum und Datenschutzerklärung:** Das Spiel bringt jetzt beide Seiten mit, unter `/impressum` und `/datenschutz` der Domain des Spiels. Angaben, Vorschau und Veröffentlichen stehen unter „Betrieb“ → „Impressum und Datenschutz“, nur für den Owner. Nach dem Update sind beide Seiten noch leer und nicht erreichbar
 - **Text zum Datenschutz:** Das Spiel schreibt ihn selbst, aus dem, was es speichert und welche Dienste eingeschaltet sind. Ihr tragt nur ein, wer den Server und die E-Mails betreibt. Ein eigener Text geht auch, passt sich dann aber nicht mehr an. Beides ist eine Vorlage und keine Rechtsberatung, lasst es prüfen
 - **Links:** Alle Websites verlinken von selbst dorthin. Auf der Spendenseite zählen die bisher eingetragenen Adressen nur noch, solange die eigene Seite nicht veröffentlicht ist. Im Newsletter steht der Link zum Impressum, wenn das Feld „Angaben zum Betreiber“ leer ist
+- **Löschen auf Wunsch:** Ein Spielerkonto löscht ihr wie bisher unter „Spieler“. Punkte und Name eines Mitglieds auf dem Discord-Server bleiben dabei stehen. Bittet jemand auch darum, löscht ihr die Zeile auf dem Server in der Datenbank: `DELETE FROM discord_members WHERE discord_id = KENNUNG;`
 - **Suchmaschinen:** Beide Seiten bitten darum, nicht aufgenommen zu werden. Eine Garantie ist das nicht
 - **Zurücksetzen des Spiels:** Die Angaben bleiben dabei erhalten, auch wenn ihr die Einstellungen zurücksetzt
 

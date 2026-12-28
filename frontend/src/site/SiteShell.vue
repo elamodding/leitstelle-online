@@ -22,7 +22,7 @@ const find = () => { if (words.value.trim()) go(`/suche?q=${encodeURIComponent(w
   <footer class="wrap foot muted">
     <span>Leitstelle-Live, die kostenlose Einsatz-Simulation im Browser</span>
     <template v-if="game"><a :href="`${game}/`">Spielen</a><a :href="`${game}/neuigkeiten`">Neuigkeiten</a></template>
-    <LegalLinks :imprint="imprint" :privacy="privacy" />
+    <LegalLinks outside :imprint="imprint" :privacy="privacy" />
     <slot name="foot" />
   </footer>
 </template>

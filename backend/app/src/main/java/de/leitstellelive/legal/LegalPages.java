@@ -74,11 +74,25 @@ public class LegalPages {
         return settings.getBoolean("legal." + key + "Open") ? Optional.of(site.known().orElse("").replaceAll("/+$", "") + PATHS.get(key)) : Optional.empty();
     }
 
-    /** Links für Seiten, die der Server als HTML ausliefert, leer ohne veröffentlichte Seite. */
+    /** Für andere Websites und E-Mails. Leer, solange die Adresse des Spiels nicht bekannt ist, denn der Pfad allein führte dort ins Leere. */
+    public Optional<String> outside(String key) {
+        return link(key).filter(url -> url.startsWith("http"));
+    }
+
+    /** Links für Seiten des Spiels, die der Server als HTML ausliefert, leer ohne veröffentlichte Seite. */
     public String html() {
+        return html(link(IMPRINT), link(PRIVACY));
+    }
+
+    /** Dasselbe für die anderen Websites. */
+    public String outsideHtml() {
+        return html(outside(IMPRINT), outside(PRIVACY));
+    }
+
+    private static String html(Optional<String> imprint, Optional<String> privacy) {
         StringBuilder html = new StringBuilder();
-        link(IMPRINT).ifPresent(url -> html.append("<a href=\"").append(Markup.escape(url)).append("\">Impressum</a> "));
-        link(PRIVACY).ifPresent(url -> html.append("<a href=\"").append(Markup.escape(url)).append("\">Datenschutz</a>"));
+        imprint.ifPresent(url -> html.append("<a href=\"").append(Markup.escape(url)).append("\">Impressum</a> "));
+        privacy.ifPresent(url -> html.append("<a href=\"").append(Markup.escape(url)).append("\">Datenschutz</a>"));
         return html.isEmpty() ? "" : "<p>" + html.toString().strip() + "</p>\n";
     }
 

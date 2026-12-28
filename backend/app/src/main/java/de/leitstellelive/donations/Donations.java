@@ -62,8 +62,8 @@ public class Donations {
     /** Wie Besucher sie sehen: Eigene Adressen für Impressum und Datenschutz zählen nur, solange das Spiel die Seite nicht selbst hat. Sonst stünde der Link doppelt da. */
     public Page shown() {
         Page page = page();
-        return new Page(page.text, page.operator, page.receipts, legal.link(LegalPages.IMPRINT).isPresent() ? "" : page.imprint,
-                legal.link(LegalPages.PRIVACY).isPresent() ? "" : page.privacy, page.ways, page.goal);
+        return new Page(page.text, page.operator, page.receipts, legal.outside(LegalPages.IMPRINT).isPresent() ? "" : page.imprint,
+                legal.outside(LegalPages.PRIVACY).isPresent() ? "" : page.privacy, page.ways, page.goal);
     }
 
     /** Offen ist die Seite nur, wenn klar ist, an wen und wie jemand spendet. */

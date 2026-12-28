@@ -250,7 +250,7 @@ public class NewsletterSender {
     /** Ohne eigene Angaben steht der Link zum Impressum des Spiels in der E-Mail. */
     private String imprint() {
         String typed = db.sql("SELECT imprint FROM newsletter_state").query(String.class).single();
-        return typed.isBlank() ? legal.link(LegalPages.IMPRINT).filter(u -> u.startsWith("http")).map(u -> "Impressum: " + u).orElse("") : typed;
+        return typed.isBlank() ? legal.outside(LegalPages.IMPRINT).map(u -> "Impressum: " + u).orElse("") : typed;
     }
 
     /** Gilt sofort als verschickt: Stürzt der Server mitten im Versand ab, bekommt niemand dieselbe E-Mail zweimal. */

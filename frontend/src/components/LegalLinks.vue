@@ -1,5 +1,5 @@
 <script lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { request } from '@/lib/api'
 
 /** Einmal je Besuch geladen, egal an wie vielen Stellen die Links stehen. */
@@ -9,12 +9,14 @@ const load = () => (loading ??= request<typeof links.value>('GET', '/api/v1/site
 </script>
 
 <script setup lang="ts">
-/** Impressum und Datenschutzerklärung. Zeigt nur, was der Owner veröffentlicht hat. `imprint` und `privacy` springen ein, solange das Spiel selbst keine Seite hat. */
-defineProps<{ imprint?: string; privacy?: string }>()
+/** Impressum und Datenschutzerklärung. Zeigt nur, was der Owner veröffentlicht hat. `outside` heißt: Wir sind nicht auf der Seite des Spiels, dort hilft nur eine ganze Adresse. `imprint` und `privacy` springen ein, solange das Spiel selbst keine Seite hat. */
+const props = defineProps<{ imprint?: string; privacy?: string; outside?: boolean }>()
+const usable = (url?: string) => (url && (!props.outside || url.startsWith('http')) ? url : undefined)
+const shown = computed(() => ({ imprint: usable(links.value.imprint) || props.imprint, privacy: usable(links.value.privacy) || props.privacy }))
 void load()
 </script>
 
 <template>
-  <a v-if="links.imprint || imprint" :href="links.imprint || imprint" target="_blank" rel="noopener">Impressum</a>
-  <a v-if="links.privacy || privacy" :href="links.privacy || privacy" target="_blank" rel="noopener">Datenschutz</a>
+  <a v-if="shown.imprint" :href="shown.imprint" target="_blank" rel="noopener">Impressum</a>
+  <a v-if="shown.privacy" :href="shown.privacy" target="_blank" rel="noopener">Datenschutz</a>
 </template>
