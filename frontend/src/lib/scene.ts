@@ -44,6 +44,8 @@ const ZOOM_SHIFT = 1
 const SYNC_MS = 400
 /** Richtung Horizont reicht die Szene sehr weit. Zeichen stehen höchstens so viele Kartenbreiten entfernt. */
 const FAR = 1.5
+/** Zeichen kurz vor dem Bildrand stehen schon. */
+const EDGE = 0.1
 const CITY_WAIT_MS = 4000
 const MAX_PITCH = 70
 const SOURCES = '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>-Mitwirkende, Gebäude: <a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> © <a href="https://openmaptiles.org" target="_blank" rel="noopener">OpenMapTiles</a>, Gelände: <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md" target="_blank" rel="noopener">Tilezen</a>'
@@ -116,6 +118,8 @@ function styleOf(dark: boolean, city: string | undefined): StyleSpecification {
 /** Was Leaflet zeichnet, aber nicht nach außen zeigt. */
 type Hidden = {
   _icon?: HTMLElement
+  _container?: HTMLElement
+  _source?: L.Layer
   _getMapPanePos: () => L.Point
   _updatePosition: () => void
   _getCenterOffset?: (at: L.LatLng) => L.Point
@@ -291,8 +295,11 @@ export async function openScene(flat: L.Map, element: HTMLElement, options: Scen
     return { lat, lon: lng, bearing: gl.getBearing(), behind: flat.distance([lat, lng], [near.lat, near.lng]) }
   }
 
-  /** Wo ein Zeichen zuletzt stand. Steht die Kamera still, bewegen sich nur die, die selbst fahren. */
-  const placed = new WeakMap<L.Marker, { at: L.LatLng; icon: HTMLElement }>()
+  /**
+   * Wo und wie ein Zeichen zuletzt stand, ohne Lage bei verborgenen. Steht die Kamera still, bewegen sich nur die, die selbst fahren.
+   * Leaflet schreibt die Lage auch bei gleichem Ort neu und vergisst dabei die Neigung, deshalb zählt sie mit.
+   */
+  const placed = new WeakMap<L.Marker, { at: L.LatLng; icon: HTMLElement; pose?: string }>()
   let view = ''
   let settled = false
   const unsettle = () => (settled = false)
@@ -308,23 +315,31 @@ export async function openScene(flat: L.Map, element: HTMLElement, options: Scen
     view = now
     settled = true
     const from = eye()
-    const seen = bounds().pad(0.1)
+    const seen = bounds().pad(EDGE)
     const lying = ` rotateX(${gl.getPitch().toFixed(1)}deg) rotateZ(${(-from.bearing).toFixed(1)}deg)`
     for (const marker of markers) {
       const icon = inside(marker)._icon
       if (!icon) continue
       const at = marker.getLatLng()
       const last = placed.get(marker)
-      if (still && last?.icon === icon && last.at.equals(at, 0)) continue
+      if (still && last?.icon === icon && last.at.equals(at, 0) && (last.pose ?? icon.style.transform) === icon.style.transform) continue
       const visible = seen.contains(at) && isAhead(from, at.lat, at.lng)
       const visibility = visible ? '' : 'hidden'
-      placed.set(marker, { at, icon })
       if (icon.style.visibility !== visibility) icon.style.visibility = visibility
-      if (!visible) continue
+      if (!visible) {
+        placed.set(marker, { at, icon })
+        continue
+      }
       ;(marker as unknown as { update: () => void }).update()
       if (options.lies(marker)) icon.style.transform += lying
+      placed.set(marker, { at, icon, pose: icon.style.transform })
     }
-    for (const overlay of overlays) inside(overlay)._updatePosition()
+    for (const overlay of overlays) {
+      const { _source: source, _container: box } = inside(overlay)
+      // Die Beschriftung verschwindet mit ihrem Zeichen.
+      if (box && source) box.style.visibility = inside(source)._icon?.style.visibility ?? ''
+      inside(overlay)._updatePosition()
+    }
   }
 
   const bounds = () => {
@@ -386,6 +401,8 @@ export async function openScene(flat: L.Map, element: HTMLElement, options: Scen
   inside(flat)._tryAnimatedZoom = () => false
   // Was im Bild ist, entscheidet die Szene: Sie zeigt nach hinten mehr als die flache Karte.
   flat.getBounds = bounds
+  // Leaflet holt ein angeklicktes Zeichen ins Bild. In 3D ist es das schon, und ein Schwenk ließe den Klick ins Leere gehen.
+  flat.panInside = (at) => (bounds().pad(EDGE).contains(at) ? flat : flat.panTo(at))
   handlers.forEach((h) => h?.disable())
   options.tiles.remove()
   flat.attributionControl?.addAttribution(SOURCES)
@@ -458,7 +475,7 @@ export async function openScene(flat: L.Map, element: HTMLElement, options: Scen
         if (icon) icon.style.visibility = ''
       }
       // Ohne die eigenen gelten wieder die Rechnungen von Leaflet.
-      for (const key of ['latLngToLayerPoint', 'layerPointToLatLng', 'getBounds'] as const) delete (flat as Partial<L.Map>)[key]
+      for (const key of ['latLngToLayerPoint', 'layerPointToLatLng', 'getBounds', 'panInside'] as const) delete (flat as Partial<L.Map>)[key]
       for (const key of ['_getCenterOffset', '_tryAnimatedZoom'] as const) delete inside(flat)[key]
       handlers.forEach((h) => h?.enable())
       flat.attributionControl?.removeAttribution(SOURCES)
