@@ -12,7 +12,7 @@ import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionTemplate;
 
-/** Beendet beim ersten Start einer neuen Version einmal alle offenen Einsätze. Vergütet wird nur, was schon abgearbeitet war. */
+/** Beendet beim ersten Start einer neuen Version einmal die offenen Einsätze, außer Großlagen und globalen Lagen. Vergütet wird nur, was schon abgearbeitet war. */
 @Component
 @ConditionalOnWebApplication
 public class UpdateFinish {
@@ -51,10 +51,10 @@ public class UpdateFinish {
                 return;
             }
             settings.set(VERSION, current);
-            Request all = new Request(Action.MISSIONS, null, 0, null, null, "Update auf " + current, null, null, null, true, true);
+            Request all = new Request(Action.MISSIONS, null, 0, null, null, "Update auf " + current, null, null, null, true, true, true);
             if (settings.getBoolean(ON) && bulk.count(all) > 0) {
                 bulk.create(null, all);
-                log.info("Update auf {}: alle offenen Einsätze werden beendet", current);
+                log.info("Update auf {}: offene Einsätze werden beendet, Großlagen und globale Lagen laufen weiter", current);
             }
         });
     }

@@ -2148,7 +2148,7 @@ export interface Limits {
   dispatchFocusMinutes: number
   /** So viele Minuten vorher steht ein geplantes Update oben im Spiel. */
   updateNoticeMinutes: number
-  /** 1, wenn ein Update alle offenen Einsätze beendet, sonst 0. */
+  /** 1, wenn ein Update die offenen Einsätze beendet (außer Großlagen und globalen Lagen), sonst 0. */
   updateFinishes: number
 }
 

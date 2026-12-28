@@ -432,6 +432,43 @@ class AdminPlayerTest extends AdminFixtures {
         assertThat(value("SELECT state FROM missions WHERE id = :id", second, String.class)).isEqualTo("OPEN");
     }
 
+    @Test
+    void anUpdateKeepsMajorAndGlobalMissionsButEndsTheRest() {
+        db.sql("UPDATE missions SET state = 'EXPIRED' WHERE state = 'OPEN'").update();
+        List<Client> group = alliance(2);
+        Client player = group.get(0);
+        long alliance = value("SELECT alliance_id FROM alliance_members WHERE user_id = :id", player.id, Long.class);
+        long truck = vehicle(player, value("SELECT id FROM buildings WHERE user_id = :id LIMIT 1", player.id, Long.class));
+        long event = db.sql("INSERT INTO alliance_events (alliance_id, name, lat, lon, radius, started_at, ends_at) "
+                + "VALUES (:id, 'Fest', 52.5, 13.4, 5000, now(), now() + interval '1 hour') RETURNING id").param("id", alliance).query(Long.class).single();
+        long major = mission(player, 300, 1000);
+        db.sql("UPDATE missions SET major = true, alliance_id = :alliance WHERE id = :id").param("alliance", alliance).param("id", major).update();
+        db.sql("UPDATE vehicles SET status = 4, current_mission_id = :mission WHERE id = :id").param("mission", major).param("id", truck).update();
+        long world = mission(player, 300, 1000);
+        db.sql("UPDATE missions SET major = true WHERE id = :id").param("id", world).update();
+        long shared = mission(player, 300, 1000);
+        db.sql("UPDATE missions SET alliance_id = :alliance WHERE id = :id").param("alliance", alliance).param("id", shared).update();
+        long festival = mission(player, 300, 1000);
+        db.sql("UPDATE missions SET major = true, alliance_id = :alliance, alliance_event_id = :event WHERE id = :id")
+                .param("alliance", alliance).param("event", event).param("id", festival).update();
+        long own = mission(player, 300, 1000);
+
+        updates.run("98.0.0");
+        eventually().untilAsserted(() -> assertThat(value("SELECT count(*) FROM bulk_actions WHERE finished_at IS NULL AND id > :id", 0, Long.class)).isZero());
+        for (long ended : List.of(shared, festival, own)) {
+            assertThat(value("SELECT state FROM missions WHERE id = :id", ended, String.class)).isEqualTo("EXPIRED");
+        }
+        for (long kept : List.of(major, world)) {
+            assertThat(value("SELECT state FROM missions WHERE id = :id", kept, String.class)).isEqualTo("OPEN");
+        }
+        assertThat(value("SELECT current_mission_id FROM vehicles WHERE id = :id", truck, Long.class)).as("bleibt vor Ort").isEqualTo(major);
+
+        updates.run("98.0.1");
+        assertThat(value("SELECT count(*) FROM bulk_actions WHERE finished_at IS NULL AND id > :id", 0, Long.class)).as("nichts zu beenden").isZero();
+        db.sql("UPDATE vehicles SET status = 2, current_mission_id = NULL WHERE id = :id").param("id", truck).update();
+        db.sql("DELETE FROM missions WHERE id IN (:ids)").param("ids", List.of(major, world)).update();
+    }
+
     private void endMissions(Client admin, Map<String, Object> request, int expected) {
         ok(admin.post(ADMIN + "/bulk", request));
         eventually().untilAsserted(() -> {

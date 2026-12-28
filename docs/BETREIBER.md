@@ -2,6 +2,12 @@
 
 Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 
+## 0.107.1
+
+- **Einsätze nach einem Update:** Großlagen der Verbünde und globale Lagen beendet der Server beim ersten Start einer neuen Version nicht mehr. Das gilt schon für dieses Update. Alle übrigen Einsätze enden wie bisher, auch freigegebene und die aus Verbandsevents. Der Schalter unter „System“ → „Spieleinstellungen“ → „Updates“ bleibt derselbe
+- **Zeit läuft weiter:** Während der Installation laufen Arbeit und Fristen der Großlagen weiter
+- **Massenaktion „Offene Einsätze beenden“:** Von Hand gestartet beendet sie weiterhin auch Großlagen und globale Lagen
+
 ## 0.107.0
 
 - **Feiertagseinsätze:** An jedem Feiertag im Kalender des Spiels gehört ab Werk ein Viertel aller neuen Einsätze dazu. Den Anteil ändert ihr unter „Spielinhalte“ → „Feiertage“, je Feiertag. Mit 0 gibt es keine. Dort seht ihr auch, welche Einsätze kommen können

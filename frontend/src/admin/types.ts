@@ -451,6 +451,8 @@ export interface BulkRequest {
   reward?: boolean
   /** Mit `reward`: nur Einsätze in Bearbeitung werden vergütet. */
   handled?: boolean
+  /** Großlagen und globale Lagen blieben offen, so nach einem Update. */
+  keepMajor?: boolean
 }
 
 export interface BulkOverview {
