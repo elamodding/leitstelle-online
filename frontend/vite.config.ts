@@ -19,7 +19,7 @@ const subsites = {
 
 export default defineConfig({
   plugins: [subsites, vue()],
-  build: { rollupOptions: { input: ['index.html', 'forum.html', 'wiki.html', 'news.html'] } },
+  build: { rollupOptions: { input: ['index.html', 'forum.html', 'wiki.html', 'news.html', 'donation.html'] } },
   resolve: { alias: { '@': `${root}/frontend/src`, '@seed': `${root}/seed`, '@branding': `${root}/assets/branding` } },
   assetsInclude: ['**/*.geojson'],
   server: {

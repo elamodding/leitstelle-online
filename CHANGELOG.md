@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.100.0
+
+Leitstelle-Live hat jetzt eine Spendenseite. Wer das Spiel freiwillig unterstützen möchte, findet dort alle Wege dazu.
 ## 0.99.1
 
 Am Handy und am Tablet kommst du jetzt aus jedem Menü wieder heraus.
@@ -8,6 +11,18 @@ Stand 2026-12-28.
 
 ### Für Spieler
 
+Den Link „Spenden“ siehst du im Spiel links in der Leiste, sobald die Seite geöffnet ist. Lesen kannst du sie ohne Anmeldung, auch am Handy.
+
+- **Ganz ohne Gegenleistung:** Für eine Spende bekommst du im Spiel nichts, weder Credits noch Fahrzeuge noch einen Rang. Alle spielen unter denselben Bedingungen, und das Spiel bleibt kostenlos
+- **So läuft es ab:** Auf der Seite steht, wofür das Geld gebraucht wird, wer es bekommt und wie du spenden kannst. Ein Knopf führt zum jeweiligen Anbieter und zeigt vorher, wohin. Bankdaten kopierst du mit einem Klick
+- **Deine Daten:** Bezahlt wird beim Anbieter. Das Spiel fragt keine Zahlungsdaten ab und erfährt nicht, ob dein Konto gespendet hat
+- **Ziel:** Hat das Team eins eingetragen, zum Beispiel für die Serverkosten eines Monats, zeigt ein Balken, wie weit es erreicht ist und von welchem Tag der Stand ist
+
+### Für das Team
+
+- **Einrichten:** Der Owner findet die Seite unter „Betrieb“ → „Spendenseite“. Dort schreibt er den Text und trägt ein, wer das Geld bekommt und wie gespendet werden kann, zum Beispiel mit einem PayPal-Link oder einer Bankverbindung. Auch Ziel und Adresse der Seite stehen dort
+- **Zu Beginn geschlossen:** Öffnen lässt sich die Seite erst, wenn Empfänger und mindestens ein Weg eingetragen sind
+- **Nur für den Owner:** Andere Teammitglieder können die Seite nicht ändern, damit niemand Spenden auf ein anderes Konto umleitet
 Auf kleinen Bildschirmen lag der Knopf zum Schließen manchmal unter der Kamera, unter der Statusleiste oder ganz außerhalb des Bildes. Dann half nur noch, das Spiel neu zu laden. Das ist behoben:
 
 - **Schließen immer im Bild:** Das Kreuz oben rechts bleibt an seinem Platz, auch wenn du nach unten scrollst, etwas eintippst oder das Handy quer hältst. Mit dem Finger bedient ist es außerdem größer und deutlicher zu sehen

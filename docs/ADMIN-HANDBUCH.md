@@ -842,6 +842,19 @@ Unter „Kommunikation“ → „Forum“. Es ist eine eigene Webseite, die Spie
 - **Moderieren:** Direkt im Forum heftest du Themen an, schließt, verschiebst oder löschst sie. Gemeldete Beiträge stehen unter „Moderation“. Dafür brauchst du das Recht für Meldungen und einen im Admin-Bereich bestätigten Code. Fehlt er, sagt dir das Forum, was zu tun ist. Beiträge von Teammitgliedern mit gleichem oder höherem Rang ändert nur der Owner
 - **Grenzen:** „System“ → „Spieleinstellungen“ → „Forum“
 
+### Spendenseite
+
+Unter „Betrieb“ → „Spendenseite“, nur für den Owner. Die Seite sammelt freiwillige Spenden mit echtem Geld und verspricht keine Gegenleistung im Spiel.
+
+- **Text:** Warum ihr um Spenden bittet und wofür ihr sie braucht, mit Formatierung und Vorschau
+- **Wege zum Spenden:** Bis zu acht, jeder mit Namen und entweder einer Adresse beim Anbieter oder Angaben wie einer Bankverbindung. Die Reihenfolge auf der Seite ist dieselbe wie hier
+- **Empfänger:** Wer das Geld bekommt. Der Haken für Spendenquittungen ist nur richtig, wenn der Empfänger als gemeinnützig anerkannt ist. Ohne ihn steht auf der Seite, dass es keine gibt
+- **Ziel:** Freiwillig. Den Stand tragt ihr von Hand nach, denn das Spiel sieht keine Zahlungen. Auf der Seite steht der Tag, an dem ihr ihn zuletzt geändert habt
+- **Öffnen:** Geht erst mit Empfänger und mindestens einem Weg. Solange die Seite geschlossen ist, fehlt der Link im Spiel
+- **Adresse:** Ab Werk „donation.“ vor der Domain des Spiels, eingerichtet wird sie wie beim Forum
+
+Jede Änderung steht im Audit-Log.
+
 ### News-Website
 
 Unter „Kommunikation“ → „Neuigkeiten“. Die Website sammelt Updates, Events und eure Artikel, jeder liest ohne Anmeldung.

@@ -2,7 +2,7 @@ import type { Permission } from './types'
 
 export type PageKey =
   | 'dashboard' | 'statistik' | 'live' | 'spieler' | 'raenge' | 'verbuende' | 'massenaktionen' | 'inhalte' | 'texte' | 'wirtschaft'
-  | 'events' | 'booster' | 'meilensteine' | 'missionen' | 'auszeichnungen' | 'feiertage' | 'creator' | 'schulen' | 'moderation' | 'kommunikation' | 'tickets' | 'sicherheit' | 'system' | 'server' | 'audit' | 'team'
+  | 'events' | 'booster' | 'meilensteine' | 'missionen' | 'auszeichnungen' | 'feiertage' | 'creator' | 'schulen' | 'moderation' | 'kommunikation' | 'tickets' | 'sicherheit' | 'system' | 'server' | 'audit' | 'team' | 'spenden'
 
 /** Zeichen aus `UiIcon`. */
 type IconName = 'target' | 'chart' | 'map' | 'person' | 'people' | 'shield' | 'help' | 'mail' | 'hide' | 'missions' | 'rules' | 'school' | 'coins' | 'up' | 'calendar' | 'bolt' | 'flag' | 'star' | 'gift' | 'share' | 'sliders' | 'wrench' | 'filter' | 'search' | 'windows' | 'bell'
@@ -61,6 +61,7 @@ export const GROUPS: { key: string; label: string; pages: Page[] }[] = [
     key: 'betrieb', label: 'Betrieb', pages: [
       { key: 'system', label: 'System', icon: 'sliders', permission: 'SYSTEM', words: 'einstellungen konfiguration' },
       { key: 'server', label: 'Server und KI', icon: 'windows', words: 'neustart tls smtp bot elevenlabs' },
+      { key: 'spenden', label: 'Spendenseite', icon: 'coins', words: 'donation geld paypal website unterstützen adresse subdomain' },
       { key: 'team', label: 'Team und Rechte', icon: 'shield', words: 'rollen admin moderator support' },
       { key: 'audit', label: 'Audit-Log', icon: 'search', permission: 'AUDIT', words: 'protokoll wer hat was geändert' },
     ],

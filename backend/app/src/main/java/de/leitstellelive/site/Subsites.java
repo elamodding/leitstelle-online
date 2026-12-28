@@ -47,8 +47,9 @@ public class Subsites {
     public static final String FORUM = "forum";
     public static final String WIKI = "wiki";
     public static final String NEWS = "news";
+    public static final String DONATION = "donation";
     /** Alle Websites, die es gibt. Der Installer kennt dieselbe Liste. */
-    public static final List<String> KEYS = List.of(FORUM, WIKI, NEWS);
+    public static final List<String> KEYS = List.of(FORUM, WIKI, NEWS, DONATION);
     private static final Pattern ADDRESS = Pattern.compile("https?://[A-Za-z0-9.-]+(:\\d{1,5})?");
     private static final Duration KEEP = Duration.ofMinutes(30);
     /** Eine gescheiterte Prüfung gilt kürzer, denn gleich nach dem Start ist oft nur der Webserver noch nicht so weit. */
@@ -95,6 +96,10 @@ public class Subsites {
 
     /** Für den Link im Spiel. Wartet nie auf die Prüfung. */
     public Optional<String> linked(String key) {
+        // Anders als die übrigen ist die Spendenseite ab Werk geschlossen und dann auch nicht verlinkt.
+        if (key.equals(DONATION) && !settings.getBoolean("donation.open")) {
+            return Optional.empty();
+        }
         Shown shown = shown(key);
         Optional<String> url = url(key);
         if (shown != Shown.AUTO || url.isEmpty()) {
