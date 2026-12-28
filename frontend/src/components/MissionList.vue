@@ -3,6 +3,8 @@ import { computed, ref } from 'vue'
 import { useGame } from '@/game'
 import { formatDuration } from '@/lib/format'
 import type { MissionPhase, MissionScope } from '@/lib/mission'
+import { motionShown } from '@/lib/motion'
+import { quality } from '@/lib/quality'
 import { speedText } from '@/lib/tempo'
 import type { PersonKind } from '@/lib/types'
 import { useMissionList } from '@/missionList'
@@ -37,6 +39,9 @@ const PERSONS: { key: PersonKind; icon: string; caption: string; label: string }
 
 const game = useGame()
 const list = useMissionList()
+/** Das Einsortieren misst jedes Mal alle Karten. Bei vielen Einsätzen und auf schwachen Geräten kostet das mehr, als es zeigt. */
+const MANY = 25
+const moving = computed(() => motionShown.value && quality.value === 'high' && list.all.length <= MANY)
 const eventLeft = computed(() => {
   const end = game.alliance?.event?.endsAt
   return end ? formatDuration(Math.max(0, (Date.parse(end) - game.now) / 1000)) : ''
@@ -117,9 +122,12 @@ const anyOffDuty = computed(() => [...game.vehicles.values()].some((v) => v.offD
       <span>{{ list.showsHidden ? 'Du siehst nur ausgeblendete Einsätze.' : `${list.hiddenMissions.length} ${list.hiddenMissions.length === 1 ? 'Einsatz' : 'Einsätze'} ausgeblendet` }}</span>
       <button class="btn btn-small" :aria-pressed="list.showsHidden" @click="list.showsHidden = !list.showsHidden">{{ list.showsHidden ? 'Zurück zur Liste' : 'Anzeigen' }}</button>
     </div>
-    <TransitionGroup name="mission" tag="div" class="list">
+    <TransitionGroup v-if="moving" name="mission" tag="div" class="list">
       <MissionCard v-for="mission in list.visible" :key="mission.id" :mission="mission" />
     </TransitionGroup>
+    <div v-else class="list">
+      <MissionCard v-for="mission in list.visible" :key="mission.id" :mission="mission" />
+    </div>
     <p v-if="!list.all.length" class="empty">
       <template v-if="list.hiddenMissions.length">Alle Einsätze sind ausgeblendet.</template>
       <template v-else-if="!game.maxMissions">Baue deine erste Wache, dann kommen Einsätze in ihrem Umkreis.</template>

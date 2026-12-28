@@ -237,6 +237,18 @@ class GlobalMissionTest extends AdminFixtures {
         }
     }
 
+    @Test
+    void spotsLieAllOverTheCountryAndAwayFromTheLastMission() {
+        List<LatLon> spots = java.util.stream.IntStream.range(0, 60).mapToObj(i -> spots()).flatMap(List::stream).toList();
+        assertThat(spots).hasSizeGreaterThan(300);
+        assertThat(spots).filteredOn(p -> p.lon() > 10.45).as("Osthälfte").hasSizeBetween(spots.size() / 4, spots.size() * 3 / 4);
+        assertThat(spots).filteredOn(p -> p.lat() > 51.2).as("Nordhälfte").hasSizeBetween(spots.size() / 4, spots.size() * 3 / 4);
+    }
+
+    private List<LatLon> spots() {
+        return ReflectionTestUtils.invokeMethod(globals, "spots", List.of());
+    }
+
     /** Genug für den Vegetationsbrand, an Orten mit Straßennamen. */
     private void fleet(Client client) {
         long fire = home(client);

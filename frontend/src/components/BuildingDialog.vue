@@ -36,7 +36,7 @@ import StationStatistics from './StationStatistics.vue'
 import WorkshopSection from './WorkshopSection.vue'
 import { staffingOf } from '@/lib/volunteers'
 
-const props = defineProps<{ id: number; start?: 'statistics' | 'expansion' }>()
+const props = defineProps<{ id: number; start?: 'statistics' | 'expansion' | 'staff' }>()
 const emit = defineEmits<{ close: [] }>()
 const game = useGame()
 const busy = ref(false)

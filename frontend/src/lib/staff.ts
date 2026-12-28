@@ -24,7 +24,7 @@ export function crewProblem(crew: number, present: Record<string, number>, type:
 
 const DOCTOR = 'notarzt'
 /** Holt der Spieler den Notarzt im Krankenhaus ab, genügt bis dahin ein Notfallsanitäter. */
-const needs = (type: VehicleType, present: Record<string, number>, pickup: boolean) => type.requiredTrainings
+export const needs = (type: VehicleType, present: Record<string, number>, pickup: boolean) => type.requiredTrainings
   .map((n) => (pickup && n.key === DOCTOR && !present[DOCTOR] ? { key: 'notfallsanitaeter', count: 1 } : n))
 /** Braucht einen Notarzt und kann ihn unterwegs aufnehmen. */
 export const canPickUpDoctor = (type: VehicleType) => !type.capabilities.air && type.requiredTrainings.some((n) => n.key === DOCTOR)

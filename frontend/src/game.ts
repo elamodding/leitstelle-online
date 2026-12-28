@@ -29,6 +29,8 @@ import { useBank, useBlueprints, useClinics, useFunds, useMarket, useMissionBoar
 import { useQuests } from './quests'
 import { factorOf, giftName, giftText } from '@/lib/rewards'
 import { isOpen } from './lib/staging'
+import { bundled, groupBy, keep, keepMap } from './lib/keep'
+import { isLean } from './lib/quality'
 import type {
   IgnoredPlayer,
   Note,
@@ -90,7 +92,7 @@ export type Placing =
 
 type Dialog =
   | { kind: 'mission'; id: number }
-  | { kind: 'building'; id: number; tab?: 'statistics' | 'expansion' }
+  | { kind: 'building'; id: number; tab?: 'statistics' | 'expansion' | 'staff' }
   /** `from`: Wache, zu der es nach dem Schließen zurückgeht. */
   | { kind: 'vehicle'; id: number; from?: number }
   /** Fahrzeugkauf für eine Wache. */
@@ -103,6 +105,8 @@ type Dialog =
   | { kind: 'bank' }
   | { kind: 'clinics' }
   | { kind: 'centers' }
+  /** Personal aller Wachen: wo noch Leute oder Ausbildungen fehlen. */
+  | { kind: 'staffing' }
   /** Abgesetzter Abrollbehälter. */
   | { kind: 'container'; id: number }
   | { kind: 'crewCall' }
@@ -202,11 +206,11 @@ export const useGame = defineStore('game', () => {
   const config = ref<PublicConfig>()
   const connected = ref(false)
   const me = ref<Profile>()
-  const buildingTypes = ref<BuildingType[]>([])
-  const vehicleTypes = ref<VehicleType[]>([])
-  const equipmentTypes = ref<EquipmentType[]>([])
-  const vehicleRoles = ref<VehicleRole[]>([])
-  const trainings = ref<Training[]>([])
+  const buildingTypes = shallowRef<BuildingType[]>([])
+  const vehicleTypes = shallowRef<VehicleType[]>([])
+  const equipmentTypes = shallowRef<EquipmentType[]>([])
+  const vehicleRoles = shallowRef<VehicleRole[]>([])
+  const trainings = shallowRef<Training[]>([])
   /** Steigt, sobald sich an den Schulen der anderen Mitglieder etwas ändert. */
   const schoolsVersion = ref(0)
   const aao = ref<AaoPreset[]>([])
@@ -318,7 +322,12 @@ export const useGame = defineStore('game', () => {
   /** Stand der Kasse. Ihre Meldungen überholen manchmal die des Verbunds. */
   let treasuryVersion = 0
 
-  setInterval(() => (now.value = serverNow()), 500)
+  let beat = 0
+  // Alles mit einer laufenden Uhr zeichnet sich dabei neu. Auf schwachen Geräten reicht einmal je Sekunde.
+  setInterval(() => {
+    if (++beat % 2 && isLean.value) return
+    now.value = serverNow()
+  }, 500)
 
   /** Der Server läuft inzwischen mit einer anderen Version, diese Seite passt nicht mehr zu ihm. */
   const outdated = ref(false)
@@ -361,11 +370,18 @@ export const useGame = defineStore('game', () => {
     }, ANSWER_LIVE_MS)
   }
 
+  /** Eigene Fahrzeuge nach Wache und nach Einsatz. Sonst durchsuchte jede Wache und jeder Einsatz bei jeder Meldung alle Fahrzeuge. */
+  let atStations = new Map<number, Vehicle[]>()
+  const byStation = computed(() => (atStations = groupBy(vehicles.value.values(), (v) => v.buildingId, atStations)))
+  let atMissions = new Map<number, Vehicle[]>()
+  const byMission = computed(() => (atMissions = groupBy(vehicles.value.values(), (v) => v.missionId ?? undefined, atMissions)))
+  const NONE: Vehicle[] = []
+  const vehiclesOf = (buildingId: number) => byStation.value.get(buildingId) ?? NONE
   /** Krankenhäuser ohne Stellplätze zählen wie auf dem Server nicht mit. */
   /** So viele Einsätze darf eine Wache zugleich haben, je mehr Fahrzeuge, desto mehr. */
   function stationLimit(id: number) {
     const { missionsPerStation, vehiclesPerExtra } = limits.value
-    const own = [...vehicles.value.values()].filter((v) => v.buildingId === id).length
+    const own = vehiclesOf(id).length
     return missionsPerStation + (vehiclesPerExtra ? Math.floor(own / vehiclesPerExtra) : 0)
   }
   const maxMissions = computed(() => [...buildings.value.values()]
@@ -376,7 +392,7 @@ export const useGame = defineStore('game', () => {
   function peopleAt(buildingId: number): number | undefined {
     const station = buildings.value.get(buildingId)
     if (!station?.volunteer) return undefined
-    const out = [...vehicles.value.values()].filter((v) => v.buildingId === buildingId && !isHome(v)).reduce((sum, v) => sum + v.crew, 0)
+    const out = vehiclesOf(buildingId).filter((v) => !isHome(v)).reduce((sum, v) => sum + v.crew, 0)
     return Math.max(0, station.personnel - out)
   }
   const typeOf = (vehicle: Vehicle) => equippedType(treatingType(refittedType(vehicleType.value.get(vehicle.typeId), vehicle), vehicle, serverNow()), vehicle, equipmentType.value)
@@ -385,7 +401,7 @@ export const useGame = defineStore('game', () => {
    * einer Erweiterung steht, zählt nicht mit. Unendlich, wenn Ausrüstung keinen Platz findet.
    */
   function usedSlots(building: Building, extra: { vehicle?: string; equipment?: string; count?: number } = {}): number {
-    const own = [...vehicles.value.values()].filter((v) => v.buildingId === building.id).map((v) => vehicleType.value.get(v.typeId)?.key ?? '')
+    const own = vehiclesOf(building.id).map((v) => vehicleType.value.get(v.typeId)?.key ?? '')
       .concat(useMarket().lentFrom(building.id).map((l) => vehicleType.value.get(l.typeId)?.key ?? ''))
     const station = buildingType.value.get(building.typeId)
     const placed = building.equipment.map((e) => equipmentType.value.get(e.typeId)).filter((t) => !!t && needsBay(t, station)).map((t) => t!.key)
@@ -396,7 +412,7 @@ export const useGame = defineStore('game', () => {
   /** Für die Anzeige: Überzählige Anhänger aus früheren Versionen zählen nicht mit. */
   function takenSlots(building: Building): number {
     const used = usedSlots(building)
-    return Number.isFinite(used) ? used : [...vehicles.value.values()].filter((v) => v.buildingId === building.id).length
+    return Number.isFinite(used) ? used : vehiclesOf(building.id).length
   }
   /** Freie Lagerplätze für Rollcontainer. */
   const freeStorage = (building: Building) => storageOf(building, buildingType.value.get(building.typeId))
@@ -415,6 +431,10 @@ export const useGame = defineStore('game', () => {
   }
   const extensionPrice = (extension: BuildingExtension) => Math.round(extension.cost * limits.value.buildingFactor)
   /** Nach einem Abriss, ohne auf die Meldung des Servers zu warten. */
+  function removeVehicle(id: number) {
+    vehicles.value.delete(id)
+    triggerRef(vehicles)
+  }
   function removeBuilding(id: number) {
     buildings.value.delete(id)
     for (const v of vehicles.value.values()) if (v.buildingId === id) vehicles.value.delete(v.id)
@@ -451,7 +471,7 @@ export const useGame = defineStore('game', () => {
   const shownMissions = computed(() => new Map([...missions.value].filter(([, m]) => reaches(m))))
   const vehiclesAt = (mission: Mission) => {
     const others = mission.vehicleIds.map((id) => comradeVehicles.value.get(id)).filter((v) => v !== undefined)
-    return [...[...vehicles.value.values()].filter((v) => v.missionId === mission.id), ...others]
+    return [...(byMission.value.get(mission.id) ?? NONE), ...others]
   }
   const can = (right: Right) => alliance.value?.rights.includes(right) ?? false
   /** Schulen darf auch die Ausbildungsleitung bauen, alles andere nur die Finanzen. */
@@ -613,22 +633,22 @@ export const useGame = defineStore('game', () => {
     // Eine temporäre Sitzung hat begonnen oder ist abgelaufen, nichts vom anderen Spielstand darf stehen bleiben.
     if (me.value && me.value.id !== s.me.id) return location.reload()
     me.value = s.me
-    buildingTypes.value = s.buildingTypes
-    vehicleTypes.value = s.vehicleTypes
-    equipmentTypes.value = s.equipmentTypes
-    vehicleRoles.value = s.vehicleRoles
-    trainings.value = s.trainings
-    aao.value = s.aao
+    buildingTypes.value = keep(buildingTypes.value, s.buildingTypes)
+    vehicleTypes.value = keep(vehicleTypes.value, s.vehicleTypes)
+    equipmentTypes.value = keep(equipmentTypes.value, s.equipmentTypes)
+    vehicleRoles.value = keep(vehicleRoles.value, s.vehicleRoles)
+    trainings.value = keep(trainings.value, s.trainings)
+    aao.value = keep(aao.value, s.aao)
     world.value = complete(s.world)
     rememberUpdate(s.world.updateAt)
     renewWorld()
-    buildings.value = new Map(s.buildings.map((b) => [b.id, b]))
-    vehicles.value = new Map(s.vehicles.map((v) => [v.id, v]))
-    missions.value = new Map(s.missions.map((m) => [m.id, m]))
+    buildings.value = keepMap(buildings.value, s.buildings)
+    vehicles.value = keepMap(vehicles.value, s.vehicles)
+    missions.value = keepMap(missions.value, s.missions)
     const [open, coming] = [true, false].map((state) => s.stagingAreas.filter((a) => isOpen(a, serverNow()) === state))
     stagingAreas.value = new Map(open!.map((a) => [a.id, a]))
     comingAreas.value = new Map(coming!.map((a) => [a.id, a]))
-    containers.value = new Map(s.containers.map((c) => [c.id, c]))
+    containers.value = keepMap(containers.value, s.containers)
     setNotes(s.notes, s.ignored)
     patrols.value = s.patrols
     traffic.value = s.traffic
@@ -641,8 +661,8 @@ export const useGame = defineStore('game', () => {
     allianceRequests.value = s.allianceRequests
     chat.value = s.chat
     inboxUnread.value = s.inboxUnread
-    comrades.value = new Map(s.allianceVehicles.map((v) => [v.id, v]))
-    memberBuildings.value = new Map(s.allianceBuildings.map((b) => [b.id, b]))
+    comrades.value = keepMap(comrades.value, s.allianceVehicles)
+    memberBuildings.value = keepMap(memberBuildings.value, s.allianceBuildings)
     mapId++
     void loadDesigns()
     void loadSounds()
@@ -714,7 +734,7 @@ export const useGame = defineStore('game', () => {
     const before = comrades.value
     const map = await api.allianceMap().catch((e) => void handleSessionError(e))
     if (!map || id !== mapId) return
-    memberBuildings.value = new Map(map.buildings.map((b) => [b.id, b]))
+    memberBuildings.value = keepMap(memberBuildings.value, map.buildings)
     // Während der Abfrage kann schon ein neuerer Stand angekommen sein.
     comrades.value = new Map(map.vehicles.map((v) => {
       const known = comrades.value.get(v.id) ?? before.get(v.id)
@@ -782,6 +802,14 @@ export const useGame = defineStore('game', () => {
         applying = false
       }
     }
+  }
+
+  /** Der gemeinsame Raum einer globalen Lage hat gerade geöffnet. Oben im Spiel steht dazu ein Hinweis, siehe StagingNotice. */
+  function announceArea(area: StagingArea) {
+    if (me.value?.social || me.value?.practice) return
+    toast(`„${area.name}“ ist offen. Alarmiere jetzt Fahrzeuge dorthin.`, 'success')
+    if (sound.value && !secondRole) playAlert()
+    notifyHidden('staging', 'Der Bereitstellungsraum ist offen', area.name, () => (dialog.value = { kind: 'staging', id: area.id }))
   }
 
   function apply(event: LiveEvent) {
@@ -853,7 +881,7 @@ export const useGame = defineStore('game', () => {
         }
         if (comingAreas.value.delete(event.data.id)) triggerRef(comingAreas)
         // Ein globaler Raum öffnet sich für alle, auch mitten im Spiel.
-        if (!event.data.userId && !stagingAreas.value.has(event.data.id)) toast(`„${event.data.name}“ ist offen. Du findest ihn unter „Wachen“ und auf der Karte.`)
+        if (!event.data.userId && !stagingAreas.value.has(event.data.id)) announceArea(event.data)
         stagingAreas.value.set(event.data.id, event.data)
         triggerRef(stagingAreas)
         break
@@ -1090,9 +1118,15 @@ export const useGame = defineStore('game', () => {
     const old = target.value.get(item.id)
     if (old && old.version > item.version) return false
     target.value.set(item.id, item)
-    triggerRef(target as Parameters<typeof triggerRef>[0])
+    if (target.value === (vehicles.value as unknown)) renewVehicles()
+    else if (target.value === (comrades.value as unknown)) renewComrades()
+    else triggerRef(target as Parameters<typeof triggerRef>[0])
     return true
   }
+  /** In großen Verbünden melden sich oft viele Fahrzeuge zugleich. Gezeichnet wird dann nur einmal. */
+  const pause = () => (isLean.value ? 500 : 120)
+  const renewVehicles = bundled(() => triggerRef(vehicles), pause)
+  const renewComrades = bundled(() => triggerRef(comrades), pause)
 
   /** Beendet Verbindung und Abfragen. Eine noch laufende Abfrage wird durch die neue ID verworfen. */
   function stop() {
@@ -1442,11 +1476,11 @@ export const useGame = defineStore('game', () => {
   return {
     ownStations,
     phase, config, holiday, connected, updating, me, buildingTypes, vehicleTypes, equipmentTypes, buildings, vehicles, missions, stagingAreas, comingAreas, containers, stagingMoved, radio, crewCall, adoptCrewCall, toasts, dialog,
-    funds, beginPractice, endPractice, placing, focus, mapCenter, selectedVehicleId, sound, now, maxMissions, stationLimit, vehicleType, equipmentType, typeOf, peopleAt, usedSlots, takenSlots, freeStorage, buildingType,
+    funds, beginPractice, endPractice, placing, focus, mapCenter, selectedVehicleId, sound, now, maxMissions, stationLimit, vehiclesOf, vehicleType, equipmentType, typeOf, peopleAt, usedSlots, takenSlots, freeStorage, buildingType,
     serverNow, toast, attempt, expectLive, start, logout, setTempo, togglePause, toggleSound, loadSounds, focusOn, locate,
     setTutorial, saveSettings, changeSettings, unsaved, openTransport, closeTransport, answerReport, canListen, listen, ambience, toggleAmbience, closeAfterAlarm, toggleCloseAfterAlarm, openPatient, closePatient, closeShop, closeVehicle, apply, vehicleRoles, schoolsVersion, trainings, aao, limits,
     alliance, allianceRequests, majorTemplates, chat, inboxUnread, promotion, reward, cheer, simple, notice, comrades, memberBuildings, comradeVehicles, looks, designs, loadDesigns, findVehicle, vehiclesAt, shownMissions, can, canBuild, isMine, mayAnswer, memberName,
-    outdated, checkVersion, chatSound, toggleChatSound, requestSound, toggleRequestSound, voice, toggleVoice, phoneVoice, togglePhoneVoice, readyToTalk, pickUp, followCall, hearCaller, hearCrew, toggleAllianceRadio, world, has, buildingPrice, extensionPrice, removeBuilding, levelPrice, buildSeconds, vehiclePrice, newsUnread,
+    outdated, checkVersion, chatSound, toggleChatSound, requestSound, toggleRequestSound, voice, toggleVoice, phoneVoice, togglePhoneVoice, readyToTalk, pickUp, followCall, hearCaller, hearCrew, toggleAllianceRadio, world, has, buildingPrice, extensionPrice, removeVehicle, removeBuilding, levelPrice, buildSeconds, vehiclePrice, newsUnread,
     setRewards, reportOf, statusOf, markNewsRead, ticketChange, banners, hideBanner, popup, closePopup, runningEvents, notes, noteOf, writeNote, ignored, ignorePlayer, shownChat, darkMap, deepMap, hills, largeVehicles, layerMenu, patrols, traffic,
   }
 })

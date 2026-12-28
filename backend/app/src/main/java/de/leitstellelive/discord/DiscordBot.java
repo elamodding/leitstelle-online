@@ -1976,6 +1976,33 @@ public class DiscordBot extends ListenerAdapter {
                     posted("global-end", String.valueOf(m.id));
                 });
         deletedGlobals(channel);
+        openedAreas(channel);
+    }
+
+    /**
+     * Einmal je Raum, sobald er Fahrzeuge aufnimmt. Teilen sich mehrere Lagen einen Raum, nennt die Meldung die nächste.
+     * Läuft die Lage schon, hat ihr Beginn die Rolle gerade erst erwähnt.
+     */
+    private void openedAreas(StandardGuildMessageChannel channel) {
+        record Opened(long id, String name, String address, Instant start) {
+        }
+        db.sql("""
+                        SELECT s.id, s.name, s.address, min(d.run_at) FILTER (WHERE l.mission_id IS NULL) AS start
+                        FROM staging_areas s LEFT JOIN staging_links l ON l.staging_id = s.id
+                            LEFT JOIN deployments d ON d.id = l.deployment_id LEFT JOIN missions m ON m.id = l.mission_id
+                        WHERE s.user_id IS NULL AND s.opens_at <= now()
+                            AND (l.id IS NULL AND s.keep OR m.state = 'OPEN' AND m.special IS DISTINCT FROM 'TEST'
+                                OR l.mission_id IS NULL AND d.state = 'PLANNED' AND d.request_json ->> 'special' IS DISTINCT FROM 'TEST')
+                            AND NOT EXISTS (SELECT 1 FROM discord_posts p WHERE p.kind = 'staging-open'
+                                AND p.ref = 'area:' || s.id)
+                        GROUP BY s.id ORDER BY s.id LIMIT 5""")
+                .query((rs, i) -> new Opened(rs.getLong("id"), rs.getString("name"), rs.getString("address"), Sql.instant(rs, "start")))
+                .list().forEach(a -> {
+                    send(channel, "🚩 Bereitstellungsraum offen: " + a.name, "Ab sofort könnt ihr Fahrzeuge dorthin alarmieren, egal wie weit eure Wachen "
+                            + "entfernt sind. Du findest ihn im Spiel unter „Wachen“ und auf der Karte.\n\n📍 " + a.address
+                            + (a.start == null ? "" : "\n⏳ Die globale Großschadenslage beginnt " + stamp(a.start)), a.start == null ? null : DiscordSetup.PING_GLOBALS);
+                    posted("staging-open", "area:" + a.id);
+                });
     }
 
     /** Vom Team gelöschte Lagen hinterlassen sonst eine Ankündigung ohne Ende. */

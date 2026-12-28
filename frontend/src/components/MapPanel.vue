@@ -19,12 +19,14 @@ import { buildingIcon, carIcon, FLIGHT_SVG, orgIcon, TRANSFER_CAR } from '@/lib/
 import { besideRail } from '@/lib/flyout'
 import { isMajor, PHASE_LABEL, phaseOf, type MissionPhase } from '@/lib/mission'
 import { isStill } from '@/lib/motion'
-import { frameGap, quality } from '@/lib/quality'
+import { ORGS } from '@/lib/orgs'
+import { dotLayer, isCrowded, type Dot } from '@/lib/dots'
+import { crowd, frameGap, isLean, quality } from '@/lib/quality'
 import { MAX_ZOOM, partsOf, poseRig, RIDE_ZOOM, type Rig, rigOf, vehicleScaleAt } from '@/lib/rig'
 import { secondRole } from '@/lib/second'
 import type { Scene } from '@/lib/scene'
 import { relative } from '@/lib/space'
-import { driveAt, isEmergency, poseAt } from '@/lib/route'
+import { driveAt, isEmergency, poseAt, type Drive } from '@/lib/route'
 import { hornSample, type Sample } from '@/lib/sound'
 import { HORN_ZOOM, hornOf, hornVolume, sound, type Horn } from '@/lib/siren'
 import { groundTiles } from '@/lib/tiles'
@@ -119,7 +121,7 @@ const missionMarkers = new Map<number, MissionMarker>()
 const flightLayer = L.layerGroup()
 const flightMarkers = new Map<number, VehicleMarker>()
 /** `heading` läuft der Fahrtrichtung weich hinterher. */
-type VehicleMarker = L.Marker & { heading?: number; tow?: Tow; rig?: Rig; air?: boolean }
+type VehicleMarker = L.Marker & { heading?: number; tow?: Tow; rig?: Rig; air?: boolean; org?: Org; shown?: boolean; rest?: number }
 let vehicleScale = 1
 const vehicleMarkers = new Map<number, VehicleMarker>()
 /** Dieses Fahrzeug bleibt in der Kartenmitte. */
@@ -183,7 +185,27 @@ onMounted(async () => {
   map.on('click', (e) => {
     if (practicing.value) return
     if (game.placing) choose(e.latlng)
-    else game.selectedVehicleId = undefined
+    else {
+      const id = crowded ? dots?.at(e.containerPoint, touch ? 22 : 12) : undefined
+      game.selectedVehicleId = id
+      if (id !== undefined) L.popup({ closeButton: false, className: 'vehicle-menu', offset: [0, -4] }).setLatLng(e.latlng).setContent(vehicleMenu(id)).openOn(map)
+    }
+  })
+  dots = dotLayer(map)
+  const name = L.tooltip({ direction: 'top', offset: [0, -8] })
+  map.on('mousemove', (e) => {
+    const id = touch || !crowded || game.placing ? undefined : dots?.at(e.containerPoint, 10)
+    const vehicle = id === undefined ? undefined : game.findVehicle(id)
+    container.value?.classList.toggle('on-dot', !!vehicle)
+    if (vehicle) name.setLatLng(e.latlng).setContent(label(nameOf(vehicle))).openOn(map)
+    else name.remove()
+  })
+  map.on('mouseout', () => name.remove())
+  // Nach dem Verschieben kann überall etwas ins Bild gerückt sein. Die Punkte rücken sofort mit, auch wenn die Karte nur selten zeichnet.
+  map.on('move zoomend resize', () => {
+    if (following) return
+    moved = true
+    if (crowded) fresh = true
   })
   // Wer die Karte selbst verschiebt, will nicht mehr mitfahren.
   map.on('dragstart', () => (followed.value = undefined))
@@ -569,7 +591,7 @@ function syncVehicles() {
       title: vehicle.callsign,
       zIndexOffset: 500,
     })
-      .bindTooltip(label(game.vehicles.has(vehicle.id) ? vehicle.callsign : `${vehicle.callsign}, ${game.memberName(vehicle.userId)}`), { direction: 'top', offset: [0, -12] })
+      .bindTooltip(label(nameOf(vehicle)), { direction: 'top', offset: [0, -12] })
       .bindPopup(() => vehicleMenu(vehicle.id), { closeButton: false, className: 'vehicle-menu', offset: [0, -8] })
       // Ins Bild rücken nur beim Öffnen, sonst zöge das fahrende Fahrzeug die Karte mit.
       .on('popupopen', (e) => (e.popup.options.autoPan = false))
@@ -581,12 +603,14 @@ function syncVehicles() {
       })
     marker.rig = rig
     marker.air = !!type?.capabilities.air
+    marker.org = org
+    // Auf die Karte kommt es erst in `draw`, wenn es dort auch zu sehen ist.
     vehicleMarkers.set(vehicle.id, marker)
-    layers[vehicleLayer(vehicle.id)].addLayer(marker)
   }
   drawRoute()
 }
 
+const nameOf = (vehicle: Vehicle) => (game.vehicles.has(vehicle.id) ? vehicle.callsign : `${vehicle.callsign}, ${game.memberName(vehicle.userId)}`)
 const vehicleLayer = (id: number) => (game.vehicles.has(id) ? 'vehicles' : 'memberVehicles')
 
 /** Zeigt die Karte hier ein eigenes Bild, am Fahrzeug, am Anhänger oder am Behälter? */
@@ -653,6 +677,13 @@ function drawRoute() {
 
 /** Sichtbarer Ausschnitt mit etwas Rand. Fahrzeuge außerhalb werden nicht gezeichnet, das spart auf Tablets viel Rechenzeit. */
 let view: L.LatLngBounds
+let dots: ReturnType<typeof dotLayer> | undefined
+/** Gerade sind mehr Fahrzeuge im Bild, als dieses Gerät einzeln zeichnen kann. */
+let crowded = false
+let moved = true
+let following = false
+/** Wer nicht zu sehen ist, wird nur so oft nachgerechnet. */
+const REST_MS = 600
 let lastError = ''
 
 /** Das nächste Bild ist schon bestellt, bevor etwas schiefgehen kann. Sonst stünden nach einem Fehler alle Fahrzeuge für immer. */
@@ -675,14 +706,31 @@ function report(e: unknown) {
   lastError = String(e)
 }
 
+interface Seen { id: number; marker: VehicleMarker; vehicle: Vehicle; drive?: Drive; elapsed: number; loadingMs: number }
 /** Ein fehlerhaftes Fahrzeug darf die anderen nicht anhalten. */
-function tryMove(marker: VehicleMarker, vehicle: Vehicle, now: number, passed: number) {
+function tryPlace(marker: VehicleMarker, vehicle: Vehicle, now: number) {
   try {
-    return moveMarker(marker, vehicle, now, passed)
+    return placeMarker(marker, vehicle, now)
   } catch (e) {
     report(e)
     return undefined
   }
+}
+function tryPose(...values: Parameters<typeof poseVehicle>) {
+  try {
+    poseVehicle(...values)
+  } catch (e) {
+    report(e)
+  }
+}
+/** Nur was zu sehen ist, liegt auf der Karte. Alles andere kostete in jedem Bild Zeit, ohne dass es jemand sieht. */
+function attach(marker: VehicleMarker, id: number, on: boolean) {
+  const layer = layers[vehicleLayer(id)]
+  if (on !== layer.hasLayer(marker)) {
+    if (on) layer.addLayer(marker)
+    else layer.removeLayer(marker)
+  }
+  if (!on) marker.shown = false
 }
 
 /** Manche Geräte liefern nach dem Aufwachen keine Bilder mehr, bis man neu darum bittet. */
@@ -700,27 +748,50 @@ function draw(time: number) {
   let horn: { kind: Horn; volume: number; sample?: Sample } | undefined
   if (visible.vehicles || visible.memberVehicles) {
     const now = game.serverNow()
+    const seen: Seen[] = []
     for (const [id, marker] of vehicleMarkers) {
       const vehicle = game.findVehicle(id)
       if (!vehicle || !visible[vehicleLayer(id)]) continue
-      const drive = tryMove(marker, vehicle, now, time - lastFrame)
+      if (!marker.shown && !moved && id !== followed.value && time < (marker.rest ?? 0)) continue
+      const place = tryPlace(marker, vehicle, now)
+      if (place) seen.push(place)
+      else {
+        attach(marker, id, false)
+        marker.rest = time + REST_MS
+      }
+    }
+    moved = false
+    crowded = !scene && isCrowded(seen.length, crowd.value, crowded)
+    const spots: Dot[] = []
+    for (const { id, marker, vehicle, drive, elapsed, loadingMs } of seen) {
+      const asDot = crowded && id !== followed.value
+      attach(marker, id, !asDot)
+      marker.shown = true
+      const emergency = isEmergency(vehicle)
+      if (asDot) {
+        const { lat, lng } = marker.getLatLng()
+        spots.push({ id, lat, lon: lng, color: ORGS[marker.org ?? 'fire'].color, blue: emergency && elapsed >= 0, own: game.vehicles.has(id) })
+      } else tryPose(marker, vehicle, drive, elapsed, loadingMs, time - lastFrame)
+      const driving = elapsed >= 0 ? drive : undefined
       if (id === followed.value) {
         keepCentered(marker)
-        if (slow && drive) {
-          Object.assign(follow, { callsign: vehicle.callsign, kmh: Math.round(drive.kmh), emergency: isEmergency(vehicle) })
+        if (slow && driving) {
+          Object.assign(follow, { callsign: vehicle.callsign, kmh: Math.round(driving.kmh), emergency })
           follow.arrival = Math.max(0, (new Date(vehicle.arriveAt ?? now).getTime() - now) / 1000)
         }
       }
-      if (slow && drive && game.sound && isEmergency(vehicle) && map.getZoom() >= HORN_ZOOM) {
+      if (slow && driving && game.sound && emergency && map.getZoom() >= HORN_ZOOM) {
         const type = game.vehicleType.get(vehicle.typeId)
-        const kind = hornOf(type, vehicle.airHorn, drive.crossing)
+        const kind = hornOf(type, vehicle.airHorn, driving.crossing)
         const volume = hornVolume(map.getZoom(), offsetFromCenter(marker))
         if (kind && volume > (horn?.volume ?? 0)) horn = { kind, volume, sample: hornSample(type, kind) }
       }
     }
-    moveResponders(now, time - lastFrame)
-    moveAmbulances(now, time - lastFrame)
-  }
+    moveResponders(now, time - lastFrame, spots)
+    moveAmbulances(now, time - lastFrame, spots)
+    if (crowded) dots?.draw(spots, !isLean.value, isStill() || Math.floor(time / 350) % 2 === 0)
+    else dots?.clear()
+  } else dots?.clear()
   moveFlights(game.serverNow(), time - lastFrame)
   // Nur das nächste Fahrzeug ist zu hören, ein ganzer Zug wäre nur Lärm.
   if (slow) {
@@ -735,7 +806,11 @@ function draw(time: number) {
 function keepCentered(marker: L.Marker) {
   if (scene) return scene.follow(marker.getLatLng())
   const offset = map.latLngToContainerPoint(marker.getLatLng()).subtract(map.getSize().divideBy(2)).round()
-  if (offset.x || offset.y) map.panBy(offset, { animate: false })
+  if (!offset.x && !offset.y) return
+  // Das eigene Nachrücken darf nicht sofort das nächste Bild anfordern, sonst liefe die Karte beim Verfolgen ungebremst.
+  following = true
+  map.panBy(offset, { animate: false })
+  following = false
 }
 
 /** 0 = Kartenmitte, 1 = Rand. */
@@ -802,12 +877,6 @@ watch(() => quality.value === 'high', () => {
 watch(() => game.darkMap, (on) => scene?.dark(on), { flush: 'post' })
 watch(() => game.hills, (on) => scene?.terrain(on))
 
-function show(marker: L.Marker, visible: boolean) {
-  const element = marker.getElement()
-  const display = visible ? '' : 'none'
-  if (element && element.style.display !== display) element.style.display = display
-}
-
 /** Ehrenamtliche Einsatzkräfte auf dem Weg zur Wache. */
 function syncResponders() {
   responders.clear()
@@ -820,12 +889,24 @@ function syncResponders() {
         .bindTooltip(() => label(`Einsatzkraft auf dem Weg zu ${building.name}, noch ${formatDuration((new Date(responder.arriveAt).getTime() - game.serverNow()) / 1000)}`),
           { direction: 'top', offset: [0, -6] })
       responders.set(marker, responder)
-      responderLayer.addLayer(marker)
     }
   }
 }
 
-function moveResponders(now: number, passed: number) {
+/** Privatwagen der Ehrenamtlichen und Krankenwagen: im Gedränge ein Punkt wie alle anderen. */
+function showHelper(layer: L.LayerGroup, marker: VehicleMarker, bearing: number, passed: number, spots: Dot[], org: Org) {
+  const { lat, lng } = marker.getLatLng()
+  const inView = view.contains(marker.getLatLng())
+  if (inView && crowded) spots.push({ lat, lon: lng, color: ORGS[org].color, blue: false, own: false })
+  const seen = inView && !crowded
+  if (seen !== layer.hasLayer(marker)) {
+    if (seen) layer.addLayer(marker)
+    else layer.removeLayer(marker)
+  }
+  if (seen) turnMarker(marker, bearing, passed)
+}
+
+function moveResponders(now: number, passed: number, spots: Dot[]) {
   for (const [marker, responder] of responders) {
     if (now >= new Date(responder.arriveAt).getTime()) {
       responderLayer.removeLayer(marker)
@@ -834,7 +915,7 @@ function moveResponders(now: number, passed: number) {
     }
     const pose = poseAt(responder.route, now - new Date(responder.departAt).getTime())
     marker.setLatLng([pose.lat, pose.lon])
-    turnMarker(marker, pose.bearing, passed)
+    showHelper(responderLayer, marker, pose.bearing, passed, spots, 'fire')
   }
 }
 
@@ -852,7 +933,7 @@ function syncAmbulances() {
   }
 }
 
-function moveAmbulances(now: number, passed: number) {
+function moveAmbulances(now: number, passed: number, spots: Dot[]) {
   for (const [marker, trip] of ambulances) {
     if (now >= new Date(trip.arriveAt).getTime()) {
       ambulanceLayer.removeLayer(marker)
@@ -861,7 +942,7 @@ function moveAmbulances(now: number, passed: number) {
     }
     const pose = poseAt(trip.route, now - new Date(trip.departAt).getTime())
     marker.setLatLng([pose.lat, pose.lon])
-    turnMarker(marker, pose.bearing, passed)
+    showHelper(ambulanceLayer, marker, pose.bearing, passed, spots, 'ems')
   }
 }
 
@@ -871,11 +952,13 @@ function startsAtHome(vehicle: Vehicle, start: { lat: number; lon: number }) {
   return !home || Math.abs(home.lat - start.lat) < 0.002 && Math.abs(home.lon - start.lon) < 0.002
 }
 
-function moveMarker(marker: VehicleMarker, vehicle: Vehicle, now: number, passed: number) {
+/** Rückt das Fahrzeug an seine Stelle. Leer, wenn es dort gerade nicht zu sehen ist. */
+function placeMarker(marker: VehicleMarker, vehicle: Vehicle, now: number): Seen | undefined {
+  const seen = { id: vehicle.id, marker, vehicle, loadingMs: 0 }
   if (!vehicle.route || !vehicle.departAt) {
     const position = marker.getLatLng()
     if (position.lat !== vehicle.lat || position.lng !== vehicle.lon) marker.setLatLng([vehicle.lat, vehicle.lon])
-    return undefined
+    return view.contains(marker.getLatLng()) ? { ...seen, elapsed: -1 } : undefined
   }
   const elapsed = now - new Date(vehicle.departAt).getTime()
   // Vor Ablauf der Ausrückzeit ist das Fahrzeug nicht ausgerückt. Ein Abrollbehälter wird vorher sichtbar aufgezogen.
@@ -884,15 +967,17 @@ function moveMarker(marker: VehicleMarker, vehicle: Vehicle, now: number, passed
   marker.setLatLng([drive.lat, drive.lon])
   // Beim Verfolgen rückt die Karte erst danach nach.
   const visible = (elapsed >= -loadingMs || !startsAtHome(vehicle, drive)) && (view.contains(marker.getLatLng()) || vehicle.id === followed.value)
-  show(marker, visible)
-  if (!visible) return undefined
+  return visible ? { ...seen, drive, elapsed, loadingMs } : undefined
+}
+
+function poseVehicle(marker: VehicleMarker, vehicle: Vehicle, drive: Drive | undefined, elapsed: number, loadingMs: number, passed: number) {
+  if (!drive) return
   const element = marker.getElement()
   element?.classList.toggle('emergency', elapsed >= 0 && isEmergency(vehicle))
   element?.classList.toggle('braking', drive.braking)
   if (marker.air) element?.classList.toggle('flying', elapsed >= 0)
   turnMarker(marker, drive.bearing, passed)
   if (marker.rig && element) poseMarker(marker, marker.rig, element, elapsed < 0 && loadingMs ? loadingAt(1 + elapsed / loadingMs) : LOADED)
-  return elapsed >= 0 ? drive : undefined
 }
 
 function poseMarker(marker: VehicleMarker, rig: Rig, element: HTMLElement, loading: Loading) {
@@ -1247,6 +1332,7 @@ watch(visible, () => {
 /* Nur die Kacheln werden umgekehrt. Wachen, Fahrzeuge und Einsätze behalten ihre Farben. */
 .dark .canvas { background: #1d1d1f; }
 .dark .canvas :deep(.leaflet-tile-pane) { filter: invert(1) hue-rotate(180deg) brightness(0.85) contrast(0.88) saturate(0.55); }
+.canvas.on-dot { cursor: pointer; }
 .placing .canvas, .placing .ground :deep(canvas) { cursor: crosshair; }
 /* 3D-Karte: Der Boden liegt darunter, von der flachen Karte bleiben Zeichen, Hinweise und Knöpfe. */
 .ground { position: absolute; inset: 0; background: #dcd9d3; }

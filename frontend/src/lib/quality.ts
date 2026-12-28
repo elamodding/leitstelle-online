@@ -1,45 +1,85 @@
 import { computed, ref, watch } from 'vue'
 
 /** Wie aufwendig das Spiel zeichnet, je Gerät. */
-export type Quality = 'high' | 'medium' | 'low'
+export type Quality = 'high' | 'medium' | 'low' | 'minimal'
 export const QUALITIES: { key: Quality; name: string; text: string }[] = [
   { key: 'high', name: 'Hoch', text: 'Alles an: fließende Bewegung, Schatten, blinkendes Blaulicht, Schnee und Feuerwerk.' },
-  { key: 'medium', name: 'Mittel', text: 'Fahrzeuge bewegen sich mit bis zu 30 Bildern je Sekunde. Ohne Schatten auf der Karte, ohne Schnee und Feuerwerk.' },
-  { key: 'low', name: 'Sparsam', text: 'Fahrzeuge bewegen sich mit bis zu 12 Bildern je Sekunde, das Blaulicht leuchtet ruhig. Keine Animationen, Schatten und Feiertagsdeko.' },
+  { key: 'medium', name: 'Mittel', text: 'Fahrzeuge bewegen sich mit bis zu 30 Bildern je Sekunde. Ohne Schatten auf der Karte, ohne Schnee und Feuerwerk. Sind viele Fahrzeuge zu sehen, werden sie zu Punkten.' },
+  { key: 'low', name: 'Sparsam', text: 'Fahrzeuge bewegen sich mit bis zu 12 Bildern je Sekunde, das Blaulicht leuchtet ruhig. Keine Animationen, Schatten und Feiertagsdeko. Schon ab wenigen Fahrzeugen zeigt die Karte Punkte.' },
+  { key: 'minimal', name: 'Minimal', text: 'Für sehr alte Geräte: Alle Fahrzeuge sind Punkte in der Farbe ihrer Organisation und rücken viermal je Sekunde weiter.' },
 ]
 export const nameOf = (quality: Quality) => QUALITIES.find((q) => q.key === quality)!.name
 
 /** Mindestens so viel Zeit liegt zwischen zwei Bildern der Karte. Etwas weniger als rechnerisch, sonst fiele bei 60 Hz jedes zweite Bild zusätzlich aus. */
-const GAP_MS: Record<Quality, number> = { high: 0, medium: 28, low: 78 }
+const GAP_MS: Record<Quality, number> = { high: 0, medium: 28, low: 78, minimal: 240 }
+/** Sind mehr Fahrzeuge im Bild, zeichnet die Karte sie als Punkte auf eine einzige Fläche. Einzelne Bilder kosten jedes für sich Zeit. */
+const CROWD: Record<Quality, number> = { high: 250, medium: 80, low: 30, minimal: 0 }
 
 const STORE = 'quality'
-const known = (value: string | null): Quality => QUALITIES.find((q) => q.key === value)?.key ?? 'high'
+/** In Tests gibt es keinen Browserspeicher. */
+const stored = (key: string) => (typeof localStorage === 'undefined' ? null : localStorage.getItem(key))
+/** Was das Spiel für dieses Gerät ermittelt hat, solange niemand selbst wählt. */
+const AUTO = 'qualityAuto'
+const known = (value: string | null): Quality | undefined => QUALITIES.find((q) => q.key === value)?.key
+/** Womit ein Gerät anfängt, das noch nie gemessen wurde. @param memory Arbeitsspeicher in GB, soweit der Browser ihn nennt */
+export function firstGuess(cores = 8, memory = 8): Quality {
+  if (memory <= 2 || cores <= 2) return 'low'
+  return memory <= 4 && cores <= 4 ? 'medium' : 'high'
+}
+const guess = () => (typeof navigator === 'undefined' ? 'high' : firstGuess(navigator.hardwareConcurrency, (navigator as { deviceMemory?: number }).deviceMemory))
+const determined = () => known(stored(AUTO)) ?? guess()
+/** Das Spiel wählt selbst und schaltet herunter, wenn es ruckelt. */
+export const automatic = ref(!known(stored(STORE)))
 /** Was eingestellt ist. Eine Messung zeichnet kurz mit allem, ohne daran etwas zu ändern. */
-export const chosenQuality = ref<Quality>(known(localStorage.getItem(STORE)))
+export const chosenQuality = ref<Quality>(known(stored(STORE)) ?? determined())
 export const testing = ref(false)
 export const quality = computed<Quality>(() => (testing.value ? 'high' : chosenQuality.value))
 export const frameGap = computed(() => GAP_MS[quality.value])
 /** Schnee, Feuerwerk und Ähnliches kosten auf der ganzen Seite in jedem Bild Zeit. */
 export const showsFalling = computed(() => quality.value === 'high')
-export const showsTrim = computed(() => quality.value !== 'low')
+/** Schwaches Gerät: keine Animationen, seltener neu zeichnen. */
+export const isLean = computed(() => quality.value === 'low' || quality.value === 'minimal')
+export const showsTrim = computed(() => !isLean.value)
+export const crowd = computed(() => CROWD[quality.value])
 
 /** Empfehlung aus dem laufenden Spiel, solange der Spieler nichts dazu gesagt hat. */
 export const advice = ref<Quality>()
+/** Eben von selbst umgestellt, bis der Spieler den Hinweis schließt. */
+export const lowered = ref<Quality>()
 
 /** Vor dem ersten Bild und nach jeder Änderung, das Stylesheet richtet sich danach. */
 export function applyQuality() {
-  document.documentElement.dataset.quality = quality.value
+  // „Minimal“ sieht im Stylesheet aus wie „Sparsam“.
+  document.documentElement.dataset.quality = isLean.value ? 'low' : quality.value
 }
 watch(quality, applyQuality, { flush: 'sync' })
 export function setQuality(value: Quality) {
   localStorage.setItem(STORE, value)
+  automatic.value = false
   chosenQuality.value = value
   advice.value = undefined
+  lowered.value = undefined
+}
+/** Ab jetzt entscheidet wieder das Spiel. */
+export function setAutomatic() {
+  localStorage.removeItem(STORE)
+  localStorage.removeItem(AUTO)
+  automatic.value = true
+  chosenQuality.value = determined()
+  advice.value = undefined
+  lowered.value = undefined
+}
+function lower(value: Quality) {
+  localStorage.setItem(AUTO, value)
+  chosenQuality.value = value
+  lowered.value = value
 }
 /** Auch das zweite Fenster stellt sofort um. */
 if (typeof window !== 'undefined') {
   window.addEventListener('storage', (event) => {
-    if (event.key === STORE) chosenQuality.value = known(event.newValue)
+    if (event.key !== STORE && event.key !== AUTO) return
+    automatic.value = !known(stored(STORE))
+    chosenQuality.value = known(stored(STORE)) ?? determined()
   })
 }
 
@@ -49,10 +89,13 @@ export interface Speed { fps: number; capped: boolean }
 const SMOOTH = 40
 /** Wer schon auf „Mittel“ ist, sieht ohnehin höchstens 30 Bilder. */
 const SMOOTH_MEDIUM = 24
+/** Reicht selbst „Sparsam“ nicht für so viele, bleibt noch „Minimal“. */
+const SMOOTH_LOW = 14
 /** Darunter ist das Spiel mit voller Grafik kaum noch zu bedienen. */
 const POOR = 20
 /** Was die Messung empfiehlt, gemessen bei `at`. */
 export function recommend({ fps, capped }: Speed, at: Quality): Quality {
+  if (at === 'minimal' || at === 'low') return capped || fps >= SMOOTH_LOW ? at : 'minimal'
   if (capped || fps >= (at === 'high' ? SMOOTH : SMOOTH_MEDIUM)) return at
   if (fps < POOR || at !== 'high') return 'low'
   return 'medium'
@@ -122,28 +165,33 @@ export function takeAdvice() {
 
 const SAMPLE_MS = 5000
 const PAUSE_MS = 40_000
+/** Nach dem Start und nach einer schlechten Messung schaut das Spiel früher wieder hin. */
+const SOON_MS = 12_000
 /** So viele Messungen hintereinander müssen schlecht sein. Ein kurzer Hänger beim Laden zählt nicht. */
 const POOR_SAMPLES = 3
+/** Wer die Grafik dem Spiel überlässt, soll nicht minutenlang warten. */
+const POOR_AUTOMATIC = 2
 /** Beobachtet das Spiel nebenbei. Gibt eine Funktion zum Aufhören zurück. */
 export function watchSpeed(): () => void {
   let poor = 0
-  let timer = setTimeout(look, PAUSE_MS)
+  let timer = setTimeout(look, SOON_MS)
   let over = false
   async function look() {
-    if (localStorage.getItem(QUIET) !== 'off' && !advice.value && !testing.value && quality.value !== 'low') {
+    if ((automatic.value || localStorage.getItem(QUIET) !== 'off') && !advice.value && !testing.value && quality.value !== 'minimal') {
       const at = quality.value
       const speed = await measure(SAMPLE_MS)
       if (over) return
       if (speed && !testing.value && at === quality.value) {
         const better = recommend(speed, at)
         poor = better === at ? 0 : poor + 1
-        if (poor >= POOR_SAMPLES) {
-          advice.value = better
+        if (poor >= (automatic.value ? POOR_AUTOMATIC : POOR_SAMPLES)) {
+          if (automatic.value) lower(better)
+          else advice.value = better
           poor = 0
         }
       }
     }
-    if (!over) timer = setTimeout(look, PAUSE_MS)
+    if (!over) timer = setTimeout(look, poor ? SOON_MS : PAUSE_MS)
   }
   return () => {
     over = true

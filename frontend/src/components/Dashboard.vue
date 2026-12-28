@@ -73,6 +73,7 @@ import TakeoverConfirm from './TakeoverConfirm.vue'
 import TakeoverDialog from './TakeoverDialog.vue'
 import BankDialog from './BankDialog.vue'
 import CentersDialog from './CentersDialog.vue'
+import StaffingDialog from './StaffingDialog.vue'
 import ClinicsDialog from './ClinicsDialog.vue'
 import QuestDialog from './QuestDialog.vue'
 import HolidayCatch from './HolidayCatch.vue'
@@ -328,6 +329,7 @@ const badges = computed<Partial<Record<string, number>>>(() => ({
     <CrewCallDialog v-else-if="game.dialog?.kind === 'crewCall' && game.crewCall" :key="`c${game.crewCall.id}`" :call="game.crewCall" @close="closeCrewCall" />
     <TakeoverDialog v-else-if="game.dialog?.kind === 'takeover'" @close="game.dialog?.kind === 'takeover' && (game.dialog = null)" />
     <SiteDialog v-else-if="game.dialog?.kind === 'site'" :id="game.dialog.id" :key="`e${game.dialog.id}`" @close="game.dialog = null" />
+    <StaffingDialog v-else-if="game.dialog?.kind === 'staffing'" @close="game.dialog = null" />
     <CentersDialog v-else-if="game.dialog?.kind === 'centers'" @close="game.dialog = null" />
     <ClinicsDialog v-else-if="game.dialog?.kind === 'clinics'" @close="game.dialog = null" />
     <BankDialog v-else-if="game.dialog?.kind === 'bank'" @close="game.dialog = null" />
