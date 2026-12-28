@@ -8,6 +8,7 @@ Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
   sofern alle nötigen Kräfte da sind oder waren. Unter einem Zehntel gibt es nichts, außer bei Kontrollstellen. Eine Mindestvergütung für alle Einsätze mit alarmierten Fahrzeugen stellt ihr unter „System“ → „Spieleinstellungen“ → „Updates“ ein
 - **Stichtag:** Es zählt der Moment, in dem die neue Version startet. Die wenigen Minuten der Installation laufen für die Arbeit also mit
 - Die Datenbankmigration V162 läuft automatisch. Habt ihr Freischaltung oder Bedarf der vier Sanitätseinsätze selbst geändert, bleiben eure Werte
+- Die Migrationen V163 und V164 laufen ebenfalls automatisch. V163 trägt den AB-Kommunikation in der Feuerwache überall dort ein, wo der AB-Hochvolt steht. Habt ihr den AB-Hochvolt dort entfernt, schaltet den neuen Behälter selbst frei. V164 merkt sich je Einsatz, ob schon gearbeitet wurde
 
 ## 0.101.0
 

@@ -1412,7 +1412,7 @@ public class MissionService {
 
     /**
      * Welcher Teil der Vergütung ist verdient? Abschnitte wie eine Gleissperrung schafft schon das erste Fahrzeug, sie zählen darum
-     * nur, wenn alle nötigen Kräfte da sind oder waren.
+     * nur, wenn alle nötigen Kräfte da sind oder waren. Nach einer Verschärfung gilt das für die neue Lage.
      */
     private double earned(Mission mission, Instant now) {
         if (isWorkDone(mission)) {
@@ -1420,8 +1420,7 @@ public class MissionService {
         }
         List<Vehicle> present = present(mission.id());
         long work = phases.workAfter(mission.phases(), mission.durationSeconds());
-        boolean begun = !mission.inPhases() && mission.remainingAt(now) < work;
-        if (present.isEmpty() || !begun && !isFulfilled(mission, units(mission.id(), present))) {
+        if (present.isEmpty() || !mission.begun() && !isFulfilled(mission, units(mission.id(), present))) {
             return 0;
         }
         double done = mission.doneAt(now, work);

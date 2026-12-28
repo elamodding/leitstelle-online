@@ -99,11 +99,28 @@ class SharedMissionTest extends AllianceFixtures {
         }
     }
 
+    /** Halb geschaffte Arbeit an der kleinen Lage bringt keinen Anteil an der höheren Vergütung, solange Kräfte fehlen. */
+    @Test
+    void aWorsenedMissionNeedsTheNewForces() {
+        Client player = settled();
+        long truck = lf(player);
+        for (boolean begun : List.of(false, true)) {
+            long mission = mission(player, THREE_LF.replace("3", "1"), 1000, 1000, List.of(), List.of());
+            onSite(player, mission, truck);
+            assertThat(value("SELECT begun FROM missions WHERE id = :id", mission, Boolean.class)).isTrue();
+            db.sql("UPDATE missions SET begun = :begun, requirements_json = :requirements::jsonb, work_ends_at = NULL, work_remaining_ms = 500000 WHERE id = :id")
+                    .param("begun", begun).param("requirements", THREE_LF).param("id", mission).update();
+            operations.wrapUp(mission);
+            assertThat(paid(mission)).isEqualTo(begun ? 500 : 0);
+            awaitHome(truck);
+        }
+    }
+
     /** Einsatz über 1000 Sekunden und Credits. @param rest Sekunden Arbeit, die noch fehlen, 0 = fertig */
     private long afterUpdate(Client player, long truck, String requirements, int rest, boolean guard) {
         long mission = mission(player, requirements, 1000, 1000, List.of(), List.of());
         onSite(player, mission, truck);
-        db.sql("UPDATE missions SET guard = :guard, work_speed = 1, work_ends_at = NULL, work_remaining_ms = :rest * 1000 WHERE id = :id")
+        db.sql("UPDATE missions SET guard = :guard, begun = :rest < 1000, work_speed = 1, work_ends_at = NULL, work_remaining_ms = :rest * 1000 WHERE id = :id")
                 .param("guard", guard).param("rest", rest).param("id", mission).update();
         operations.wrapUp(mission);
         assertThat(missionState(mission)).isEqualTo(paid(mission) > 0 ? "DONE" : "EXPIRED");
