@@ -572,7 +572,7 @@ public class OwnMissions {
             throw ApiException.conflict("Darum hat das Team in den letzten " + ASK_AGAIN_DAYS + " Tagen schon gebeten.");
         }
         inbox.send(entry.authorId, "Darf dein Einsatz ins Spiel?", "Das Team möchte deinen Einsatz „" + entry.keyword() + "“ für alle Spieler ins Spiel aufnehmen. "
-                + "Bist du einverstanden, setze unter „Übersicht“, „Eigene Einsätze“ dort den Haken „Darf ins Spiel für alle“.");
+                + "Bist du einverstanden, setze unter „Planung“, „Eigene Einsätze“ dort den Haken „Darf ins Spiel für alle“.");
         return entry;
     }
 

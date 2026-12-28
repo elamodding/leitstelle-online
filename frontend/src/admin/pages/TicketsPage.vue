@@ -4,6 +4,8 @@ import { formatNumber } from '@/lib/format'
 import { CATEGORY_LABEL, PRIORITY_LABEL, TICKET_STATE_LABEL } from '@/lib/tickets'
 import type { Ticket, TicketCategory, TicketPriority, TicketState } from '@/lib/types'
 import { adminApi } from '../api'
+import EmptyNote from '../components/EmptyNote.vue'
+import PageTitle from '../components/PageTitle.vue'
 import PageTurner from '../components/PageTurner.vue'
 import TicketTable from '../components/TicketTable.vue'
 import { useTyping } from '../lists'
@@ -100,35 +102,23 @@ function pick(event: Event, change: (value: string) => Parameters<typeof bulk>[0
   <TicketDetail v-if="admin.id" :id="parseInt(admin.id)" :key="admin.id.split('/')[0]" />
   <section v-else class="page">
     <div class="page-head">
-      <h1>Tickets</h1>
+      <PageTitle />
       <button type="button" class="btn" @click="templates = true">Antwortvorlagen</button>
     </div>
     <div class="chips" role="group" aria-label="Schnellauswahl">
       <button v-for="item in quick" :key="item.label" type="button" class="btn btn-small" :aria-pressed="item.on" @click="item.set(!item.on)">{{ item.label }}<b v-if="item.count" class="count soft">{{ formatNumber(item.count) }}</b></button>
+      <select v-model="filter.order" class="input order" aria-label="Reihenfolge"><option value="PRIORITY">Dringende zuerst</option><option value="NEWEST">Zuletzt geändert zuerst</option><option value="OLDEST">Wartet am längsten zuerst</option></select>
     </div>
-    <form class="fields" @submit.prevent="now">
-      <label class="field">Suche <input v-model="filter.q" class="input" type="search" placeholder="Nummer, Betreff, Spieler oder Text" /></label>
-      <label class="field">Status
-        <select v-model="filter.state" class="input">
+    <form class="filters" @submit.prevent="now">
+      <input v-model="filter.q" class="input" type="search" placeholder="Nummer, Betreff, Spieler oder Text" aria-label="Tickets durchsuchen" />
+      <select v-model="filter.state" class="input" aria-label="Status">
           <option value="">Alle offenen ({{ formatNumber(open) }})</option>
           <option v-for="(name, key) in TICKET_STATE_LABEL" :key="key" :value="key">{{ name }} ({{ formatNumber(count(key)) }})</option>
         </select>
-      </label>
-      <label class="field">Art
-        <select v-model="filter.category" class="input"><option value="">Alle</option><option v-for="(name, key) in CATEGORY_LABEL" :key="key" :value="key">{{ name }}</option></select>
-      </label>
-      <label class="field">Dringlichkeit
-        <select v-model="filter.priority" class="input"><option value="">Alle</option><option v-for="(name, key) in PRIORITY_LABEL" :key="key" :value="key">{{ name }}</option></select>
-      </label>
-      <label class="field">Zuständig
-        <select v-model="filter.assignee" class="input"><option value="">Alle</option><option :value="0">Niemand</option><option v-for="person in options?.staff" :key="person.id" :value="person.id">{{ person.name }}</option></select>
-      </label>
-      <label class="field">Etikett
-        <select v-model="filter.label" class="input"><option value="">Alle</option><option v-for="name in options?.labels" :key="name">{{ name }}</option></select>
-      </label>
-      <label class="field">Reihenfolge
-        <select v-model="filter.order" class="input"><option value="PRIORITY">Dringende zuerst</option><option value="NEWEST">Zuletzt geändert zuerst</option><option value="OLDEST">Wartet am längsten zuerst</option></select>
-      </label>
+      <select v-model="filter.category" class="input" aria-label="Art"><option value="">Alle Arten</option><option v-for="(name, key) in CATEGORY_LABEL" :key="key" :value="key">{{ name }}</option></select>
+      <select v-model="filter.priority" class="input" aria-label="Dringlichkeit"><option value="">Jede Dringlichkeit</option><option v-for="(name, key) in PRIORITY_LABEL" :key="key" :value="key">{{ name }}</option></select>
+      <select v-model="filter.assignee" class="input" aria-label="Zuständig"><option value="">Alle Zuständigen</option><option :value="0">Niemand</option><option v-for="person in options?.staff" :key="person.id" :value="person.id">{{ person.name }}</option></select>
+      <select v-model="filter.label" class="input" aria-label="Etikett"><option value="">Alle Etiketten</option><option v-for="name in options?.labels" :key="name">{{ name }}</option></select>
     </form>
     <div v-if="selected.length" class="box" role="region" aria-label="Ausgewählte Tickets ändern">
       <div class="actions">
@@ -151,12 +141,13 @@ function pick(event: Event, change: (value: string) => Parameters<typeof bulk>[0
       <datalist id="ticket-labels"><option v-for="name in options?.labels" :key="name" :value="name" /></datalist>
     </div>
     <TicketTable v-if="tickets?.length" v-model:selected="selected" :tickets="tickets" />
-    <p v-if="tickets && !tickets.length" class="empty">Keine Tickets gefunden.</p>
+    <EmptyNote v-if="tickets && !tickets.length" icon="help" title="Keine Tickets gefunden" />
     <PageTurner v-if="tickets" :page="page" :size="PAGE" :shown="tickets.length" @turn="turn" />
     <TemplatesDialog v-if="templates && options" :templates="options.templates" @change="options.templates = $event" @close="templates = false" />
   </section>
 </template>
 
 <style scoped>
+.order { width: auto; margin-left: auto; }
 .box .actions .input { width: auto; }
 </style>

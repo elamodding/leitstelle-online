@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { formatNumber } from '@/lib/format'
 import { adminApi } from '../api'
+import PageTitle from '../components/PageTitle.vue'
 import SettingsForm from '../components/SettingsForm.vue'
 import { formatStamp, fromLocalInput } from '../dates'
 import { JOB_LABEL } from '../labels'
@@ -55,7 +56,7 @@ async function restart() {
 
 <template>
   <section class="page">
-    <div class="page-head"><h1>System</h1></div>
+    <div class="page-head"><PageTitle /></div>
     <TabBar :tabs="shownTabs" :tab="tab" :counts="counts" @open="open($event as typeof tab)" />
     <template v-if="data">
       <div v-if="tab === 'wartung'" class="boxes">

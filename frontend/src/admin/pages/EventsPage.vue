@@ -4,7 +4,10 @@ import { eventEffects } from '@/lib/events'
 import { formatNumber } from '@/lib/format'
 import type { GameEvent } from '@/lib/types'
 import { adminApi } from '../api'
+import EmptyNote from '../components/EmptyNote.vue'
 import ConfirmButton from '../components/ConfirmButton.vue'
+import HelpNote from '../components/HelpNote.vue'
+import PageTitle from '../components/PageTitle.vue'
 import { formatStamp } from '../dates'
 import { useAdmin } from '../store'
 import type { EventRow, EventTemplate } from '../types'
@@ -42,10 +45,10 @@ async function remove(id: number) {
   <EventForm v-if="events && admin.id && (admin.id === 'neu' || edited)" :key="admin.id" :event="edited" :templates="templates" @saved="saved" />
   <section v-else class="page">
     <div class="page-head">
-      <h1>Events</h1>
+      <PageTitle />
       <button class="btn btn-primary" @click="admin.go('events', 'neu')">Neues Event</button>
     </div>
-    <p class="muted">Ein Event beginnt und endet von selbst. Laufen mehrere gleichzeitig, zählen die Zuschläge zusammen, beim Rabatt gilt der höchste.</p>
+    <HelpNote>Ein Event beginnt und endet von selbst. Laufen mehrere gleichzeitig, zählen die Zuschläge zusammen, beim Rabatt gilt der höchste.</HelpNote>
     <article v-for="{ event, players, claimed } in events" :key="event.id" class="box">
       <div class="page-head">
         <h2>{{ event.name }}</h2>
@@ -57,7 +60,7 @@ async function remove(id: number) {
       <p>{{ eventEffects(event).join(' · ') || 'Nur Gestaltung' }}</p>
       <p v-if="event.goal" class="muted">{{ formatNumber(players) }} Spieler machen mit, {{ formatNumber(claimed) }} haben die Belohnung abgeholt.</p>
     </article>
-    <p v-if="events && !events.length" class="empty">Noch kein Event geplant.</p>
+    <EmptyNote v-if="events && !events.length" icon="calendar" title="Noch kein Event geplant">Mit „Neues Event“ legst du Zeitraum, Zuschläge und Belohnung fest.</EmptyNote>
   </section>
 </template>
 

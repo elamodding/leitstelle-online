@@ -2,6 +2,7 @@
 import { reactive, ref } from 'vue'
 import BaseDialog from '@/components/BaseDialog.vue'
 import { adminApi } from '../../api'
+import EmptyNote from '../../components/EmptyNote.vue'
 import AudienceSelect, { type Audience } from '../../components/AudienceSelect.vue'
 import ConfirmButton from '../../components/ConfirmButton.vue'
 import { formatStamp, fromLocalInput, toLocalInput } from '../../dates'
@@ -76,7 +77,7 @@ function state(item: Announcement) {
       </tbody>
     </table>
   </div>
-  <p v-else class="empty">Noch keine Ankündigungen.</p>
+  <EmptyNote v-else icon="bell" title="Noch keine Ankündigungen">Eine Ankündigung steht als Leiste oben im Spiel, sofort oder in einem Zeitraum.</EmptyNote>
 
   <BaseDialog v-if="edited" :title="edited.id ? 'Ankündigung bearbeiten' : 'Neue Ankündigung'" :may-close="admin.mayLeave" @close="edited = undefined">
     <form class="form" @submit.prevent="save">

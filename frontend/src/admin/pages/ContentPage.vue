@@ -6,6 +6,7 @@ import { useAdmin } from '../store'
 import type { ContentData, ContentItem, ContentKind } from '../types'
 import ContentEditor from './content/ContentEditor.vue'
 import ContentList from './content/ContentList.vue'
+import PageTitle from '../components/PageTitle.vue'
 
 const admin = useAdmin()
 const route = computed(() => parseRoute(admin.id))
@@ -51,7 +52,7 @@ async function removed() {
 <template>
   <section class="page">
     <template v-if="!route.entry">
-      <div class="page-head"><h1>Inhalte</h1></div>
+      <div class="page-head"><PageTitle /></div>
       <nav class="tabbar" aria-label="Art der Inhalte">
         <button
           v-for="kind in KINDS" :key="kind.key" type="button" :aria-pressed="route.kind === kind.key"
@@ -63,7 +64,7 @@ async function removed() {
     </template>
     <ContentEditor
       v-else-if="items && (isNew || item)" :key="`${route.kind}/${route.entry}`" :kind="route.kind" :item="item"
-      :initial="initial" :taken="items.map((i) => i.key)" @back="open()" @saved="saved" @copy="copy" @removed="removed"
+      :initial="initial" :taken="items.map((i) => i.key)" @saved="saved" @copy="copy" @removed="removed"
     />
     <template v-else>
       <p class="empty">{{ items ? 'Diesen Eintrag gibt es nicht.' : 'Wird geladen.' }}</p>

@@ -2,7 +2,9 @@
 import { onMounted, ref } from 'vue'
 import { formatNumber } from '@/lib/format'
 import { adminApi } from '../api'
+import EmptyNote from '../components/EmptyNote.vue'
 import { formatStamp } from '../dates'
+import PageTitle from '../components/PageTitle.vue'
 import TabBar from '../components/TabBar.vue'
 import { useAdmin } from '../store'
 import { useTab } from '../tabs'
@@ -28,7 +30,7 @@ onMounted(load)
 
 <template>
   <section class="page">
-    <div class="page-head"><h1>Kommunikation</h1></div>
+    <div class="page-head"><PageTitle /></div>
     <TabBar :tabs="tabs" :tab="tab" @open="open($event as typeof tab)" />
     <ForumPanel v-if="tab === 'forum'" />
     <WikiPanel v-else-if="tab === 'wiki'" />
@@ -52,7 +54,7 @@ onMounted(load)
             </tbody>
           </table>
         </div>
-        <p v-else class="empty">Noch keine Nachrichten.</p>
+        <EmptyNote v-else icon="mail" title="Noch nichts gesendet">Hier steht danach jede Nachricht mit der Zahl der Empfänger.</EmptyNote>
       </template>
     </template>
   </section>

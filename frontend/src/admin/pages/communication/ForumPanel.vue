@@ -3,6 +3,7 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import BaseDialog from '@/components/BaseDialog.vue'
 import { formatNumber } from '@/lib/format'
 import { adminApi } from '../../api'
+import EmptyNote from '../../components/EmptyNote.vue'
 import AddressBox from '../../components/AddressBox.vue'
 import ConfirmButton from '../../components/ConfirmButton.vue'
 import { useAdmin } from '../../store'
@@ -114,7 +115,7 @@ function stand(b: ForumBoardAdmin): { text: string; bad?: boolean; good?: boolea
         </tbody>
       </table>
     </div>
-    <p v-else class="empty">Noch keine Bereiche.</p>
+    <EmptyNote v-else icon="chat" title="Noch keine Bereiche" />
 
     <BaseDialog v-if="edited" :title="edited.id ? 'Bereich bearbeiten' : 'Neuer Bereich'" :may-close="admin.mayLeave" @close="edited = undefined">
       <form class="form" @submit.prevent="saveBoard">

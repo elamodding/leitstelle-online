@@ -224,6 +224,7 @@ public class DiscordBot extends ListenerAdapter {
     private final DiscordPulse pulse;
     private final DiscordCreators creatorList;
     private final DiscordSites siteList;
+    private final DiscordFeedback feedback;
     private final DiscordTicketBoard ticketBoard;
     private final DiscordQuestions questions;
     private final DiscordAlliances alliances;
@@ -286,7 +287,7 @@ public class DiscordBot extends ListenerAdapter {
 
     DiscordBot(DiscordSettings settings, DiscordTickets tickets, DiscordTicketHelp ticketHelp, DiscordLinks links, DiscordRanks ranks, DiscordMirror mirror,
                DiscordModeration moderation, DiscordBase base, DiscordRooms rooms, DiscordLevels levels, DiscordGames games,
-               DiscordGiveaways giveaways, DiscordPulse pulse, DiscordCreators creatorList, DiscordSites siteList, DiscordTicketBoard ticketBoard, DiscordQuestions questions, DiscordAlliances alliances, DiscordAllianceChat allianceChat, DiscordForum forum, DiscordWiki wiki, PressReader press, GameAddress address, ModerationNews moderationNews, AllianceAds ads, MilestoneService milestones, RewardService rewards, TikTokFeed tiktok, JdbcClient db, Presence presence,
+               DiscordGiveaways giveaways, DiscordPulse pulse, DiscordCreators creatorList, DiscordSites siteList, DiscordFeedback feedback, DiscordTicketBoard ticketBoard, DiscordQuestions questions, DiscordAlliances alliances, DiscordAllianceChat allianceChat, DiscordForum forum, DiscordWiki wiki, PressReader press, GameAddress address, ModerationNews moderationNews, AllianceAds ads, MilestoneService milestones, RewardService rewards, TikTokFeed tiktok, JdbcClient db, Presence presence,
                ObjectMapper mapper, @Value("${app.discord-url}") String url,
                @Value("${app.discord-gateway}") String gateway, @Value("${app.version}") String version) {
         this.settings = settings;
@@ -306,6 +307,7 @@ public class DiscordBot extends ListenerAdapter {
         this.pulse = pulse;
         this.creatorList = creatorList;
         this.siteList = siteList;
+        this.feedback = feedback;
         this.ticketBoard = ticketBoard;
         this.questions = questions;
         this.alliances = alliances;
@@ -1550,7 +1552,7 @@ public class DiscordBot extends ListenerAdapter {
 
     /** Was den Server lebendig hält. Scheitert eines, läuft der Rest trotzdem. */
     private void life(Guild guild) {
-        for (Consumer<Guild> part : List.<Consumer<Guild>>of(rooms::sweep, levels::voices, games::tick, giveaways::tick, pulse::counters, creatorList::tick, siteList::tick, ticketBoard::tick, questions::tick, this::week)) {
+        for (Consumer<Guild> part : List.<Consumer<Guild>>of(rooms::sweep, levels::voices, games::tick, giveaways::tick, pulse::counters, creatorList::tick, siteList::tick, feedback::tick, ticketBoard::tick, questions::tick, this::week)) {
             try {
                 part.accept(guild);
             } catch (RuntimeException e) {

@@ -2,6 +2,15 @@
 
 Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 
+## 0.104.0
+
+- **Pop-ups mit Feedback-Frage:** Unter „Kommunikation“ → „Pop-ups“ hängt ihr eine Frage an, mit Sternen, Gesichtern, Skala, Ja oder Nein, eigenen Antworten oder Freitext. Einzelheiten stehen im [Admin-Handbuch](ADMIN-HANDBUCH.md#feedback-fragen)
+- **Neuer Discord-Kanal „feedback“:** Der Bot legt ihn bei der ersten Antwort im Teambereich an, dafür braucht er das Recht „Kanäle verwalten“. Er enthält Spielernamen und ist nur für das Team sichtbar
+- **Datenschutz:** Antworten werden mit dem Konto gespeichert und mit ihm oder dem Pop-up gelöscht. Nehmt das in eure Datenschutzerklärung auf
+- **Führungsdienst:** Neue Einstellung unter „System“ → „Ehrenamtliche Wachen“: Stunden bis zum Wechsel, Vorgabe 24. Mit 0 ist er aus
+- **Tickets auf Discord:** Antwortet jemand vom Team im Ticket, steht dort jetzt der Name. Im Spiel bleibt es bei „Team“. Bekommt ein älteres Ticket einen neuen Kanal, stehen auch bei früheren Antworten die Namen
+- **Migration V167** läuft automatisch
+
 ## 0.103.0
 
 - **Ruckeln bei Spielern:** Neue Geräte stehen auf „Automatisch“. Das Spiel misst selbst und geht bis „Minimal“ herunter. Meldet trotzdem jemand Ruckeln, fragt nach Gerät, Browser und gewählter Stufe. Auf dem Server gibt es dafür nichts einzustellen

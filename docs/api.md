@@ -411,6 +411,8 @@ den Verbund freigegebenen Lehrsäle und ihre Gebühr je Teilnehmer.
 - `specialization`: Erweiterung, auf deren Einsätze sich die Wache beschränkt, fehlt sonst
 - `duty`: Auf der Wache ist gerade Dienst, das Ausrücken geht schneller. Die Termine der nächsten Tage nennt dem Besitzer
   `GET /api/v1/buildings/{id}/duties` als `[ { "from", "to" } ]`
+- `GET /api/v1/buildings/{id}/watch`: Führungsdienst einer eigenen ehrenamtlichen Wache, je Führungsausbildung `{ "training", "name"?, "until", "next"?, "vehicles" }`.
+  Ohne `name` ist gerade niemand mit der Ausbildung frei, `vehicles` sind Funkrufnamen
 - `muster`: laufende Anfahrt der Freiwilligen, fehlt sonst. `readyAt` ist der Zeitpunkt des Ausrückens, `responders`
   sind höchstens acht Kräfte mit ihrer Route (Aufbau wie beim Fahrzeug)
 
@@ -1644,7 +1646,7 @@ Die neuesten 30 veröffentlichten Artikel: `[{ "id", "title", "text", "author", 
 
 ## Tickets
 
-Anfragen an das Team. Namen der Teammitglieder und interne Notizen bekommt der Spieler nicht zu sehen.
+Anfragen an das Team. Interne Notizen bekommt der Spieler nicht zu sehen, die Namen der Teammitglieder nur im Ticketkanal auf Discord.
 
 | Aufruf | Wirkung |
 |---|---|
@@ -1702,6 +1704,17 @@ Eigene Videos liegen unter `/api/v1/my-videos`, Schalter `playerVideos` und `you
 ## Pop-ups
 
 `world.popups` sind die Nachrichten des Teams, die der Spieler noch nicht geschlossen hat. `POST /api/v1/news/popups/{id}/read` merkt sich das für alle Geräte. Eine unbekannte oder abgelaufene Nummer bleibt ohne Wirkung. `round` steigt, wenn das Team ein Pop-up allen noch einmal zeigt.
+
+Mit `question` stellt das Team eine Frage: `text`, `kind`, `options` (nur bei `CHOICE` und `MULTI`) und `comment`, wenn dazu etwas geschrieben werden darf.
+`POST /api/v1/news/popups/{id}/answer` nimmt `{ "rating"?, "picks", "text" }`, höchstens 1000 Zeichen Text, und schließt das Pop-up damit auch. Eine zweite Antwort gibt 409, außer das Team hat das Pop-up noch einmal gezeigt, dann ersetzt sie die erste.
+
+| `kind` | Antwort |
+|---|---|
+| `STARS`, `FACES` | `rating` 1 bis 5 |
+| `SCALE` | `rating` 0 bis 10 |
+| `YES_NO` | `rating` 1 für Ja, 0 für Nein |
+| `CHOICE`, `MULTI` | `picks`: Nummern der Antworten ab 0, bei `CHOICE` genau eine |
+| `TEXT` | `text` |
 
 ## Grafikpacks
 
@@ -2466,7 +2479,8 @@ Recht `COMMUNICATION`.
 | `GET /communication/alliances?q=` | höchstens 20 Verbünde `{ "id", "name", "tag" }` |
 | `PUT /communication/announcements/{id}` | anlegen (`id` 0) oder ändern |
 | `DELETE /communication/announcements/{id}` | löschen |
-| `PUT /communication/popups/{id}` | Pop-up anlegen (`id` 0) oder ändern, mit `again` bekommen es alle noch einmal |
+| `PUT /communication/popups/{id}` | Pop-up anlegen (`id` 0) oder ändern, mit `again` bekommen es alle noch einmal. `question` wie unter [Pop-ups](#pop-ups) oder weglassen. Gibt es schon Antworten, bleiben `kind` und `options`, sonst 409 |
+| `GET /communication/popups/{id}/answers?q=&value=&written=&page=` | Auswertung: `question`, `total`, `average`, `counts` (`label`, `count`, `share` in Prozent), `written`, `found` und je Seite 50 `answers`. `value` filtert nach Zahl oder Auswahl, `written` nach Antworten mit Text |
 | `DELETE /communication/popups/{id}` | löschen |
 | `PUT /communication/news/{id}` | `{ "title", "text", "published", "onSite", "pinned" }`, `id` 0 = neu. Ohne `onSite` steht der Artikel auf der News-Website |
 | `POST`, `GET`, `DELETE /communication/news/{id}/image` | Titelbild als PNG oder JPEG bis 4 MB |
@@ -2674,6 +2688,7 @@ Recht `SYSTEM`; `restore`, `reset` und `routing` nur der Owner.
 | `turnout.fireMinSeconds`, `turnout.fireMaxSeconds`, ebenso `ems`, `police`, `other` | 0 bis 900 |
 | `volunteer.available`, `volunteer.redLights` | 0 bis 1 |
 | `volunteer.minBreathing` | 0 bis 9 |
+| `volunteer.watchHours` | 0 bis 168, 0 = kein Führungsdienst |
 | `volunteer.pauseMinutes` | 1 bis 120 |
 | `volunteer.switchHours` | 0 bis 720 |
 | `feature.chat`, `feature.allianceBuildings`, `feature.allianceMap`, `feature.majorMissions`, `feature.allianceEvents`, `feature.tickets`, `feature.emergencyCalls`, `feature.crewCalls`, `feature.radioVoice`, `feature.phoneVoice`, `feature.practice` | `true`, `false` |

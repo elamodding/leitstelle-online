@@ -2,6 +2,8 @@
 import { onMounted, reactive, ref, watch } from 'vue'
 import { formatDate, formatNumber } from '@/lib/format'
 import { adminApi } from '../api'
+import EmptyNote from '../components/EmptyNote.vue'
+import PageTitle from '../components/PageTitle.vue'
 import PageTurner from '../components/PageTurner.vue'
 import SortHead from '../components/SortHead.vue'
 import { openRow, useTyping } from '../lists'
@@ -59,7 +61,7 @@ watch(() => admin.id, (id) => id === undefined && load())
   <AllianceDetail v-if="admin.id" :id="parseInt(admin.id)" :key="admin.id.split('/')[0]" />
   <section v-else class="page">
     <form class="page-head" @submit.prevent="now">
-      <h1>Verbünde</h1>
+      <PageTitle />
       <input v-model="text" class="input" type="search" placeholder="Name, Kürzel oder Nummer" aria-label="Verbünde durchsuchen" />
       <select v-model="search.filter" class="input" aria-label="Welche Verbünde" @change="submit"><option v-for="(label, key) in FILTERS" :key="key" :value="key">{{ label }}{{ counts ? ` (${formatNumber(counts[key])})` : '' }}</option></select>
       <button type="button" class="btn btn-primary" @click="creating = true">Verbund anlegen</button>
@@ -89,7 +91,7 @@ watch(() => admin.id, (id) => id === undefined && load())
         </tbody>
       </table>
     </div>
-    <p v-if="rows && !rows.length" class="empty">Keine Verbünde gefunden.</p>
+    <EmptyNote v-if="rows && !rows.length" icon="search" title="Keine Verbünde gefunden" />
     <PageTurner v-if="rows" :page="search.page" :size="PAGE" :shown="rows.length" :total="counts?.[search.filter]" @turn="turn" />
     <AdList />
     <CreateAlliance v-if="creating" @close="creating = false" />

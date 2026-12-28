@@ -1,5 +1,37 @@
 # Changelog
 
+## 0.104.0
+
+Ehrenamtliche Wachen haben jetzt einen Führungsdienst, damit Führungsfahrzeuge immer besetzt werden können. Die Leiste links ist neu geordnet, und das Team kann euch direkt im Spiel nach eurer Meinung fragen.
+
+Stand 2026-12-28.
+
+### Für Spieler
+
+- **Führungsdienst auf ehrenamtlichen Wachen:** Braucht ein Fahrzeug der Wache eine Führungsausbildung, zum Beispiel MTW-TZ, ELW oder FüKW, ist jetzt immer eine passende Führungskraft auf der Wache. Dieses Fahrzeug rückt dann so schnell aus wie während eines Dienstes und wartet nicht, bis alle Plätze besetzt sind. Du brauchst dafür mindestens eine Person mit der nötigen Ausbildung auf der Wache
+- **Führungskräfte wechseln sich ab:** Alle 24 Stunden, morgens um sechs, ist die nächste Person dran. Ist jemand gerade unterwegs oder im Lehrgang, springt die nächste ein. Wer Dienst hat, für welches Fahrzeug und wer danach kommt, steht in der Wache unter „Übersicht“ → „Führungsdienst“
+- **Führungskräfte bleiben für ihr Fahrzeug frei:** Alarmierst du beim THW einen GKW, steigt der Zugführer aus dem Technischen Zug nicht mehr einfach mit ein. Er bleibt für den MTW-TZ zurück. Nur wenn der GKW ohne ihn die Mindestbesatzung nicht schafft, fährt er doch mit
+- **THW nach Fachgruppen:** Bei einem Alarm kommen zuerst die Leute, die zur Fachgruppe des Fahrzeugs gehören. Wer eine Ausbildung für ein anderes Fahrzeug auf der Wache hat, bleibt möglichst dafür zurück
+- **Neue Leiste links:** Alles liegt jetzt dort, wo du es suchst, und es sind weniger Punkte auf einmal zu sehen:
+  - „Planung“: AAO, Aufträge, Streifen und Übungen, mögliche Einsätze, eigene Einsätze
+  - „Wachen“: Wachenübersicht, Leitstellen, Kliniken, Schulen, Bank, Statistik
+  - „Belohnungen“: Missionen, Boni, Events, Booster, Auszeichnungen
+  - „Kontakte“: Postfach, Freunde und wer gerade spielt
+  - „Hilfe“: Hilfe und Neuigkeiten, Wiki, Forum, News
+  - „Einstellungen“ ganz unten: Spiel und Konto, Fenster, Grafikpacks, Soundpacks, Abmelden
+- **Zahlen an der Gruppe:** Wartet etwas auf dich, steht die Zahl schon an der geschlossenen Gruppe, zum Beispiel neue Aufträge bei „Planung“ oder fertige Missionen bei „Belohnungen“
+- **Deine Meinung zählt:** Das Team kann jetzt in einem Pop-up eine Frage stellen. Du antwortest direkt darin, mit Sternen, Gesichtern, einer Skala, einer Auswahl oder in eigenen Worten. Antworten ist freiwillig, mit „Nicht antworten“ schließt du das Fenster. Das Team sieht deine Antwort mit deinem Namen
+- **Tickets auf Discord:** Bei jeder Antwort steht jetzt, wer aus dem Team dir schreibt
+
+### Für das Team
+
+- **Feedback-Fragen in Pop-ups:** Unter „Kommunikation“ → „Pop-ups“ hakst du „Feedback-Frage stellen“ an und wählst die Art der Antwort: Sterne, Gesichter, Skala von 0 bis 10, Ja oder Nein, eine oder mehrere eigene Antworten, Freitext. Dazu gibt es auf Wunsch ein Feld für einen Kommentar. Die Vorschau zeigt alles so, wie es die Spieler sehen
+- **Ergebnisse:** In der Liste der Pop-ups öffnest du die Antworten mit Durchschnitt, Verteilung, Suche und Filter. Auf Discord landen neue Antworten im Kanal „feedback“ im Teambereich, am Ende folgt das Gesamtergebnis
+- **Admin-Menü überarbeitet:** Jede Seite hat jetzt denselben Aufbau mit Überschrift, kurzer Erklärung und den Filtern in einer Reihe. Bei Einstellungen, Discord, Missionen, Auszeichnungen, Rängen, Meilensteinen und Funkrufnamen steht beim Bearbeiten unten eine Leiste, die sagt, ob noch etwas ungespeichert ist, mit „Speichern“ und „Verwerfen“
+- **Audit-Log auf Deutsch:** Felder und Werte stehen in verständlichen Worten da statt mit ihren technischen Namen. Am Handy ist jeder Eintrag eine eigene Karte
+- **Sicherheit:** Auffälligkeiten sind nach Art gruppiert und gezählt, Geräte haben lesbare Namen
+- **Führungsdienst einstellen:** Unter „System“ → „Ehrenamtliche Wachen“ legst du fest, nach wie vielen Stunden gewechselt wird. 0 schaltet ihn ab
+
 ## 0.103.0
 
 Das Spiel läuft auf schwachen Geräten und mit großen Fuhrparks deutlich flüssiger. Dazu kommt eine Wachenübersicht, die dir zeigt, wo noch Personal und Ausbildungen fehlen.

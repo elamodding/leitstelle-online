@@ -9,6 +9,8 @@ import { METRIC_NAME } from '@/lib/quests'
 import type { HolidayKey, QuestMetric } from '@/lib/types'
 import { adminApi } from '../api'
 import ConfirmButton from '../components/ConfirmButton.vue'
+import HelpNote from '../components/HelpNote.vue'
+import PageTitle from '../components/PageTitle.vue'
 import { useAdmin } from '../store'
 import type { HolidayOverview, HolidayPlan, HolidayRow } from '../types'
 import { trackProblem } from '../quests'
@@ -51,9 +53,9 @@ function setDay(plan: HolidayPlan, key: 'from' | 'to', month: number, day: numbe
 
 <template>
   <section class="page">
-    <div class="page-head"><h1>Feiertage</h1></div>
+    <div class="page-head"><PageTitle /></div>
     <p v-if="data && !data.questsEnabled" role="alert">Missionen sind zurzeit abgeschaltet. Damit gibt es auch an Feiertagen keine Missionen und keine Figuren, nur die Gestaltung.</p>
-    <p class="muted">Jeder Feiertag beginnt und endet von selbst um Mitternacht, jedes Jahr wieder. Überschneiden sich zwei, gilt der weiter oben. Der Winter steht deshalb ganz unten. Zeitraum und Gestaltung ändern sich sofort, Missionen, die ein Spieler schon hat, bleiben.</p>
+    <HelpNote>Jeder Feiertag beginnt und endet von selbst um Mitternacht, jedes Jahr wieder. Überschneiden sich zwei, gilt der weiter oben. Der Winter steht deshalb ganz unten. Zeitraum und Gestaltung ändern sich sofort, Missionen, die ein Spieler schon hat, bleiben.</HelpNote>
     <details v-for="row in data?.holidays" :key="row.key" class="box">
       <summary>
         <HolidayFigure :holiday="row.key" :size="34" />

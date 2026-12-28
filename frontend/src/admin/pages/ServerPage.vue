@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { ApiError } from '@/lib/api'
 import { adminApi } from '../api'
+import PageTitle from '../components/PageTitle.vue'
 import TabBar from '../components/TabBar.vue'
 import { useAdmin } from '../store'
 import { useTab } from '../tabs'
@@ -64,7 +65,7 @@ const reload = () => location.reload()
 
 <template>
   <section class="page">
-    <div class="page-head"><h1>Server und KI</h1></div>
+    <div class="page-head"><PageTitle /></div>
     <p v-if="offline" class="box" role="status">Der Server antwortet gerade nicht. Bei einem Neustart oder Update ist das normal, die Seite versucht es weiter.</p>
     <p v-if="opened && state && state.version !== opened" class="box" role="status">Version {{ state.version }} läuft. <button class="btn btn-small" @click="reload">Seite neu laden</button></p>
     <p v-if="!state && !offline" class="empty">Wird geladen …</p>

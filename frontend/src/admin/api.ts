@@ -2,7 +2,7 @@ import { request, requestFile, upload } from '@/lib/api'
 import type { OwnMissionEntry, OwnVideos, AllianceBoard, EarnedMedal, ForumPost, HolidayKey, Medal, AllianceAd, AllianceEvents, AllianceFunds, AllianceImageKind, AllianceProfile as OwnProfile, RankDraft as AllianceRankDraft, Article, Booster, Building, CreatorPlan, DutyHours, GalleryEntry, SoundGalleryEntry, GameEvent, GlobalSchool, Gift, PersonKind, ProjectKind, Ticket, TicketImage, TicketState, SpecialReward, StagingArea, TicketThread, Transaction, RefitKind, Vehicle } from '@/lib/types'
 import type { InsightChoices, Report } from './insights'
 import type {
-  ForumBoardAdmin, ForumDraft, ForumState, WikiDraft, WikiHits, WikiState, DonationState, NewsSiteState, PostCase, SubsiteState, AdminPopup, AllianceFilter, AllianceSearch, PlayerBalance, PlayerFilter, VideoState, VideoUsage, AdminOverview, AdminTask, PlayerSearch, SearchHit, OwnMissionWork,
+  ForumBoardAdmin, ForumDraft, ForumState, WikiDraft, WikiHits, WikiState, DonationState, NewsSiteState, PostCase, SubsiteState, AdminPopup, FeedbackResults, AllianceFilter, AllianceSearch, PlayerBalance, PlayerFilter, VideoState, VideoUsage, AdminOverview, AdminTask, PlayerSearch, SearchHit, OwnMissionWork,
   Account, Address, AdminDevice, AdminSession, HolidayOverview, HolidayPlan, GlobalArea, GlobalSchoolDraft, AiAttempt, AiState, SpeechChoices, SpeechState, LoginsState, SiteState, MailState, MilestoneOverview, MilestonePlan, MedalOverview, QuestAdminOverview, QuestPlan, NewsletterAdmin, RadioLines, DiscordGiveaway, DiscordQuestion, QuestionTrial, DiscordMode, DiscordOptions, DiscordPortal, DiscordState, DiscordTikTok, ServerUsage, UsageSample, AllianceDetail, AllianceImage, AllianceRow, Announcement, AuditEntry, BoosterGrant, BoosterOverview, CreatorAdminCode, CreatorOverview, CreatorPlayer, BulkOverview, BulkRequest,
   Callsigns, CallsignScheme, Choices, Communication, ContentData, ContentItem, ContentKind, ContentVersion, DashboardData,
   DeployRequest, Deployment, Economy, EventDraft, EventRow, EventTemplate, GraphicsWork, SoundsWork, Icon, IpBlock, Login, LoginKind,
@@ -246,7 +246,7 @@ export const adminApi = {
   saveAnnouncement: (id: number, body: Omit<Announcement, 'id' | 'alliance'>) =>
     put<Announcement>(`/communication/announcements/${id}`, body),
   deleteAnnouncement: (id: number) => remove(`/communication/announcements/${id}`),
-  savePopup: (id: number, body: Omit<AdminPopup, 'id' | 'alliance' | 'reach' | 'read'> & { again: boolean }) => put<AdminPopup>(`/communication/popups/${id}`, body),
+  savePopup: (id: number, body: Omit<AdminPopup, 'id' | 'alliance' | 'reach' | 'read' | 'answers' | 'average'> & { again: boolean }) => put<AdminPopup>(`/communication/popups/${id}`, body),
   wiki: () => get<WikiState>('/wiki'),
   wikiOptions: (body: WikiState['options']) => put<WikiState>('/wiki/options', body),
   wikiAddress: (body: { address: string; shown: string }) => put<WikiState>('/wiki/address', body),
@@ -263,6 +263,7 @@ export const adminApi = {
   saveForumBoard: (id: number, body: ForumDraft) => put<ForumBoardAdmin>(`/forum/boards/${id}`, body),
   orderForum: (ids: number[]) => post('/forum/boards/order', { ids }),
   deleteForumBoard: (id: number, into: number | undefined, topics: number) => remove(`/forum/boards/${id}${query({ into, topics })}`),
+  popupAnswers: (id: number, filter: { q?: string; value?: number; written?: true; page: number }) => get<FeedbackResults>(`/communication/popups/${id}/answers${query(filter)}`),
   deletePopup: (id: number) => remove(`/communication/popups/${id}`),
   saveNews: (id: number, body: { title: string; text: string; published: boolean; onSite: boolean; pinned: boolean }) =>
     put<Article>(`/communication/news/${id}`, body),

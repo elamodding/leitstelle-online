@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { formatStamp, formatUntil, isActive } from '../../dates'
+import EmptyNote from '../../components/EmptyNote.vue'
 import { LOGIN_LABEL } from '../../labels'
 import { useAdmin } from '../../store'
+import { deviceName } from '../../deviceName'
 import type { PlayerDetail } from '../../types'
 
 defineProps<{ logins: PlayerDetail['logins']; related: PlayerDetail['related'] }>()
@@ -34,12 +36,12 @@ const admin = useAdmin()
             <td>{{ formatStamp(login.createdAt) }}</td>
             <td><span class="tag" :class="{ 'tag-bad': login.kind === 'FAILED' }">{{ LOGIN_LABEL[login.kind] }}</span></td>
             <td>{{ login.ip }}</td>
-            <td class="muted">{{ login.userAgent }}</td>
+            <td class="muted" :title="login.userAgent">{{ login.userAgent ? deviceName(login.userAgent) : '–' }}</td>
           </tr>
         </tbody>
       </table>
     </div>
-    <p v-else class="empty">Keine Anmeldungen.</p>
+    <EmptyNote v-else icon="person" title="Noch keine Anmeldungen" />
   </div>
 </template>
 

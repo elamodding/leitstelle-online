@@ -1,3 +1,4 @@
+import { formatStamp } from './dates'
 import type { PageKey } from './pages'
 import type { AuditEntry } from './types'
 
@@ -9,12 +10,44 @@ export interface Change {
 
 const MAX_LENGTH = 160
 
+/** Namen der häufigsten Felder. Was hier fehlt, steht im Audit-Log unter seinem Namen in den Daten. */
+const FIELD: Record<string, string> = {
+  name: 'Name', title: 'Titel', text: 'Text', description: 'Beschreibung', count: 'Anzahl', credits: 'Credits', reason: 'Grund', state: 'Status', labels: 'Etiketten', priority: 'Dringlichkeit', category: 'Art',
+  parent: 'Sammelticket', color: 'Farbe', icon: 'Symbol', image: 'Bild', points: 'Punkte', reward: 'Belohnung', rewards: 'Belohnungen', role: 'Rang', at: 'Zeitpunkt', startAt: 'Beginn', endAt: 'Ende', until: 'Bis', untilAt: 'Bis', from: 'Von', to: 'Bis',
+  days: 'Tage', hours: 'Stunden', hour: 'Stunde', minutes: 'Minuten', seconds: 'Sekunden', bytes: 'Bytes', size: 'Größe', server: 'Server', domains: 'Adressen', address: 'Adresse', shown: 'Sichtbar', open: 'Geöffnet', enabled: 'Eingeschaltet', active: 'Aktiv', on: 'An',
+  lat: 'Breite', lon: 'Länge', place: 'Ort', position: 'Position', point: 'Punkt', staging: 'Bereitstellungsraum', stagingId: 'Bereitstellungsraum', audience: 'Empfänger', audienceId: 'Empfänger Nr.', template: 'Vorlage', bonus: 'Bonus', scale: 'Ausmaß', special: 'Besonderheit',
+  asCall: 'Als Notruf', activeOnly: 'Nur aktive Spieler', notice: 'Hinweis', user: 'Spieler', userId: 'Spieler Nr.', player: 'Spieler', players: 'Spieler', author: 'Verfasser', sender: 'Absender', kind: 'Art', type: 'Art', typeId: 'Typ', link: 'Link', links: 'Links', file: 'Datei', id: 'Nummer',
+  level: 'Stufe', levels: 'Stufen', stages: 'Stufen', goal: 'Ziel', target: 'Zielwert', received: 'Eingegangen', asOf: 'Stand vom', page: 'Seite', questions: 'Fragen', question: 'Frage', quests: 'Missionen', booster: 'Booster', boosters: 'Booster', plans: 'Lehrgänge', price: 'Preis', seats: 'Plätze',
+  training: 'Ausbildung', trainings: 'Ausbildungen', department: 'Fachrichtung', needsDoctor: 'Braucht Notarzt', needsTransport: 'Braucht Transport', email: 'E-Mail', bannedUntil: 'Gesperrt bis', mutedUntil: 'Stumm bis', rankPoints: 'Rangpunkte', social: 'Social-Media-Account', notes: 'Notizen',
+  roles: 'Rollen', rights: 'Rechte', permissions: 'Rechte', channel: 'Kanal', roleText: 'Text zur Rolle', leaveText: 'Text beim Verlassen', dmText: 'Text der Direktnachricht', ads: 'Werbung', welcome: 'Begrüßung', join: 'Beitritt', leave: 'Verlassen', rules: 'Regeln', filter: 'Filter', words: 'Wörter',
+  tickets: 'Tickets', news: 'Neuigkeiten', events: 'Events', announce: 'Ankündigen', host: 'Server', port: 'Port', model: 'Modell', update: 'Update', version: 'Version', movedTo: 'Verschoben nach', decoration: 'Deko', falling: 'Animation', factor: 'Faktor', scope: 'Für', devices: 'Geräte',
+  vehicles: 'Fahrzeuge', side: 'Seite', lights: 'Lichter', horns: 'Hörner', sounds: 'Töne', volume: 'Lautstärke', video: 'Video', theme: 'Thema', used: 'Verwendet', password: 'Passwort', read: 'Gelesen', action: 'Aktion', amount: 'Betrag', treasury: 'Kasse', taxPercent: 'Abgabe in %', tag: 'Kürzel',
+  createdAt: 'Angelegt', updatedAt: 'Geändert', publishedAt: 'Veröffentlicht', imprint: 'Impressum', privacy: 'Datenschutz', ways: 'Zahlungswege', url: 'Adresse', pinned: 'Angeheftet',
+}
+/** Feste Werte, die sonst in Großbuchstaben dastünden. */
+const VALUE: Record<string, string> = {
+  OPEN: 'offen', IN_PROGRESS: 'in Bearbeitung', WAITING: 'wartet auf den Spieler', DONE: 'erledigt', CLOSED: 'geschlossen', LOW: 'niedrig', NORMAL: 'normal', HIGH: 'hoch', URGENT: 'dringend',
+  PLAYER: 'ein Spieler', ALLIANCE: 'ein Verbund', GLOBAL: 'alle Spieler', ADMIN: 'vom Team', AUTO: 'automatisch', INFO: 'Hinweis', CREDITS: 'Credits', MESSAGE: 'Nachricht', MISSIONS: 'Einsätze beenden', TRAINING: 'Ausbildung',
+}
+/** „goal.title“ → „Ziel › Titel“ */
+export const fieldName = (key: string) => key.split('.').map((part) => FIELD[part] ?? part).join(' › ')
+
+const STAMP = /^\d{4}-\d\d-\d\dT\d\d:\d\d(:\d\d(\.\d+)?)?Z$/
+/** Werte, wie man sie liest: Zeitpunkte als Datum, Ja und Nein, Listen und Felder ohne Klammern. */
+function plain(value: unknown): string {
+  if (value === null || value === undefined || value === '') return 'leer'
+  if (typeof value === 'boolean') return value ? 'ja' : 'nein'
+  if (Array.isArray(value)) return value.length ? value.map(plain).join(value.every(isRecord) ? ' | ' : ', ') : 'keine'
+  if (isRecord(value)) return Object.entries(value).map(([key, inner]) => `${fieldName(key)}: ${plain(inner)}`).join(', ') || 'keine'
+  return typeof value === 'string' ? (STAMP.test(value) ? formatStamp(value) : VALUE[value] ?? value) : String(value)
+}
+
 /** Kam ein Text neu dazu oder fiel weg, gibt es keine Stelle zum Vergleichen, dann darf er länger sein. */
 const MAX_ALONE = 1000
 
 function show(value: unknown, most = MAX_LENGTH): string | undefined {
   if (value === undefined || value === null) return undefined
-  const text = typeof value === 'object' ? JSON.stringify(value) : String(value)
+  const text = plain(value)
   return text.length > most ? `${text.slice(0, most)} …` : text
 }
 

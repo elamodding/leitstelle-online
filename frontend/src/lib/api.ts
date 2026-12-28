@@ -1,5 +1,5 @@
 import type { MissionContent } from '@/admin/types'
-import type { RealStationGroup, OwnVideos,
+import type { Watch, PopupAnswer, RealStationGroup, OwnVideos,
   AllianceFunds, BoosterKind, GoalKind, ProjectKind,
 } from './types'
 import type { OwnMissionChoices, OwnMissionEntry, OwnMissionOverview, OwnMissionPay,
@@ -222,6 +222,7 @@ export const api = {
   useBooster: (id: number) => request<Rewards>('POST', `/api/v1/boosters/${id}/use`),
   claimReward: (id: number) => request<PlayerEvent[]>('POST', `/api/v1/events/${id}/claim`),
   news: () => request<Article[]>('GET', '/api/v1/news'),
+  answerPopup: (id: number, answer: PopupAnswer) => request<void>('POST', `/api/v1/news/popups/${id}/answer`, answer),
   readPopup: (id: number) => request<void>('POST', `/api/v1/news/popups/${id}/read`),
   ownVideos: () => request<OwnVideos>('GET', '/api/v1/my-videos'),
   beginOwnVideo: (name: string, bytes: number) => request<{ id: string }>('POST', '/api/v1/my-videos/files', { name, bytes }),
@@ -393,6 +394,7 @@ export const api = {
   allianceCourses: () => request<OpenCourse[]>('GET', '/api/v1/alliance/courses'),
   allianceSchools: () => request<School[]>('GET', '/api/v1/alliance/schools'),
   duties: (buildingId: number) => request<Duty[]>('GET', `/api/v1/buildings/${buildingId}/duties`),
+  watch: (id: number) => request<Watch[]>('GET', `/api/v1/buildings/${id}/watch`),
   setCrew: (vehicleId: number, ids: number[]) => request<Vehicle>('PUT', `/api/v1/vehicles/${vehicleId}/crew`, { ids }),
   autoCrew: (vehicleId: number) => request<Vehicle>('POST', `/api/v1/vehicles/${vehicleId}/crew/auto`),
   /** Ohne Dienstzeit rund um die Uhr. Antwort: alle geänderten Fahrzeuge. */

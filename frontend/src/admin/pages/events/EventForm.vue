@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import type { GameEvent } from '@/lib/types'
 import { adminApi } from '../../api'
 import AreaMap from '../../components/AreaMap.vue'
+import PageTitle from '../../components/PageTitle.vue'
 import { ORG_LABEL } from '../../content-labels'
 import { fromLocalInput, toLocalInput } from '../../dates'
 import { THEME_LABEL } from '../../labels'
@@ -60,8 +61,8 @@ async function save() {
 <template>
   <form class="page" @submit.prevent="save">
     <div class="page-head">
-      <button type="button" class="btn" @click="admin.go('events')">Zurück zur Liste</button>
-      <h1>{{ event ? event.name : 'Neues Event' }}</h1>
+      
+      <PageTitle :title="event ? event.name : 'Neues Event'" />
     </div>
     <div class="box">
       <div class="fields">

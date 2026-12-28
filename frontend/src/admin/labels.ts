@@ -31,4 +31,7 @@ export const JOB_LABEL: Record<string, string> = {
   'campaign.booster': 'Booster auf Werbung anwenden', 'construction.booster': 'Booster auf Bauten anwenden', 'checkpoint.find': 'Funde an Kontrollstellen',
   'patrol.sight': 'Beobachtungen auf Streife', 'radio.talk': 'Funkgespräche', 'alliance.date': 'An Termine erinnern', 'alliance.event': 'Verbandsevents',
   'staging.open': 'Bereitstellungsräume öffnen', 'staging.close': 'Bereitstellungsräume schließen',
+  'staging.engage': 'Aus dem Bereitstellungsraum anrücken', 'staging.follow': 'Weitere Kräfte aus dem Bereitstellungsraum', 'mission.board': 'Lagetafel', 'mission.task': 'Aufgaben der Lagetafel ablaufen lassen',
+  'plan.start': 'Geplante Einsätze starten', 'relief.start': 'Ablösungen losschicken', 'treatment.clear': 'Behandlungsplätze abbauen', 'refit.finish': 'Umrüstungen abschließen', 'vehicle.booster': 'Booster auf Fahrten anwenden',
+  'alliance.goal': 'Wochenziele der Verbünde', 'alliance.grant': 'Ungenutzte Zuschüsse der Verbünde zurückholen',
 }

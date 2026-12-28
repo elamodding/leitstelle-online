@@ -112,7 +112,7 @@ public class DiscordSettings {
      * @param roleNames Namen und Farben der festen Rollen, geschrieben wie {@code roles}, siehe {@link DiscordSetup#OWN_ROLES}
      * @param rights  Rechte für {@code everyone} und die Rollen des Teams, siehe {@link DiscordRights}
      */
-    public record Options(boolean tickets, int maxOpen, List<Topic> topics, boolean news, boolean releases, boolean events, boolean globals, boolean ads, boolean signups, boolean moderation,
+    public record Options(boolean tickets, int maxOpen, List<Topic> topics, boolean news, boolean releases, boolean events, boolean globals, boolean ads, boolean signups, boolean feedback, boolean moderation,
                           List<String> roles, String layout, String welcome, String rules, String roleText,
                           String ticketIntro, String ticketReply, String color, boolean images, String categoryStyle,
                           Map<String, String> roleNames, Map<String, List<String>> rights, Look look, Link link, Join join, Guard guard,

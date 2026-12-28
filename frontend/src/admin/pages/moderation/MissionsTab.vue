@@ -4,6 +4,7 @@ import { formatDateTime, formatNumber } from '@/lib/format'
 import { ORG_KEYS, ORGS } from '@/lib/orgs'
 import type { OwnMissionEntry } from '@/lib/types'
 import { adminApi } from '../../api'
+import EmptyNote from '../../components/EmptyNote.vue'
 import ConfirmButton from '../../components/ConfirmButton.vue'
 import ReasonButton from '../../components/ReasonButton.vue'
 import { useAdmin } from '../../store'
@@ -94,7 +95,7 @@ const block = (m: OwnMissionEntry, reason: string) => {
           <ReasonButton title="Aus der Galerie nehmen" text="Der Einsatz verschwindet auch bei allen, die ihn übernommen haben." :disabled="busy" @confirm="act(() => adminApi.removeMission(r.mission.id, $event), 'Einsatz entfernt')">Aus der Galerie nehmen</ReasonButton>
         </div>
       </article>
-      <p v-if="work && !work.pending.length && !work.reports.length" class="empty">Nichts zu tun: keine Einreichungen und keine Meldungen.</p>
+      <EmptyNote v-if="work && !work.pending.length && !work.reports.length" icon="missions" title="Nichts zu tun">Es gibt keine Einreichungen und keine Meldungen.</EmptyNote>
     </template>
 
     <template v-else>

@@ -7,6 +7,7 @@ import de.leitstellelive.news.NewsService.Announcement;
 import de.leitstellelive.news.NewsService.Article;
 import de.leitstellelive.news.NewsService.Audience;
 import de.leitstellelive.news.NewsService;
+import de.leitstellelive.news.PopupFeedback;
 import de.leitstellelive.news.PopupService.Popup;
 import de.leitstellelive.news.PopupService;
 import de.leitstellelive.ranks.RankService;
@@ -65,7 +66,7 @@ public class CommunicationController {
                         @Size(max = 40, message = "Die Aufschrift des Knopfs ist zu lang.") String button,
                         @Size(max = 500, message = "Der Link ist zu lang.") @Pattern(regexp = "|https://[^\\s\"<>]+", message = "Der Link muss mit https:// beginnen.") String link,
                         @NotNull(message = "Die Zielgruppe fehlt.") Audience audience, Long allianceId, Long rankFrom, Long rankTo,
-                        @NotNull(message = "Der Beginn fehlt.") Instant startAt, @NotNull(message = "Das Ende fehlt.") Instant endAt, boolean again) {
+                        @NotNull(message = "Der Beginn fehlt.") Instant startAt, @NotNull(message = "Das Ende fehlt.") Instant endAt, boolean again, PopupFeedback.Question question) {
     }
 
     record ArticleRequest(@NotBlank(message = "Die Überschrift fehlt.")
@@ -86,16 +87,18 @@ public class CommunicationController {
 
     private final NewsService news;
     private final PopupService popups;
+    private final PopupFeedback feedback;
     private final BulkService bulk;
     private final UserService users;
     private final JdbcClient db;
     private final AuditService audit;
     private final RankService ranks;
 
-    CommunicationController(NewsService news, PopupService popups, BulkService bulk, UserService users, JdbcClient db,
+    CommunicationController(NewsService news, PopupService popups, PopupFeedback feedback, BulkService bulk, UserService users, JdbcClient db,
                             AuditService audit, RankService ranks) {
         this.news = news;
         this.popups = popups;
+        this.feedback = feedback;
         this.bulk = bulk;
         this.users = users;
         this.db = db;
@@ -156,11 +159,18 @@ public class CommunicationController {
         }
         Popup before = id == 0 ? null : popups.find(id).orElse(null);
         long saved = popups.save(new Popup(id, body.title.trim(), body.text.trim(), body.level, button, link, body.audience, body.allianceId, null,
-                body.rankFrom, body.rankTo, body.startAt, body.endAt, 0, 0), body.again);
+                body.rankFrom, body.rankTo, body.startAt, body.endAt, 0, 0, body.question, 0, null), body.again);
         Popup after = popups.find(saved).orElseThrow();
         audit.log(admin, before == null ? "Pop-up angelegt" : body.again ? "Pop-up geändert und noch einmal gezeigt" : "Pop-up geändert",
                 new Target("popup", saved, after.title()), null, before, after);
         return after;
+    }
+
+    /** Auswertung und Antworten zur Frage eines Pop-ups. */
+    @GetMapping("/popups/{id}/answers")
+    PopupFeedback.Results answers(@PathVariable long id, @RequestParam(defaultValue = "") String q, @RequestParam(required = false) Integer value,
+                                  @RequestParam(defaultValue = "false") boolean written, @RequestParam(defaultValue = "0") int page) {
+        return feedback.results(id, q, value, written, page);
     }
 
     @DeleteMapping("/popups/{id}")

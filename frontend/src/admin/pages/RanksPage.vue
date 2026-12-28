@@ -2,7 +2,10 @@
 import { computed, onMounted, ref } from 'vue'
 import { formatNumber } from '@/lib/format'
 import { adminApi } from '../api'
+import SaveBar from '../components/SaveBar.vue'
 import ConfirmButton from '../components/ConfirmButton.vue'
+import HelpNote from '../components/HelpNote.vue'
+import PageTitle from '../components/PageTitle.vue'
 import { useAdmin } from '../store'
 import type { RankDraft, RankOverview } from '../types'
 import { useUnsaved } from '../unsaved'
@@ -15,7 +18,7 @@ const players = ref<Record<string, number>>({})
 const loaded = ref(false)
 const busy = ref(false)
 const original = ref('')
-const before = ref<RankDraft[]>([])
+const before = ref<RankOverview['ranks']>([])
 let keys = 0
 const content = () => JSON.stringify(rows.value.map((r) => ({ ...r, key: 0 })))
 const changed = computed(() => loaded.value && content() !== original.value)
@@ -71,16 +74,14 @@ async function restore() {
 <template>
   <section class="page">
     <div class="page-head">
-      <h1>Ränge der Spieler</h1>
+      <PageTitle />
       <ConfirmButton title="Vorgaben wiederherstellen" text="Alle Ränge auf den Auslieferungszustand setzen? Die Punkte der Spieler bleiben." :disabled="busy" @confirm="restore">Vorgaben wiederherstellen</ConfirmButton>
     </div>
-    <p class="muted">
-      Jeder Credit aus Einsätzen und Transporten ist ein Punkt, Ausgaben ziehen nichts ab. Die Prämie gibt es einmalig beim Aufstieg. Mit Discord-Bot legt
+    <HelpNote>Jeder Credit aus Einsätzen und Transporten ist ein Punkt, Ausgaben ziehen nichts ab. Die Prämie gibt es einmalig beim Aufstieg. Mit Discord-Bot legt
       das Spiel zu jedem Rang mit Haken eine Rolle an und verteilt sie an alle Verknüpften. Wer einen Rang ohne Haken hat, trägt die Rolle des nächstniedrigeren mit Haken.
-      Discord erlaubt höchstens 250 Rollen, und Verbünde brauchen auch welche, deshalb sind hier höchstens 60 möglich. Die Ränge des Teams stehen unter „Team und Rechte“.
-    </p>
-    <form v-if="loaded" class="box" @submit.prevent="save">
-      <div class="scroll">
+      Discord erlaubt höchstens 250 Rollen, und Verbünde brauchen auch welche, deshalb sind hier höchstens 60 möglich. Die Ränge des Teams stehen unter „Team und Rechte“.</HelpNote>
+    <form v-if="loaded" @submit.prevent="save">
+    <div class="box"><div class="scroll">
         <table class="table">
           <thead><tr><th>Symbol</th><th>Name</th><th>Farbe</th><th>Ab Punkten</th><th>Prämie in Credits</th><th>Discord-Rolle</th><th class="num">Spieler</th><th /></tr></thead>
           <tbody>
@@ -97,16 +98,16 @@ async function restore() {
           </tbody>
         </table>
       </div>
-      <div class="actions">
-        <button class="btn btn-primary" :disabled="busy || !changed || !!problem">Speichern</button>
-        <button type="button" class="btn" :disabled="busy || rows.length >= 100" @click="add">Rang hinzufügen</button>
-        <span v-if="problem" class="amount-out" role="status">{{ problem }}</span>
-      </div>
+    </div>
+    <SaveBar :changed="changed" :busy="busy" :problem="changed ? problem : ''" @discard="show({ ranks: before, players })">
+      <button type="button" class="btn" :disabled="busy || rows.length >= 100" @click="add">Rang hinzufügen</button>
+    </SaveBar>
     </form>
   </section>
 </template>
 
 <style scoped>
+form { display: grid; gap: 14px; }
 .icon { width: 56px; text-align: center; font-size: 18px; }
 .name { min-width: 180px; }
 .color { width: 48px; height: 34px; padding: 3px; }

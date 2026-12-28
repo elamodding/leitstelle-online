@@ -266,6 +266,23 @@ class RewardTest extends AdminFixtures {
         }
     }
 
+    @Test
+    void aVehicleWhoseMissionIsGoneDrivesHome() {
+        Client player = player();
+        long vehicle = vehicle(player, station(player));
+        long mission = mission(player, 600, 100);
+        travelMillis = 600_000;
+        try {
+            ok(player.alarm(mission, vehicle));
+        } finally {
+            travelMillis = 600;
+        }
+        db.sql("DELETE FROM missions WHERE id = :id").param("id", mission).update();
+        db.sql("UPDATE vehicles SET arrive_at = now() WHERE id = :id").param("id", vehicle).update();
+        db.sql("UPDATE jobs SET run_at = now() WHERE type = 'vehicle.arrive' AND ref_id = :id").param("id", vehicle).update();
+        eventually().until(() -> value("SELECT status FROM vehicles WHERE id = :id", vehicle, Integer.class) == 2);
+    }
+
     private long trip(long vehicle) {
         return value("SELECT CAST(extract(epoch FROM arrive_at - depart_at) * 1000 AS bigint) FROM vehicles WHERE id = :id",
                 vehicle, Long.class);

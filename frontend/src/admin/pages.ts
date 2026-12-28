@@ -10,6 +10,8 @@ type IconName = 'target' | 'chart' | 'map' | 'person' | 'people' | 'shield' | 'h
 export interface Page {
   key: PageKey
   label: string
+  /** Wofür die Seite da ist, in einem Satz. */
+  about: string
   icon: IconName
   /** Fehlt bei Seiten, die nur der Owner sieht. */
   permission?: Permission
@@ -21,49 +23,49 @@ export interface Page {
 export const GROUPS: { key: string; label: string; pages: Page[] }[] = [
   {
     key: 'ueberblick', label: 'Überblick', pages: [
-      { key: 'dashboard', label: 'Übersicht', icon: 'target', permission: 'DASHBOARD', words: 'dashboard startseite systemzustand zu erledigen termine online' },
-      { key: 'statistik', label: 'Statistiken', icon: 'chart', permission: 'STATISTICS', words: 'zahlen diagramme auswertung verlauf csv export' },
-      { key: 'live', label: 'Live-Leitstand', icon: 'map', permission: 'LIVE_VIEW', words: 'karte einsätze erstellen großlage global bereitstellungsraum' },
+      { key: 'dashboard', label: 'Übersicht', about: 'Was gerade ansteht, wie es dem Spiel geht und wer online ist.', icon: 'target', permission: 'DASHBOARD', words: 'dashboard startseite systemzustand zu erledigen termine online' },
+      { key: 'statistik', label: 'Statistiken', about: 'Alle Zahlen des Spiels nach Themen, mit Vergleich zum Zeitraum davor.', icon: 'chart', permission: 'STATISTICS', words: 'zahlen diagramme auswertung verlauf csv export' },
+      { key: 'live', label: 'Live-Leitstand', about: 'Alle laufenden Einsätze auf der Karte. Hier erstellst du auch eigene Lagen.', icon: 'map', permission: 'LIVE_VIEW', words: 'karte einsätze erstellen großlage global bereitstellungsraum' },
     ],
   },
   {
     key: 'spieler', label: 'Spieler', pages: [
-      { key: 'spieler', label: 'Spieler', icon: 'person', permission: 'PLAYERS_VIEW', words: 'konten accounts sperren credits social media' },
-      { key: 'verbuende', label: 'Verbünde', icon: 'people', permission: 'ALLIANCES', words: 'verband allianz werbung verbandsevent' },
-      { key: 'moderation', label: 'Moderation', icon: 'shield', permission: 'MODERATION', words: 'meldungen melden chat verwarnen' },
-      { key: 'tickets', label: 'Tickets', icon: 'help', permission: 'TICKETS', words: 'support hilfe fragen' },
-      { key: 'kommunikation', label: 'Kommunikation', icon: 'mail', permission: 'COMMUNICATION', words: 'rundnachricht postfach popup' },
-      { key: 'sicherheit', label: 'Sicherheit', icon: 'hide', permission: 'SECURITY', words: 'ip sperre mehrfachkonten betrug' },
-      { key: 'massenaktionen', label: 'Massenaktionen', icon: 'filter', permission: 'BULK', words: 'alle spieler credits verteilen einsätze beenden' },
+      { key: 'spieler', label: 'Spieler', about: 'Jedes Konto mit Gebäuden, Fahrzeugen, Personal und Verlauf.', icon: 'person', permission: 'PLAYERS_VIEW', words: 'konten accounts sperren credits social media' },
+      { key: 'verbuende', label: 'Verbünde', about: 'Mitglieder, Kasse, Ränge und Projekte aller Verbünde.', icon: 'people', permission: 'ALLIANCES', words: 'verband allianz werbung verbandsevent' },
+      { key: 'moderation', label: 'Moderation', about: 'Was Spieler melden oder einreichen und was das Team prüfen muss.', icon: 'shield', permission: 'MODERATION', words: 'meldungen melden chat verwarnen' },
+      { key: 'tickets', label: 'Tickets', about: 'Fragen und Fehler von Spielern, aus dem Spiel und von Discord.', icon: 'help', permission: 'TICKETS', words: 'support hilfe fragen' },
+      { key: 'kommunikation', label: 'Kommunikation', about: 'Alles, was du den Spielern mitteilst: im Spiel, per E-Mail und auf den Websites.', icon: 'mail', permission: 'COMMUNICATION', words: 'rundnachricht postfach popup' },
+      { key: 'sicherheit', label: 'Sicherheit', about: 'Auffällige Konten, Anmeldungen und gesperrte Adressen.', icon: 'hide', permission: 'SECURITY', words: 'ip sperre mehrfachkonten betrug' },
+      { key: 'massenaktionen', label: 'Massenaktionen', about: 'Eine Aktion für viele Spieler auf einmal, vorher mit Vorschau.', icon: 'filter', permission: 'BULK', words: 'alle spieler credits verteilen einsätze beenden' },
     ],
   },
   {
     key: 'inhalte', label: 'Spielinhalte', pages: [
-      { key: 'inhalte', label: 'Inhalte', icon: 'missions', permission: 'CONTENT', words: 'fahrzeuge gebäude einsätze vorlagen lehrgänge ausrüstung import export' },
-      { key: 'texte', label: 'Texte und Symbole', icon: 'rules', permission: 'CONTENT', words: 'icons namen video film' },
-      { key: 'schulen', label: 'Globale Schulen', icon: 'school', permission: 'CONTENT', words: 'lehrgang ausbildung' },
-      { key: 'events', label: 'Events', icon: 'calendar', permission: 'EVENTS', words: 'aktion rabatt gemeinschaftsziel' },
-      { key: 'feiertage', label: 'Feiertage', icon: 'star', permission: 'BOOSTERS', words: 'weihnachten silvester schnee' },
+      { key: 'inhalte', label: 'Inhalte', about: 'Einsätze, Fahrzeuge, Ausrüstung, Gebäude und Ausbildungen des Spiels.', icon: 'missions', permission: 'CONTENT', words: 'fahrzeuge gebäude einsätze vorlagen lehrgänge ausrüstung import export' },
+      { key: 'texte', label: 'Texte und Symbole', about: 'Rückmeldungen, Funkrufnamen, eigene Symbole und das Video-Fenster.', icon: 'rules', permission: 'CONTENT', words: 'icons namen video film' },
+      { key: 'schulen', label: 'Globale Schulen', about: 'Schulen des Teams, an denen alle Spieler Lehrgänge besuchen können.', icon: 'school', permission: 'CONTENT', words: 'lehrgang ausbildung' },
+      { key: 'events', label: 'Events', about: 'Zeitlich begrenzte Aktionen mit Zuschlägen, Rabatten und Belohnungen.', icon: 'calendar', permission: 'EVENTS', words: 'aktion rabatt gemeinschaftsziel' },
+      { key: 'feiertage', label: 'Feiertage', about: 'Schmuck und Extra-Missionen, die sich jedes Jahr von selbst einschalten.', icon: 'star', permission: 'BOOSTERS', words: 'weihnachten silvester schnee' },
     ],
   },
   {
     key: 'belohnungen', label: 'Wirtschaft und Belohnungen', pages: [
-      { key: 'wirtschaft', label: 'Wirtschaft', icon: 'coins', permission: 'ECONOMY', words: 'preise vergütung gehälter' },
-      { key: 'raenge', label: 'Ränge', icon: 'up', permission: 'ECONOMY', words: 'rangpunkte beförderung' },
-      { key: 'booster', label: 'Booster und Belohnungen', icon: 'bolt', permission: 'BOOSTERS', words: 'geschenk tägliche belohnung' },
-      { key: 'missionen', label: 'Missionen', icon: 'flag', permission: 'BOOSTERS', words: 'täglich wöchentlich monatlich quest' },
-      { key: 'auszeichnungen', label: 'Auszeichnungen', icon: 'star', permission: 'BOOSTERS', words: 'medaillen orden' },
-      { key: 'meilensteine', label: 'Meilensteine', icon: 'gift', permission: 'BOOSTERS', words: 'danke discord' },
-      { key: 'creator', label: 'Creator-Codes', icon: 'share', permission: 'CREATORS', words: 'werbung code content' },
+      { key: 'wirtschaft', label: 'Wirtschaft', about: 'Was Spieler verdienen und bezahlen.', icon: 'coins', permission: 'ECONOMY', words: 'preise vergütung gehälter' },
+      { key: 'raenge', label: 'Ränge', about: 'Die Laufbahn der Spieler: ab wie vielen Punkten welcher Rang kommt.', icon: 'up', permission: 'ECONOMY', words: 'rangpunkte beförderung' },
+      { key: 'booster', label: 'Booster und Belohnungen', about: 'Booster verschenken und sehen, wer welche hat.', icon: 'bolt', permission: 'BOOSTERS', words: 'geschenk tägliche belohnung' },
+      { key: 'missionen', label: 'Missionen', about: 'Woraus das Spiel die täglichen, wöchentlichen und monatlichen Aufgaben auslost.', icon: 'flag', permission: 'BOOSTERS', words: 'täglich wöchentlich monatlich quest' },
+      { key: 'auszeichnungen', label: 'Auszeichnungen', about: 'Medaillen, die Spieler für ihre Leistungen bekommen.', icon: 'star', permission: 'BOOSTERS', words: 'medaillen orden' },
+      { key: 'meilensteine', label: 'Meilensteine', about: 'Belohnungen für alle, wenn das Spiel eine neue Spielerzahl erreicht.', icon: 'gift', permission: 'BOOSTERS', words: 'danke discord' },
+      { key: 'creator', label: 'Creator-Codes', about: 'Codes, mit denen Content Creator neue Spieler werben.', icon: 'share', permission: 'CREATORS', words: 'werbung code content' },
     ],
   },
   {
     key: 'betrieb', label: 'Betrieb', pages: [
-      { key: 'system', label: 'System', icon: 'sliders', permission: 'SYSTEM', words: 'einstellungen konfiguration' },
-      { key: 'server', label: 'Server und KI', icon: 'windows', words: 'neustart tls smtp bot elevenlabs' },
-      { key: 'spenden', label: 'Spendenseite', icon: 'coins', words: 'donation geld paypal website unterstützen adresse subdomain' },
-      { key: 'team', label: 'Team und Rechte', icon: 'shield', words: 'rollen admin moderator support' },
-      { key: 'audit', label: 'Audit-Log', icon: 'search', permission: 'AUDIT', words: 'protokoll wer hat was geändert' },
+      { key: 'system', label: 'System', about: 'Regeln des Spiels, Wartung und Sicherungen.', icon: 'sliders', permission: 'SYSTEM', words: 'einstellungen konfiguration' },
+      { key: 'server', label: 'Server und KI', about: 'Dienste, Anbindungen und Updates. Nur für den Owner.', icon: 'windows', words: 'neustart tls smtp bot elevenlabs' },
+      { key: 'spenden', label: 'Spendenseite', about: 'Die öffentliche Seite für freiwillige Spenden, ohne Gegenleistung im Spiel.', icon: 'coins', words: 'donation geld paypal website unterstützen adresse subdomain' },
+      { key: 'team', label: 'Team und Rechte', about: 'Wer zum Team gehört und was jeder Rang darf.', icon: 'shield', words: 'rollen admin moderator support' },
+      { key: 'audit', label: 'Audit-Log', about: 'Wer wann was geändert hat. Einträge lassen sich nicht löschen.', icon: 'search', permission: 'AUDIT', words: 'protokoll wer hat was geändert' },
     ],
   },
 ]

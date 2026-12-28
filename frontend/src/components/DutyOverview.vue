@@ -4,7 +4,7 @@ import { useGame } from '@/game'
 import { api } from '@/lib/api'
 import { dutyDay, secondsText } from '@/lib/duties'
 import { formatClock, formatDuration } from '@/lib/format'
-import type { Building, Duty } from '@/lib/types'
+import type { Building, Duty, Watch } from '@/lib/types'
 
 /** Dienstplan einer Wache mit Ehrenamtlichen: Während des Dienstes rückt sie am schnellsten aus. */
 const props = defineProps<{ building: Building }>()
@@ -13,6 +13,14 @@ const duties = ref<Duty[]>([])
 watch(() => [props.building.id, props.building.duty], async () => {
   duties.value = (await game.attempt(() => api.duties(props.building.id))) ?? []
 }, { immediate: true })
+
+const watches = ref<Watch[]>([])
+const loadWatch = async () => { watches.value = (await game.attempt(() => api.watch(props.building.id))) ?? [] }
+/** Neu laden, wenn jemand ausrückt oder zurückkommt und wenn der Dienst wechselt. */
+const moved = computed(() => [...game.vehicles.values()].filter((v) => v.buildingId === props.building.id).map((v) => `${v.id}${v.status}`).join())
+const changes = computed(() => !!watches.value[0] && time(watches.value[0].until) <= game.now)
+watch([() => props.building.id, moved], loadWatch, { immediate: true })
+watch(changes, (due) => { if (due) void loadWatch() })
 
 const time = (iso: string) => new Date(iso).getTime()
 const coming = computed(() => duties.value.filter((d) => time(d.to) > game.now))
@@ -37,6 +45,16 @@ const running = computed(() => !!next.value && time(next.value.from) <= game.now
         <span>{{ formatClock(duty.from) }} bis {{ formatClock(duty.to) }} Uhr</span>
       </li>
     </ul>
+    <template v-if="watches.length">
+      <h3>Führungsdienst</h3>
+      <p class="muted">Eine Führungskraft ist immer auf der Wache, reihum. Ihr Führungsfahrzeug rückt so schnell aus wie im Dienst.</p>
+      <ul class="watch">
+        <li v-for="w in watches" :key="w.training">
+          <span><strong :class="{ on: w.name }">{{ w.name ?? 'Niemand mit dieser Ausbildung frei' }}</strong><small>{{ w.training }} für {{ w.vehicles.join(', ') }}</small></span>
+          <span>bis {{ dutyDay(w.until, game.now) }}, {{ formatClock(w.until) }} Uhr<small v-if="w.next">danach {{ w.next }}</small></span>
+        </li>
+      </ul>
+    </template>
   </div>
 </template>
 
@@ -50,4 +68,8 @@ dd { margin: 0; }
 .now dd { font-weight: 600; color: #fff; }
 ul { max-width: 460px; margin: 0; padding: 0; list-style: none; }
 li { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; border-top: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+.watch { max-width: 620px; }
+.watch span { min-width: 0; overflow-wrap: anywhere; }
+.watch span + span { text-align: right; }
+.watch small { display: block; color: var(--text-muted); }
 </style>

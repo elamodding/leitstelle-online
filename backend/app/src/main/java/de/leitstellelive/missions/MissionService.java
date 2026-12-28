@@ -479,14 +479,13 @@ public class MissionService {
                     }
                 }
                 radio.send(userId, trip.vehicle.id(), missionId, 3,
-                        radio.line(delay == null || delay.kind() == Turnout.Kind.CREW ? "texts.radio.accepted"
+                        radio.line(delay == null || delay.kind() == Turnout.Kind.CREW || delay.kind() == Turnout.Kind.WATCH ? "texts.radio.accepted"
                                 : delay.kind() == Turnout.Kind.DUTY ? "texts.radio.duty" : "texts.radio.turnout"));
                 events.publishEvent(new VehicleChanged(userId, trip.vehicle.id()));
                 alarmed.add(trip.vehicle.id());
             }
             draws.forEach((station, ids) -> {
-                // Alle Fahrzeuge einer Wache mit Ehrenamtlichen warten gleich lang.
-                Turnout.Delay delay = delays.get(ids.get(0));
+                Turnout.Delay delay = Turnout.shared(delays, ids);
                 turnout.attend(station, alarmedAt, delay, crews.draw(station, vehicles.findAll(ids),
                         delay != null && delay.kind() == Turnout.Kind.DUTY));
             });

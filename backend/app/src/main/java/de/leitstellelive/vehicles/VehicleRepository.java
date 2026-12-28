@@ -220,6 +220,11 @@ public class VehicleRepository {
                 .query(this::map).list();
     }
 
+    public List<Vehicle> ofBuildings(Collection<Long> buildingIds) {
+        return buildingIds.isEmpty() ? List.of()
+                : db.sql(SELECT + "WHERE building_id IN (:ids) ORDER BY id").param("ids", buildingIds).query(this::map).list();
+    }
+
     public List<Vehicle> findAll(Collection<Long> ids) {
         return ids.isEmpty() ? List.of()
                 : db.sql(SELECT + "WHERE id IN (:ids) ORDER BY id").param("ids", ids).query(this::map).list();

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { changesOf } from '../audit'
+import { changesOf, fieldName } from '../audit'
 import type { AuditEntry } from '../types'
 
 /** Begründung und geänderte Felder eines Eintrags im Audit-Log. */
@@ -21,7 +21,7 @@ const cut = computed(() => changes.value.length > SHOWN || changes.value.some((c
   <p v-if="entry.reason">„{{ entry.reason }}“</p>
   <ul v-if="changes.length">
     <li v-for="change in shown" :key="change.key">
-      <span class="muted">{{ change.key }}:</span>{{ ' ' }}
+      <span class="muted">{{ fieldName(change.key) }}:</span>{{ ' ' }}
       <template v-if="change.before !== undefined"><s>{{ short(change.before) }}</s>{{ ' → ' }}</template>{{ change.after === undefined ? 'entfernt' : short(change.after) }}
     </li>
   </ul>

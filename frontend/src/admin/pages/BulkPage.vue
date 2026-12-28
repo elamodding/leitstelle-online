@@ -4,6 +4,8 @@ import BaseDialog from '@/components/BaseDialog.vue'
 import { formatNumber } from '@/lib/format'
 import { trainingName } from '@/lib/staff'
 import { adminApi } from '../api'
+import EmptyNote from '../components/EmptyNote.vue'
+import PageTitle from '../components/PageTitle.vue'
 import TargetSearch from '../components/TargetSearch.vue'
 import { formatStamp } from '../dates'
 import { useAdmin } from '../store'
@@ -89,7 +91,7 @@ async function start() {
 
 <template>
   <section class="page">
-    <div class="page-head"><h1>Massenaktionen</h1></div>
+    <div class="page-head"><PageTitle /></div>
     <form class="box" @submit.prevent="check">
       <div class="fields">
         <label class="field">Aktion
@@ -146,7 +148,7 @@ async function start() {
             <td>{{ run.createdBy ?? '–' }}</td>
             <td>{{ summary(run.request) }}<small v-if="run.request.handled" class="muted"> ({{ run.request.text }})</small></td>
             <td>{{ run.request.allianceId === undefined ? 'Alle' : `Verbund Nr. ${run.request.allianceId}` }}</td>
-            <td>
+            <td class="progress">
               <progress :max="run.total" :value="run.done + run.skipped" :aria-label="`Fortschritt Lauf ${run.id}`" />
               {{ formatNumber(run.done + run.skipped) }} / {{ formatNumber(run.total) }}
             </td>
@@ -156,6 +158,10 @@ async function start() {
         </tbody>
       </table>
     </div>
-    <p v-else-if="runs" class="empty">Noch keine Läufe.</p>
+    <EmptyNote v-else-if="runs" icon="people" title="Noch keine Massenaktion">Hier siehst du danach, wie weit ein Lauf ist und wen er übersprungen hat.</EmptyNote>
   </section>
 </template>
+
+<style scoped>
+.progress { white-space: nowrap; font-variant-numeric: tabular-nums; }
+</style>

@@ -108,7 +108,7 @@ async function save() {
       <label v-if="game.has('graphicPacks')" class="check"><input v-model="foreignDesigns" type="checkbox" /> Symbole, Banner und Fahrzeugbilder der Verbundsmitglieder zeigen</label>
       <PlayStyleFields v-model:calls="calls" v-model:reports="reports" />
       <label class="check"><input v-model="autoTransport" type="checkbox" /> Leichtverletzte und Krankentransporte fahren ohne Sprechwunsch ins nächste passende Krankenhaus</label>
-      <label v-if="game.has('onlineList')" class="check"><input v-model="showOnline" type="checkbox" /><span>Anderen zeigen, dass ich online bin <small class="muted">Sonst zählst du unter „Übersicht“ → „Online“ mit, dein Name steht aber nicht da.</small></span></label>
+      <label v-if="game.has('onlineList')" class="check"><input v-model="showOnline" type="checkbox" /><span>Anderen zeigen, dass ich online bin <small class="muted">Sonst zählst du unter „Kontakte“ → „Online“ mit, dein Name steht aber nicht da.</small></span></label>
       <label class="check"><input type="checkbox" :checked="game.sound" @change="game.toggleSound" /> Ton bei neuen Einsätzen und Notrufen (nur auf diesem Gerät)</label>
       <label class="check"><input type="checkbox" :checked="game.requestSound" @change="game.toggleRequestSound" /> Ton bei neuen Sprechwünschen (nur auf diesem Gerät)</label>
       <label class="check"><input type="checkbox" :checked="game.chatSound" @change="game.toggleChatSound" /> Ton bei neuen Chatnachrichten (nur auf diesem Gerät)</label>

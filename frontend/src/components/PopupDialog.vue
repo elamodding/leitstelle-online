@@ -1,22 +1,41 @@
 <script setup lang="ts">
-import type { Popup } from '@/lib/types'
+import { computed, ref } from 'vue'
+import { answered, emptyAnswer } from '@/lib/feedback'
+import type { Popup, PopupAnswer } from '@/lib/types'
 import BaseDialog from './BaseDialog.vue'
+import FeedbackQuestion from './FeedbackQuestion.vue'
 import FormattedText from './FormattedText.vue'
 
-/** Nachricht des Teams. Der Admin-Bereich zeigt damit auch die Vorschau. */
-defineProps<{ popup: Omit<Popup, 'id' | 'round'> }>()
+/** Nachricht des Teams, auf Wunsch mit einer Frage. Der Admin-Bereich zeigt damit auch die Vorschau. `send` meldet, ob die Antwort ankam. */
+const props = defineProps<{ popup: Omit<Popup, 'id' | 'round'>; send?: (answer: PopupAnswer) => Promise<boolean> }>()
 const emit = defineEmits<{ close: [] }>()
+const answer = ref(emptyAnswer())
+const busy = ref(false)
+const ready = computed(() => !!props.popup.question && answered(props.popup.question, answer.value))
+
+async function submit() {
+  busy.value = true
+  const sent = props.send ? await props.send(answer.value) : true
+  busy.value = false
+  if (sent) emit('close')
+}
 </script>
 
 <template>
   <BaseDialog :title="popup.title" @close="emit('close')">
     <template #title>
-      <div class="head" :class="{ warning: popup.level === 'WARNING' }"><small>{{ popup.level === 'WARNING' ? 'Wichtig, vom Team' : 'Nachricht vom Team' }}</small><h2>{{ popup.title }}</h2></div>
+      <div class="head" :class="{ warning: popup.level === 'WARNING' }"><small>{{ popup.level === 'WARNING' ? 'Wichtig, vom Team' : popup.question ? 'Das Team möchte deine Meinung wissen' : 'Nachricht vom Team' }}</small><h2>{{ popup.title }}</h2></div>
     </template>
     <div class="text"><FormattedText :text="popup.text" /></div>
+    <FeedbackQuestion v-if="popup.question" v-model="answer" :question="popup.question" />
     <template #footer>
-      <a v-if="popup.button && popup.link" class="btn btn-primary" :href="popup.link" target="_blank" rel="noopener noreferrer" @click="emit('close')">{{ popup.button }}</a>
-      <button class="btn" :class="{ 'btn-primary': !popup.link }" @click="emit('close')">Verstanden</button>
+      <!-- Mit einer Frage bleibt das Fenster offen, sonst ginge die Antwort verloren. -->
+      <a v-if="popup.button && popup.link" class="btn" :class="{ 'btn-primary': !popup.question }" :href="popup.link" target="_blank" rel="noopener noreferrer" @click="popup.question || emit('close')">{{ popup.button }}</a>
+      <template v-if="popup.question">
+        <button class="btn" @click="emit('close')">Nicht antworten</button>
+        <button class="btn btn-primary" :disabled="busy || !ready" @click="submit">Antwort senden</button>
+      </template>
+      <button v-else class="btn" :class="{ 'btn-primary': !popup.link }" @click="emit('close')">Verstanden</button>
     </template>
   </BaseDialog>
 </template>

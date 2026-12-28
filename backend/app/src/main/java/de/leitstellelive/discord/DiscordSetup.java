@@ -92,6 +92,9 @@ final class DiscordSetup {
     static final String MOD_LOG = "channel:modlog";
     /** Nur für das Team, hier stehen Namen neuer Konten. */
     static final String SIGNUPS = "channel:signups";
+    static final String FEEDBACK = "channel:feedback";
+    static final String FEEDBACK_NAME = "⭐┃feedback";
+    static final String FEEDBACK_TOPIC = "Was Spieler auf Fragen in Pop-ups antworten";
     static final String JOINS = "channel:joins";
     static final String LINK = "channel:link";
     static final String HALL = "channel:hall";
@@ -398,6 +401,9 @@ final class DiscordSetup {
                 settings.startSignups();
             }
             channel(SIGNUPS, logs, "🆕┃registrierungen", "Wer sich im Spiel neu registriert hat", Access.TEAM, false);
+        }
+        if (options.feedback()) {
+            channel(FEEDBACK, logs, FEEDBACK_NAME, FEEDBACK_TOPIC, Access.TEAM, false);
         }
     }
 

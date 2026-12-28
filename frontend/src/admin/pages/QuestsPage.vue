@@ -4,7 +4,10 @@ import { formatNumber } from '@/lib/format'
 import { METRIC_NAME } from '@/lib/quests'
 import type { QuestMetric } from '@/lib/types'
 import { adminApi } from '../api'
+import SaveBar from '../components/SaveBar.vue'
 import ConfirmButton from '../components/ConfirmButton.vue'
+import HelpNote from '../components/HelpNote.vue'
+import PageTitle from '../components/PageTitle.vue'
 import TabBar from '../components/TabBar.vue'
 import { trackProblem } from '../quests'
 import { useAdmin } from '../store'
@@ -58,21 +61,18 @@ const problem = computed(() => {
 
 <template>
   <section class="page">
-    <div class="page-head"><h1>Missionen</h1></div>
+    <div class="page-head"><PageTitle /></div>
     <p v-if="data && !data.enabled" role="alert">Missionen sind zurzeit abgeschaltet. Einschalten kannst du sie unter „System“ bei den Funktionen.</p>
-    <p class="muted">Aus diesen Listen bekommt jeder Spieler seine eigene Auswahl: neue um Mitternacht, montags und am Monatsersten. Was jemand nicht schaffen kann, wird nicht ausgewählt, zum Beispiel Rettungsdienst ohne eigenes Rettungsfahrzeug. Änderungen gelten ab dem nächsten Zeitraum, laufende Missionen bleiben, wie sie sind.</p>
+    <HelpNote>Aus diesen Listen bekommt jeder Spieler seine eigene Auswahl: neue um Mitternacht, montags und am Monatsersten. Was jemand nicht schaffen kann, wird nicht ausgewählt, zum Beispiel Rettungsdienst ohne eigenes Rettungsfahrzeug. Änderungen gelten ab dem nächsten Zeitraum, laufende Missionen bleiben, wie sie sind.</HelpNote>
     <TabBar :tabs="tabs" :tab="tab" :counts="counts" soft @open="open($event as typeof tab)" />
     <form v-if="plan" @submit.prevent="send('Missionen gespeichert', () => adminApi.saveQuests(plan!))">
       <section :key="t.key" class="box">
         <p v-if="stat(t.period)" class="muted">Zurzeit: {{ formatNumber(stat(t.period)!.players) }} Spieler, {{ formatNumber(stat(t.period)!.done) }} von {{ formatNumber(stat(t.period)!.quests) }} Missionen geschafft, {{ formatNumber(stat(t.period)!.claimed) }} abgeholt</p>
         <TrackFields v-model="plan[t.key]" :metrics="metrics" :max="MAX_QUESTS" :min="1" />
       </section>
-      <div class="actions">
-        <button class="btn btn-primary" :disabled="busy || !unsaved || !!problem">Speichern</button>
-        <button type="button" class="btn" :disabled="!unsaved" @click="show(data)">Änderungen verwerfen</button>
+      <SaveBar :changed="unsaved" :busy="busy" :problem="problem" @discard="show(data)">
         <ConfirmButton title="Zurücksetzen" text="Alle Missionen, Anzahlen und Belohnungen des Spiels wiederherstellen?" :disabled="busy" @confirm="send('Missionen zurückgesetzt', adminApi.resetQuests)">Auf Vorgabe zurücksetzen</ConfirmButton>
-        <span v-if="problem" class="muted" role="status">{{ problem }}</span>
-      </div>
+      </SaveBar>
     </form>
   </section>
 </template>

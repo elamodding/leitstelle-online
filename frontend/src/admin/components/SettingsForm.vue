@@ -4,6 +4,7 @@ import { formatNumber } from '@/lib/format'
 import { useAdmin } from '../store'
 import type { Setting, SettingValues } from '../types'
 import { useUnsaved } from '../unsaved'
+import SaveBar from './SaveBar.vue'
 
 /**
  * Formular für Spieleinstellungen: links die Gruppen, rechts die gewählte. Suche und „nur geänderte“ gehen über alle Gruppen.
@@ -120,11 +121,7 @@ async function submit() {
         <p v-if="!shownGroups.length" class="empty">{{ adjusted && !words.length ? 'Alles steht auf dem Standard.' : 'Keine passende Einstellung.' }}</p>
       </div>
     </div>
-    <div class="actions save" :class="{ open: changed }">
-      <button class="btn btn-primary" :disabled="busy || !changed">Speichern</button>
-      <button type="button" class="btn" :disabled="!changed" @click="draft = {}">Verwerfen</button>
-      <span class="muted" role="status">{{ changed ? `${changed} ${changed === 1 ? 'Änderung' : 'Änderungen'} noch nicht gespeichert` : '' }}</span>
-    </div>
+    <SaveBar :changed="changed" :busy="busy" @discard="draft = {}" />
   </form>
 </template>
 
@@ -132,7 +129,7 @@ async function submit() {
 .settings { display: grid; gap: 12px; }
 .search { width: min(320px, 100%); }
 .layout { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 14px; align-items: start; }
-nav { position: sticky; top: 8px; display: grid; max-height: calc(100vh - 150px); overflow: auto; background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--radius); }
+nav { position: sticky; top: 8px; display: grid; max-height: calc(100vh - 80px); overflow: auto; background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--radius); }
 nav button { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 7px 10px; background: none; border: 0; border-left: 3px solid transparent; color: var(--text); text-align: left; cursor: pointer; }
 nav button:hover { background: var(--hover); }
 nav [aria-current] { border-color: var(--accent); background: var(--surface-3); color: #fff; font-weight: 600; }
@@ -146,8 +143,6 @@ legend { padding: 0 4px; color: #fff; font-weight: 600; }
 .edited { border-left-color: #c98500; }
 .target { background: var(--surface-3); }
 .standard { font-size: 13px; }
-.save { position: sticky; bottom: 0; padding: 10px 0; background: var(--surface-1); }
-.save.open { border-top: 1px solid var(--line); }
 @media (max-width: 1000px) {
   .layout { grid-template-columns: minmax(0, 1fr); }
   nav { display: none; }

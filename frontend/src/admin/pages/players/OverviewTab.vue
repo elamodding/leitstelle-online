@@ -33,7 +33,7 @@ const tiles = computed(() => {
 
 <template>
   <FactTiles :tiles="tiles" @open="emit('open', $event)" />
-  <div class="boxes">
+  <div class="boxes pairs">
     <section class="box">
       <h2>Fakten</h2>
       <dl class="facts">
@@ -87,6 +87,7 @@ const tiles = computed(() => {
 
 <style scoped>
 .head h2 { margin-right: auto; }
+.pairs { grid-template-columns: repeat(auto-fit, minmax(min(480px, 100%), 1fr)); }
 .other { margin-right: 10px; }
 ul { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
 li { display: flex; justify-content: space-between; gap: 12px; overflow-wrap: anywhere; }

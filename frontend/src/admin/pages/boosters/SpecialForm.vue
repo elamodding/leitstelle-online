@@ -5,6 +5,7 @@ import { adminApi } from '../../api'
 import { fromLocalInput, toLocalInput } from '../../dates'
 import { useAdmin } from '../../store'
 import GiftFields from './GiftFields.vue'
+import PageTitle from '../../components/PageTitle.vue'
 
 const props = defineProps<{ reward?: SpecialReward }>()
 const emit = defineEmits<{ saved: [] }>()
@@ -37,8 +38,8 @@ async function save() {
 <template>
   <form class="page" @submit.prevent="save">
     <div class="page-head">
-      <button type="button" class="btn" @click="admin.go('booster', 'besondere')">Zurück zur Liste</button>
-      <h1>{{ reward ? reward.title : 'Neue besondere Belohnung' }}</h1>
+      
+      <PageTitle back="besondere" :title="reward ? reward.title : 'Neue besondere Belohnung'" />
     </div>
     <div class="box">
       <div class="fields">

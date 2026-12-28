@@ -5,6 +5,7 @@ import FormatField from '@/components/FormatField.vue'
 import { shrinkPicture } from '@/lib/tickets'
 import type { Article } from '@/lib/types'
 import { adminApi } from '../../api'
+import EmptyNote from '../../components/EmptyNote.vue'
 import ConfirmButton from '../../components/ConfirmButton.vue'
 import { formatStamp } from '../../dates'
 import { useAdmin } from '../../store'
@@ -109,7 +110,7 @@ async function remove(id: number) {
       </div>
       <FormattedText :text="item.text.length > 300 ? `${item.text.slice(0, 300)} …` : item.text" />
     </article>
-    <p v-if="!items.length" class="empty">Noch keine Neuigkeiten.</p>
+    <EmptyNote v-if="!items.length" icon="mail" title="Noch keine Neuigkeiten" />
   </template>
 </template>
 

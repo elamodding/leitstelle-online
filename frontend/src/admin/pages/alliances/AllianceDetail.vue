@@ -6,6 +6,7 @@ import type { RankDraft } from '@/lib/types'
 import { adminApi } from '../../api'
 import BuildingEditor from '../../components/BuildingEditor.vue'
 import FactTiles from '../../components/FactTiles.vue'
+import PageTitle from '../../components/PageTitle.vue'
 import TabBar from '../../components/TabBar.vue'
 import { useAdmin } from '../../store'
 import { useEntryTab } from '../../tabs'
@@ -77,9 +78,8 @@ async function saveRanks(ranks: RankDraft[], known: number[]) {
 <template>
   <section class="page">
     <div class="page-head">
-      <h1>{{ data ? `${data.name} [${data.tag}]` : 'Verbund' }}</h1>
+      <PageTitle :title="data ? `${data.name} [${data.tag}]` : 'Verbund'" />
       <span v-if="data" class="muted">Nr. {{ data.id }}, gegründet am {{ formatDate(data.createdAt) }}</span>
-      <button type="button" class="btn" @click="admin.go('verbuende')">Zurück</button>
     </div>
     <p v-if="!data" class="empty">{{ loading ? 'Wird geladen.' : 'Verbund nicht gefunden.' }}</p>
     <template v-else>

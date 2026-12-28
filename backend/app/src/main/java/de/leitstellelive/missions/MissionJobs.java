@@ -29,6 +29,7 @@ final class MissionJobs {
     static class VehicleArrivalHandler implements JobHandler {
 
         private final VehicleRepository vehicles;
+        private final VehicleService service;
         private final BuildingService buildings;
         private final StagingAreas staging;
         private final MissionService missions;
@@ -40,10 +41,11 @@ final class MissionJobs {
         private final ContainerService containers;
         private final TransactionTemplate tx;
 
-        VehicleArrivalHandler(VehicleRepository vehicles, BuildingService buildings, StagingAreas staging, MissionService missions,
+        VehicleArrivalHandler(VehicleRepository vehicles, VehicleService service, BuildingService buildings, StagingAreas staging, MissionService missions,
                               TransportService transports, PersonnelService personnel, CourseService courses, RefitService refits,
                               ContainerService containers, ApplicationEventPublisher events, TransactionTemplate tx) {
             this.vehicles = vehicles;
+            this.service = service;
             this.buildings = buildings;
             this.staging = staging;
             this.missions = missions;
@@ -75,6 +77,9 @@ final class MissionJobs {
                     vehicles.find(vehicleId).filter(v -> v.schoolTrip() && v.arriveAt() != null && !v.arriveAt().isAfter(Sql.now()))
                             .ifPresent(courses::arrive);
                 }
+            } else if (vehicle.status() == 3 && vehicle.missionId() == null) {
+                // Den Einsatz gibt es nicht mehr.
+                service.release(vehicle, Sql.now());
             } else if (vehicle.status() == 3) {
                 missions.arrive(vehicle.missionId(), vehicleId);
             } else if (vehicle.status() == 7) {

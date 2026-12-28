@@ -52,8 +52,13 @@ const pending = computed(() => (game.alliance
 const rewards = computed(() => game.world.events.filter((e) => canClaim(e)).length)
 const hasRewards = computed(() => (own.value && (game.world.events.length > 0 || game.has('dailyRewards') || game.world.rewards.specials.length > 0 || game.world.rewards.boostersEnabled)) || game.world.creator)
 
+/** Ungelesene Post und Freundschaftsanfragen. */
+const contacts = computed(() => (own.value ? game.inboxUnread : 0) + friends.incoming)
+const hasContacts = computed(() => own.value || friends.available || (game.has('onlineList') && !viewedPlayer))
+const hasSites = computed(() => !!(subsites.value.forum || subsites.value.wiki || subsites.value.news || subsites.value.donation))
+
 /** Aufgeklapptes Menü, immer nur eines. */
-type Group = 'rewards' | 'overview' | 'settings'
+type Group = 'planning' | 'stations' | 'rewards' | 'contacts' | 'help' | 'settings'
 const group = ref<Group>()
 const toggle = (key: Group) => (now: boolean) => {
   group.value = now ? key : undefined
@@ -86,13 +91,39 @@ onBeforeUnmount(() => document.removeEventListener('click', outside))
   <nav id="menu" class="rail" :class="{ open }" aria-label="Hauptmenü" @click="choose" @keydown.esc="open = false">
     <button type="button" class="item shut" @click.stop="shut"><UiIcon name="close" :size="20" /><span>Menü schließen</span></button>
     <button v-if="second.parts.map" class="item" data-guide="layers" title="Wachen, Grenzen, Abdeckung und mehr auf der Karte ein- und ausblenden" :aria-expanded="game.layerMenu" @click="game.layerMenu = !game.layerMenu"><UiIcon name="map" :size="20" /><span>Ebenen</span></button>
-    <button
+    <NavGroup v-if="all || game.aao.length || planned" icon="missions" label="Planung" guide="nav-planning" :count="offers" counted="neue Aufträge" :open="group === 'planning'" @update:open="toggle('planning')($event)">
+      <button class="item" data-guide="aao-open" title="Alarm- und Ausrückeordnung bearbeiten" @click="game.dialog = { kind: 'aao' }"><UiIcon name="bell" :size="20" /><span>AAO</span></button>
+      <button
+      v-if="!viewedPlayer && plans.available" class="item" title="Aufträge mit festem Beginn annehmen und Fahrzeuge einteilen"
+      :aria-label="offers ? `Aufträge, ${offers} neue` : 'Aufträge'" @click="game.dialog = { kind: 'plans' }"
+    >
+      <UiIcon name="calendar" :size="20" /><span>Aufträge</span><b v-if="offers">{{ offers }}</b>
+    </button>
+      <button v-if="!viewedPlayer && (game.has('patrols') || game.has('checkpoints') || game.has('exercises'))" class="item" title="Streifenfahrten, Kontrollstellen und Übungen" @click="game.dialog = { kind: 'plan' }"><UiIcon name="flag" :size="20" /><span>Streifen und Übungen</span></button>
+      <button v-if="!viewedPlayer" class="item" title="Alle Einsätze und was dir dafür noch fehlt" @click="game.dialog = { kind: 'possible' }"><UiIcon name="target" :size="20" /><span>Mögliche Einsätze</span></button>
+      <button v-if="own && game.has('ownMissions') && !viewedPlayer && !game.me?.practice" class="item" title="Einsätze selbst bauen und aus der Galerie übernehmen" @click="game.dialog = { kind: 'ownMissions' }"><UiIcon name="plus" :size="20" /><span>Eigene Einsätze</span></button>
+    </NavGroup>
+    <NavGroup v-if="all" icon="stations" label="Wachen" :open="group === 'stations'" @update:open="toggle('stations')($event)">
+      <button v-if="own && game.buildings.size && !viewedPlayer" class="item" title="Personal aller Wachen: wo noch Leute oder Ausbildungen fehlen" @click="game.dialog = { kind: 'staffing' }"><UiIcon name="stations" :size="20" /><span>Wachenübersicht</span></button>
+      <button v-if="own && center && !viewedPlayer && !game.me?.session" class="item" title="Disponenten, Regeln und Statistik deiner Leitstellen" @click="game.dialog = { kind: 'centers' }"><UiIcon name="radio" :size="20" /><span>Leitstellen</span></button>
+      <button v-if="own && clinics.available && hospital" class="item" title="Wie es in deinen Krankenhäusern läuft" @click="game.dialog = { kind: 'clinics' }"><UiIcon name="stations" :size="20" /><span>Kliniken</span></button>
+      <button v-if="own && game.world.globalSchools.length && !viewedPlayer && !game.me?.practice" class="item" title="Schulen für alle Spieler, Lehrgänge beginnen von selbst" @click="game.dialog = { kind: 'globalSchools' }"><UiIcon name="school" :size="20" /><span>Schulen</span></button>
+      <button v-if="own && bank.available" class="item" title="Kredit aufnehmen oder zurückzahlen" @click="game.dialog = { kind: 'bank' }"><UiIcon name="coins" :size="20" /><span>Bank</span></button>
+      <button class="item" title="Einsätze, Verdienst, Hilfsfrist und Rangliste" @click="game.dialog = { kind: 'statistics' }"><UiIcon name="chart" :size="20" /><span>Statistik</span></button>
+    </NavGroup>
+    <NavGroup v-if="hasRewards || quests.available" icon="gift" label="Belohnungen" :count="ready + rewards + (quests.available ? quests.ready : 0)" counted="bereit" :highlight="game.runningEvents.length > 0" :open="group === 'rewards'" @update:open="toggle('rewards')($event)">
+      <button
       v-if="quests.available" class="item" title="Tägliche, wöchentliche und monatliche Missionen"
       :aria-label="quests.ready ? `Missionen, ${quests.ready} geschafft` : 'Missionen'" @click="game.dialog = { kind: 'quests' }"
     >
       <UiIcon name="target" :size="20" /><span>Missionen</span><b v-if="quests.ready">{{ quests.ready }}</b>
     </button>
-    <NavGroup v-if="hasRewards" icon="gift" label="Belohnungen" :count="ready + rewards" counted="bereit" :highlight="game.runningEvents.length > 0" :open="group === 'rewards'" @update:open="toggle('rewards')($event)">
+      <button
+        v-if="own && (game.has('dailyRewards') || game.world.rewards.specials.length)" class="item" title="Tägliche und besondere Belohnungen"
+        :aria-label="ready ? `Boni, ${ready} bereit` : 'Boni'" @click="game.dialog = { kind: 'rewards' }"
+      >
+        <UiIcon name="calendar" :size="20" /><span>Boni</span><b v-if="ready">{{ ready }}</b>
+      </button>
       <button
         v-if="own && game.world.events.length" class="item" :class="{ event: game.runningEvents.length }"
         :aria-label="rewards ? `Events, ${rewards} Belohnungen bereit` : 'Events'" @click="game.dialog = { kind: 'events' }"
@@ -100,17 +131,12 @@ onBeforeUnmount(() => document.removeEventListener('click', outside))
         <UiIcon name="gift" :size="20" /><span>Events</span><b v-if="rewards">{{ rewards }}</b>
       </button>
       <button
-        v-if="own && (game.has('dailyRewards') || game.world.rewards.specials.length)" class="item" title="Tägliche und besondere Belohnungen"
-        :aria-label="ready ? `Belohnungen, ${ready} bereit` : 'Belohnungen'" @click="game.dialog = { kind: 'rewards' }"
-      >
-        <UiIcon name="calendar" :size="20" /><span>Boni</span><b v-if="ready">{{ ready }}</b>
-      </button>
-      <button
         v-if="own && game.world.rewards.boostersEnabled" class="item" title="Gesammelte Booster ansehen und einlösen"
         :aria-label="stock ? `Booster, ${stock} gesammelt` : 'Booster'" @click="game.dialog = { kind: 'boosters' }"
       >
         <UiIcon name="bolt" :size="20" /><span>Booster</span><b v-if="stock" class="stock">{{ stock }}</b>
       </button>
+      <button v-if="own && game.has('medals') && !viewedPlayer" class="item" title="Deine Auszeichnungen und was noch fehlt" @click="game.dialog = { kind: 'medals' }"><UiIcon name="star" :size="20" /><span>Auszeichnungen</span></button>
       <button v-if="game.world.creator" class="item" title="Dein Creator-Code, Registrierungen und Belohnungen" @click="game.dialog = { kind: 'creator' }"><UiIcon name="share" :size="20" /><span>Creator</span></button>
     </NavGroup>
     <button v-if="game.me?.social && !viewedPlayer" class="item" title="Mit den Wachen eines anderen Accounts spielen" @click="game.dialog = { kind: 'social' }"><UiIcon name="people" :size="20" /><span>Sitzung</span></button>
@@ -120,39 +146,30 @@ onBeforeUnmount(() => document.removeEventListener('click', outside))
     >
       <UiIcon name="people" :size="20" /><span>Verbund</span><b v-if="pending">{{ pending }}</b>
     </button>
-    <button v-if="all || game.aao.length" class="item" data-guide="aao-open" title="Alarm- und Ausrückeordnung bearbeiten" @click="game.dialog = { kind: 'aao' }"><UiIcon name="bell" :size="20" /><span>AAO</span></button>
-    <button
-      v-if="(all || planned) && !viewedPlayer && plans.available" class="item" title="Aufträge mit festem Beginn annehmen und Fahrzeuge einteilen"
-      :aria-label="offers ? `Einsatzplanung, ${offers} neue Aufträge` : 'Einsatzplanung'" @click="game.dialog = { kind: 'plans' }"
-    >
-      <UiIcon name="calendar" :size="20" /><span>Planung</span><b v-if="offers">{{ offers }}</b>
-    </button>
-    <button v-if="all && !viewedPlayer && (game.has('patrols') || game.has('checkpoints') || game.has('exercises'))" class="item" title="Streifenfahrten, Kontrollstellen und Übungen" @click="game.dialog = { kind: 'plan' }"><UiIcon name="flag" :size="20" /><span>Ansetzen</span></button>
-    <NavGroup v-if="all" icon="chart" label="Übersicht" :count="friends.incoming" counted="Anfragen" :open="group === 'overview'" @update:open="toggle('overview')($event)">
-      <button class="item" title="Einsätze, Verdienst, Hilfsfrist und Rangliste" @click="game.dialog = { kind: 'statistics' }"><UiIcon name="chart" :size="20" /><span>Statistik</span></button>
-      <button v-if="!viewedPlayer" class="item" title="Alle Einsätze und was dir dafür noch fehlt" @click="game.dialog = { kind: 'possible' }"><UiIcon name="target" :size="20" /><span>Mögliche Einsätze</span></button>
-      <button v-if="own && game.has('ownMissions') && !viewedPlayer && !game.me?.practice" class="item" title="Einsätze selbst bauen und aus der Galerie übernehmen" @click="game.dialog = { kind: 'ownMissions' }"><UiIcon name="plus" :size="20" /><span>Eigene Einsätze</span></button>
-      <button v-if="own && game.buildings.size && !viewedPlayer" class="item" title="Personal aller Wachen: wo noch Leute oder Ausbildungen fehlen" @click="game.dialog = { kind: 'staffing' }"><UiIcon name="stations" :size="20" /><span>Wachenübersicht</span></button>
-      <button v-if="game.has('onlineList') && !viewedPlayer" class="item" title="Wer gerade spielt" @click="game.dialog = { kind: 'statistics', tab: 'online' }"><UiIcon name="people" :size="20" /><span>Online</span></button>
-      <button v-if="own && center && !viewedPlayer && !game.me?.session" class="item" title="Disponenten, Regeln und Statistik deiner Leitstellen" @click="game.dialog = { kind: 'centers' }"><UiIcon name="radio" :size="20" /><span>Leitstellen</span></button>
-      <button v-if="own && clinics.available && hospital" class="item" title="Wie es in deinen Krankenhäusern läuft" @click="game.dialog = { kind: 'clinics' }"><UiIcon name="stations" :size="20" /><span>Kliniken</span></button>
-      <button v-if="own && bank.available" class="item" title="Kredit aufnehmen oder zurückzahlen" @click="game.dialog = { kind: 'bank' }"><UiIcon name="coins" :size="20" /><span>Bank</span></button>
+    <NavGroup v-if="hasContacts && (all || contacts)" icon="chat" label="Kontakte" :count="contacts" counted="ungelesen oder offen" :open="group === 'contacts'" @update:open="toggle('contacts')($event)">
+      <button v-if="own" class="item" :aria-label="`Postfach, ${game.inboxUnread} ungelesen`" @click="game.dialog = { kind: 'inbox' }"><UiIcon name="mail" :size="20" /><span>Postfach</span><b v-if="game.inboxUnread">{{ game.inboxUnread }}</b></button>
       <button v-if="friends.available" class="item" title="Freunde und Anfragen" @click="game.dialog = { kind: 'friends' }"><UiIcon name="people" :size="20" /><span>Freunde</span><b v-if="friends.incoming">{{ friends.incoming }}</b></button>
-      <button v-if="own && game.has('medals') && !viewedPlayer" class="item" title="Deine Auszeichnungen und was noch fehlt" @click="game.dialog = { kind: 'medals' }"><UiIcon name="star" :size="20" /><span>Auszeichnungen</span></button>
-      <button v-if="own && game.world.globalSchools.length && !viewedPlayer && !game.me?.practice" class="item" title="Schulen für alle Spieler, Lehrgänge beginnen von selbst" @click="game.dialog = { kind: 'globalSchools' }"><UiIcon name="school" :size="20" /><span>Schulen</span></button>
+      <button v-if="game.has('onlineList') && !viewedPlayer" class="item" title="Wer gerade spielt" @click="game.dialog = { kind: 'statistics', tab: 'online' }"><UiIcon name="people" :size="20" /><span>Online</span></button>
     </NavGroup>
-    <button v-if="own && (all || game.inboxUnread)" class="item" :aria-label="`Postfach, ${game.inboxUnread} ungelesen`" @click="game.dialog = { kind: 'inbox' }"><UiIcon name="mail" :size="20" /><span>Post</span><b v-if="game.inboxUnread">{{ game.inboxUnread }}</b></button>
-    <a v-if="subsites.forum" class="item" :href="subsites.forum" target="_blank" rel="noopener" title="Das Forum in einem neuen Tab öffnen"><UiIcon name="chat" :size="20" /><span>Forum</span></a>
-    <a v-if="subsites.wiki" class="item" :href="subsites.wiki" target="_blank" rel="noopener" title="Das Wiki in einem neuen Tab öffnen"><UiIcon name="rules" :size="20" /><span>Wiki</span></a>
-    <a v-if="subsites.news" class="item" :href="subsites.news" target="_blank" rel="noopener" title="Die News-Seite in einem neuen Tab öffnen"><UiIcon name="bell" :size="20" /><span>News</span></a>
-    <a v-if="subsites.donation" class="item" :href="subsites.donation" target="_blank" rel="noopener" title="Leitstelle-Live freiwillig unterstützen, öffnet einen neuen Tab"><UiIcon name="coins" :size="20" /><span>Spenden</span></a>
-    <button
+    <NavGroup v-if="hasSites" icon="help" label="Hilfe" guide="help" :count="game.world.unreadTickets || game.newsUnread ? game.world.unreadTickets || 'neu' : 0" counted="" :open="group === 'help'" @update:open="toggle('help')($event)">
+      <button
+      class="item" :aria-label="game.world.unreadTickets ? `Hilfe, ${game.world.unreadTickets} neue Antworten` : game.newsUnread ? 'Hilfe, Neuigkeiten ungelesen' : 'Hilfe'"
+      @click="game.dialog = { kind: 'help', tab: game.world.unreadTickets ? 'tickets' : 'news' }"
+    >
+      <UiIcon name="help" :size="20" /><span>Hilfe und Neuigkeiten</span><b v-if="game.world.unreadTickets || game.newsUnread">{{ game.world.unreadTickets || 'neu' }}</b>
+    </button>
+      <a v-if="subsites.wiki" class="item" :href="subsites.wiki" target="_blank" rel="noopener" title="Das Wiki in einem neuen Tab öffnen"><UiIcon name="rules" :size="20" /><span>Wiki</span></a>
+      <a v-if="subsites.forum" class="item" :href="subsites.forum" target="_blank" rel="noopener" title="Das Forum in einem neuen Tab öffnen"><UiIcon name="chat" :size="20" /><span>Forum</span></a>
+      <a v-if="subsites.news" class="item" :href="subsites.news" target="_blank" rel="noopener" title="Die News-Seite in einem neuen Tab öffnen"><UiIcon name="bell" :size="20" /><span>News</span></a>
+      <a v-if="subsites.donation" class="item" :href="subsites.donation" target="_blank" rel="noopener" title="Leitstelle-Live freiwillig unterstützen, öffnet einen neuen Tab"><UiIcon name="coins" :size="20" /><span>Spenden</span></a>
+    </NavGroup>
+    <button v-else
       class="item" data-guide="help" :aria-label="game.world.unreadTickets ? `Hilfe, ${game.world.unreadTickets} neue Antworten` : game.newsUnread ? 'Hilfe, Neuigkeiten ungelesen' : 'Hilfe'"
       @click="game.dialog = { kind: 'help', tab: game.world.unreadTickets ? 'tickets' : 'news' }"
     >
       <UiIcon name="help" :size="20" /><span>Hilfe</span><b v-if="game.world.unreadTickets || game.newsUnread">{{ game.world.unreadTickets || 'neu' }}</b>
     </button>
-    <button v-if="game.simple" class="item more" :title="more ? 'Seltenes wieder einklappen' : 'Verbund, AAO und Übersicht'" @click="more = !more"><UiIcon :name="more ? 'up' : 'down'" :size="20" /><span>{{ more ? 'Weniger' : 'Mehr' }}</span></button>
+    <button v-if="game.simple" class="item more" :title="more ? 'Seltenes wieder einklappen' : 'Planung, Wachen, Verbund und Kontakte'" @click="more = !more"><UiIcon :name="more ? 'up' : 'down'" :size="20" /><span>{{ more ? 'Weniger' : 'Mehr' }}</span></button>
     <i class="space" />
     <a v-if="staff" class="item" href="/admin"><UiIcon name="shield" :size="20" /><span>Admin</span></a>
     <NavGroup icon="sliders" label="Einstellungen" :title="game.me?.name" :open="group === 'settings'" @update:open="toggle('settings')($event)">

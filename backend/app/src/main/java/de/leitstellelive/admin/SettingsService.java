@@ -321,6 +321,8 @@ class SettingsService implements KnowledgeSource {
                     "Anteil der Kreuzungen, an denen Leute auf dem Weg zur Wache Rot haben", Kind.FACTOR, 0, 1),
             system("Ehrenamtliche Wachen", "volunteer.minBreathing",
                     "Atemschutzgeräteträger, die ein Feuerwehrfahrzeug zum Ausrücken braucht", Kind.INTEGER, 0, 9),
+            system("Ehrenamtliche Wachen", "volunteer.watchHours",
+                    "So viele Stunden hat eine Führungskraft Führungsdienst, dann ist die nächste dran, 0 schaltet ihn ab", Kind.INTEGER, 0, 168),
             system("Ehrenamtliche Wachen", "volunteer.pauseMinutes",
                     "Minuten im Status 6, wenn sich keine Besatzung findet", Kind.INTEGER, 1, 120),
             system("Ehrenamtliche Wachen", "volunteer.switchHours",

@@ -4,7 +4,10 @@ import { inviteLink, isEmpty, rewardText } from '@/creator'
 import { formatNumber } from '@/lib/format'
 import type { CreatorPlan } from '@/lib/types'
 import { adminApi } from '../api'
+import EmptyNote from '../components/EmptyNote.vue'
 import ConfirmButton from '../components/ConfirmButton.vue'
+import HelpNote from '../components/HelpNote.vue'
+import PageTitle from '../components/PageTitle.vue'
 import { useAdmin } from '../store'
 import type { CreatorAdminCode, CreatorOverview } from '../types'
 import { useUnsaved } from '../unsaved'
@@ -55,9 +58,9 @@ async function savePlan() {
 <template>
   <CodeForm v-if="data && admin.id && (admin.id === 'neu' || edited)" :key="admin.id" :code="edited" :template="data.plan" :address="address" @saved="saved" @changed="load" />
   <section v-else class="page">
-    <div class="page-head"><h1>Creator-Codes</h1><button class="btn btn-primary" @click="admin.go('creator', 'neu')">Neuer Code</button></div>
+    <div class="page-head"><PageTitle /><button class="btn btn-primary" @click="admin.go('creator', 'neu')">Neuer Code</button></div>
     <p v-if="data && !data.enabled" role="alert">Creator-Codes sind zurzeit abgeschaltet. Einschalten kannst du sie unter „System“ bei den Funktionen.</p>
-    <p class="muted">Neue Spieler geben den Code bei der Registrierung ein oder öffnen den Link. Wer sich vor den Creator-Codes registriert hat, wird beim Öffnen der Seite gefragt, wie oft, steht unter „System“ bei „Start“.</p>
+    <HelpNote>Neue Spieler geben den Code bei der Registrierung ein oder öffnen den Link. Wer sich vor den Creator-Codes registriert hat, wird beim Öffnen der Seite gefragt, wie oft, steht unter „System“ bei „Start“.</HelpNote>
     <div v-if="data?.codes.length" class="scroll">
       <table class="table">
         <thead><tr><th>Code</th><th>Spieler</th><th class="num">Registrierungen</th><th class="num">Nächste Stufe</th><th>Neue Spieler bekommen</th><th>Stand</th><th /></tr></thead>
@@ -79,7 +82,7 @@ async function savePlan() {
         </tbody>
       </table>
     </div>
-    <p v-else-if="data" class="empty">Noch keine Codes.</p>
+    <EmptyNote v-else-if="data" icon="share" title="Noch keine Codes">Mit „Neuer Code“ gibst du einem Creator seinen eigenen Code und Link.</EmptyNote>
 
     <section class="box">
       <div class="page-head">
@@ -100,6 +103,6 @@ async function savePlan() {
 
 <style scoped>
 .page-head h2 { margin-right: auto; }
-.tools { display: flex; flex-wrap: wrap; gap: 4px; min-width: 210px; }
+.tools { display: flex; gap: 4px; justify-content: flex-end; }
 form { display: grid; gap: 14px; }
 </style>

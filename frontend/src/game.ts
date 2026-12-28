@@ -52,7 +52,7 @@ import type {
   Mission,
   OwnRequest,
   PlayerSettings,
-  Popup, Profile,
+  Popup, PopupAnswer, Profile,
   PublicConfig,
   RadioMessage,
   StagingArea, DroppedContainer,
@@ -787,6 +787,19 @@ export const useGame = defineStore('game', () => {
     api.readPopup(id).catch(() => undefined)
   }
 
+  /** Mit der Antwort gilt es auch als gelesen. */
+  async function answerPopup({ id, round }: Popup, answer: PopupAnswer) {
+    try {
+      await api.answerPopup(id, answer)
+      hiddenPopups.value = new Set(hiddenPopups.value).add(`${id}/${round}`)
+      toast('Danke für deine Antwort!', 'success')
+      return true
+    } catch (e) {
+      toast(e instanceof Error ? e.message : 'Die Antwort kam nicht an.', 'error')
+      return false
+    }
+  }
+
   function hideBanner(id: number) {
     hiddenBanners.value = new Set(hiddenBanners.value).add(id)
   }
@@ -939,7 +952,7 @@ export const useGame = defineStore('game', () => {
         break
       case 'friends.changed':
         useFriends().renew()
-        if (event.data.request) toast(`${event.data.request} möchte mit dir befreundet sein. Antworten kannst du unter „Übersicht“, „Freunde“.`)
+        if (event.data.request) toast(`${event.data.request} möchte mit dir befreundet sein. Antworten kannst du unter „Kontakte“, „Freunde“.`)
         break
       case 'medals.earned': {
         const { names, credits } = event.data
@@ -1481,6 +1494,6 @@ export const useGame = defineStore('game', () => {
     setTutorial, saveSettings, changeSettings, unsaved, openTransport, closeTransport, answerReport, canListen, listen, ambience, toggleAmbience, closeAfterAlarm, toggleCloseAfterAlarm, openPatient, closePatient, closeShop, closeVehicle, apply, vehicleRoles, schoolsVersion, trainings, aao, limits,
     alliance, allianceRequests, majorTemplates, chat, inboxUnread, promotion, reward, cheer, simple, notice, comrades, memberBuildings, comradeVehicles, looks, designs, loadDesigns, findVehicle, vehiclesAt, shownMissions, can, canBuild, isMine, mayAnswer, memberName,
     outdated, checkVersion, chatSound, toggleChatSound, requestSound, toggleRequestSound, voice, toggleVoice, phoneVoice, togglePhoneVoice, readyToTalk, pickUp, followCall, hearCaller, hearCrew, toggleAllianceRadio, world, has, buildingPrice, extensionPrice, removeVehicle, removeBuilding, levelPrice, buildSeconds, vehiclePrice, newsUnread,
-    setRewards, reportOf, statusOf, markNewsRead, ticketChange, banners, hideBanner, popup, closePopup, runningEvents, notes, noteOf, writeNote, ignored, ignorePlayer, shownChat, darkMap, deepMap, hills, largeVehicles, layerMenu, patrols, traffic,
+    setRewards, reportOf, statusOf, markNewsRead, ticketChange, banners, hideBanner, popup, closePopup, answerPopup, runningEvents, notes, noteOf, writeNote, ignored, ignorePlayer, shownChat, darkMap, deepMap, hills, largeVehicles, layerMenu, patrols, traffic,
   }
 })

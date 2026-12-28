@@ -2,6 +2,8 @@
 import { onMounted, ref } from 'vue'
 import { uploadedIcon } from '@/lib/icons'
 import { adminApi } from '../../api'
+import FileButton from '../../components/FileButton.vue'
+import EmptyNote from '../../components/EmptyNote.vue'
 import ConfirmButton from '../../components/ConfirmButton.vue'
 import { useAdmin } from '../../store'
 import type { Icon } from '../../types'
@@ -12,14 +14,12 @@ const icons = ref<Icon[]>()
 const name = ref('')
 const file = ref<File>()
 const busy = ref(false)
-/** Neuer Schlüssel leert das Dateifeld nach dem Hochladen. */
-const round = ref(0)
 
 onMounted(async () => (icons.value = await admin.attempt(adminApi.icons)))
 
-function pick(event: Event) {
-  file.value = (event.target as HTMLInputElement).files?.[0]
-  if (file.value && !name.value) name.value = file.value.name.replace(/\.\w+$/, '').slice(0, 60)
+function pick(picked: File) {
+  file.value = picked
+  if (!name.value) name.value = picked.name.replace(/\.\w+$/, '').slice(0, 60)
 }
 async function upload() {
   const image = file.value
@@ -35,7 +35,6 @@ async function upload() {
   icons.value = result
   name.value = ''
   file.value = undefined
-  round.value++
   admin.notify('Symbol hochgeladen')
 }
 async function remove(icon: Icon) {
@@ -48,7 +47,7 @@ async function remove(icon: Icon) {
     <h2>Symbol hochladen</h2>
     <p class="muted">PNG oder JPEG, höchstens 1 MB. Das Spiel verkleinert das Bild auf 96 × 96 Pixel. Lade nur Bilder hoch, an denen du die Rechte hast.</p>
     <div class="fields">
-      <label class="field">Datei <input :key="round" class="input" type="file" accept="image/png,image/jpeg" required @change="pick" /></label>
+      <div class="field">Datei <FileButton accept="image/png,image/jpeg" label="Bild auswählen" :file="file" @pick="pick" /></div>
       <label class="field">Name <input v-model="name" class="input" maxlength="60" required /></label>
     </div>
     <div class="actions"><button class="btn btn-primary" :disabled="busy || !file">Hochladen</button></div>
@@ -61,7 +60,7 @@ async function remove(icon: Icon) {
       <ConfirmButton small title="Löschen" :text="`„${icon.name}“ löschen?`" :disabled="icon.used > 0" @confirm="remove(icon)">Löschen</ConfirmButton>
     </li>
   </ul>
-  <p v-else-if="icons" class="empty">Noch keine eigenen Symbole.</p>
+  <EmptyNote v-else-if="icons" icon="palette" title="Noch keine eigenen Symbole" />
   <p class="muted">Zugewiesen werden Symbole unter „Inhalte“ bei Fahrzeug- und Gebäudetypen.</p>
 </template>
 

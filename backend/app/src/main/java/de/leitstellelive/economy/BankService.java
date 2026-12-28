@@ -79,7 +79,7 @@ public class BankService {
     public void requireNoCredit(long userId) {
         db.sql("SELECT id FROM users WHERE id = :user FOR UPDATE").param("user", userId).query(Long.class).single();
         if (open(userId, false).isPresent()) {
-            throw ApiException.conflict("Solange du einen Kredit abzahlst, geht das nicht. Zahle ihn zuerst unter „Übersicht“ → „Bank“ zurück.");
+            throw ApiException.conflict("Solange du einen Kredit abzahlst, geht das nicht. Zahle ihn zuerst unter „Wachen“ → „Bank“ zurück.");
         }
     }
 

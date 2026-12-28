@@ -346,7 +346,6 @@ class DiscordMirror {
     }
 
     private void send(TextChannel channel, Post post) {
-        // Der Spieler liest mit, Namen des Teams gehen ihn wie im Spiel nichts an.
         boolean team = post.kind == Kind.STAFF;
         boolean ai = post.kind == Kind.AI;
         List<FileUpload> files = new ArrayList<>();
@@ -372,7 +371,7 @@ class DiscordMirror {
     private void post(TextChannel channel, Post post, boolean team, boolean ai, List<FileUpload> files, boolean elsewhere) {
         String text = elsewhere ? DiscordTickets.cut(post.text, MAX_TEXT - 60) + "\n\n📎 Die Bilder dazu stehen im Spiel beim Ticket." : DiscordTickets.cut(post.text, MAX_TEXT);
         channel.sendMessageEmbeds(new EmbedBuilder().setColor(team ? DiscordEmbeds.GOOD : settings.options().rgb())
-                .setAuthor(DiscordTickets.cut(team ? "🎧 Team" : ai ? "🤖 KI-Hilfe" : post.kind == Kind.SYSTEM ? "ℹ️ Hinweis" : "🎮 " + post.author, 250))
+                .setAuthor(DiscordTickets.cut(team ? "🎧 " + post.author + " · Team" : ai ? "🤖 KI-Hilfe" : post.kind == Kind.SYSTEM ? "ℹ️ Hinweis" : "🎮 " + post.author, 250))
                 .setDescription(text.isBlank() ? null : text.strip()).setFooter(ai ? DiscordTicketHelp.FOOTER : null).setTimestamp(post.createdAt).build())
                 .addFiles(files).setAllowedMentions(Set.of()).complete();
     }

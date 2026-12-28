@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { adminApi } from '../../api'
+import SaveBar from '../../components/SaveBar.vue'
 import { useAdmin } from '../../store'
 import type { DiscordOptions, DiscordState } from '../../types'
 import DiscordConnect from './discord/DiscordConnect.vue'
@@ -107,11 +108,9 @@ async function save() {
       <DiscordQuestions v-else-if="page === 'fragen'" v-model="form" />
       <DiscordTikTok v-else-if="page === 'tiktok'" v-model="form" :ready="bot.status === 'ONLINE' && !!bot.server" :saved="state.options.tiktok" />
       <DiscordGuard v-else v-model="form" :content="!active || bot.content" />
-      <div class="actions sticky">
-        <button class="btn btn-primary" :disabled="busy || !changed">Speichern</button>
-        <button type="button" class="btn" :disabled="busy || !changed" @click="form = copy(state.options)">Verwerfen</button>
+      <SaveBar :changed="changed" :busy="busy" @discard="form = copy(state.options)">
         <button type="button" class="btn" :disabled="busy" @click="form = copy(state.defaults)">Alle Vorgaben eintragen</button>
-      </div>
+      </SaveBar>
     </form>
   </div>
 </template>
@@ -120,5 +119,4 @@ async function save() {
 .settings { display: grid; gap: 14px; }
 .settings :deep(p) { margin: 0; }
 .pages { margin-bottom: 14px; }
-.sticky { position: sticky; bottom: 0; padding: 0.75rem 0; background: var(--brand-black, #000); z-index: 1; }
 </style>

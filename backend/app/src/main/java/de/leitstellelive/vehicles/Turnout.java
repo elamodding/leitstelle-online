@@ -13,6 +13,7 @@ import de.leitstellelive.core.GameSettings;
 import de.leitstellelive.routing.LatLon;
 import de.leitstellelive.routing.Route;
 import de.leitstellelive.routing.RoutingClient;
+import de.leitstellelive.staff.StandbyLeaders;
 import de.leitstellelive.vehicles.VehicleRepository.Vehicle;
 import java.time.Duration;
 import java.time.Instant;
@@ -22,6 +23,7 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.concurrent.ThreadLocalRandom;
@@ -41,9 +43,9 @@ import org.springframework.transaction.annotation.Transactional;
 @Component
 public class Turnout {
 
-    /** Worauf ein Fahrzeug vor der Abfahrt wartet: Leute von zu Hause, Leute im Dienst oder die Wachbesatzung. */
+    /** Worauf ein Fahrzeug vor der Abfahrt wartet: Leute von zu Hause, Leute im Dienst, den Führungsdienst oder die Wachbesatzung. */
     public enum Kind {
-        HOME, DUTY, CREW
+        HOME, DUTY, WATCH, CREW
     }
 
     /**
@@ -86,13 +88,15 @@ public class Turnout {
     private final GameSettings settings;
     private final Catalog catalog;
     private final JdbcClient db;
+    private final StandbyLeaders standby;
 
-    Turnout(BuildingService buildings, RoutingClient routing, GameSettings settings, Catalog catalog, JdbcClient db) {
+    Turnout(BuildingService buildings, RoutingClient routing, GameSettings settings, Catalog catalog, JdbcClient db, StandbyLeaders standby) {
         this.buildings = buildings;
         this.routing = routing;
         this.settings = settings;
         this.catalog = catalog;
         this.db = db;
+        this.standby = standby;
     }
 
     /**
@@ -133,7 +137,7 @@ public class Turnout {
 
     /**
      * Ausrückzeiten für eine Alarmierung. Fahrzeuge einer Wache mit Ehrenamtlichen warten gemeinsam auf ihre Leute,
-     * hauptamtlich besetzte rücken einzeln aus. Fehlt = sofort. Sperrt die Wachen, also nach den Einsätzen und vor den
+     * hauptamtlich besetzte rücken einzeln aus. Das Führungsfahrzeug mit dem Führungsdienst fährt vor. Fehlt = sofort. Sperrt die Wachen, also nach den Einsätzen und vor den
      * Fahrzeugen aufrufen.
      */
     @Transactional(propagation = Propagation.MANDATORY)
@@ -158,12 +162,29 @@ public class Turnout {
                 leaving.get(id).forEach(v -> result.put(v.id(), delay));
             }
         }
+        led(stations, leaving, now).forEach(v -> result.put(v, new Delay(watch().roll(), Kind.WATCH)));
         Duration load = Duration.ofSeconds(settings.getLong("turnout.containerSeconds"));
         for (long id : containers(vehicles)) {
             Delay delay = result.getOrDefault(id, new Delay(Duration.ZERO, Kind.CREW));
             result.put(id, new Delay(delay.time, delay.kind, load));
         }
         return result;
+    }
+
+    /** Führungsfahrzeuge, die nicht auf die Leute von zu Hause warten. */
+    private Set<Long> led(Map<Long, Building> stations, Map<Long, List<Vehicle>> leaving, Instant now) {
+        return standby.led(leaving.entrySet().stream().filter(e -> range(stations.get(e.getKey())).kind == Kind.HOME)
+                .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue)), now);
+    }
+
+    private Range watch() {
+        return range("volunteer.duty", Kind.WATCH);
+    }
+
+    /** Worauf die Leute einer Wache mit Ehrenamtlichen für diese Fahrzeuge zusammen kommen. Der Führungsdienst wartet nicht auf sie. */
+    public static Delay shared(Map<Long, Delay> delays, Collection<Long> vehicles) {
+        List<Delay> all = vehicles.stream().map(delays::get).filter(Objects::nonNull).toList();
+        return all.stream().filter(d -> d.kind != Kind.WATCH).findFirst().orElse(all.isEmpty() ? null : all.get(0));
     }
 
     /**
@@ -236,11 +257,13 @@ public class Turnout {
         Map<Long, Duration> result = new HashMap<>();
         waiting(vehicles, stations, now).forEach((id, delay) -> result.put(id, delay.time));
         Map<Long, Double> alarms = alarmFactors(stations.values());
-        leaving(vehicles, stations, now).forEach((id, group) -> {
+        Map<Long, List<Vehicle>> leaving = leaving(vehicles, stations, now);
+        leaving.forEach((id, group) -> {
             Building station = stations.get(id);
             double alarm = alarms.getOrDefault(id, 1.0);
             group.forEach(v -> result.put(v.id(), Duration.ofSeconds(range(station, v).faster(alarm).mean())));
         });
+        led(stations, leaving, now).forEach(v -> result.put(v, Duration.ofSeconds(watch().mean())));
         Duration load = Duration.ofSeconds(settings.getLong("turnout.containerSeconds"));
         containers(vehicles).forEach(id -> result.merge(id, load, Duration::plus));
         return result;

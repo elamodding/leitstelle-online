@@ -6,8 +6,11 @@ import { MEDAL_METRIC, METAL, SHAPE, SYMBOL } from '@/lib/medals'
 import { ORG_NAMES } from '@/lib/orgs'
 import type { Medal } from '@/lib/types'
 import { adminApi } from '../api'
+import SaveBar from '../components/SaveBar.vue'
 import ConfirmButton from '../components/ConfirmButton.vue'
 import MoreButton from '../components/MoreButton.vue'
+import HelpNote from '../components/HelpNote.vue'
+import PageTitle from '../components/PageTitle.vue'
 import { fits, usePart } from '../lists'
 import { useAdmin } from '../store'
 import type { MedalOverview } from '../types'
@@ -58,17 +61,17 @@ const drop = (medal: Medal) => (medals.value = medals.value.filter((m) => m !== 
 
 <template>
   <section class="page">
-    <div class="page-head"><h1>Auszeichnungen</h1></div>
+    <div class="page-head"><PageTitle /></div>
     <p v-if="data && !data.enabled" role="alert">Auszeichnungen sind zurzeit abgeschaltet. Einschalten kannst du sie unter „System“ bei den Funktionen.</p>
-    <p class="muted">Das Spiel prüft alle zehn Minuten, wer ein Ziel erreicht hat, und verleiht die Auszeichnung mit den Credits. Verliehenes bleibt, auch wenn du das Ziel später änderst. Entfernst du eine Auszeichnung, verschwindet sie aus allen Profilen. Von Hand verleihen kannst du sie beim Spieler unter „Auszeichnungen“.</p>
+    <HelpNote>Das Spiel prüft alle zehn Minuten, wer ein Ziel erreicht hat, und verleiht die Auszeichnung mit den Credits. Verliehenes bleibt, auch wenn du das Ziel später änderst. Entfernst du eine Auszeichnung, verschwindet sie aus allen Profilen. Von Hand verleihen kannst du sie beim Spieler unter „Auszeichnungen“.</HelpNote>
     <form v-if="data" @submit.prevent="send('Auszeichnungen gespeichert', () => adminApi.saveMedals(medals))">
-      <div class="actions">
+      <div class="filters">
         <input v-model="search" class="input" type="search" placeholder="Suchen" aria-label="Auszeichnungen durchsuchen" />
         <select v-model="org" class="input" aria-label="Organisation"><option value="">Alle Organisationen</option><option v-for="(name, key) in ORG_NAMES" :key="key" :value="key">{{ name }}</option></select>
         <select v-model="metal" class="input" aria-label="Metall"><option value="">Alle Metalle</option><option v-for="(m, key) in METAL" :key="key" :value="key">{{ m.name }}</option></select>
         <select v-model="way" class="input" aria-label="Vergabe"><option value="">Jede Vergabe</option><option value="auto">Von selbst</option><option value="manual">Nur von Hand</option></select>
         <button type="button" class="btn" :disabled="medals.length >= MAX" @click="add">Auszeichnung hinzufügen</button>
-        <span class="muted">{{ shown.length === medals.length ? medals.length : `${shown.length} von ${medals.length}` }} Auszeichnungen</span>
+        <span class="amount">{{ shown.length === medals.length ? medals.length : `${shown.length} von ${medals.length}` }} Auszeichnungen</span>
       </div>
       <details v-for="medal in part" :key="medal.key" class="box" :open="!medal.name || undefined">
         <summary><MedalBadge :medal="medal" :size="40" /><b>{{ medal.name || 'Neue Auszeichnung' }}</b><span class="muted">{{ MEDAL_METRIC[medal.metric] }}{{ medal.metric === 'MANUAL' ? '' : `: ${formatNumber(medal.target || 0)}` }}, {{ formatNumber(data.holders[medal.key] ?? 0) }} Spieler</span></summary>
@@ -95,19 +98,15 @@ const drop = (medal: Medal) => (medals.value = medals.value.filter((m) => m !== 
       </details>
       <p v-if="!shown.length" class="empty">Keine passt dazu.</p>
       <MoreButton :rest="rest" :step="step" @more="more" />
-      <div class="actions bar">
-        <button class="btn btn-primary" :disabled="busy || !unsaved || medals.some((m) => !m.name.trim())">Speichern</button>
-        <button type="button" class="btn" :disabled="!unsaved" @click="show(data)">Änderungen verwerfen</button>
+      <SaveBar :changed="unsaved" :busy="busy" :problem="medals.some((m) => !m.name.trim()) ? 'Eine Auszeichnung hat noch keinen Namen.' : ''" @discard="show(data)">
         <ConfirmButton title="Zurücksetzen" text="Alle Auszeichnungen des Spiels wiederherstellen? Eigene verschwinden aus den Profilen." :disabled="busy" @confirm="send('Auszeichnungen zurückgesetzt', adminApi.resetMedals)">Auf Vorgabe zurücksetzen</ConfirmButton>
-      </div>
+      </SaveBar>
     </form>
   </section>
 </template>
 
 <style scoped>
 form { display: grid; gap: 10px; }
-.actions .input { width: auto; }
 summary { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; cursor: pointer; }
 .fields { margin-top: 12px; }
-.bar { position: sticky; bottom: 0; padding: 10px 0; background: var(--surface-1); }
 </style>

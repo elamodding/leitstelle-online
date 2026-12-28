@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PageTitle from '../components/PageTitle.vue'
 import TabBar from '../components/TabBar.vue'
 import { useTab } from '../tabs'
 import CallsignEditor from './texts/CallsignEditor.vue'
@@ -12,7 +13,7 @@ const { tabs, tab, open } = useTab('texte')
 
 <template>
   <section class="page">
-    <div class="page-head"><h1>Texte und Symbole</h1></div>
+    <div class="page-head"><PageTitle /></div>
     <TabBar :tabs="tabs" :tab="tab" @open="open($event as typeof tab)" />
     <TextEditor v-if="tab === 'bausteine'" />
     <CallsignEditor v-else-if="tab === 'funkrufnamen'" />

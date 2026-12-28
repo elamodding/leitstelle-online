@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { effectScope, nextTick, ref } from 'vue'
 import { targetPage } from '@/admin/audit'
-import { fits, usePart } from '@/admin/lists'
+import { evenColumns, fits, usePart } from '@/admin/lists'
 import type { AuditEntry } from '@/admin/types'
 
 describe('Listen im Admin-Bereich', () => {
@@ -9,6 +9,13 @@ describe('Listen im Admin-Bereich', () => {
     expect(fits('nord  FEUER', 'Feuerwache Nord', undefined)).toBe(true)
     expect(fits('nord süd', 'Feuerwache Nord')).toBe(false)
     expect(fits('', 'egal')).toBe(true)
+  })
+
+  it('füllt die Reihen mit Kacheln gleichmäßig', () => {
+    expect(evenColumns(0, 4)).toBe(1)
+    expect(evenColumns(3, 4)).toBe(3)
+    expect(evenColumns(6, 4)).toBe(3)
+    expect(evenColumns(8, 4)).toBe(4)
   })
   it('zeigt lange Listen stückweise und nach einer neuen Suche wieder von vorn', async () => {
     const search = ref('')

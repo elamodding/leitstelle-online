@@ -308,7 +308,7 @@ const badges = computed<Partial<Record<string, number>>>(() => ({
 
     <VideoWindow v-if="!secondRole && videoPlace.open && videoAllowed" :key="videoKey" />
     <!-- Erst nach dem Einrichten, und nicht mitten im Aussuchen eines Platzes auf der Karte. -->
-    <PopupDialog v-if="game.popup && !secondRole && !viewedPlayer && !setup && !game.placing && !guide.running" :key="`n${game.popup.id}/${game.popup.round}`" :popup="game.popup" @close="game.closePopup(game.popup)" />
+    <PopupDialog v-if="game.popup && !secondRole && !viewedPlayer && !setup && !game.placing && !guide.running" :key="`n${game.popup.id}/${game.popup.round}`" :popup="game.popup" :send="(answer) => game.answerPopup(game.popup!, answer)" @close="game.popup && game.closePopup(game.popup)" />
     <DialogOverlay />
     <template v-if="!secondRole"><RankUpCard /><CheerCard /></template>
     <SetupDialog v-if="setup" />
