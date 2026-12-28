@@ -42,7 +42,7 @@ async function plan(at: string | null) {
     <div class="actions">
       <ConfirmButton
         v-if="release?.newer && release.latest !== version" title="Update starten" :disabled="busy"
-        text="Der Server legt ein Backup an, lädt die neue Version von GitHub und startet das Spiel neu. Alle offenen Einsätze werden danach einmal beendet, wenn das unter „System“ → „Updates“ eingeschaltet ist. Vergütet werden die in Bearbeitung. Es ist dabei einige Minuten nicht erreichbar, mit neuen Straßendaten auch länger. Startet die neue Version nicht, kommt die alte zurück."
+        text="Der Server legt ein Backup an, lädt die neue Version von GitHub und startet das Spiel neu. Ist das unter „System“ → „Updates“ eingeschaltet, werden offene Einsätze danach einmal beendet, außer Großlagen und globalen Lagen. Bezahlt wird die geleistete Arbeit. Es ist dabei einige Minuten nicht erreichbar, mit neuen Straßendaten auch länger. Startet die neue Version nicht, kommt die alte zurück."
         @confirm="emit('start')"
       >
         Version {{ release.latest }} installieren

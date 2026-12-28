@@ -40,12 +40,13 @@ public class BulkService implements JobHandler {
      * @param text       Begründung oder Text der Nachricht
      * @param reward     beendete Einsätze werden voll vergütet, {@code null} bei anderen Aktionen
      * @param handled    mit {@code reward}: vergütet wird nur die geleistete Arbeit, wie nach einem Update
+     * @param keepMajor  Großlagen eines Verbunds und globale Lagen bleiben offen, Einsätze eines Verbandsevents nicht
      */
     public record Request(Action action, Long allianceId, long amount, String training, String title, String text,
-                          Long rankFrom, Long rankTo, List<Long> userIds, Boolean reward, Boolean handled) {
+                          Long rankFrom, Long rankTo, List<Long> userIds, Boolean reward, Boolean handled, Boolean keepMajor) {
         public Request(Action action, Long allianceId, long amount, String training, String title, String text,
                        Long rankFrom, Long rankTo, List<Long> userIds, Boolean reward) {
-            this(action, allianceId, amount, training, title, text, rankFrom, rankTo, userIds, reward, null);
+            this(action, allianceId, amount, training, title, text, rankFrom, rankTo, userIds, reward, null, null);
         }
     }
 
@@ -75,7 +76,8 @@ public class BulkService implements JobHandler {
     private static final String OPEN_MISSIONS = " FROM missions m WHERE m.state = 'OPEN' AND NOT EXISTS (SELECT 1 FROM users s WHERE s.id = m.user_id AND s.session_owner_id IS NOT NULL) AND (CAST(:alliance AS bigint) IS NULL "
             + "OR m.alliance_id = :alliance OR NOT m.major AND EXISTS (SELECT 1 FROM alliance_members a WHERE a.user_id = m.user_id "
             + "AND a.alliance_id = :alliance)) "
-            + "AND (CAST(:users AS text) IS NULL OR NOT m.major AND m.user_id = ANY(CAST(string_to_array(:users, ',') AS bigint[])))";
+            + "AND (CAST(:users AS text) IS NULL OR NOT m.major AND m.user_id = ANY(CAST(string_to_array(:users, ',') AS bigint[]))) "
+            + "AND NOT (:keepMajor AND m.major AND m.alliance_event_id IS NULL)";
 
     private final JdbcClient db;
     private final Json json;
@@ -102,7 +104,8 @@ public class BulkService implements JobHandler {
 
     public int count(Request r) {
         if (r.action == Action.MISSIONS) {
-            return db.sql("SELECT count(*)" + OPEN_MISSIONS).param("alliance", r.allianceId, Types.BIGINT).param("users", users(r), Types.VARCHAR).query(Integer.class).single();
+            return db.sql("SELECT count(*)" + OPEN_MISSIONS).param("alliance", r.allianceId, Types.BIGINT).param("users", users(r), Types.VARCHAR)
+                    .param("keepMajor", Boolean.TRUE.equals(r.keepMajor)).query(Integer.class).single();
         }
         return audience(db.sql("SELECT count(*)" + AUDIENCE), r).query(Integer.class).single();
     }
@@ -179,7 +182,8 @@ public class BulkService implements JobHandler {
         return db.sql("SELECT m.id" + OPEN_MISSIONS + " AND m.id > :last AND m.created_at <= "
                         + "(SELECT created_at FROM bulk_actions WHERE id = :id) ORDER BY m.id LIMIT :limit")
                 .param("alliance", progress.request.allianceId, Types.BIGINT).param("last", progress.last).param("id", id)
-                .param("limit", STEP).param("users", users(progress.request), Types.VARCHAR).query(Long.class).list();
+                .param("limit", STEP).param("users", users(progress.request), Types.VARCHAR)
+                .param("keepMajor", Boolean.TRUE.equals(progress.request.keepMajor)).query(Long.class).list();
     }
 
     private static int stepSize(Request r) {

@@ -42,7 +42,7 @@ const valid = computed(() => {
 function summary(request: BulkRequest): string {
   if (request.action === 'CREDITS') return `${formatNumber(request.amount ?? 0)} Credits`
   if (request.action === 'TRAINING') return `Ausbildung ${trainingName(request.training ?? '', admin.choices?.trainings ?? [])}`
-  if (request.action === 'MISSIONS') return `Offene Einsätze beenden, ${request.handled ? 'Belohnung nur für geleistete Arbeit' : request.reward ? 'mit Belohnung' : 'ohne Belohnung'}`
+  if (request.action === 'MISSIONS') return `Offene Einsätze beenden${request.keepMajor ? ' (außer Großlagen und globalen Lagen)' : ''}, ${request.handled ? 'Belohnung nur für geleistete Arbeit' : request.reward ? 'mit Belohnung' : 'ohne Belohnung'}`
   if (request.action === 'VEHICLES') return LABELS.VEHICLES
   return `Nachricht „${request.title ?? ''}“`
 }

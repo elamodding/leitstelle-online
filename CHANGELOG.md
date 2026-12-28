@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.107.1
+
+Großlagen und globale Lagen laufen nach einem Update einfach weiter.
+
+Stand 2026-12-28.
+
+### Für Spieler
+
+- **Großlagen überstehen Updates:** Bisher hat ein Update alle offenen Einsätze beendet, auch die Großlagen eures Verbunds und die globalen Lagen. Ab jetzt bleiben diese beiden offen. Der Fortschritt bleibt erhalten, und eure Fahrzeuge bleiben vor Ort oder fahren weiter hin. Vergütet wird wie gewohnt, wenn die Lage geschafft ist
+- **Alles andere bleibt, wie es war:** Eigene und freigegebene Einsätze enden nach einem Update, auch die aus Verbandsevents. Bezahlt wird, was deine Kräfte vor Ort schon geschafft haben
+- **Hinweis vor dem Update:** Der Hinweis oben im Spiel sagt jetzt dazu, dass Großlagen und globale Lagen weiterlaufen
+- **Gilt sofort:** Schon beim Update auf diese Version bleiben Großlagen und globale Lagen offen
+
 ## 0.107.0
 
 An Feiertagen wird es in der Leitstelle verrückt: Dann klingeln Notrufe, die es nur an diesem Tag gibt.
