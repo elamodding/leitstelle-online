@@ -3,6 +3,7 @@ package de.leitstellelive.it;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import de.leitstellelive.site.SubsitePages;
 import de.leitstellelive.site.Subsites;
 import de.leitstellelive.users.Role;
@@ -64,6 +65,10 @@ class LegalTest extends AdminFixtures {
         return HttpClient.newHttpClient().send(HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/api/v1/site/" + name)).build(), HttpResponse.BodyHandlers.ofString());
     }
 
+    private String wiki() throws IOException {
+        return subsites.answer(Subsites.WIKI, "Wiki", true, new SubsitePages.Shown(200, "Wiki", "", "/", true, "<h1>Wiki</h1>")).getBody();
+    }
+
     @Test
     void nothingIsPublicBeforeTheOwnerPublishesIt() throws Exception {
         Client owner = admin(Role.OWNER);
@@ -85,7 +90,15 @@ class LegalTest extends AdminFixtures {
                 .doesNotContain("§ 18", "Umsatzsteuer");
         assertThat(page("datenschutz").body()).contains("Hoster AG, Serverweg 2, 54321 Rechenstadt", "LLSESSION", "Art. 15 DSGVO").doesNotContain("noch nicht eingetragen");
         assertThat(page("page").body()).contains("/impressum\">Impressum</a>", "/datenschutz\">Datenschutz</a>");
-        assertThat(subsites.answer(Subsites.WIKI, "Wiki", true, new SubsitePages.Shown(200, "Wiki", "", "/", true, "<h1>Wiki</h1>")).getBody()).contains("/impressum\">Impressum</a>");
+        // Ohne bekannte Adresse des Spiels führte der Pfad auf anderen Websites ins Leere.
+        assertThat(wiki()).doesNotContain("Impressum");
+        var options = (ObjectNode) owner.get("/api/v1/admin/discord").body().get("options");
+        ok(owner.send("PUT", "/api/v1/admin/discord/options", options.deepCopy().put("gameUrl", "https://spiel.example.org"), true));
+        try {
+            assertThat(wiki()).contains("\"https://spiel.example.org/impressum\">Impressum</a>", "\"https://spiel.example.org/datenschutz\">Datenschutz</a>");
+        } finally {
+            ok(owner.send("PUT", "/api/v1/admin/discord/options", options, true));
+        }
     }
 
     @Test
