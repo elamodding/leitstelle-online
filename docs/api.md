@@ -1650,8 +1650,12 @@ Anfragen an das Team. Namen der Teammitglieder und interne Notizen bekommt der S
 |---|---|
 | `GET /api/v1/tickets` | die 50 zuletzt geänderten Tickets, eigene und solche, zu denen der Spieler hinzugefügt wurde |
 | `GET /api/v1/tickets/{id}` | `{ "ticket", "messages", "players", "ai" }`, `ai` sagt, ob die KI auf die nächste Nachricht antwortet; eine neue Antwort gilt damit als gelesen |
-| `POST /api/v1/tickets` | `{ "category": "BUG", "subject": "...", "text": "..." }`, Antwort wie oben |
-| `POST /api/v1/tickets/{id}/messages` | `{ "text": "..." }`; öffnet ein erledigtes Ticket wieder. Solange niemand vom Team übernommen hat, antwortet die KI als Nachricht mit `kind` `AI` |
+| `POST /api/v1/tickets` | `{ "category": "BUG", "subject": "...", "text": "...", "images": [ ], "tech": { } }`, Antwort wie oben. `tech`: freiwillige Angaben zum Gerät |
+| `POST /api/v1/tickets/{id}/messages` | `{ "text": "...", "images": [ ] }`, eins von beiden genügt; öffnet ein erledigtes oder wartendes Ticket wieder. Solange niemand vom Team übernommen hat, antwortet die KI als Nachricht mit `kind` `AI` |
+| `POST /api/v1/tickets/images` | Bild als PNG oder JPEG im Rumpf, Antwort `{ "id", "width", "height" }`. Die Nummer kommt in `images` der nächsten Nachricht, ohne Nachricht verfällt das Bild |
+| `GET /api/v1/tickets/images/{id}` | das Bild, nur für Beteiligte, sonst 404 |
+| `POST /api/v1/tickets/{id}/close`, `POST /api/v1/tickets/{id}/reopen` | schließen und wieder öffnen, nur wer das Ticket eröffnet hat (403) |
+| `POST /api/v1/tickets/{id}/rating` | `{ "stars": 1 bis 5, "text": "..." }` für erledigte Tickets, sonst 409. Abgeschaltet (`ticketRating`): 403 |
 | `POST /api/v1/tickets/{id}/players` | `{ "name": "..." }`: Spieler hinzufügen, nur wer das Ticket eröffnet hat, höchstens zehn. Antwort wie oben |
 | `DELETE /api/v1/tickets/{id}/players/{userId}` | Spieler entfernen oder sich selbst herausnehmen, 204 |
 | `GET /api/v1/discord` | `available` (Verknüpfen möglich), `login` (auch mit einem Klick über Discord), `required` (ohne Verknüpfung antwortet das Spiel mit 403 und `"discordRequired": true`), `invite` (Link oder leer), `reward` (Credits, die das Verknüpfen diesem Konto noch bringt), `alliance` (Link in den Bereich des eigenen Verbunds auf Discord oder leer), `name` des verknüpften Discord-Kontos |
@@ -1666,9 +1670,10 @@ Anfragen an das Team. Namen der Teammitglieder und interne Notizen bekommt der S
   "messages": [ { "id": 20, "kind": "PLAYER", "author": "Florian_1", "text": "...", "createdAt": "..." } ] }
 ```
 
-`category`: `QUESTION`, `BUG`, `ACCOUNT`, `PLAYER`, `IDEA`. `state`: `OPEN`, `IN_PROGRESS`, `DONE`. `kind`:
-`PLAYER`, `STAFF` (Autor „Team“). `subject` höchstens 100, `text` höchstens 4000 Zeichen. Höchstens 5 nicht
-erledigte Tickets (409). Bei abgeschalteten Tickets sind nur neue gesperrt (403). Fremde Tickets: 404.
+`category`: `QUESTION`, `BUG`, `ACCOUNT`, `PLAYER`, `IDEA`. `state`: `OPEN`, `IN_PROGRESS`, `WAITING` (auf den Spieler), `DONE`. Eine Nachricht mit Bildern trägt sie als `images`, `closes` nennt,
+wann sich ein wartendes Ticket schließt, `rating` und `ratingText` die Bewertung. Dringlichkeit, Etiketten und Verlauf bekommt nur das Team. `kind`:
+`PLAYER`, `STAFF` (Autor „Team“). `subject` höchstens 100, `text` höchstens 4000 Zeichen. So viele nicht
+erledigte Tickets, wie `tickets.maxOpen` erlaubt, auch beim Wiederöffnen (409). Bei abgeschalteten Tickets sind nur neue gesperrt (403). Fremde Tickets: 404.
 
 ## Spieler melden
 
@@ -2450,16 +2455,20 @@ Recht `TICKETS`.
 
 | Aufruf | Wirkung |
 |---|---|
-| `GET /tickets?q=&state=&category=&mine=&oldest=&page=` | 50 je Seite, zuletzt geänderte zuerst, mit `oldest=true` umgekehrt; ohne `state` alle nicht erledigten, `q` sucht in Nummer, Betreff und Spielername |
-| `GET /tickets/counts` | Anzahl je Status |
+| `GET /tickets?q=&state=&category=&priority=&label=&assignee=&needsAnswer=&order=&page=` | 50 je Seite; `order`: `NEWEST`, `OLDEST`, `PRIORITY`; ohne `state` alle nicht erledigten, `assignee` 0 = ohne Zuständige, `needsAnswer=true` = das Team ist dran, `q` sucht in Nummer, Betreff und Spielername, ab drei Zeichen auch in den Nachrichten |
+| `GET /tickets/counts` | `{ "states": Anzahl je Status, "load": { "free", "needsAnswer", "urgent", "mine" } }` |
 | `GET /tickets/players/{id}` | Anfragen eines Spielers, auch erledigte |
-| `GET /tickets/options` | `{ "staff": [{ "id", "name" }], "answers": [ ] }` (Antwortvorlagen) |
+| `GET /tickets/options` | `{ "staff": [{ "id", "name" }], "templates": [{ "id", "title", "category", "text" }], "labels": [ ], "images": 4 }` |
 | `GET /tickets/{id}` | `{ "ticket", "messages", "players", "ai" }` mit `assigneeId`, `assignee` und Notizen (`kind` `NOTE`) |
-| `POST /tickets/{id}/messages` | `{ "text", "note": false }`, höchstens 4000 Zeichen |
-| `PUT /tickets/{id}` | `{ "state", "assigneeId" }`, was fehlt, bleibt unverändert; `assigneeId` 0 = niemand, sonst nur Teammitglieder (400) |
+| `POST /tickets/{id}/messages` | `{ "text", "note": false, "images": [ ], "then": "WAITING", "related": false }`, höchstens 4000 Zeichen; `then` setzt den Status gleich mit, `related` schickt den Text auch an alle zugehörigen Tickets (nicht bei Notizen, 400) |
+| `PUT /tickets/{id}` | `{ "state", "assigneeId", "priority", "addLabel", "removeLabel", "parentId", "related": false }`, was fehlt, bleibt unverändert; `assigneeId` 0 = niemand, sonst nur Teammitglieder (400); `parentId` = Sammelticket, 0 = keins; `related` setzt `state` auch an allen offenen Tickets, die daran hängen |
+| `POST /tickets/bulk` | `{ "ids": [ ], "state", "assigneeId", "priority", "addLabel", "parentId" }`, Antwort `{ "changed" }` |
+| `POST /tickets/{id}/presence` | `{ "typing" }`: wer das Ticket sonst noch offen hat (`others`) und `updatedAt`. Die Seite ruft es alle paar Sekunden auf |
+| `POST /tickets/images`, `GET /tickets/images/{id}` | Bild hochladen und lesen, wie bei den Spielern |
+| `POST /tickets/templates`, `PUT /tickets/templates/{id}`, `DELETE /tickets/templates/{id}` | Antwortvorlagen, zusätzlich Recht `CONTENT` |
 | `POST /tickets/{id}/players`, `DELETE /tickets/{id}/players/{userId}` | Spieler hinzufügen (`{ "name" }`) und entfernen, beides im Protokoll |
 
-Die letzten Aufrufe mit Nummer antworten mit dem Gespräch. Eine Antwort ändert den Status nicht.
+Die letzten Aufrufe mit Nummer antworten mit dem Gespräch. Eine Antwort ohne `then` ändert den Status nicht.
 
 ### Sicherheit
 
@@ -2657,7 +2666,7 @@ Recht `CONTENT`.
 | `key` | Zeichen je Eintrag | Platzhalter | darf leer sein |
 |---|---|---|---|
 | `texts.reports` | 300 | | ja |
-| `texts.ticketAnswers` | 2000 | | ja |
+| `texts.ticketLabels` | 30 | | ja |
 | `texts.radio.accepted`, `.arrived`, `.aborted`, `.finished`, `.handedOver` | 150 | | nein |
 | `texts.radio.escalated`, `.callWrong` | 150 | `{lage}` | nein |
 | `texts.radio.reinforcement` | 150 | `{kräfte}` | nein |

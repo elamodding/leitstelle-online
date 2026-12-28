@@ -637,8 +637,9 @@ class DiscordTest extends AdminFixtures {
         setup();
         assertThat(discord.channel("willkommen").get("name").asText()).isEqualTo("👋┃willkommen");
         assertThat(discord.role("Feuerwehr").toString()).contains("🚒 Feuerwehr", String.valueOf(0xE53935));
-        // Tagesquiz und Fragen-Kanal können schon dazwischen erscheinen, sie haben keinen Banner.
-        discord.messages.values().stream().flatMap(List::stream).filter(m -> !m.toString().contains("Tagesquiz") && !m.toString().contains("Frag die KI")).forEach(m -> {
+        // Tagesquiz, Fragen-Kanal und Ticket-Übersicht können schon dazwischen erscheinen, sie haben keinen Banner.
+        discord.messages.values().stream().flatMap(List::stream).filter(m -> !m.toString().contains("Tagesquiz") && !m.toString().contains("Frag die KI")
+                && !m.toString().contains("Offene Tickets")).forEach(m -> {
             assertThat(m.get("content").asText()).isEmpty();
             assertThat(m.get("embeds")).hasSize(2);
         });
@@ -1086,6 +1087,64 @@ class DiscordTest extends AdminFixtures {
         ok(client.post("/api/v1/tickets/" + ticket + "/messages", Map.of("text", "Doch nicht")));
         eventually().until(() -> gameChannel() != null
                 && discord.messages.getOrDefault(gameChannel().get("id").asText(), List.of()).toString().contains("Doch nicht"));
+    }
+
+    @Test
+    void theTeamAsksBackSetsPrioritiesAndSeesAllTicketsOnTheBoard() throws Exception {
+        connect();
+        setup();
+        Client client = linked(LENA);
+        long ticket = gameTicket(client, "Die Karte ist weiß");
+        eventually().until(() -> gameChannel() != null && discord.messages.getOrDefault(gameChannel().get("id").asText(), List.of()).size() == 3);
+        String channel = gameChannel().get("id").asText();
+        List<String> team = List.of(roleId("Moderation"));
+        assertThat(hidden(discord.channel("ticket-übersicht"))).isTrue();
+
+        // Dringlichkeit im Menü, nur für das Team.
+        String urgent = "{\"custom_id\": \"game:priority\", \"component_type\": 3, \"id\": 1, \"values\": [\"URGENT\"]}";
+        discord.interact(3, LENA, List.of(), channel, urgent);
+        expectReply("nur das Team");
+        discord.interact(3, MOD, team, channel, urgent);
+        eventually().until(() -> owner.get(ADMIN + "/tickets/" + ticket).body().at("/ticket/priority").asText().equals("URGENT"));
+
+        // Rückfrage: Antwort und Stand in einem Schritt.
+        click(LENA, List.of(), channel, "game:wait");
+        expectReply("nur das Team");
+        click(MOD, team, channel, "game:wait");
+        expectReply("game:then:WAITING");
+        discord.interact(5, MOD, team, channel, "{\"custom_id\": \"game:then:WAITING\", \"components\": [{\"type\": 18, "
+                + "\"id\": 1, \"component\": {\"type\": 4, \"id\": 2, \"custom_id\": \"text\", \"value\": \"Welcher Browser?\"}}]}");
+        eventually().until(() -> client.get("/api/v1/tickets/" + ticket).body().at("/ticket/state").asText().equals("WAITING"));
+        assertThat(client.get("/api/v1/tickets/" + ticket).body().toString()).contains("Welcher Browser?");
+
+        // Bilder gehen in beide Richtungen, auch ohne Text.
+        java.io.ByteArrayOutputStream png = new java.io.ByteArrayOutputStream();
+        javax.imageio.ImageIO.write(new java.awt.image.BufferedImage(60, 40, java.awt.image.BufferedImage.TYPE_INT_RGB), "png", png);
+        discord.write(channel, LENA, "", png.toByteArray());
+        eventually().until(() -> client.get("/api/v1/tickets/" + ticket).body().at("/messages/2/images/0/width").asInt() == 60);
+        assertThat(client.get("/api/v1/tickets/" + ticket).body().at("/ticket/state").asText()).as("die Antwort beendet das Warten").isNotEqualTo("WAITING");
+        discord.calls.clear();
+        java.util.UUID image = db.sql("INSERT INTO ticket_images (uploader_id, media_type, data, width, height) VALUES (:user, 'image/png', :data, 60, 40) RETURNING id")
+                .param("user", client.id).param("data", png.toByteArray()).query(java.util.UUID.class).single();
+        ok(client.post("/api/v1/tickets/" + ticket + "/messages", Map.of("text", "Aus dem Spiel", "images", List.of(image))));
+        eventually().untilAsserted(() -> assertThat(discord.calls).extracting(Call::body).anyMatch(b -> b.contains("Aus dem Spiel") && b.contains("bild-1.png")));
+
+        // Die Übersicht nennt alle offenen Tickets, und das Team wird an wartende Spieler einmal erinnert.
+        db.sql("UPDATE ticket_messages SET created_at = now() - interval '30 hours' WHERE ticket_id = :id").param("id", ticket).update();
+        minute();
+        String board = id("ticket-übersicht");
+        assertThat(discord.messages.get(board)).hasSize(1);
+        assertThat(discord.messages.get(board).toString()).contains("🔴", "<#" + channel + ">", client.name);
+        minute();
+        assertThat(discord.messages.get(id("ticket-protokoll")).toString().split("wartet auf Antwort", -1)).as("eine Erinnerung").hasSize(2);
+
+        discord.interact(5, MOD, team, channel, "{\"custom_id\": \"game:then:DONE\", \"components\": [{\"type\": 18, "
+                + "\"id\": 1, \"component\": {\"type\": 4, \"id\": 2, \"custom_id\": \"text\", \"value\": \"Ist behoben\"}}]}");
+        eventually().until(() -> !discord.channels.containsKey(channel));
+        assertThat(client.get("/api/v1/tickets/" + ticket).body().toString()).contains("Ist behoben", "\"DONE\"");
+        minute();
+        assertThat(discord.messages.get(board)).hasSize(1);
+        assertThat(discord.messages.get(board).toString()).contains("kein Ticket offen");
     }
 
     @Test

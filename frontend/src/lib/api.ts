@@ -73,6 +73,7 @@ import type { OwnMissionChoices, OwnMissionEntry, OwnMissionOverview,
   Statistics, Activity, Online,
   Ticket,
   TicketCategory,
+  TicketImage,
   TicketThread,
   Transaction,
   TransportOptions,
@@ -111,7 +112,7 @@ export const request = <T>(method: string, path: string, body?: unknown): Promis
   send(method, path, body === undefined ? undefined : JSON.stringify(body), 'application/json')
 
 /** Schickt eine Datei unverändert, die Art steht im Kopf der Anfrage. */
-export const upload = <T>(path: string, file: File): Promise<T> => send('POST', path, file, file.type)
+export const upload = <T>(path: string, file: Blob): Promise<T> => send('POST', path, file, file.type)
 
 /** Wie `request`, die Antwort ist aber eine Datei. */
 export async function requestFile(path: string, body: unknown): Promise<ArrayBuffer> {
@@ -137,7 +138,7 @@ const RECORDING_MS = 10_000
 /** Etwas länger, als der Webserver selbst auf eine Antwort wartet. */
 const GET_MS = 35_000
 
-async function send<T>(method: string, path: string, body: string | File | undefined, type: string): Promise<T> {
+async function send<T>(method: string, path: string, body: string | Blob | undefined, type: string): Promise<T> {
   if (viewedPlayer && !allowedWhileViewing(method, path)) {
     throw new ApiError(403, 'In der Leseansicht ist das nicht möglich.')
   }
@@ -234,10 +235,13 @@ export const api = {
   discordUnlink: () => request<DiscordAccount>('DELETE', '/api/v1/discord'),
   tickets: () => request<Ticket[]>('GET', '/api/v1/tickets'),
   ticket: (id: number) => request<TicketThread>('GET', `/api/v1/tickets/${id}`),
-  createTicket: (category: TicketCategory, subject: string, text: string) =>
-    request<TicketThread>('POST', '/api/v1/tickets', { category, subject, text }),
-  answerTicket: (id: number, text: string) =>
-    request<TicketThread>('POST', `/api/v1/tickets/${id}/messages`, { text }),
+  createTicket: (category: TicketCategory, subject: string, text: string, images: string[], tech?: Record<string, string>) =>
+    request<TicketThread>('POST', '/api/v1/tickets', { category, subject, text, images, tech }),
+  answerTicket: (id: number, text: string, images: string[]) => request<TicketThread>('POST', `/api/v1/tickets/${id}/messages`, { text, images }),
+  uploadTicketImage: (image: Blob) => upload<TicketImage>('/api/v1/tickets/images', image),
+  closeTicket: (id: number) => request<TicketThread>('POST', `/api/v1/tickets/${id}/close`),
+  reopenTicket: (id: number) => request<TicketThread>('POST', `/api/v1/tickets/${id}/reopen`),
+  rateTicket: (id: number, stars: number, text: string) => request<TicketThread>('POST', `/api/v1/tickets/${id}/rating`, { stars, text }),
   inviteToTicket: (id: number, name: string) => request<TicketThread>('POST', `/api/v1/tickets/${id}/players`, { name }),
   removeFromTicket: (id: number, player: number) => request<void>('DELETE', `/api/v1/tickets/${id}/players/${player}`),
   reportPlayer: (id: number, reason: string) => request<void>('POST', `/api/v1/players/${id}/report`, { reason }),

@@ -80,7 +80,8 @@ class TicketAssistant {
         try {
             Optional<Reply> reply = messages.stream().filter(m -> m.kind() == Kind.AI).count() >= helper.most() ? Optional.empty()
                     : helper.ask(TicketService.PLAYER + ticket.userId(), own, ticket.category().label(), ticket.subject(),
-                            messages.stream().map(m -> new Line(m.kind() == Kind.AI, m.text())).toList());
+                            messages.stream().map(m -> new Line(m.kind() == Kind.AI, m.images().isEmpty() ? m.text()
+                                    : (m.text() + "\n[Der Spieler hat " + m.images().size() + " Bild(er) angehängt. Du kannst sie nicht sehen, das Team schon.]").strip())).toList());
             tickets.fromAi(id, last.id(), reply.orElse(null));
         } catch (RuntimeException e) {
             // Sonst fragte sie alle paar Sekunden erneut nach.

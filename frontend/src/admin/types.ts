@@ -1,3 +1,4 @@
+import type { TicketCategory, TicketPriority, TicketState } from '@/lib/types'
 import type { PageKey } from './pages'
 /** Datentypen der Admin-API. Gegenstück: die Java-Records im Paket `admin`. */
 import type { OwnMissionEntry, Medal, Booster, Quest, QuestBonus, QuestPeriod, CreatorPlan, Gift, SpecialReward,
@@ -783,8 +784,35 @@ export interface NewsletterAdmin {
 
 export interface TicketOptions {
   staff: Named[]
-  answers: string[]
+  templates: TicketTemplate[]
+  labels: string[]
+  /** Bilder je Nachricht, 0 = keine. */
+  images: number
 }
+
+export interface TicketTemplate { id: number; title: string; category?: TicketCategory; text: string }
+
+export interface TicketCounts {
+  states: Partial<Record<TicketState, number>>
+  load: { free: number; needsAnswer: number; urgent: number; mine: number }
+}
+
+export interface TicketFilter {
+  q: string
+  state?: TicketState
+  category?: TicketCategory
+  priority?: TicketPriority
+  label?: string
+  /** 0 = ohne Zuständigen. */
+  assignee?: number
+  needsAnswer?: boolean
+  order: 'NEWEST' | 'OLDEST' | 'PRIORITY'
+  page: number
+}
+
+export interface TicketValues { state?: TicketState; assigneeId?: number; priority?: TicketPriority; addLabel?: string; removeLabel?: string; parentId?: number; related?: boolean }
+
+export interface TicketPresence { others: { name: string; typing: boolean }[]; updatedAt: string }
 
 export interface TextList {
   key: string

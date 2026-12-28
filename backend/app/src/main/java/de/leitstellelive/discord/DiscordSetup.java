@@ -87,6 +87,7 @@ final class DiscordSetup {
     static final String CREATORS = "channel:creators";
     static final String TICKETS = "category:tickets";
     static final String LOG = "channel:log";
+    static final String TICKET_BOARD = "channel:ticketboard";
     static final String MOD_LOG = "channel:modlog";
     /** Nur für das Team, hier stehen Namen neuer Konten. */
     static final String SIGNUPS = "channel:signups";
@@ -383,6 +384,9 @@ final class DiscordSetup {
             category(TICKETS, "🎫 Tickets", Access.TEAM, false);
         }
         Category logs = category("category:log", "🗄️ Protokolle", Access.TEAM, false);
+        if (options.tickets() || options.link().mirror()) {
+            channel(TICKET_BOARD, logs, DiscordTicketBoard.NAME, DiscordTicketBoard.TOPIC, Access.TEAM, false);
+        }
         channel(LOG, logs, "📁┃ticket-protokoll", "Neue und geschlossene Tickets mit Verlauf", Access.TEAM, false);
         channel(MOD_LOG, logs, "🛡️┃moderation", "Was die automatische Moderation und das Team getan haben", Access.TEAM, false);
         if (options.signups()) {

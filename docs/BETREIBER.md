@@ -2,6 +2,17 @@
 
 Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 
+## 0.97.0
+
+- **Discord:** Der Bot legt den Kanal „ticket-übersicht“ für das Team selbst an und erinnert in „ticket-protokoll“, wenn ein Spieler 24 Stunden auf eine Antwort wartet
+- **Von selbst geschlossen:** Wartet das Team auf einen Spieler, erinnert ihn das Spiel nach 3 Tagen und schließt das Ticket nach 7. Tickets, die schon vor dem Update offen waren, warten nicht von selbst, erst mit „Wartet auf Spieler“
+- **Einstellungen:** „System“ → „Spieleinstellungen“ → „Tickets“: Zahl und Größe der Bilder, Aufbewahrung, Fristen für Spieler und Team, 0 schaltet eine Frist aus. Die Bewertung schaltet ihr unter „Funktionen“ ab
+- **Antwortvorlagen:** stehen jetzt bei den Tickets statt unter „Texte und Symbole“. Die bisherigen sind übernommen
+- **Speicherplatz und Datenschutz:** Bilder aus Tickets liegen in der Datenbank und damit in den Backups, bis 180 Tage nach dem Erledigen. Dazu kommen auf Wunsch des Spielers Angaben zum Gerät (Version, Browser, Fenster, Grafikstufe, Sprache, Zeitzone). Beides gehört in eure Datenschutzerklärung.
+  An die KI gehen Bilder nicht
+- **Schon offene Ticketkanäle auf Discord:** Die neuen Knöpfe „Rückfrage“ und „Mit Antwort erledigen“ und das Menü für die Dringlichkeit stehen nur in Kanälen, die nach dem Update entstehen. In den alten geht alles wie bisher
+- Die Datenbankmigration V158 läuft automatisch
+
 ## 0.96.0
 
 - **Forum:** Es läuft unter `forum.` vor der Domain des Spiels, bei `spiel.example.de` also unter `forum.spiel.example.de`. Eine andere Adresse tragt ihr unter „Kommunikation“ → „Forum“ ein

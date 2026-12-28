@@ -28,7 +28,7 @@ export function canvasOf(width: number, height: number): [HTMLCanvasElement, Can
   return [canvas, context]
 }
 
-function scaled(source: CanvasImageSource, width: number, height: number, limit: { width: number; height: number }) {
+export function scaled(source: CanvasImageSource, width: number, height: number, limit: { width: number; height: number }) {
   const scale = Math.min(1, limit.width / width, limit.height / height)
   const [canvas, context] = canvasOf(width * scale, height * scale)
   context.drawImage(source, 0, 0, canvas.width, canvas.height)

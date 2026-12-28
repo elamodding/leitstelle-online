@@ -213,10 +213,11 @@ public class WorldService {
         limits.put("reliefBonus", settings.getLong("plans.reliefPercent"));
         limits.put("exercisesPerDay", settings.getLong("exercise.perDay"));
         limits.put("updateNoticeMinutes", settings.getLong("updates.noticeMinutes"));
+        limits.put("ticketImages", settings.getLong("tickets.images"));
         limits.put("dispatcherCost", settings.getLong("dispatch.hireCost"));
         Map<String, Boolean> features = new TreeMap<>();
         for (String key : List.of("chat", "allianceBuildings", "allianceMap", "majorMissions", "allianceEvents", "globalMissions", "allianceAds", "tickets", "emergencyCalls",
-                "graphicPacks", "graphicGallery", "imageSearch", "videoWindow", "playerVideos", "youtubeVideos", "soundPacks", "soundGallery", "callTalk", "dailyRewards", "boosters", "dispatchCenter", "radioVoice", "phoneVoice", "onlineList", "quests", "staging", "weather", "checkpoints", "exercises", "patrols", "traffic", "allianceBoard", "medals", "friends", "sitePlans", "blueprints", "vehicleTrade", "bank", "refits", "ownMissions", "clinics", "treatmentPosts", "missionPlans", "missionBoards", "allianceFunds")) {
+                "graphicPacks", "graphicGallery", "imageSearch", "videoWindow", "playerVideos", "youtubeVideos", "soundPacks", "soundGallery", "callTalk", "dailyRewards", "boosters", "dispatchCenter", "radioVoice", "phoneVoice", "onlineList", "quests", "staging", "weather", "checkpoints", "exercises", "patrols", "traffic", "allianceBoard", "medals", "friends", "sitePlans", "blueprints", "vehicleTrade", "bank", "refits", "ownMissions", "clinics", "treatmentPosts", "missionPlans", "missionBoards", "allianceFunds", "ticketRating")) {
             features.put(key, settings.getBoolean("feature." + key));
         }
         features.put("aiRating", ai.active());

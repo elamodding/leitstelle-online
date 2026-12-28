@@ -74,7 +74,8 @@ class MissionBoardTest extends StaffFixtures {
 
     /** Lässt die nächste Lagemeldung sofort kommen. */
     private void shift(long mission) {
-        db.sql("UPDATE mission_boards SET next_shift_at = now() WHERE mission_id = :id").param("id", mission).update();
+        // Das Spiel rechnet in Millisekunden. „Jetzt“ aus der Datenbank läge sonst manchmal noch einen Bruchteil davon in der Zukunft.
+        db.sql("UPDATE mission_boards SET next_shift_at = now() - interval '1 second' WHERE mission_id = :id").param("id", mission).update();
         desk.run(mission);
     }
 

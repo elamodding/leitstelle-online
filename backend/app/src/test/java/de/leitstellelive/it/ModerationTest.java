@@ -125,23 +125,28 @@ class ModerationTest extends AdminFixtures {
         assertThat(admin(Role.SUPPORT).get(MODERATION + "/reports").status()).isEqualTo(403);
     }
 
+    private static int openReports(Client admin) {
+        return admin.get("/api/v1/admin/dashboard").body().at("/tiles/openReports").asInt();
+    }
+
     @Test
     void nobodyDecidesCasesAboutThemselvesOrEqualRanks() {
         Client one = admin(Role.MODERATOR);
         Client other = admin(Role.MODERATOR);
         Map<String, Object> reason = Map.of("reason", "Name");
+        // Dort zählen auch Grafiken, Töne und Einsätze mit, die andere Tests eingereicht haben.
+        int before = openReports(other);
         assertThat(player().post("/api/v1/players/" + one.id + "/report", reason).status()).isEqualTo(204);
 
         for (Client moderator : List.of(one, other)) {
-            JsonNode cases = moderator.get(MODERATION + "/reports").body();
             assertThat(subjects(moderator)).doesNotContain(one.id);
-            assertThat(moderator.get("/api/v1/admin/dashboard").body().at("/tiles/openReports").asInt())
-                    .isEqualTo(cases.get("messages").size() + cases.get("profiles").size());
+            assertThat(openReports(moderator)).isEqualTo(before);
             assertThat(moderator.post(MODERATION + "/profiles/" + one.id + "/resolve", measure("NONE", null, "", false))
                     .status()).isIn(403, 409);
         }
         Client boss = admin(Role.ADMIN);
         assertThat(subjects(boss)).contains(one.id);
+        assertThat(openReports(boss)).isGreaterThan(before);
         ok(boss.post(MODERATION + "/players/" + one.id, measure("WARN", null, "Bitte lassen", false)));
         long warning = value("SELECT max(id) FROM warnings WHERE user_id = :id", one.id, Long.class);
         assertThat(one.send("DELETE", MODERATION + "/players/" + one.id + "/warnings/" + warning, null, true).status())
