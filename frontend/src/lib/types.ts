@@ -1656,6 +1656,8 @@ export interface OwnMission {
   asked: boolean
   inGame: boolean
   updatedAt: string
+  /** Vergütung der freigegebenen Fassung. Das Team kann sie geändert haben. */
+  credits?: number
 }
 /** Fassung für andere: freigegeben oder eingereicht. */
 export interface OwnMissionEntry {
@@ -1670,6 +1672,8 @@ export interface OwnMissionEntry {
   /** Schlüssel der Vorlage, wenn der Einsatz im Spiel für alle steht. */
   key?: string
   updatedAt: string
+  /** Vergütung der freigegebenen Fassung, die dieser Einsatz ersetzt. */
+  credits?: number
   /** Was dem Betrachter dafür noch fehlt. */
   missing: string[]
 }

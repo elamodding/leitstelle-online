@@ -47,6 +47,7 @@ const asCall = ref(false)
 /** Die Vergütung legt das Spiel fest. Gefragt wird erst nach einer kurzen Pause, und nur, wenn sich daran etwas geändert haben kann. */
 const PAY_DELAY_MS = 500
 const pay = ref<OwnMissionPay>()
+const failed = ref(false)
 const asked = computed(() => {
   const { org, requirements, durationSeconds, patients, prisoners, reinforcements } = cleanDraft(data.value)
   return JSON.stringify({ org, requirements, durationSeconds, patients, prisoners, reinforcements })
@@ -58,7 +59,9 @@ watch(asked, (now, before) => {
   const mine = ++round
   timer = setTimeout(async () => {
     const result = await api.ownMissionPay(JSON.parse(now) as MissionContent).catch(() => undefined)
-    if (mine === round) pay.value = result
+    if (mine !== round) return
+    pay.value = result
+    failed.value = !result
   }, before === undefined ? 0 : PAY_DELAY_MS)
 }, { immediate: true })
 onBeforeUnmount(() => { clearTimeout(timer); round++ })
@@ -78,8 +81,10 @@ onBeforeUnmount(() => { clearTimeout(timer); round++ })
           <template v-for="part in pay.parts" :key="part.label"><dt>{{ part.label }}</dt><dd>{{ formatNumber(part.credits) }}</dd></template>
           <template v-for="(credits, i) in pay.reinforcements" :key="i"><dt>Nachforderung {{ i + 1 }}</dt><dd>{{ formatNumber(credits) }} zusätzlich</dd></template>
         </dl>
-        <p class="muted">Mehr Fahrzeuge, Leute, Ausbildungen, Verletzte und längere Arbeit bringen mehr. Die Summe ist auf 50 Credits gerundet. Selbst eintragen kannst du sie nicht, nur das Team kann sie bei der Prüfung ändern.</p>
+        <p class="muted">Mehr Fahrzeuge, Leute, Mengen, Ausbildungen, Verletzte und längere Arbeit bringen mehr. Personen zählen im Durchschnitt: Kommen sie nur selten vor, bringen sie weniger. Die Summe ist auf 50 Credits gerundet. Selbst eintragen kannst du sie nicht, nur das Team kann sie bei der Prüfung ändern.</p>
+        <p v-if="mission?.credits !== undefined && mission.credits !== pay.credits" class="muted">In der Galerie gilt gerade die Vergütung der freigegebenen Fassung: {{ formatNumber(mission.credits) }} Credits.</p>
       </details>
+      <p v-else-if="failed && PAID_STEPS.includes(step)" class="muted">Die Vergütung lässt sich gerade nicht ausrechnen. Ändere etwas oder warte einen Moment, dann versucht es das Spiel noch einmal. Speichern geht trotzdem.</p>
       <template v-if="step === 'DONE'">
         <dl><template v-for="(line, i) in lines" :key="i"><dt>{{ line.label }}</dt><dd>{{ line.text }}</dd></template></dl>
         <p v-if="dirty" class="note">Speichere zuerst, dann prüft das Spiel deinen Einsatz.</p>

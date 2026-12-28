@@ -69,6 +69,13 @@ describe('audit', () => {
     expect(changesOf({ before: { data: { credits: 1, name: 'a' } }, after: { data: { name: 'a', credits: 2 } } }))
       .toEqual([{ key: 'data.credits', before: '1', after: '2' }])
   })
+  it('zeigt auch die letzte Abweichung in einem langen Text', () => {
+    const text = (word: string, iban: string) => `${word} ${'Text '.repeat(60)}IBAN ${iban} ${'Ende '.repeat(60)}`
+    const [change] = changesOf({ before: { text: text('alt', 'DE11') }, after: { text: text('neu', 'DE22') } })
+    expect(change?.before).toContain('DE11')
+    expect(change?.after).toContain('DE22')
+  })
+
   it('shows a changed bank account even far behind in a list', () => {
     const ways = (iban: string) => [{ title: 'PayPal', text: '', url: 'https://www.paypal.me/ein-ziemlich-langer-name-des-kontos' }, { title: 'Überweisung', text: `${'Erika Beispiel, '.repeat(12)}IBAN ${iban}`, url: '' }]
     const [change, ...rest] = changesOf({ before: { page: { ways: ways('DE00 1111') } }, after: { page: { ways: ways('DE00 2222') } } })

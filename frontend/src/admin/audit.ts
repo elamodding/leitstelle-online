@@ -35,7 +35,10 @@ function showBoth(from: unknown, to: unknown): Pick<Change, 'before' | 'after'> 
   let same = 0
   while (same < Math.min(from.length, to.length) && from[same] === to[same]) same++
   const start = same > 40 ? same - 40 : 0
-  const part = (text: string) => show(`${start ? '… ' : ''}${text.slice(start)}`)
+  // Reicht die letzte Abweichung weiter, zählt sie mit: Sonst bliebe zum Beispiel eine geänderte IBAN unter dem ersten Unterschied verborgen.
+  let tail = 0
+  while (tail < Math.min(from.length, to.length) - same && from[from.length - 1 - tail] === to[to.length - 1 - tail]) tail++
+  const part = (text: string) => show(`${start ? '… ' : ''}${text.slice(start)}`, Math.max(MAX_LENGTH, Math.min(MAX_ALONE, text.length - tail - start + 40)))
   return { before: part(from), after: part(to) }
 }
 

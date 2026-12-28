@@ -21,14 +21,14 @@ Baust du unter „Übersicht“ → „Eigene Einsätze“ einen Einsatz, bestim
 
 - **Sofort zu sehen:** Bei „Bedarf“, „Personen“, „Verlauf“ und „Prüfen“ steht die Vergütung jetzt unten dabei und rechnet mit, während du baust. Bisher kam sie erst ganz am Ende, nach dem Speichern
 - **Woraus sie entsteht:** Ein Klick darauf zeigt, wie viel Fahrzeuge, Arbeitszeit, Ausbildungen, Verletzte und Festgenommene ausmachen und was jede Nachforderung zusätzlich bringt
-- **Gerechter berechnet:** Verlangte Mengen wie Löschwasser, Schaummittel oder warme Mahlzeiten zählen jetzt mit. Wer 60.000 Liter verlangt, braucht dafür mehrere Fahrzeuge, und das wird bezahlt. Auch jeder weitere Verletzte bringt mehr. Einsätze, die schon in der Galerie stehen, behalten ihre Credits. Eigene Entwürfe bekommen den neuen Wert beim nächsten Speichern
+- **Gerechter berechnet:** Verlangte Mengen wie Löschwasser, Schaummittel oder warme Mahlzeiten zählen jetzt mit. Wer 60.000 Liter verlangt, braucht dafür mehrere Fahrzeuge, und das wird bezahlt. Auch jeder weitere Verletzte bringt mehr. Kommen Verletzte nur selten vor, zählen sie entsprechend weniger. Einsätze, die schon in der Galerie stehen, behalten ihre Credits. Eigene Entwürfe bekommen den neuen Wert beim nächsten Speichern oder Einreichen
 
 ### Für das Team
 
 - **Einrichten:** Der Owner findet die Seite unter „Betrieb“ → „Spendenseite“. Dort schreibt er den Text und trägt ein, wer das Geld bekommt und wie gespendet werden kann, zum Beispiel mit einem PayPal-Link oder einer Bankverbindung. Auch Ziel und Adresse der Seite stehen dort
 - **Zu Beginn geschlossen:** Öffnen lässt sich die Seite erst, wenn Empfänger und mindestens ein Weg eingetragen sind
 - **Nur für den Owner:** Andere Teammitglieder können die Seite nicht ändern, damit niemand Spenden auf ein anderes Konto umleitet
-- **Credits eigener Einsätze:** Unter „Moderation“ kannst du die berechnete Vergütung eines Spieler-Einsatzes weiterhin beim Freigeben oder später ändern. Wie hoch das Spiel allgemein rechnet, stellst du unter „Einnahmen“ mit „Eigene Einsätze der Spieler: berechnete Vergütung“ ein
+- **Credits eigener Einsätze:** Unter „Moderation“ kannst du die berechnete Vergütung eines Spieler-Einsatzes weiterhin beim Freigeben oder später ändern. Reicht jemand eine neue Fassung ein, siehst du jetzt, wenn sie eine andere Vergütung hat als die freigegebene. So geht ein von dir gesetzter Wert nicht unbemerkt verloren. Wie hoch das Spiel allgemein rechnet, stellst du unter „Einnahmen“ mit „Eigene Einsätze der Spieler: berechnete Vergütung“ ein
 
 ## 0.99.1
 

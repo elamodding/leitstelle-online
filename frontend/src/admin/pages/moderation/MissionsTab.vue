@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
-import { formatDateTime } from '@/lib/format'
+import { formatDateTime, formatNumber } from '@/lib/format'
 import { ORG_KEYS, ORGS } from '@/lib/orgs'
 import type { OwnMissionEntry } from '@/lib/types'
 import { adminApi } from '../../api'
@@ -75,6 +75,7 @@ const block = (m: OwnMissionEntry, reason: string) => {
         <h2>{{ m.data.keyword }} <small class="muted">{{ m.update ? 'neue Fassung' : 'neu' }}</small></h2>
         <p class="muted">von {{ m.author }} · {{ formatDateTime(m.updatedAt) }} · {{ m.consent ? 'darf ins Spiel für alle' : 'nur für die Galerie' }}</p>
         <MissionFacts :mission="m.data" />
+        <p v-if="m.credits !== undefined && m.credits !== m.data.credits"><strong>Andere Vergütung:</strong> Die freigegebene Fassung bringt {{ formatNumber(m.credits) }} Credits, diese {{ formatNumber(m.data.credits) }}. Soll der bisherige Wert bleiben, trag ihn unter „Ändern und freigeben“ ein.</p>
         <p class="muted">Achte auf echte Namen, abgeschriebene Texte und darauf, dass Bedarf und Lage zusammenpassen.</p>
         <div class="actions">
           <button class="btn btn-small btn-primary" :disabled="busy" @click="act(() => adminApi.approveMission(m.id, m.updatedAt), 'Einsatz freigegeben')">Freigeben</button>

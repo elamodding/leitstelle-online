@@ -185,6 +185,37 @@ class OwnMissionTest extends AdminFixtures {
         assertThat(result.get("reinforcements").get(0).asLong()).isBetween(50L, 5000L);
         assertThat(result.get("parts").get(0).get("label").asText()).isEqualTo("1 Fahrzeug");
         ok(player.post(API + "/pay", Map.of("data", Map.of())));
+
+        ObjectNode rare = draft("Fast nie ein Verletzter");
+        rare.putObject("patients").put("min", 0).put("max", 10).put("probability", 0.01);
+        assertThat(pay(player, rare).get("credits").asLong()).as("seltene Verletzte bringen kaum etwas").isLessThanOrEqualTo(base + 50);
+
+        ObjectNode huge = draft("Zu viel");
+        for (int i = 0; i < 500; i++) {
+            huge.withArray("requirements").addObject().put("type", "vehicle").put("role", "R" + i).put("count", 1);
+        }
+        assertThat(player.post(API + "/pay", Map.of("data", huge)).status()).isEqualTo(400);
+        assertThat(player.post(API, Map.of("data", huge)).status()).isEqualTo(400);
+    }
+
+    @Test
+    void submittingCountsThePayAgainAndTheTeamSeesTheOldOne() {
+        Client player = rich();
+        long id = build(player, draft("Neu gerechnet"));
+        long right = own(player, id).get("data").get("credits").asLong();
+        db.sql("UPDATE own_missions SET data_json = jsonb_set(data_json, '{credits}', '90000') WHERE id = :id").param("id", id).update();
+        ok(player.post(API + "/" + id + "/submission", Map.of("consent", false)));
+        assertThat(own(player, id).get("data").get("credits").asLong()).isEqualTo(right);
+
+        db.sql("UPDATE own_missions SET state = 'APPROVED', data_json = jsonb_set(data_json, '{credits}', '350') WHERE origin_id = :id").param("id", id).update();
+        assertThat(own(player, id).get("credits").asLong()).as("was in der Galerie gilt").isEqualTo(350);
+        ok(player.post(API + "/" + id + "/submission", Map.of("consent", false)));
+        JsonNode pending = admin(Role.ADMIN).get("/api/v1/admin/moderation/own-missions").body().get("pending");
+        assertThat(pending).anySatisfy(m -> {
+            assertThat(m.get("data").get("keyword").asText()).isEqualTo("Neu gerechnet");
+            assertThat(m.get("credits").asLong()).isEqualTo(350);
+            assertThat(m.get("data").get("credits").asLong()).isEqualTo(right);
+        });
     }
 
     @Test
