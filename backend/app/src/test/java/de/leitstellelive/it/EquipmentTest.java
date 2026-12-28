@@ -340,6 +340,23 @@ class EquipmentTest extends StaffFixtures {
     }
 
     @Test
+    void medicalSupplyTruckNeedsTheAmbulanceExtensionAtAFireStation() {
+        Client player = rich();
+        long plain = fireStation(player);
+        assertThat(player.buy(plain, "gw-san").status()).isEqualTo(409);
+        long ems = building(player, "feuerwache", "Mit Rettungsdienst");
+        built(ems, "rettungsdienst");
+        long truck = bought(player, ems, "gw-san");
+        long base = building(player, "seg-standort", "Ortsverband");
+        for (long target : List.of(base, ems, plain)) {
+            db.sql("UPDATE vehicles SET status = 2 WHERE id = :id").param("id", truck).update();
+            Response moved = relocate(player, truck, target);
+            assertThat(moved.status()).as("%s", moved.body()).isEqualTo(target == plain ? 409 : 200);
+            assertThat(moved.body() == null ? "" : moved.body().toString()).doesNotContain("Status 2");
+        }
+    }
+
+    @Test
     void largeAmbulanceTakesSeveralPatientsAndLeavesWhoDoesNotFit() {
         Client player = rich();
         long station = fireStation(player, "rettungsdienst");

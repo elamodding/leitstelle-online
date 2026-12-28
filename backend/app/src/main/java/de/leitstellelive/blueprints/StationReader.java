@@ -196,7 +196,9 @@ class StationReader {
         BuildingType best = null;
         double most = -1;
         for (BuildingType type : stations) {
-            double score = lines(entries, aliases(type)).stream().filter(l -> l.key != null).mapToDouble(l -> l.sure ? 1 : 0.6).sum();
+            List<Line> known = lines(entries, aliases(type)).stream().filter(l -> l.key != null).toList();
+            // Bei gleich vielen Treffern passt das Gebäude, das dafür weniger Ausbauten braucht.
+            double score = known.stream().mapToDouble(l -> (l.sure ? 1 : 0.6) - (type.unlocking(l.key).isEmpty() ? 0 : 0.001)).sum();
             if (type.key().equals(anywhere)) {
                 score = score * 1.5 + 1;
             }

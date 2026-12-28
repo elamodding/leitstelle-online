@@ -394,6 +394,9 @@ class BlueprintTest extends IntegrationTest {
     void tellsOrganisationsApart() {
         assertThat(read("THW Ortsverband Beispiel\nGKW\nMzGW\nMTW OV\nLKW Ladekran").get("type").asText()).isEqualTo("thw-ortsverband");
         assertThat(read("Rettungswache Nord\nRTW\nRTW\nNEF").get("type").asText()).isEqualTo("rettungswache");
+        // Den GW-San gibt es auch auf Feuerwachen, ohne weiteren Hinweis bleibt es beim Ortsverband.
+        assertThat(read("Musterstadt\nGW-San\nRTW\nKTW\nMTW").get("type").asText()).isEqualTo("seg-standort");
+        assertThat(read("Feuerwache Musterstadt\nHLF 20\nGW-San").get("lines").findValuesAsText("key")).containsExactly("hlf-20", "gw-san");
         assertThat(read("Polizeiinspektion Süd\n3x FuStW\nGefKw").get("type").asText()).isEqualTo("polizeirevier");
         assertThat(read("Werkfeuerwehr Chemiewerk\nHLF 20\nULF").get("staffing").asText()).isEqualTo("werkfeuerwehr");
         assertThat(read("Berufsfeuerwehr Wache 1\nHLF 20\nDLK").get("staffing").asText()).isEqualTo("PROFESSIONAL");
