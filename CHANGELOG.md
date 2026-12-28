@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.106.0
+
+Die Karte zoomt jetzt stufenlos.
+
+Stand 2026-12-28.
+
+### Für Spieler
+
+- **Stufenlos zoomen:** Bisher sprang die Karte beim Zoomen von einer festen Stufe zur nächsten. Jetzt gleitet sie heran und heraus und bleibt genau dort stehen, wo du aufhörst
+  - **Mausrad:** Die Stelle unter dem Mauszeiger bleibt dabei an ihrem Platz. Eine Drehung zoomt weniger weit als früher, dafür triffst du den Ausschnitt genauer. Drehst du schnell weiter, geht es in einem Zug bis ganz nach draußen
+  - **Trackpad und Touchscreen:** Mit zwei Fingern zoomst du genauso fließend, und die Karte rutscht beim Loslassen nicht mehr auf die nächste Stufe
+  - **Beim Mitfahren** zoomt die Karte weiter auf das Fahrzeug
+  - Die Knöpfe „+“ und „−“ auf der Karte zoomen wie bisher um eine ganze Stufe
+- **3D-Karte:** Schaltest du sie aus, zeigt die normale Karte denselben Ausschnitt in derselben Größe
+
+### Für das Team
+
+- **Karten im Admin-Bereich:** Auch dort zoomst du jetzt stufenlos, auf der Live-Karte, der Karte in den Statistiken und überall, wo du einen Ort oder ein Gebiet auswählst
+
 ## 0.105.0
 
 Polizei, Bundespolizei, Zoll und Luftrettung funken jetzt mit echten Kennwörtern. Die Leiste links ist viel leerer geworden, das Einstellungsfenster ist nach Bereichen geordnet, und auf der Feuerwache ist Platz für mehr Anhänger und Abrollbehälter. Fehlende Lehrgänge startest du für alle Wachen auf einmal, Krankenhäuser haben Landeplätze, und Hubschrauber fliegen schneller.

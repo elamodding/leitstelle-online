@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import L from 'leaflet'
+import { nudge } from '@/lib/smoothZoom'
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import { useGame } from '@/game'
 import { api } from '@/lib/api'
@@ -129,7 +130,7 @@ function draw(time: number) {
   poseRig(element, rig.value, { heading, tow, loading: elapsed < 0 && rig.value.loads ? loadingAt(1 + elapsed / LOADING_MS) : LOADED })
   if (ride.value && !loading.value) {
     const offset = map.latLngToContainerPoint(marker.getLatLng()).subtract(map.getSize().divideBy(2)).round()
-    if (offset.x || offset.y) map.panBy(offset, { animate: false })
+    if (offset.x || offset.y) nudge(map, offset)
   }
   const speed = running.value ? Math.round(at.kmh) : 0
   if (Math.abs(speed - kmh.value) > 1 || !speed) kmh.value = speed
@@ -142,7 +143,7 @@ onMounted(() => {
   map = L.map(canvas.value!, { minZoom: 6, maxZoom: MAX_ZOOM, scrollWheelZoom: 'center', touchZoom: 'center' }).setView([home.lat, home.lon], RIDE_ZOOM)
   groundTiles().addTo(map)
   map.attributionControl.setPrefix('Leaflet')
-  map.on('zoomend', scale).on('dragstart', () => (ride.value = false))
+  map.on('zoom zoomend', scale).on('dragstart', () => (ride.value = false))
   scale()
   observer = new ResizeObserver(() => map.invalidateSize())
   observer.observe(canvas.value!)

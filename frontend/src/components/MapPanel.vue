@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import L from 'leaflet'
+import { nudge } from '@/lib/smoothZoom'
 import 'leaflet.markercluster'
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, useTemplateRef, watch } from 'vue'
 import germanyUrl from '@seed/geo/germany.geojson?url'
@@ -211,7 +212,7 @@ onMounted(async () => {
   })
   // Wer die Karte selbst verschiebt, will nicht mehr mitfahren.
   map.on('dragstart', () => (followed.value = undefined))
-  map.on('zoomend', scaleVehicles)
+  map.on('zoom zoomend', scaleVehicles)
   map.on('moveend', () => {
     const { lat, lng } = map.getCenter()
     game.mapCenter = { lat, lon: lng }
@@ -810,7 +811,7 @@ function keepCentered(marker: L.Marker) {
   if (!offset.x && !offset.y) return
   // Das eigene Nachrücken darf nicht sofort das nächste Bild anfordern, sonst liefe die Karte beim Verfolgen ungebremst.
   following = true
-  map.panBy(offset, { animate: false })
+  nudge(map, offset)
   following = false
 }
 

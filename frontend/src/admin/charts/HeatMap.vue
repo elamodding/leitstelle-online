@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import L from 'leaflet'
+import '@/lib/smoothZoom'
 import { onBeforeUnmount, onMounted, useTemplateRef, watch } from 'vue'
 
 /** Dichte der offenen Einsätze: Halbdurchsichtige Kreise überlagern sich und werden dort heller, wo viel los ist. */

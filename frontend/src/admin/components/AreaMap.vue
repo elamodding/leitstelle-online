@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import L from 'leaflet'
+import '@/lib/smoothZoom'
 import { onBeforeUnmount, onMounted, useTemplateRef, watch } from 'vue'
 import type { Position } from '../types'
 
