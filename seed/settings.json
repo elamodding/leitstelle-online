@@ -45,6 +45,7 @@
   "feature.patrols": true,
   "feature.missionPlans": true,
   "feature.missionBoards": true,
+  "feature.map3d": true,
   "feature.traffic": true,
   "traffic.motorwayJams": 55,
   "traffic.motorwayLength": 1.8,

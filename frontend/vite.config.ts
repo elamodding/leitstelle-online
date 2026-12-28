@@ -28,6 +28,8 @@ export default defineConfig({
     proxy: {
       '/api': { target: 'http://127.0.0.1:8080', xfwd: true },
       '/ws': { target: 'http://127.0.0.1:8080', ws: true, xfwd: true },
+      '/relief': { target: 'https://s3.amazonaws.com', changeOrigin: true, rewrite: (path) => path.replace(/^\/relief/, '/elevation-tiles-prod/terrarium') },
+      '/stadt': { target: 'https://tiles.openfreemap.org', changeOrigin: true, rewrite: (path) => path.replace(/^\/stadt\.json/, '/planet').replace(/^\/stadt/, '/planet') },
       '/tiles': {
         target: 'https://tile.openstreetmap.org',
         changeOrigin: true,

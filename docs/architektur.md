@@ -844,6 +844,11 @@ zeichnet sie weit weg als Punkte auf Kacheln und ab Zoom 11 als Zeichen (`lib/re
 
 `PlayArea.contains` rechnet mit einer vereinfachten Landesgrenze. An Nord- und Ostsee und am Bodensee gilt deshalb ein Rand von rund 3 km, sonst wären Häfen und Inseln gesperrt. An den Landgrenzen sind es rund 300 Meter.
 
+## 3D-Karte
+
+Leaflet bleibt die Karte des Spiels. Die 3D-Ansicht (`lib/scene.ts`, MapLibre GL) liegt nur darunter und zeichnet Boden, Gelände, Gebäude, Linien und Flächen. Dafür ersetzt sie an der Leaflet-Karte `latLngToLayerPoint` und `layerPointToLatLng` durch die Rechnung der Szene, so landen Zeichen, Hinweise und Menüs an der richtigen Stelle im Raum. Alles Übrige im `MapPanel` weiß nichts von 3D. Beim Abschalten gelten wieder die Rechnungen von Leaflet.
+Der Browser lädt die 3D-Technik erst beim Einschalten. Gebäude (`/stadt`) und Höhen (`/relief`) kommen über den Kachel-Cache von Nginx. `/stadt.json` nennt den aktuellen Stand der Gebäude, fehlt er, gibt es nur keine Gebäude.
+
 ## Zweites Fenster
 
 `?fenster=karte` und `?fenster=listen` öffnen dieselbe Anwendung mit nur einem Teil der Oberfläche. Beide Fenster haben ihre eigene Verbindung zum Server und reden über einen `BroadcastChannel`

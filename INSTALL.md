@@ -9,6 +9,7 @@
   Docker: siehe [Betrieb hinter einem vorhandenen Proxy](#betrieb-hinter-einem-vorhandenen-proxy)
 - Ports 8080, 8990, 5432 und 6379 frei (nur intern genutzt)
 - Ausgehende Verbindungen ins Internet (Paketquellen, download.geofabrik.de, tile.openstreetmap.org,
+  tiles.openfreemap.org und s3.amazonaws.com für die 3D-Karte,
   Let's Encrypt)
 - Für TLS: eine Domain, deren DNS-Eintrag auf den Server zeigt, Port 80 von außen erreichbar
 - Java 17; fehlt es, installiert der Installer `openjdk-17-jre-headless`
@@ -407,7 +408,9 @@ Die Kacheln kommen über den eigenen Nginx-Cache von tile.openstreetmap.org. Die
 Nutzungsregeln: https://operations.osmfoundation.org/policies/tiles/. Bei vielen Spielern trage einen
 eigenen Kachelanbieter in `installer/templates/nginx-app.conf` ein (Block `location ~ ^/tiles/`), passe
 gegebenenfalls die Quellenangabe in `frontend/src/components/MapPanel.vue` an und baue eine neue
-Installer-Datei. Änderungen direkt an `/etc/nginx/leitstelle-live/app.conf` gehen beim nächsten Update
+Installer-Datei. Für die 3D-Karte kommen die Gebäude von OpenFreeMap (https://openfreemap.org, Daten von OpenStreetMap, Aufbau von
+OpenMapTiles) und die Höhen aus den freien Terrain Tiles von Tilezen, beide über denselben Cache (Blöcke `/stadt` und `/relief`).
+Die Quellen stehen auf der Karte. Änderungen direkt an `/etc/nginx/leitstelle-live/app.conf` gehen beim nächsten Update
 verloren.
 
 ## Fehlerbehebung
