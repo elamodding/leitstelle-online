@@ -44,8 +44,21 @@ record StationProfile(Set<String> types, Set<String> extensions) {
 
     /** Verlangt eine Vorlage eine Erweiterung, zählt nur die. Sonst muss der Gebäudetyp passen. */
     boolean suits(JsonNode unlock) {
-        return unlock.path("extensions").isEmpty() ? types.stream().anyMatch(unlock.path("buildings")::has)
+        return unlock.path("extensions").isEmpty() ? types.stream().anyMatch(t -> unlock.path("buildings").has(t) || isOneOf(unlock, t))
                 : hasExtension(unlock);
+    }
+
+    /** Von diesen Gebäuden genügt eines, zum Beispiel Ortsverband oder Feuerwache. */
+    static List<String> anyOf(JsonNode unlock) {
+        return StreamSupport.stream(unlock.path("anyBuildings").spliterator(), false).map(JsonNode::asText).toList();
+    }
+
+    private static boolean isOneOf(JsonNode unlock, String type) {
+        return anyOf(unlock).contains(type);
+    }
+
+    static boolean hasAny(JsonNode unlock, List<StationProfile> buildings) {
+        return unlock.path("anyBuildings").isEmpty() || buildings.stream().anyMatch(b -> b.types.stream().anyMatch(t -> isOneOf(unlock, t)));
     }
 
     private boolean hasExtension(JsonNode unlock) {
@@ -60,7 +73,8 @@ record StationProfile(Set<String> types, Set<String> extensions) {
      */
     static boolean isUnlocked(JsonNode unlock, List<StationProfile> buildings, int vehicleCount) {
         if (vehicleCount < unlock.path("vehicles").asInt(0)
-                || !unlock.path("extensions").isEmpty() && buildings.stream().noneMatch(b -> b.hasExtension(unlock))) {
+                || !unlock.path("extensions").isEmpty() && buildings.stream().noneMatch(b -> b.hasExtension(unlock))
+                || !hasAny(unlock, buildings)) {
             return false;
         }
         Map<String, Integer> counts = new HashMap<>();

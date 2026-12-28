@@ -499,6 +499,7 @@ public class ContentService {
                     "Das Meldebild braucht einen Text zu den Verletzungen.");
             data.path("unlock").path("buildings").fieldNames()
                     .forEachRemaining(b -> known(Kind.BUILDING_TYPES, b, "Das Gebäude"));
+            data.path("unlock").path("anyBuildings").forEach(b -> known(Kind.BUILDING_TYPES, b.asText(), "Das Gebäude"));
             data.path("unlock").path("extensions").forEach(e -> require(all.get(Kind.BUILDING_TYPES).values().stream()
                             .flatMap(b -> stream(b.data.path("extensions"))).anyMatch(x -> x.path("key").equals(e)),
                     "Die Erweiterung " + e.asText() + " gibt es in keinem Gebäude."));

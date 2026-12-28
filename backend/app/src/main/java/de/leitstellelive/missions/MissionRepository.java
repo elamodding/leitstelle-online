@@ -40,6 +40,7 @@ class MissionRepository {
      * @param scale      Umfang einer globalen Lage, die Werte der Vorlagen gelten mal so viel
      * @param expiresAt  festes Ende einer globalen Lage, sonst {@code null}
      * @param special    vom Team erzeugt: ADMIN, EVENT oder TEST, sonst {@code null}
+     * @param begun      An der jetzigen Lage wurde mit allen nötigen Kräften gearbeitet. Eine Verschärfung setzt es zurück
      * @param workSpeed  Tempo der laufenden Abarbeitung, 2 = doppelt so schnell. {@code workRemainingMs} gilt für Tempo 1
      * @param creditsFactor Anteil der Vergütung, den es gibt. In {@code credits} ist er schon eingerechnet
      * @param dispatcher Disponent, der ihn übernommen hat, sonst {@code null}
@@ -57,7 +58,7 @@ class MissionRepository {
                    String escalatesTo, Reinforcement reinforcement, String ownerName, Long allianceId,
                    boolean major, boolean global, int scale, Instant expiresAt, String special, CallState callState,
                    Call call, double creditsFactor, String dispatcher, Instant aidUntil, List<Phase> phases,
-                   List<Extra> extras, String surprise, boolean guard, Flight flight) {
+                   List<Extra> extras, String surprise, boolean guard, Flight flight, boolean begun) {
 
         /** Vor der eigentlichen Arbeit ist noch etwas zu tun, siehe {@link Phases}. */
         /** Testeinsätze und Übungen bringen keine Credits. */
@@ -73,6 +74,13 @@ class MissionRepository {
         long remainingAt(Instant now) {
             return workEndsAt == null ? workRemainingMs
                     : Math.max(0, Math.round(Duration.between(now, workEndsAt).toMillis() * workSpeed));
+        }
+
+        /** @param work Arbeit nach den Abschnitten bei Tempo 1 @return geschaffter Teil von Abschnitten und Arbeit, 0 bis 1 */
+        double doneAt(Instant now, long work) {
+            long total = work + phases.stream().mapToLong(Phase::totalMs).sum();
+            long rest = Math.min(work, remainingAt(now)) + phases.stream().mapToLong(p -> Math.min(p.totalMs(), p.remainingAt(now))).sum();
+            return Math.max(0, 1 - (double) rest / total);
         }
 
         /** Als Notruf eingegangen und noch von niemandem vor Ort geprüft. */
@@ -107,7 +115,7 @@ class MissionRepository {
                    work_remaining_ms, work_ends_at, work_speed, created_at, version, escalates_to, reinforcement_json,
                    (SELECT u.name FROM users u WHERE u.id = missions.user_id) AS owner_name, alliance_id, major, global, scale,
                    expires_at, special,
-                   call_state, call_json, credits_factor, dispatcher, aid_until, phases_json, extras_json, surprise, guard, flight_json
+                   call_state, call_json, credits_factor, dispatcher, aid_until, phases_json, extras_json, surprise, guard, flight_json, begun
             FROM missions
             """;
 
@@ -304,8 +312,10 @@ class MissionRepository {
     }
 
     void setPhases(long id, List<Phase> phases) {
-        db.sql("UPDATE missions SET phases_json = :phases::jsonb, started_at = coalesce(started_at, :now), version = version + 1 WHERE id = :id")
-                .param("phases", json.write(phases)).param("now", ts(Sql.now())).param("id", id).update();
+        // Eine Entschärfung läuft nur mit allen Kräften, sie zählt darum wie die eigentliche Arbeit.
+        boolean begun = phases.stream().anyMatch(p -> p.kind() == Phase.Kind.DEFUSE && (p.endsAt() != null || p.remainingMs() < p.totalMs()));
+        db.sql("UPDATE missions SET phases_json = :phases::jsonb, begun = begun OR :begun, started_at = coalesce(started_at, :now), version = version + 1 WHERE id = :id")
+                .param("begun", begun).param("phases", json.write(phases)).param("now", ts(Sql.now())).param("id", id).update();
     }
 
     /** Eine lange Absicherung. */
@@ -368,7 +378,7 @@ class MissionRepository {
     }
 
     void startWork(long id, Instant now, long remainingMs, double speed, Instant endsAt) {
-        db.sql("UPDATE missions SET work_ends_at = :ends, work_remaining_ms = :remaining, work_speed = :speed, "
+        db.sql("UPDATE missions SET work_ends_at = :ends, work_remaining_ms = :remaining, work_speed = :speed, begun = true, "
                         + "started_at = coalesce(started_at, :now), version = version + 1 WHERE id = :id")
                 .param("remaining", remainingMs).param("speed", speed).param("ends", ts(endsAt)).param("now", ts(now)).param("id", id).update();
     }
@@ -454,11 +464,6 @@ class MissionRepository {
                 .param("id", id).update();
     }
 
-    /** War schon einmal ein Fahrzeug vor Ort? */
-    boolean hadArrival(long id) {
-        return db.sql("SELECT first_arrival_at IS NOT NULL FROM missions WHERE id = :id").param("id", id).query(Boolean.class).single();
-    }
-
     /** Für die Hilfsfrist zählt nur die erste Ankunft. */
     void markArrival(long id, Instant at) {
         db.sql("UPDATE missions SET first_arrival_at = :at WHERE id = :id AND first_arrival_at IS NULL")
@@ -484,7 +489,8 @@ class MissionRepository {
                             keyword = :keyword, description = :description, requirements_json = :requirements::jsonb,
                             credits = CASE WHEN special IN ('TEST', 'EXERCISE') THEN 0 ELSE round(:credits * credits_factor) + bonus_credits END,
                             duration_seconds = :duration, work_remaining_ms = :remaining,
-                            escalates_to = :next, reinforcement_json = :reinforcement::jsonb, guard = false, version = version + 1
+                            escalates_to = :next, reinforcement_json = :reinforcement::jsonb, guard = false, begun = false,
+                            version = version + 1
                         WHERE id = :id""")
                 .param("template", target.id()).param("org", target.org()).param("keyword", target.keyword())
                 .param("description", target.description()).param("requirements", target.requirementsJson())
@@ -581,6 +587,6 @@ class MissionRepository {
                 rs.getString("call_state") == null ? null : CallState.valueOf(rs.getString("call_state")),
                 json.read(rs.getString("call_json"), Call.class), rs.getDouble("credits_factor"), rs.getString("dispatcher"),
                 Sql.instant(rs, "aid_until"), list(rs.getString("phases_json"), PHASES), list(rs.getString("extras_json"), EXTRAS),
-                rs.getString("surprise"), rs.getBoolean("guard"), flight);
+                rs.getString("surprise"), rs.getBoolean("guard"), flight, rs.getBoolean("begun"));
     }
 }

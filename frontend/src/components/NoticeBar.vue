@@ -60,7 +60,7 @@ onBeforeUnmount(watchSpeed())
     <button class="btn btn-small" aria-label="Hinweis schließen" @click="hideUpdate()"><UiIcon name="close" /></button>
   </p>
   <p v-if="planned" class="bar" role="status">
-    <span class="text">Um {{ formatClock(planned.at) }} Uhr kommt ein kurzes Update. Dein Spielstand bleibt erhalten.</span>
+    <span class="text">Um {{ formatClock(planned.at) }} Uhr kommt ein kurzes Update. Dein Spielstand bleibt erhalten.<template v-if="game.limits.updateFinishes"> Offene Einsätze enden dann. Bezahlt wird nur, was schon abgearbeitet ist.</template></span>
     <span class="countdown" aria-hidden="true">noch {{ formatDuration(planned.left) }}</span>
     <button class="btn btn-small" aria-label="Hinweis schließen" @click="hideUpdate(planned.at)"><UiIcon name="close" /></button>
   </p>

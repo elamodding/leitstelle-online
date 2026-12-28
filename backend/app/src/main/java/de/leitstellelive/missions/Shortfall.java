@@ -49,6 +49,9 @@ class Shortfall {
                 result.add(e.getValue().asInt() - have + " × " + building(e.getKey()));
             }
         });
+        if (!StationProfile.hasAny(unlock, stations)) {
+            result.add("1 × " + String.join(" oder ", StationProfile.anyOf(unlock).stream().map(this::building).toList()));
+        }
         List<String> extensions = StreamSupport.stream(unlock.path("extensions").spliterator(), false).map(JsonNode::asText).toList();
         if (!extensions.isEmpty() && stations.stream().noneMatch(s -> extensions.stream().anyMatch(s.extensions()::contains))) {
             result.add("Erweiterung " + String.join(" oder ", extensions.stream().map(this::extension).distinct().toList()));

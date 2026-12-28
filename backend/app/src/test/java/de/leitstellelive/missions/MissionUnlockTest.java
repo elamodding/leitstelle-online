@@ -41,6 +41,19 @@ class MissionUnlockTest {
         assertThat(WITH_AMBULANCES.suits(special)).isTrue();
     }
 
+    @Test
+    void oneOfSeveralBuildingsIsEnough() throws Exception {
+        JsonNode unlock = json("{\"buildings\":{\"rettungswache\":1},\"anyBuildings\":[\"seg-standort\",\"feuerwache\"]}");
+        StationProfile ambulances = new StationProfile(Set.of("rettungswache"), Set.of());
+        StationProfile branch = new StationProfile(Set.of("seg-standort"), Set.of());
+        assertThat(StationProfile.isUnlocked(unlock, List.of(ambulances), 0)).isFalse();
+        assertThat(StationProfile.isUnlocked(unlock, List.of(FIRE), 0)).isFalse();
+        assertThat(StationProfile.isUnlocked(unlock, List.of(ambulances, branch), 0)).isTrue();
+        assertThat(StationProfile.isUnlocked(unlock, List.of(WITH_AMBULANCES), 0)).isTrue();
+        assertThat(branch.suits(unlock)).isTrue();
+        assertThat(FIRE.suits(json("{\"anyBuildings\":[\"seg-standort\"]}"))).isFalse();
+    }
+
     private static JsonNode json(String text) throws Exception {
         return new ObjectMapper().readTree(text);
     }

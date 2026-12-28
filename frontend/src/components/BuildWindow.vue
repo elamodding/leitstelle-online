@@ -177,7 +177,8 @@ function chooseArea() {
 .tools .input { flex: 1 1 260px; }
 .tools label { display: flex; align-items: center; gap: 8px; }
 .layout { display: grid; grid-template-columns: 215px minmax(0, 1fr); align-items: start; gap: 18px; padding: 14px; }
-nav { position: sticky; top: 66px; display: grid; gap: 2px; }
+nav { position: sticky; top: 66px; display: grid; gap: 2px; max-height: calc(94vh - 160px); overflow-y: auto; }
+@supports (height: 100dvh) { nav { max-height: calc(94dvh - 160px); } }
 nav button { display: flex; align-items: center; gap: 10px; width: 100%; padding: 6px 8px; background: none; border: 0; border-radius: var(--radius); text-align: left; }
 nav button:hover { background: var(--surface-2); }
 nav [aria-pressed='true'], nav [aria-pressed='true']:hover { background: var(--surface-3); font-weight: 600; }

@@ -110,8 +110,8 @@ class SeedDataTest {
     void everyUnlockBuildingExists() throws IOException {
         Set<String> buildings = new HashSet<>();
         read("seed/building-types.json").forEach(b -> buildings.add(b.get("key").asText()));
-        read("seed/mission-templates.json").forEach(m -> m.path("unlock").path("buildings").fieldNames()
-                .forEachRemaining(key -> assertThat(buildings).as(m.get("key").asText()).contains(key)));
+        read("seed/mission-templates.json").forEach(m -> unlocking(m)
+                .forEach(key -> assertThat(buildings).as(m.get("key").asText()).contains(key)));
     }
 
     /** Was eine Vorlage sicher verlangt, muss in den Gebäuden kaufbar sein, die sie freischalten. Großlagen startet
@@ -124,7 +124,7 @@ class SeedDataTest {
                 .forEach(b -> orgs.computeIfAbsent(b.asText(), k -> new HashSet<>()).add(v.get("org").asText())));
         read("seed/mission-templates.json").forEach(m -> {
             Set<String> available = new HashSet<>();
-            m.path("unlock").path("buildings").fieldNames().forEachRemaining(b -> available.addAll(orgs.getOrDefault(b, Set.of())));
+            unlocking(m).forEach(b -> available.addAll(orgs.getOrDefault(b, Set.of())));
             m.path("requirements").forEach(r -> {
                 if (r.path("type").asText().equals("personnel") && r.has("org") && !available.isEmpty()) {
                     assertThat(available).as(m.get("key").asText()).contains(r.get("org").asText());
@@ -141,8 +141,8 @@ class SeedDataTest {
                         .add(r.asText()))));
         read("seed/mission-templates.json").forEach(m -> {
             Set<String> buyable = new HashSet<>();
-            m.path("unlock").path("buildings").fieldNames()
-                    .forEachRemaining(b -> buyable.addAll(rolesByBuilding.getOrDefault(b, Set.of())));
+            unlocking(m)
+                    .forEach(b -> buyable.addAll(rolesByBuilding.getOrDefault(b, Set.of())));
             if (m.path("major").asBoolean()) {
                 rolesByBuilding.values().forEach(buyable::addAll);
             }
@@ -154,6 +154,13 @@ class SeedDataTest {
             }
             assertThat(buyable).as(m.get("key").asText()).containsAll(required);
         });
+    }
+
+    private static List<String> unlocking(JsonNode mission) {
+        List<String> result = new ArrayList<>();
+        mission.path("unlock").path("buildings").fieldNames().forEachRemaining(result::add);
+        mission.path("unlock").path("anyBuildings").forEach(b -> result.add(b.asText()));
+        return result;
     }
 
     /** Funktionen liefern Fahrzeuge und die Ausrüstung, die sie mitnehmen. */

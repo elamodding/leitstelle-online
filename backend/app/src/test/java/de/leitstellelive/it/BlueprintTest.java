@@ -280,13 +280,16 @@ class BlueprintTest extends IntegrationTest {
         expected.put("AB-Büro", "ab-einsatzleitung");
         expected.put("AB-Atem-/Strahlenschutz", "ab-atem-strahlenschutz");
         expected.put("AB-Hochvolt", "ab-hochvolt");
+        expected.put("AB-Atem- und Strahlenschutz", "ab-atem-strahlenschutz");
+        expected.put("AB-Universal", "ab-universal");
+        expected.put("AB-Kommunikation", "ab-kommunikation");
         expected.put("2x Anh-MGV", "anh-luefter");
         JsonNode reading = ok(player.post("/api/v1/blueprints/read", Map.of("text", "Berufsfeuerwehr\n" + String.join("\n", expected.keySet()), "type", "feuerwache")));
         Map<String, String> found = new java.util.LinkedHashMap<>();
         reading.get("lines").forEach(l -> found.put(l.get("text").asText(), l.path("key").asText()));
         assertThat(found).isEqualTo(expected);
         assertThat(reading.get("lines").get(expected.size() - 1).get("count").asInt()).isEqualTo(2);
-        JsonNode draft = ok(player.post("/api/v1/blueprints/draft", plan(item("uhf", 1), item("wlf", 2), item("ab-strab", 1), item("ab-pumpen", 1), item("ab-hochvolt", 1),
+        JsonNode draft = ok(player.post("/api/v1/blueprints/draft", plan(item("uhf", 1), item("wlf", 2), item("ab-strab", 1), item("ab-pumpen", 1), item("ab-hochvolt", 1), item("ab-kommunikation", 1),
                 item("lf-20", 1), item("anh-kippmulde", 1))));
         assertThat(draft.get("dropped")).as("%s", draft.get("dropped")).isEmpty();
     }

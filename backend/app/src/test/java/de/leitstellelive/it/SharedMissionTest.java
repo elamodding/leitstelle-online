@@ -33,30 +33,118 @@ class SharedMissionTest extends AllianceFixtures {
         }
     }
 
-    /** Beim Beenden nach einem Update zählen auch Helfer, die noch fahren. */
+    /** Losschicken allein bringt nach einem Update nichts, außer das Team stellt es so ein. Dann zählen auch Helfer, die noch fahren. */
     @Test
-    void helpersOnTheirWayGetTheirShareWhenAnUpdateEndsTheMission() {
+    void vehiclesOnTheirWayEarnNothingWhenAnUpdateEndsTheMission() {
         var group = alliance(2);
         Client owner = group.get(0);
         Client helper = group.get(1);
-        long mission = shared(owner, THREE_LF, 600, 1000);
-        long before = credits(owner);
         long truck = lf(helper);
-        travelMillis = 600_000;
+        for (int percent : List.of(0, 50)) {
+            long mission = shared(owner, THREE_LF, 600, 1000);
+            travelMillis = 600_000;
+            try {
+                ok(helper.alarm(mission, truck));
+            } finally {
+                travelMillis = 600;
+            }
+            settings.set("updates.enrouteShare", percent);
+            try {
+                operations.wrapUp(mission);
+            } finally {
+                settings.set("updates.enrouteShare", 0);
+            }
+            assertThat(missionState(mission)).isEqualTo(percent == 0 ? "EXPIRED" : "DONE");
+            assertThat(paid(mission)).isEqualTo(percent * 10);
+            assertThat(paidTo(mission, helper) > 0).isEqualTo(percent > 0);
+            awaitHome(truck);
+        }
+    }
+
+    @Test
+    void anUpdatePaysForTheWorkDone() {
+        Client player = settled();
+        long truck = lf(player);
+        assertThat(afterUpdate(player, truck, "[]", 400, false)).as("anteilig").isBetween(590L, 610L);
+        assertThat(afterUpdate(player, truck, "[]", 400, true)).as("Absicherung nach Zeit").isBetween(590L, 610L);
+        assertThat(afterUpdate(player, truck, "[]", 950, false)).as("kaum begonnen").isZero();
+        assertThat(afterUpdate(player, truck, "[]", 0, false)).as("Arbeit fertig").isEqualTo(1000);
+        assertThat(afterUpdate(player, truck, THREE_LF, 400, false)).as("nachgefordert, vorher gearbeitet").isBetween(590L, 610L);
+        assertThat(afterUpdate(player, truck, THREE_LF, 1000, false)).as("es fehlen Fahrzeuge").isZero();
+
+        long left = mission(player, 1000, 1000);
+        db.sql("UPDATE missions SET work_remaining_ms = 400000 WHERE id = :id").param("id", left).update();
+        operations.wrapUp(left);
+        assertThat(paid(left)).as("niemand mehr dort").isZero();
+        long waiting = mission(player, 1000, 1000);
+        db.sql("UPDATE missions SET work_remaining_ms = 0 WHERE id = :id").param("id", waiting).update();
+        operations.wrapUp(waiting);
+        assertThat(paid(waiting)).as("fertig, nur der Transport fehlt noch").isEqualTo(1000);
+    }
+
+    /** Eine Gleissperrung schafft das erste Fahrzeug allein. Dafür gibt es nichts, solange die übrigen fehlen. */
+    @Test
+    void phasesCountOnlyWithAllForces() {
+        Client player = settled();
+        long truck = lf(player);
+        String closed = "[{\"kind\":\"CLOSURE\",\"totalMs\":1000000,\"remainingMs\":0,\"speed\":1}]";
+        for (String requirements : List.of(THREE_LF, THREE_LF.replace("3", "1"))) {
+            long mission = mission(player, requirements, 1000, 1000, List.of(), List.of());
+            onSite(player, mission, truck);
+            db.sql("UPDATE missions SET work_ends_at = NULL, work_remaining_ms = 1000000, phases_json = :phases::jsonb WHERE id = :id")
+                    .param("phases", closed).param("id", mission).update();
+            operations.wrapUp(mission);
+            assertThat(paid(mission)).isEqualTo(requirements.equals(THREE_LF) ? 0 : 500);
+            awaitHome(truck);
+        }
+    }
+
+    /** Halb geschaffte Arbeit an der kleinen Lage bringt keinen Anteil an der höheren Vergütung, solange Kräfte fehlen. */
+    @Test
+    void aWorsenedMissionNeedsTheNewForces() {
+        Client player = settled();
+        long truck = lf(player);
+        for (boolean begun : List.of(false, true)) {
+            long mission = mission(player, THREE_LF.replace("3", "1"), 1000, 1000, List.of(), List.of());
+            onSite(player, mission, truck);
+            assertThat(value("SELECT begun FROM missions WHERE id = :id", mission, Boolean.class)).isTrue();
+            db.sql("UPDATE missions SET begun = :begun, requirements_json = :requirements::jsonb, work_ends_at = NULL, work_remaining_ms = 500000 WHERE id = :id")
+                    .param("begun", begun).param("requirements", THREE_LF).param("id", mission).update();
+            operations.wrapUp(mission);
+            assertThat(paid(mission)).isEqualTo(begun ? 500 : 0);
+            awaitHome(truck);
+        }
+    }
+
+    /** Einsatz über 1000 Sekunden und Credits. @param rest Sekunden Arbeit, die noch fehlen, 0 = fertig */
+    private long afterUpdate(Client player, long truck, String requirements, int rest, boolean guard) {
+        long mission = mission(player, requirements, 1000, 1000, List.of(), List.of());
+        onSite(player, mission, truck);
+        db.sql("UPDATE missions SET guard = :guard, begun = :rest < 1000, work_speed = 1, work_ends_at = NULL, work_remaining_ms = :rest * 1000 WHERE id = :id")
+                .param("guard", guard).param("rest", rest).param("id", mission).update();
+        operations.wrapUp(mission);
+        assertThat(missionState(mission)).isEqualTo(paid(mission) > 0 ? "DONE" : "EXPIRED");
+        awaitHome(truck);
+        return paid(mission);
+    }
+
+    private void onSite(Client player, long mission, long truck) {
+        travelMillis = 100;
         try {
-            ok(helper.alarm(mission, truck));
+            ok(player.alarm(mission, truck));
         } finally {
             travelMillis = 600;
         }
-        long helperBefore = credits(helper);
-        operations.wrapUp(mission);
-        assertThat(missionState(mission)).isEqualTo("DONE");
-        assertThat(credits(owner) - before + credits(helper) - helperBefore).isGreaterThanOrEqualTo(1000);
-        assertThat(credits(helper)).isGreaterThan(helperBefore);
+        awaitStatus(truck, 4);
+    }
 
-        long idle = shared(owner, THREE_LF, 600, 1000);
-        operations.wrapUp(idle);
-        assertThat(missionState(idle)).isEqualTo("EXPIRED");
+    private long paid(long mission) {
+        return db.sql("SELECT coalesce(sum(amount), 0) FROM transactions WHERE ref_type = 'mission' AND ref_id = :id").param("id", mission).query(Long.class).single();
+    }
+
+    private long paidTo(long mission, Client player) {
+        return db.sql("SELECT coalesce(sum(amount), 0) FROM transactions WHERE ref_type = 'mission' AND ref_id = :id AND user_id = :user").param("id", mission)
+                .param("user", player.id).query(Long.class).single();
     }
 
     @Test

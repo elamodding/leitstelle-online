@@ -367,9 +367,11 @@ class AdminPlayerTest extends AdminFixtures {
     void anUpdateEndsAllMissionsOnceAndPaysThoseInProgress() {
         db.sql("UPDATE missions SET state = 'EXPIRED' WHERE state = 'OPEN'").update();
         Client player = settled();
+        long truck = vehicle(player, value("SELECT id FROM buildings WHERE user_id = :id", player.id, Long.class));
         long before = credits(player);
         long first = mission(player, 300, 1000);
-        db.sql("UPDATE missions SET first_arrival_at = now() WHERE id = :id").param("id", first).update();
+        db.sql("UPDATE vehicles SET status = 4, current_mission_id = :mission WHERE id = :id").param("mission", first).param("id", truck).update();
+        db.sql("UPDATE missions SET work_remaining_ms = 0 WHERE id = :id").param("id", first).update();
         long ignored = mission(player, 300, 1000);
         updates.run("99.0.0");
         eventually().untilAsserted(() -> assertThat(value("SELECT state FROM missions WHERE id = :id", first, String.class)).isEqualTo("DONE"));

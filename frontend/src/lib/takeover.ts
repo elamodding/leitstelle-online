@@ -76,9 +76,9 @@ export const isLink = (text: string) => /^(https?:\/\/|www\.)\S+$/i.test(text.tr
 export const missingOf = (t: Takeover) => t.lines.filter((l) => l.unknown)
 
 export const MAX_TICKET_TEXT = 4000
-export function reportText(t: Takeover, type: string, lines: CompareLine[], nameOf: (key: string) => string | undefined): string {
+export function reportText(t: Takeover, type: string, lines: CompareLine[], nameOf: (key: string) => string | undefined, version?: string): string {
   const rows = lines.map((l) => `- ${l.text}${l.key ? ` (vorerst ersetzt durch: ${nameOf(l.key) ?? l.key})` : ''}`)
-  return [`Beim Übernehmen einer echten Wache kennt das Spiel ${lines.length === 1 ? 'dieses Fahrzeug' : 'diese Fahrzeuge'} noch nicht:`, '', ...rows, '', `Wache: ${t.name || type}`, `Gebäude im Spiel: ${type}`]
+  return [`Beim Übernehmen einer echten Wache kennt das Spiel ${lines.length === 1 ? 'dieses Fahrzeug' : 'diese Fahrzeuge'} noch nicht:`, '', ...rows, '', `Wache: ${t.name || type}`, `Gebäude im Spiel: ${type}`, ...(version ? [`Spielversion: ${version}`] : [])]
     .join('\n').slice(0, MAX_TICKET_TEXT)
 }
 

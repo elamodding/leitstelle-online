@@ -155,6 +155,7 @@ async function buy(offer: Offer) {
 
 <template>
   <BaseDialog v-if="building" :title="`Fahrzeug kaufen: ${building.name}`" wide @close="emit('close')">
+    <div class="layout">
     <div class="summary">
       <p><span>Guthaben</span><strong>{{ formatNumber(credits) }} Credits</strong></p>
       <p><span>Stellplätze</span><strong>{{ used }} von {{ slots }} belegt</strong></p>
@@ -174,7 +175,6 @@ async function buy(offer: Offer) {
       </label>
     </div>
 
-    <div class="layout">
       <section v-if="selected" ref="detail" class="detail" data-guide="shop-detail" aria-label="Datenblatt">
         <div class="stage"><EquipmentDrawing v-if="isEquipment(selected)" :kind="selected.kind" :picture="pictureOf(selected)" /><VehicleDrawing v-else :type="selected" :max-water="max.water" :picture="pictureOf(selected)" /></div>
         <h3>{{ selected.shortName }} <span class="muted">{{ selected.name }}</span></h3>
@@ -248,18 +248,18 @@ async function buy(offer: Offer) {
 
 <style scoped>
 .amount input { width: 64px; }
-.summary { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 28px; padding: 12px 14px; background: var(--surface-2); border-bottom: 1px solid var(--line); }
+.summary { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 28px; padding: 12px 14px; background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--radius); }
 .summary p { display: grid; }
 .summary span { color: var(--text-muted); font-size: 12px; }
 .summary .slots { display: flex; flex-wrap: wrap; gap: 4px; }
 .slots i { width: 22px; height: 12px; border: 1px solid var(--text-muted); border-radius: 2px; }
 .slots .used { background: var(--fms-1); border-color: var(--fms-1); }
-.tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 10px 14px; }
+.tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
 .search { flex: 1 0 100%; }
 .filters { display: flex; flex-wrap: wrap; gap: 6px; }
 .filters [aria-pressed='true'] { background: #fff; border-color: #fff; color: #000; }
-.layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(320px, 420px); align-items: start; gap: 14px; padding: 0 14px 14px; }
-.detail { grid-column: 2; grid-row: 1; position: sticky; top: 0; display: grid; gap: 10px; padding: 14px; background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--radius); }
+.layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(320px, 420px); grid-template-rows: auto auto 1fr; align-items: start; gap: 14px; padding: 14px; }
+.detail { grid-column: 2; grid-row: 1 / span 3; position: sticky; top: 0; display: grid; gap: 10px; padding: 14px; background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--radius); }
 .stage { padding: 14px 18px 6px; border-radius: var(--radius); background: linear-gradient(var(--surface-3) 0 72%, var(--track) 72%); }
 .detail h3 { font-size: 20px; }
 .detail h3 .muted { display: block; font: 400 13px var(--font-body); }
@@ -283,7 +283,7 @@ async function buy(offer: Offer) {
 .horn legend { padding: 0 0 4px; font-weight: 600; }
 .done:empty { display: none; }
 .done { color: #69db7c; }
-.groups { grid-column: 1; grid-row: 1; display: grid; gap: 20px; }
+.groups { grid-column: 1; grid-row: 3; display: grid; gap: 20px; }
 .groups h3 { margin: 0 0 8px; font-size: 17px; }
 .groups small { color: var(--text-muted); font: 400 13px var(--font-body); }
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(215px, 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
@@ -301,8 +301,14 @@ async function buy(offer: Offer) {
 .price { font-weight: 600; }
 .price small { display: block; color: var(--text-muted); font-weight: 400; }
 .short { display: block; color: var(--text-muted); font-size: 11px; }
+/* Nie höher als das Fenster, sonst läge der Kaufknopf auf Tablets und kleinen Laptops bis zum Ende der Liste unter dem Rand. */
+@media (min-width: 901px) {
+  .detail { max-height: calc(94vh - 84px); overflow-y: auto; }
+  .detail .buy { position: sticky; z-index: 1; bottom: -14px; margin: 0 -14px -14px; padding: 10px 14px 14px; background: var(--surface-2); }
+  @supports (height: 100dvh) { .detail { max-height: calc(94dvh - 84px); } }
+}
 @media (max-width: 900px) {
-  .layout { grid-template-columns: minmax(0, 1fr); }
+  .layout { grid-template: none / minmax(0, 1fr); }
   .detail, .groups { grid-column: 1; grid-row: auto; position: static; }
 }
 </style>

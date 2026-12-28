@@ -12,7 +12,7 @@ import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionTemplate;
 
-/** Beendet beim ersten Start einer neuen Version einmal alle offenen Einsätze. Voll vergütet werden nur die in Bearbeitung. */
+/** Beendet beim ersten Start einer neuen Version einmal alle offenen Einsätze. Vergütet wird nur, was schon abgearbeitet war. */
 @Component
 @ConditionalOnWebApplication
 public class UpdateFinish {

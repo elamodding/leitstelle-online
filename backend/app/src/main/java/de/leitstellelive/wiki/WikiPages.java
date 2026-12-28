@@ -428,6 +428,10 @@ class WikiPages {
         List<Item> items = new ArrayList<>();
         Wording.Names names = words.names();
         t.unlock().path("buildings").fields().forEachRemaining(b -> items.add(new Item((b.getValue().asInt() > 1 ? b.getValue().asInt() + " × " : "") + names.building(b.getKey()), target(now, Section.BUILDINGS, b.getKey()), "")));
+        List<String> any = StreamSupport.stream(t.unlock().path("anyBuildings").spliterator(), false).map(b -> names.building(b.asText())).toList();
+        if (!any.isEmpty()) {
+            items.add(new Item(String.join(" oder ", any), null, ""));
+        }
         List<String> extensions = StreamSupport.stream(t.unlock().path("extensions").spliterator(), false).map(e -> names.extension(e.asText())).distinct().toList();
         if (!extensions.isEmpty()) {
             items.add(new Item("Erweiterung " + String.join(" oder ", extensions), null, ""));

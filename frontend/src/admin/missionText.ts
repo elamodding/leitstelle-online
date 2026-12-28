@@ -63,12 +63,13 @@ const HELPERS = { TOW: 'Abschleppdienst', PSNV: 'Krisenintervention', CARE: 'Bet
 export function describeOrigin(mission: MissionContent, choices?: MissionChoices): PreviewLine[] {
   const buildings = choices?.buildings ?? []
   const needed = Object.entries(mission.unlock?.buildings ?? {}).map(([key, count]) => `${count}× ${buildings.find((b) => b.key === key)?.name ?? key}`)
+  const any = (mission.unlock?.anyBuildings ?? []).map((key) => buildings.find((b) => b.key === key)?.name ?? key)
   const extensions = (mission.unlock?.extensions ?? []).map((key) => buildings.flatMap((b) => b.extensions).find((e) => e.key === key)?.name ?? key)
   const places = PLACE_GROUPS.flatMap((g) => g.places).filter((p) => mission.locationTypes?.includes(p.key)).map((p) => p.name)
   const call = mission.call
   const care = mission.patients?.role && (choices?.roles.find((r) => r.key === mission.patients?.role)?.label ?? mission.patients.role)
   return [
-    { label: 'Entsteht bei', text: needed.join(', ') || '–' },
+    { label: 'Entsteht bei', text: [...needed, any.join(' oder ')].filter(Boolean).join(', ') || '–' },
     { label: 'Mit Erweiterung', text: extensions.join(' oder ') },
     { label: 'Ab Fahrzeugen', text: mission.unlock?.vehicles ? String(mission.unlock.vehicles) : '' },
     { label: 'Orte', text: places.join(', ') || '–' },

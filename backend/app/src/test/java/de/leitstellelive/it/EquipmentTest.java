@@ -356,6 +356,35 @@ class EquipmentTest extends StaffFixtures {
         }
     }
 
+    /** Eine Feuerwache mit Rettungsdienst genügt, ohne sie nennt die Liste beide Gebäude. */
+    @Test
+    void aFireStationIsEnoughForMedicalSupplyMissions() {
+        Client player = rich();
+        building(player, "rettungswache", "Rettungswache");
+        assertThat(missing(player, "rd65-dienst-konzert")).contains("1 × Ortsverband Rettungsdienst oder Feuerwache");
+        long ems = building(player, "feuerwache", "Mit Rettungsdienst");
+        built(ems, "rettungsdienst");
+        assertThat(missing(player, "rd65-dienst-konzert")).doesNotContain("Ortsverband").contains("Gerätewagen Sanitätsdienst");
+        bought(player, ems, "rtw");
+        long supply = bought(player, ems, "gw-san");
+        staff(ems, 20);
+        train(freeOf(ems), "sanitaetseinsatz");
+        assertThat(auto(player, supply).status()).isEqualTo(200);
+        bought(player, ems, "ktw");
+        bought(player, ems, "ktw");
+        assertThat(missing(player, "rd65-dienst-konzert")).isEqualTo("[]");
+    }
+
+    private String missing(Client player, String key) {
+        String keyword = db.sql("SELECT keyword FROM mission_templates WHERE key = :key").param("key", key).query(String.class).single();
+        for (var entry : player.get("/api/v1/missions/possible?filter=ALL&q=" + keyword.replace(" ", "%20")).body().get("entries")) {
+            if (entry.get("key").asText().equals(key)) {
+                return entry.get("missing").toString();
+            }
+        }
+        throw new AssertionError(key + " fehlt");
+    }
+
     @Test
     void largeAmbulanceTakesSeveralPatientsAndLeavesWhoDoesNotFit() {
         Client player = rich();

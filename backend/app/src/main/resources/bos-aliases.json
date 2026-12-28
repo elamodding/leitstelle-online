@@ -166,6 +166,7 @@
   "ab-zelt": ["AB-Zelte"],
   "ab-notunterkunft": ["AB-Sondereinsatz", "AB-Betreuung", "AB-Unterkunft"],
   "ab-atem-strahlenschutz": ["AB-Atem-/Strahlenschutz", "AB-A/S", "AB-Atemschutz/Strahlenschutz", "AB-AS/S"],
+  "ab-kommunikation": ["AB-Kom", "AB-Komm", "AB-IuK", "AB-Funk", "AB-Fernmelde", "AB-Kommunikationstechnik", "AB-Information und Kommunikation"],
   "ab-hochvolt": ["AB-E-Fahrzeug", "AB-E-Mobilität", "AB-Elektro", "AB-HV"],
   "anh-kippmulde": ["FwA-Kippmulde", "Anh Mulde", "FwA-Mulde"],
   "anh-mks": ["FwA-MKS", "FwA Motorkettensägen", "Anh Kettensägen"],

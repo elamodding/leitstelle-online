@@ -2,6 +2,14 @@
 
 Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 
+## 0.101.2
+
+- **Einsätze nach einem Update:** Bezahlt wird nur noch die geleistete Arbeit, nicht mehr jeder Einsatz mit einem Fahrzeug auf der Anfahrt. Das gilt schon für dieses Update. Fertige Arbeit wird voll bezahlt, laufende nach dem geschafften Anteil,
+  sofern alle nötigen Kräfte da sind oder waren. Unter einem Zehntel gibt es nichts, außer bei Kontrollstellen. Eine Mindestvergütung für alle Einsätze mit alarmierten Fahrzeugen stellt ihr unter „System“ → „Spieleinstellungen“ → „Updates“ ein
+- **Stichtag:** Es zählt der Moment, in dem die neue Version startet. Die wenigen Minuten der Installation laufen für die Arbeit also mit
+- Die Datenbankmigration V162 läuft automatisch. Habt ihr Freischaltung oder Bedarf der vier Sanitätseinsätze selbst geändert, bleiben eure Werte
+- Die Migrationen V163 und V164 laufen ebenfalls automatisch. V163 trägt den AB-Kommunikation in der Feuerwache überall dort ein, wo der AB-Hochvolt steht. Habt ihr den AB-Hochvolt dort entfernt, schaltet den neuen Behälter selbst frei. V164 merkt sich je Einsatz, ob schon gearbeitet wurde
+
 ## 0.101.0
 
 - **3D-Karte:** Spieler können sie selbst zuschalten, die normale Karte bleibt Standard. Für alle abschalten geht unter „Funktionen“

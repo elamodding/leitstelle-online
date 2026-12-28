@@ -180,7 +180,9 @@ label { display: grid; gap: 5px; font-weight: 600; }
 textarea { width: 100%; resize: vertical; }
 .compare { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); align-items: start; gap: 24px; }
 .left { display: grid; gap: 12px; min-width: 0; }
-.right { position: sticky; top: 16px; display: grid; gap: 12px; }
+/* Nie höher als das Fenster, sonst bliebe das Ende bis zum Schluss der Liste unter dem Rand. */
+.right { position: sticky; top: 16px; display: grid; gap: 12px; max-height: calc(94vh - 170px); overflow-y: auto; }
+@supports (height: 100dvh) { .right { max-height: calc(94dvh - 170px); } }
 .head { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
 h3 { margin: 6px 0 0; font-size: 16px; }
 .check { padding: 8px 10px; background: var(--surface-2); border-left: 3px solid var(--fms-3); }
@@ -198,7 +200,7 @@ h3 { margin: 6px 0 0; font-size: 16px; }
 .more .input { flex: 1 1 200px; }
 @media (max-width: 800px) {
   .compare { grid-template-columns: minmax(0, 1fr); }
-  .right { position: static; }
+  .right { position: static; max-height: none; overflow: visible; }
   .lines li { grid-template-columns: minmax(0, 1fr) 66px auto; }
   .source { grid-column: 1 / -1; }
 }
