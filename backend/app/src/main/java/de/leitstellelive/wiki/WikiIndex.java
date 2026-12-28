@@ -13,6 +13,7 @@ import de.leitstellelive.core.Json;
 import de.leitstellelive.economy.Prices;
 import de.leitstellelive.help.Handbook;
 import de.leitstellelive.help.Wording;
+import de.leitstellelive.site.SubsitePages;
 import de.leitstellelive.wiki.Wiki.Entry;
 import de.leitstellelive.wiki.Wiki.Section;
 import java.util.ArrayList;
@@ -187,7 +188,7 @@ class WikiIndex {
     private List<Entry> guides(Map<String, String> texts, Map<String, List<Wiki.Note>> notes) {
         Map<String, List<Entry>> groups = new LinkedHashMap<>();
         for (Handbook.Guide guide : handbook.guides()) {
-            String key = slug(guide.title());
+            String key = SubsitePages.slug(guide.title());
             texts.put(key, guide.text());
             groups.computeIfAbsent(guide.group(), g -> new ArrayList<>())
                     .add(new Entry(Section.GUIDES, path(Section.GUIDES, key), guide.title(), "", null, guide.group(), List.of(), List.of(), guide.words() + " " + guide.text()));
@@ -198,7 +199,7 @@ class WikiIndex {
                 continue;
             }
             // Die Nummer hält die Adresse eindeutig, auch bei gleichen Titeln.
-            String key = "t" + article.id() + "-" + slug(article.title());
+            String key = "t" + article.id() + "-" + SubsitePages.slug(article.title());
             texts.put(key, article.text());
             groups.computeIfAbsent(TEAM, g -> new ArrayList<>())
                     .add(new Entry(Section.GUIDES, path(Section.GUIDES, key), article.title(), "", null, TEAM, List.of(), List.of(), article.text()));
@@ -251,10 +252,5 @@ class WikiIndex {
     static int rank(String org) {
         Organization known = Organization.of(org);
         return known == null ? 99 : known.ordinal();
-    }
-
-    static String slug(String text) {
-        String slug = text.toLowerCase(Locale.GERMAN).replace("ä", "ae").replace("ö", "oe").replace("ü", "ue").replace("ß", "ss").replaceAll("[^a-z0-9]+", "-").replaceAll("^-|-$", "");
-        return slug.length() > 70 ? slug.substring(0, 70).replaceAll("-$", "") : slug;
     }
 }

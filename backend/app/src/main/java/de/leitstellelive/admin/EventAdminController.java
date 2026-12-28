@@ -69,7 +69,7 @@ public class EventAdminController {
                         @Min(value = 0, message = "Das Ziel darf nicht negativ sein.")
                         @Max(value = 100_000, message = "Das Ziel ist zu hoch.") int goal,
                         @Min(value = 0, message = "Die Belohnung darf nicht negativ sein.")
-                        @Max(value = 100_000_000, message = "Die Belohnung ist zu hoch.") long rewardCredits) {
+                        @Max(value = 100_000_000, message = "Die Belohnung ist zu hoch.") long rewardCredits, boolean announced) {
     }
 
     private static final Duration MAX_LENGTH = Duration.ofDays(366);
@@ -121,7 +121,7 @@ public class EventAdminController {
                 .orElseThrow(() -> ApiException.notFound("Dieses Event gibt es nicht mehr."));
         long saved = events.save(new GameEvent(id, body.name.trim(), body.description.trim(), body.theme, body.startAt,
                 body.endAt, body.creditsPercent, body.discountPercent, body.ratePercent, templates,
-                body.templateFactor, body.area, body.goal, body.rewardCredits));
+                body.templateFactor, body.area, body.goal, body.rewardCredits, body.announced));
         GameEvent after = events.find(saved).orElseThrow();
         audit.log(admin, before == null ? "Event angelegt" : "Event geändert",
                 new Target("event", saved, after.name()), null, before, after);

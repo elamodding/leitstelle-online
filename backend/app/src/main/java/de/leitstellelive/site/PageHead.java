@@ -14,6 +14,11 @@ public final class PageHead {
      * @param path    Pfad der Seite
      */
     public static String of(String site, String title, String description, boolean indexed, String address, String path) {
+        return of(site, title, description, indexed, address, path, null);
+    }
+
+    /** @param picture Pfad eines eigenen Vorschaubilds, {@code null} für das übliche */
+    public static String of(String site, String title, String description, boolean indexed, String address, String path, String picture) {
         StringBuilder head = new StringBuilder("<title>" + Markup.escape(title) + "</title>\n");
         meta(head, "name", "description", description);
         meta(head, "name", "robots", indexed ? "index, follow, max-image-preview:large" : "noindex");
@@ -26,9 +31,11 @@ public final class PageHead {
         if (address != null) {
             head.append("<link rel=\"canonical\" href=\"").append(Markup.escape(address + path)).append("\" />\n");
             meta(head, "property", "og:url", address + path);
-            meta(head, "property", "og:image", address + PICTURE);
-            meta(head, "property", "og:image:width", "1200");
-            meta(head, "property", "og:image:height", "630");
+            meta(head, "property", "og:image", address + (picture == null ? PICTURE : picture));
+            if (picture == null) {
+                meta(head, "property", "og:image:width", "1200");
+                meta(head, "property", "og:image:height", "630");
+            }
         }
         return head.toString();
     }

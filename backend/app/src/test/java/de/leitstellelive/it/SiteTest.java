@@ -63,7 +63,7 @@ class SiteTest extends AdminFixtures {
         assertThat(home.statusCode()).isEqualTo(200);
         assertThat(home.headers().firstValue("content-type").orElse("")).contains("text/html");
         assertThat(home.body()).contains("<title>Leitstelle-Live: ", "name=\"description\"", "application/ld+json", "<h2>", "index, follow");
-        assertThat(page("news").body()).contains("<h2>Version ", "<li>");
+        assertThat(page("changelog").body()).contains("<h2>Version ", "<li>");
         assertThat(page("robots").body()).contains("Disallow: /admin");
         assertThat(new Client().get("/api/v1/site/intro").body().get("text").asText()).contains("## ");
     }

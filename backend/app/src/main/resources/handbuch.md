@@ -59,6 +59,9 @@ Ja, das Forum ist eine eigene Webseite. Der Link steht im Spiel in der Seitenlei
 ## Wiki, nachschlagen, welche Einsätze braucht ein Fahrzeug, Bedarf eines Einsatzes, alle Fahrzeuge | Konto, Bedienung und Technik | Gibt es ein Wiki?
 Ja, der Link steht im Spiel links in der Leiste. Das Wiki zeigt alle Fahrzeuge, Gebäude, Anhänger und Behälter, Lehrgänge und Einsätze mit Preisen, Bedarf und Verweisen, dazu Anleitungen wie diese. Die Angaben kommen direkt aus dem Spiel. Lesen geht ohne Anmeldung. Auf Discord schlägst du mit dem Befehl „/wiki“ nach.
 
+## Neuigkeiten, News, Website, Updates nachlesen, Changelog, RSS, Ankündigungen | Konto, Bedienung und Technik | Wo lese ich Neuigkeiten und Updates nach?
+Auf der News-Seite, der Link steht im Spiel links in der Leiste. Dort hat jedes Update eine eigene Seite mit allen Änderungen, dazu kommen laufende, angekündigte und vergangene Events und die Artikel des Teams. Lesen geht ohne Anmeldung, und mit einem Feedreader lässt sich die Seite abonnieren. Im Spiel stehen die Artikel unter „Hilfe“.
+
 ## Wie baue ich eine Wache oder ein Gebäude? Bauen, Bauzeit, vorplanen | Wachen und Fahrzeuge | Wie baue ich eine Wache oder ein Gebäude?
 Drücke auf „Bauen“. Im Fenster wählst du links die Organisation, zum Beispiel Bundespolizei, Zoll oder Abschleppdienst, oder suchst oben nach Gebäude, Fahrzeug oder Erweiterung. Wähle das Gebäude und klicke auf die Karte. Preis und Bauzeit stehen dabei. Bauten dauern höchstens {construction.maxHours} Stunden. Überspringen kostet {construction.skipPerMinute} Credits je restlicher Minute, ein Bau-Booster verkürzt sie. Mit „Nur vorplanen“ merkst du dir einen Platz kostenlos vor.
 

@@ -7,6 +7,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.regex.Matcher;
@@ -24,7 +25,11 @@ import org.springframework.stereotype.Component;
 public class SubsitePages {
 
     /** @param status 404, wenn es die Seite nicht gibt, @param indexed ob Suchmaschinen genau diese Seite aufnehmen sollen */
-    public record Shown(int status, String title, String description, String path, boolean indexed, String body) {
+    public record Shown(int status, String title, String description, String path, boolean indexed, String body, String picture) {
+
+        public Shown(int status, String title, String description, String path, boolean indexed, String body) {
+            this(status, title, description, path, indexed, body, null);
+        }
     }
 
     /** @param changed letzte Änderung, {@code null} = unbekannt */
@@ -50,7 +55,7 @@ public class SubsitePages {
 
     /** @param hidden Pfade, die Suchmaschinen nicht lesen sollen */
     public ResponseEntity<String> robots(String site, boolean indexed, String... hidden) {
-        StringBuilder text = new StringBuilder("User-agent: *\nDisallow: /api/\n");
+        StringBuilder text = new StringBuilder("User-agent: *\nDisallow: /api/\nAllow: /api/v1/icons/\nAllow: /api/v1/news/web/bild/\n");
         for (String path : hidden) {
             text.append("Disallow: ").append(path).append('\n');
         }
@@ -76,15 +81,25 @@ public class SubsitePages {
      * @param indexed ob Suchmaschinen die Website überhaupt aufnehmen dürfen
      */
     public ResponseEntity<String> answer(String site, String name, boolean indexed, Shown page) throws IOException {
-        String head = PageHead.of(name, page.title, page.description, page.indexed && indexed, sites.url(site).orElse(null), page.path);
+        String head = PageHead.of(name, page.title, page.description, page.indexed && indexed, sites.url(site).orElse(null), page.path, page.picture);
         String html = Files.readString(web.resolve(site + ".html"), StandardCharsets.UTF_8).replaceFirst("<title>[^<]*</title>", Matcher.quoteReplacement(head
                 // Wer die Seite im Browser öffnet, soll den Text nicht kurz aufblitzen sehen.
                 + "<style>.vorab{max-width:960px;margin:0 auto;padding:32px 20px;opacity:0;animation:vorab 0s 1.5s forwards}@keyframes vorab{to{opacity:1}}</style>"));
         return reply(page.status, HTML, page.body.isEmpty() ? html : html.replace(APP, "<div id=\"app\"><div class=\"vorab\">" + page.body + "</div></div>"));
     }
 
+    /** Zum Abonnieren in einem Feedreader. */
+    public ResponseEntity<String> feed(String xml) {
+        return reply(200, new MediaType("application", "rss+xml", StandardCharsets.UTF_8), xml);
+    }
+
     private static ResponseEntity<String> reply(int status, MediaType type, String body) {
         return ResponseEntity.status(status).contentType(type).cacheControl(CacheControl.noCache()).body(body);
+    }
+
+    public static String slug(String text) {
+        String slug = text.toLowerCase(Locale.GERMAN).replace("ä", "ae").replace("ö", "oe").replace("ü", "ue").replace("ß", "ss").replaceAll("[^a-z0-9]+", "-").replaceAll("^-|-$", "");
+        return slug.length() > 70 ? slug.substring(0, 70).replaceAll("-$", "") : slug;
     }
 
     public static String link(String path, String text) {

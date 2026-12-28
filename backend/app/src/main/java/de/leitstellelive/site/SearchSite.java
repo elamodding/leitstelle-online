@@ -81,7 +81,7 @@ public class SearchSite {
         List<Changelog.Section> sections = Changelog.read();
         StringBuilder text = new StringBuilder();
         for (Changelog.Section section : sections.subList(0, Math.min(VERSIONS, sections.size()))) {
-            text.append("<section><h2>Version ").append(Markup.escape(section.version())).append("</h2>\n").append(Markup.html(section.text(), 3)).append("</section>\n");
+            text.append("<section><h2>Version ").append(Markup.escape(section.version())).append("</h2>\n").append(Markup.html(Changelog.forPlayers(section.text()), 3)).append("</section>\n");
         }
         return """
                 <!doctype html>

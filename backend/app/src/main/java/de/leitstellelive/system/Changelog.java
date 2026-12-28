@@ -3,16 +3,26 @@ package de.leitstellelive.system;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import org.springframework.core.io.ClassPathResource;
 
 /** Änderungsliste für Spieler, wie sie mit dem Spiel ausgeliefert wird. */
 public final class Changelog {
 
-    public record Section(String version, String text) {
+    /** @param date Tag des Updates, {@code null} bei sehr alten Versionen */
+    public record Section(String version, String text, LocalDate date) {
+
+        public Section(String version, String text) {
+            this(version, text, null);
+        }
     }
+
+    private static final Pattern DATE = Pattern.compile("(?m)\\bStand (\\d{4}-\\d{2}-\\d{2})\\.");
 
     private Changelog() {
     }
@@ -34,6 +44,12 @@ public final class Changelog {
     public static String join(List<Section> sections) {
         return sections.size() == 1 ? sections.get(0).text : sections.stream().map(s -> "## Version " + s.version + "\n\n" + s.text)
                 .collect(Collectors.joining("\n\n"));
+    }
+
+    /** Lässt Abschnitte weg, die sich an Betreiber oder das Team richten. */
+    public static String forPlayers(String notes) {
+        String result = notes.replaceAll("(?ms)^### Für (?:Betreiber|das Team)\\b.*?(?=^#{1,3} |\\z)", "").strip();
+        return result.isEmpty() ? "Der Server wurde aktualisiert." : result;
     }
 
     /** Teilt einen langen Text an Zeilenenden, möglichst vor einer Überschrift oder einem Absatz. */
@@ -64,7 +80,8 @@ public final class Changelog {
                     text.append(lines[i]).append('\n');
                 }
             }
-            result.add(new Section(lines[0].strip(), text.toString().strip()));
+            Matcher date = DATE.matcher(part);
+            result.add(new Section(lines[0].strip(), text.toString().strip(), date.find() ? LocalDate.parse(date.group(1)) : null));
         }
         return result;
     }

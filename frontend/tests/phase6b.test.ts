@@ -8,7 +8,7 @@ import type { Building, BuildingType, GameEvent, Profile, VehicleType, World } f
 
 const at = '2026-12-24T12:00:00Z'
 const event: GameEvent = {
-  id: 1, name: 'Winter', description: '', theme: 'WINTER', startAt: at, endAt: at, creditsPercent: 25,
+  id: 1, name: 'Winter', description: '', theme: 'WINTER', startAt: at, endAt: at, announced: false, creditsPercent: 25,
   discountPercent: 0, ratePercent: 50, templates: [], templateFactor: 1, goal: 10, rewardCredits: 5000,
 }
 

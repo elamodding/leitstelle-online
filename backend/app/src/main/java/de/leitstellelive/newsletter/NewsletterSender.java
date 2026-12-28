@@ -183,7 +183,7 @@ public class NewsletterSender {
             return;
         }
         Changelog.Section newest = fresh.get(0);
-        String text = Changelog.join(fresh);
+        String text = Changelog.forPlayers(Changelog.join(fresh));
         tx.executeWithoutResult(s -> {
             newsletter.publish(Topic.UPDATES, "update:" + newest.version(), "Neues Update: Version " + newest.version(), text, null,
                     Sql.now().plus(NewsletterService.KEEP));

@@ -2271,6 +2271,8 @@ export interface GameEvent {
   theme: EventTheme
   startAt: string
   endAt: string
+  /** Steht schon vor dem Beginn auf der News-Website. */
+  announced: boolean
   creditsPercent: number
   discountPercent: number
   ratePercent: number
@@ -2404,6 +2406,11 @@ export interface CreatorCode {
 
 export interface Article {
   id: number
+  /** Steht auch auf der News-Website, dort auf Wunsch ganz oben. */
+  onSite: boolean
+  pinned: boolean
+  /** Stand des Titelbilds, fehlt ohne Bild. */
+  imageAt?: string
   title: string
   text: string
   author: string

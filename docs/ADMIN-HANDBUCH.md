@@ -842,6 +842,16 @@ Unter „Kommunikation“ → „Forum“. Es ist eine eigene Webseite, die Spie
 - **Moderieren:** Direkt im Forum heftest du Themen an, schließt, verschiebst oder löschst sie. Gemeldete Beiträge stehen unter „Moderation“. Dafür brauchst du das Recht für Meldungen und einen im Admin-Bereich bestätigten Code. Fehlt er, sagt dir das Forum, was zu tun ist. Beiträge von Teammitgliedern mit gleichem oder höherem Rang ändert nur der Owner
 - **Grenzen:** „System“ → „Spieleinstellungen“ → „Forum“
 
+### News-Website
+
+Unter „Kommunikation“ → „Neuigkeiten“. Die Website sammelt Updates, Events und eure Artikel, jeder liest ohne Anmeldung.
+
+- **Updates:** Kommen mit jeder Version von selbst aus der Änderungsliste. Abschnitte für das Team und für Betreiber fehlen dort
+- **Events:** Laufende und vergangene erscheinen von selbst. Ein kommendes steht nur dort, wenn beim Event „Schon vor dem Beginn auf der News-Website ankündigen“ angehakt ist
+- **Artikel:** Mit Titelbild, Formatierung und Vorschau. „Auch auf der News-Website zeigen“ entscheidet, ob er nur im Spiel steht. Ohne Haken meldet ihn auch der Discord-Bot nicht, der Newsletter an die Spieler enthält ihn weiterhin. „Dort oben anheften“ hält ihn oben. Entwürfe sieht nur das Team
+- **Discord:** Der Bot verlinkt unter seinen Meldungen die passende Seite, sobald die Adresse erreichbar ist
+- **Adresse, öffnen und schließen:** Im aufklappbaren Kasten „News-Website“. Ab Werk „news.“ vor der Domain des Spiels, eingerichtet wird sie wie beim Forum
+
 ### Wiki
 
 Unter „Kommunikation“ → „Wiki“. Es ist eine eigene Webseite zum Nachschlagen, jeder liest ohne Anmeldung.
