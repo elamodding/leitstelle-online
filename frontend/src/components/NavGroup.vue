@@ -5,7 +5,7 @@ import UiIcon from './UiIcon.vue'
 
 /** Mehrere Punkte des Hauptmenüs hinter einem: am großen Bildschirm klappen sie neben der Leiste auf, sonst darunter. */
 const open = defineModel<boolean>('open', { required: true })
-const { label } = defineProps<{ icon: InstanceType<typeof UiIcon>['$props']['name']; label: string; /** Überschrift im aufgeklappten Menü */ title?: string; count?: number; /** Wofür die Zahl steht, zum Vorlesen */ counted?: string; highlight?: boolean }>()
+const { label } = defineProps<{ icon: InstanceType<typeof UiIcon>['$props']['name']; label: string; /** Überschrift im aufgeklappten Menü */ title?: string; count?: number | string; /** Wofür die Zahl steht, zum Vorlesen */ counted?: string; highlight?: boolean; /** Ziel für Lektionen */ guide?: string }>()
 const button = useTemplateRef<HTMLButtonElement>('button')
 const panel = useTemplateRef<HTMLElement>('panel')
 const place = ref<Record<string, string>>({})
@@ -30,7 +30,7 @@ onBeforeUnmount(() => window.removeEventListener('resize', arrange))
 
 <template>
   <div class="group" @keydown.esc="escape">
-    <button ref="button" class="item more" :class="{ event: highlight }" :aria-expanded="open" :aria-controls="id" :aria-label="count ? `${label}, ${count} ${counted}` : label" @click="open = !open">
+    <button ref="button" class="item more" :data-guide="guide" :class="{ event: highlight }" :aria-expanded="open" :aria-controls="id" :aria-label="count ? `${label}, ${count} ${counted ?? ''}` : label" @click="open = !open">
       <UiIcon :name="icon" :size="20" /><span>{{ label }}</span><b v-if="count">{{ count }}</b><UiIcon class="turn" name="down" :size="12" />
     </button>
     <div v-show="open" :id="id" ref="panel" class="panel" :style="place">

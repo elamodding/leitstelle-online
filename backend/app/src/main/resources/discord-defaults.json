@@ -26,6 +26,7 @@
   "globals": true,
   "ads": true,
   "signups": true,
+  "feedback": true,
   "moderation": true,
   "roles": [
     "🚒 Feuerwehr #E53935",

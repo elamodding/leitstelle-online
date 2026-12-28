@@ -149,11 +149,14 @@ function goTo(target: Place) {
           </div>
           <div class="form filter">
             <input v-model="filter.text" class="input" type="search" placeholder="Stichwort, Ort, Spieler oder Funkrufname" aria-label="Lage filtern" />
-            <div v-if="admin.can('LIVE_CONTROL')" class="fields">
-              <TargetSearch v-model="player" kind="players" label="Nur Spieler" />
-              <TargetSearch v-model="alliance" kind="alliances" label="Nur Verbund" />
-            </div>
             <label class="check"><input v-model="filter.special" type="checkbox" /> Nur Admin-Einsätze und Events</label>
+            <details v-if="admin.can('LIVE_CONTROL')" :open="!!(player || alliance)">
+              <summary>Nur ein Spieler oder Verbund</summary>
+              <div class="fields">
+                <TargetSearch v-model="player" kind="players" label="Spieler" />
+                <TargetSearch v-model="alliance" kind="alliances" label="Verbund" />
+              </div>
+            </details>
             <p class="muted">{{ formatNumber(shownMissions.length) }} Einsätze, {{ formatNumber(shownVehicles.length) }} Fahrzeuge unterwegs</p>
           </div>
           <button v-for="mission in shownMissions.slice(0, MAX_ROWS)" :key="mission.id" class="row" @click="openMission(mission.id, true)">
@@ -186,6 +189,8 @@ aside { display: flex; flex-direction: column; min-height: 0; border-left: 1px s
 .selected .link { justify-self: start; }
 .selected p .link { display: inline; }
 .filter { border-bottom: 1px solid var(--line); }
+.filter summary { cursor: pointer; }
+.filter .fields { margin-top: 8px; }
 .row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; width: 100%; padding: 8px 14px; background: none; border: 0; border-bottom: 1px solid var(--line); text-align: left; overflow-wrap: anywhere; }
 .row:hover { background: var(--surface-2); }
 .counts { text-align: right; white-space: nowrap; }

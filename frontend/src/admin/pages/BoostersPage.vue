@@ -4,7 +4,9 @@ import { formatNumber } from '@/lib/format'
 import { giftName, giftText, isRunning, minutesText, scopeName } from '@/lib/rewards'
 import type { Booster, Gift, SpecialReward } from '@/lib/types'
 import { adminApi } from '../api'
+import EmptyNote from '../components/EmptyNote.vue'
 import ConfirmButton from '../components/ConfirmButton.vue'
+import PageTitle from '../components/PageTitle.vue'
 import TabBar from '../components/TabBar.vue'
 import TargetSearch from '../components/TargetSearch.vue'
 import { formatStamp } from '../dates'
@@ -82,7 +84,7 @@ const phase = (b: Booster) => (!b.startsAt ? 'im Bestand' : isRunning(b, Date.no
 <template>
   <SpecialForm v-if="data && tab === 'besondere' && (rest === 'neu' || edited)" :key="rest" :reward="edited" @saved="saved" />
   <section v-else class="page">
-    <div class="page-head"><h1>Booster und Belohnungen</h1></div>
+    <div class="page-head"><PageTitle /></div>
     <p v-if="data && !data.enabled" class="muted">Booster sind zurzeit abgeschaltet. Einschalten kannst du sie unter „System“ bei den Funktionen. Dort steht auch der Schalter für die täglichen Belohnungen, ihre Beträge unter „Wirtschaft“.</p>
 
     <TabBar :tabs="tabs" :tab="tab" :counts="counts" soft @open="open($event as typeof tab)" />
@@ -121,7 +123,7 @@ const phase = (b: Booster) => (!b.startsAt ? 'im Bestand' : isRunning(b, Date.no
           </tr>
         </tbody>
       </table></div>
-      <p v-else-if="data" class="empty">Gerade läuft keiner.</p>
+      <EmptyNote v-else-if="data" icon="bolt" title="Gerade läuft kein Booster" />
     </section>
 
     <section v-else-if="tab === 'spieler'" class="box">
@@ -136,7 +138,7 @@ const phase = (b: Booster) => (!b.startsAt ? 'im Bestand' : isRunning(b, Date.no
           </tr>
         </tbody>
       </table></div>
-      <p v-else-if="stock" class="empty">Dieser Spieler hat keinen Booster.</p>
+      <EmptyNote v-else-if="stock" icon="bolt" title="Dieser Spieler hat keinen Booster" />
     </section>
 
     <section v-else class="box">
@@ -155,7 +157,7 @@ const phase = (b: Booster) => (!b.startsAt ? 'im Bestand' : isRunning(b, Date.no
         <p class="muted">{{ formatStamp(reward.startAt) }} bis {{ formatStamp(reward.endAt) }}, {{ formatNumber(claims) }}-mal abgeholt</p>
         <p>{{ [reward.credits ? `${formatNumber(reward.credits)} Credits` : '', ...reward.boosters.map(giftText)].filter(Boolean).join(' · ') }}</p>
       </article>
-      <p v-if="data && !data.specials.length" class="empty">Noch keine geplant.</p>
+      <EmptyNote v-if="data && !data.specials.length" icon="gift" title="Noch keine Belohnung geplant" />
     </section>
   </section>
 </template>

@@ -1,14 +1,17 @@
 <script setup lang="ts">
-import { onMounted, reactive, ref, watch } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { formatNumber } from '@/lib/format'
 import { adminApi } from '../api'
+import EmptyNote from '../components/EmptyNote.vue'
 import ConfirmButton from '../components/ConfirmButton.vue'
 import { formatStamp, fromLocalInput, isActive } from '../dates'
 import { LOGIN_LABEL, SUSPICION_LABEL } from '../labels'
+import PageTitle from '../components/PageTitle.vue'
 import TabBar from '../components/TabBar.vue'
 import { useTyping } from '../lists'
 import { useAdmin } from '../store'
 import { useTab } from '../tabs'
+import { deviceName } from '../deviceName'
 import type { Address, IpBlock, Login, LoginKind, Suspicion } from '../types'
 
 const PAGE = 100
@@ -20,6 +23,8 @@ const logins = ref<Login[]>()
 const more = ref(false)
 const blocks = ref<IpBlock[]>()
 const filter = reactive({ q: '', kind: '' as LoginKind | '' })
+/** Nach Art des Hinweises geordnet, sonst steht dieselbe Überschrift hundertmal untereinander. */
+const found = computed(() => [...new Set(suspicions.value?.map((s) => s.kind))].map((kind) => ({ kind, items: suspicions.value!.filter((s) => s.kind === kind) })))
 let latest = 0
 let active: { q: string; kind?: LoginKind } = { q: '' }
 const form = reactive({ network: '', reason: '', until: '' })
@@ -61,23 +66,26 @@ function prepareBlock(ip: string) {
 
 <template>
   <section class="page">
-    <div class="page-head"><h1>Sicherheit</h1></div>
+    <div class="page-head"><PageTitle /></div>
     <TabBar :tabs="tabs" :tab="tab" @open="open($event as typeof tab)" />
 
     <template v-if="tab === 'auffaelligkeiten'">
       <p class="muted">Ein Treffer ist nur ein Anlass zum Nachsehen, kein Beweis. Das Spiel bestraft niemanden von selbst.</p>
       <div v-if="suspicions?.length" class="scroll">
         <table class="table">
-          <thead><tr><th>Spieler</th><th>Hinweis</th><th>Einzelheiten</th></tr></thead>
+          <thead><tr><th>Spieler</th><th>Einzelheiten</th></tr></thead>
           <tbody>
-            <tr v-for="(s, i) in suspicions" :key="i">
+            <template v-for="group in found" :key="group.kind">
+            <tr class="group"><th colspan="2">{{ SUSPICION_LABEL[group.kind] }} <b class="count soft">{{ group.items.length }}</b></th></tr>
+            <tr v-for="(s, i) in group.items" :key="i">
               <td><button v-if="admin.can('PLAYERS_VIEW')" class="link" @click="admin.go('spieler', s.userId)">{{ s.name }}</button><template v-else>{{ s.name }}</template></td>
-              <td>{{ SUSPICION_LABEL[s.kind] }}</td><td>{{ s.detail }}</td>
+              <td>{{ s.detail }}</td>
             </tr>
+            </template>
           </tbody>
         </table>
       </div>
-      <p v-else-if="suspicions" class="empty">Zurzeit fällt nichts auf.</p>
+      <EmptyNote v-else-if="suspicions" icon="shield" title="Zurzeit fällt nichts auf" />
     </template>
 
     <template v-else-if="tab === 'adressen'">
@@ -89,7 +97,7 @@ function prepareBlock(ip: string) {
             <tr v-for="a in addresses" :key="a.ip">
               <td>{{ a.ip }}</td>
               <td><span v-for="account in a.accounts" :key="account.id" class="account"><button v-if="admin.can('PLAYERS_VIEW')" class="link" @click="admin.go('spieler', account.id)">{{ account.name }}</button><template v-else>{{ account.name }}</template><span v-if="isActive(account.bannedUntil)" class="tag tag-bad">gesperrt</span></span></td>
-              <td class="num">{{ formatNumber(a.failed) }}</td><td class="devices">{{ a.devices.join(' · ') }}</td><td>{{ formatStamp(a.lastSeen) }}</td>
+              <td class="num">{{ formatNumber(a.failed) }}</td><td class="devices"><span v-for="name in [...new Set(a.devices.map(deviceName))]" :key="name" class="tag" :title="a.devices.filter((d) => deviceName(d) === name).join('\n')">{{ name }}</span></td><td>{{ formatStamp(a.lastSeen) }}</td>
               <td><button class="btn btn-small" :aria-label="`${a.ip} sperren`" @click="prepareBlock(a.ip)">Sperren …</button></td>
             </tr>
           </tbody>
@@ -98,7 +106,7 @@ function prepareBlock(ip: string) {
     </template>
 
     <template v-else-if="tab === 'anmeldungen'">
-      <form class="page-head" @submit.prevent="now">
+      <form class="filters" @submit.prevent="now">
         <select v-model="filter.kind" class="input" aria-label="Art" @change="loadLogins()"><option value="">Alle Arten</option><option v-for="(label, key) in LOGIN_LABEL" :key="key" :value="key">{{ label }}</option></select>
         <input v-model="filter.q" class="input" type="search" placeholder="Spieler oder Adresse" aria-label="Anmeldungen durchsuchen" />
       </form>
@@ -108,12 +116,12 @@ function prepareBlock(ip: string) {
           <tbody>
             <tr v-for="login in logins" :key="login.id">
               <td>{{ formatStamp(login.createdAt) }}</td><td>{{ LOGIN_LABEL[login.kind] }}</td><td><button v-if="login.userId && admin.can('PLAYERS_VIEW')" type="button" class="link" @click="admin.go('spieler', login.userId)">{{ login.player }}</button><template v-else>{{ login.player ?? 'unbekannter Name' }}</template></td>
-              <td>{{ login.ip }} <button class="btn btn-small" :aria-label="`${login.ip} sperren`" @click="prepareBlock(login.ip)">Sperren …</button></td><td class="devices">{{ login.userAgent }}</td>
+              <td>{{ login.ip }} <button class="btn btn-small" :aria-label="`${login.ip} sperren`" @click="prepareBlock(login.ip)">Sperren …</button></td><td :title="login.userAgent">{{ login.userAgent ? deviceName(login.userAgent) : '–' }}</td>
             </tr>
           </tbody>
         </table>
       </div>
-      <p v-if="logins && !logins.length" class="empty">Keine Einträge gefunden.</p>
+      <EmptyNote v-if="logins && !logins.length" icon="search" title="Keine Anmeldungen gefunden" />
       <p v-if="more" class="empty"><button class="btn" @click="loadLogins(true)">Ältere laden</button></p>
     </template>
 
@@ -138,12 +146,13 @@ function prepareBlock(ip: string) {
           </tbody>
         </table>
       </div>
-      <p v-else-if="blocks" class="empty">Keine Sperren.</p>
+      <EmptyNote v-else-if="blocks" icon="shield" title="Keine Adresse gesperrt" />
     </template>
   </section>
 </template>
 
 <style scoped>
 .account { display: inline-flex; align-items: center; gap: 4px; margin-right: 10px; }
-.devices { max-width: 340px; font-size: 12px; overflow-wrap: anywhere; }
+.devices .tag { margin-right: 4px; }
+.group th { padding-top: 14px; color: #fff; }
 </style>

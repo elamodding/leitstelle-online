@@ -241,7 +241,7 @@ public class StagingService {
                 events.publishEvent(new VehicleChanged(userId, current.id()));
             }
             draws.forEach((station, ids) -> {
-                Turnout.Delay delay = delays.get(ids.get(0));
+                Turnout.Delay delay = Turnout.shared(delays, ids);
                 turnout.attend(station, now, delay, crews.draw(station, vehicles.findAll(ids).stream()
                         .map(v -> withoutDoctor.contains(v.id()) ? v.withCrew(v.crew(), withoutDoctor(v)) : v).toList(), delay != null && delay.kind() == Turnout.Kind.DUTY));
                 for (Vehicle vehicle : vehicles.findAll(ids)) {

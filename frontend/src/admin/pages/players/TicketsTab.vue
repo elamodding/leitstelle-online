@@ -2,6 +2,7 @@
 import { ref, watch } from 'vue'
 import type { Ticket } from '@/lib/types'
 import { adminApi } from '../../api'
+import EmptyNote from '../../components/EmptyNote.vue'
 import TicketTable from '../../components/TicketTable.vue'
 import { useAdmin } from '../../store'
 
@@ -13,5 +14,5 @@ watch(() => props.revision, async () => (tickets.value = await admin.attempt(() 
 
 <template>
   <TicketTable v-if="tickets?.length" :tickets="tickets" />
-  <p v-else-if="tickets" class="empty">Noch keine Tickets.</p>
+  <EmptyNote v-else-if="tickets" icon="help" title="Noch keine Tickets" />
 </template>

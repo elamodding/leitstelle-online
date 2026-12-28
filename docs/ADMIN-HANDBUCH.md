@@ -282,7 +282,7 @@ für hängende Fahrzeuge, ein laufender Transport endet).
 
 - Kennzeichnung „Admin-Einsatz“ oder „Event“ in der Einsatzliste, dazu eine Meldung beim Entstehen
 - Hinweis als Banner über der Spielfläche, bis zum Schließen, mit Signalton (falls eingeschaltet)
-- Postfach in der Kopfzeile („Post“) mit Zähler für Ungelesenes. Nachrichten lassen sich lesen und löschen,
+- Postfach in der Leiste links („Kontakte“, „Postfach“) mit Zähler für Ungelesenes. Nachrichten lassen sich lesen und löschen,
   nicht beantworten
 - Buchungen im Kontoauszug als „Admin-Buchung: <Begründung>“. Die Begründung ist also für den Spieler lesbar
 - Ankündigungen und ein Wartungshinweis (in der letzten Stunde mit Countdown) als Leiste über der Spielfläche
@@ -889,6 +889,26 @@ Unter „Kommunikation“ → „Wiki“. Es ist eine eigene Webseite zum Nachsc
 - **Gelesen:** Die Liste zählt, wie viele Spieler das Fenster geschlossen haben und wie viele es bekommen sollen
 - **Ändern:** Wer es schon geschlossen hat, sieht es nach einer Änderung nicht noch einmal. Setz dafür den Haken „Allen noch einmal zeigen“
 - Während des Tutorials und beim Platzieren eines Gebäudes wartet das Fenster
+
+#### Feedback-Fragen
+
+Mit „Feedback-Frage stellen“ bekommt ein Pop-up eine Frage, die Spieler direkt im Fenster beantworten.
+
+| Art | Antwort der Spieler |
+|---|---|
+| Sterne | 1 bis 5 Sterne |
+| Gesichter | fünf Stufen von „Sehr schlecht“ bis „Super“ |
+| Skala | 0 bis 10 |
+| Ja oder Nein | ein Klick |
+| Eine Auswahl | eine von 2 bis 10 eigenen Antworten |
+| Mehrere Auswahlen | beliebig viele davon |
+| Freitext | eigene Worte |
+
+- **Kommentar:** Außer beim Freitext könnt ihr ein Textfeld dazu anbieten. Ausfüllen muss es niemand
+- **Freiwillig:** Wer nicht antworten will, drückt auf „Nicht antworten“
+- **Ergebnisse:** Der Knopf mit der Zahl der Antworten in der Liste zeigt Durchschnitt, Verteilung und jede Antwort mit Namen. Ihr könnt suchen und nach einer Antwort oder „Nur mit Text“ filtern
+- **Discord:** Neue Antworten schreibt der Bot in den Kanal „feedback“ im Teambereich, bis zu zehn in einer Nachricht. Endet das Pop-up, folgt das Gesamtergebnis. Abschalten geht unter „Server und KI“ → „Discord“
+- **Ändern:** Gibt es schon Antworten, bleiben Art und Auswahl. Für eine andere Frage legt ihr ein neues Pop-up an. Zeigt ihr ein Pop-up allen noch einmal, ersetzt eine neue Antwort die alte
 
 Nutzt Pop-ups sparsam, sie unterbrechen das Spiel. Für Hinweise am Rand reicht eine Ankündigung.
 

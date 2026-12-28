@@ -24,7 +24,7 @@ describe('Hinweise', () => {
   it('zeigen nur auf Stellen, die es in der Oberfläche gibt', () => {
     const source = readdirSync('src/components').map((f) => readFileSync(`src/components/${f}`, 'utf8')).join('\n')
     const known = new Set<string>()
-    for (const [attribute] of source.matchAll(/data-guide="[^"]*"/g)) for (const [word] of attribute.matchAll(/[a-z]+(-[a-z]+)*/g)) known.add(word)
+    for (const [attribute] of source.matchAll(/(?<=[ -])guide="[^"]*"/g)) for (const [word] of attribute.matchAll(/[a-z]+(-[a-z]+)*/g)) known.add(word)
     const missing = new Set(all.map((h) => h.target).filter((t) => !known.has(t) && !/^(tab|panel)-/.test(t)))
     expect([...missing]).toEqual([])
     const tabs = readFileSync('src/components/BuildingDialog.vue', 'utf8')

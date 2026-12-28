@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { adminApi } from '../../api'
 import ConfirmButton from '../../components/ConfirmButton.vue'
 import MissionForm from '../../components/MissionForm.vue'
+import PageTitle from '../../components/PageTitle.vue'
 import { keyProblem, KINDS, parseEntry, prepare, stable, titleOf, type BuildingData, type EquipmentData, type TrainingData, type VehicleData } from '../../content'
 import { useAdmin } from '../../store'
 import type { ContentData, ContentItem, ContentKind, MissionContent } from '../../types'
@@ -16,7 +17,7 @@ import VersionList from './VersionList.vue'
 
 /** `item` fehlt bei neuen Einträgen, dann gilt `initial`. */
 const props = defineProps<{ kind: ContentKind; item?: ContentItem; initial: ContentData; taken: string[] }>()
-const emit = defineEmits<{ back: []; saved: [key: string]; copy: [data: ContentData]; removed: [] }>()
+const emit = defineEmits<{ saved: [key: string]; copy: [data: ContentData]; removed: [] }>()
 const admin = useAdmin()
 
 const data = ref<ContentData>(prepare(props.kind, props.item?.data ?? props.initial))
@@ -101,10 +102,6 @@ async function remove() {
 }
 
 watch(dirty, (value) => (admin.unsaved = value), { immediate: true })
-function discard() {
-  admin.unsaved = false
-  emit('back')
-}
 const warn = (event: BeforeUnloadEvent) => dirty.value && event.preventDefault()
 window.addEventListener('beforeunload', warn)
 onBeforeUnmount(() => {
@@ -115,9 +112,7 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="page-head">
-    <h1>{{ item ? titleOf(data) : `Neu: ${single}` }}</h1>
-    <ConfirmButton v-if="dirty" title="Verwerfen" text="Ungespeicherte Änderungen verwerfen?" @confirm="discard">Zurück</ConfirmButton>
-    <button v-else type="button" class="btn" @click="emit('back')">Zurück</button>
+    <PageTitle :back="kind" :title="item ? titleOf(data) : `Neu: ${single}`" />
   </div>
   <div class="actions">
     <label class="check"><input v-model="active" type="checkbox" /> Aktiv</label>

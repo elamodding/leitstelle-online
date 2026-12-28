@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { adminApi } from '../api'
+import PageTitle from '../components/PageTitle.vue'
 import RankOptions from '../components/RankOptions.vue'
 import TargetSearch from '../components/TargetSearch.vue'
 import { useAdmin } from '../store'
@@ -37,7 +38,7 @@ async function assign() {
 
 <template>
   <section class="page">
-    <div class="page-head"><h1>Team und Rechte</h1></div>
+    <div class="page-head"><PageTitle /></div>
     <template v-if="admin.isOwner && team">
       <div class="boxes">
         <form class="box" @submit.prevent="assign">

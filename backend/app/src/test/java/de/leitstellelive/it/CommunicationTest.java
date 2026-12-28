@@ -128,6 +128,74 @@ class CommunicationTest extends AdminFixtures {
         assertThat(player.send("PUT", PATH + "/popups/0", popup(Map.of()), true).status()).isEqualTo(404);
     }
 
+    private static Map<String, Object> question(String kind, List<String> options, boolean comment) {
+        return Map.of("text", "Wie gefällt dir das Update?", "kind", kind, "options", options, "comment", comment);
+    }
+
+    private static Map<String, Object> reply(Integer rating, List<Integer> picks, String text) {
+        Map<String, Object> result = new HashMap<>();
+        result.put("rating", rating);
+        result.put("picks", picks);
+        result.put("text", text);
+        return result;
+    }
+
+    @Test
+    void playersAnswerTheQuestionOfAPopup() {
+        Client admin = admin(Role.ADMIN);
+        Client player = player();
+        Client other = player();
+        Response saved = admin.send("PUT", PATH + "/popups/0", popup(Map.of("question", question("STARS", List.of(), true))), true);
+        ok(saved);
+        long id = saved.body().get("id").asLong();
+        String path = "/api/v1/news/popups/" + id + "/answer";
+        assertThat(player.get("/api/v1/world").body().at("/popups/0/question/kind").asText()).isEqualTo("STARS");
+
+        assertThat(player.post(path, reply(null, null, "ohne Sterne")).status()).isEqualTo(400);
+        assertThat(player.post(path, reply(6, null, null)).status()).isEqualTo(400);
+        ok(player.post(path, reply(4, null, "  Schön flüssig  ")));
+        assertThat(popups(player)).as("beantwortet ist auch geschlossen").isEmpty();
+        assertThat(player.post(path, reply(1, null, null)).status()).as("nur einmal").isEqualTo(409);
+        ok(other.post(path, reply(1, null, null)));
+
+        JsonNode results = admin.get(PATH + "/popups/" + id + "/answers").body();
+        assertThat(results.get("total").asLong()).isEqualTo(2);
+        assertThat(results.get("average").asDouble()).isEqualTo(2.5);
+        assertThat(results.at("/counts/3/count").asLong()).isEqualTo(1);
+        assertThat(results.at("/counts/3/share").asInt()).isEqualTo(50);
+        JsonNode written = admin.get(PATH + "/popups/" + id + "/answers?written=true").body();
+        assertThat(written.get("found").asLong()).isEqualTo(1);
+        assertThat(written.at("/answers/0/text").asText()).isEqualTo("Schön flüssig");
+        assertThat(written.at("/answers/0/name").asText()).isEqualTo(player.name);
+        assertThat(admin.get(PATH + "/popups/" + id + "/answers?value=1").body().at("/answers/0/name").asText()).isEqualTo(other.name);
+        assertThat(player.get(PATH + "/popups/" + id + "/answers").status()).isEqualTo(404);
+
+        assertThat(admin.send("PUT", PATH + "/popups/" + id, popup(Map.of("question", question("SCALE", List.of(), true))), true).status())
+                .as("vorhandene Antworten passten nicht mehr").isEqualTo(409);
+        ok(admin.send("PUT", PATH + "/popups/" + id, popup(Map.of("again", true, "question", question("STARS", List.of(), false))), true));
+        ok(player.post(path, reply(5, null, "fällt weg")));
+        results = admin.get(PATH + "/popups/" + id + "/answers").body();
+        assertThat(results.get("total").asLong()).as("ersetzt die alte Antwort").isEqualTo(2);
+        assertThat(results.get("written").asLong()).isZero();
+    }
+
+    @Test
+    void questionsOfferChoicesAndText() {
+        Client admin = admin(Role.ADMIN);
+        Client player = player();
+        assertThat(admin.send("PUT", PATH + "/popups/0", popup(Map.of("question", question("CHOICE", List.of("nur eine"), false))), true).status()).isEqualTo(400);
+        assertThat(admin.send("PUT", PATH + "/popups/0", popup(Map.of("question", question("MULTI", List.of("a", "a"), false))), true).status()).isEqualTo(400);
+        long multi = admin.send("PUT", PATH + "/popups/0", popup(Map.of("question", question("MULTI", List.of("Karte", "Funk", "Wachen"), false))), true).body().get("id").asLong();
+        long text = admin.send("PUT", PATH + "/popups/0", popup(Map.of("question", question("TEXT", List.of(), false))), true).body().get("id").asLong();
+        String path = "/api/v1/news/popups/";
+        assertThat(player.post(path + multi + "/answer", reply(null, List.of(3), null)).status()).isEqualTo(400);
+        ok(player.post(path + multi + "/answer", reply(null, List.of(2, 0), null)));
+        assertThat(admin.get(PATH + "/popups/" + multi + "/answers").body().at("/answers/0/said").asText()).isEqualTo("Karte, Wachen");
+        assertThat(player.post(path + text + "/answer", reply(null, null, " ")).status()).isEqualTo(400);
+        ok(player.post(path + text + "/answer", reply(null, null, "Mehr Wachen")));
+        assertThat(admin.get(PATH + "/popups/" + text + "/answers").body().at("/answers/0/text").asText()).isEqualTo("Mehr Wachen");
+    }
+
     @Test
     void newsStayDraftsUntilPublished() {
         Client admin = admin(Role.ADMIN);

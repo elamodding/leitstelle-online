@@ -698,6 +698,16 @@ export interface GlobalSchool {
   courses: GlobalSession[]
 }
 
+/** Führungsdienst einer Wache mit Ehrenamtlichen, je Führungsausbildung einer. */
+export interface Watch {
+  training: string
+  /** Fehlt, wenn gerade alle unterwegs oder im Lehrgang sind. */
+  name?: string
+  until: string
+  next?: string
+  vehicles: string[]
+}
+
 /** Dienst einer Wache mit Ehrenamtlichen. */
 export interface Duty {
   from: string
@@ -2334,6 +2344,23 @@ export interface StaffRank {
   color: string
 }
 
+/** Wie Spieler auf eine Frage in einem Pop-up antworten. */
+export type QuestionKind = 'STARS' | 'FACES' | 'SCALE' | 'YES_NO' | 'CHOICE' | 'MULTI' | 'TEXT'
+export interface PopupQuestion {
+  text: string
+  kind: QuestionKind
+  /** Nur bei CHOICE und MULTI. */
+  options: string[]
+  /** Dazu darf etwas geschrieben werden. */
+  comment: boolean
+}
+/** `rating`: Sterne und Gesichter 1 bis 5, Skala 0 bis 10, Ja 1, Nein 0. `picks`: gewählte Antworten, ab 0 gezählt. */
+export interface PopupAnswer {
+  rating?: number
+  picks: number[]
+  text: string
+}
+
 export interface Popup {
   id: number
   /** Steigt, wenn das Team es allen noch einmal zeigt. */
@@ -2344,6 +2371,7 @@ export interface Popup {
   /** Knopf mit Link, beides oder nichts. */
   button?: string | null
   link?: string | null
+  question?: PopupQuestion
 }
 
 /** Eigenes Video für das Fenster über der Karte. Mit `youtubeId` ist es ein Link, sonst eine hochgeladene Datei. */

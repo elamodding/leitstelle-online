@@ -4,6 +4,7 @@ import { formatDateTime, formatNumber } from '@/lib/format'
 import { soundUrl, summaryOf } from '@/lib/soundpack'
 import type { SoundGalleryEntry } from '@/lib/types'
 import { adminApi } from '../../api'
+import EmptyNote from '../../components/EmptyNote.vue'
 import ReasonButton from '../../components/ReasonButton.vue'
 import { useAdmin } from '../../store'
 import type { SoundsWork, UploadedSound } from '../../types'
@@ -90,7 +91,7 @@ async function act(action: () => Promise<unknown>, text: string) {
           <button class="btn btn-small" :disabled="busy" @click="act(() => adminApi.closeSoundReport(report.packId), 'Meldung erledigt')">Erledigt</button>
         </div>
       </article>
-      <p v-if="work && !work.pending.length && !work.reports.length" class="empty">Nichts zu tun: keine Einreichungen und keine Meldungen.</p>
+      <EmptyNote v-if="work && !work.pending.length && !work.reports.length" icon="sound" title="Nichts zu tun">Es gibt keine Einreichungen und keine Meldungen.</EmptyNote>
     </template>
 
     <template v-else-if="area === 'gallery'">

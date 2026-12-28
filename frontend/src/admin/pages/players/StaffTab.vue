@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue'
 import { useGame } from '@/game'
 import { adminApi } from '../../api'
+import EmptyNote from '../../components/EmptyNote.vue'
 import ConfirmButton from '../../components/ConfirmButton.vue'
 import MoreButton from '../../components/MoreButton.vue'
 import { fits, usePart } from '../../lists'
@@ -65,7 +66,7 @@ async function finish() {
     <StaffStation v-for="station in part" :key="station.building.id" v-model:selected="selected" :building="station.building" :members="station.members" :editable="editable" @changed="emit('changed')" />
     <MoreButton :rest="rest" :step="step" @more="more" />
     <p v-if="stations.length && !found.length" class="empty">Niemand passt zur Suche.</p>
-    <p v-if="!stations.length" class="empty">Keine Wachen mit Personal.</p>
+    <EmptyNote v-if="!stations.length" icon="people" title="Keine Wachen mit Personal" />
   </div>
 </template>
 

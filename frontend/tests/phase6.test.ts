@@ -62,7 +62,7 @@ describe('situation filter', () => {
 describe('audit', () => {
   it('lists only changed fields', () => {
     expect(changesOf({ before: { a: 1, b: 2 }, after: { a: 1, b: 3, c: [1] } })).toEqual([
-      { key: 'b', before: '2', after: '3' }, { key: 'c', before: undefined, after: '[1]' },
+      { key: 'b', before: '2', after: '3' }, { key: 'c', before: undefined, after: '1' },
     ])
   })
   it('looks into nested objects', () => {
@@ -88,7 +88,7 @@ describe('audit', () => {
     expect(changesOf({ before: { ways: [], goal: null }, after: { ways: [{ title: 'PayPal', url: 'https://paypal.me/x' }], goal: null } })).toEqual([
       { key: 'ways.1.title', before: undefined, after: 'PayPal' }, { key: 'ways.1.url', before: undefined, after: 'https://paypal.me/x' },
     ])
-    expect(changesOf({ before: {}, after: { list: [] } })).toEqual([{ key: 'list', before: undefined, after: '[]' }])
+    expect(changesOf({ before: {}, after: { list: [] } })).toEqual([{ key: 'list', before: undefined, after: 'keine' }])
   })
   it('handles plain values and missing sides', () => {
     expect(changesOf({ before: 5, after: 7 })).toEqual([{ key: 'Wert', before: '5', after: '7' }])

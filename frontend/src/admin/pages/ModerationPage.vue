@@ -2,8 +2,10 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { formatDateTime } from '@/lib/format'
 import { adminApi } from '../api'
+import EmptyNote from '../components/EmptyNote.vue'
 import MeasureForm from '../components/MeasureForm.vue'
 import { formatUntil, isActive } from '../dates'
+import PageTitle from '../components/PageTitle.vue'
 import TabBar from '../components/TabBar.vue'
 import { useAdmin } from '../store'
 import { useTab } from '../tabs'
@@ -52,7 +54,7 @@ const history = (s: Subject) => [
 
 <template>
   <section class="page">
-    <div class="page-head"><h1>Moderation</h1></div>
+    <div class="page-head"><PageTitle /></div>
     <TabBar :tabs="tabs" :tab="tab" :counts="counts" @open="open($event as typeof tab)" />
 
     <GraphicsTab v-if="tab === 'grafiken'" v-model="graphics" />
@@ -99,7 +101,7 @@ const history = (s: Subject) => [
           <MeasureForm resolves :apply="(body) => adminApi.resolveProfile(item.subject.id, body)" @done="load" />
         </article>
       </div>
-      <p v-if="messages && !messages.length && !profiles.length && !posts.length" class="empty">Keine offenen Meldungen.</p>
+      <EmptyNote v-if="messages && !messages.length && !profiles.length && !posts.length" icon="shield" title="Keine offenen Meldungen">Meldet ein Spieler eine Nachricht, ein Profil oder einen Beitrag, steht der Fall hier.</EmptyNote>
     </template>
 
     <WordsTab v-else />

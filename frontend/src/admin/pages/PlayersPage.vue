@@ -3,7 +3,9 @@ import { onMounted, reactive, ref, watch } from 'vue'
 import { formatDate, formatNumber, formatRelative } from '@/lib/format'
 import { rankAt } from '@/lib/ranks'
 import { adminApi } from '../api'
+import EmptyNote from '../components/EmptyNote.vue'
 import { formatStamp, plainStamp, formatUntil, isActive } from '../dates'
+import PageTitle from '../components/PageTitle.vue'
 import PageTurner from '../components/PageTurner.vue'
 import SortHead from '../components/SortHead.vue'
 import { csv, download } from '../insights'
@@ -81,7 +83,7 @@ watch(() => admin.id, (id) => id === undefined && load())
   <PlayerDetail v-if="admin.id" :id="parseInt(admin.id)" :key="admin.id.split('/')[0]" />
   <section v-else class="page">
     <form class="page-head" @submit.prevent="now">
-      <h1>Spieler</h1>
+      <PageTitle />
       <input v-model="text" class="input" type="search" placeholder="Name, E-Mail, Nummer oder IP" aria-label="Spieler suchen" />
       <select v-model="search.filter" class="input" aria-label="Welche Spieler" @change="submit"><option v-for="(label, key) in FILTERS" :key="key" :value="key">{{ label }}{{ counts ? ` (${formatNumber(counts[key])})` : '' }}</option></select>
       <button type="button" class="btn" :disabled="exporting || !rows?.length" @click="save">{{ exporting ? 'Wird gesammelt …' : 'Als CSV speichern' }}</button>
@@ -104,7 +106,7 @@ watch(() => admin.id, (id) => id === undefined && load())
               <span v-if="row.social" class="tag">Social Media</span>
               <span v-if="row.bannedUntil && isActive(row.bannedUntil)" class="tag tag-bad" :title="formatUntil(row.bannedUntil)">gesperrt</span>
             </td>
-            <td>{{ row.email ?? '–' }}</td>
+            <td class="mail" :title="row.email">{{ row.email ?? '–' }}</td>
             <td>{{ admin.roleName(row.role) }}</td>
             <td :title="`${formatNumber(row.rankPoints)} Punkte`">{{ rankAt(admin.ranks, row.rankPoints)?.name }}</td>
             <td class="num">{{ formatNumber(row.credits) }}</td>
@@ -112,12 +114,17 @@ watch(() => admin.id, (id) => id === undefined && load())
             <td class="num">{{ row.buildings }}</td>
             <td class="num">{{ row.vehicles }}</td>
             <td :title="formatStamp(row.createdAt)">{{ formatDate(row.createdAt) }}</td>
-            <td :title="row.lastSeen && formatStamp(row.lastSeen)">{{ row.lastSeen ? formatRelative(row.lastSeen, Date.now()) : '–' }}</td>
+            <td class="seen" :title="row.lastSeen && formatStamp(row.lastSeen)">{{ row.lastSeen ? formatRelative(row.lastSeen, Date.now()) : '–' }}</td>
           </tr>
         </tbody>
       </table>
     </div>
-    <p v-if="rows && !rows.length" class="empty">Keine Spieler gefunden.</p>
+    <EmptyNote v-if="rows && !rows.length" icon="search" title="Keine Spieler gefunden" />
     <PageTurner v-if="rows" :page="search.page" :size="PAGE" :shown="rows.length" :total="counts?.[search.filter]" @turn="turn" />
   </section>
 </template>
+
+<style scoped>
+.mail { max-width: 170px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.seen { white-space: nowrap; }
+</style>

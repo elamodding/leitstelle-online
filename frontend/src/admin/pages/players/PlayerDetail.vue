@@ -4,6 +4,7 @@ import { formatNumber } from '@/lib/format'
 import { rankAt } from '@/lib/ranks'
 import { adminApi } from '../../api'
 import BuildingEditor from '../../components/BuildingEditor.vue'
+import PageTitle from '../../components/PageTitle.vue'
 import TabBar from '../../components/TabBar.vue'
 import { formatUntil, isActive } from '../../dates'
 import { useAdmin } from '../../store'
@@ -61,8 +62,7 @@ onMounted(load)
 <template>
   <section class="page">
     <div class="page-head">
-      <button type="button" class="btn" @click="admin.go('spieler')">Zurück zur Liste</button>
-      <h1 :class="{ online: detail?.online }" :title="detail?.online ? 'Gerade online' : undefined">{{ detail?.account.name ?? `Spieler Nr. ${id}` }}</h1>
+      <PageTitle :title="detail?.account.name ?? `Spieler Nr. ${id}`" :online="detail?.online" />
       <template v-if="detail">
         <span class="tag">{{ admin.roleName(detail.account.role) }}</span>
         <span v-if="rank" class="tag" :title="`${formatNumber(detail.account.rankPoints)} Rangpunkte`">{{ rank.icon }} {{ rank.name }}</span>

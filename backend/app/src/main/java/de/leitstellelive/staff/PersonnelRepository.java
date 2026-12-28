@@ -62,6 +62,11 @@ public class PersonnelRepository {
                 .query(this::map).list();
     }
 
+    List<Member> ofBuildings(Collection<Long> buildingIds) {
+        return buildingIds.isEmpty() ? List.of()
+                : db.sql(SELECT + "WHERE p.building_id IN (:ids) ORDER BY p.id").param("ids", buildingIds).query(this::map).list();
+    }
+
     List<Member> ofVehicle(long vehicleId) {
         return db.sql(SELECT + "WHERE p.vehicle_id = :id ORDER BY p.id").param("id", vehicleId)
                 .query(this::map).list();

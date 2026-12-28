@@ -7,6 +7,7 @@ import net.dv8tion.jda.api.EmbedBuilder;
 import net.dv8tion.jda.api.Permission;
 import net.dv8tion.jda.api.components.actionrow.ActionRow;
 import net.dv8tion.jda.api.entities.Guild;
+import net.dv8tion.jda.api.entities.PermissionOverride;
 import net.dv8tion.jda.api.entities.Role;
 import net.dv8tion.jda.api.entities.channel.concrete.Category;
 import net.dv8tion.jda.api.entities.channel.concrete.TextChannel;
@@ -59,6 +60,24 @@ class DiscordNotices {
             action = action.setPosition(above.getPositionRaw());
         }
         TextChannel channel = action.complete();
+        settings.remember(guild.getIdLong(), key, channel.getIdLong());
+        return channel;
+    }
+
+    /** Kanal bei den Protokollen, mit denselben Rechten wie der Bereich. Ist der nicht für alle anderen gesperrt, bleibt es still. */
+    StandardGuildMessageChannel teamChannel(Guild guild, String key, String name, String topic) {
+        OptionalLong known = settings.object(guild.getIdLong(), key);
+        if (known.isPresent()) {
+            return guild.getChannelById(StandardGuildMessageChannel.class, known.getAsLong());
+        }
+        OptionalLong area = settings.object(guild.getIdLong(), "category:log");
+        Category category = area.isPresent() ? guild.getCategoryById(area.getAsLong()) : null;
+        PermissionOverride everyone = category == null ? null : category.getPermissionOverride(guild.getPublicRole());
+        if (everyone == null || !everyone.getDenied().contains(Permission.VIEW_CHANNEL)
+                || !guild.getSelfMember().hasPermission(category, Permission.MANAGE_CHANNEL, Permission.MANAGE_ROLES)) {
+            return null;
+        }
+        TextChannel channel = guild.createTextChannel(name, category).setTopic(topic).syncPermissionOverrides().complete();
         settings.remember(guild.getIdLong(), key, channel.getIdLong());
         return channel;
     }

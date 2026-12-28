@@ -7,6 +7,7 @@ import { adminApi } from '../api'
 import HeatMap from '../charts/HeatMap.vue'
 import TimeChart from '../charts/TimeChart.vue'
 import FigureTile from '../components/FigureTile.vue'
+import PageTitle from '../components/PageTitle.vue'
 import { formatStamp } from '../dates'
 import type { Figure } from '../insights'
 import { useAdmin } from '../store'
@@ -103,7 +104,7 @@ const heat = (share: number) => (share >= 0.9 ? 'full' : share >= 0.75 ? 'warm' 
 <template>
   <section class="page">
     <div class="page-head">
-      <h1>Übersicht</h1>
+      <PageTitle />
       <button v-if="admin.can('STATISTICS')" type="button" class="btn" @click="admin.go('statistik')"><UiIcon name="chart" /> Alle Statistiken</button>
     </div>
     <template v-if="data || overview">

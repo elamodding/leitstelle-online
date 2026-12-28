@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
 import { adminApi } from '../../api'
+import EmptyNote from '../../components/EmptyNote.vue'
 import ChangeList from '../../components/ChangeList.vue'
 import { formatStamp } from '../../dates'
 import { useAdmin } from '../../store'
@@ -39,7 +40,7 @@ watch(() => props.revision, () => load(), { immediate: true })
       </tbody>
     </table>
   </div>
-  <p v-else-if="entries" class="empty">Keine Einträge.</p>
+  <EmptyNote v-else-if="entries" icon="search" title="Noch keine Einträge">Hier steht, was das Team an diesem Konto geändert hat.</EmptyNote>
   <p v-if="more" class="empty"><button type="button" class="btn" @click="load(true)">Ältere laden</button></p>
 </template>
 

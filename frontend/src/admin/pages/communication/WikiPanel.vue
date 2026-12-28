@@ -3,6 +3,7 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import BaseDialog from '@/components/BaseDialog.vue'
 import FormatField from '@/components/FormatField.vue'
 import { adminApi } from '../../api'
+import EmptyNote from '../../components/EmptyNote.vue'
 import AddressBox from '../../components/AddressBox.vue'
 import ConfirmButton from '../../components/ConfirmButton.vue'
 import { formatStamp } from '../../dates'
@@ -93,7 +94,7 @@ function choose(entry: { path: string; title: string }) {
         </tbody>
       </table>
     </div>
-    <p v-else class="empty">Noch keine eigenen Texte. Schreib eine Anleitung oder einen Hinweis zu einem Fahrzeug, Gebäude oder Einsatz.</p>
+    <EmptyNote v-else icon="rules" title="Noch keine eigenen Texte">Schreib eine Anleitung oder einen Hinweis zu einem Fahrzeug, Gebäude oder Einsatz.</EmptyNote>
 
     <BaseDialog v-if="edited" wide :title="edited.id ? 'Text bearbeiten' : 'Neuer Text'" :may-close="admin.mayLeave" @close="edited = undefined">
       <form class="form" @submit.prevent="save">

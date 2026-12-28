@@ -280,6 +280,12 @@ die Mindestbesatzungen, dann der Rest. Auf der Anfahrt meldet der Job `vehicle.c
 (`texts.radio.crew`). Zurück auf der Wache löst `PersonnelService.refresh` die Zuordnung auf. `crew` und `trainings`
 nennen dort, wer höchstens mitfahren könnte.
 
+Führungskräfte hält `draw` zurück, solange ein Fahrzeug der Wache sie braucht und noch auf der Wache steht. Auf ein anderes
+Fahrzeug kommen sie nur, wenn dort sonst die Mindestbesatzung fehlt. Beim THW gilt das für die Leute jeder Fachgruppe. `StandbyLeaders` stellt den Führungsdienst: je
+Führungsausbildung, die ein Fahrzeug der Wache verlangt, eine Person, reihum alle `volunteer.watchHours` Stunden. Wer dran
+ist, folgt aus Uhrzeit und Wache, gespeichert wird nichts. Fehlt die Person, springt die nächste ein. Ihr Fahrzeug rückt in
+der Zeit eines Dienstes aus und wartet nicht auf weitere Leute (`Turnout.Kind.WATCH`).
+
 Fehlen AGT (`volunteer.minBreathing`, höchstens so viele wie Sitzplätze) oder eine Pflichtausbildung, läuft statt der
 Ankunft zur Abfahrtszeit der Job `vehicle.notReady`: Funkspruch mit Status 5 (`texts.radio.notReady`), das Fahrzeug
 verlässt den Einsatz und bleibt bis `unavailable_until` im Status 6. `vehicle.readyAgain` beendet die Pause.
@@ -1028,6 +1034,7 @@ Spieleinstellungen für Personen, Transport, Personal und Verbünde:
 | `volunteer.available` | 0.6 | Anteil der freien Leute, der bei jedem Alarm mindestens kommt |
 | `volunteer.redLights` | 0.3 | Anteil der Kreuzungen, an denen Leute auf dem Weg zur Wache Rot haben |
 | `volunteer.minBreathing` | 2 | AGT, die ein Fahrzeug der Freiwilligen zum Ausrücken braucht |
+| `volunteer.watchHours` | 24 | so viele Stunden dauert ein Führungsdienst, 0 = aus |
 | `volunteer.pauseMinutes` | 5 | Minuten im Status 6, wenn sich keine Besatzung findet |
 | `volunteer.dutyMinSeconds`, `volunteer.dutyMaxSeconds` | 10, 25 | Ausrückzeit während eines Dienstes |
 | `volunteer.switchHours` | 24 | Abstand zwischen zwei Wechseln der Besetzung |

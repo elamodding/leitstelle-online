@@ -3,6 +3,7 @@ import { onMounted, reactive, ref } from 'vue'
 import BaseDialog from '@/components/BaseDialog.vue'
 import { formatNumber } from '@/lib/format'
 import { adminApi } from '../../api'
+import EmptyNote from '../../components/EmptyNote.vue'
 import ConfirmButton from '../../components/ConfirmButton.vue'
 import { formatStamp } from '../../dates'
 import { useAdmin } from '../../store'
@@ -101,7 +102,7 @@ async function stop(id: number) {
         </tbody>
       </table>
     </div>
-    <p v-else class="empty">Noch keine Newsletter.</p>
+    <EmptyNote v-else icon="mail" title="Noch keine Newsletter" />
   </template>
   <BaseDialog v-if="asking" title="Newsletter senden" @close="asking = false">
     <div class="form">

@@ -1,6 +1,6 @@
 /* Gemeinsame Bausteine der Admin-Seiten. */
-.page { padding: 16px 18px 30px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-content: start; }
-.page h1 { font-size: 22px; }
+.page { max-width: 1680px; padding: 18px 22px 34px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-content: start; }
+.page h1 { font-size: 26px; }
 .page h2, .content h2 { font-size: 16px; }
 .page h3, .content h3 { font-size: 14px; }
 .page-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
@@ -16,6 +16,9 @@ details.box:not([open]) { display: block; }
 .fields .full { grid-column: 1 / -1; }
 .field { display: grid; gap: 4px; align-content: start; color: var(--text-muted); }
 .field .input { color: var(--text); }
+/* Auswahl und Zahlen brauchen keine ganze Bildschirmbreite. */
+.field > select.input, .field > .input:is([type='number'], [type='date'], [type='time'], [type='datetime-local']) { max-width: 420px; }
+.field > .input[type='color'] { width: 90px; height: 34px; padding: 3px; }
 .check { display: inline-flex; align-items: center; gap: 6px; }
 textarea.input { resize: vertical; min-height: 64px; font: inherit; color: inherit; }
 .form { display: grid; gap: 12px; padding: 14px; }
@@ -28,13 +31,28 @@ textarea.input { resize: vertical; min-height: 64px; font: inherit; color: inher
 .amount-in { color: #69db7c; }
 .amount-out { color: #ff8787; }
 .tabbar { position: relative; display: flex; flex-wrap: wrap; border-bottom: 1px solid var(--line); }
-.tabbar button { flex: none; padding: 8px 10px; background: none; border: 0; border-bottom: 3px solid transparent; }
+.tabbar button { flex: none; padding: 9px 11px; background: none; border: 0; border-bottom: 3px solid transparent; color: var(--text-muted); }
+.tabbar button:hover { background: var(--surface-2); color: #fff; }
 .tabbar button[aria-pressed='true'] { border-color: var(--accent); color: #fff; font-weight: 600; }
 .btn[aria-pressed='true'] { border-color: #fff; background: var(--hover); color: #fff; }
 b.count { display: inline-block; min-width: 20px; margin-left: 6px; padding: 0 6px; border-radius: 10px; background: var(--brand-red); color: #fff; font: 700 12px/20px var(--font-body); text-align: center; }
 b.count.soft { background: var(--surface-3); box-shadow: inset 0 0 0 1px var(--border); }
 .online::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: #69db7c; }
 .table .go { cursor: pointer; }
+.page .scroll > .table { background: var(--surface-2); }
+.page .scroll > .table th { background: var(--surface-3); }
+.page .scroll > .table :is(th, td) { padding: 8px 12px; }
+.page .table tbody tr:hover td { background: var(--surface-3); }
+.page .table td .actions { flex-wrap: nowrap; }
+/* Speichern bleibt auch in langen Formularen erreichbar. */
+.savebar { position: sticky; bottom: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-inline: -22px; padding: 10px 22px; background: var(--brand-black); border-top: 1px solid var(--line); }
+.savebar .state { margin-right: auto; color: var(--text-muted); }
+.savebar .state.open { color: #ffd36b; }
+/* Filter über einer Liste, in einer Zeile. */
+.filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.filters > .input { width: auto; max-width: 260px; }
+.filters > .input[type='search'] { flex: 1 1 220px; max-width: 360px; }
+.filters > .amount { margin-left: auto; color: var(--text-muted); }
 .page a:not(.btn) { color: #fff; }
 .page .table a { text-decoration: none; }
 .page .table a:hover { text-decoration: underline; }
@@ -42,7 +60,10 @@ b.count.soft { background: var(--surface-3); box-shadow: inset 0 0 0 1px var(--b
 /* Lange Listen: Kopfzeile bleibt stehen, nur die Tabelle rollt. */
 @media (min-width: 801px) and (min-height: 700px) { .tall { max-height: calc(100vh - 190px); overflow: auto; } }
 @media (max-width: 800px) {
-  .page { padding-inline: 12px; }
+  .page { padding: 12px 12px 26px; }
+  .savebar { margin-inline: -12px; padding-inline: 12px; }
   .page-head .input { flex: 1 1 200px; }
+  .filters > .input { flex: 1 1 140px; min-width: 0; max-width: none; }
+  .filters > .input[type='search'] { flex-basis: 100%; max-width: none; }
   .tabbar { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
 }

@@ -3,11 +3,18 @@ package de.leitstellelive.it;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import de.leitstellelive.buildings.DutyPlan;
+import de.leitstellelive.staff.StandbyLeaders;
 import de.leitstellelive.staff.VolunteerCrews;
+import de.leitstellelive.vehicles.Turnout;
 import de.leitstellelive.vehicles.VehicleRepository;
+import de.leitstellelive.vehicles.VehicleRepository.Vehicle;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.LongStream;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -21,6 +28,10 @@ class PersonnelTest extends StaffFixtures {
     VehicleRepository vehicles;
     @Autowired
     TransactionTemplate tx;
+    @Autowired
+    StandbyLeaders standby;
+    @Autowired
+    Turnout turnout;
 
     private static void ok(Response response) {
         assertThat(response.status()).as("%s", response.body()).isEqualTo(200);
@@ -572,6 +583,96 @@ class PersonnelTest extends StaffFixtures {
             tx.executeWithoutResult(s -> crews.draw(station, List.of(vehicles.find(engine).orElseThrow(), vehicles.find(command).orElseThrow()), false));
             assertThat(crewOf(command)).containsAll(leader);
         }
+    }
+
+    @Test
+    void theUnitOfTheVehicleComesAndLeadersTakeTurnsOnWatch() {
+        Client player = rich();
+        long station = station(player);
+        db.sql("UPDATE buildings SET volunteer = true WHERE id = :id").param("id", station).update();
+        staff(station, 12);
+        long gkw = db.sql("SELECT id FROM vehicle_types WHERE key = 'gkw'").query(Long.class).single();
+        long tz = db.sql("SELECT id FROM vehicle_types WHERE key = 'mtw-tz'").query(Long.class).single();
+        long engine = bought(player, station, "lf-20");
+        long command = bought(player, station, "mtf");
+        db.sql("UPDATE vehicles SET type_id = :type WHERE id = :id").param("type", gkw).param("id", engine).update();
+        db.sql("UPDATE vehicles SET type_id = :type WHERE id = :id").param("type", tz).param("id", command).update();
+        db.sql("UPDATE buildings SET type_id = (SELECT id FROM building_types WHERE key = 'thw-ortsverband') WHERE id = :id").param("id", station).update();
+        List<Long> leaders = staffOf(station).subList(0, 2);
+        train(leaders, "thw-zugfuehrung");
+        personnel.settleVolunteers();
+        List<Vehicle> alone = List.of(vehicles.find(engine).orElseThrow());
+        List<Vehicle> both = List.of(alone.get(0), vehicles.find(command).orElseThrow());
+        for (int i = 0; i < 10; i++) {
+            db.sql("UPDATE personnel SET vehicle_id = NULL WHERE building_id = :id").param("id", station).update();
+            tx.executeWithoutResult(s -> crews.draw(station, alone, false));
+            assertThat(crewOf(engine)).hasSizeGreaterThanOrEqualTo(6).doesNotContainAnyElementsOf(leaders);
+        }
+        db.sql("UPDATE personnel SET vehicle_id = NULL WHERE building_id = :id").param("id", station).update();
+        JsonNode watch = player.get("/api/v1/buildings/" + station + "/watch").body();
+        assertThat(watch).hasSize(1);
+        String name = watch.at("/0/name").asText();
+        Instant until = Instant.parse(watch.at("/0/until").asText());
+        assertThat(watch.at("/0/next").asText()).as("wechseln sich ab").isNotBlank().isNotEqualTo(name);
+        assertThat(until).isBetween(Instant.now(), Instant.now().plus(Duration.ofHours(24)));
+        assertThat(standby.led(Map.of(station, both), Instant.now())).as("nur das Führungsfahrzeug").containsExactly(command);
+
+        // Während eines Dienstes sind ohnehin alle da, der Test soll aber zu jeder Uhrzeit gelten.
+        long quiet = LongStream.range(0, 10_000).filter(seed -> !DutyPlan.onDuty(seed, Instant.now()) && !DutyPlan.onDuty(seed, Instant.now().plusSeconds(120))).findFirst().orElseThrow();
+        db.sql("UPDATE buildings SET duty_seed = :seed WHERE id = :id").param("seed", quiet).param("id", station).update();
+        tx.executeWithoutResult(s -> {
+            Map<Long, Turnout.Delay> delays = turnout.roll(both, Instant.now());
+            assertThat(delays.get(command).kind()).isEqualTo(Turnout.Kind.WATCH);
+            assertThat(delays.get(engine).time()).isGreaterThan(delays.get(command).time());
+            assertThat(Turnout.shared(delays, List.of(command, engine))).isEqualTo(delays.get(engine));
+            crews.draw(station, both, false);
+        });
+        assertThat(db.sql("SELECT name FROM personnel WHERE vehicle_id = :id").param("id", command).query(String.class).list()).contains(name);
+        db.sql("UPDATE vehicles SET status = 3 WHERE id = :id").param("id", command).update();
+        assertThat(player.get("/api/v1/buildings/" + station + "/watch").body().at("/0/name").asText("")).as("der Nächste springt ein").isNotEqualTo(name);
+
+        settings.set("volunteer.watchHours", 0);
+        try {
+            assertThat(player.get("/api/v1/buildings/" + station + "/watch").body()).isEmpty();
+        } finally {
+            settings.set("volunteer.watchHours", 24);
+        }
+        assertThat(player().get("/api/v1/buildings/" + station + "/watch").status()).isEqualTo(404);
+    }
+
+    @Test
+    void leadersWithSeveralTrainingsStayForTheVehicleThatNeedsThem() {
+        Client player = rich();
+        long station = station(player);
+        db.sql("UPDATE buildings SET volunteer = true WHERE id = :id").param("id", station).update();
+        staff(station, 6);
+        long pump = bought(player, station, "lf-20");
+        long command = bought(player, station, "mtf");
+        long radio = bought(player, station, "mtf");
+        become(pump, "lkw-pumpe");
+        become(command, "mtw-tz");
+        become(radio, "fuekw-thw");
+        db.sql("UPDATE vehicles SET status = 2 WHERE building_id = :id").param("id", station).update();
+        db.sql("UPDATE buildings SET type_id = (SELECT id FROM building_types WHERE key = 'thw-ortsverband') WHERE id = :id").param("id", station).update();
+        List<Long> staff = staffOf(station);
+        long leader = staff.get(0);
+        long both = staff.get(1);
+        train(List.of(leader, both), "thw-zugfuehrung");
+        train(List.of(both), "fuehrung-kommunikation");
+        train(List.of(leader), "hochleistungspumpen");
+        train(staff.subList(2, 6), "hochleistungspumpen");
+        for (int i = 0; i < 20; i++) {
+            db.sql("UPDATE personnel SET vehicle_id = NULL WHERE building_id = :id").param("id", station).update();
+            tx.executeWithoutResult(s -> crews.draw(station, List.of(vehicles.find(pump).orElseThrow()), true));
+            assertThat(crewOf(pump)).as("Pumpen können auch die anderen").isNotEmpty().doesNotContain(leader, both);
+            db.sql("UPDATE personnel SET vehicle_id = NULL WHERE building_id = :id").param("id", station).update();
+            tx.executeWithoutResult(s -> crews.draw(station, List.of(vehicles.find(command).orElseThrow()), true));
+            assertThat(crewOf(command)).as("Der FüKW behält seine Führungskraft").isNotEmpty().doesNotContain(both);
+        }
+    }
+
+    private void become(long vehicle, String type) {
+        db.sql("UPDATE vehicles SET type_id = (SELECT id FROM vehicle_types WHERE key = :key) WHERE id = :id").param("key", type).param("id", vehicle).update();
     }
 
     @Test

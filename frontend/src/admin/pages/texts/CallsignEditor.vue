@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { adminApi } from '../../api'
+import SaveBar from '../../components/SaveBar.vue'
 import { changedCodes, example, groupOf, preview } from '../../callsigns'
 import type { VehicleData } from '../../content'
 import { CALLSIGN_GROUPS, ORG_LABEL } from '../../content-labels'
@@ -76,11 +77,9 @@ async function renumber() {
     <section class="box">
       <label class="field">Bundesland
         <select v-model="key" class="input" :disabled="changed" @change="discard"><option v-for="s in schemes" :key="s.key" :value="s.key">{{ s.name }}</option></select>
-        <small v-if="changed">Speichere oder verwirf zuerst deine Änderungen.</small>
+        <small v-if="changed">Speichere oder verwirf unten zuerst deine Änderungen.</small>
       </label>
       <div class="actions">
-        <button class="btn btn-primary" :disabled="busy || !changed">Speichern</button>
-        <button type="button" class="btn" :disabled="!changed" @click="discard">Verwerfen</button>
         <button type="button" class="btn" :disabled="busy" @click="toStandard">Vorlage dieses Landes einsetzen</button>
         <button type="button" class="btn" :disabled="busy || changed" @click="renumber">Für alle Spieler neu vergeben</button>
       </div>
@@ -90,12 +89,12 @@ async function renumber() {
     <section class="box">
       <h2>Kennung je Fahrzeugtyp</h2>
       <p class="muted">Diese Zahl steht im Funkrufnamen für <code>{kennung}</code>. Länder ohne Kennzahlen sagen den Fahrzeugtyp an, dort ersetzt der Eintrag <code>{typ}</code>. Ist ein Feld leer, gilt die allgemeine Funkkennung aus „Inhalte“ → „Fahrzeuge“.</p>
-      <div class="filter">
-        <label class="field">Bereich <select v-model="group" class="input" :disabled="!!search"><option v-for="(label, org) in GROUPS" :key="org" :value="org">{{ label }}</option></select></label>
-        <label class="field">Suchen <input v-model="search" class="input" type="search" placeholder="Fahrzeug, zum Beispiel „HLF 20“" /></label>
+      <div class="filters">
+        <select v-model="group" class="input" aria-label="Bereich" :disabled="!!search"><option v-for="(label, org) in GROUPS" :key="org" :value="org">{{ label }}</option></select>
+        <input v-model="search" class="input" type="search" placeholder="Fahrzeug, zum Beispiel „HLF 20“" aria-label="Fahrzeug suchen" />
       </div>
       <div class="scroll">
-        <table>
+        <table class="table">
           <thead><tr><th>Fahrzeug</th><th>Kennung</th><th>So klingt es</th></tr></thead>
           <tbody>
             <tr v-for="t in shown" :key="t.key">
@@ -117,16 +116,12 @@ async function renumber() {
         <small>Beispiel: {{ example(patterns[org] ?? '') }}</small>
       </label>
     </section>
+    <SaveBar :changed="changed" :busy="busy" @discard="discard" />
   </form>
 </template>
 
 <style scoped>
 .stack { display: grid; gap: 1rem; }
-.filter { display: flex; flex-wrap: wrap; gap: .75rem; }
-.filter .field { flex: 1 1 14rem; }
-.scroll { overflow-x: auto; }
-table { width: 100%; border-collapse: collapse; }
-th, td { text-align: left; padding: .35rem .5rem; border-bottom: 1px solid var(--line, #ddd); }
 td small { display: block; }
 .code { width: 9rem; }
 </style>

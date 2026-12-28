@@ -5,6 +5,7 @@ import { formatNumber } from '@/lib/format'
 import type { CreatorPlan } from '@/lib/types'
 import { adminApi } from '../../api'
 import ConfirmButton from '../../components/ConfirmButton.vue'
+import PageTitle from '../../components/PageTitle.vue'
 import TargetSearch from '../../components/TargetSearch.vue'
 import { formatStamp } from '../../dates'
 import { useAdmin } from '../../store'
@@ -51,8 +52,8 @@ async function save() {
 <template>
   <form class="page" @submit.prevent="save">
     <div class="page-head">
-      <button type="button" class="btn" @click="admin.go('creator')">Zurück zur Liste</button>
-      <h1>{{ code ? code.code : 'Neuer Creator-Code' }}</h1>
+      
+      <PageTitle :title="code ? code.code : 'Neuer Creator-Code'" />
     </div>
     <section class="box">
       <div class="fields">

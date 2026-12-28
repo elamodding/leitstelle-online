@@ -35,3 +35,10 @@ export function fits(search: string, ...texts: (string | number | undefined)[]):
   const all = texts.join(' ').toLowerCase()
   return search.toLowerCase().split(/\s+/).every((word) => all.includes(word))
 }
+
+/** So viele Spalten, dass `count` Kacheln möglichst volle Reihen ergeben, höchstens `most`. */
+export function evenColumns(count: number, most: number): number {
+  if (count <= most) return Math.max(1, count)
+  const rows = Math.ceil(count / most)
+  return Math.ceil(count / rows)
+}

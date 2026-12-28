@@ -11,6 +11,7 @@ import { formatStamp } from '../../dates'
 import { useAdmin } from '../../store'
 import type { TicketOptions, TicketPresence, TicketValues } from '../../types'
 import { useUnsaved } from '../../unsaved'
+import PageTitle from '../../components/PageTitle.vue'
 
 const props = defineProps<{ id: number }>()
 const IMAGES = '/api/v1/admin/tickets/images'
@@ -105,8 +106,8 @@ const AUTHOR = { PLAYER: 'Spieler', STAFF: 'Antwort', NOTE: 'Interne Notiz', AI:
 <template>
   <section class="page">
     <div class="page-head">
-      <button type="button" class="btn" @click="admin.go('tickets')">Zurück zur Liste</button>
-      <h1>{{ thread ? thread.ticket.subject : `Ticket Nr. ${id}` }}</h1>
+      
+      <PageTitle :title="thread ? thread.ticket.subject : `Ticket Nr. ${id}`" />
       <template v-if="thread">
         <span class="tag" :class="{ 'tag-bad': thread.ticket.state === 'OPEN', 'tag-good': thread.ticket.state === 'DONE' }">{{ TICKET_STATE_LABEL[thread.ticket.state] }}</span>
         <button v-if="admin.session && thread.ticket.assigneeId !== admin.session.id && thread.ticket.state !== 'DONE'" type="button" class="btn" :disabled="busy" @click="update({ state: 'IN_PROGRESS', assigneeId: admin.session.id })">Übernehmen</button>

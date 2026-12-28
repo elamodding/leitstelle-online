@@ -5,7 +5,9 @@ import { readStored, store } from '../remember'
 import { adminApi } from '../api'
 import ReportChart from '../charts/ReportChart.vue'
 import FigureTile from '../components/FigureTile.vue'
+import PageTitle from '../components/PageTitle.vue'
 import ReportTable from '../components/ReportTable.vue'
+import { evenColumns } from '../lists'
 import type { InsightChoices, Report } from '../insights'
 import { useAdmin } from '../store'
 
@@ -54,7 +56,7 @@ watch([topic, days], () => load())
 <template>
   <section class="page">
     <div class="page-head">
-      <h1>Statistiken</h1>
+      <PageTitle />
       <span v-if="report" class="muted" role="status">{{ busy ? 'Wird berechnet …' : `Stand ${formatClock(report.at)} Uhr` }}</span>
       <button type="button" class="btn btn-small" :disabled="busy" @click="load(true)">Neu berechnen</button>
     </div>
@@ -68,7 +70,7 @@ watch([topic, days], () => load())
       </div>
       <p v-if="!report" class="empty">{{ failed ? 'Die Zahlen ließen sich nicht berechnen. Mit „Neu berechnen“ versuchst du es noch einmal.' : 'Wird berechnet …' }}</p>
       <div v-else class="report" :class="{ busy }">
-        <div class="tiles"><FigureTile v-for="figure in report.figures" :key="figure.label" :figure="figure" /></div>
+        <div class="tiles" :style="{ '--cols': evenColumns(report.figures.length, 7) }"><FigureTile v-for="figure in report.figures" :key="figure.label" :figure="figure" /></div>
         <div class="charts"><ReportChart v-for="chart in report.charts" :key="`${topic}-${chart.title}`" :chart="chart" /></div>
         <ReportTable v-for="table in report.tables" :key="`${topic}-${table.title}`" :table="table" />
       </div>
@@ -79,6 +81,6 @@ watch([topic, days], () => load())
 <style scoped>
 .report { display: grid; gap: 14px; transition: opacity 0.15s; }
 .busy { opacity: 0.55; }
-.tiles { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(min(165px, 47%), 1fr)); }
+.tiles { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(max(min(165px, 47%), (100% - 10px * (var(--cols) - 1)) / var(--cols)), 1fr)); }
 .charts { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(min(440px, 100%), 1fr)); }
 </style>

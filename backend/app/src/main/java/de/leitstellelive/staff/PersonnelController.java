@@ -89,9 +89,11 @@ class PersonnelController {
     private final PersonnelService personnel;
     private final CourseService courses;
     private final ShiftService shifts;
+    private final StandbyLeaders standby;
     private final VehicleService vehicles;
 
-    PersonnelController(PersonnelService personnel, CourseService courses, ShiftService shifts, VehicleService vehicles) {
+    PersonnelController(PersonnelService personnel, CourseService courses, ShiftService shifts, VehicleService vehicles, StandbyLeaders standby) {
+        this.standby = standby;
         this.vehicles = vehicles;
         this.personnel = personnel;
         this.courses = courses;
@@ -225,6 +227,12 @@ class PersonnelController {
     Vehicle service(@AuthenticationPrincipal SessionUser user, @PathVariable long id,
                     @Valid @RequestBody ServiceRequest body) {
         return personnel.setOutOfService(user.id(), id, body.outOfService);
+    }
+
+    /** Wer auf dieser Wache mit Ehrenamtlichen gerade Führungsdienst hat. */
+    @GetMapping("/buildings/{id}/watch")
+    List<StandbyLeaders.Watch> watch(@AuthenticationPrincipal SessionUser user, @PathVariable long id) {
+        return standby.overview(user.id(), id);
     }
 
     /** Antwort: alle geänderten Fahrzeuge. */

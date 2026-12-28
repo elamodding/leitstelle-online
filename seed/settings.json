@@ -119,6 +119,7 @@
   "volunteer.available": 0.6,
   "volunteer.redLights": 0.3,
   "volunteer.minBreathing": 2,
+  "volunteer.watchHours": 24,
   "volunteer.pauseMinutes": 5,
   "volunteer.switchHours": 24,
   "construction.timeFactor": 1.0,

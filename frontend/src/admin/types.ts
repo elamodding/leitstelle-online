@@ -1,4 +1,4 @@
-import type { TicketCategory, TicketPriority, TicketState } from '@/lib/types'
+import type { PopupQuestion, TicketCategory, TicketPriority, TicketState } from '@/lib/types'
 import type { DonationPage } from '@/donation/types'
 import type { PageKey } from './pages'
 /** Datentypen der Admin-API. Gegenstück: die Java-Records im Paket `admin`. */
@@ -742,6 +742,21 @@ export interface AdminPopup extends Announcement {
   /** Konten, für die sie gedacht ist, und wie viele sie schon geschlossen haben. */
   reach: number
   read: number
+  question?: PopupQuestion
+  answers: number
+  average?: number
+}
+
+export interface FeedbackResults {
+  popupId: number
+  question: PopupQuestion
+  total: number
+  average?: number
+  counts: { label: string; count: number; share: number }[]
+  /** Wie viele etwas geschrieben haben. */
+  written: number
+  found: number
+  answers: { userId: number; name: string; rating?: number; picks: number[]; said: string; text?: string; at: string }[]
 }
 
 /** Was Spieler für das Video-Fenster hochgeladen und gespeichert haben. */
@@ -1073,6 +1088,8 @@ export interface DiscordOptions {
   ads: boolean
   /** Neue Registrierungen im Kanal „registrierungen“ melden, den nur das Team sieht. */
   signups: boolean
+  /** Antworten auf Fragen in Pop-ups im Kanal „feedback“ melden, den nur das Team sieht. */
+  feedback: boolean
   moderation: boolean
   roles: string[]
   layout: string

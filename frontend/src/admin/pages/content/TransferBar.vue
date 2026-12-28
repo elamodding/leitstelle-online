@@ -3,6 +3,7 @@ import { computed, ref } from 'vue'
 import BaseDialog from '@/components/BaseDialog.vue'
 import { useGame } from '@/game'
 import { adminApi } from '../../api'
+import FileButton from '../../components/FileButton.vue'
 import { compareImport, parseImport, titleOf, type ImportRow } from '../../content'
 import { useAdmin } from '../../store'
 import type { ContentItem, ContentKind } from '../../types'
@@ -25,13 +26,8 @@ async function download() {
   URL.revokeObjectURL(link.href)
 }
 
-async function read(event: Event) {
-  const input = event.target as HTMLInputElement
-  const file = input.files?.[0]
-  if (!file) return
+async function read(file: File) {
   const parsed = parseImport(await file.text())
-  // Zurücksetzen, damit dieselbe Datei nach einer Korrektur erneut gewählt werden kann.
-  input.value = ''
   if ('error' in parsed) game.toast(parsed.error, 'error')
   else rows.value = compareImport(props.items, parsed.items)
 }
@@ -51,7 +47,7 @@ async function importAll() {
 <template>
   <div class="actions">
     <button type="button" class="btn" @click="download">Export (JSON)</button>
-    <label class="check">Import <input type="file" accept=".json,application/json" @change="read" /></label>
+    <FileButton accept=".json,application/json" label="Import (JSON)" @pick="read" />
     <BaseDialog v-if="rows" title="Import prüfen" @close="rows = undefined">
       <div class="form">
         <p>Neue Einträge werden Entwürfe, vorhandene behalten ihren Zustand. Unveränderte werden übersprungen.</p>

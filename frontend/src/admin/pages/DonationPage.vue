@@ -3,6 +3,8 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import FormatField from '@/components/FormatField.vue'
 import { adminApi } from '../api'
 import AddressBox from '../components/AddressBox.vue'
+import HelpNote from '../components/HelpNote.vue'
+import PageTitle from '../components/PageTitle.vue'
 import { useAdmin } from '../store'
 import type { DonationState } from '../types'
 import { useUnsaved } from '../unsaved'
@@ -48,9 +50,9 @@ function move(index: number, by: number) {
 
 <template>
   <section class="page">
-    <div class="page-head"><h1>Spendenseite</h1><span v-if="state" class="tag" :class="state.open ? 'tag-good' : 'tag-bad'">{{ state.open ? 'geöffnet' : 'geschlossen' }}</span></div>
+    <div class="page-head"><PageTitle /><span v-if="state" class="tag" :class="state.open ? 'tag-good' : 'tag-bad'">{{ state.open ? 'geöffnet' : 'geschlossen' }}</span></div>
     <template v-if="state">
-      <p class="muted">Echtes Geld, freiwillig und ohne Gegenleistung im Spiel. Bezahlt wird beim Anbieter, den du hier einträgst. Das Spiel nimmt kein Geld entgegen und speichert nicht, wer spendet. Ändern kann die Seite nur der Owner. Jede Änderung steht mit ihrem Inhalt im Audit-Log, das auch andere im Team lesen dürfen.</p>
+      <HelpNote>Echtes Geld, freiwillig und ohne Gegenleistung im Spiel. Bezahlt wird beim Anbieter, den du hier einträgst. Das Spiel nimmt kein Geld entgegen und speichert nicht, wer spendet. Ändern kann die Seite nur der Owner. Jede Änderung steht mit ihrem Inhalt im Audit-Log, das auch andere im Team lesen dürfen.</HelpNote>
       <AddressBox :site="state.site" :save="adminApi.donationAddress" :check="adminApi.checkDonation" @saved="refreshSite" @checked="state.site = $event" />
       <form class="parts" :inert="busy" @submit.prevent="save">
         <section class="box">

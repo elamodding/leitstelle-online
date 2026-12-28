@@ -5,8 +5,11 @@ import { formatMoment, formatNumber } from '@/lib/format'
 import { trainingName } from '@/lib/staff'
 import type { GlobalPlan, GlobalSchool } from '@/lib/types'
 import { adminApi } from '../api'
+import EmptyNote from '../components/EmptyNote.vue'
 import AdminMap from '../components/AdminMap.vue'
 import ConfirmButton from '../components/ConfirmButton.vue'
+import HelpNote from '../components/HelpNote.vue'
+import PageTitle from '../components/PageTitle.vue'
 import { useAdmin } from '../store'
 import type { GlobalSchoolDraft, Position } from '../types'
 import { useUnsaved } from '../unsaved'
@@ -95,9 +98,9 @@ const learning = (school: GlobalSchool) => school.courses.reduce((sum, c) => sum
 
 <template>
   <section class="page">
-    <div class="page-head"><h1>Globale Schulen</h1><button class="btn btn-primary" :disabled="busy" @click="edit()">Schule bauen</button></div>
-    <p class="muted">Diese Schulen gehören keinem Spieler, alle dürfen dort lernen. Ihre Lehrgänge beginnen von selbst nach deinem Zeitplan. Jeder Platz kostet den Preis, den du je Lehrgang festlegst. Termine ohne Teilnehmer fallen aus.</p>
-    <p v-if="schools && !schools.length && !form" class="empty">Noch keine Schule gebaut.</p>
+    <div class="page-head"><PageTitle /><button class="btn btn-primary" :disabled="busy" @click="edit()">Schule bauen</button></div>
+    <HelpNote>Diese Schulen gehören keinem Spieler, alle dürfen dort lernen. Ihre Lehrgänge beginnen von selbst nach deinem Zeitplan. Jeder Platz kostet den Preis, den du je Lehrgang festlegst. Termine ohne Teilnehmer fallen aus.</HelpNote>
+    <EmptyNote v-if="schools && !schools.length && !form" icon="school" title="Noch keine Schule gebaut">Mit „Schule bauen“ wählst du Art und Bauplatz und legst fest, welche Lehrgänge dort laufen.</EmptyNote>
     <div v-if="schools?.length" class="scroll">
       <table class="table cards">
         <thead><tr><th>Schule</th><th>Art</th><th class="num">Lehrgänge</th><th>Nächster Beginn</th><th class="num">Teilnehmer</th><th /></tr></thead>

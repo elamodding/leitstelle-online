@@ -5,6 +5,7 @@ import de.leitstellelive.content.Catalog.TrainingNeed;
 import de.leitstellelive.content.Catalog.VehicleType;
 import de.leitstellelive.content.Catalog;
 import de.leitstellelive.core.GameSettings;
+import de.leitstellelive.core.Sql;
 import de.leitstellelive.staff.PersonnelRepository.Member;
 import de.leitstellelive.vehicles.VehicleRepository.Vehicle;
 import de.leitstellelive.vehicles.VehicleRepository;
@@ -13,6 +14,7 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -39,14 +41,16 @@ public class VolunteerCrews {
     private final VehicleRepository vehicles;
     private final Catalog catalog;
     private final GameSettings settings;
+    private final StandbyLeaders standby;
 
     VolunteerCrews(JdbcClient db, PersonnelRepository personnel, VehicleRepository vehicles, Catalog catalog,
-                   GameSettings settings) {
+                   GameSettings settings, StandbyLeaders standby) {
         this.db = db;
         this.personnel = personnel;
         this.vehicles = vehicles;
         this.catalog = catalog;
         this.settings = settings;
+        this.standby = standby;
     }
 
     boolean isVolunteer(long buildingId) {
@@ -110,7 +114,9 @@ public class VolunteerCrews {
     /**
      * Würfelt aus, wer von dieser Wache mitfährt. Die Wache und die gerade alarmierten Fahrzeuge müssen gesperrt sein.
      * Zuerst finden sich die nötigen Fachkräfte zusammen, dann die Mindestbesatzungen, dann der Rest. Fachkräfte der alarmierten
-     * Fahrzeuge kommen immer. Wen ein Fahrzeug auf der Wache braucht, der steigt anderswo nur ein, wenn sonst die Mindestbesatzung fehlt.
+     * Fahrzeuge kommen immer. Wen ein Fahrzeug auf der Wache braucht, der kommt zuletzt und steigt anderswo nur ein, wenn sonst die
+     * Mindestbesatzung fehlt. Beim THW gilt das für alle Fachgruppen, deren Fahrzeug nicht alarmiert ist. Der Führungsdienst fährt
+     * auf seinem Führungsfahrzeug.
      *
      * @param everyone während eines Dienstes sind alle da
      * @return so viele fahren mit
@@ -123,28 +129,48 @@ public class VolunteerCrews {
         List<TrainingNeed> own = leaving.stream().flatMap(v -> needs(v).stream()).toList();
         List<TrainingNeed> home = vehicles.ofBuilding(buildingId).stream().filter(v -> v.atStation() && !going.contains(v.id()) && !v.outOfService() && v.refitUntil() == null)
                 .flatMap(v -> needs(v).stream()).toList();
+        Set<String> alarmed = Specialists.rare(own);
+        Set<String> needed = Specialists.rare(home);
+        // Unter gleich geeigneten Fachkräften kommt zuerst, wen kein Fahrzeug auf der Wache braucht.
+        pool.sort(Specialists.leastWanted(needed));
         Set<Long> experts = Specialists.reserve(pool, own);
+        Map<String, Member> onWatch = standby.onWatch(buildingId, Sql.now());
+        Set<Long> watch = new HashSet<>();
+        onWatch.forEach((training, member) -> (alarmed.contains(training) ? experts : watch).add(member.id()));
+        boolean groups = leaving.stream().anyMatch(v -> type(v).org().equals("thw"));
+        Set<Long> kept = Specialists.reserve(pool.stream().filter(m -> !experts.contains(m.id())).toList(), home);
+        pool.stream().filter(m -> !experts.contains(m.id()) && (watch.contains(m.id()) || groups && m.trainings().stream().anyMatch(needed::contains)))
+                .forEach(m -> kept.add(m.id()));
+        // Der Führungsdienst bleibt am längsten auf der Wache.
+        Comparator<Member> later = Comparator.comparingInt(m -> !kept.contains(m.id()) ? 0 : watch.contains(m.id()) ? 2 : 1);
         if (!everyone && !pool.isEmpty()) {
             int coming = ThreadLocalRandom.current().nextInt(sure(pool.size()), pool.size() + 1);
-            pool.sort(Comparator.comparing((Member m) -> !experts.contains(m.id())));
+            pool.sort(Comparator.comparing((Member m) -> !experts.contains(m.id())).thenComparing(later));
             pool = new ArrayList<>(pool.subList(0, Math.max(coming, experts.size())));
         }
-        Set<String> wanted = Specialists.rare(own);
-        wanted.addAll(Specialists.rare(home));
-        pool.sort(Specialists.leastWanted(wanted));
+        Set<String> wanted = new HashSet<>(alarmed);
+        wanted.addAll(needed);
+        pool.sort(later.thenComparing(Specialists.leastWanted(wanted)));
         Map<Vehicle, List<Member>> crews = new LinkedHashMap<>();
         // Wer Fachkräfte braucht, sucht sie sich vor den übrigen Fahrzeugen aus.
         for (Vehicle vehicle : leaving.stream().sorted(Comparator.comparing((Vehicle v) -> Specialists.rare(needs(v)).isEmpty())).toList()) {
             List<Member> crew = new ArrayList<>();
             for (TrainingNeed need : needs(vehicle)) {
                 long missing = need.count() - crew.stream().filter(m -> m.trainings().contains(need.key())).count();
-                board(pool, crew, Math.min(missing, seats(vehicle) - crew.size()), m -> m.trainings().contains(need.key()));
+                long open = Math.min(missing, seats(vehicle) - crew.size());
+                int before = crew.size();
+                Member leader = onWatch.get(need.key());
+                board(pool, crew, Math.min(open, 1), m -> leader != null && m.id() == leader.id());
+                board(pool, crew, open - (crew.size() - before), m -> m.trainings().contains(need.key()));
             }
             crews.put(vehicle, crew);
         }
         List<Member> rest = pool;
-        crews.forEach((vehicle, crew) -> board(rest, crew, Math.min(type(vehicle).minCrew(), seats(vehicle)) - crew.size(), m -> true));
+        // Erst jetzt steht fest, welche Fachkräfte übrig sind. Auch sie braucht vielleicht ein Fahrzeug auf der Wache.
         Set<Long> stay = Specialists.reserve(rest, home);
+        rest.stream().filter(m -> watch.contains(m.id()) || groups && m.trainings().stream().anyMatch(needed::contains)).forEach(m -> stay.add(m.id()));
+        rest.sort(Comparator.comparingInt(m -> !stay.contains(m.id()) ? 0 : watch.contains(m.id()) ? 2 : 1));
+        crews.forEach((vehicle, crew) -> board(rest, crew, Math.min(type(vehicle).minCrew(), seats(vehicle)) - crew.size(), m -> true));
         crews.forEach((vehicle, crew) -> board(rest, crew, seats(vehicle) - crew.size(), m -> !stay.contains(m.id())));
         crews.forEach((vehicle, crew) -> {
             personnel.assign(personnel.ofVehicle(vehicle.id()).stream().map(Member::id).toList(), null);

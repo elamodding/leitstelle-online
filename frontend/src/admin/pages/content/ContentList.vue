@@ -2,6 +2,7 @@
 import { computed, reactive, ref, watch } from 'vue'
 import { filterItems, KINDS, ORG_LABEL, ORGS, titleOf, type Filter } from '../../content'
 import MoreButton from '../../components/MoreButton.vue'
+import EmptyNote from '../../components/EmptyNote.vue'
 import { openRow, usePart } from '../../lists'
 import type { ContentItem, ContentKind } from '../../types'
 import { KIND_NAMES } from '@/lib/equipment'
@@ -32,7 +33,7 @@ function done() {
 </script>
 
 <template>
-  <div class="page-head">
+  <div class="filters">
     <input v-model="filter.q" class="input" type="search" placeholder="Name oder Schlüssel" aria-label="Inhalte durchsuchen" />
     <select v-if="kind !== 'equipment-types'" v-model="filter.org" class="input" aria-label="Organisation filtern">
       <option value="">Alle Organisationen</option>
@@ -43,11 +44,11 @@ function done() {
       <option value="active">Nur aktiv</option>
       <option value="inactive">Nur inaktiv</option>
     </select>
+    <span class="amount">{{ shown.length === items.length ? `${items.length} Einträge` : `${shown.length} von ${items.length} Einträgen` }}{{ selected.length ? `, ${selected.length} gewählt` : '' }}</span>
+    <TransferBar :kind="kind" :items="items" @changed="done" />
     <button type="button" class="btn btn-primary" @click="emit('open', 'neu')">Neu: {{ single }}</button>
   </div>
-  <TransferBar :kind="kind" :items="items" @changed="done" />
   <BulkBar v-if="selected.length" :kind="kind" :keys="selected" @changed="done" />
-  <p class="muted">{{ shown.length === items.length ? `${items.length} Einträge` : `${shown.length} von ${items.length} Einträgen` }}{{ selected.length ? `, ${selected.length} gewählt` : '' }}</p>
   <div class="scroll tall">
     <table class="table">
       <thead>
@@ -69,5 +70,5 @@ function done() {
     </table>
   </div>
   <MoreButton :rest="rest" :step="step" @more="more" />
-  <p v-if="!shown.length" class="empty">Keine Einträge gefunden.</p>
+  <EmptyNote v-if="!shown.length" icon="search" title="Keine Einträge gefunden" />
 </template>

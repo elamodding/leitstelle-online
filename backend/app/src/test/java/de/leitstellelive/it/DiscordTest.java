@@ -1125,8 +1125,8 @@ class DiscordTest extends AdminFixtures {
         assertThat(seen.get(1).get("kind").asText()).isEqualTo("PLAYER");
         assertThat(seen.get(2).get("author").asText()).isEqualTo("Team");
 
-        // Der Spieler sieht auch hier keine Namen des Teams, im Protokoll steht, wer es war.
-        assertThat(discord.messages.get(channel).toString()).contains("🎧 Team").doesNotContain(owner.name);
+        // Auf Discord steht dabei, wer aus dem Team geschrieben hat, im Spiel bleibt es bei „Team“.
+        assertThat(discord.messages.get(channel).toString()).contains("🎧 " + owner.name + " · Team");
         assertThat(audits(ticket)).contains("Ticket beantwortet");
 
         // Fremde schreiben nichts ins Ticket und schließen es nicht.
@@ -1701,6 +1701,32 @@ class DiscordTest extends AdminFixtures {
         ok(owner.send("PUT", PATH + "/options", options.put("signups", true), true));
         round();
         assertThat(posts("registrierungen")).hasSize(1);
+    }
+
+    @Test
+    void theTeamReadsAnswersToPopupQuestions() {
+        connect();
+        ObjectNode options = state().get("options").deepCopy();
+        ok(owner.send("PUT", PATH + "/options", options.put("feedback", false), true));
+        setup();
+        // So geht es Servern, die vor dieser Frage eingerichtet wurden: Der Kanal entsteht mit der ersten Antwort.
+        ok(owner.send("PUT", PATH + "/options", options.put("feedback", true), true));
+        Client lena = player();
+        long id = db.sql("INSERT INTO popups (title, text, level, audience, start_at, end_at, question, question_kind, question_comment) VALUES ('Update', 'Neu', 'INFO', 'ALL', "
+                + "now() - interval '1 hour', now() + interval '1 hour', 'Wie gefällt es dir?', 'STARS', true) RETURNING id").query(Long.class).single();
+        ok(lena.post("/api/v1/news/popups/" + id + "/answer", java.util.Map.of("rating", 4, "text", "Schön **flüssig** [hier](https://example.org)")));
+        minute();
+        minute();
+        assertThat(hidden(discord.channel("feedback"))).isTrue();
+        assertThat(posts("feedback")).singleElement().satisfies(m -> assertThat(m.toString())
+                .contains("Wie gefällt es dir?", lena.name, "★★★★☆ (4 von 5)", "Schön", "\\[hier]", "1 Antwort", "im Schnitt 4 von 5"));
+
+        db.sql("UPDATE popups SET end_at = now() - interval '1 minute' WHERE id = :id").param("id", id).update();
+        minute();
+        minute();
+        assertThat(posts("feedback")).hasSize(2);
+        assertThat(posts("feedback").toString()).contains("Ergebnis: Wie gefällt es dir?", "4 Sterne", "(100 %)");
+        assertThat(posts("ankündigungen")).isEmpty();
     }
 
     private void life(java.util.function.Consumer<ObjectNode> change) {

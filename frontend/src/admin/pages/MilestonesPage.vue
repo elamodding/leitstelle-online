@@ -3,7 +3,10 @@ import { computed, onMounted, ref, toRaw } from 'vue'
 import { formatNumber } from '@/lib/format'
 import { giftText } from '@/lib/rewards'
 import { adminApi } from '../api'
+import SaveBar from '../components/SaveBar.vue'
 import ConfirmButton from '../components/ConfirmButton.vue'
+import HelpNote from '../components/HelpNote.vue'
+import PageTitle from '../components/PageTitle.vue'
 import { formatStamp } from '../dates'
 import { useAdmin } from '../store'
 import type { MilestoneOverview, MilestonePlan, MilestoneStage } from '../types'
@@ -64,9 +67,9 @@ const empty = computed(() => !!plan.value && TRACKS.some((t) => plan.value![t.ke
 
 <template>
   <section class="page">
-    <div class="page-head"><h1>Meilensteine</h1></div>
+    <div class="page-head"><PageTitle /></div>
     <p v-if="data && !data.enabled" role="alert">Meilensteine sind zurzeit abgeschaltet. Einschalten kannst du sie unter „System“ bei den Funktionen.</p>
-    <p class="muted">Erreicht das Spiel zum ersten Mal eine dieser Zahlen, können alle Spieler die Belohnung unter „Belohnungen“ → „Boni“ abholen, und der Bot bedankt sich in den Ankündigungen auf Discord. Jede Stufe gilt nur einmal. Sind mehrere auf einmal erreicht, zählt die höchste.</p>
+    <HelpNote>Erreicht das Spiel zum ersten Mal eine dieser Zahlen, können alle Spieler die Belohnung unter „Belohnungen“ → „Boni“ abholen, und der Bot bedankt sich in den Ankündigungen auf Discord. Jede Stufe gilt nur einmal. Sind mehrere auf einmal erreicht, zählt die höchste.</HelpNote>
     <p v-if="data"><b>{{ formatNumber(data.online) }}</b> gerade online · <b>{{ formatNumber(data.players) }}</b> registriert</p>
     <form v-if="plan" @submit.prevent="send('Meilensteine gespeichert', () => adminApi.saveMilestones(plan!))">
       <section class="box">
@@ -102,12 +105,9 @@ const empty = computed(() => !!plan.value && TRACKS.some((t) => plan.value![t.ke
         </details>
         <div class="actions"><button type="button" class="btn" :disabled="plan[t.key].stages.length >= MAX_STAGES" @click="add(plan[t.key].stages)">Stufe hinzufügen</button></div>
       </section>
-      <div class="actions">
-        <button class="btn btn-primary" :disabled="busy || !unsaved || empty">Speichern</button>
-        <button type="button" class="btn" :disabled="!unsaved" @click="show(data)">Änderungen verwerfen</button>
+      <SaveBar :changed="unsaved" :busy="busy" :problem="empty ? 'Eine Stufe hat noch keine Belohnung.' : ''" @discard="show(data)">
         <ConfirmButton title="Zurücksetzen" text="Stufen, Belohnungen und Texte des Spiels wiederherstellen? Erreichte Meilensteine bleiben erreicht." :disabled="busy" @confirm="send('Meilensteine zurückgesetzt', adminApi.resetMilestones)">Auf Vorgabe zurücksetzen</ConfirmButton>
-        <span v-if="empty" class="muted">Eine Stufe hat noch keine Belohnung.</span>
-      </div>
+      </SaveBar>
     </form>
   </section>
 </template>
