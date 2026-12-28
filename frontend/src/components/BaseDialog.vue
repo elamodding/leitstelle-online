@@ -79,8 +79,18 @@ footer { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 14px; backgroun
 }
 /* Als Vollbild auf dem Tablet liegt der Kopf sonst ebenfalls unter der Statusleiste. */
 .full .frame { box-sizing: border-box; padding-top: env(safe-area-inset-top); }
+/* `vh` rechnet auf Tablets ohne die Leisten des Browsers: Große Fenster ragten oben heraus, mitsamt „Schließen“. */
 @supports (height: 100dvh) {
+  dialog { max-height: 92dvh; }
+  dialog.wide { height: 94dvh; max-height: none; }
+  dialog.fit:not(.full) { max-height: 94dvh; }
+  .frame { max-height: 92dvh; }
+  .wide .frame, .full .frame { max-height: none; }
+  .fit:not(.full) .frame { max-height: calc(94dvh - 2px); }
   dialog.full { height: 100dvh; }
-  @media (max-width: 600px), (max-height: 500px) { dialog, dialog.wide, dialog.full, dialog.fit:not(.full) { height: 100dvh; } }
+  @media (max-width: 600px), (max-height: 500px) {
+    dialog, dialog.wide, dialog.full, dialog.fit:not(.full) { height: 100dvh; max-height: none; }
+    .frame, .fit:not(.full) .frame { max-height: none; }
+  }
 }
 </style>
