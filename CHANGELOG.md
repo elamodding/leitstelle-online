@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.102.0
+
+Auf dem Discord-Server stehen jetzt alle Links zum Spiel in einem Kanal, und die Feuerwache bekommt drei neue Anhänger mit eigenen Einsätzen.
+
+Stand 2026-12-28.
+
+### Für Spieler
+
+- **Alle Links auf Discord:** Im Bereich „Leitstelle“ gibt es den neuen Kanal „alle-links“. Dort findest du das Spiel, die News, das Forum, das Wiki und die weiteren Seiten rund um Leitstelle-Live, jeweils mit einer kurzen Beschreibung und einem Knopf zum Öffnen. Der Bot hält die Liste selbst aktuell: Kommt eine Seite dazu, steht sie nach kurzer Zeit dort
+- **Neuer Anhänger Ölsperre:** Für 14.000 Credits auf der Feuerwache, sobald sie einen Stellplatz für Anhänger hat. Er sperrt Öl auf Bächen, Flüssen und Teichen ab, genau wie der AB-Ölsperre, braucht aber kein WLF. Fast jedes Löschfahrzeug, ein Rüstwagen, ein Gerätewagen Logistik oder ein MTF zieht ihn
+- **Mehr Einsätze mit Öl auf dem Wasser:** Neu sind „Diesel läuft in einen Bach“ und „Ölschlieren vor dem Wasserwerk“. Die drei bisherigen Einsätze mit Ölsperre bekommst du jetzt auch ohne Stellplatz für Abrollbehälter, wenn deine Wache einen für Anhänger hat
+- **Neuer Transportanhänger:** Für 5.000 Credits. Er zählt bei Einsätzen als Logistikfahrzeug und ist damit der günstige Einstieg, wenn du noch keinen Gerätewagen Logistik hast
+- **Neuer Anhänger Jugendfeuerwehr:** Für 5.500 Credits. Er bringt Zelt, Übungsgerät und Kübelspritzen zu vier neuen Einsätzen: Jugendfeuerwehr beim Schulfest, Umwelttag der Jugendfeuerwehr, Abnahme der Jugendflamme und ein Zeltlager, das nach einem Sturm geräumt werden muss
+- **Zwei fehlende Einsätze kommen jetzt:** „Böschungsbrand am steilen Hang“ für das KTLF und der Einsatz für den Anhänger Motorkettensägen nach Schneebruch erschienen bisher nur während bestimmter Events. Jetzt kommen sie im normalen Spiel, der Schneebruch bei Schnee
+- **Echte Wache übernehmen:** FwA Ölsperre, FwA Transport und FwA Jugendfeuerwehr werden jetzt in deiner Fahrzeugliste erkannt. Ein FwA Rüst wird zum „Anhänger Technische Hilfeleistung“, eine TLK 23/12 zur Drehleiter DLK 23/12
+- **Rollcontainer beim Übernehmen:** Steht in deiner Liste die Überschrift „Rollcontainer:“ und darunter nur noch „Atemschutz“, „technische Hilfe“ oder „Hochwasser“, übernimmt das Spiel die Zeilen jetzt als passende Rollcontainer. Das klappt auch mit allem in einer Zeile und mit den Überschriften „Abrollbehälter“ und „Anhänger“. Ein „u.a.“ am Ende wird übergangen
+- **Zwei neue Rollcontainer:** Der RC Licht für 8.000 Credits zählt am Einsatz als Gerätewagen Licht. Der RC Tragkraftspritze für 7.000 Credits bringt eine tragbare Pumpe mit 1.000 Litern je Minute. Beide kaufst du auf der Feuerwache, brauchst Platz im Lager und lädst sie zum Beispiel auf einen GW-L
+- **Zwei Einsätze für die Tragkraftspritze:** Scheune brennt, nur ein Teich in der Nähe, und Wiese brennt am Bachufer. Sie kommen, sobald du den Rollcontainer hast
+
+### Für das Team
+
+- **Kanal für Links einstellen:** Unter „Discord“ → „Leben und Spiele“ gibt es den Abschnitt „Alle Links zum Spiel“. Dort schaltet ihr ihn ab (den Kanal selbst löscht ihr danach in Discord) oder ergänzt bis zu 10 eigene Links, zum Beispiel Instagram, je Zeile „Name | Adresse | Beschreibung“
+- **Der Kanal entsteht von selbst:** Auf dem eingerichteten Server legt der Bot ihn kurz nach dem Update unter den Regeln an. Löscht ihr ihn, bleibt er weg, bis ihr „Nur ergänzen“ startet
+- **Was von selbst darin steht:** Spiel, News, Forum und Wiki, solange sie auch im Spiel verlinkt sind, die Spendenseite nur, wenn sie geöffnet ist, und euer TikTok-Konto, wenn die Meldungen für neue Videos an sind
+
 ## 0.101.2
 
 Feuerwachen mit einem GW-San bekommen jetzt auch die passenden Einsätze, ganz ohne Ortsverband. Und wenn ein Update alle Einsätze beendet, wird ab sofort die geleistete Arbeit bezahlt.

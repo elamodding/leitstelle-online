@@ -1185,7 +1185,7 @@ Rollen sehen alle Tickets. Aus den Einstellungen entfernte Kanäle und Rollen l�
 | Rollen und Rechte | Namen und Farben der Rollen, Rollen zur Wahl, Rechte für alle, Support, Moderation und Leitung |
 | Aussehen | Name, Beschreibung, Bild, Banner und Schutz des Servers, Name und Profil des Bots, Farbe und Titelbilder der Nachrichten |
 | Verknüpfen und Begrüßen | Verknüpfung und ob sie Pflicht ist, Tickets aus dem Spiel, Begrüßung im Kanal und per Direktnachricht |
-| Leben und Spiele | eigene Sprachkanäle, Stufen und ihre Rollen, Tagesquiz, Blitzalarm, Wochenbeste, Adresse des Spiels und Zahlen ganz oben in der Kanalliste, Vorschläge, Umfragen, Kanal mit allen Creator-Codes |
+| Leben und Spiele | eigene Sprachkanäle, Stufen und ihre Rollen, Tagesquiz, Blitzalarm, Wochenbeste, Adresse des Spiels und Zahlen ganz oben in der Kanalliste, Vorschläge, Umfragen, Kanal mit allen Creator-Codes, Kanal mit allen Links zum Spiel und eigenen Links dazu |
 | Gewinnspiele | Gewinnspiel mit Credits oder Booster starten und absagen, frühere mit ihren Gewinnern |
 | TikTok | Account, Kanal, Benachrichtigung und Text für neue Videos, Stand der letzten Abfrage, Video von Hand melden |
 | Moderation | Grenzen für Spam, Links, Wörter, Folgen bei mehreren Verstößen |

@@ -22,9 +22,10 @@ import java.util.stream.Stream;
  * @param polls       Befehl für Umfragen
  * @param creators    Kanal mit allen Creator-Codes und kurzen Zahlen
  * @param questions   Kanal, in dem eine KI Fragen zum Spiel beantwortet
+ * @param sites       Kanal mit allen Links zum Spiel
  */
 public record DiscordLife(Rooms rooms, Levels levels, Quiz quiz, Alarm alarm, boolean suggestions, boolean counters, boolean weekly,
-                          boolean polls, boolean creators, Questions questions) {
+                          boolean polls, boolean creators, Questions questions, Sites sites) {
 
     /**
      * Eigene Sprachkanäle.
@@ -112,6 +113,31 @@ public record DiscordLife(Rooms rooms, Levels levels, Quiz quiz, Alarm alarm, bo
     public record Questions(boolean on, int perHour, int perDay, int hours, List<String> notes) {
     }
 
+    /** @param more eigene Links des Teams, je Zeile {@code 📸 Instagram | https://… | Beschreibung} */
+    public record Sites(boolean on, List<String> more) {
+
+        List<Site> links() {
+            return more.stream().map(Site::of).toList();
+        }
+    }
+
+    /** @param hint steht unter dem Link, darf leer sein */
+    record Site(String label, String url, String hint) {
+
+        private static final Pattern URL = Pattern.compile("https?://[A-Za-z0-9.-]+\\.[A-Za-z]{2,}(?::(\\d{1,5}))?(/[^\\s()<>]*)?");
+
+        static Site of(String line) {
+            List<String> parts = Arrays.stream(line.split("\\|", -1)).map(String::strip).toList();
+            Matcher url = URL.matcher(parts.size() < 2 ? "" : parts.get(1));
+            if (parts.size() < 2 || parts.size() > 3 || parts.get(0).isEmpty() || parts.get(0).length() > 60 || parts.get(0).matches(".*[\\[\\]].*")
+                    || parts.get(1).length() > 400 || !url.matches() || url.group(1) != null && Integer.parseInt(url.group(1)) > 65_535 || parts.size() == 3 && parts.get(2).length() > 150) {
+                throw ApiException.badRequest("Ein eigener Link sieht so aus: 📸 Instagram | https://www.instagram.com/name | Kurze Beschreibung. "
+                        + "Der Name hat höchstens 60 Zeichen, die Beschreibung 150. Es stört: " + DiscordTickets.cut(line, 80));
+            }
+            return new Site(parts.get(0), parts.get(1), parts.size() == 3 ? parts.get(2) : "");
+        }
+    }
+
     static final String LEVEL_ROLE = "xp:";
 
     static void check(DiscordLife l) {
@@ -119,7 +145,7 @@ public record DiscordLife(Rooms rooms, Levels levels, Quiz quiz, Alarm alarm, bo
         require(between(l.rooms.size, 0, 99) && between(l.rooms.max, 1, 50), "Eigene Sprachkanäle haben 0 bis 99 Plätze, höchstens 50 zur selben Zeit.");
         require(between(l.levels.message, 0, 100) && between(l.levels.pause, 0, 3600) && between(l.levels.voice, 0, 100)
                 && between(l.levels.credits, 0, 1_000_000), "Eine Zahl für die Stufen liegt außerhalb des Erlaubten.");
-        require(Stream.of(l.levels.roles, l.quiz.questions, l.alarm.texts, l.questions.notes).flatMap(List::stream).noneMatch(Objects::isNull), "Es fehlen Angaben.");
+        require(Stream.of(l.levels.roles, l.quiz.questions, l.alarm.texts, l.questions.notes, l.sites.more).flatMap(List::stream).noneMatch(Objects::isNull), "Es fehlen Angaben.");
         require(l.levels.roles.size() <= 20, "Mehr als 20 Rollen für Stufen sind nicht möglich.");
         Set<Integer> levels = new HashSet<>();
         Set<String> names = new HashSet<>();
@@ -135,6 +161,8 @@ public record DiscordLife(Rooms rooms, Levels levels, Quiz quiz, Alarm alarm, bo
         require(l.alarm.texts.size() <= 200 && (!l.alarm.on || !l.alarm.texts.isEmpty())
                 && l.alarm.texts.stream().allMatch(t -> !t.isBlank() && t.length() <= 200), "Der Blitzalarm braucht 1 bis 200 Meldungen mit je höchstens 200 Zeichen.");
         require(between(l.questions.perHour, 1, 100) && between(l.questions.perDay, 1, 10_000) && between(l.questions.hours, 0, 720), "Eine Zahl für den Fragen-Kanal liegt außerhalb des Erlaubten.");
+        require(l.sites.more.size() <= 10, "Mehr als 10 eigene Links sind nicht möglich.");
+        require(l.sites.links().stream().mapToInt(s -> s.label.length() + s.url.length() + s.hint.length()).sum() <= 2500, "Eure eigenen Links sind zusammen zu lang. Kürzt Adressen oder Beschreibungen.");
         require(l.questions.notes.size() <= 200 && l.questions.notes.stream().allMatch(n -> !n.isBlank() && n.length() <= 800),
                 "Für den Fragen-Kanal sind höchstens 200 Hinweise mit je höchstens 800 Zeichen möglich.");
     }

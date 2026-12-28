@@ -221,5 +221,7 @@
   {"key": "SAEGE", "label": "Anhänger Motorkettensägen", "labelPlural": "Anhänger Motorkettensägen"},
   {"key": "KTLF", "label": "Kleintanklöschfahrzeug", "labelPlural": "Kleintanklöschfahrzeuge"},
   {"key": "WASSERLOG", "label": "Logistikanhänger Wassergefahren", "labelPlural": "Logistikanhänger Wassergefahren"},
-  {"key": "KOMM", "label": "Abrollbehälter Kommunikation", "labelPlural": "Abrollbehälter Kommunikation"}
+  {"key": "KOMM", "label": "Abrollbehälter Kommunikation", "labelPlural": "Abrollbehälter Kommunikation"},
+  {"key": "JUGEND", "label": "Anhänger Jugendfeuerwehr", "labelPlural": "Anhänger Jugendfeuerwehr"},
+  {"key": "TRAGPUMPE", "label": "Rollcontainer Tragkraftspritze", "labelPlural": "Rollcontainer Tragkraftspritze"}
 ]

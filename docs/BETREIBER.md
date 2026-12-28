@@ -2,6 +2,13 @@
 
 Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 
+## 0.102.0
+
+- **Neuer Discord-Kanal „alle-links“:** Der Bot legt ihn wenige Minuten nach dem Update im Bereich „Leitstelle“ an, dafür braucht er die Rechte „Kanäle verwalten“ und „Rollen verwalten“. Abschalten geht unter „Discord“ → „Leben und Spiele“, den Kanal löscht ihr danach in Discord
+- **Migration V165** läuft automatisch. Sie trägt die drei neuen Anhänger in der Feuerwache überall dort ein, wo der Logistikanhänger Wassergefahren steht, und lässt drei Einsätze mit Ölsperre auch bei Wachen mit Stellplatz für Anhänger entstehen.
+  Außerdem verlieren „Böschungsbrand am steilen Hang“ und „Schneebruch auf der Landstraße“ ihre Jahreszeit und kommen damit im normalen Spiel, der Schneebruch nur bei Schnee.
+  Habt ihr deren Freischaltung selbst geändert, bleiben eure Werte
+
 ## 0.101.2
 
 - **Einsätze nach einem Update:** Bezahlt wird nur noch die geleistete Arbeit, nicht mehr jeder Einsatz mit einem Fahrzeug auf der Anfahrt. Das gilt schon für dieses Update. Fertige Arbeit wird voll bezahlt, laufende nach dem geschafften Anteil,

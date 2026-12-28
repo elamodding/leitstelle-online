@@ -10,6 +10,7 @@ const list = (read: () => string[], write: (lines: string[]) => void) => compute
 const steps = list(() => life.value.levels.roles, (lines) => { life.value.levels.roles = lines })
 const questions = list(() => life.value.quiz.questions, (lines) => { life.value.quiz.questions = lines })
 const alarms = list(() => life.value.alarm.texts, (lines) => { life.value.alarm.texts = lines })
+const links = list(() => life.value.sites.more, (lines) => { life.value.sites.more = lines })
 </script>
 
 <template>
@@ -56,6 +57,14 @@ const alarms = list(() => life.value.alarm.texts, (lines) => { life.value.alarm.
       <label class="field">Höchstens am Tag <input v-model.number="life.alarm.perDay" class="input" type="number" min="1" max="24" required /></label>
       <label class="field">Punkte <input v-model.number="life.alarm.points" class="input" type="number" min="0" max="10000" required /></label>
       <label class="field">Meldungen, eine je Zeile <textarea v-model.lazy="alarms" class="input" rows="8" /></label>
+    </section>
+
+    <section class="box">
+      <h2>Alle Links zum Spiel</h2>
+      <label class="check"><input v-model="life.sites.on" type="checkbox" /> Kanal „alle-links“ im Bereich „Leitstelle“ mit Beschreibung und Knopf zu jeder Seite</label>
+      <p class="muted">Spiel, News, Forum, Wiki, Spendenseite und TikTok trägt der Bot selbst ein. Eine Seite steht dort, solange sie auch im Spiel verlinkt ist. Den Kanal legt der Bot von selbst an, Änderungen erscheinen nach etwa einer Minute.</p>
+      <label class="field">Weitere Links, je Zeile: Name | Adresse | Beschreibung <textarea v-model.lazy="links" class="input" rows="4" placeholder="📸 Instagram | https://www.instagram.com/name | Bilder und Storys" /></label>
+      <p class="muted">Höchstens 10. Die Beschreibung darf fehlen. Schaltest du ab, bleibt der Kanal stehen, bis du ihn in Discord löschst. Danach bleibt er weg, bis du unter „Bot und Aufbau“ „Nur ergänzen“ startest.</p>
     </section>
 
     <section class="box">
