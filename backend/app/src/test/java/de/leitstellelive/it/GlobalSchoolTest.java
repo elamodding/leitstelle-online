@@ -8,6 +8,7 @@ import de.leitstellelive.staff.GlobalSchools;
 import de.leitstellelive.users.Role;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -33,8 +34,13 @@ class GlobalSchoolTest extends AdminFixtures {
         db.sql("DELETE FROM jobs WHERE type = 'course.open'").update();
     }
 
+    /** Die Lehrgänge beginnen in etwa einer halben Stunde. So kommt jedes Fahrzeug rechtzeitig an, egal wann der Test läuft. */
+    private static int inHalfAnHour() {
+        return (Instant.now().atZone(ZoneOffset.UTC).getMinute() + 30) % 60;
+    }
+
     private Map<String, Object> plan(Long id, String training, int seats, long price) {
-        Map<String, Object> plan = new HashMap<>(Map.of("training", training, "seats", seats, "price", price, "firstMinute", 0,
+        Map<String, Object> plan = new HashMap<>(Map.of("training", training, "seats", seats, "price", price, "firstMinute", inHalfAnHour(),
                 "everyMinutes", 60, "durationMinutes", 30));
         plan.put("id", id);
         return plan;
