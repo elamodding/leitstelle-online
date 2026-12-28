@@ -20,6 +20,8 @@ export interface SceneOptions {
   tiles: L.TileLayer
   /** Liegt dieses Zeichen auf der Straße und dreht sich mit ihr? Alle anderen stehen aufrecht zum Betrachter. */
   lies: (marker: L.Marker) => boolean
+  /** Wurde inzwischen wieder ausgeschaltet oder die Karte verlassen? */
+  stale: () => boolean
   /** Das Gerät hat die 3D-Ansicht aufgegeben. */
   lost: () => void
   turned: (bearing: number) => void
@@ -40,6 +42,9 @@ export interface Scene {
 /** Leaflet rechnet mit Kacheln von 256 Bildpunkten, MapLibre mit 512. */
 const ZOOM_SHIFT = 1
 const SYNC_MS = 400
+/** Richtung Horizont reicht die Szene sehr weit. Zeichen stehen höchstens so viele Kartenbreiten entfernt. */
+const FAR = 1.5
+const CITY_WAIT_MS = 4000
 const MAX_PITCH = 70
 const SOURCES = '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>-Mitwirkende, Gebäude: <a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> © <a href="https://openmaptiles.org" target="_blank" rel="noopener">OpenMapTiles</a>, Gelände: <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md" target="_blank" rel="noopener">Tilezen</a>'
 
@@ -56,7 +61,7 @@ const sky = (dark: boolean) => dark
 
 /** Der Anbieter legt jeden Stand der Karte unter einem eigenen Namen ab. Ohne ihn gibt es keine Gebäude, der Rest geht trotzdem. */
 async function cityTiles(): Promise<string | undefined> {
-  const response = await fetch('/stadt.json').catch(() => undefined)
+  const response = await fetch('/stadt.json', { signal: AbortSignal.timeout(CITY_WAIT_MS) }).catch(() => undefined)
   if (!response?.ok) return undefined
   const { tiles } = (await response.json().catch(() => ({}))) as { tiles?: string[] }
   const state = tiles?.[0]?.match(/\/planet\/(\w+)\/\{z\}/)?.[1]
@@ -73,6 +78,7 @@ function styleOf(dark: boolean, city: string | undefined): StyleSpecification {
       schatten: relief,
       grenzen: { type: 'geojson', data: NOTHING },
       wege: { type: 'geojson', data: NOTHING },
+      punkte: { type: 'geojson', data: NOTHING },
       ...(city ? { stadt: { type: 'vector' as const, tiles: [city], maxzoom: 14 } } : {}),
     },
     sky: sky(dark),
@@ -89,6 +95,10 @@ function styleOf(dark: boolean, city: string | undefined): StyleSpecification {
           paint: { 'line-color': ['get', 'color'] as never, 'line-width': ['get', 'width'] as never, 'line-opacity': ['get', 'opacity'] as never, ...(dashed ? { 'line-dasharray': [3, 2] } : {}) },
         })),
       ]),
+      {
+        id: 'punkte', type: 'circle' as const, source: 'punkte',
+        paint: { 'circle-color': ['get', 'color'] as never, 'circle-radius': ['step', ['zoom'], 2, 6, 3, 8, 5] as never, 'circle-stroke-color': '#fff', 'circle-stroke-width': ['step', ['zoom'], 0, 6, 1] as never },
+      },
       ...(city ? [{
         id: 'gebaeude', type: 'fill-extrusion' as const, source: 'stadt', 'source-layer': 'building', minzoom: 13,
         filter: ['!=', ['get', 'hide_3d'], true] as never,
@@ -104,11 +114,24 @@ function styleOf(dark: boolean, city: string | undefined): StyleSpecification {
 }
 
 /** Was Leaflet zeichnet, aber nicht nach außen zeigt. */
-type Hidden = { _icon?: HTMLElement; _getMapPanePos: () => L.Point; _zoomAnimated: boolean; _updatePosition: () => void }
+type Hidden = {
+  _icon?: HTMLElement
+  _getMapPanePos: () => L.Point
+  _updatePosition: () => void
+  _getCenterOffset?: (at: L.LatLng) => L.Point
+  _tryAnimatedZoom?: () => boolean
+  _project?: () => void
+  _update?: () => void
+  _updatePath?: () => void
+}
+/** Schichten aus lauter Punkten, die in 3D der Boden zeichnet. */
+export type SpotLayer = L.Layer & { spots: () => FeatureCollection }
 const inside = (value: unknown) => value as Hidden
+const noop = () => {}
 
-export async function openScene(flat: L.Map, element: HTMLElement, options: SceneOptions): Promise<Scene> {
+export async function openScene(flat: L.Map, element: HTMLElement, options: SceneOptions): Promise<Scene | undefined> {
   const city = await cityTiles()
+  if (options.stale()) return
   const start = flat.getCenter()
   const touch = window.matchMedia('(pointer: coarse)').matches
   const sharpest = options.lean ? 1 : touch ? 1.5 : 2
@@ -134,14 +157,19 @@ export async function openScene(flat: L.Map, element: HTMLElement, options: Scen
   let syncing = false
   let flatZoom = flat.getZoom()
   let lastSync = 0
-  const flatCenter = () => flat.unproject(flat.getPixelBounds().getCenter())
+  /** Bewegt gerade die flache Karte die Szene? Dann darf die Szene nicht zurückwirken. */
+  let leading = false
+  const flatPixel = () => flat.getPixelBounds().getCenter()
+  const flatCenter = () => flat.unproject(flatPixel())
   function sync() {
+    if (leading) return
     const { lng, lat } = gl.getCenter()
     syncing = true
-    flat.setView([lat, lng], Math.round(gl.getZoom() + ZOOM_SHIFT), { animate: false })
+    flat.setView([lat, lng], Math.round(gl.getZoom() + ZOOM_SHIFT), { reset: true } as L.ZoomPanOptions)
     flatZoom = flat.getZoom()
     syncing = false
     lastSync = performance.now()
+    place()
   }
   const syncSometimes = () => performance.now() - lastSync > SYNC_MS && sync()
   function onFlatMove() {
@@ -149,28 +177,49 @@ export async function openScene(flat: L.Map, element: HTMLElement, options: Scen
     const zoomed = flat.getZoom() !== flatZoom
     flatZoom = flat.getZoom()
     if (zoomed) gl.easeTo({ center: flatCenter(), zoom: flatZoom - ZOOM_SHIFT, duration: 500 })
-    else gl.jumpTo({ center: flatCenter() })
+    else {
+      leading = true
+      gl.jumpTo({ center: flatCenter() })
+      leading = false
+    }
   }
 
   /* Alles, was auf der flachen Karte liegt oder dazukommt. */
   const groupOf = (path: L.Path) => (path.options.pane === 'borders' || isMask(path) ? 'grenzen' : 'wege')
+  /** Linien und Flächen zeichnet der Boden. Leaflet soll sie bei jedem Schritt nicht noch einmal ausrechnen. */
+  const rest = (path: L.Path) => Object.assign(inside(path), { _project: noop, _update: noop, _updatePath: noop })
+  function wake(path: L.Path) {
+    for (const key of ['_project', '_update', '_updatePath'] as const) delete inside(path)[key]
+  }
+  let spots: SpotLayer | undefined
+  const drawSpots = () => ready && !closed && (gl.getSource('punkte') as GeoJSONSource).setData(spots?.spots() ?? NOTHING)
+  function setSpots(layer: SpotLayer | undefined) {
+    spots?.off('spots', drawSpots)
+    spots = layer?.on('spots', drawSpots)
+    drawSpots()
+  }
+
   function add(layer: L.Layer) {
-    if (layer instanceof L.Marker) markers.add(layer)
+    if ('spots' in layer) setSpots(layer as SpotLayer)
+    else if (layer instanceof L.Marker) markers.add(layer)
     else if (layer instanceof L.Popup || layer instanceof L.Tooltip) overlays.add(layer)
     else if (layer instanceof L.ImageOverlay) void addImage(layer)
     else if (layer instanceof L.Path) {
       const group = groupOf(layer)
       paths[group].add(layer)
       dirty[group] = true
+      rest(layer)
       if (layer instanceof L.Circle) circles.add(layer)
     }
   }
   function remove(layer: L.Layer) {
-    if (layer instanceof L.Marker) markers.delete(layer)
+    if ('spots' in layer) setSpots(undefined)
+    else if (layer instanceof L.Marker) markers.delete(layer)
     else if (layer instanceof L.ImageOverlay) removeImage(layer)
     else if (layer instanceof L.Path) {
       for (const group of ['grenzen', 'wege'] as const) if (paths[group].delete(layer)) dirty[group] = true
       circles.delete(layer as L.Circle)
+      wake(layer)
     } else overlays.delete(layer)
   }
   const onAdd = (e: L.LayerEvent) => add(e.layer)
@@ -242,9 +291,22 @@ export async function openScene(flat: L.Map, element: HTMLElement, options: Scen
     return { lat, lon: lng, bearing: gl.getBearing(), behind: flat.distance([lat, lng], [near.lat, near.lng]) }
   }
 
+  /** Wo ein Zeichen zuletzt stand. Steht die Kamera still, bewegen sich nur die, die selbst fahren. */
+  const placed = new WeakMap<L.Marker, { at: L.LatLng; icon: HTMLElement }>()
+  let view = ''
+  let settled = false
+  const unsettle = () => (settled = false)
+
   function place() {
     if (!ready || closed) return
     drawPaths()
+    const { lng, lat } = gl.getCenter()
+    const { x: left, y: top } = inside(flat)._getMapPanePos()
+    const { width, height } = gl.getCanvas()
+    const now = [lng, lat, gl.getZoom(), gl.getBearing(), gl.getPitch(), left, top, width, height].join()
+    const still = settled && now === view
+    view = now
+    settled = true
     const from = eye()
     const seen = bounds().pad(0.1)
     const lying = ` rotateX(${gl.getPitch().toFixed(1)}deg) rotateZ(${(-from.bearing).toFixed(1)}deg)`
@@ -252,8 +314,11 @@ export async function openScene(flat: L.Map, element: HTMLElement, options: Scen
       const icon = inside(marker)._icon
       if (!icon) continue
       const at = marker.getLatLng()
+      const last = placed.get(marker)
+      if (still && last?.icon === icon && last.at.equals(at, 0)) continue
       const visible = seen.contains(at) && isAhead(from, at.lat, at.lng)
       const visibility = visible ? '' : 'hidden'
+      placed.set(marker, { at, icon })
       if (icon.style.visibility !== visibility) icon.style.visibility = visibility
       if (!visible) continue
       ;(marker as unknown as { update: () => void }).update()
@@ -264,7 +329,10 @@ export async function openScene(flat: L.Map, element: HTMLElement, options: Scen
 
   const bounds = () => {
     const b = gl.getBounds()
-    return L.latLngBounds([b.getSouth(), b.getWest()], [b.getNorth(), b.getEast()])
+    const far = L.latLngBounds(flat.unproject(flat.getPixelBounds().getBottomLeft()), flat.unproject(flat.getPixelBounds().getTopRight())).pad(FAR)
+    return L.latLngBounds(
+      [Math.max(b.getSouth(), far.getSouth()), Math.max(b.getWest(), far.getWest())],
+      [Math.min(b.getNorth(), far.getNorth()), Math.min(b.getEast(), far.getEast())])
   }
 
   /** Ein Mausrad über einem Zeichen soll auch zoomen. */
@@ -296,6 +364,10 @@ export async function openScene(flat: L.Map, element: HTMLElement, options: Scen
     gl.remove()
     throw e
   }
+  if (options.stale()) {
+    gl.remove()
+    return
+  }
   if (options.terrain) gl.setTerrain({ source: 'relief', exaggeration: 1 })
 
   // Ab hier rechnet Leaflet mit den Orten der Szene: Zeichen, Hinweise, Menüs und das Ziehen folgen von selbst.
@@ -309,19 +381,24 @@ export async function openScene(flat: L.Map, element: HTMLElement, options: Scen
     const { lat, lng } = gl.unproject([x, y])
     return L.latLng(lat, lng)
   }
-  const animated = inside(flat)._zoomAnimated
-  inside(flat)._zoomAnimated = false
+  // Sprünge und Schwenks rechnet die flache Karte weiter in ihren eigenen Bildpunkten, die Szene fährt hinterher.
+  inside(flat)._getCenterOffset = (at) => flat.project(at).subtract(flatPixel())
+  inside(flat)._tryAnimatedZoom = () => false
+  // Was im Bild ist, entscheidet die Szene: Sie zeigt nach hinten mehr als die flache Karte.
+  flat.getBounds = bounds
   handlers.forEach((h) => h?.disable())
   options.tiles.remove()
   flat.attributionControl?.addAttribution(SOURCES)
   ready = true
   flat.eachLayer(add)
-  flat.on({ layeradd: onAdd, layerremove: onRemove, move: onFlatMove })
+  flat.on({ layeradd: onAdd, layerremove: onRemove, move: onFlatMove, viewreset: unsettle })
   flat.getContainer().addEventListener('wheel', passWheel, { passive: false })
 
   gl.on('render', () => gl.isMoving() && place())
   gl.on('move', syncSometimes)
   gl.on('moveend', () => (following ? syncSometimes() : sync()))
+  // Nachgeladene Berge heben die Zeichen an.
+  gl.on('data', (e) => 'sourceId' in e && e.sourceId === 'relief' && unsettle())
   gl.on('pitch', thicken)
   gl.on('zoom', thicken)
   gl.on('rotate', () => {
@@ -362,12 +439,17 @@ export async function openScene(flat: L.Map, element: HTMLElement, options: Scen
       gl.setSky(sky(on))
       dirty.grenzen = true
     },
-    terrain: (on) => gl.setTerrain(on ? { source: 'relief', exaggeration: 1 } : null),
+    terrain(on) {
+      gl.setTerrain(on ? { source: 'relief', exaggeration: 1 } : null)
+      unsettle()
+    },
     close() {
       const { lng, lat } = gl.getCenter()
       const zoom = Math.round(gl.getZoom() + ZOOM_SHIFT)
       closed = true
-      flat.off({ layeradd: onAdd, layerremove: onRemove, move: onFlatMove })
+      flat.off({ layeradd: onAdd, layerremove: onRemove, move: onFlatMove, viewreset: unsettle })
+      spots?.off('spots', drawSpots)
+      for (const group of Object.values(paths)) group.forEach(wake)
       const box = flat.getContainer()
       box.removeEventListener('wheel', passWheel)
       box.classList.remove('deep')
@@ -376,14 +458,14 @@ export async function openScene(flat: L.Map, element: HTMLElement, options: Scen
         if (icon) icon.style.visibility = ''
       }
       // Ohne die eigenen gelten wieder die Rechnungen von Leaflet.
-      delete (flat as Partial<L.Map>).latLngToLayerPoint
-      delete (flat as Partial<L.Map>).layerPointToLatLng
-      inside(flat)._zoomAnimated = animated
+      for (const key of ['latLngToLayerPoint', 'layerPointToLatLng', 'getBounds'] as const) delete (flat as Partial<L.Map>)[key]
+      for (const key of ['_getCenterOffset', '_tryAnimatedZoom'] as const) delete inside(flat)[key]
       handlers.forEach((h) => h?.enable())
       flat.attributionControl?.removeAttribution(SOURCES)
       gl.remove()
       options.tiles.addTo(flat)
-      flat.setView([lat, lng], zoom, { animate: false })
+      // Alles neu ausrechnen, sonst stünden Zeichen und Linien noch dort, wo sie in 3D waren.
+      flat.setView([lat, lng], zoom, { reset: true } as L.ZoomPanOptions)
     },
   }
 }

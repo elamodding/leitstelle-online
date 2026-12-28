@@ -1,4 +1,5 @@
 /** Echte Wachen aus OpenStreetMap, die sich auf der Karte hervorheben lassen. */
+import type { FeatureCollection } from 'geojson'
 import L from 'leaflet'
 import { onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { api } from './api'
@@ -19,6 +20,8 @@ export type RealStation = [lat: number, lon: number, name: string]
 const STORED = 'realStations'
 /** Ab dieser Zoomstufe werden aus den Punkten Zeichen mit Namen. */
 const ICON_ZOOM = 11
+/** Gekippt reicht der Blick viel weiter, dort bleiben es länger Punkte. */
+const ICON_ZOOM_TILTED = 13
 const TILE = 256
 /** Rasterweite in Grad, damit eine Kachel nicht alle Wachen durchgehen muss. */
 const CELL = 0.5
@@ -47,8 +50,9 @@ export function within(cells: Map<string, RealStation[]>, south: number, west: n
 /**
  * Was angezeigt wird, merkt sich das Gerät. Anfangs ist alles aus.
  * @param pick Klick auf eine Wache, falsch, wenn dafür gerade nichts ausgewählt wird
+ * @param tilted läuft gerade die 3D-Karte?
  */
-export function useRealStations(map: () => L.Map | undefined, pick: (at: { lat: number; lon: number }) => boolean) {
+export function useRealStations(map: () => L.Map | undefined, pick: (at: { lat: number; lon: number }) => boolean, tilted: () => boolean) {
   const stored = (localStorage.getItem(STORED) ?? '').split(',')
   const shown = reactive(Object.fromEntries(REAL_STATIONS.map(({ key }) => [key, stored.includes(key)])) as Record<RealStationGroup, boolean>)
   const failed = ref(false)
@@ -59,7 +63,19 @@ export function useRealStations(map: () => L.Map | undefined, pick: (at: { lat: 
   const markers = L.layerGroup()
   const active = () => REAL_STATIONS.filter(({ key }) => shown[key] && known.has(key))
 
+  const colorOf = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim()
+
   const Dots = L.GridLayer.extend({
+    /** Dieselben Punkte für den Boden der 3D-Karte. */
+    spots: (): FeatureCollection => ({
+      type: 'FeatureCollection',
+      features: active().flatMap(({ key, color }) => [...known.get(key)!.values()].flat().map(([lat, lon]) => (
+        { type: 'Feature' as const, geometry: { type: 'Point' as const, coordinates: [lon, lat] }, properties: { color: colorOf(color) } }))),
+    }),
+    redraw(this: L.GridLayer) {
+      this.fire('spots')
+      return L.GridLayer.prototype.redraw.call(this)
+    },
     createTile(coords: L.Coords) {
       const tile = document.createElement('canvas')
       const scale = Math.min(2, window.devicePixelRatio || 1)
@@ -73,7 +89,7 @@ export function useRealStations(map: () => L.Map | undefined, pick: (at: { lat: 
       const nw = on.unproject(corner.subtract([radius, radius]), coords.z)
       const se = on.unproject(corner.add([TILE + radius, TILE + radius]), coords.z)
       for (const { key, color } of active()) {
-        context.fillStyle = getComputedStyle(document.documentElement).getPropertyValue(color)
+        context.fillStyle = colorOf(color)
         context.strokeStyle = '#fff'
         for (const [lat, lon] of within(known.get(key)!, se.lat, nw.lng, nw.lat, se.lng)) {
           const p = on.project([lat, lon], coords.z).subtract(corner)
@@ -88,7 +104,7 @@ export function useRealStations(map: () => L.Map | undefined, pick: (at: { lat: 
   }) as unknown as new (options: L.GridLayerOptions) => L.GridLayer
   let dots: L.GridLayer | undefined
   /** Bereich, für den die Zeichen schon stehen. */
-  let drawn: { bounds: L.LatLngBounds; zoom: number } | undefined
+  let drawn: { bounds: L.LatLngBounds; zoom: number; tilted: boolean } | undefined
   onBeforeUnmount(() => (dots = undefined))
 
   async function load(key: RealStationGroup) {
@@ -114,15 +130,15 @@ export function useRealStations(map: () => L.Map | undefined, pick: (at: { lat: 
     const on = map()
     if (!on || !dots) return
     // Beim Mitfahren rückt die Karte in jedem Bild ein Stück.
-    if (drawn?.zoom === on.getZoom() && drawn.bounds.contains(on.getBounds())) return
+    if (drawn?.zoom === on.getZoom() && drawn.tilted === tilted() && drawn.bounds.contains(on.getBounds())) return
     drawn = undefined
     markers.clearLayers()
-    const near = on.getZoom() >= ICON_ZOOM
+    const near = on.getZoom() >= (tilted() ? ICON_ZOOM_TILTED : ICON_ZOOM)
     if (!active().length || near) dots.remove()
     else if (!on.hasLayer(dots)) dots.addTo(on)
     if (!near) return
     const view = on.getBounds().pad(0.3)
-    drawn = { bounds: view, zoom: on.getZoom() }
+    drawn = { bounds: view, zoom: on.getZoom(), tilted: tilted() }
     for (const { key, one, color } of active()) {
       for (const [lat, lon, name] of within(known.get(key)!, view.getSouth(), view.getWest(), view.getNorth(), view.getEast())) {
         const symbol = key === 'hospital' ? buildingIcon('hospital', 'ems') : orgIcon(key)

@@ -87,7 +87,7 @@ const { shown: realStations, failed: realStationsFailed, missing: realStationsMi
   if (!game.placing || practicing.value) return false
   choose(L.latLng(at.lat, at.lon))
   return true
-})
+}, () => deep.value)
 
 const GERMANY = L.latLngBounds([47.2, 5.8], [55.1, 15.1])
 let map: L.Map
@@ -763,9 +763,11 @@ async function showScene() {
     const opened = await openScene(map, ground.value!, {
       dark: game.darkMap, terrain: game.hills, lean: quality.value !== 'high', tiles,
       lies: (marker) => { const car = marker as VehicleMarker; return LYING.test(marker.options.icon?.options.className ?? '') && !car.rig?.upright },
+      stale: () => run !== sceneRun,
       lost: () => giveUp(run),
       turned: (bearing) => (compass.value = bearing),
     })
+    if (!opened) return
     if (run !== sceneRun) return opened.close()
     scene = opened
     compass.value = 0
@@ -791,6 +793,12 @@ function closeScene() {
   scene = undefined
 }
 watch(deep, (on) => (on ? void showScene() : closeScene()), { flush: 'sync' })
+// Die Feinheit des Bildes steht beim Aufbau fest.
+watch(() => quality.value === 'high', () => {
+  if (!deep.value) return
+  closeScene()
+  void showScene()
+})
 watch(() => game.darkMap, (on) => scene?.dark(on), { flush: 'post' })
 watch(() => game.hills, (on) => scene?.terrain(on))
 
@@ -1164,7 +1172,7 @@ watch(visible, () => {
 </script>
 
 <template>
-  <section ref="wrapper" class="map" :class="{ placing: game.placing, dark: game.darkMap, deep }" aria-label="Karte">
+  <section ref="wrapper" class="map" :class="{ placing: game.placing, dark: game.darkMap, deep: deep && !opening }" aria-label="Karte">
     <div v-if="deep" ref="ground" class="ground" />
     <div ref="container" class="canvas" />
     <button v-if="canFullscreen" class="btn control fullscreen" title="Vollbild" aria-label="Vollbild" @click="toggleFullscreen"><UiIcon name="fullscreen" /></button>
@@ -1244,7 +1252,7 @@ watch(visible, () => {
 .ground { position: absolute; inset: 0; background: #dcd9d3; }
 .dark .ground { background: #1d1d1f; }
 .deep .canvas { position: relative; background: none; pointer-events: none; }
-.deep .canvas :deep(.leaflet-overlay-pane) { display: none; }
+.deep .canvas :deep(.leaflet-overlay-pane), .deep .canvas :deep(.leaflet-real-stations-pane) { display: none; }
 .deep .canvas :deep(.leaflet-borders-pane canvas), .deep .canvas :deep(.leaflet-control-scale) { display: none; }
 .deep .canvas :deep(.leaflet-marker-icon.leaflet-interactive), .deep .canvas :deep(.leaflet-popup), .deep .canvas :deep(.leaflet-control) { pointer-events: auto; }
 .canvas.deep :deep(.marker-vehicle[style*='rotateX']) { filter: drop-shadow(var(--depth-x) var(--depth-y) 0 #2c2c30) drop-shadow(var(--depth-x) var(--depth-y) 0 #2c2c30); }
