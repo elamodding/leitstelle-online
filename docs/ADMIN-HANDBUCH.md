@@ -1374,3 +1374,9 @@ und werden nicht automatisch gelöscht. Nicht protokolliert: Ansehen, Anmeldunge
   Aufnahme, Rang und Austritt beim Verbund. Begründungen bleiben
 - Sicherungen enthalten gelöschte Konten bis zu ihrem Ablauf
 - Spieler können ihr Konto noch nicht selbst löschen
+
+## 3D-Karte
+
+Spieler schalten die 3D-Karte selbst zu, auf der Karte unter „Ebenen“ oder in ihren Einstellungen. Die Wahl gilt je Gerät, ohne sie bleibt die normale
+Karte. Für alle abschalten: „System“ → „Spieleinstellungen“ → „Funktionen“ → „3D-Karte“. Gebäude und Höhen holt der Server von OpenFreeMap und Tilezen und
+hebt sie im selben Zwischenspeicher auf wie die Kartenbilder. Fällt einer der beiden aus, fehlen neue Häuser oder Berge, die Karte selbst läuft weiter.

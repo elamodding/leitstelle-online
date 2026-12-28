@@ -151,8 +151,8 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
 .leaflet-container .leaflet-bar a { background: var(--surface-3); color: #fff; border-bottom-color: var(--border); transition: background-color var(--quick); }
 .leaflet-container .leaflet-bar a:hover { background: var(--hover); }
 .leaflet-container .leaflet-bar a.leaflet-disabled { background: var(--surface-2); color: #777; }
-.leaflet-container .leaflet-control-attribution, .leaflet-container .leaflet-control-scale-line { background: rgb(20 20 20 / 82%); color: #ddd; border-color: #ddd; text-shadow: none; }
-.leaflet-container .leaflet-control-attribution a { color: #fff; }
+.leaflet-container.leaflet-container .leaflet-control-attribution, .leaflet-container.leaflet-container .leaflet-control-scale-line { background: rgb(20 20 20 / 82%); color: #ddd; border-color: #ddd; text-shadow: none; }
+.leaflet-container.leaflet-container .leaflet-control-attribution a { color: #fff; }
 .leaflet-container .leaflet-tooltip { padding: 4px 8px; background: var(--surface-3); border: 1px solid var(--border); border-radius: var(--radius); color: #fff; box-shadow: 0 2px 6px rgb(0 0 0 / 40%); }
 .leaflet-container .leaflet-tooltip-top::before { border-top-color: var(--border); }
 .leaflet-container .leaflet-tooltip-bottom::before { border-bottom-color: var(--border); }

@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.101.0
+
+Die Karte gibt es jetzt auch in 3D. Du kannst sie kippen und drehen und siehst deine Fahrzeuge zwischen Häusern, Bergen und Tälern fahren.
+
+Stand 2026-12-28.
+
+### Für Spieler
+
+- **Einschalten:** Öffne auf der Karte „Ebenen“ und setze den Haken bei „3D-Karte“. Den gleichen Schalter findest du in den Einstellungen. Er gilt nur für dieses Gerät, und ohne Haken bleibt alles bei der normalen Karte
+- **Bewegen:** Mit der linken Maustaste verschiebst du die Karte, mit dem Mausrad zoomst du. Mit gedrückter rechter Maustaste drehst und kippst du sie. Auf dem Handy oder Tablet geht das mit zwei Fingern
+- **Kompass:** Der Knopf links zeigt, wo Norden ist. Ein Klick richtet die Karte wieder nach Norden aus
+- **Gebäude:** Zoomst du nah genug heran, stehen die Häuser in ihrer echten Höhe da, soweit sie in den freien Kartendaten bekannt ist
+- **Berge und Täler:** Das Gelände ist echt. Unter „Ebenen“ schaltest du es bei Bedarf ab
+- **Alles andere bleibt gleich:** Wachen, Einsätze, Fahrzeuge, Routen, Kreisgrenzen und die Abdeckung funktionieren wie gewohnt, auch die dunkle Karte
+- **Leistung:** Die 3D-Karte braucht deutlich mehr Rechenleistung und lädt mehr Daten. Ruckelt sie, stell unter „Einstellungen“ → „Grafik“ eine sparsamere Stufe ein oder nimm die normale Karte. Kann ein Gerät sie gar nicht zeigen, wechselt das Spiel von selbst zurück
+
+### Für das Team
+
+- **Abschalten:** Unter „System“ → „Spieleinstellungen“ → „Funktionen“ nehmt ihr die 3D-Karte für alle aus dem Spiel
+
 ## 0.100.0
 
 Leitstelle-Live hat jetzt eine Spendenseite. Wer das Spiel freiwillig unterstützen möchte, findet dort alle Wege dazu. Außerdem legt das Spiel die Credits eigener Einsätze jetzt genauer fest und zeigt sie schon beim Bauen.

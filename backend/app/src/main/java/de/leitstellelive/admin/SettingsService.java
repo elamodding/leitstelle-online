@@ -295,6 +295,7 @@ class SettingsService implements KnowledgeSource {
             new Definition(Page.SYSTEM, "Wetter", "weather.fixed", "Wetter für alle", Kind.CHOICE, 0, 9,
                     List.of("wechselt von selbst", "klar", "bewölkt", "Regen", "Sturm", "Gewitter", "Schnee", "Glatteis", "Nebel", "Hitze")),
             system("Funktionen", "feature.weather", "Wetter", Kind.BOOLEAN, 0, 1),
+            system("Funktionen", "feature.map3d", "3D-Karte zum Zuschalten, lädt Gebäude und Gelände von OpenFreeMap und Tilezen", Kind.BOOLEAN, 0, 1),
             system("Funktionen", "feature.traffic", "Staus und Sperrungen", Kind.BOOLEAN, 0, 1),
             system("Funktionen", "feature.checkpoints", "Kontrollstellen, die Spieler selbst einrichten", Kind.BOOLEAN, 0, 1),
             system("Funktionen", "feature.exercises", "Übungen, die Spieler selbst ansetzen", Kind.BOOLEAN, 0, 1),

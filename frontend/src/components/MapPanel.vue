@@ -19,9 +19,11 @@ import { buildingIcon, carIcon, FLIGHT_SVG, orgIcon, TRANSFER_CAR } from '@/lib/
 import { besideRail } from '@/lib/flyout'
 import { isMajor, PHASE_LABEL, phaseOf, type MissionPhase } from '@/lib/mission'
 import { isStill } from '@/lib/motion'
-import { frameGap } from '@/lib/quality'
+import { frameGap, quality } from '@/lib/quality'
 import { MAX_ZOOM, partsOf, poseRig, RIDE_ZOOM, type Rig, rigOf, vehicleScaleAt } from '@/lib/rig'
 import { secondRole } from '@/lib/second'
+import type { Scene } from '@/lib/scene'
+import { relative } from '@/lib/space'
 import { driveAt, isEmergency, poseAt } from '@/lib/route'
 import { hornSample, type Sample } from '@/lib/sound'
 import { HORN_ZOOM, hornOf, hornVolume, sound, type Horn } from '@/lib/siren'
@@ -85,10 +87,11 @@ const { shown: realStations, failed: realStationsFailed, missing: realStationsMi
   if (!game.placing || practicing.value) return false
   choose(L.latLng(at.lat, at.lon))
   return true
-})
+}, () => deep.value)
 
 const GERMANY = L.latLngBounds([47.2, 5.8], [55.1, 15.1])
 let map: L.Map
+let tiles: L.TileLayer
 let frame = 0
 let observer: ResizeObserver | undefined
 const layers = {
@@ -169,7 +172,7 @@ onMounted(async () => {
     maxBoundsViscosity: 0.9,
     attributionControl: true,
   }).fitBounds(GERMANY)
-  groundTiles().addTo(map)
+  tiles = groundTiles().addTo(map)
   map.attributionControl.setPrefix('Leaflet')
   startBorders()
   startRealStations()
@@ -213,6 +216,7 @@ onMounted(async () => {
     map.fitBounds(L.latLngBounds([...game.buildings.values()].map((b) => [b.lat, b.lon])).pad(0.3), { maxZoom: 13 })
   }
   frame = requestAnimationFrame(animate)
+  if (deep.value) void showScene()
   await drawMask()
 })
 
@@ -223,6 +227,7 @@ onBeforeUnmount(() => {
   clearTimeout(coverageTimer)
   coverageRequest++
   observer?.disconnect()
+  closeScene()
   map.remove()
 })
 
@@ -690,7 +695,7 @@ const watchdog = setInterval(() => {
 
 /** Bewegt fahrende Fahrzeuge in jedem Bild entlang ihrer Route. */
 function draw(time: number) {
-  view = map.getBounds().pad(0.15)
+  view = (scene?.bounds() ?? map.getBounds()).pad(0.15)
   const slow = time - lastSlow > 200
   let horn: { kind: Horn; volume: number; sample?: Sample } | undefined
   if (visible.vehicles || visible.memberVehicles) {
@@ -723,10 +728,12 @@ function draw(time: number) {
     container.value?.classList.toggle('night', isNight(game.serverNow()))
     lastSlow = time
   }
+  scene?.place()
   lastFrame = time
 }
 
 function keepCentered(marker: L.Marker) {
+  if (scene) return scene.follow(marker.getLatLng())
   const offset = map.latLngToContainerPoint(marker.getLatLng()).subtract(map.getSize().divideBy(2)).round()
   if (offset.x || offset.y) map.panBy(offset, { animate: false })
 }
@@ -737,6 +744,63 @@ function offsetFromCenter(marker: L.Marker): number {
   const { x, y } = map.latLngToContainerPoint(marker.getLatLng()).subtract(half)
   return Math.max(Math.abs(x) / half.x, Math.abs(y) / half.y)
 }
+
+/* 3D-Karte */
+const ground = useTemplateRef<HTMLDivElement>('ground')
+const deep = computed(() => game.deepMap && game.has('map3d'))
+const compass = ref(0)
+const opening = ref(false)
+let scene: Scene | undefined
+let sceneRun = 0
+
+async function showScene() {
+  const run = ++sceneRun
+  opening.value = true
+  try {
+    // Erst jetzt lädt der Browser die 3D-Technik. Wer sie nicht nutzt, merkt nichts davon.
+    const { openScene } = await import('@/lib/scene')
+    await nextTick()
+    const opened = await openScene(map, ground.value!, {
+      dark: game.darkMap, terrain: game.hills, lean: quality.value !== 'high', tiles,
+      lies: (marker) => { const car = marker as VehicleMarker; return LYING.test(marker.options.icon?.options.className ?? '') && !car.rig?.upright },
+      stale: () => run !== sceneRun,
+      lost: () => giveUp(run),
+      turned: (bearing) => (compass.value = bearing),
+    })
+    if (!opened) return
+    if (run !== sceneRun) return opened.close()
+    scene = opened
+    compass.value = 0
+  } catch (e) {
+    report(e)
+    giveUp(run)
+  } finally {
+    if (run === sceneRun) opening.value = false
+  }
+}
+const LYING = /marker-(vehicle|responder)/
+
+function giveUp(run: number) {
+  if (run !== sceneRun) return
+  game.deepMap = false
+  game.toast('Dieses Gerät kann die 3D-Karte gerade nicht zeigen. Weiter geht es mit der normalen Karte.', 'error')
+}
+
+function closeScene() {
+  sceneRun++
+  opening.value = false
+  scene?.close()
+  scene = undefined
+}
+watch(deep, (on) => (on ? void showScene() : closeScene()), { flush: 'sync' })
+// Die Feinheit des Bildes steht beim Aufbau fest.
+watch(() => quality.value === 'high', () => {
+  if (!deep.value) return
+  closeScene()
+  void showScene()
+})
+watch(() => game.darkMap, (on) => scene?.dark(on), { flush: 'post' })
+watch(() => game.hills, (on) => scene?.terrain(on))
 
 function show(marker: L.Marker, visible: boolean) {
   const element = marker.getElement()
@@ -837,7 +901,9 @@ function poseMarker(marker: VehicleMarker, rig: Rig, element: HTMLElement, loadi
     const zoom = map.getZoom()
     marker.tow = pull(marker.tow, map.project(marker.getLatLng(), zoom), heading, zoom, rig.hitch, vehicleScale, rig.axle)
   }
-  poseRig(element, rig, { heading, loading, tow: marker.tow })
+  // Bilder von der Seite stehen auch auf der gedrehten 3D-Karte aufrecht. Die anderen dreht die Szene.
+  const turned = scene && rig.upright ? scene.bearing() : 0
+  poseRig(element, rig, turned ? { heading: relative(heading, turned), loading, tow: marker.tow && { ...marker.tow, heading: relative(marker.tow.heading, turned) } } : { heading, loading, tow: marker.tow })
 }
 
 /** Kurven fährt das Symbol weich, auf dem kürzeren Weg. */
@@ -1106,9 +1172,12 @@ watch(visible, () => {
 </script>
 
 <template>
-  <section ref="wrapper" class="map" :class="{ placing: game.placing, dark: game.darkMap }" aria-label="Karte">
+  <section ref="wrapper" class="map" :class="{ placing: game.placing, dark: game.darkMap, deep: deep && !opening }" aria-label="Karte">
+    <div v-if="deep" ref="ground" class="ground" />
     <div ref="container" class="canvas" />
     <button v-if="canFullscreen" class="btn control fullscreen" title="Vollbild" aria-label="Vollbild" @click="toggleFullscreen"><UiIcon name="fullscreen" /></button>
+    <button v-if="deep" class="btn control compass" title="Nach Norden ausrichten" aria-label="Nach Norden ausrichten" @click="scene?.north()"><svg viewBox="0 0 20 20" width="20" height="20" :style="{ rotate: `${-compass}deg` }" aria-hidden="true"><path d="M10 1.5 14 10H6z" fill="var(--brand-red)" /><path d="M10 18.5 6 10h8z" fill="#d9d9dc" /></svg></button>
+    <p v-if="opening" class="hint" role="status">3D-Karte wird geladen …</p>
     <div class="control layers">
       <button v-if="!docked" class="btn" data-guide="layers" :aria-expanded="game.layerMenu" @click="game.layerMenu = !game.layerMenu">Ebenen</button>
       <Teleport to="body" :disabled="fullscreen"><Transition name="menu"><div v-if="game.layerMenu" ref="layerBox" class="menu" :class="docked ? 'docked' : 'floating'" :style="layerPlace" role="group" tabindex="-1" aria-label="Ebenen der Karte" @keydown.esc.stop="closeLayers">
@@ -1141,6 +1210,8 @@ watch(visible, () => {
           <p v-else-if="realStationsMissing.some((kind) => realStations[kind])" class="muted">Einen Teil davon liest der Server gerade noch ein, oder es ist keiner eingetragen.</p>
         </fieldset>
         <label><input v-model="game.darkMap" type="checkbox" /> Dunkle Karte</label>
+        <label v-if="game.has('map3d')"><input v-model="game.deepMap" type="checkbox" /> 3D-Karte</label>
+        <label v-if="deep" class="sub"><input v-model="game.hills" type="checkbox" /> Berge und Täler</label>
         <label><input v-model="coverage.shown" type="checkbox" /> Abdeckung</label>
       </div></Transition></Teleport>
     </div>
@@ -1176,7 +1247,17 @@ watch(visible, () => {
 /* Nur die Kacheln werden umgekehrt. Wachen, Fahrzeuge und Einsätze behalten ihre Farben. */
 .dark .canvas { background: #1d1d1f; }
 .dark .canvas :deep(.leaflet-tile-pane) { filter: invert(1) hue-rotate(180deg) brightness(0.85) contrast(0.88) saturate(0.55); }
-.placing .canvas { cursor: crosshair; }
+.placing .canvas, .placing .ground :deep(canvas) { cursor: crosshair; }
+/* 3D-Karte: Der Boden liegt darunter, von der flachen Karte bleiben Zeichen, Hinweise und Knöpfe. */
+.ground { position: absolute; inset: 0; background: #dcd9d3; }
+.dark .ground { background: #1d1d1f; }
+.deep .canvas { position: relative; background: none; pointer-events: none; }
+.deep .canvas :deep(.leaflet-overlay-pane), .deep .canvas :deep(.leaflet-real-stations-pane) { display: none; }
+.deep .canvas :deep(.leaflet-borders-pane canvas), .deep .canvas :deep(.leaflet-control-scale) { display: none; }
+.deep .canvas :deep(.leaflet-marker-icon.leaflet-interactive), .deep .canvas :deep(.leaflet-popup), .deep .canvas :deep(.leaflet-control) { pointer-events: auto; }
+.canvas.deep :deep(.marker-vehicle[style*='rotateX']) { filter: drop-shadow(var(--depth-x) var(--depth-y) 0 #2c2c30) drop-shadow(var(--depth-x) var(--depth-y) 0 #2c2c30); }
+.compass { left: 10px; top: 120px; display: grid; place-items: center; width: 32px; height: 32px; padding: 0; }
+.sub { margin-left: 20px; }
 .borders { margin: 4px 0; padding: 4px 0; border: 0; border-block: 1px solid var(--line); }
 .borders legend { float: left; width: 100%; padding: 0; font: 700 14px/1.6 var(--font-head); }
 .borders label { display: block; }

@@ -2,6 +2,13 @@
 
 Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 
+## 0.101.0
+
+- **3D-Karte:** Spieler können sie selbst zuschalten, die normale Karte bleibt Standard. Für alle abschalten geht unter „Funktionen“
+- **Neue ausgehende Verbindungen:** Der Server holt Gebäude von `tiles.openfreemap.org` und Höhen von `s3.amazonaws.com`. Erlaubt beide, wenn eine Firewall ausgehende Verbindungen einschränkt. Fehlt eine davon, bleibt die Karte benutzbar, nur ohne Gebäude oder Gelände
+- **Datenschutz:** Die Browser der Spieler fragen nur euren Server. Die Anbieter sehen keine Adressen von Spielern
+- **Speicher:** Beides liegt im selben Zwischenspeicher wie die Kartenkacheln, die Grenze von 8 GB gilt für alles zusammen
+
 ## 0.100.0
 
 - **Spendenseite:** Sie läuft unter `donation.` vor der Domain des Spiels, bei `spiel.example.de` also unter `donation.spiel.example.de`. Eine andere Adresse trägt der Owner unter „Betrieb“ → „Spendenseite“ ein
