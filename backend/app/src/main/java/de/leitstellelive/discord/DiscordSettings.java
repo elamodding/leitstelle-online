@@ -266,6 +266,11 @@ public class DiscordSettings {
         return db.sql("SELECT client_secret FROM discord_settings").query(String.class).optional().orElse("");
     }
 
+    /** Ein Bot ist eingerichtet, ob er gerade verbunden ist oder nicht. */
+    public boolean connected() {
+        return current().active();
+    }
+
     public boolean hasSecret() {
         return !secret().isEmpty();
     }

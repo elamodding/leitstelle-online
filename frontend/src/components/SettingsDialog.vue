@@ -12,6 +12,7 @@ import type { PlayerSettings } from '@/lib/types'
 import BaseDialog from './BaseDialog.vue'
 import AccountBox from './AccountBox.vue'
 import DiscordLink from './DiscordLink.vue'
+import LegalLinks from './LegalLinks.vue'
 import NewsletterBox from './NewsletterBox.vue'
 import PhoneVoice from './PhoneVoice.vue'
 import QualityFields from './QualityFields.vue'
@@ -183,6 +184,7 @@ async function renumber(all: boolean) {
           <AccountBox @confirmed="confirmed++" />
           <NewsletterBox :key="confirmed" />
           <DiscordLink />
+          <p class="legal"><LegalLinks /></p>
         </div>
       </div>
     </div>
@@ -206,6 +208,9 @@ section > p { margin: 10px 0 0; }
 .page :deep(legend) { margin-bottom: 8px; padding: 0; color: var(--text-muted); font: 600 15px var(--font-head); }
 .renumber { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
 .account-tab { display: grid; }
+.legal { display: flex; gap: 20px; margin: 16px 0 0; }
+.legal:empty { display: none; }
+.legal :deep(a) { color: var(--text-muted); }
 .account-tab :deep(section) { margin: 0; }
 .account-tab :deep(section:first-child) { padding-top: 0; border-top: 0; }
 @media (max-width: 767px) {

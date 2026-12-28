@@ -5,6 +5,7 @@ import de.leitstellelive.core.GameSettings;
 import de.leitstellelive.core.Sql;
 import de.leitstellelive.events.EventService;
 import de.leitstellelive.events.GameEvent;
+import de.leitstellelive.legal.LegalPages;
 import de.leitstellelive.mail.Bulletin;
 import de.leitstellelive.mail.Mailer;
 import de.leitstellelive.news.NewsService;
@@ -59,6 +60,7 @@ public class NewsletterSender {
     private final RewardService rewards;
     private final NewsService news;
     private final SiteAddress site;
+    private final LegalPages legal;
     private final TransactionTemplate tx;
     private final String version;
     /** Eigener Thread, denn im gemeinsamen von Java fehlen im fertigen Paket die Bibliotheken für E-Mails. */
@@ -74,10 +76,11 @@ public class NewsletterSender {
     /** Empfänger, die seit der letzten zugestellten Nachricht abgelehnt wurden. */
     private final Set<Long> refused = new HashSet<>();
 
-    NewsletterSender(JdbcClient db, NewsletterService newsletter, Mailer mailer, GameSettings settings, EventService events, RewardService rewards,
+    NewsletterSender(JdbcClient db, LegalPages legal, NewsletterService newsletter, Mailer mailer, GameSettings settings, EventService events, RewardService rewards,
                      NewsService news, SiteAddress site, TransactionTemplate tx, @Value("${app.version}") String version) {
         this.db = db;
         this.newsletter = newsletter;
+        this.legal = legal;
         this.mailer = mailer;
         this.settings = settings;
         this.events = events;
@@ -235,13 +238,19 @@ public class NewsletterSender {
         if (Instant.now().isBefore(pausedUntil)) {
             return;
         }
-        String imprint = db.sql("SELECT imprint FROM newsletter_state").query(String.class).single();
+        String imprint = imprint();
         for (long i = settings.getLong("newsletter.perMinute"); i > 0; i--) {
             Optional<Next> next = take();
             if (next.isEmpty() || !deliver(next.get(), imprint)) {
                 return;
             }
         }
+    }
+
+    /** Ohne eigene Angaben steht der Link zum Impressum des Spiels in der E-Mail. */
+    private String imprint() {
+        String typed = db.sql("SELECT imprint FROM newsletter_state").query(String.class).single();
+        return typed.isBlank() ? legal.link(LegalPages.IMPRINT).filter(u -> u.startsWith("http")).map(u -> "Impressum: " + u).orElse("") : typed;
     }
 
     /** Gilt sofort als verschickt: Stürzt der Server mitten im Versand ab, bekommt niemand dieselbe E-Mail zweimal. */
@@ -295,7 +304,7 @@ public class NewsletterSender {
         }
         Me me = db.sql("SELECT email, name FROM users WHERE id = :id AND email_verified_at IS NOT NULL AND email IS NOT NULL").param("id", userId)
                 .query(Me.class).optional().orElseThrow(() -> ApiException.conflict("Bestätige zuerst deine eigene E-Mail-Adresse im Spiel unter „Einstellungen“."));
-        String imprint = db.sql("SELECT imprint FROM newsletter_state").query(String.class).single();
+        String imprint = imprint();
         if (!mailer.available()) {
             throw ApiException.conflict("Richte zuerst den Mailversand ein.");
         }

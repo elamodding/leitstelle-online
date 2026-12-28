@@ -2,6 +2,14 @@
 
 Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 
+## 0.108.0
+
+- **Impressum und Datenschutzerklärung:** Das Spiel bringt jetzt beide Seiten mit, unter `/impressum` und `/datenschutz` der Domain des Spiels. Angaben, Vorschau und Veröffentlichen stehen unter „Betrieb“ → „Impressum und Datenschutz“, nur für den Owner. Nach dem Update sind beide Seiten noch leer und nicht erreichbar
+- **Text zum Datenschutz:** Das Spiel schreibt ihn selbst, aus dem, was es speichert und welche Dienste eingeschaltet sind. Ihr tragt nur ein, wer den Server und die E-Mails betreibt. Ein eigener Text geht auch, passt sich dann aber nicht mehr an. Beides ist eine Vorlage und keine Rechtsberatung, lasst es prüfen
+- **Links:** Alle Websites verlinken von selbst dorthin. Auf der Spendenseite zählen die bisher eingetragenen Adressen nur noch, solange die eigene Seite nicht veröffentlicht ist. Im Newsletter steht der Link zum Impressum, wenn das Feld „Angaben zum Betreiber“ leer ist
+- **Suchmaschinen:** Beide Seiten bitten darum, nicht aufgenommen zu werden. Eine Garantie ist das nicht
+- **Zurücksetzen des Spiels:** Die Angaben bleiben dabei erhalten, auch wenn ihr die Einstellungen zurücksetzt
+
 ## 0.107.1
 
 - **Einsätze nach einem Update:** Großlagen der Verbünde und globale Lagen beendet der Server beim ersten Start einer neuen Version nicht mehr. Das gilt schon für dieses Update. Alle übrigen Einsätze enden wie bisher, auch freigegebene und die aus Verbandsevents. Der Schalter unter „System“ → „Spieleinstellungen“ → „Updates“ bleibt derselbe
@@ -297,7 +305,7 @@ Das Admin-Panel ist neu aufgebaut. Alle bisherigen Funktionen sind noch da, manc
 
 - **Google:** „Server und KI“ → „Google“ legt Titel, Beschreibung und Text der Startseite fest. Dort steht auch Schritt für Schritt, wie du das Spiel bei Google anmeldest. Der Server liefert dafür
   `/robots.txt`, `/sitemap.xml`, `/neuigkeiten` und ein Vorschaubild. Voraussetzung ist eine eigene Domain mit HTTPS
-- **Impressum und Datenschutz:** Das Spiel bringt dafür keine Seiten mit. In Deutschland brauchen öffentliche Angebote in der Regel beides
+- **Impressum und Datenschutz:** In Deutschland brauchen öffentliche Angebote in der Regel beides. Seit 0.108.0 bringt das Spiel eigene Seiten dafür mit
 - **Höchsttempo:** Neue Werte unter „System“ → „Einsatztempo“, mit und ohne Sonderrechte je Fahrzeugklasse. „Fahrzeuge halten ihr Höchsttempo ein“ schaltet die Grenze ab. Einen eigenen Wert je Fahrzeug trägst
   du unter „Inhalte“ → „Fahrzeuge“ ein
 - **Ampeln:** Beim Update liest der Server die Ortsdaten einmal neu ein, damit er die Standorte der Ampeln kennt. Das Spiel läuft dabei schon. Bis dahin gilt ein Teil der Kreuzungen als Ampel. Wie oft rot

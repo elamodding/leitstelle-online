@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import logo from '@branding/logo.png'
 import FormattedText from './FormattedText.vue'
+import LegalLinks from './LegalLinks.vue'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { forgetInvite, invitedBy, rewardText } from '@/creator'
 import { externalWaits, PROVIDERS } from '@/externalLogin'
@@ -182,6 +183,7 @@ onMounted(() => api.intro().then((r) => (intro.value = r.text)).catch(() => {}))
         <button type="button" class="link switch" @click="switchTo('login')">Anmelden</button>
       </p>
     </form>
+    <footer class="legal muted"><LegalLinks /></footer>
     <section v-if="intro && mode !== 'name'" class="intro" aria-label="Über das Spiel">
       <FormattedText :text="intro" />
       <p><a class="link" href="/neuigkeiten">Neuigkeiten und Updates</a></p>
@@ -191,6 +193,9 @@ onMounted(() => api.intro().then((r) => (intro.value = r.text)).catch(() => {}))
 
 <style scoped>
 .page { height: 100%; overflow: auto; display: grid; grid-template-columns: minmax(0, 1fr); align-content: safe center; justify-items: center; gap: 26px; padding: 24px; }
+.legal { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 22px; }
+.legal:empty { display: none; }
+.legal :deep(a) { padding: 6px 0; color: inherit; }
 .intro { width: min(760px, 100%); border-top: 1px solid var(--line); padding-top: 18px; line-height: 1.55; }
 img { mix-blend-mode: lighten; width: min(560px, 100%); }
 .card { width: min(380px, 100%); display: grid; gap: 14px; }

@@ -30,6 +30,6 @@ class DonationController {
     @GetMapping
     Info info() {
         boolean open = donations.open();
-        return new Info(open, game.known().orElse(null), sites.linked(Subsites.FORUM).orElse(null), open ? donations.page() : null);
+        return new Info(open, game.known().orElse(null), sites.linked(Subsites.FORUM).orElse(null), open ? donations.shown() : null);
     }
 }

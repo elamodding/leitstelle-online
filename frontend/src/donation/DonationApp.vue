@@ -21,7 +21,7 @@ async function copy(way: Way, index: number) {
 </script>
 
 <template>
-  <SiteShell name="Spenden" :game="info?.game">
+  <SiteShell name="Spenden" :game="info?.game" :imprint="info?.page?.imprint" :privacy="info?.page?.privacy">
     <template v-if="info?.forum" #actions><a class="btn btn-quiet" :href="info.forum">Forum</a></template>
     <PageProblem v-if="!start" :problem="{ status: 404, text: 'Diese Seite gibt es nicht.' }" />
     <PageProblem v-else-if="problem" :problem="problem.status ? problem : { status: 0, text: 'Der Server ist gerade nicht erreichbar.' }" @retry="reload" />
@@ -64,10 +64,6 @@ async function copy(way: Way, index: number) {
         <p class="operator">{{ info.page.operator }}</p>
       </section>
     </div>
-    <template v-if="info?.page?.imprint || info?.page?.privacy" #foot>
-      <a v-if="info.page.imprint" :href="info.page.imprint">Impressum</a>
-      <a v-if="info.page.privacy" :href="info.page.privacy">Datenschutz</a>
-    </template>
   </SiteShell>
 </template>
 

@@ -862,12 +862,25 @@ Unter „Betrieb“ → „Spendenseite“, nur für den Owner. Die Seite sammel
 
 - **Text:** Warum ihr um Spenden bittet und wofür ihr sie braucht, mit Formatierung und Vorschau
 - **Wege zum Spenden:** Bis zu acht, jeder mit Namen und entweder einer Adresse beim Anbieter oder Angaben wie einer Bankverbindung. Die Reihenfolge auf der Seite ist dieselbe wie hier
-- **Empfänger:** Wer das Geld bekommt. Der Haken für Spendenquittungen ist nur richtig, wenn der Empfänger als gemeinnützig anerkannt ist. Ohne ihn steht auf der Seite, dass es keine gibt. Die Adressen von Impressum und Datenschutzerklärung erscheinen als Links unten auf der Seite
+- **Empfänger:** Wer das Geld bekommt. Der Haken für Spendenquittungen ist nur richtig, wenn der Empfänger als gemeinnützig anerkannt ist. Ohne ihn steht auf der Seite, dass es keine gibt. Impressum und Datenschutzerklärung stehen unten auf der Seite, sobald du sie unter „Impressum und Datenschutz“ veröffentlicht hast. Die Felder hier brauchst du nur, wenn sie woanders liegen
 - **Ziel:** Freiwillig. Den Stand tragt ihr von Hand nach, denn das Spiel sieht keine Zahlungen. Auf der Seite steht dazu ein Tag. Ohne Angabe ist es der heutige
 - **Öffnen:** Geht erst mit Empfänger und mindestens einem Weg. Solange die Seite geschlossen ist, fehlt der Link im Spiel
 - **Adresse:** Ab Werk „donation.“ vor der Domain des Spiels, eingerichtet wird sie wie beim Forum
 
 Jede Änderung steht mit ihrem Inhalt im Audit-Log, also auch eine Bankverbindung oder Anschrift. Lesen können sie dort alle mit dem Recht für das Audit-Log.
+
+### Impressum und Datenschutz
+
+Unter „Betrieb“ → „Impressum und Datenschutz“, nur für den Owner. Beide Seiten liegen unter `/impressum` und `/datenschutz` der Domain des Spiels, alle Websites verlinken dorthin.
+
+- **Wer die Website betreibt:** Vor- und Nachname, eine Anschrift, an der Post zugestellt werden kann, und eine E-Mail-Adresse sind Pflicht. Ein Postfach genügt nicht. Wer seine private Anschrift nicht nennen möchte, nutzt einen Anbieter für Impressumsadressen, der Post annehmen darf und zuverlässig weiterleitet
+- **Freiwillige Angaben:** Zweiter schneller Kontakt (empfohlen), Verantwortlicher für redaktionelle Texte, Umsatzsteuer-Identifikationsnummer und eigener Text
+- **Datenschutzerklärung vom Spiel:** Sie nennt, was das Spiel speichert, wofür und wie lange. Abschnitte zu Discord, Google, KI, Stimmen, YouTube, Forum, Spenden und E-Mails stehen nur da, wenn der Dienst eingeschaltet ist. Trag ein, bei wem der Server steht und wer die E-Mails verschickt
+- **Eigener Text:** Beginnt mit dem Text des Spiels und ist frei änderbar. Danach passt er sich nicht mehr an, prüf ihn also nach jedem Update und wenn du einen Dienst einschaltest
+- **Vorschau:** Zeigt beide Seiten mit den eingetippten Angaben, auch ungespeichert
+- **Veröffentlichen:** Je Seite ein Haken. Vorher ist sie nicht erreichbar, und nirgends steht ein Link
+
+Im Audit-Log steht, wer wann welche Angaben geändert hat, aber nicht ihr Inhalt. Die Texte sind eine Vorlage und keine Rechtsberatung.
 
 ### News-Website
 
@@ -1343,7 +1356,7 @@ und werden nicht automatisch gelöscht. Nicht protokolliert: Ansehen, Anmeldunge
 ### Spielzeit
 
 - Gespeichert: je Spieler und Tag, wie viele Minuten er verbunden war. Uhrzeiten, Orte und Inhalte nicht
-- Nötig für die Statistiken über Spielzeit und wiederkehrende Spieler. Mit dem Konto verschwinden die Einträge. Nimm das in deine Datenschutzerklärung auf
+- Nötig für die Statistiken über Spielzeit und wiederkehrende Spieler. Mit dem Konto verschwinden die Einträge. In der Datenschutzerklärung des Spiels steht es schon
 - Die CSV-Datei der Spielerliste enthält keine E-Mail-Adressen
 
 ### Echte Stimmen

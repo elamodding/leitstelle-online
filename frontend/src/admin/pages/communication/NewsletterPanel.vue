@@ -82,7 +82,7 @@ async function stop(id: number) {
     </form>
     <form class="box" @submit.prevent="saveImprint">
       <h2>Angaben zum Betreiber</h2>
-      <p class="muted">Stehen unter jedem Newsletter, zum Beispiel Name, Anschrift und eine Adresse für Rückfragen.</p>
+      <p class="muted">Stehen unter jedem Newsletter, zum Beispiel Name, Anschrift und eine Adresse für Rückfragen. Lässt du das Feld leer und hast das Impressum veröffentlicht, steht dort der Link dazu.</p>
       <textarea v-model="imprint" class="input" rows="4" maxlength="1000" aria-label="Angaben zum Betreiber" />
       <div class="actions"><button class="btn">Speichern</button></div>
     </form>

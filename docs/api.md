@@ -1947,7 +1947,7 @@ Gemeldete Beiträge erledigt `POST /api/v1/admin/moderation/posts/{id}/resolve`.
 
 ## Suchmaschinen
 
-Ohne Anmeldung. Nginx liefert die ersten vier unter kurzen Adressen aus.
+Ohne Anmeldung. Nginx liefert `page`, `changelog`, `robots`, `sitemap`, `impressum` und `datenschutz` unter kurzen Adressen aus.
 
 | Aufruf | Zweck |
 |---|---|
@@ -1955,6 +1955,9 @@ Ohne Anmeldung. Nginx liefert die ersten vier unter kurzen Adressen aus.
 | `GET /api/v1/site/changelog` | `/neuigkeiten`, die letzten Versionen aus dem Changelog |
 | `GET /api/v1/site/robots`, `GET /api/v1/site/sitemap` | `/robots.txt` und `/sitemap.xml`; die Sitemap gibt es erst mit bekannter Adresse |
 | `GET /api/v1/site/intro` | `text` unter der Anmeldung |
+| `GET /api/v1/site/impressum`, `GET /api/v1/site/datenschutz` | `/impressum` und `/datenschutz` als fertige Seiten, 404 vor der Veröffentlichung |
+| `GET /api/v1/site/legal` | `imprint` und `privacy` mit den Adressen der veröffentlichten Seiten, auch auf den anderen Websites |
+| `GET`, `PUT /api/v1/admin/legal`, `POST /api/v1/admin/legal/preview` | Nur für den Owner: `draft` mit `imprintOpen`, `privacyOpen`, `imprint` und `privacy`, dazu `links` und `preview`. Die Vorschau speichert nichts |
 | `GET`, `PUT /api/v1/admin/site` | `content` mit `title`, `description`, `text`, `code` und `indexed`, dazu `url` |
 
 ## Grenzen

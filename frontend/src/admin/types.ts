@@ -704,6 +704,16 @@ export interface SubsiteState {
 export interface WikiDraft { title: string; text: string; subject: string | null; visible: boolean }
 export interface WikiArticle extends WikiDraft { id: number; updatedAt: string; updatedBy: string | null }
 export interface NewsSiteState { open: boolean; site: SubsiteState }
+/** Gegenstück: die Java-Records im Paket `legal`. */
+export interface LegalDraft {
+  imprintOpen: boolean
+  privacyOpen: boolean
+  imprint: { name: string; address: string; email: string; contact: string; responsible: string; taxId: string; extra: string }
+  privacy: { own: boolean; text: string; host: string; mail: string; extra: string }
+}
+/** `imprint` und `privacy` sind fertige Seiten, `text` ist der Text, den das Spiel zurzeit selbst schreibt. */
+export interface LegalPreview { imprint: string; privacy: string; text: string; services: string[] }
+export interface LegalState { draft: LegalDraft; links: { imprint?: string; privacy?: string }; preview: LegalPreview }
 export interface DonationState { open: boolean; page: DonationPage; site: SubsiteState }
 export interface WikiState { options: { open: boolean; surprises: boolean }; articles: { article: WikiArticle; about: string | null }[]; site: SubsiteState }
 export interface WikiHits { section: string; title: string; total: number; entries: { path: string; title: string; name: string }[] }
