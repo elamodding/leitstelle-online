@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.109.0
+
+Auf der Spendenseite kannst du jetzt direkt mit PayPal spenden, sobald wir sie öffnen.
+
+Stand 2026-12-28.
+
+### Für Spieler
+
+- **Mit PayPal spenden:** Auf der Spendenseite wählst du einen vorgeschlagenen Betrag oder gibst selbst einen von 1 bis 1.000 Euro ein. Danach geht es zu PayPal, und dort bestätigst du die Zahlung
+  - Es ist immer eine einmalige Spende, kein Abo
+  - Abgebucht wird erst, wenn du bei PayPal zustimmst und danach auf die Spendenseite zurückkommst. Schließt du die Seite vorher oder brichst ab, wird nichts abgebucht
+  - Wieder zurück, siehst du sofort, ob deine Spende angekommen ist
+- **Weiterhin keine Vorteile:** Für eine Spende gibt es im Spiel nichts, keine Credits, keine Fahrzeuge und keinen Rang. Alle spielen unter denselben Bedingungen
+- **Deine Daten:** Das Spiel speichert nicht, wer gespendet hat, und verbindet Spenden nicht mit deinem Spielerkonto. Kontodaten gibst du nur bei PayPal ein
+
+### Für das Team
+
+- **PayPal im Admin-Bereich:** Der Owner richtet PayPal unter „Betrieb“ → „Spendenseite“ ein, mit eigenen Vorschlägen für Beträge und einer Testumgebung ohne echtes Geld
+
 ## 0.108.0
 
 Das Spiel und alle Websites bekommen ein Impressum und eine Datenschutzerklärung.

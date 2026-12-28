@@ -43,7 +43,7 @@ public class HardReset implements ApplicationRunner {
         PLAYERS("Konten aller Spieler", MISSIONS, ALLIANCES),
         TEAM("Konten des Teams, auch dein eigenes", MISSIONS, ALLIANCES),
         CONTENT("Eigene Inhalte: Vorlagen, Fahrzeuge, Gebäudetypen, Lehrgänge, Symbole", MISSIONS, BUILDINGS),
-        SETTINGS("Einstellungen, Spendenseite, Events, gesperrte Adressen und die Zugänge zu KI, Stimmen, Discord und Mailserver. Impressum und Datenschutzerklärung bleiben"),
+        SETTINGS("Einstellungen, Spendenseite, Events, gesperrte Adressen und die Zugänge zu KI, Stimmen, Discord, PayPal und Mailserver. Impressum und Datenschutzerklärung bleiben"),
         LOGS("Protokolle, Anmeldungen und Verlauf der Kennzahlen");
 
         private final String label;
@@ -159,7 +159,7 @@ public class HardReset implements ApplicationRunner {
                             "discord_posts", "discord_links", "discord_link_codes", "discord_game_tickets", "discord_incidents",
                             "discord_members", "discord_rooms", "discord_quiz_answers", "discord_quiz", "discord_alarms",
                             "discord_questions", "discord_giveaway_entries", "discord_giveaways", "creator_plan", "milestone_plan", "quest_plan", "medal_plan", "holiday_plans",
-                            "radio_lines", "staff_ranks", "window_videos", "speech_settings", "speech_clips", "speech_usage");
+                            "radio_lines", "staff_ranks", "window_videos", "donation_paypal", "speech_settings", "speech_clips", "speech_usage");
                     db.sql("UPDATE newsletter_state SET imprint = ''").update();
                     ranks.restore();
                     rewards.restore();

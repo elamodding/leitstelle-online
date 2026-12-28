@@ -28,11 +28,13 @@ class DonationSite {
     private static final String ABOUT = "Leitstelle-Live freiwillig unterstützen. Spenden bringen im Spiel keine Vorteile.";
 
     private final Donations donations;
+    private final PayPal paypal;
     private final SubsitePages site;
     private final SearchSite game;
 
-    DonationSite(Donations donations, SubsitePages site, SearchSite game) {
+    DonationSite(Donations donations, PayPal paypal, SubsitePages site, SearchSite game) {
         this.donations = donations;
+        this.paypal = paypal;
         this.site = site;
         this.game = game;
     }
@@ -56,12 +58,15 @@ class DonationSite {
         String path = request.getServletPath().substring(PATH.length());
         boolean start = path.isEmpty() || path.equals("/");
         Shown shown = !start ? new Shown(404, "Nicht gefunden – " + NAME, ABOUT, path, false, "")
-                : donations.open() ? new Shown(200, NAME, ABOUT, "/", true, body(donations.shown())) : new Shown(200, NAME, ABOUT, "/", false, "");
+                : donations.open() ? new Shown(200, NAME, ABOUT, "/", true, body(donations.shown(), paypal.ready())) : new Shown(200, NAME, ABOUT, "/", false, "");
         return site.answer(Subsites.DONATION, NAME, indexed(), shown);
     }
 
-    private static String body(Page page) {
+    private static String body(Page page, boolean paypal) {
         StringBuilder html = new StringBuilder("<h1>Leitstelle-Live unterstützen</h1>\n").append(Markup.html(page.text(), 2)).append("<h2>So kannst du spenden</h2>\n<ul>\n");
+        if (paypal) {
+            html.append("<li><b>PayPal</b> Betrag wählen und bei PayPal bestätigen.</li>\n");
+        }
         for (Way way : page.ways()) {
             html.append("<li><b>").append(Markup.escape(way.title())).append("</b> ").append(Markup.escape(way.text()).replace("\n", "<br>"))
                     .append(way.url().isEmpty() ? "" : " <a rel=\"nofollow\" href=\"" + Markup.escape(way.url()) + "\">" + Markup.escape(way.url()) + "</a>").append("</li>\n");

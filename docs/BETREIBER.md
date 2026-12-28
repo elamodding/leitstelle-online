@@ -2,6 +2,20 @@
 
 Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 
+## 0.109.0
+
+- **Spenden mit PayPal:** Der Owner trägt unter „Betrieb“ → „Spendenseite“ Client-ID und Secret einer eigenen PayPal-App ein. Beim Einschalten prüft das Spiel beides bei PayPal. Die Spendenseite bleibt so lange geschlossen, bis ihr sie öffnet
+- **Konto:** Für echte Zahlungen über diese Schnittstelle verlangt PayPal ein Geschäftskonto. Ob eine Privatperson damit freiwillige Spenden ohne Gegenleistung sammeln darf, klärt ihr vorher mit dem Kundendienst von PayPal
+- **Was Spender sehen:** Auf der Bezahlseite steht der Name, den ihr eintragt. In der E-Mail und in der Kontoübersicht kann PayPal Namen und E-Mail-Adresse eures Kontos zeigen. Spendet euch vor dem Öffnen selbst einen kleinen Betrag von einem anderen Konto und seht nach
+- **Testumgebung:** Mit den Zugangsdaten aus „Sandbox“ läuft alles ohne echtes Geld. Auf der Seite steht dann „Testbetrieb“
+- **Rückkehr zur Seite:** Abgebucht wird erst, wenn der Spender nach der Bestätigung auf die Spendenseite zurückkommt. Schließt er vorher das Fenster, kommt kein Geld an, und der Vorgang verfällt bei PayPal nach einigen Stunden
+- **Zurückgehaltene Spenden:** Meldet PayPal eine Spende als noch nicht gutgeschrieben, steht der Grund im Protokoll des Servers. Manchmal müsst ihr dann in eurem PayPal-Konto selbst etwas bestätigen
+- **Zugriffsprotokoll:** Nginx schreibt bei Forum, Wiki, News und Spendenseite nur noch den Pfad mit, ohne den Teil nach dem Fragezeichen. Dort stünde sonst die Vorgangsnummer von PayPal
+- **Nichts gespeichert:** Das Spiel führt keine Liste der Spenden, die findet ihr bei PayPal. Auch den Stand des Ziels tragt ihr weiter von Hand nach
+- **Datenschutzerklärung:** Den Abschnitt zu PayPal ergänzt das Spiel von selbst, solange die Seite geöffnet und PayPal eingeschaltet ist. Bei einem eigenen Text ergänzt ihr ihn selbst
+- **Netzwerk:** Der Server ruft `api-m.paypal.com` auf, in der Testumgebung `api-m.sandbox.paypal.com`. Beide müssen ausgehend erreichbar sein
+- **Migration V173** läuft automatisch
+
 ## 0.108.0
 
 - **Impressum und Datenschutzerklärung:** Das Spiel bringt jetzt beide Seiten mit, unter `/impressum` und `/datenschutz` der Domain des Spiels. Angaben, Vorschau und Veröffentlichen stehen unter „Betrieb“ → „Impressum und Datenschutz“, nur für den Owner. Nach dem Update sind beide Seiten noch leer und nicht erreichbar

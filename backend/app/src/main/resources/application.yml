@@ -14,6 +14,9 @@ app:
   discord-url: ${DISCORD_URL:https://discord.com/api}
   google-token-url: ${GOOGLE_TOKEN_URL:https://oauth2.googleapis.com/token}
   google-user-url: ${GOOGLE_USER_URL:https://openidconnect.googleapis.com/v1/userinfo}
+  # Spenden mit PayPal, eingerichtet im Admin-Bereich. Die zweite Adresse ist die Übungsumgebung ohne echtes Geld.
+  paypal-url: ${PAYPAL_URL:https://api-m.paypal.com}
+  paypal-test-url: ${PAYPAL_TEST_URL:https://api-m.sandbox.paypal.com}
   discord-gateway: ${DISCORD_GATEWAY:wss://gateway.discord.gg/}
   # Profil-Einbettung für Meldungen über neue Videos.
   tiktok-url: ${TIKTOK_URL:https://www.tiktok.com}

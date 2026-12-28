@@ -714,7 +714,8 @@ export interface LegalDraft {
 /** `imprint` und `privacy` sind fertige Seiten, `text` ist der Text, den das Spiel zurzeit selbst schreibt. */
 export interface LegalPreview { imprint: string; privacy: string; text: string; services: string[] }
 export interface LegalState { draft: LegalDraft; links: { imprint?: string; privacy?: string }; preview: LegalPreview }
-export interface DonationState { open: boolean; page: DonationPage; site: SubsiteState }
+export interface DonationPayPal { active: boolean; test: boolean; clientId: string; hasSecret: boolean; brand: string; amounts: number[] }
+export interface DonationState { open: boolean; page: DonationPage; paypal: DonationPayPal; site: SubsiteState }
 export interface WikiState { options: { open: boolean; surprises: boolean }; articles: { article: WikiArticle; about: string | null }[]; site: SubsiteState }
 export interface WikiHits { section: string; title: string; total: number; entries: { path: string; title: string; name: string }[] }
 export interface ForumState {
