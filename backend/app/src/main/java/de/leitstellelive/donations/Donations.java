@@ -21,7 +21,7 @@ public class Donations {
     public record Way(String title, String text, String url) {
     }
 
-    /** @param target ganze Euro, 0 = kein Ziel, @param received trägt das Team von Hand ein, @param asOf Tag der letzten Änderung am Stand */
+    /** @param target ganze Euro, 0 = kein Ziel, @param received trägt das Team von Hand ein, @param asOf von welchem Tag der Stand ist, ohne Angabe von heute */
     public record Goal(String title, int target, int received, LocalDate asOf) {
     }
 
@@ -29,8 +29,10 @@ public class Donations {
      * @param text     warum und wofür
      * @param operator wer das Geld bekommt
      * @param receipts ob der Empfänger Spendenquittungen ausstellen darf
+     * @param imprint  Adresse des Impressums, darf leer sein
+     * @param privacy  Adresse der Datenschutzerklärung, darf leer sein
      */
-    public record Page(String text, String operator, boolean receipts, List<Way> ways, Goal goal) {
+    public record Page(String text, String operator, boolean receipts, String imprint, String privacy, List<Way> ways, Goal goal) {
     }
 
     private static final String KEY = "donation.page";
@@ -68,14 +70,29 @@ public class Donations {
     }
 
     private Page check(Page page) {
-        List<Way> ways = page.ways == null ? List.of() : page.ways.stream().map(Donations::check).toList();
-        if (ways.size() > WAYS) {
+        if (page == null) {
+            throw ApiException.badRequest("Der Inhalt der Seite fehlt.");
+        }
+        if (page.ways != null && page.ways.size() > WAYS) {
             throw ApiException.badRequest("Mehr als " + WAYS + " Wege zum Spenden passen nicht auf die Seite.");
         }
-        return new Page(text(page.text, 10_000, "Der Text"), text(page.operator, 1000, "Die Angabe zum Empfänger"), page.receipts, ways, check(page.goal));
+        List<Way> ways = page.ways == null ? List.of() : page.ways.stream().map(Donations::check).toList();
+        return new Page(text(page.text, 10_000, "Der Text"), text(page.operator, 1000, "Die Angabe zum Empfänger"), page.receipts,
+                address(page.imprint, "des Impressums"), address(page.privacy, "der Datenschutzerklärung"), ways, check(page.goal));
+    }
+
+    private static String address(String url, String what) {
+        String clean = text(url, 300, "Die Adresse " + what);
+        if (!clean.isEmpty() && !safe(clean)) {
+            throw ApiException.badRequest("Die Adresse " + what + " stimmt nicht. Sie beginnt mit https://");
+        }
+        return clean;
     }
 
     private static Way check(Way way) {
+        if (way == null) {
+            throw ApiException.badRequest("Jeder Weg zum Spenden braucht einen Namen.");
+        }
         Way clean = new Way(text(way.title, 60, "Der Name eines Weges"), text(way.text, 1000, "Die Angaben zu einem Weg"), text(way.url, 300, "Eine Adresse"));
         if (clean.title.isEmpty()) {
             throw ApiException.badRequest("Jeder Weg zum Spenden braucht einen Namen.");
@@ -99,20 +116,22 @@ public class Donations {
         }
     }
 
-    private Goal check(Goal goal) {
+    private static Goal check(Goal goal) {
         if (goal == null || goal.target == 0) {
             return null;
         }
         if (goal.target < 0 || goal.target > MOST || goal.received < 0 || goal.received > MOST) {
             throw ApiException.badRequest("Ziel und Stand liegen zwischen 0 und 1.000.000 Euro.");
         }
-        Goal before = page().goal;
         String title = text(goal.title, 60, "Der Name des Ziels");
         if (title.isEmpty()) {
             throw ApiException.badRequest("Schreib dazu, wofür das Ziel gilt, zum Beispiel „Serverkosten im Januar“.");
         }
-        boolean same = before != null && before.asOf != null && before.target == goal.target && before.received == goal.received && before.title.equals(title);
-        return new Goal(title, goal.target, goal.received, same ? before.asOf : LocalDate.now(ZoneId.of("Europe/Berlin")));
+        LocalDate today = LocalDate.now(ZoneId.of("Europe/Berlin"));
+        if (goal.asOf != null && goal.asOf.isAfter(today)) {
+            throw ApiException.badRequest("Der Tag des Stands liegt in der Zukunft.");
+        }
+        return new Goal(title, goal.target, goal.received, goal.asOf == null ? today : goal.asOf);
     }
 
     private static String text(String text, int most, String what) {

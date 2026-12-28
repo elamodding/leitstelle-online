@@ -1980,9 +1980,9 @@ Verwaltung unter `/api/v1/admin/wiki` (Recht „Kommunikation“, die Adresse ä
 
 ## Spendenseite
 
-`GET /api/v1/donation` ist öffentlich und liefert `open`, `game`, `forum` und, solange die Seite geöffnet ist, `page` mit `text`, `operator`, `receipts`, `ways` und `goal`. `GET /api/v1/site/donation/**` liefert sie als HTML für Suchmaschinen, dazu `robots.txt` und `sitemap.xml`.
+`GET /api/v1/donation` ist öffentlich und liefert `open`, `game`, `forum` und, solange die Seite geöffnet ist, `page` mit `text`, `operator`, `receipts`, `imprint`, `privacy`, `ways` und `goal`. `GET /api/v1/site/donation/**` liefert sie als HTML für Suchmaschinen, dazu `robots.txt` und `sitemap.xml`.
 
-Verwaltung unter `/api/v1/admin/donation`, nur für den Owner: `GET`, `PUT` mit `open` und `page`, `PUT /address`, `POST /address/check`. Beträge sind ganze Euro. Den Tag des Stands (`goal.asOf`) setzt der Server.
+Verwaltung unter `/api/v1/admin/donation`, nur für den Owner: `GET`, `PUT` mit `open` und `page`, `PUT /address`, `POST /address/check`. Beträge sind ganze Euro. Der Tag des Stands (`goal.asOf`) ist ohne Angabe heute und nie in der Zukunft.
 
 ## News-Website
 

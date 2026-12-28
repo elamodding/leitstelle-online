@@ -69,6 +69,20 @@ describe('audit', () => {
     expect(changesOf({ before: { data: { credits: 1, name: 'a' } }, after: { data: { name: 'a', credits: 2 } } }))
       .toEqual([{ key: 'data.credits', before: '1', after: '2' }])
   })
+  it('shows a changed bank account even far behind in a list', () => {
+    const ways = (iban: string) => [{ title: 'PayPal', text: '', url: 'https://www.paypal.me/ein-ziemlich-langer-name-des-kontos' }, { title: 'Überweisung', text: `${'Erika Beispiel, '.repeat(12)}IBAN ${iban}`, url: '' }]
+    const [change, ...rest] = changesOf({ before: { page: { ways: ways('DE00 1111') } }, after: { page: { ways: ways('DE00 2222') } } })
+    expect(rest).toEqual([])
+    expect(change!.key).toBe('page.ways.2.text')
+    expect(change!.before).toContain('IBAN DE00 1111')
+    expect(change!.after).toContain('IBAN DE00 2222')
+  })
+  it('names every field of an added entry', () => {
+    expect(changesOf({ before: { ways: [], goal: null }, after: { ways: [{ title: 'PayPal', url: 'https://paypal.me/x' }], goal: null } })).toEqual([
+      { key: 'ways.1.title', before: undefined, after: 'PayPal' }, { key: 'ways.1.url', before: undefined, after: 'https://paypal.me/x' },
+    ])
+    expect(changesOf({ before: {}, after: { list: [] } })).toEqual([{ key: 'list', before: undefined, after: '[]' }])
+  })
   it('handles plain values and missing sides', () => {
     expect(changesOf({ before: 5, after: 7 })).toEqual([{ key: 'Wert', before: '5', after: '7' }])
     expect(changesOf({})).toEqual([])

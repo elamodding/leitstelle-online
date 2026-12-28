@@ -11,10 +11,12 @@ import type { Info, Way } from './types'
 
 const start = ['/', '/donation.html'].includes(location.pathname)
 const { data: info, problem, reload } = useLoad(() => 0, () => request<Info>('GET', '/api/v1/donation'))
-const copied = ref('')
-async function copy(way: Way) {
+const copied = ref<number>()
+const refused = ref<number>()
+async function copy(way: Way, index: number) {
   const done = await navigator.clipboard?.writeText(way.text).then(() => true, () => false) ?? false
-  copied.value = done ? way.title : ''
+  copied.value = done ? index : undefined
+  refused.value = done ? undefined : index
 }
 </script>
 
@@ -37,13 +39,14 @@ async function copy(way: Way) {
       <section>
         <h2>So kannst du spenden</h2>
         <ul class="ways">
-          <li v-for="way in info.page.ways" :key="way.title" class="sheet">
+          <li v-for="(way, i) in info.page.ways" :key="i" class="sheet">
             <h3>{{ way.title }}</h3>
             <p v-if="way.text" class="details">{{ way.text }}</p>
             <div class="actions">
               <a v-if="way.url" class="btn btn-primary" :href="way.url" target="_blank" rel="noopener noreferrer nofollow">Weiter zu {{ host(way.url) }}</a>
-              <button v-if="way.text" type="button" class="btn" @click="copy(way)">{{ copied === way.title ? 'Kopiert' : 'Angaben kopieren' }}</button>
+              <button v-if="way.text" type="button" class="btn" @click="copy(way, i)">{{ copied === i ? 'Kopiert' : 'Angaben kopieren' }}</button>
             </div>
+            <p v-if="refused === i" class="muted" role="status">Dein Browser lässt das Kopieren nicht zu. Markiere die Angaben oben und kopiere sie von Hand.</p>
           </li>
         </ul>
       </section>
@@ -61,6 +64,10 @@ async function copy(way: Way) {
         <p class="operator">{{ info.page.operator }}</p>
       </section>
     </div>
+    <template v-if="info?.page?.imprint || info?.page?.privacy" #foot>
+      <a v-if="info.page.imprint" :href="info.page.imprint">Impressum</a>
+      <a v-if="info.page.privacy" :href="info.page.privacy">Datenschutz</a>
+    </template>
   </SiteShell>
 </template>
 

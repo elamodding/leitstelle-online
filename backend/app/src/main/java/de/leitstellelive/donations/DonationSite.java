@@ -66,6 +66,11 @@ class DonationSite {
             html.append("<li><b>").append(Markup.escape(way.title())).append("</b> ").append(Markup.escape(way.text()).replace("\n", "<br>"))
                     .append(way.url().isEmpty() ? "" : " <a rel=\"nofollow\" href=\"" + Markup.escape(way.url()) + "\">" + Markup.escape(way.url()) + "</a>").append("</li>\n");
         }
-        return html.append("</ul>\n<p>Das Geld bekommt: ").append(Markup.escape(page.operator()).replace("\n", "<br>")).append("</p>\n<p>").append(ABOUT).append("</p>\n").toString();
+        return html.append("</ul>\n<p>Das Geld bekommt: ").append(Markup.escape(page.operator()).replace("\n", "<br>")).append("</p>\n<p>").append(ABOUT).append("</p>\n")
+                .append(link(page.imprint(), "Impressum")).append(link(page.privacy(), "Datenschutz")).toString();
+    }
+
+    private static String link(String url, String name) {
+        return url.isEmpty() ? "" : "<p><a href=\"" + Markup.escape(url) + "\">" + name + "</a></p>\n";
     }
 }

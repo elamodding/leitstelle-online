@@ -43,7 +43,7 @@ public class HardReset implements ApplicationRunner {
         PLAYERS("Konten aller Spieler", MISSIONS, ALLIANCES),
         TEAM("Konten des Teams, auch dein eigenes", MISSIONS, ALLIANCES),
         CONTENT("Eigene Inhalte: Vorlagen, Fahrzeuge, Gebäudetypen, Lehrgänge, Symbole", MISSIONS, BUILDINGS),
-        SETTINGS("Einstellungen, Events, gesperrte Adressen und die Zugänge zu KI, Stimmen, Discord und Mailserver"),
+        SETTINGS("Einstellungen, Spendenseite, Events, gesperrte Adressen und die Zugänge zu KI, Stimmen, Discord und Mailserver"),
         LOGS("Protokolle, Anmeldungen und Verlauf der Kennzahlen");
 
         private final String label;

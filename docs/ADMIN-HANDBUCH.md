@@ -134,6 +134,7 @@ Nach dem Wiedereinschalten sehen Spieler die Schilder im Verbund, sobald sie neu
 | Sicherheit | Auffälligkeiten | Auffälligkeiten, Adressen, Anmeldungen, IP-Sperren |
 | System | Wartung | Wartung, Warteschlange, Backups, Spieleinstellungen |
 | Server und KI | nur Owner | KI, Discord-Bot, E-Mail, Anmeldung, Dienste, Auslastung, Updates, Domain, Speicher, Straßendaten, Protokolle |
+| Spendenseite | nur Owner | Text, Wege zum Spenden, Empfänger und Ziel der Spendenseite |
 | Audit-Log | Audit-Log ansehen | Nachvollziehen aller Änderungen |
 | Team und Rechte | nur Owner | Teamkonten, Teamränge, Rechte, zweiter Faktor |
 
@@ -848,12 +849,12 @@ Unter „Betrieb“ → „Spendenseite“, nur für den Owner. Die Seite sammel
 
 - **Text:** Warum ihr um Spenden bittet und wofür ihr sie braucht, mit Formatierung und Vorschau
 - **Wege zum Spenden:** Bis zu acht, jeder mit Namen und entweder einer Adresse beim Anbieter oder Angaben wie einer Bankverbindung. Die Reihenfolge auf der Seite ist dieselbe wie hier
-- **Empfänger:** Wer das Geld bekommt. Der Haken für Spendenquittungen ist nur richtig, wenn der Empfänger als gemeinnützig anerkannt ist. Ohne ihn steht auf der Seite, dass es keine gibt
-- **Ziel:** Freiwillig. Den Stand tragt ihr von Hand nach, denn das Spiel sieht keine Zahlungen. Auf der Seite steht der Tag, an dem ihr ihn zuletzt geändert habt
+- **Empfänger:** Wer das Geld bekommt. Der Haken für Spendenquittungen ist nur richtig, wenn der Empfänger als gemeinnützig anerkannt ist. Ohne ihn steht auf der Seite, dass es keine gibt. Die Adressen von Impressum und Datenschutzerklärung erscheinen als Links unten auf der Seite
+- **Ziel:** Freiwillig. Den Stand tragt ihr von Hand nach, denn das Spiel sieht keine Zahlungen. Auf der Seite steht dazu ein Tag. Ohne Angabe ist es der heutige
 - **Öffnen:** Geht erst mit Empfänger und mindestens einem Weg. Solange die Seite geschlossen ist, fehlt der Link im Spiel
 - **Adresse:** Ab Werk „donation.“ vor der Domain des Spiels, eingerichtet wird sie wie beim Forum
 
-Jede Änderung steht im Audit-Log.
+Jede Änderung steht mit ihrem Inhalt im Audit-Log, also auch eine Bankverbindung oder Anschrift. Lesen können sie dort alle mit dem Recht für das Audit-Log.
 
 ### News-Website
 

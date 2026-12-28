@@ -11,7 +11,7 @@ const emit = defineEmits<{ saved: []; checked: [SubsiteState] }>()
 const admin = useAdmin()
 const busy = ref(false)
 const form = reactive({ address: '', shown: 'AUTO' as SubsiteState['shown'] })
-watch(() => [props.site.typed, props.site.shown], () => Object.assign(form, { address: props.site.typed, shown: props.site.shown }), { immediate: true })
+watch([() => props.site.typed, () => props.site.shown], () => Object.assign(form, { address: props.site.typed, shown: props.site.shown }), { immediate: true })
 const changed = computed(() => form.address.trim() !== props.site.typed || form.shown !== props.site.shown)
 useUnsaved(() => changed.value)
 

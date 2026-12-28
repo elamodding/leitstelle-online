@@ -10,7 +10,7 @@ const subsites = {
   name: 'subsites',
   configureServer(server: ViteDevServer) {
     server.middlewares.use((request, _response, next) => {
-      const page = /^(forum|wiki|news)\./.exec(request.headers.host ?? '')?.[1]
+      const page = /^(forum|wiki|news|donation)\./.exec(request.headers.host ?? '')?.[1]
       if (page && request.headers.accept?.includes('text/html') && !request.url?.startsWith('/api/')) request.url = `/${page}.html`
       next()
     })

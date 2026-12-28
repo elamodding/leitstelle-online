@@ -9,7 +9,7 @@ Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
   Hinter einem eigenen Proxy leitet ihr sie weiter wie das Spiel, an denselben Port
 - **Geschlossen ab Werk:** Erst wenn der Owner Empfänger und einen Weg zum Spenden eingetragen und die Seite geöffnet hat, erscheint der Link im Spiel
 - **Zahlungen** laufen allein über die eingetragenen Anbieter. Der Server nimmt kein Geld entgegen und speichert keine Zahlungsdaten
-- **Rechtliches:** Die Seite braucht Impressum und Datenschutzerklärung. Spendenquittungen darf nur ausstellen, wer als gemeinnützig anerkannt ist, sonst lasst den Haken dafür weg. Ob eingehendes Geld zu versteuern ist, klärt ihr mit einer Steuerberatung
+- **Rechtliches:** Die Seite braucht Impressum und Datenschutzerklärung. Trag ihre Adressen beim Empfänger ein, dann stehen beide Links unten auf der Seite. Spendenquittungen darf nur ausstellen, wer als gemeinnützig anerkannt ist, sonst lasst den Haken dafür weg. Ob eingehendes Geld zu versteuern ist, klärt ihr mit einer Steuerberatung
 - **Neue Einstellungen** legt das Update selbst an, eine Datenbankmigration gibt es nicht
 
 ## 0.99.0

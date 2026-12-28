@@ -11,15 +11,15 @@ const WAYS = 8
 const admin = useAdmin()
 const state = ref<DonationState>()
 const busy = ref(false)
-const form = reactive({ open: false, text: '', operator: '', receipts: false, ways: [] as { title: string; text: string; url: string }[], goal: { title: '', target: 0, received: 0 } })
+const form = reactive({ open: false, text: '', operator: '', receipts: false, imprint: '', privacy: '', ways: [] as { title: string; text: string; url: string }[], goal: { title: '', target: 0, received: 0, asOf: '' } })
 const original = ref('')
 const changed = computed(() => !!state.value && JSON.stringify(form) !== original.value)
 useUnsaved(() => changed.value)
 
 function show(fresh: DonationState) {
   state.value = fresh
-  const { text, operator, receipts, ways, goal } = fresh.page
-  Object.assign(form, { open: fresh.open, text, operator, receipts, ways: ways.map((w) => ({ ...w })), goal: { title: goal?.title ?? '', target: goal?.target ?? 0, received: goal?.received ?? 0 } })
+  const { text, operator, receipts, imprint, privacy, ways, goal } = fresh.page
+  Object.assign(form, { open: fresh.open, text, operator, receipts, imprint, privacy, ways: ways.map((w) => ({ ...w })), goal: { title: goal?.title ?? '', target: goal?.target ?? 0, received: goal?.received ?? 0, asOf: goal?.asOf ?? '' } })
   original.value = JSON.stringify(form)
 }
 async function load() {
@@ -36,7 +36,7 @@ async function save() {
   const { open, goal, ...page } = form
   let fresh: DonationState | undefined
   busy.value = true
-  const ok = await admin.run('Spendenseite gespeichert', async () => { fresh = await adminApi.saveDonation({ open, page: { ...page, goal: goal.target > 0 ? { ...goal } : null } }) })
+  const ok = await admin.run('Spendenseite gespeichert', async () => { fresh = await adminApi.saveDonation({ open, page: { ...page, goal: goal.target > 0 ? { ...goal, asOf: goal.asOf || undefined } : null } }) })
   busy.value = false
   if (ok && fresh) show(fresh)
 }
@@ -50,9 +50,9 @@ function move(index: number, by: number) {
   <section class="page">
     <div class="page-head"><h1>Spendenseite</h1><span v-if="state" class="tag" :class="state.open ? 'tag-good' : 'tag-bad'">{{ state.open ? 'geöffnet' : 'geschlossen' }}</span></div>
     <template v-if="state">
-      <p class="muted">Echtes Geld, freiwillig und ohne Gegenleistung im Spiel. Bezahlt wird beim Anbieter, den du hier einträgst. Das Spiel nimmt kein Geld entgegen und speichert nicht, wer spendet. Diese Seite sieht und ändert nur der Owner.</p>
+      <p class="muted">Echtes Geld, freiwillig und ohne Gegenleistung im Spiel. Bezahlt wird beim Anbieter, den du hier einträgst. Das Spiel nimmt kein Geld entgegen und speichert nicht, wer spendet. Ändern kann die Seite nur der Owner. Jede Änderung steht mit ihrem Inhalt im Audit-Log, das auch andere im Team lesen dürfen.</p>
       <AddressBox :site="state.site" :save="adminApi.donationAddress" :check="adminApi.checkDonation" @saved="refreshSite" @checked="state.site = $event" />
-      <form class="parts" @submit.prevent="save">
+      <form class="parts" :inert="busy" @submit.prevent="save">
         <section class="box">
           <h2>Text</h2>
           <FormatField v-model="form.text" label="Warum und wofür" :rows="8" :maxlength="10000" />
@@ -79,16 +79,20 @@ function move(index: number, by: number) {
           <h2>Empfänger</h2>
           <label class="field">Wer das Geld bekommt, mit Name und Anschrift oder Kontakt <textarea v-model="form.operator" class="input" rows="4" maxlength="1000" /></label>
           <label class="check"><input v-model="form.receipts" type="checkbox" /> Der Empfänger ist gemeinnützig und stellt Spendenquittungen aus</label>
-          <p class="muted">Ohne Haken steht auf der Seite, dass es keine Spendenquittung gibt. Eine öffentliche Seite, die um Geld bittet, braucht ein Impressum und eine Datenschutzerklärung.</p>
+          <p class="muted">Ohne Haken steht auf der Seite, dass es keine Spendenquittung gibt.</p>
+          <label class="field">Adresse des Impressums <input v-model="form.imprint" class="input" type="url" maxlength="300" placeholder="https://" /></label>
+          <label class="field">Adresse der Datenschutzerklärung <input v-model="form.privacy" class="input" type="url" maxlength="300" placeholder="https://" /></label>
+          <p class="muted">Beide Links stehen unten auf der Seite. Eine öffentliche Seite, die um Geld bittet, braucht ein Impressum und eine Datenschutzerklärung.</p>
         </section>
 
         <section class="box">
           <h2>Ziel</h2>
-          <p class="muted">Freiwillig. Den Stand trägst du von Hand nach, denn das Spiel sieht keine Zahlungen. Auf der Seite steht dazu, von welchem Tag er ist.</p>
+          <p class="muted">Freiwillig. Den Stand trägst du von Hand nach, denn das Spiel sieht keine Zahlungen. Auf der Seite steht dazu, von welchem Tag er ist. Änderst du den Betrag, gilt er ab heute, wenn du keinen anderen Tag einträgst.</p>
           <label class="field">Zielbetrag in Euro, 0 für kein Ziel <input v-model.number="form.goal.target" class="input" type="number" min="0" max="1000000" step="1" required /></label>
           <template v-if="form.goal.target > 0">
             <label class="field">Wofür <input v-model="form.goal.title" class="input" maxlength="60" required placeholder="Serverkosten im Januar" /></label>
-            <label class="field">Bisher eingegangen, in Euro <input v-model.number="form.goal.received" class="input" type="number" min="0" max="1000000" step="1" required /></label>
+            <label class="field">Bisher eingegangen, in Euro <input v-model.number="form.goal.received" class="input" type="number" min="0" max="1000000" step="1" required @input="form.goal.asOf = ''" /></label>
+            <label class="field">Stand vom, leer für heute <input v-model="form.goal.asOf" class="input" type="date" /></label>
           </template>
         </section>
 
