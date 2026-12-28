@@ -5,12 +5,12 @@ import { defineConfig } from 'vitest/config'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
 
-/** Entwicklung: `http://forum.localhost:5173` zeigt das Forum, so wie auf dem Server die eigene Adresse. */
+/** Entwicklung: `http://forum.localhost:5173` zeigt das Forum und `http://wiki.localhost:5173` das Wiki, so wie auf dem Server die eigenen Adressen. */
 const subsites = {
   name: 'subsites',
   configureServer(server: ViteDevServer) {
     server.middlewares.use((request, _response, next) => {
-      const page = /^(forum)\./.exec(request.headers.host ?? '')?.[1]
+      const page = /^(forum|wiki)\./.exec(request.headers.host ?? '')?.[1]
       if (page && request.headers.accept?.includes('text/html') && !request.url?.startsWith('/api/')) request.url = `/${page}.html`
       next()
     })
@@ -19,7 +19,7 @@ const subsites = {
 
 export default defineConfig({
   plugins: [subsites, vue()],
-  build: { rollupOptions: { input: ['index.html', 'forum.html'] } },
+  build: { rollupOptions: { input: ['index.html', 'forum.html', 'wiki.html'] } },
   resolve: { alias: { '@': `${root}/frontend/src`, '@seed': `${root}/seed`, '@branding': `${root}/assets/branding` } },
   assetsInclude: ['**/*.geojson'],
   server: {

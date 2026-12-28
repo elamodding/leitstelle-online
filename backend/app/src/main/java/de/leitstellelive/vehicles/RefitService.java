@@ -150,7 +150,7 @@ public class RefitService implements JobHandler {
     }
 
     static boolean suits(VehicleType type) {
-        return type.org().equals(ORG) && !type.isAirborne();
+        return type.isRefittable();
     }
 
     /**

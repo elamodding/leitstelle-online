@@ -887,6 +887,29 @@ class DiscordTest extends AdminFixtures {
         assertThat(absent.get("/api/v1/discord").body().path("name").isTextual()).isFalse();
     }
 
+    @Test
+    void theWikiAnswersAndSuggestsWhileTyping() throws Exception {
+        connect();
+        setup();
+        discord.calls.clear();
+        String channel = discord.channel("allgemein").get("id").asText();
+        discord.interact(4, LENA, List.of(), channel, "{\"id\": \"1\", \"name\": \"wiki\", \"type\": 1, \"options\": [{\"name\": \"suche\", \"type\": 3, \"value\": \"lf20\", \"focused\": true}]}");
+        expectReply("/fahrzeuge/lf-20");
+        command(LENA, List.of(), "wiki", "{\"name\": \"suche\", \"type\": 3, \"value\": \"/fahrzeuge/lf-20\"}");
+        expectReply("Zählt am Einsatzort als");
+        command(LENA, List.of(), "wiki", "{\"name\": \"suche\", \"type\": 3, \"value\": \"drehleiter\"}");
+        expectReply("Besatzung");
+        command(LENA, List.of(), "wiki", "{\"name\": \"suche\", \"type\": 3, \"value\": \"qqqxxx\"}");
+        expectReply("Dazu steht nichts im Wiki");
+        settings.set("wiki.open", false);
+        try {
+            command(LENA, List.of(), "wiki", "{\"name\": \"suche\", \"type\": 3, \"value\": \"lf20\"}");
+            expectReply("zurzeit geschlossen");
+        } finally {
+            settings.set("wiki.open", true);
+        }
+    }
+
     private void command(String user, List<String> roles, String name, String... options) throws Exception {
         run(user, roles, name, "", options);
     }

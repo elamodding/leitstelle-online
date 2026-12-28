@@ -164,7 +164,9 @@ sudo bash leitstelle-live-installer-0.96.0.run --repair
 ```
 
 Der Installer legt die Nginx-Seite an und holt das Zertifikat. Zeigt die Adresse noch nicht auf den Server, überspringt er sie, und das Spiel läuft weiter wie bisher. Bei jedem Update prüft er es erneut.
-Hinter einem vorhandenen Proxy leitest du die Adresse genauso weiter wie das Spiel, an denselben Port, und holst das Zertifikat dort. Eine andere Adresse stellst du im Admin-Bereich unter „Kommunikation“ → „Forum“ ein.
+Das Wiki richtest du genauso ein: Lege dafür zusätzlich einen A-Eintrag für `wiki.spiel.example.de` an.
+
+Hinter einem vorhandenen Proxy leitest du die Adresse genauso weiter wie das Spiel, an denselben Port, und holst das Zertifikat dort. Eine andere Adresse stellst du im Admin-Bereich unter „Kommunikation“ → „Forum“ oder „Wiki“ ein.
 
 ## Update und Rollback
 

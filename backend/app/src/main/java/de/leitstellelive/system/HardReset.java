@@ -38,6 +38,7 @@ public class HardReset implements ApplicationRunner {
         CHATS("Chats und Postfächer"),
         SUPPORT("Tickets, Meldungen, Verwarnungen, Neuigkeiten, Ankündigungen und Pop-ups"),
         FORUM("Themen und Beiträge im Forum, die Bereiche bleiben"),
+        WIKI("Texte des Teams im Wiki"),
         GRAPHICS("Grafikpacks, Bilder, Videos, Gestaltung der Wachen, Soundpacks und eigene Einsätze der Spieler"),
         PLAYERS("Konten aller Spieler", MISSIONS, ALLIANCES),
         TEAM("Konten des Teams, auch dein eigenes", MISSIONS, ALLIANCES),
@@ -132,6 +133,7 @@ public class HardReset implements ApplicationRunner {
                 case CHATS -> clear("chat_reports", "chat_messages", "inbox_messages");
                 case SUPPORT -> clear("tickets", "ticket_images", "profile_reports", "warnings", "announcements", "popups", "news",
                         "newsletters WHERE source LIKE 'news:%'");
+                case WIKI -> clear("wiki_articles");
                 // Der Bot fände seine Themen auf Discord sonst wieder und holte sie zurück. So legt er neue Kanäle an.
                 case FORUM -> {
                     clear("forum_topics", "forum_gone");

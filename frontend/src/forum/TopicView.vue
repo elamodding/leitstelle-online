@@ -2,7 +2,7 @@
 import { computed, nextTick, ref, useTemplateRef, watch, watchEffect } from 'vue'
 import FormatField from '@/components/FormatField.vue'
 import { api, attempt, info, quote, signIn, tell } from './forum'
-import PageLinks from './PageLinks.vue'
+import PageLinks from '@/site/PageLinks.vue'
 import PageProblem from './PageProblem.vue'
 import PostItem from './PostItem.vue'
 import { go, pathTo } from './router'

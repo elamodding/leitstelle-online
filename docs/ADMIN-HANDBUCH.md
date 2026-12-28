@@ -842,6 +842,18 @@ Unter „Kommunikation“ → „Forum“. Es ist eine eigene Webseite, die Spie
 - **Moderieren:** Direkt im Forum heftest du Themen an, schließt, verschiebst oder löschst sie. Gemeldete Beiträge stehen unter „Moderation“. Dafür brauchst du das Recht für Meldungen und einen im Admin-Bereich bestätigten Code. Fehlt er, sagt dir das Forum, was zu tun ist. Beiträge von Teammitgliedern mit gleichem oder höherem Rang ändert nur der Owner
 - **Grenzen:** „System“ → „Spieleinstellungen“ → „Forum“
 
+### Wiki
+
+Unter „Kommunikation“ → „Wiki“. Es ist eine eigene Webseite zum Nachschlagen, jeder liest ohne Anmeldung.
+
+- **Inhalt:** Fahrzeuge, Gebäude, Anhänger und Behälter, Lehrgänge und Einsätze liest das Wiki selbst aus dem Spiel, dazu die Anleitungen aus dem Handbuch der KI. Was ihr bei den Inhalten oder Preisen ändert, steht spätestens nach einer Minute dort. Ausgeschaltete Fahrzeuge, Gebäude, Ausrüstungen und Lehrgänge haben dort keine Seite (ein Einsatz nennt sie höchstens noch ohne Link als Voraussetzung)
+- **Texte des Teams:** Schreib eigene Anleitungen, sie stehen in der Gruppe „Vom Team“. Suchst du beim Schreiben einen Eintrag aus, erscheint der Text als Hinweis auf dessen Seite, zum Beispiel bei einem Fahrzeug. Mit dem Haken bei „Für alle sichtbar“ bereitest du Texte in Ruhe vor
+- **Überraschungen:** Ein Haken bestimmt, ob bei Einsätzen steht, was nachgefordert werden kann und wozu sie sich ausweiten
+- **Öffnen und schließen:** Geschlossen zeigt das Wiki nur einen Hinweis, und Suchmaschinen nehmen es nicht auf
+- **Adresse:** Wie beim Forum, ab Werk „wiki.“ vor der Domain des Spiels. Wie du sie einrichtest, steht in der
+  [Installationsanleitung](../INSTALL.md#forum-auf-einer-eigenen-adresse)
+- **Discord:** Der Befehl `/wiki` schlägt direkt auf Discord nach und macht schon beim Tippen Vorschläge
+
 ### Pop-ups
 
 „Neues Pop-up“ legt eine Nachricht an, die bei allen Spielern als Fenster im Spiel aufgeht: sofort bei denen, die gerade spielen, bei den übrigen nach dem Anmelden, solange der Zeitraum läuft.

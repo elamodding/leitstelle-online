@@ -1,5 +1,33 @@
 # Changelog
 
+## 0.98.0
+
+Leitstelle-Live hat jetzt ein Wiki. Dort schlägst du jedes Fahrzeug, jedes Gebäude, jeden Lehrgang und jeden Einsatz nach, und alles ist miteinander verknüpft.
+
+Stand 2026-12-28.
+
+### Für Spieler
+
+Das Wiki ist eine eigene Webseite. Den Link findest du im Spiel links in der Leiste, sobald die Adresse eingerichtet ist. Lesen kannst du ohne Anmeldung, auch am Handy.
+
+- **Fahrzeuge:** Jede Seite zeigt Preis, Besatzung, Löschwasser und Pumpe, nötige Ausbildungen und in welchem Gebäude mit welcher Erweiterung du das Fahrzeug kaufst. Darunter steht, bei welchen Einsätzen es gebraucht wird
+- **Einsätze:** Zu jedem Einsatz siehst du Bedarf, Vergütung, Arbeitszeit, mögliche Orte und was du dafür gebaut haben musst. Bei jeder Anforderung stehen gleich die Fahrzeuge, die dazu passen. Auch mögliche Nachforderungen und Ausweitungen sind aufgeführt
+- **Gebäude:** Baukosten, Bauzeit und alle Erweiterungen, jeweils mit den Fahrzeugen, die sie freischalten
+- **Anhänger und Behälter:** Welche Fahrzeuge sie mitnehmen, was sie können und wo du sie kaufst
+- **Lehrgänge:** Schule, Dauer, Kosten, was vorher nötig ist und auf welchen Fahrzeugen die Ausbildung gebraucht wird
+- **Anleitungen:** Über 70 kurze Erklärungen von den ersten Schritten bis zur Verbundskasse, dazu eigene Texte des Teams
+- **Suchen und filtern:** Die Suche oben findet „lf20“ genauso wie „LF 20“. Jede Liste filterst du nach Organisation, Gruppe und Funktion und sortierst sie mit einem Klick auf die Spalte. So findest du zum Beispiel alle Einsätze, die eine Drehleiter brauchen, und darunter die mit den meisten Credits
+- **Immer aktuell:** Die Angaben kommen direkt aus dem Spiel. Ändert sich dort ein Preis oder kommt ein Fahrzeug dazu, steht es kurz darauf auch im Wiki
+- **Auf Discord nachschlagen:** Tipp „/wiki“ und ein Wort. Schon beim Schreiben kommen Vorschläge, und die Antwort zeigt das Wichtigste mit Link zur ganzen Seite
+
+### Für das Team
+
+Alles dazu steht im Admin-Panel unter „Kommunikation“ im neuen Reiter „Wiki“.
+
+- **Eigene Texte:** Schreib Anleitungen oder häng einen Hinweis an ein Fahrzeug, Gebäude oder einen Einsatz. Verborgene Texte sieht nur das Team
+- **Einstellen, was zu sehen ist:** Das Wiki lässt sich schließen, und Nachforderungen und Ausweitungen lassen sich ausblenden, falls sie eine Überraschung bleiben sollen
+- **Eigene Adresse:** Ab Werk „wiki.“ vor der Domain des Spiels. Du siehst, ob sie erreichbar ist, und kannst eine andere eintragen
+
 ## 0.97.0
 
 Das Ticketsystem ist rundum überarbeitet: Bilder mitschicken, selbst schließen, sehen, wer dran ist, und am Ende Sterne vergeben. Im Spiel, im Admin-Panel und auf Discord.

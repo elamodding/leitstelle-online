@@ -137,6 +137,7 @@ onBeforeUnmount(() => document.removeEventListener('click', outside))
     </NavGroup>
     <button v-if="own && (all || game.inboxUnread)" class="item" :aria-label="`Postfach, ${game.inboxUnread} ungelesen`" @click="game.dialog = { kind: 'inbox' }"><UiIcon name="mail" :size="20" /><span>Post</span><b v-if="game.inboxUnread">{{ game.inboxUnread }}</b></button>
     <a v-if="subsites.forum" class="item" :href="subsites.forum" target="_blank" rel="noopener" title="Das Forum in einem neuen Tab öffnen"><UiIcon name="chat" :size="20" /><span>Forum</span></a>
+    <a v-if="subsites.wiki" class="item" :href="subsites.wiki" target="_blank" rel="noopener" title="Das Wiki in einem neuen Tab öffnen"><UiIcon name="rules" :size="20" /><span>Wiki</span></a>
     <button
       class="item" data-guide="help" :aria-label="game.world.unreadTickets ? `Hilfe, ${game.world.unreadTickets} neue Antworten` : game.newsUnread ? 'Hilfe, Neuigkeiten ungelesen' : 'Hilfe'"
       @click="game.dialog = { kind: 'help', tab: game.world.unreadTickets ? 'tickets' : 'news' }"
