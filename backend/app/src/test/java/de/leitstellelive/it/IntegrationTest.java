@@ -13,6 +13,7 @@ import de.leitstellelive.content.Catalog.VehicleType;
 import de.leitstellelive.content.Catalog;
 import de.leitstellelive.core.GameSettings;
 import de.leitstellelive.missions.MissionService;
+import de.leitstellelive.quests.Holiday;
 import de.leitstellelive.routing.LatLon;
 import de.leitstellelive.routing.Route;
 import de.leitstellelive.routing.RoutingClient;
@@ -75,8 +76,18 @@ abstract class IntegrationTest {
     /** Fahrzeit der Testroute vor Anwendung der Geschwindigkeitsfaktoren. */
     volatile long travelMillis = 600;
 
+    /** Schaltet alle Feiertage ab, damit Missionen und Einsätze nicht vom Datum des Testlaufs abhängen. */
+    void holidaysOff() {
+        for (Holiday holiday : Holiday.values()) {
+            db.sql("INSERT INTO holiday_plans (holiday, plan_json) VALUES (:key, :plan::jsonb) ON CONFLICT (holiday) DO UPDATE SET plan_json = excluded.plan_json")
+                    .param("key", holiday.name()).param("plan", mapper.valueToTree(holiday.standard()).toString()).update();
+        }
+        db.sql("UPDATE holiday_plans SET plan_json = plan_json || '{\"enabled\": false}'").update();
+    }
+
     @BeforeEach
     void prepare() {
+        holidaysOff();
         Set<String> keys = redis.keys("leitstelle:rate:*");
         if (keys != null && !keys.isEmpty()) {
             redis.delete(keys);

@@ -59,8 +59,9 @@ public class HolidayAdminController {
     record PlanRequest(boolean enabled, int from, int to, boolean decoration, boolean falling,
                        @Min(value = 0, message = "Figuren kommen alle 10 bis 3600 Sekunden, 0 schaltet sie ab.")
                        @Max(value = 3600, message = "Figuren kommen alle 10 bis 3600 Sekunden, 0 schaltet sie ab.") int catchSeconds,
+                       @NotNull(message = "Der Anteil der Feiertagseinsätze fehlt.")
                        @Min(value = 0, message = "Der Anteil liegt zwischen 0 und 100 Prozent.")
-                       @Max(value = 100, message = "Der Anteil liegt zwischen 0 und 100 Prozent.") int missionPercent,
+                       @Max(value = 100, message = "Der Anteil liegt zwischen 0 und 100 Prozent.") Integer missionPercent,
                        @NotNull(message = "Die Missionen fehlen.") @Valid HolidayTrack quests) {
     }
 

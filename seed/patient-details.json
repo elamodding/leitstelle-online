@@ -1057,6 +1057,46 @@
       "profile": "awake",
       "minAge": 30,
       "maxAge": 82
+    },
+    "fest-notruf-held": {
+      "profile": "awake",
+      "minAge": 6,
+      "maxAge": 6
+    },
+    "fest-weihnacht-plaetzchen": {
+      "profile": "awake",
+      "minAge": 5,
+      "maxAge": 9
+    },
+    "fest-koenige-krone": {
+      "profile": "awake",
+      "minAge": 7,
+      "maxAge": 12
+    },
+    "fest-ostern-farbe": {
+      "profile": "awake",
+      "minAge": 6,
+      "maxAge": 45
+    },
+    "fest-halloween-vampir": {
+      "profile": "dazed",
+      "minAge": 90,
+      "maxAge": 110
+    },
+    "fest-halloween-mumie": {
+      "profile": "awake",
+      "minAge": 90,
+      "maxAge": 110
+    },
+    "fest-weihnacht-geschenkband": {
+      "profile": "awake",
+      "minAge": 50,
+      "maxAge": 75
+    },
+    "fest-einheit-karte": {
+      "profile": "awake",
+      "minAge": 30,
+      "maxAge": 62
     }
   }
 }

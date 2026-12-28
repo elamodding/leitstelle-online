@@ -1567,7 +1567,7 @@ erfolgreich abgeschlossenen Einsätze mit Vergütung während des Events.
   Rabatt gilt der höchste, je Vorlage der höchste `templateFactor`.
 - Der Zuschlag wird beim Entstehen des Einsatzes eingerechnet, bei Transporten beim Buchen.
 - Mit `area` gelten Einsatzrate und Vorlagen nur bei Wachen darin, Zuschlag, Rabatt und Belohnung überall.
-- Vorlagen mit Saison (`season`) entstehen nur, solange ein Event sie nennt.
+- Vorlagen mit Saison (`season`) entstehen nur, solange ein Event sie nennt oder der gleichnamige Feiertag läuft.
 
 ### POST /api/v1/events/{id}/claim
 
@@ -1831,7 +1831,7 @@ Zum Beginn entsteht ein gewöhnlicher Einsatz, und die erste Schicht wird alarmi
 
 | Endpunkt | Bedeutung |
 |---|---|
-| `GET /api/v1/missions/possible` | alle Einsätze mit dem, was dafür noch fehlt. `filter` = `READY`, `NEAR` (höchstens zwei fehlende Dinge) oder `ALL`, dazu `org`, `q` (Suche) und `offset`. Antwort `entries`, `total`, `ready`, `near`, `all` |
+| `GET /api/v1/missions/possible` | alle Einsätze mit dem, was dafür noch fehlt. `filter` = `READY`, `NEAR` (höchstens zwei fehlende Dinge) oder `ALL`, dazu `org`, `q` (Suche) und `offset`. Antwort `entries`, `total`, `ready`, `near`, `all`. Ein Feiertagseinsatz trägt in `holiday` den Namen des laufenden Feiertags, sonst `null` |
 | `POST /api/v1/missions/{id}/recall-surplus` | eigene Fahrzeuge heimschicken, die dort niemand mehr braucht. Antwort `{ "vehicles" }` |
 | `POST /api/v1/operations/checkpoint` | `{ "buildingId", "guard", "vehicles", "minutes" }`: Kontrollstelle in der Nähe der Wache. Antwort `{ "id" }`, ein Einsatz mit `special` = `CHECKPOINT` |
 | `POST /api/v1/operations/exercise` | `{ "buildingId", "template" }`: Übung nach einer Einsatzvorlage, ohne Credits. Antwort `{ "id" }`, `special` = `EXERCISE` |

@@ -153,6 +153,9 @@ class EconomyAndEventTest extends AdminFixtures {
         assertThat(IntStream.range(0, 2000).filter(i -> events.drawArea(List.of(munich, BERLIN)).isPresent()).count())
                 .isBetween(850L, 1150L);
         assertThat(IntStream.range(0, 100).noneMatch(i -> events.drawArea(List.of(munich)).isPresent())).isTrue();
+
+        save(admin, Map.of("templates", List.of(winter), "templateFactor", 3));
+        assertThat(events.isBoosted(winter, munich)).as("ohne Gebiet gilt es überall").isTrue();
     }
 
     @Test

@@ -262,8 +262,10 @@ public class MissionGenerator implements JobHandler {
         boolean strict = around.size() < generating(userId, all).size();
         // Ohne Gewässer in der Nähe gibt es zum Beispiel keinen Bootseinsatz. Dann kommt ein anderer dran.
         // Zuletzt genügt eine Adresse, sonst bekäme eine Flughafenwache ohne Flugplatz in der Nähe nie einen Einsatz.
+        // Einmal je Einsatz gewürfelt, sonst drückten Orte, die es hier nicht gibt, den Anteil des Feiertags.
+        double roll = ThreadLocalRandom.current().nextDouble(100);
         for (int i = 0; i <= ATTEMPTS; i++) {
-            Pick pick = pick(userId, usable, around, strict, free, counts, orgs);
+            Pick pick = pick(userId, usable, around, strict, free, counts, orgs, roll);
             if (pick == null) {
                 return Optional.empty();
             }
@@ -401,9 +403,10 @@ public class MissionGenerator implements JobHandler {
      * @param strict   nur Vorlagen, zu denen eine dieser Wachen passt
      * @param free     nur Vorlagen, für die eine dieser Wachen in Frage kommt
      * @param counts   Fahrzeuge, die den Einsatz schaffen müssen
+     * @param roll     0 bis 100, unter dem Anteil des Feiertags wird es ein Feiertagseinsatz
      */
     private Pick pick(long userId, List<StationProfile> usable, List<Building> around, boolean strict,
-                      List<Building> free, Predicate<Vehicle> counts, Set<String> orgs) {
+                      List<Building> free, Predicate<Vehicle> counts, Set<String> orgs, double roll) {
         List<Station> stations = stations(around);
         Fleet fleet = fleet(userId, counts);
         Map<String, Integer> boost = new HashMap<>();
@@ -429,11 +432,12 @@ public class MissionGenerator implements JobHandler {
                     near.forEach(b -> perStation.computeIfAbsent(b, k -> new LinkedHashMap<>()).put(t, weight(t)
                             * (boost.containsKey(t.key()) && gameEvents.isBoosted(t.key(), b.position()) ? boost.get(t.key()) : 1)));
                 });
-        // Der Feiertag bekommt seinen Anteil, egal wie viele gewöhnliche Vorlagen es gibt. Passt keine zum Fuhrpark, bleibt es beim Alltag.
+        // Der Feiertag bekommt genau seinen Anteil, egal wie viele gewöhnliche Vorlagen es gibt und was ein Event nennt.
+        // Passt nur eine der beiden Sorten zum Fuhrpark, kommt immer sie.
         if (!festive.isEmpty()) {
-            boolean special = ThreadLocalRandom.current().nextDouble(100) < holiday.percent()
-                    && perStation.values().stream().anyMatch(m -> m.keySet().stream().anyMatch(t -> festive.contains(t.key())));
-            perStation.values().forEach(m -> m.keySet().removeIf(t -> special != festive.contains(t.key()) && (special || !boost.containsKey(t.key()))));
+            Set<Boolean> kinds = perStation.values().stream().flatMap(m -> m.keySet().stream()).map(t -> festive.contains(t.key())).collect(Collectors.toSet());
+            boolean special = kinds.contains(true) && (kinds.size() == 1 || roll < holiday.percent());
+            perStation.values().forEach(m -> m.keySet().removeIf(t -> special != festive.contains(t.key())));
             perStation.values().removeIf(Map::isEmpty);
         }
         // Erst die Wache, dann der Einsatz: Sonst bekämen Wachen mit vielen verschiedenen Einsätzen fast alle. Wo ein Event

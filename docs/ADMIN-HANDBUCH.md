@@ -617,7 +617,7 @@ Recht `BOOSTERS`. Zu jedem Feiertag gehören ein Zeitraum, das Aussehen des Spie
 | Erster und letzter Tag | Tag und Monat, auch über den Jahreswechsel. Bei Ostern und Karneval zählen Tage vor oder nach dem Ostersonntag |
 | Deko, Fallendes | Girlande unter der Kopfzeile sowie Schnee, Feuerwerk, Blüten oder Ähnliches über der Seite. Spieler können beides für ihr Gerät abschalten |
 | Sekunden zwischen zwei Figuren | So oft taucht etwas zum Anklicken auf, solange ein Spieler dazu eine Mission offen hat. 0 für keine |
-| Anteil der Feiertagseinsätze | So viel Prozent der neuen Einsätze gehören zum Feiertag, Vorgabe 25. Mit 0 gibt es keine |
+| Anteil der Feiertagseinsätze | So viel Prozent der neuen Einsätze gehören zum Feiertag, Vorgabe 25, im Winter 0. Mit 0 gibt es keine. Läuft zugleich ein Event, teilen sich dessen bevorzugte Einsätze den Rest mit den gewöhnlichen |
 | Missionen und Bonus | Wie im Bereich „Missionen“, dazu das Ziel „Figuren anklicken“ |
 
 - Welche Einsätze an einem Feiertag kommen können, steht dort unter „Einsätze ansehen“. Jeder Spieler bekommt nur, was sein Fuhrpark schafft

@@ -11,6 +11,7 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -26,10 +27,8 @@ class HolidayPlanTest extends AdminFixtures {
     @Autowired
     private MissionGenerator generator;
 
-    /** Unabhängig vom Datum läuft kein Feiertag, bis ein Test einen einschaltet. */
     @BeforeEach
-    void allOff() {
-        holidaysOff();
+    void team() {
         admin = admin(Role.ADMIN);
     }
 
@@ -172,9 +171,15 @@ class HolidayPlanTest extends AdminFixtures {
         assertThat(santa.get("key").asText()).isEqualTo("fest-weihnacht-kamin");
         assertThat(santa.get("holiday").asText()).isEqualTo("Weihnachten");
 
+        ok(save("CHRISTMAS", today("CHRISTMAS").put("missionPercent", 50)));
+        assertThat(IntStream.range(0, 25).boxed().flatMap(i -> generated(player, 2).stream())).as("ein Teil, nicht alle").contains("null", "Weihnachten");
+
         ok(save("CHRISTMAS", today("CHRISTMAS").put("missionPercent", 0)));
         assertThat(generated(player, 5)).isNotEmpty().containsOnly("null");
         assertThat(save("CHRISTMAS", plan("CHRISTMAS").put("missionPercent", 101)).status()).isEqualTo(400);
+        ObjectNode old = plan("CHRISTMAS");
+        old.remove("missionPercent");
+        assertThat(save("CHRISTMAS", old).status()).as("Seite aus einer älteren Version").isEqualTo(400);
         for (JsonNode row : admin.get(PATH).body().get("holidays")) {
             assertThat(row.get("missions")).as(row.get("name").asText()).hasSizeGreaterThanOrEqualTo(3);
         }

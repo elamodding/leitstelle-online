@@ -63,8 +63,9 @@ public enum Holiday {
         return label;
     }
 
+    /** Hat die Saison eigene Einsätze an ihrem Feiertag? Der Winter ist ab Werk nur Gestaltung. */
     public static boolean isHoliday(String season) {
-        return all().anyMatch(h -> h.label.equalsIgnoreCase(season));
+        return all().anyMatch(h -> h.plan.missionPercent() > 0 && h.label.equalsIgnoreCase(season));
     }
 
     public boolean isMovable() {
