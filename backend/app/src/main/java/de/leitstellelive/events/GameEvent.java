@@ -15,11 +15,12 @@ import java.util.List;
  * @param templates       Vorlagen, die häufiger vorkommen, saisonale kommen nur so vor
  * @param templateFactor  um diesen Faktor häufiger
  * @param area            Vieleck, in dem Einsatzrate und Vorlagen gelten, {@code null} = überall
+ * @param announced       steht schon vor dem Beginn auf der News-Website
  * @param goal            Einsätze bis zur Belohnung, 0 = keine
  */
 public record GameEvent(long id, String name, String description, Theme theme, Instant startAt, Instant endAt,
                         int creditsPercent, int discountPercent, int ratePercent, List<String> templates,
-                        int templateFactor, List<LatLon> area, int goal, long rewardCredits) {
+                        int templateFactor, List<LatLon> area, int goal, long rewardCredits, boolean announced) {
 
     public enum Theme { NONE, WINTER, NEW_YEAR, CARNIVAL, EASTER, SUMMER, AUTUMN, HALLOWEEN, STORM }
 

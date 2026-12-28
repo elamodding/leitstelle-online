@@ -128,6 +128,11 @@ public class EventService {
         return db.sql("SELECT * FROM events ORDER BY end_at DESC, id DESC LIMIT 100").query(this::map).list();
     }
 
+    /** Was jeder wissen darf: begonnene Events und solche, die das Team vorher ankündigt. */
+    public List<GameEvent> open() {
+        return db.sql("SELECT * FROM events WHERE start_at <= now() OR announced ORDER BY start_at DESC, id DESC LIMIT 500").query(this::map).list();
+    }
+
     public Optional<GameEvent> find(long id) {
         return db.sql("SELECT * FROM events WHERE id = :id").param("id", id).query(this::map).optional();
     }
@@ -137,14 +142,14 @@ public class EventService {
     public long save(GameEvent event) {
         var statement = event.id() == 0 ? db.sql("""
                         INSERT INTO events (name, description, theme, start_at, end_at, credits_percent, discount_percent,
-                            rate_percent, templates_json, template_factor, area_json, goal, reward_credits)
+                            rate_percent, templates_json, template_factor, area_json, goal, reward_credits, announced)
                         VALUES (:name, :description, :theme, :start, :end, :credits, :discount, :rate, :templates::jsonb,
-                            :factor, :area::jsonb, :goal, :reward) RETURNING id""")
+                            :factor, :area::jsonb, :goal, :reward, :announced) RETURNING id""")
                 : db.sql("""
                         UPDATE events SET name = :name, description = :description, theme = :theme, start_at = :start,
                             end_at = :end, credits_percent = :credits, discount_percent = :discount,
                             rate_percent = :rate, templates_json = :templates::jsonb, template_factor = :factor,
-                            area_json = :area::jsonb, goal = :goal, reward_credits = :reward
+                            area_json = :area::jsonb, goal = :goal, reward_credits = :reward, announced = :announced
                         WHERE id = :id RETURNING id""").param("id", event.id());
         long id = statement.param("name", event.name()).param("description", event.description())
                 .param("theme", event.theme().name()).param("start", Sql.ts(event.startAt()))
@@ -152,7 +157,7 @@ public class EventService {
                 .param("discount", event.discountPercent()).param("rate", event.ratePercent())
                 .param("templates", json.write(event.templates())).param("factor", event.templateFactor())
                 .param("area", event.area() == null ? null : json.write(event.area()), Types.VARCHAR)
-                .param("goal", event.goal()).param("reward", event.rewardCredits()).query(Long.class).optional()
+                .param("goal", event.goal()).param("reward", event.rewardCredits()).param("announced", event.announced()).query(Long.class).optional()
                 .orElseThrow(() -> ApiException.notFound("Dieses Event gibt es nicht mehr."));
         jobs.schedule(WorldRefresh.JOB, id, event.startAt());
         jobs.schedule(WorldRefresh.JOB, id, event.endAt());
@@ -235,7 +240,7 @@ public class EventService {
                 GameEvent.Theme.valueOf(rs.getString("theme")), Sql.instant(rs, "start_at"), Sql.instant(rs, "end_at"),
                 rs.getInt("credits_percent"), rs.getInt("discount_percent"), rs.getInt("rate_percent"),
                 json.read(rs.getString("templates_json"), STRINGS), rs.getInt("template_factor"),
-                json.read(rs.getString("area_json"), POINTS), rs.getInt("goal"), rs.getLong("reward_credits"));
+                json.read(rs.getString("area_json"), POINTS), rs.getInt("goal"), rs.getLong("reward_credits"), rs.getBoolean("announced"));
     }
 
     private List<GameEvent> load() {

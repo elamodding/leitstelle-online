@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.99.0
+
+Leitstelle-Live hat jetzt eine eigene News-Seite. Dort stehen alle Updates, Events und Ankündigungen an einem Ort, auch für alle, die gerade nicht im Spiel sind.
+
+Stand 2026-12-28.
+
+### Für Spieler
+
+Den Link findest du im Spiel links in der Leiste, sobald die Adresse eingerichtet ist. Lesen kannst du ohne Anmeldung, auch am Handy.
+
+- **Updates:** Jede Version hat eine eigene Seite mit allem, was neu ist, ausführlich erklärt. Das reicht zurück bis zur allerersten Version. Unten kommst du mit einem Klick zum Update davor und danach
+- **Events:** Läuft gerade ein Event, steht es ganz oben, mit der Zeit, die noch bleibt. Auf seiner Seite liest du, was es bringt: mehr Credits, Rabatte, besondere Einsätze oder eine Belohnung. Manche Events kündigt das Team schon vorher an. Vergangene bleiben zum Nachlesen stehen
+- **Ankündigungen:** Artikel des Teams, jetzt auch mit Titelbild, Überschriften, Listen und Links. Wichtiges heftet das Team oben an. Dieselben Artikel liest du weiterhin im Spiel unter „Hilfe“
+- **Darüber reden:** Unter jeder Meldung führt ein Knopf ins Forum
+- **Nichts verpassen:** Nutzt du einen Feedreader, abonnierst du unten auf der Seite den RSS-Feed. Neue Meldungen kommen dann von selbst zu dir
+- **Auf Discord:** Kündigt der Bot ein Update oder einen Artikel an, führt ein Knopf direkt zur passenden Seite
+
+### Für das Team
+
+- **Artikel schreiben:** Wie bisher unter „Kommunikation“ → „Neuigkeiten“, jetzt mit Knöpfen für die Formatierung, Vorschau und Titelbild. Bei jedem Artikel legst du fest, ob er auch auf der News-Seite steht oder nur im Spiel und ob er oben angeheftet ist
+- **Events vorher ankündigen:** Beim Event gibt es dafür einen Haken. Ohne ihn erscheint es auf der News-Seite erst, wenn es beginnt
+- **Einstellungen der Seite:** Im selben Reiter klappst du „News-Website“ auf. Dort steht, ob die Adresse erreichbar ist, und du kannst eine andere eintragen oder die Seite schließen
+
 ## 0.98.0
 
 Leitstelle-Live hat jetzt ein Wiki. Dort schlägst du jedes Fahrzeug, jedes Gebäude, jeden Lehrgang und jeden Einsatz nach, und alles ist miteinander verknüpft.

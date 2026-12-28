@@ -11,7 +11,7 @@ class GameEventTest {
 
     private static GameEvent event(List<LatLon> area) {
         return new GameEvent(1, "Test", "", GameEvent.Theme.STORM, Instant.ofEpochSecond(100),
-                Instant.ofEpochSecond(200), 0, 0, 0, List.of(), 1, area, 0, 0);
+                Instant.ofEpochSecond(200), 0, 0, 0, List.of(), 1, area, 0, 0, false);
     }
 
     @Test

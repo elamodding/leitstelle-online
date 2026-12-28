@@ -77,7 +77,7 @@ export const TABS = {
     { key: 'einsaetze', label: 'Einsätze', words: 'eigene einsätze creator' }, { key: 'wortfilter', label: 'Wortfilter', words: 'schimpfwörter' },
   ],
   kommunikation: [
-    { key: 'ankuendigungen', label: 'Ankündigungen' }, { key: 'popups', label: 'Pop-ups', words: 'popup fenster nachricht an alle spieler' }, { key: 'neuigkeiten', label: 'Neuigkeiten' }, { key: 'nachrichten', label: 'Nachrichten' }, { key: 'newsletter', label: 'Newsletter' },
+    { key: 'ankuendigungen', label: 'Ankündigungen' }, { key: 'popups', label: 'Pop-ups', words: 'popup fenster nachricht an alle spieler' }, { key: 'neuigkeiten', label: 'Neuigkeiten', words: 'news website artikel bild anheften adresse subdomain feed' }, { key: 'nachrichten', label: 'Nachrichten' }, { key: 'newsletter', label: 'Newsletter' },
     { key: 'forum', label: 'Forum', words: 'bereiche themen discord adresse subdomain website' },
     { key: 'wiki', label: 'Wiki', words: 'anleitungen artikel hinweise nachschlagen adresse subdomain website' },
   ],

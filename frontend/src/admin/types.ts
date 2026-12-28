@@ -696,6 +696,7 @@ export interface SubsiteState {
 /** Verwaltung des Wikis, siehe WikiAdminController. `about` fehlt, wenn es den Eintrag zum Hinweis nicht mehr gibt. */
 export interface WikiDraft { title: string; text: string; subject: string | null; visible: boolean }
 export interface WikiArticle extends WikiDraft { id: number; updatedAt: string; updatedBy: string | null }
+export interface NewsSiteState { open: boolean; site: SubsiteState }
 export interface WikiState { options: { open: boolean; surprises: boolean }; articles: { article: WikiArticle; about: string | null }[]; site: SubsiteState }
 export interface WikiHits { section: string; title: string; total: number; entries: { path: string; title: string; name: string }[] }
 export interface ForumState {

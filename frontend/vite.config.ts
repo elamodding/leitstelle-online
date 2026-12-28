@@ -10,7 +10,7 @@ const subsites = {
   name: 'subsites',
   configureServer(server: ViteDevServer) {
     server.middlewares.use((request, _response, next) => {
-      const page = /^(forum|wiki)\./.exec(request.headers.host ?? '')?.[1]
+      const page = /^(forum|wiki|news)\./.exec(request.headers.host ?? '')?.[1]
       if (page && request.headers.accept?.includes('text/html') && !request.url?.startsWith('/api/')) request.url = `/${page}.html`
       next()
     })
@@ -19,7 +19,7 @@ const subsites = {
 
 export default defineConfig({
   plugins: [subsites, vue()],
-  build: { rollupOptions: { input: ['index.html', 'forum.html', 'wiki.html'] } },
+  build: { rollupOptions: { input: ['index.html', 'forum.html', 'wiki.html', 'news.html'] } },
   resolve: { alias: { '@': `${root}/frontend/src`, '@seed': `${root}/seed`, '@branding': `${root}/assets/branding` } },
   assetsInclude: ['**/*.geojson'],
   server: {

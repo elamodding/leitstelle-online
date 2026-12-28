@@ -19,6 +19,7 @@ const form = reactive({
   start: toLocalInput(e?.startAt ?? new Date().toISOString()),
   end: toLocalInput(e?.endAt ?? new Date(Date.now() + 2 * DAY).toISOString()),
   creditsPercent: e?.creditsPercent ?? 0, discountPercent: e?.discountPercent ?? 0, ratePercent: e?.ratePercent ?? 0,
+  announced: e?.announced ?? true,
   templates: [...(e?.templates ?? [])], templateFactor: e?.templateFactor ?? 5,
   regional: !!e?.area, area: [...(e?.area ?? [])] as Position[], goal: e?.goal ?? 0, rewardCredits: e?.rewardCredits ?? 0,
 })
@@ -72,6 +73,7 @@ async function save() {
         </label>
         <label class="field full">Beschreibung für die Spieler <textarea v-model="form.description" class="input" rows="3" maxlength="1000" /></label>
       </div>
+      <label class="check"><input v-model="form.announced" type="checkbox" /> Schon vor dem Beginn auf der News-Website ankündigen</label>
     </div>
     <div class="boxes">
       <section class="box">

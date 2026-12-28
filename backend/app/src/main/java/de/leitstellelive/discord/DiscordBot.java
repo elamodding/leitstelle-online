@@ -70,6 +70,7 @@ import de.leitstellelive.discord.DiscordSettings.Config;
 import de.leitstellelive.discord.DiscordSettings.Options;
 import de.leitstellelive.discord.DiscordSettings.Topic;
 import de.leitstellelive.milestones.MilestoneService;
+import de.leitstellelive.press.PressReader;
 import de.leitstellelive.realtime.Presence;
 import de.leitstellelive.rewards.RewardService;
 import de.leitstellelive.system.Changelog;
@@ -228,6 +229,7 @@ public class DiscordBot extends ListenerAdapter {
     private final DiscordAllianceChat allianceChat;
     private final DiscordForum forum;
     private final DiscordWiki wiki;
+    private final PressReader press;
     private final AtomicBoolean foruming = new AtomicBoolean();
     private final GameAddress address;
     private final ModerationNews moderationNews;
@@ -283,7 +285,7 @@ public class DiscordBot extends ListenerAdapter {
 
     DiscordBot(DiscordSettings settings, DiscordTickets tickets, DiscordTicketHelp ticketHelp, DiscordLinks links, DiscordRanks ranks, DiscordMirror mirror,
                DiscordModeration moderation, DiscordBase base, DiscordRooms rooms, DiscordLevels levels, DiscordGames games,
-               DiscordGiveaways giveaways, DiscordPulse pulse, DiscordCreators creatorList, DiscordTicketBoard ticketBoard, DiscordQuestions questions, DiscordAlliances alliances, DiscordAllianceChat allianceChat, DiscordForum forum, DiscordWiki wiki, GameAddress address, ModerationNews moderationNews, AllianceAds ads, MilestoneService milestones, RewardService rewards, TikTokFeed tiktok, JdbcClient db, Presence presence,
+               DiscordGiveaways giveaways, DiscordPulse pulse, DiscordCreators creatorList, DiscordTicketBoard ticketBoard, DiscordQuestions questions, DiscordAlliances alliances, DiscordAllianceChat allianceChat, DiscordForum forum, DiscordWiki wiki, PressReader press, GameAddress address, ModerationNews moderationNews, AllianceAds ads, MilestoneService milestones, RewardService rewards, TikTokFeed tiktok, JdbcClient db, Presence presence,
                ObjectMapper mapper, @Value("${app.discord-url}") String url,
                @Value("${app.discord-gateway}") String gateway, @Value("${app.version}") String version) {
         this.settings = settings;
@@ -293,6 +295,7 @@ public class DiscordBot extends ListenerAdapter {
         this.ranks = ranks;
         this.mirror = mirror;
         this.wiki = wiki;
+        this.press = press;
         this.moderation = moderation;
         this.base = base;
         this.rooms = rooms;
@@ -2003,7 +2006,7 @@ public class DiscordBot extends ListenerAdapter {
                         + "WHERE p.kind = 'news' AND p.ref = n.id::text) ORDER BY published_at LIMIT 5")
                 .param("since", java.sql.Timestamp.from(config.postsSince()))
                 .query((rs, i) -> new Article(rs.getLong(1), rs.getString(2), rs.getString(3))).list().forEach(a -> {
-                    send(channel, "📢 " + a.title, a.text, DiscordSetup.PING_NEWS);
+                    send(channel, "📢 " + a.title, a.text, DiscordSetup.PING_NEWS, press.articleLink(a.id).map(u -> Button.link(u, "Auf der Website lesen")).orElse(null));
                     posted("news", String.valueOf(a.id));
                 });
     }
@@ -2082,8 +2085,9 @@ public class DiscordBot extends ListenerAdapter {
         }
         // Übersprungene Versionen stehen mit in der Meldung, denn für sie gab es keine eigene.
         known.stream().max(ReleaseCheck::compare).ifPresent(last -> {
-            List<String> parts = Changelog.split(forPlayers(Changelog.join(Changelog.between(Changelog.read(), last, version))), 4000);
-            remember("release", version, () -> send(channel, "🚀 Version " + version + " ist da", parts.get(0), DiscordSetup.PING_UPDATES));
+            List<String> parts = Changelog.split(Changelog.forPlayers(Changelog.join(Changelog.between(Changelog.read(), last, version))), 4000);
+            remember("release", version, () -> send(channel, "🚀 Version " + version + " ist da", parts.get(0), DiscordSetup.PING_UPDATES,
+                    press.updateLink(version).map(u -> Button.link(u, "Alle Änderungen auf der Website")).orElse(null)));
             for (int i = 1; i < Math.min(parts.size(), RELEASE_PARTS); i++) {
                 send(channel, "Version " + version + ", Teil " + (i + 1), parts.get(i), null);
             }
@@ -2092,12 +2096,6 @@ public class DiscordBot extends ListenerAdapter {
             }
         });
         posted("release", version);
-    }
-
-    /** Lässt Abschnitte weg, die sich an Betreiber oder das Team richten. */
-    static String forPlayers(String notes) {
-        String result = notes.replaceAll("(?ms)^### Für (?:Betreiber|das Team)\\b.*?(?=^#{1,3} |\\z)", "").strip();
-        return result.isEmpty() ? "Der Server wurde aktualisiert." : result;
     }
 
     private void send(StandardGuildMessageChannel channel, String title, String text, String ping) {

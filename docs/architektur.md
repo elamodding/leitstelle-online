@@ -513,6 +513,8 @@ Das Forum läuft unter eigener Adresse und bekommt eine eigene Sitzung. `SignIn.
 
 Das Wiki hat keine eigenen Daten außer den Texten des Teams (`wiki_articles`). `WikiIndex` baut aus Inhalten, Preisen und Handbuch alle Einträge und hält sie eine Minute, `WikiPages` rechnet eine Seite beim Aufruf aus. Browser, Suchmaschinen (`WikiSite`) und Discord zeigen dasselbe Modell aus `Wiki`. Neue Websites neben dem Spiel stehen in `Subsites.KEYS` und in `SUBSITES` im Installer, ihre Seiten für Suchmaschinen baut `SubsitePages`, im Frontend teilen sie sich `src/site/`.
 
+Die News-Website (`press`) hat keine eigenen Daten. `PressReader` führt Änderungsliste, Events und die Artikel aus `news` zu einer Liste zusammen und baut sie bei jedem `WorldChanged` neu auf. `PressSite` liefert daraus HTML und den RSS-Feed.
+
 ### Audit
 
 `AuditService.log` verlangt eine laufende Transaktion (`Propagation.MANDATORY`): Änderung und Eintrag in

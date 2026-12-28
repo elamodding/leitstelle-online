@@ -44,8 +44,9 @@ public class Subsites {
 
     public static final String FORUM = "forum";
     public static final String WIKI = "wiki";
+    public static final String NEWS = "news";
     /** Alle Websites, die es gibt. Der Installer kennt dieselbe Liste. */
-    public static final List<String> KEYS = List.of(FORUM, WIKI);
+    public static final List<String> KEYS = List.of(FORUM, WIKI, NEWS);
     private static final Pattern ADDRESS = Pattern.compile("https?://[A-Za-z0-9.-]+(:\\d{1,5})?");
     private static final Duration KEEP = Duration.ofMinutes(30);
 

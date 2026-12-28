@@ -5,6 +5,7 @@ import { api } from '@/lib/api'
 import { formatDate } from '@/lib/format'
 import type { Article } from '@/lib/types'
 import BaseDialog from './BaseDialog.vue'
+import FormattedText from './FormattedText.vue'
 import GuidePanel from './GuidePanel.vue'
 import TicketPanel from './TicketPanel.vue'
 
@@ -38,7 +39,7 @@ watch(tab, (now) => now === 'news' && articles.value && game.markNewsRead())
       <article v-for="article in articles" :key="article.id">
         <h3>{{ article.title }}</h3>
         <p class="muted">{{ article.publishedAt && formatDate(article.publishedAt) }} · {{ article.author }}</p>
-        <p class="text">{{ article.text }}</p>
+        <FormattedText class="text" :text="article.text" />
       </article>
       <p v-if="articles && !articles.length" class="empty">Noch keine Neuigkeiten.</p>
     </template>
@@ -51,5 +52,5 @@ nav button { padding: 10px 14px; background: none; border: 0; border-bottom: 3px
 nav button[aria-pressed='true'] { border-color: var(--accent); color: #fff; font-weight: 600; }
 article { padding: 12px 14px; border-bottom: 1px solid var(--line); }
 h3 { font-size: 16px; }
-.text { margin-top: 6px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.text { margin-top: 6px; overflow-wrap: anywhere; }
 </style>

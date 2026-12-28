@@ -13,6 +13,7 @@ import WikiPanel from './communication/WikiPanel.vue'
 import MessageForm from './communication/MessageForm.vue'
 import NewsletterPanel from './communication/NewsletterPanel.vue'
 import NewsList from './communication/NewsList.vue'
+import NewsSitePanel from './communication/NewsSitePanel.vue'
 import PopupList from './communication/PopupList.vue'
 
 const admin = useAdmin()
@@ -32,6 +33,7 @@ onMounted(load)
     <ForumPanel v-if="tab === 'forum'" />
     <WikiPanel v-else-if="tab === 'wiki'" />
     <template v-else-if="data">
+      <NewsSitePanel v-if="tab === 'neuigkeiten'" />
       <AnnouncementList v-if="tab === 'ankuendigungen'" :items="data.announcements" @changed="load" />
       <PopupList v-else-if="tab === 'popups'" :items="data.popups" @changed="load" />
       <NewsList v-else-if="tab === 'neuigkeiten'" :items="data.news" @changed="load" />

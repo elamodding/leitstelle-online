@@ -1,14 +1,15 @@
 package de.leitstellelive.admin;
 
-import de.leitstellelive.ranks.RankService;
 import de.leitstellelive.admin.AuditService.Target;
+import de.leitstellelive.content.Images;
 import de.leitstellelive.core.ApiException;
 import de.leitstellelive.news.NewsService.Announcement;
 import de.leitstellelive.news.NewsService.Article;
 import de.leitstellelive.news.NewsService.Audience;
 import de.leitstellelive.news.NewsService;
-import de.leitstellelive.news.PopupService;
 import de.leitstellelive.news.PopupService.Popup;
+import de.leitstellelive.news.PopupService;
+import de.leitstellelive.ranks.RankService;
 import de.leitstellelive.users.SessionUser;
 import de.leitstellelive.users.UserService;
 import jakarta.validation.Valid;
@@ -20,6 +21,8 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.transaction.annotation.Transactional;
@@ -68,7 +71,7 @@ public class CommunicationController {
     record ArticleRequest(@NotBlank(message = "Die Überschrift fehlt.")
                           @Size(max = 120, message = "Die Überschrift ist zu lang.") String title,
                           @NotBlank(message = "Der Text fehlt.")
-                          @Size(max = 20_000, message = "Der Text ist zu lang.") String text, boolean published) {
+                          @Size(max = 20_000, message = "Der Text ist zu lang.") String text, boolean published, Boolean onSite, boolean pinned) {
     }
 
     /** @param names Empfänger bei ausgewählten Spielern, sonst leer */
@@ -179,7 +182,7 @@ public class CommunicationController {
                                @Valid @RequestBody ArticleRequest body) {
         Article before = id == 0 ? null : news.article(id).orElse(null);
         long saved = news.saveArticle(id, body.title.trim(), body.text.trim(), users.profile(admin.id()).name(),
-                body.published);
+                body.published, body.onSite == null || body.onSite, body.pinned);
         Article after = news.article(saved).orElseThrow();
         audit.log(admin, before == null ? "Neuigkeit angelegt" : "Neuigkeit geändert",
                 new Target("news", saved, after.title()), null, before, after);
@@ -193,6 +196,32 @@ public class CommunicationController {
                 .orElseThrow(() -> ApiException.notFound("Diesen Artikel gibt es nicht mehr."));
         news.deleteArticle(id);
         audit.log(admin, "Neuigkeit gelöscht", new Target("news", id, before.title()), null, before, null);
+    }
+
+    @PostMapping(value = "/news/{id}/image", consumes = {MediaType.IMAGE_PNG_VALUE, MediaType.IMAGE_JPEG_VALUE})
+    @Transactional
+    public Article picture(@AuthenticationPrincipal SessionUser admin, @PathVariable long id, @RequestBody byte[] image) {
+        Images.Encoded picture = Images.encode(image, 4, 1200, 1200);
+        return changePicture(admin, id, new NewsService.Picture(picture.mediaType(), picture.data()));
+    }
+
+    @DeleteMapping("/news/{id}/image")
+    @Transactional
+    public Article removePicture(@AuthenticationPrincipal SessionUser admin, @PathVariable long id) {
+        return changePicture(admin, id, null);
+    }
+
+    private Article changePicture(SessionUser admin, long id, NewsService.Picture picture) {
+        Article article = news.article(id).orElseThrow(() -> ApiException.notFound("Diesen Artikel gibt es nicht mehr."));
+        news.savePicture(id, picture);
+        audit.log(admin, picture == null ? "Bild einer Neuigkeit entfernt" : "Bild einer Neuigkeit gesetzt", new Target("news", id, article.title()), null);
+        return news.article(id).orElseThrow();
+    }
+
+    @GetMapping("/news/{id}/image")
+    ResponseEntity<byte[]> picture(@PathVariable long id) {
+        NewsService.Picture picture = news.picture(id).orElseThrow(() -> ApiException.notFound("Dieses Bild gibt es nicht mehr."));
+        return ResponseEntity.ok().contentType(MediaType.parseMediaType(picture.mediaType())).body(picture.data());
     }
 
     /** Nachricht ins Postfach, als Massenaktion. */

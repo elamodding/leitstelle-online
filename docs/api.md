@@ -1978,6 +1978,21 @@ Ortsdaten noch eingelesen werden.
 
 Verwaltung unter `/api/v1/admin/wiki` (Recht „Kommunikation“, die Adresse ändert nur `SYSTEM`): `GET`, `PUT /options`, `PUT /address`, `POST /address/check`, `GET /search?q=`, `POST /articles`, `PUT /articles/{id}`, `DELETE /articles/{id}`.
 
+## News-Website
+
+Öffentlich, ohne Anmeldung. Geschlossen antwortet alles außer der Übersicht mit 403. Der Stand im Speicher ist höchstens 30 Sekunden alt, Änderungen des Teams gelten sofort.
+
+| Endpunkt unter `/api/v1/news/web` | Bedeutung |
+|---|---|
+| `GET` | `open`, `game`, `forum`, `wiki`, `kinds` mit der Zahl der Einträge, `now` = laufende und angekündigte Events |
+| `GET /liste?art=&seite=` | Meldungen, neueste zuerst, angeheftete davor. `art`: `updates`, `events`, `ankuendigungen` oder leer |
+| `GET /{art}/{schluessel}` | Eine Meldung mit `text`, `facts`, `newer` und `older`. Der Schlüssel ist die Version oder beginnt mit der Nummer |
+| `GET /bild/{id}` | Titelbild eines Artikels |
+
+`GET /api/v1/site/news/**` liefert dieselben Seiten als HTML für Suchmaschinen, dazu `robots.txt`, `sitemap.xml` und `feed.xml` (RSS).
+
+Verwaltung unter `/api/v1/admin/news-site` (Recht „Kommunikation“, die Adresse ändert nur `SYSTEM`): `GET`, `PUT /options`, `PUT /address`, `POST /address/check`.
+
 ## Termine, Umfragen und Forum im Verbund
 
 Alles unter `/api/v1/alliance/board`. `GET` liefert Termine, Umfragen und Themen. Termine und Umfragen anlegen und löschen braucht das Recht `BOARD`, fremde Beiträge löschen `CHAT`.
@@ -2447,7 +2462,8 @@ Recht `COMMUNICATION`.
 | `DELETE /communication/announcements/{id}` | löschen |
 | `PUT /communication/popups/{id}` | Pop-up anlegen (`id` 0) oder ändern, mit `again` bekommen es alle noch einmal |
 | `DELETE /communication/popups/{id}` | löschen |
-| `PUT /communication/news/{id}` | `{ "title", "text", "published" }`, `id` 0 = neu |
+| `PUT /communication/news/{id}` | `{ "title", "text", "published", "onSite", "pinned" }`, `id` 0 = neu. Ohne `onSite` steht der Artikel auf der News-Website |
+| `POST`, `GET`, `DELETE /communication/news/{id}/image` | Titelbild als PNG oder JPEG bis 4 MB |
 | `DELETE /communication/news/{id}` | löschen |
 | `GET /communication/newsletter` | `overview` (`available`, `address`, `subscribers`, `readers`, `version`, `imprint`, `issues`) und `problem`, wenn der Versand stockt |
 | `POST /communication/newsletter` | `{ "subject", "text" }` an alle Abonnenten, Antwort `{ "count" }`. Ohne Mailversand oder Abonnenten: 409 |

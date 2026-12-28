@@ -2,6 +2,19 @@
 
 Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 
+## 0.99.0
+
+- **News-Website:** Sie läuft unter `news.` vor der Domain des Spiels, bei `spiel.example.de` also unter `news.spiel.example.de`. Eine andere Adresse tragt ihr unter „Kommunikation“ → „Neuigkeiten“ → „News-Website“ ein
+- **DNS:** Legt beim Anbieter der Domain einen A-Eintrag für die Adresse auf den Server an. Zeigt er schon vor dem Update dorthin, richtet das Update die Adresse mit ein. Sonst wählt ihr danach „Server und KI“ → „Domain und HTTPS“ → „Neu einrichten und reparieren“.
+  Hinter einem eigenen Proxy leitet ihr sie weiter wie das Spiel, an denselben Port
+- **Schon veröffentlichte Neuigkeiten** stehen nach dem Update auch auf der Website, und damit für alle ohne Anmeldung. Soll eine nur im Spiel bleiben, nehmt den Haken „Auch auf der News-Website zeigen“ heraus. Entwürfe erscheinen nie
+- **Schon geplante Events** werden nicht vorab angekündigt. Den Haken dafür setzt ihr beim Event. Bei neuen Events ist er gesetzt
+- **Sichtbar ab Werk:** Die Website ist geöffnet, und Suchmaschinen nehmen sie auf, sofern sie das Spiel aufnehmen dürfen
+- **Formatierung:** Texte von Neuigkeiten zeigen jetzt Überschriften, Listen und fette Stellen an. Steht in alten Artikeln zufällig ein Sternchen oder eine Raute am Zeilenanfang, sieht das anders aus als bisher
+- **Impressum und Datenschutzerklärung** müssen auch von der News-Website aus erreichbar sein. Sie setzt nur ein technisch nötiges Cookie und verlangt keine Anmeldung
+- Titelbilder liegen in der Datenbank und damit in den Backups. Das Spiel verkleinert sie auf höchstens 1200 Pixel
+- Die Datenbankmigration V160 läuft automatisch
+
 ## 0.98.0
 
 - **Wiki:** Es läuft unter `wiki.` vor der Domain des Spiels, bei `spiel.example.de` also unter `wiki.spiel.example.de`. Eine andere Adresse tragt ihr unter „Kommunikation“ → „Wiki“ ein

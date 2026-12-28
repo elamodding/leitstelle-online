@@ -25,7 +25,7 @@ DONE_MARK="$ETC/installed"
 UPDATE_STATE="$ETC/update-laeuft"
 SITE=/etc/nginx/sites-available/leitstelle-live
 # Weitere Websites des Spiels, jede unter einer eigenen Subdomain. Das Backend kennt dieselbe Liste (Subsites).
-SUBSITES=(forum wiki)
+SUBSITES=(forum wiki news)
 DB=leitstelle_live
 # Spiel, Routing, Datenbank und Redis, nur auf diesem Rechner erreichbar.
 INTERNAL_PORTS='8080 8990 5432 6379'

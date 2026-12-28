@@ -34,9 +34,18 @@ public class NewsService {
     public record Banner(long id, String text, Level level) {
     }
 
-    /** @param publishedAt {@code null} bei Entwürfen */
-    public record Article(long id, String title, String text, String author, Instant publishedAt, Instant updatedAt) {
+    /**
+     * @param publishedAt {@code null} bei Entwürfen
+     * @param onSite      steht auch auf der News-Website, @param pinned dort ganz oben
+     * @param imageAt     Stand des Titelbilds, {@code null} ohne Bild
+     */
+    public record Article(long id, String title, String text, String author, Instant publishedAt, Instant updatedAt, boolean onSite, boolean pinned, Instant imageAt) {
     }
+
+    public record Picture(String mediaType, byte[] data) {
+    }
+
+    private static final String ARTICLES = "SELECT n.*, i.updated_at AS image_at FROM news n LEFT JOIN news_images i ON i.news_id = n.id ";
 
     /** Ist das Konto {@code u} gemeint? {@code n} ist die Ankündigung oder das Pop-up. */
     static final String MEANT = "(n.audience = 'ALL' OR n.audience = 'ALLIANCE' AND n.alliance_id = (SELECT m.alliance_id FROM alliance_members m WHERE m.user_id = u.id) "
@@ -112,8 +121,27 @@ public class NewsService {
 
     /** Veröffentlichte Artikel, neueste zuerst. */
     public List<Article> published() {
-        return db.sql("SELECT * FROM news WHERE published_at IS NOT NULL ORDER BY published_at DESC, id DESC LIMIT 30")
+        return db.sql(ARTICLES + "WHERE n.published_at IS NOT NULL ORDER BY n.published_at DESC, n.id DESC LIMIT 30")
                 .query(NewsService::article).list();
+    }
+
+    /** Was die News-Website davon zeigt, neueste zuerst. */
+    public List<Article> onSite() {
+        return db.sql(ARTICLES + "WHERE n.published_at IS NOT NULL AND n.on_site ORDER BY n.published_at DESC, n.id DESC LIMIT 1000").query(NewsService::article).list();
+    }
+
+    public Optional<Picture> picture(long id) {
+        return db.sql("SELECT media_type, data FROM news_images WHERE news_id = :id").param("id", id).query((rs, i) -> new Picture(rs.getString(1), rs.getBytes(2))).optional();
+    }
+
+    /** @param picture {@code null} nimmt das Bild weg */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void savePicture(long id, Picture picture) {
+        db.sql("DELETE FROM news_images WHERE news_id = :id").param("id", id).update();
+        if (picture != null) {
+            db.sql("INSERT INTO news_images (news_id, media_type, data) VALUES (:id, :type, :data)").param("id", id).param("type", picture.mediaType).param("data", picture.data).update();
+        }
+        events.publishEvent(new WorldChanged());
     }
 
     /** Zeitpunkt der letzten Veröffentlichung, daran erkennt der Client Ungelesenes. */
@@ -123,23 +151,23 @@ public class NewsService {
     }
 
     public List<Article> articles() {
-        return db.sql("SELECT * FROM news ORDER BY published_at DESC NULLS FIRST, id DESC LIMIT 200")
+        return db.sql(ARTICLES + "ORDER BY n.published_at DESC NULLS FIRST, n.id DESC LIMIT 200")
                 .query(NewsService::article).list();
     }
 
     public Optional<Article> article(long id) {
-        return db.sql("SELECT * FROM news WHERE id = :id").param("id", id).query(NewsService::article).optional();
+        return db.sql(ARTICLES + "WHERE n.id = :id").param("id", id).query(NewsService::article).optional();
     }
 
     /** Beim ersten Veröffentlichen zählt der Zeitpunkt, spätere Korrekturen lassen ihn stehen. */
     @Transactional(propagation = Propagation.MANDATORY)
-    public long saveArticle(long id, String title, String text, String author, boolean publish) {
-        var statement = id == 0 ? db.sql("INSERT INTO news (title, text, author, published_at) VALUES (:title, :text, "
+    public long saveArticle(long id, String title, String text, String author, boolean publish, boolean onSite, boolean pinned) {
+        var statement = id == 0 ? db.sql("INSERT INTO news (title, text, on_site, pinned, author, published_at) VALUES (:title, :text, :onSite, :pinned, "
                         + ":author, CASE WHEN :publish THEN now() END) RETURNING id").param("author", author)
-                : db.sql("UPDATE news SET title = :title, text = :text, updated_at = now(), "
+                : db.sql("UPDATE news SET title = :title, text = :text, on_site = :onSite, pinned = :pinned, updated_at = now(), "
                         + "published_at = CASE WHEN :publish THEN coalesce(published_at, now()) END "
                         + "WHERE id = :id RETURNING id").param("id", id);
-        long saved = statement.param("title", title).param("text", text).param("publish", publish).query(Long.class)
+        long saved = statement.param("title", title).param("text", text).param("publish", publish).param("onSite", onSite).param("pinned", pinned).query(Long.class)
                 .optional().orElseThrow(() -> ApiException.notFound("Diesen Artikel gibt es nicht mehr."));
         events.publishEvent(new WorldChanged());
         return saved;
@@ -160,6 +188,6 @@ public class NewsService {
 
     private static Article article(ResultSet rs, int row) throws SQLException {
         return new Article(rs.getLong("id"), rs.getString("title"), rs.getString("text"), rs.getString("author"),
-                Sql.instant(rs, "published_at"), Sql.instant(rs, "updated_at"));
+                Sql.instant(rs, "published_at"), Sql.instant(rs, "updated_at"), rs.getBoolean("on_site"), rs.getBoolean("pinned"), Sql.instant(rs, "image_at"));
     }
 }

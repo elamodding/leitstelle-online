@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import de.leitstellelive.core.GameEvents.WorldChanged;
 import de.leitstellelive.discord.DiscordBot;
 import de.leitstellelive.discord.DiscordLinks;
 import de.leitstellelive.it.FakeDiscord.Call;
@@ -19,6 +20,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.test.util.ReflectionTestUtils;
 
@@ -34,6 +36,8 @@ class DiscordTest extends AdminFixtures {
     String gateway;
     @Value("${app.tiktok-url}")
     String tiktokUrl;
+    @Autowired
+    ApplicationEventPublisher publisher;
     @Autowired
     DiscordLinks links;
     @Autowired
@@ -290,16 +294,21 @@ class DiscordTest extends AdminFixtures {
                 + "('Wartung am Abend', 'Um 22 Uhr', 'Team', now())").update();
         Object running = ReflectionTestUtils.getField(bot, "version");
         ReflectionTestUtils.setField(bot, "version", "0.48.0");
+        settings.set("sites.news.address", "https://news.example.org");
+        settings.set("sites.news.shown", "ON");
+        publisher.publishEvent(new WorldChanged());
         try {
             ReflectionTestUtils.invokeMethod(bot, "post");
             ReflectionTestUtils.invokeMethod(bot, "post");
         } finally {
+            settings.set("sites.news.address", "");
+            settings.set("sites.news.shown", "AUTO");
             ReflectionTestUtils.setField(bot, "version", running);
             db.sql("DELETE FROM news WHERE title IN ('Früher', 'Wartung am Abend')").update();
         }
 
-        assertThat(posts("ankündigungen")).singleElement().satisfies(m -> assertThat(m.toString()).contains("Wartung am Abend"));
-        assertThat(posts("updates")).singleElement().satisfies(m -> assertThat(m.toString()).contains("ist da", "Version 0.48.0", "Version 0.47.0")
+        assertThat(posts("ankündigungen")).singleElement().satisfies(m -> assertThat(m.toString()).contains("Wartung am Abend", "https://news.example.org/ankuendigungen/"));
+        assertThat(posts("updates")).singleElement().satisfies(m -> assertThat(m.toString()).contains("ist da", "Version 0.48.0", "Version 0.47.0", "https://news.example.org/updates/0.48.0")
                 .doesNotContain("Version 0.46.0"));
     }
 
