@@ -861,10 +861,11 @@ Unter „Kommunikation“ → „Forum“. Es ist eine eigene Webseite, die Spie
 Unter „Betrieb“ → „Spendenseite“, nur für den Owner. Die Seite sammelt freiwillige Spenden mit echtem Geld und verspricht keine Gegenleistung im Spiel.
 
 - **Text:** Warum ihr um Spenden bittet und wofür ihr sie braucht, mit Formatierung und Vorschau
-- **Wege zum Spenden:** Bis zu acht, jeder mit Namen und entweder einer Adresse beim Anbieter oder Angaben wie einer Bankverbindung. Die Reihenfolge auf der Seite ist dieselbe wie hier
+- **PayPal:** Client-ID und Secret kommen aus einer App im Entwicklerbereich von PayPal. Das Secret zeigt das Spiel danach nie wieder an, auch nicht im Audit-Log. Du legst fest, welcher Name auf der Bezahlseite steht und welche Beträge vorgeschlagen werden. „Testumgebung“ braucht eigene Zugangsdaten. „Entfernen“ löscht den Zugang
+- **Andere Wege zum Spenden:** Bis zu acht, jeder mit Namen und entweder einer Adresse beim Anbieter oder Angaben wie einer Bankverbindung. Die Reihenfolge auf der Seite ist dieselbe wie hier
 - **Empfänger:** Wer das Geld bekommt. Der Haken für Spendenquittungen ist nur richtig, wenn der Empfänger als gemeinnützig anerkannt ist. Ohne ihn steht auf der Seite, dass es keine gibt. Impressum und Datenschutzerklärung stehen unten auf der Seite, sobald du sie unter „Impressum und Datenschutz“ veröffentlicht hast. Die Felder hier brauchst du nur, wenn sie woanders liegen
-- **Ziel:** Freiwillig. Den Stand tragt ihr von Hand nach, denn das Spiel sieht keine Zahlungen. Auf der Seite steht dazu ein Tag. Ohne Angabe ist es der heutige
-- **Öffnen:** Geht erst mit Empfänger und mindestens einem Weg. Solange die Seite geschlossen ist, fehlt der Link im Spiel
+- **Ziel:** Freiwillig. Den Stand tragt ihr von Hand nach, denn das Spiel speichert keine Zahlungen. Auf der Seite steht dazu ein Tag. Ohne Angabe ist es der heutige
+- **Öffnen:** Geht erst mit Empfänger und mindestens einem Weg, PayPal zählt mit. Solange die Seite geschlossen ist, fehlt der Link im Spiel
 - **Adresse:** Ab Werk „donation.“ vor der Domain des Spiels, eingerichtet wird sie wie beim Forum
 
 Jede Änderung steht mit ihrem Inhalt im Audit-Log, also auch eine Bankverbindung oder Anschrift. Lesen können sie dort alle mit dem Recht für das Audit-Log.

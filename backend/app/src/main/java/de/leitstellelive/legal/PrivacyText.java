@@ -2,6 +2,7 @@ package de.leitstellelive.legal;
 
 import de.leitstellelive.core.GameSettings;
 import de.leitstellelive.discord.DiscordSettings;
+import de.leitstellelive.donations.PayPal;
 import de.leitstellelive.legal.LegalPages.Draft;
 import de.leitstellelive.legal.LegalPages.Imprint;
 import de.leitstellelive.mail.Mailer;
@@ -23,7 +24,7 @@ import org.springframework.stereotype.Component;
 class PrivacyText {
 
     /** Was gerade eingeschaltet ist. Davon hängen die Abschnitte ab. */
-    record Services(boolean mail, boolean google, boolean discord, boolean discordLogin, String ai, boolean speech, boolean youtube, boolean forum, boolean donations) {
+    record Services(boolean mail, boolean google, boolean discord, boolean discordLogin, String ai, boolean speech, boolean youtube, boolean forum, boolean donations, boolean paypal) {
 
         /** Für die Anzeige im Admin-Bereich. */
         List<String> names() {
@@ -36,6 +37,7 @@ class PrivacyText {
             add(names, youtube, "Videos von YouTube");
             add(names, forum, "Forum");
             add(names, donations, "Spendenseite");
+            add(names, paypal, "Spenden mit PayPal");
             return names;
         }
 
@@ -53,8 +55,9 @@ class PrivacyText {
     private final SpeechSettings speech;
     private final List<IdentityProvider> providers;
     private final LoginSettings login;
+    private final PayPal paypal;
 
-    PrivacyText(GameSettings settings, Mailer mailer, DiscordSettings discord, AiSettings ai, SpeechSettings speech, List<IdentityProvider> providers, LoginSettings login) {
+    PrivacyText(GameSettings settings, Mailer mailer, DiscordSettings discord, AiSettings ai, SpeechSettings speech, List<IdentityProvider> providers, LoginSettings login, PayPal paypal) {
         this.settings = settings;
         this.mailer = mailer;
         this.discord = discord;
@@ -62,6 +65,7 @@ class PrivacyText {
         this.speech = speech;
         this.providers = providers;
         this.login = login;
+        this.paypal = paypal;
     }
 
     Services services() {
@@ -69,7 +73,7 @@ class PrivacyText {
         boolean bot = discord.connected();
         return new Services(mailer.available(), providers.stream().anyMatch(p -> p.key().equals("GOOGLE") && p.ready()), bot, bot && discord.hasSecret() && login.current().discord(),
                 ai.current().active() ? provider(ai.current().url()) : null, speech.current().active(),
-                settings.getBoolean("feature.playerVideos") && settings.getBoolean("feature.youtubeVideos"), settings.getBoolean("forum.open"), settings.getBoolean("donation.open"));
+                settings.getBoolean("feature.playerVideos") && settings.getBoolean("feature.youtubeVideos"), settings.getBoolean("forum.open"), settings.getBoolean("donation.open"), settings.getBoolean("donation.open") && paypal.ready());
     }
 
     private static String provider(String url) {
@@ -197,9 +201,12 @@ class PrivacyText {
         }
         if (on.donations) {
             part(text, "Spenden", """
-                    Spenden sind freiwillig und laufen über den Anbieter, den du auf der Spendenseite wählst. Bezahlt wird dort, es gilt seine Datenschutzerklärung. Das Spiel erfährt nicht, wer gespendet hat, und verbindet Spenden nicht mit Spielerkonten. Als Empfänger sehen wir aber die Angaben, die der Anbieter oder die Bank uns zeigt, meist Name, Betrag und Verwendungszweck. Wir bewahren sie so lange auf, wie es das Steuerrecht verlangt.
+                    Spenden sind freiwillig und laufen über den Anbieter, den du auf der Spendenseite wählst. Bezahlt wird dort, es gilt seine Datenschutzerklärung. Das Spiel speichert nicht, wer gespendet hat, und verbindet Spenden nicht mit Spielerkonten. Als Empfänger sehen wir aber die Angaben, die der Anbieter oder die Bank uns zeigt, meist Name, Betrag und Verwendungszweck. Wir bewahren sie so lange auf, wie es das Steuerrecht verlangt.
 
-                    Rechtsgrundlage ist Art. 6 Abs. 1 Buchst. b und c DSGVO.""");
+                    Rechtsgrundlage ist Art. 6 Abs. 1 Buchst. b und c DSGVO.""" + (on.paypal ? """
+
+
+                    Spendest du mit PayPal, schickt unser Server den Betrag dorthin, und du bestätigst die Zahlung auf der Seite von PayPal. Danach meldet PayPal unserem Server, ob sie angekommen ist. Dabei nennt PayPal auch deinen Namen und deine E-Mail-Adresse, der Server speichert sie nicht. Anbieter ist die PayPal (Europe) S.à r.l. et Cie, S.C.A., Luxemburg. Datenschutzerklärung von PayPal: https://www.paypal.com/de/legalhub/paypal/privacy-full""" : ""));
         }
         String abroad = abroad(on);
         if (!abroad.isEmpty()) {
@@ -242,6 +249,9 @@ class PrivacyText {
         }
         if (on.speech) {
             names.add("ElevenLabs");
+        }
+        if (on.paypal) {
+            names.add("PayPal");
         }
         return String.join(", ", names);
     }

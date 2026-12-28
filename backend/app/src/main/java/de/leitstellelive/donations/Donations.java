@@ -12,8 +12,8 @@ import java.util.regex.Pattern;
 import org.springframework.stereotype.Service;
 
 /**
- * Freiwillige Spenden mit echtem Geld. Bezahlt wird beim jeweiligen Anbieter: Das Spiel nimmt kein Geld entgegen, speichert nichts über Spenden und gibt
- * dafür keine Gegenleistung. Deshalb gibt es hier auch keine Verbindung zu Spielerkonten.
+ * Freiwillige Spenden mit echtem Geld. Das Geld geht über den jeweiligen Anbieter direkt an den Empfänger. Das Spiel speichert nichts
+ * über Spenden und gibt dafür keine Gegenleistung. Deshalb gibt es hier auch keine Verbindung zu Spielerkonten.
  */
 @Service
 public class Donations {
@@ -44,11 +44,13 @@ public class Donations {
     private final GameSettings settings;
     private final Json json;
     private final LegalPages legal;
+    private final PayPal paypal;
 
-    Donations(GameSettings settings, Json json, LegalPages legal) {
+    Donations(GameSettings settings, Json json, LegalPages legal, PayPal paypal) {
         this.settings = settings;
         this.json = json;
         this.legal = legal;
+        this.paypal = paypal;
     }
 
     public boolean open() {
@@ -72,8 +74,8 @@ public class Donations {
         if (open && clean.operator.isEmpty()) {
             throw ApiException.badRequest("Trag ein, wer das Geld bekommt. Vorher lässt sich die Seite nicht öffnen.");
         }
-        if (open && clean.ways.isEmpty()) {
-            throw ApiException.badRequest("Trag mindestens einen Weg zum Spenden ein. Vorher lässt sich die Seite nicht öffnen.");
+        if (open && clean.ways.isEmpty() && !paypal.ready()) {
+            throw ApiException.badRequest("Richte PayPal ein oder trag mindestens einen anderen Weg zum Spenden ein. Vorher lässt sich die Seite nicht öffnen.");
         }
         settings.set(KEY, clean);
         settings.set("donation.open", open);

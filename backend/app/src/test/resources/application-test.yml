@@ -20,6 +20,8 @@ app:
   discord-url: http://127.0.0.1:${TEST_PORTS:1899}3/api
   google-token-url: http://127.0.0.1:${TEST_PORTS:1899}6/token
   google-user-url: http://127.0.0.1:${TEST_PORTS:1899}6/user
+  paypal-url: http://127.0.0.1:${TEST_PORTS:1899}7
+  paypal-test-url: http://127.0.0.1:${TEST_PORTS:1899}8
   discord-gateway: ws://127.0.0.1:${TEST_PORTS:1899}4
   tiktok-url: http://127.0.0.1:${TEST_PORTS:1899}5
   task-requests: ${TEST_TASKS:target/tasks}/requests

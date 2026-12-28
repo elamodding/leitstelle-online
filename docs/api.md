@@ -1998,9 +1998,14 @@ Verwaltung unter `/api/v1/admin/wiki` (Recht „Kommunikation“, die Adresse ä
 
 ## Spendenseite
 
-`GET /api/v1/donation` ist öffentlich und liefert `open`, `game`, `forum` und, solange die Seite geöffnet ist, `page` mit `text`, `operator`, `receipts`, `imprint`, `privacy`, `ways` und `goal`. `GET /api/v1/site/donation/**` liefert sie als HTML für Suchmaschinen, dazu `robots.txt` und `sitemap.xml`.
+`GET /api/v1/donation` ist öffentlich und liefert `open`, `game`, `forum` und, solange die Seite geöffnet ist, `page` mit `text`, `operator`, `receipts`, `imprint`, `privacy`, `ways` und `goal`. Ist PayPal eingeschaltet, kommt `paypal` mit `test`, `amounts` (ganze Euro), `least` und `most` (Cent) dazu. `GET /api/v1/site/donation/**` liefert sie als HTML für Suchmaschinen, dazu `robots.txt` und `sitemap.xml`.
 
-Verwaltung unter `/api/v1/admin/donation`, nur für den Owner: `GET`, `PUT` mit `open` und `page`, `PUT /address`, `POST /address/check`. Beträge sind ganze Euro. Der Tag des Stands (`goal.asOf`) ist ohne Angabe heute und nie in der Zukunft.
+| Öffentlicher Endpunkt | Bedeutung |
+|---|---|
+| `POST /api/v1/donation/paypal` | `{ "cents": 1250 }`, Antwort `{ "url" }` = Seite bei PayPal. Höchstens 10 in 10 Minuten je Adresse |
+| `POST /api/v1/donation/paypal/finish` | `{ "order" }` aus `token` der Rückkehradresse. Bucht ab und antwortet mit `status` (`DONE`, `PENDING`, `DECLINED`, `OPEN`, `ACTION`), `cents` und bei `ACTION` der `url` für die Freigabe bei PayPal. Wiederholen ist erlaubt, 503 heißt „noch einmal versuchen“ |
+
+Verwaltung unter `/api/v1/admin/donation`, nur für den Owner: `GET`, `PUT` mit `open` und `page`, `PUT /paypal` mit `active`, `test`, `clientId`, `secret` (leer = behalten), `brand` und `amounts`, `DELETE /paypal`, `PUT /address`, `POST /address/check`. Beträge sind ganze Euro. Der Tag des Stands (`goal.asOf`) ist ohne Angabe heute und nie in der Zukunft.
 
 ## News-Website
 

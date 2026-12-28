@@ -3,6 +3,7 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import FormatField from '@/components/FormatField.vue'
 import { adminApi } from '../api'
 import AddressBox from '../components/AddressBox.vue'
+import DonationPayPal from '../components/DonationPayPal.vue'
 import HelpNote from '../components/HelpNote.vue'
 import PageTitle from '../components/PageTitle.vue'
 import { useAdmin } from '../store'
@@ -34,6 +35,10 @@ async function refreshSite() {
   const fresh = await admin.attempt(adminApi.donation)
   if (fresh && state.value) state.value.site = fresh.site
 }
+/** Der angefangene Text bleibt auch hier stehen. */
+function paypalSaved(fresh: DonationState) {
+  if (state.value) state.value = { ...state.value, paypal: fresh.paypal }
+}
 async function save() {
   const { open, goal, ...page } = form
   let fresh: DonationState | undefined
@@ -52,8 +57,9 @@ function move(index: number, by: number) {
   <section class="page">
     <div class="page-head"><PageTitle /><span v-if="state" class="tag" :class="state.open ? 'tag-good' : 'tag-bad'">{{ state.open ? 'geöffnet' : 'geschlossen' }}</span></div>
     <template v-if="state">
-      <HelpNote>Echtes Geld, freiwillig und ohne Gegenleistung im Spiel. Bezahlt wird beim Anbieter, den du hier einträgst. Das Spiel nimmt kein Geld entgegen und speichert nicht, wer spendet. Ändern kann die Seite nur der Owner. Jede Änderung steht mit ihrem Inhalt im Audit-Log, das auch andere im Team lesen dürfen.</HelpNote>
+      <HelpNote>Echtes Geld, freiwillig und ohne Gegenleistung im Spiel. Bezahlt wird bei PayPal oder einem anderen Anbieter, den du hier einträgst. Das Spiel speichert nicht, wer spendet. Ändern kann die Seite nur der Owner. Jede Änderung steht mit ihrem Inhalt im Audit-Log, das auch andere im Team lesen dürfen.</HelpNote>
       <AddressBox :site="state.site" :save="adminApi.donationAddress" :check="adminApi.checkDonation" @saved="refreshSite" @checked="state.site = $event" />
+      <DonationPayPal :state="state" @saved="paypalSaved" />
       <form class="parts" :inert="busy" @submit.prevent="save">
         <section class="box">
           <h2>Text</h2>
@@ -61,11 +67,11 @@ function move(index: number, by: number) {
         </section>
 
         <section class="box">
-          <h2>Wege zum Spenden</h2>
-          <p v-if="!form.ways.length" class="empty">Noch kein Weg. Trag zum Beispiel deinen PayPal-Link oder eine Bankverbindung ein.</p>
+          <h2>Andere Wege zum Spenden</h2>
+          <p v-if="!form.ways.length" class="empty">Noch kein anderer Weg. Hier passt zum Beispiel eine Bankverbindung hin. Ist PayPal oben eingeschaltet, brauchst du keinen.</p>
           <fieldset v-for="(way, i) in form.ways" :key="i">
             <legend>{{ way.title || `Weg ${i + 1}` }}</legend>
-            <label class="field">Name <input v-model="way.title" class="input" maxlength="60" required placeholder="PayPal" /></label>
+            <label class="field">Name <input v-model="way.title" class="input" maxlength="60" required placeholder="Überweisung" /></label>
             <label class="field">Adresse beim Anbieter <input v-model="way.url" class="input" type="url" maxlength="300" placeholder="https://" /></label>
             <label class="field">Angaben zum Abschreiben, zum Beispiel Kontoinhaber, IBAN und Verwendungszweck <textarea v-model="way.text" class="input" rows="3" maxlength="1000" /></label>
             <div class="actions">
@@ -89,7 +95,7 @@ function move(index: number, by: number) {
 
         <section class="box">
           <h2>Ziel</h2>
-          <p class="muted">Freiwillig. Den Stand trägst du von Hand nach, denn das Spiel sieht keine Zahlungen. Auf der Seite steht dazu, von welchem Tag er ist. Änderst du den Betrag, gilt er ab heute, wenn du keinen anderen Tag einträgst.</p>
+          <p class="muted">Freiwillig. Den Stand trägst du von Hand nach, auch bei PayPal, denn das Spiel speichert keine Zahlungen. Auf der Seite steht dazu, von welchem Tag er ist. Änderst du den Betrag, gilt er ab heute, wenn du keinen anderen Tag einträgst.</p>
           <label class="field">Zielbetrag in Euro, 0 für kein Ziel <input v-model.number="form.goal.target" class="input" type="number" min="0" max="1000000" step="1" required /></label>
           <template v-if="form.goal.target > 0">
             <label class="field">Wofür <input v-model="form.goal.title" class="input" maxlength="60" required placeholder="Serverkosten im Januar" /></label>

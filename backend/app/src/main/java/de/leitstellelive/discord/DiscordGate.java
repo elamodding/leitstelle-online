@@ -92,7 +92,7 @@ public class DiscordGate extends OncePerRequestFilter {
         }
         return path.startsWith("/api/v1/") && !path.equals("/api/v1/config") && !path.startsWith("/api/v1/site/") && !path.equals("/api/v1/me")
                 && !path.equals(NewsletterController.UNSUBSCRIBE)
-                && !path.equals("/api/v1/forum") && !path.startsWith("/api/v1/forum/") && !path.startsWith("/api/v1/wiki") && !path.startsWith("/api/v1/news/web") && !path.equals("/api/v1/donation") && !path.equals("/api/v1/discord") && !path.startsWith("/api/v1/discord/")
+                && !path.equals("/api/v1/forum") && !path.startsWith("/api/v1/forum/") && !path.startsWith("/api/v1/wiki") && !path.startsWith("/api/v1/news/web") && !path.startsWith("/api/v1/donation") && !path.equals("/api/v1/discord") && !path.startsWith("/api/v1/discord/")
                 && !path.startsWith("/api/v1/auth/") && !path.startsWith("/api/v1/icons/")
                 && !path.startsWith("/api/v1/admin/");
     }
