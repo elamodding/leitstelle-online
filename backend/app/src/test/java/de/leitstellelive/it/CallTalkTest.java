@@ -41,8 +41,12 @@ class CallTalkTest extends AllianceFixtures {
     void startProvider() throws IOException {
         provider = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         provider.createContext("/v1/chat/completions", exchange -> {
-            requests.incrementAndGet();
-            sent = mapper.readTree(mapper.readTree(exchange.getRequestBody()).at("/messages/1/content").asText());
+            String asked = mapper.readTree(exchange.getRequestBody()).at("/messages/1/content").asText();
+            // Offene Tickets anderer Tests fragen dieselbe KI, gezählt werden nur Notrufe.
+            if (asked.contains("\"gespraech\"")) {
+                requests.incrementAndGet();
+                sent = mapper.readTree(asked);
+            }
             byte[] body = mapper.writeValueAsString(Map.of("choices", List.of(Map.of("finish_reason", "stop",
                     "message", Map.of("content", mapper.writeValueAsString(answer)))))).getBytes(StandardCharsets.UTF_8);
             exchange.sendResponseHeaders(status, body.length);
