@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.fasterxml.jackson.databind.JsonNode;
 import de.leitstellelive.buildings.BuildingService.Building;
 import de.leitstellelive.buildings.BuildingService;
+import de.leitstellelive.content.Catalog;
 import de.leitstellelive.content.Catalog.MissionTemplate;
 import de.leitstellelive.content.Catalog.PersonGroup;
 import de.leitstellelive.missions.MissionGenerator;
@@ -22,6 +23,8 @@ class EquipmentTest extends StaffFixtures {
     MissionGenerator generator;
     @Autowired
     BuildingService buildings;
+    @Autowired
+    Catalog catalog;
 
     /** Feuerwache mit einem Löschfahrzeug und fertigen Erweiterungen, ohne deren Bauzeit abzuwarten. */
     private long fireStation(Client player, String... extensions) {
@@ -78,6 +81,30 @@ class EquipmentTest extends StaffFixtures {
             equipped(player, station, "ab-ruest");
         }
         assertThat(equip(player, station, "ab-ruest").status()).isEqualTo(409);
+    }
+
+    /** Der Ortsverband hat eigene Plätze für Anhänger. Der Mehrzweckanhänger steht weiter bei seinem Zugfahrzeug. */
+    @Test
+    void theReliefStationHoldsMoreTrailers() {
+        Client player = rich();
+        long station = building(player, "thw-ortsverband", "Ortsverband");
+        built(station, "tz1-notversorgung");
+        equipped(player, station, "thw-anh-nea-50");
+        assertThat(equip(player, station, "thw-anh-nea-50").status()).isEqualTo(409);
+        built(station, "tz1-notversorgung", "thw-anhaenger-stellplatz-1", "thw-anhaenger-stellplatz-2", "thw-anhaenger-stellplatz-3");
+        for (int i = 0; i < 4; i++) {
+            equipped(player, station, "thw-anh-nea-50");
+        }
+        assertThat(equip(player, station, "thw-anh-nea-50").status()).isEqualTo(409);
+        // Ein Stellplatz allein schaltet keine Fachgruppe frei.
+        assertThat(equip(player, station, "thw-anh-nea-200").status()).isEqualTo(409);
+        var type = catalog.buildingTypes().stream().filter(t -> t.key().equals("thw-ortsverband")).findFirst().orElseThrow();
+        assertThat(catalog.equipmentTypes().stream().filter(e -> List.of("thw-anh-ov", "thw-anh-egs", "thw-anh-lima").contains(e.key())))
+                .hasSize(3).noneMatch(type::needsBay);
+        // Kein Schlüssel wie bei der Feuerwache, sonst kämen an den Ortsverband Einsätze für Anhänger der Feuerwehr.
+        var fire = catalog.buildingTypes().stream().filter(t -> t.key().equals("feuerwache")).findFirst().orElseThrow();
+        assertThat(type.extensions().stream().map(Catalog.Extension::key).filter(k -> k.contains("anhaenger")))
+                .hasSize(6).doesNotContainAnyElementsOf(fire.extensions().stream().map(Catalog.Extension::key).toList());
     }
 
     @Test

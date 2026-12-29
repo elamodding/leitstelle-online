@@ -141,6 +141,6 @@ export function stageArt(e: BuildingExtension): StageArt {
   if (types.length && types.every((t) => /nea-/.test(t))) return 'power'
   if (some(/boot/)) return 'boat'
   if (some(/^ab-/)) return 'container'
-  if (e.bays.length && some(/^anh-/)) return 'trailer'
+  if (e.bays.length && (some(/^anh-/) || types.every((t) => /^thw-anh-/.test(t)))) return 'trailer'
   return e.slots || e.bays.length ? 'garage' : 'house'
 }
