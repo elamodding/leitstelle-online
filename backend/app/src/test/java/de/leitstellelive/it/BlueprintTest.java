@@ -604,6 +604,78 @@ class BlueprintTest extends IntegrationTest {
         assertThat(state).containsExactly("false 07:00", "false immer", "true immer");
     }
 
+    private static Map<String, Object> mark(String callsign, boolean reserve) {
+        return Map.of("callsign", callsign, "reserve", reserve);
+    }
+
+    private List<String> callsigns() {
+        return db.sql("SELECT callsign FROM vehicles WHERE user_id = :id ORDER BY id").param("id", player.id).query(String.class).list();
+    }
+
+    @Test
+    void theListNamesTheVehicles() {
+        JsonNode lines = read("""
+                Freiwillige Feuerwehr Musterstadt
+                Florian Musterstadt 1/46-1 - HLF 20/16 - MAN TGM
+                2x LF 20 KatS
+                Florian Musterstadt 1/33-1 - DLA(K) 23/12 (Reserve, Rotation mit 33-02)
+                """).get("lines");
+        assertThat(lines.findValues("callsigns").stream().map(JsonNode::toString)).containsExactly("[\"Florian Musterstadt 1/46-1\"]", "[]", "[\"Florian Musterstadt 1/33-1\"]");
+    }
+
+    @Test
+    void vehiclesOfThePlanGetTheirCallsigns() {
+        money(50_000_000);
+        // Die Reserve kommt zuletzt und behält dabei ihren Namen. Ohne Angabe vergibt das Spiel einen.
+        begin(0, plan(Map.of("key", "lf-20", "count", 4, "marks", List.of(mark("Florian Musterstadt 1/44-9", true), mark(" Florian Musterstadt 1/44-1 ", false), mark("  ", false)))));
+        work(8);
+        assertThat(callsigns()).hasSize(4).startsWith("Florian Musterstadt 1/44-1").endsWith("Florian Musterstadt 1/44-9").doesNotContain("", "  ");
+        assertThat(db.sql("SELECT callsign_own FROM vehicles WHERE user_id = :id ORDER BY id").param("id", player.id).query(Boolean.class).list()).containsExactly(true, false, false, true);
+        assertThat(player.post("/api/v1/blueprints", Map.of("name", "X", "keep", 0, "plan", plan(Map.of("key", "lf-20", "count", 1, "marks", List.of(mark("x".repeat(61), false)))))).status()).isEqualTo(400);
+        assertThat(player.post("/api/v1/blueprints", Map.of("name", "X", "keep", 0, "plan", plan(Map.of("key", "lf-20", "count", 1, "marks", List.of(mark("a\u0007b", false)))))).status()).isEqualTo(400);
+    }
+
+    @Test
+    void callsignsArePlannedAheadAndFiltered() {
+        List<String> words = settings.getStrings("moderation.words");
+        settings.set("moderation.words", List.of("quatschwort"));
+        try {
+            Map<String, Object> bad = Map.of("name", "X", "keep", 0, "plan", plan(Map.of("key", "lf-20", "count", 1, "marks", List.of(mark("Florian Quatschwort 1", false)))));
+            assertThat(player.post("/api/v1/blueprints", bad).body().toString()).contains("Florian Quatschwort 1");
+            assertThat(player.post("/api/v1/blueprints/sites", Map.of("start", bad)).status()).isEqualTo(400);
+            Map<String, Object> good = Map.of("name", "X", "keep", 0, "plan", plan(Map.of("key", "lf-20", "count", 1, "marks", List.of(mark("Florian Musterstadt 1", false)))));
+            assertThat(ok(player.post("/api/v1/blueprints/sites", Map.of("start", good))).findValuesAsText("callsign")).containsExactly("Florian Musterstadt 1");
+        } finally {
+            settings.set("moderation.words", words);
+        }
+    }
+
+    /** Beim THW gibt es jeden Namen nur einmal. Ein vergebener hält den Plan nicht auf. */
+    @Test
+    void aTakenReliefCallsignDoesNotStopThePlan() {
+        money(50_000_000);
+        String name = "Heros Musterstadt 22/" + player.id;
+        Client other = player();
+        db.sql("UPDATE users SET credits = 50000000 WHERE id = :id").param("id", other.id).update();
+        Map<String, Object> wish = Map.of("type", "thw-ortsverband", "volunteer", false, "lat", BERLIN.lat(), "lon", BERLIN.lon(),
+                "items", List.of(Map.of("key", "gkw", "count", 1, "marks", List.of(mark(name, false)))));
+        assertThat(ok(player.post("/api/v1/blueprints/draft", wish)).get("taken")).isEmpty();
+        ok(other.post("/api/v1/blueprints", Map.of("name", "Fremde Wache", "keep", 0, "plan", wish)));
+        begin(0, wish);
+        for (int i = 0; i < 8; i++) {
+            db.sql("UPDATE jobs SET run_at = now() WHERE type = 'building.construction'").update();
+            eventually().until(() -> db.sql("SELECT count(*) FROM constructions c JOIN buildings b ON b.id = c.building_id WHERE b.user_id IN (:id, :other)").param("id", player.id).param("other", other.id)
+                    .query(Long.class).single() == 0);
+            db.sql("UPDATE blueprints SET next_at = now() - make_interval(secs => CASE WHEN user_id = :other THEN 60 ELSE 0 END)").param("other", other.id).update();
+            blueprints.advance();
+        }
+        assertThat(db.sql("SELECT callsign FROM vehicles WHERE user_id = :id").param("id", other.id).query(String.class).list()).containsExactly(name);
+        assertThat(callsigns()).hasSize(1).doesNotContain(name);
+        assertThat(db.sql("SELECT count(*) FROM blueprints WHERE user_id = :id").param("id", player.id).query(Long.class).single()).isZero();
+        assertThat(ok(player.get("/api/v1/inbox")).toString()).contains("Funkrufnamen des THW").contains(name);
+        assertThat(ok(player.post("/api/v1/blueprints/draft", wish)).get("taken").get(0).asText()).isEqualTo(name);
+    }
+
     /** Die neuen Fachgruppen passen mit allem, was dazugehört, in einen Ortsverband. */
     @Test
     void theNewReliefUnitsFitTogether() {

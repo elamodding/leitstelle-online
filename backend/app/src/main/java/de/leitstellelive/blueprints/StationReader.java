@@ -37,8 +37,9 @@ class StationReader {
      * @param sure  eindeutig erkannt, nicht nur über eine Sammelbezeichnung wie „LF“
      * @param duty  Dienstzeiten aus der Liste, {@code null} = rund um die Uhr
      * @param note  was der Spieler zum Dienst wissen soll, sonst {@code null}
+     * @param callsigns Funkrufnamen aus der Zeile, höchstens einer je Fahrzeug, leer ohne
      */
-    record Line(String text, String key, int count, boolean sure, DutyHours duty, boolean reserve, String note) {
+    record Line(String text, String key, int count, boolean sure, DutyHours duty, boolean reserve, String note, List<String> callsigns) {
     }
 
     /**
@@ -61,7 +62,7 @@ class StationReader {
      * @param full   die Wörter mit den Klammern zum Dienst, falls der Typ nur dort steht: „1/83-1 (RTW, 24 h)“
      * @param likely sieht nach einem Fahrzeug aus, auch wenn keines passt
      */
-    private record Entry(String text, List<String> words, List<String> full, int count, boolean likely, LineTimes times, Section section) {
+    private record Entry(String text, List<String> words, List<String> full, int count, boolean likely, LineTimes times, Section section, List<String> callsigns) {
     }
 
     /** Was eine Überschrift über den Dienst aller Fahrzeuge darunter sagt: „Reserve:“, „Springerfahrzeuge:“, „Außer Dienst:“. */
@@ -322,8 +323,9 @@ class StationReader {
             boolean retired = line.duty == Duty.RETIRED || RETIRED.matcher(row).find();
             List<String> words = retired ? List.of() : tokens(FORMER.matcher(rest).replaceAll(" "));
             List<String> full = retired ? List.of() : tokens(FORMER.matcher(LineTimes.withoutOthers(DRIVE.matcher(row).replaceAll(" "))).replaceAll(" "));
-            return new Entry(row.length() > 120 ? row.substring(0, 119) + "…" : row, words, full, Math.max(1, Math.min(MAX_COUNT, count)),
-                    line.duty != Duty.RETIRED && VEHICLE_LIKE.matcher(row).find(), LineTimes.of(row).below(line.duty == Duty.RESERVE, line.duty == Duty.JUMP), line.section);
+            int pieces = Math.max(1, Math.min(MAX_COUNT, count));
+            return new Entry(row.length() > 120 ? row.substring(0, 119) + "…" : row, words, full, pieces,
+                    line.duty != Duty.RETIRED && VEHICLE_LIKE.matcher(row).find(), LineTimes.of(row).below(line.duty == Duty.RESERVE, line.duty == Duty.JUMP), line.section, ListedCallsigns.of(row, pieces));
         }).toList();
     }
 
@@ -415,7 +417,7 @@ class StationReader {
             }
             if (hit != null || entry.likely || within) {
                 String text = within ? section.form.label() + " " + entry.text : entry.text;
-                result.add(new Line(text, hit == null ? null : hit.key, entry.count, hit != null && hit.sure, entry.times.duty(), entry.times.reserve(), entry.times.note()));
+                result.add(new Line(text, hit == null ? null : hit.key, entry.count, hit != null && hit.sure, entry.times.duty(), entry.times.reserve(), entry.times.note(), entry.callsigns));
             }
             if (result.size() >= MAX_LINES) {
                 break;

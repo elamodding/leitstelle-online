@@ -527,7 +527,7 @@ Die News-Website (`press`) hat keine eigenen Daten. `PressReader` führt Änderu
 
 `AuditService.log` verlangt eine laufende Transaktion (`Propagation.MANDATORY`): Änderung und Eintrag in
 `admin_audit_log` entstehen gemeinsam. Beim Löschen eines Kontos entfernt `forget` Name und Werte aus den
-Einträgen zu diesem Spieler.
+Einträgen zu diesem Spieler. `clear` löscht Einträge auf Wunsch des Owners und hinterlässt selbst einen.
 
 ### Aufträge und Massenaktionen
 

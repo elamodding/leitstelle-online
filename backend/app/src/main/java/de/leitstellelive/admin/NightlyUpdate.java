@@ -24,7 +24,8 @@ public class NightlyUpdate {
     private static final Logger log = LoggerFactory.getLogger(NightlyUpdate.class);
     private static final ZoneId ZONE = ZoneId.of("Europe/Berlin");
     private static final int MAX_NIGHTS = 3;
-    private static final String ACTION = "Update nachts von selbst gestartet";
+    /** An diesen Einträgen im Audit-Log erkennt das Spiel, wie oft es eine Version schon versucht hat. */
+    static final String ACTION = "Update nachts von selbst gestartet";
 
     private final GameSettings settings;
     private final ReleaseCheck releases;

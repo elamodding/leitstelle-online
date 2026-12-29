@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.110.0
+
+Übernimmst du eine echte Wache, bekommen ihre Fahrzeuge jetzt genau die Funkrufnamen aus deiner Liste.
+
+Stand 2026-12-29.
+
+### Für Spieler
+
+- **Echte Funkrufnamen beim Übernehmen:** Steht in der eingefügten Liste „Florian Musterstadt 1/46-1 - HLF 20“, heißt das Fahrzeug im Spiel danach auch „Florian Musterstadt 1/46-1“. Bisher hat das Spiel den Namen überlesen und einen eigenen vergeben
+  - Das klappt mit allen üblichen Kennwörtern, etwa Florian, Rettung, Akkon, Heros oder Christoph, und auch, wenn nur die Nummer wie „1/83-1“ dasteht
+  - Der Name wird genau so übernommen, wie er in der Liste steht
+- **Vor dem Kauf ändern:** Im Vergleich hat jedes Fahrzeug ein eigenes Feld „Funkrufname“. Dort trägst du ein, was du möchtest. Bei „2x RTW“ gibt es zwei Felder, für jedes Fahrzeug eins
+  - Lässt du ein Feld leer, vergibt das Spiel wie bisher einen passenden Namen
+  - Steht ein Name mehrmals in deinem Plan, weist dich das Spiel darauf hin
+  - Im letzten Schritt vor dem Bauen siehst du noch einmal alle Fahrzeuge mit ihrem Namen
+- **Auch bei vorgeplanten Wachen:** Planst du die Wache nur vor, bleiben die Funkrufnamen gespeichert und lassen sich später noch ändern
+- **Besonderheit beim THW:** Funkrufnamen des THW gibt es im ganzen Spiel nur einmal. Hat schon jemand denselben, siehst du das vor dem Kauf. Änderst du ihn nicht, bekommt das Fahrzeug einen freien Namen, und der Bauplan läuft trotzdem weiter
+- **Anhänger und Behälter:** Sie haben im Spiel keinen Funkrufnamen, deshalb gibt es dort kein Feld
+
+### Für das Team
+
+- **Audit-Log leeren:** Der Owner kann das Audit-Log im Admin-Bereich jetzt leeren, ganz oder nur Einträge, die älter als 30 Tage, 90 Tage oder ein Jahr sind. Vorher fragt das Spiel nach, denn die Einträge sind danach endgültig weg. Wer wann geleert hat, bleibt im Log stehen
+
 ## 0.109.0
 
 Auf der Spendenseite kannst du jetzt direkt mit PayPal spenden, sobald wir sie öffnen.

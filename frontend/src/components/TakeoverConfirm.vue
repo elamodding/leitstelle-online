@@ -3,7 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import { useGame } from '@/game'
 import { api } from '@/lib/api'
 import { formatNumber } from '@/lib/format'
-import { marksText, takeover, wishOf } from '@/lib/takeover'
+import { marksText, namedIn, takeover, wishOf } from '@/lib/takeover'
 import type { StationDraft } from '@/lib/types'
 import { useBlueprints, useSites } from '@/lists'
 import BaseDialog from './BaseDialog.vue'
@@ -29,6 +29,11 @@ const marks = computed(() => {
   if (!takeover.value || !draft.value) return ''
   const planned = new Set(draft.value.items.map((i) => i.key))
   return marksText({ ...wishOf(takeover.value), items: wishOf(takeover.value).items.filter((i) => planned.has(i.key) && game.vehicleTypes.some((t) => t.key === i.key)) }, nameOf)
+})
+const vehicleKeys = computed(() => new Set(game.vehicleTypes.map((t) => t.key)))
+const named = computed(() => {
+  const planned = new Set(draft.value?.items.map((i) => i.key))
+  return takeover.value ? namedIn(wishOf(takeover.value)).filter((n) => planned.has(n.key) && vehicleKeys.value.has(n.key)) : []
 })
 const wish = () => ({ ...wishOf(takeover.value!), lat: props.position.lat, lon: props.position.lon })
 
@@ -78,6 +83,11 @@ async function start() {
           <h3>Fahrzeuge und Ausrüstung</h3>
           <p>{{ draft.items.map((i) => `${i.count > 1 ? `${i.count} × ` : ''}${nameOf(i.key)}`).join(', ') }}</p>
           <p v-if="marks" class="muted">{{ marks }}. Das stellt der Plan nach dem Kauf von selbst ein.</p>
+          <details v-if="named.length" class="signs">
+            <summary>{{ named.length === 1 ? 'Ein Fahrzeug bekommt' : `${named.length} Fahrzeuge bekommen` }} den Funkrufnamen aus deiner Liste</summary>
+            <ul><li v-for="(n, i) in named" :key="i">{{ n.callsign }} <span class="muted">{{ nameOf(n.key) }}</span></li></ul>
+          </details>
+          <p v-if="draft.taken?.length" class="note">Diese Funkrufnamen gibt es im Spiel schon, beim THW ist jeder einmalig: {{ draft.taken.join(', ') }}. Die Fahrzeuge bekommen stattdessen einen freien. Willst du andere, gehe zurück zum Vergleich.</p>
         </section>
         <TakeoverSummary :type="type" :draft="draft" />
         <p>Jetzt bezahlst du nur das Gebäude. Alles Weitere kauft und baut der Plan von selbst, einzeln und zum normalen Preis, auch wenn du nicht spielst. Fehlen Credits, wartet er. Du kannst ihn jederzeit anhalten oder abbrechen, Gebautes bleibt.</p>
@@ -101,5 +111,8 @@ async function start() {
 h3 { margin: 0 0 6px; font-size: 16px; }
 label { display: grid; gap: 5px; font-weight: 600; }
 .input { font-weight: 400; }
+.signs { margin-top: 6px; }
+.signs summary { cursor: pointer; }
+.signs ul { display: grid; gap: 2px; margin: 6px 0 0; padding-left: 18px; }
 .note { padding: 10px 12px; background: var(--surface-2); border-left: 3px solid var(--accent); }
 </style>

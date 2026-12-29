@@ -1496,6 +1496,8 @@ export interface ReadLine {
   duty?: DutyHours
   reserve?: boolean
   note?: string
+  /** Funkrufnamen aus der Zeile, höchstens einer je Fahrzeug. */
+  callsigns?: string[]
 }
 /** Was der Server aus der Beschreibung einer echten Wache gelesen hat. `staffing`: VOLUNTEER, PROFESSIONAL oder der Schlüssel einer Art der Wache. */
 export interface StationReading {
@@ -1519,6 +1521,8 @@ export interface StationWish {
 export interface VehicleMark {
   days?: DutyDay[]
   reserve: boolean
+  /** Ohne vergibt das Spiel einen Funkrufnamen. */
+  callsign?: string
 }
 /** Ausgerechneter Bauplan. `first` ist sofort fällig, `works` und `goods` nach und nach. `minutes` ohne Booster. */
 export interface StationDraft {
@@ -1533,6 +1537,8 @@ export interface StationDraft {
   trainings: { key: string; count: number }[]
   /** Was vorher noch zu tun ist. */
   notice?: string
+  /** Funkrufnamen des THW, die es im Spiel schon gibt. Ihre Fahrzeuge bekommen einen anderen. */
+  taken?: string[]
 }
 /** Laufender Bauplan einer Wache. */
 export interface Blueprint {

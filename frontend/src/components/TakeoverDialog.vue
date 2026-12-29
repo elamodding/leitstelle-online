@@ -7,7 +7,7 @@ import { isUnfinished } from '@/lib/construction'
 import { formatNumber } from '@/lib/format'
 import { ORG_NAMES } from '@/lib/orgs'
 import { dutyText } from '@/lib/duty'
-import { choicesFor, fromReading, isLink, MAX_ITEMS, newLine, takeover, totalOf, wishOf, type CompareLine } from '@/lib/takeover'
+import { choicesFor, doubled, fromReading, isLink, MAX_CALLSIGN, MAX_ITEMS, newLine, takeover, totalOf, wishOf, type CompareLine } from '@/lib/takeover'
 import type { Org, StationDraft } from '@/lib/types'
 import { staffingNames } from '@/lib/volunteers'
 import BaseDialog from './BaseDialog.vue'
@@ -77,6 +77,21 @@ watch(wish, (w, _, stop) => {
 
 /** Dienstzeit und Reserve gibt es nur für Fahrzeuge, nicht für Anhänger und Behälter. */
 const isVehicle = (key: string) => game.vehicleTypes.some((t) => t.key === key)
+const pieces = (l: CompareLine) => Math.max(0, Math.min(MAX_ITEMS, Math.round(l.count) || 0))
+function callSign(l: CompareLine, i: number, value: string) {
+  const signs = [...(l.callsigns ?? [])]
+  signs[i] = value
+  l.callsigns = Array.from(signs, (s) => s ?? '')
+}
+/** Nur Fahrzeuge haben einen Funkrufnamen. */
+const twice = computed(() => (wish.value ? doubled({ ...wish.value, items: wish.value.items.filter((i) => isVehicle(i.key)) }) : new Set<string>()))
+const taken = computed(() => new Set(draft.value?.taken ?? []))
+function signNote(l: CompareLine, i: number) {
+  const sign = l.callsigns?.[i]?.trim() ?? ''
+  if (!sign) return ''
+  if (taken.value.has(sign)) return 'Gibt es im Spiel schon. Beim THW ist jeder Funkrufname einmalig, sonst vergibt das Spiel einen freien.'
+  return twice.value.has(sign) ? 'Steht hier mehrmals.' : ''
+}
 const service = (l: CompareLine) => [l.duty?.days.length ? dutyText(l.duty) : 'rund um die Uhr', l.reserve && 'Reserve'].filter(Boolean).join(', ')
 
 /** Weitere Ausbauten, die zu keinem Fahrzeug gehören. */
@@ -104,9 +119,9 @@ function choosePlace() {
 <template>
   <BaseDialog title="Echte Wache übernehmen" wide @close="emit('close')">
     <form v-if="!plan" id="takeover" class="body" @submit.prevent="read()">
-      <p>Füge die Fahrzeugliste einer echten Wache ein, zum Beispiel von ihrer Website oder aus einer Wachen-Datenbank: eine Zeile je Fahrzeug, Anhänger oder Abrollbehälter. Du kannst auch den Text der ganzen Seite kopieren. Funkrufnamen und andere Angaben in der Zeile stören nicht. Mehrere gleiche gehen als „2x RTW“. Auch Dienstzeiten wie „(24 h)“ oder „(Mo–Fr 7–19 Uhr)“ und „(Reserve)“ werden übernommen. Steht „Reserve:“ als Überschrift da, gilt das für alles darunter.</p>
+      <p>Füge die Fahrzeugliste einer echten Wache ein, zum Beispiel von ihrer Website oder aus einer Wachen-Datenbank: eine Zeile je Fahrzeug, Anhänger oder Abrollbehälter. Du kannst auch den Text der ganzen Seite kopieren. Stehen Funkrufnamen dabei wie „Florian Musterstadt 1/46-1 - HLF 20“, bekommen die Fahrzeuge genau diese Namen. Andere Angaben in der Zeile stören nicht. Mehrere gleiche gehen als „2x RTW“. Auch Dienstzeiten wie „(24 h)“ oder „(Mo–Fr 7–19 Uhr)“ und „(Reserve)“ werden übernommen. Steht „Reserve:“ als Überschrift da, gilt das für alles darunter.</p>
       <label>Fahrzeugliste
-        <textarea v-model="text" class="input" rows="12" maxlength="40000" required placeholder="Freiwillige Feuerwehr Musterstadt&#10;ELW 1&#10;HLF 20&#10;DLK 23/12&#10;2x LF 10&#10;WLF&#10;AB-Atemschutz" />
+        <textarea v-model="text" class="input" rows="12" maxlength="40000" required placeholder="Freiwillige Feuerwehr Musterstadt&#10;Florian Musterstadt 1/11-1 - ELW 1&#10;Florian Musterstadt 1/46-1 - HLF 20&#10;DLK 23/12&#10;2x LF 10&#10;WLF&#10;AB-Atemschutz" />
       </label>
       <p v-if="link" class="check" role="alert">Ein Link allein genügt nicht, das Spiel darf fremde Seiten nicht abrufen. Öffne die Seite, markiere alles, kopiere es und füge den Text hier ein.</p>
       <p class="muted">Danach vergleichst du in Ruhe, ob alles richtig erkannt wurde. Gebaut wird erst, wenn du zum Schluss bestätigst.</p>
@@ -141,6 +156,12 @@ function choosePlace() {
             </select>
             <input v-model.number="l.count" class="input count" type="number" min="1" :max="MAX_ITEMS" :disabled="!l.key" :aria-label="`Anzahl für: ${l.text || 'eigene Zeile'}`" />
             <button class="btn btn-small btn-quiet" type="button" :aria-label="`Zeile entfernen: ${l.text || 'eigene Zeile'}`" @click="plan.lines = plan.lines.filter((x) => x.id !== l.id)"><UiIcon name="close" :size="14" /></button>
+            <div v-if="isVehicle(l.key)" class="service signs">
+              <label v-for="i in pieces(l)" :key="i">{{ pieces(l) > 1 ? `Funkrufname ${i}` : 'Funkrufname' }}
+                <input class="input" :value="l.callsigns?.[i - 1] ?? ''" :maxlength="MAX_CALLSIGN" placeholder="Vergibt das Spiel" autocomplete="off" @input="callSign(l, i - 1, ($event.target as HTMLInputElement).value)" />
+                <small v-if="signNote(l, i - 1)">{{ signNote(l, i - 1) }}</small>
+              </label>
+            </div>
             <details v-if="isVehicle(l.key)" class="service">
               <summary>Dienst: {{ service(l) }}</summary>
               <DutyFields v-model="l.duty" />
@@ -192,6 +213,9 @@ h3 { margin: 6px 0 0; font-size: 16px; }
 .source { overflow-wrap: anywhere; }
 .source small { display: block; color: var(--fms-3); }
 .service { grid-column: 1 / -1; }
+.signs { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); gap: 6px 12px; }
+.signs label { gap: 3px; align-content: start; color: var(--text-muted); font-size: 13px; font-weight: 400; }
+.signs small { color: var(--fms-3); }
 .service summary { cursor: pointer; color: var(--text-muted); }
 .service[open] summary { margin-bottom: 8px; }
 .reserve { display: flex; align-items: center; gap: 6px; margin: 8px 0 4px; font-weight: 400; }

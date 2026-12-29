@@ -13,6 +13,7 @@ import java.util.TreeSet;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
 
 /**
  * Was eine Zeile über den Dienst eines Fahrzeugs sagt: „(24 h)“, „(Mo–Fr 7–19 Uhr)“, „(Reserve, Rotation mit 82-02)“ oder
@@ -186,6 +187,13 @@ record LineTimes(DutyHours duty, boolean reserve, String note, boolean staffed) 
     /** Nur ohne Klammern, die ein anderes Fahrzeug nennen. In „1/83-1 (RTW, 24 h)“ steht das eigene in der Klammer. */
     static String withoutOthers(String row) {
         return ASIDE.matcher(row).replaceAll(m -> others(m.group()) ? " " : Matcher.quoteReplacement(m.group()));
+    }
+
+    /** Die Zeile bis zu der Stelle, ab der von anderen Fahrzeugen die Rede ist, und ohne solche Klammern. */
+    static String beforeOthers(String row) {
+        String own = withoutOthers(row);
+        int end = Stream.of(JUMP, OTHERS).map(p -> p.matcher(own)).filter(Matcher::find).mapToInt(Matcher::start).min().orElse(own.length());
+        return own.substring(0, end);
     }
 
     /** „(Springerbesatzung von BF-RTW)“ oder „(Rotation mit 82-02)“: Hier steht ein anderes Fahrzeug. */

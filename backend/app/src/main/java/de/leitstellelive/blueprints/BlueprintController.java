@@ -1,5 +1,6 @@
 package de.leitstellelive.blueprints;
 
+import com.fasterxml.jackson.annotation.JsonUnwrapped;
 import de.leitstellelive.blueprints.BlueprintService.Mark;
 import de.leitstellelive.blueprints.StationPlanner.Draft;
 import de.leitstellelive.blueprints.StationPlanner.Item;
@@ -45,14 +46,19 @@ class BlueprintController {
                        @Size(max = StationReader.MAX_LENGTH, message = "Der Text ist zu lang.") String text, @Size(max = 60) String type) {
     }
 
-    /** @param days Dienstzeiten, {@code null} = rund um die Uhr */
-    record MarkRequest(@Size(max = 7) List<DutyHours.Day> days, boolean reserve) {
+    /**
+     * @param days     Dienstzeiten, {@code null} = rund um die Uhr
+     * @param callsign Funkrufname, {@code null} = das Spiel vergibt einen
+     */
+    record MarkRequest(@Size(max = 7) List<DutyHours.Day> days, boolean reserve,
+                       @Size(max = ListedCallsigns.MAX_LENGTH, message = "Ein Funkrufname darf höchstens 60 Zeichen haben.")
+                       @Pattern(regexp = "\\P{Cntrl}*", message = "Steuerzeichen sind nicht erlaubt.") String callsign) {
         Mark checked() {
-            return new Mark(DutyHours.checked(days), reserve);
+            return new Mark(DutyHours.checked(days), reserve, callsign == null || callsign.isBlank() ? null : callsign.strip());
         }
     }
 
-    /** @param marks Dienstzeit und Reserve je Stück, {@code null} ohne */
+    /** @param marks Dienstzeit, Reserve und Funkrufname je Stück, {@code null} ohne */
     record ItemRequest(@NotBlank @Size(max = 60) String key, @Min(1) @Max(StationPlanner.MAX_ITEMS) int count,
                        @Size(max = StationPlanner.MAX_ITEMS) List<@NotNull @Valid MarkRequest> marks) {
         /** Für jedes Stück eine Angabe. */
@@ -85,6 +91,10 @@ class BlueprintController {
         List<String> extras() {
             return extensions == null ? List.of() : extensions;
         }
+    }
+
+    /** @param taken Funkrufnamen aus dem Plan, die es im Spiel schon gibt und die es nur einmal geben darf */
+    record DraftAnswer(@JsonUnwrapped Draft draft, List<String> taken) {
     }
 
     record StartRequest(@NotBlank(message = "Bitte gib der Wache einen Namen.") @Size(max = 60, message = "Der Name darf höchstens 60 Zeichen haben.")
@@ -133,19 +143,29 @@ class BlueprintController {
     }
 
     @PostMapping("/draft")
-    Draft draft(@AuthenticationPrincipal SessionUser user, @Valid @RequestBody PlanRequest body) {
+    DraftAnswer draft(@AuthenticationPrincipal SessionUser user, @Valid @RequestBody PlanRequest body) {
         blueprints.requireOpen();
-        return planner.draft(user.id(), planner.station(body.type), body.kind, body.volunteer, body.wanted(), body.extras(), body.position());
+        Draft draft = planner.draft(user.id(), planner.station(body.type), body.kind, body.volunteer, body.wanted(), body.extras(), body.position());
+        return new DraftAnswer(draft, blueprints.taken(user.id(), body.marks()));
     }
 
     @PostMapping
     Building start(@AuthenticationPrincipal SessionUser user, @Valid @RequestBody StartRequest body) {
         filter.requireClean(body.name);
+        Map<String, List<Mark>> marks = clean(body.plan.marks());
         if (body.plan.position() == null) {
             throw ApiException.badRequest("Bitte wähle einen Bauplatz.");
         }
         BuildingType type = planner.station(body.plan.type);
-        return blueprints.start(user.id(), type, body.name.strip(), body.plan.position(), body.plan.volunteer, body.plan.kind, body.plan.wanted(), body.plan.extras(), body.plan.marks(), body.keep);
+        return blueprints.start(user.id(), type, body.name.strip(), body.plan.position(), body.plan.volunteer, body.plan.kind, body.plan.wanted(), body.plan.extras(), marks, body.keep);
+    }
+
+    /** Funkrufnamen sehen auch andere Spieler. */
+    private Map<String, List<Mark>> clean(Map<String, List<Mark>> marks) {
+        marks.values().stream().flatMap(List::stream).map(Mark::callsign).filter(c -> c != null && filter.matches(c)).findFirst().ifPresent(c -> {
+            throw ApiException.badRequest("Der Funkrufname „" + c + "“ enthält ein Wort, das hier nicht erlaubt ist.");
+        });
+        return marks;
     }
 
     /** Merkt die ganze Wache nur vor. Das kostet nichts und geht auch, wenn schon so viele Baupläne laufen wie erlaubt. */
@@ -161,7 +181,7 @@ class BlueprintController {
         BuildingType type = planner.station(p.type);
         // Prüft, ob es alle Fahrzeuge und Ausbauten gibt. Gebaut wird später.
         planner.draft(user.id(), type, p.kind, p.volunteer, p.wanted(), p.extras(), p.position());
-        p.marks();
+        clean(p.marks());
         sites.add(user.id(), type.key(), start.name.strip(), p.position(),
                 new Wish(start.keep, new PlanRequest(p.type, p.volunteer, p.kind, p.items, p.extensions, null, null)), body.replaces);
         return sites.of(user.id());

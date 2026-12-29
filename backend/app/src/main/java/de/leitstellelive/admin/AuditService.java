@@ -73,6 +73,21 @@ public class AuditService {
                 .param("before", before == null ? null : json.write(before)).param("after", after == null ? null : json.write(after)).update();
     }
 
+    /**
+     * Löscht Einträge endgültig. Dass und wie viel gelöscht wurde, steht danach als Eintrag da.
+     *
+     * @param days nur, was älter als so viele Tage ist, 0 = alles
+     */
+    @Transactional
+    public int clear(SessionUser admin, int days) {
+        // Die Versuche des nächtlichen Updates zählen anhand ihrer Einträge. Ohne sie finge eine Version, die nicht startet, von vorn an.
+        int count = db.sql("DELETE FROM admin_audit_log WHERE (:days = 0 OR created_at < now() - make_interval(days => :days)) "
+                        + "AND NOT (action = :nightly AND created_at > now() - interval '30 days')")
+                .param("days", days).param("nightly", NightlyUpdate.ACTION).update();
+        log(admin, "Audit-Log geleert", new Target("system", "audit", days == 0 ? "Alle Einträge" : "Einträge älter als " + days + " Tage"), Map.of("count", count));
+        return count;
+    }
+
     /** Entfernt persönliche Angaben eines gelöschten Kontos aus alten Einträgen. */
     void forget(long playerId) {
         db.sql("UPDATE admin_audit_log SET target_name = NULL, before_json = NULL, after_json = NULL "

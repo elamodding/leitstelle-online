@@ -295,15 +295,39 @@ public class CallsignService {
 
     /** Funkrufnamen des THW gibt es im ganzen Spiel nur einmal, auch von Hand vergebene. */
     void requireFree(long vehicleId, String callsign) {
-        if (!callsign.regionMatches(true, 0, "Heros ", 0, 6)) {
-            return;
-        }
-        db.sql("SELECT pg_advisory_xact_lock(:lock)").param("lock", LOCK).query((rs, i) -> i).list();
-        if (db.sql(TAKEN).param("name", callsign).param("id", vehicleId)
-                .param("user", db.sql("SELECT user_id FROM vehicles WHERE id = :id").param("id", vehicleId).query(Long.class).single())
-                .query(Boolean.class).single()) {
+        if (!free(vehicleId, callsign)) {
             throw ApiException.conflict("Diesen Funkrufnamen gibt es schon. Beim THW ist jeder im ganzen Spiel einmalig.");
         }
+    }
+
+    boolean free(long vehicleId, String callsign) {
+        if (!unique(callsign)) {
+            return true;
+        }
+        db.sql("SELECT pg_advisory_xact_lock(:lock)").param("lock", LOCK).query((rs, i) -> i).list();
+        return !db.sql(TAKEN).param("name", callsign).param("id", vehicleId)
+                .param("user", db.sql("SELECT user_id FROM vehicles WHERE id = :id").param("id", vehicleId).query(Long.class).single())
+                .query(Boolean.class).single();
+    }
+
+    private static boolean unique(String callsign) {
+        return callsign.regionMatches(true, 0, "Heros ", 0, 6);
+    }
+
+    /**
+     * Welche dieser Namen es nur einmal geben darf und schon gibt.
+     *
+     * @param except Wache, deren Fahrzeuge nicht zählen, {@code null} ohne
+     */
+    public List<String> taken(long userId, List<String> names, Long except) {
+        List<String> asked = names.stream().filter(CallsignService::unique).toList();
+        if (asked.isEmpty()) {
+            return List.of();
+        }
+        Set<String> found = Set.copyOf(db.sql("SELECT DISTINCT v.callsign FROM vehicles v JOIN users u ON u.id = v.user_id WHERE v.callsign IN (:names) "
+                        + "AND (u.session_owner_id IS NULL OR u.id = :user) AND v.building_id <> :except")
+                .param("names", asked).param("user", userId).param("except", except == null ? 0L : except).query(String.class).list());
+        return asked.stream().filter(found::contains).toList();
     }
 
     private String shared(String pattern, long userId, long buildingId, VehicleType type, String[] codes, String place, long stationNumber) {

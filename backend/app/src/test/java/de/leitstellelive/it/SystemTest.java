@@ -108,6 +108,23 @@ class SystemTest extends AdminFixtures {
     }
 
     @Test
+    void onlyTheOwnerClearsTheAuditLog() {
+        Client owner = admin(Role.OWNER);
+        db.sql("INSERT INTO admin_audit_log (admin_name, action, target_type, created_at) VALUES ('Alt', 'Probe alt', 'probe', now() - interval '40 days'), "
+                + "('Neu', 'Probe neu', 'probe', now() - interval '20 days'), ('Spiel', 'Update nachts von selbst gestartet', 'probe', now() - interval '1 day')").update();
+        assertThat(admin(Role.ADMIN).send("DELETE", ADMIN + "/audit?days=0", null, true).status()).isEqualTo(403);
+        assertThat(owner.send("DELETE", ADMIN + "/audit?days=-1", null, true).status()).isEqualTo(400);
+        assertThat(owner.send("DELETE", ADMIN + "/audit", null, true).status()).isEqualTo(400);
+
+        ok(owner.send("DELETE", ADMIN + "/audit?days=30", null, true));
+        assertThat(owner.get(ADMIN + "/audit?type=probe").body().findValuesAsText("adminName")).containsExactly("Spiel", "Neu");
+        ok(owner.send("DELETE", ADMIN + "/audit?days=0", null, true));
+        // Es bleibt, wer geleert hat, und was das nächtliche Update zum Zählen braucht.
+        assertThat(owner.get(ADMIN + "/audit").body().findValuesAsText("action")).containsExactly("Audit-Log geleert", "Update nachts von selbst gestartet");
+        db.sql("DELETE FROM admin_audit_log WHERE target_type = 'probe'").update();
+    }
+
+    @Test
     void onlyTheOwnerRestoresEvenWithTheSystemPermission() {
         Client owner = admin(Role.OWNER);
         JsonNode before = owner.get(ADMIN + "/team").body().at("/roles/ADMIN");

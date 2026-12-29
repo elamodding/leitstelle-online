@@ -626,6 +626,14 @@ public class VehicleService implements JobHandler, ApplicationRunner {
         return vehicles.find(vehicleId).orElseThrow();
     }
 
+    /** Wie {@link #rename}, lässt aber den bisherigen Namen, wenn es den neuen schon gibt und das nicht sein darf. */
+    @Transactional
+    public void renameIfFree(long userId, long vehicleId, String callsign) {
+        if (callsigns.free(vehicleId, callsign)) {
+            rename(userId, vehicleId, callsign);
+        }
+    }
+
     /**
      * Gibt ein Fahrzeug an seiner aktuellen Position frei (Status 1). Die Route zur Wache oder zum
      * Folgeeinsatz berechnet ein Job,
