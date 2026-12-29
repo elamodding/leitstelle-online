@@ -17,6 +17,8 @@ export interface CompareLine {
   reserve?: boolean
   /** Hinweis des Servers zum Dienst. */
   note?: string
+  /** Funkrufname je Fahrzeug der Zeile. Leer vergibt ihn das Spiel. */
+  callsigns?: string[]
 }
 export interface Takeover {
   text: string
@@ -33,6 +35,7 @@ export interface Takeover {
   ticket?: { id: number; lines: number[] }
 }
 export const MAX_ITEMS = 150
+export const MAX_CALLSIGN = 60
 
 /** Überlebt das Schließen des Fensters und die Wahl des Bauplatzes auf der Karte. */
 export const takeover = ref<Takeover>()
@@ -41,13 +44,19 @@ let next = 0
 export const newLine = (): CompareLine => ({ id: ++next, text: '', key: '', count: 1, sure: true })
 
 export function fromReading(text: string, reading: StationReading, before?: Takeover): Takeover {
+  // Beim Wechsel des Gebäudes wird neu gelesen. Von Hand geänderte Funkrufnamen bleiben dabei.
+  const typed = new Map<string, (string[] | undefined)[]>()
+  // Mehrere gleiche einer vorgeplanten Wache stehen in der Liste mit Anzahl, im Vergleich ohne.
+  const plain = (row: string) => row.replace(/^\d+x /, '')
+  for (const l of before?.lines ?? []) typed.set(plain(l.text), [...(typed.get(plain(l.text)) ?? []), l.callsigns])
+  const signs = (l: StationReading['lines'][number]) => typed.get(plain(l.text))?.shift() ?? l.callsigns
   return {
     text, name: before?.name || reading.name, type: reading.type, staffing: reading.staffing, extensions: [], keep: before?.keep ?? 0, address: reading.address, site: before?.site,
-    lines: reading.lines.map((l) => ({ id: ++next, text: l.text, key: l.key ?? '', count: l.count, sure: l.sure, unknown: !l.key, duty: l.duty ?? undefined, reserve: l.reserve, note: l.note ?? undefined })),
+    lines: reading.lines.map((l) => ({ id: ++next, text: l.text, key: l.key ?? '', count: l.count, sure: l.sure, unknown: !l.key, duty: l.duty ?? undefined, reserve: l.reserve, note: l.note ?? undefined, callsigns: signs(l) })),
   }
 }
 
-/** Vorgeplante Wache zurück in den Vergleich: je Fahrzeug eine Zeile, gleiche mit gleichem Dienst zusammen. */
+/** Vorgeplante Wache zurück in den Vergleich: je Fahrzeug eine Zeile, gleiche ohne eigenen Funkrufnamen und mit gleichem Dienst zusammen. */
 export function fromSite(site: PlannedSite, nameOf: (key: string) => string): Takeover | undefined {
   if (!site.wish) return
   const { keep, plan } = site.wish
@@ -56,10 +65,10 @@ export function fromSite(site: PlannedSite, nameOf: (key: string) => string): Ta
     const parts = new Map<string, CompareLine>()
     for (let i = 0; i < count; i++) {
       const mark = marks?.[i]
-      const same = JSON.stringify([mark?.days ?? null, !!mark?.reserve])
+      const same = JSON.stringify([mark?.days ?? null, !!mark?.reserve, mark?.callsign ? i : null])
       const line = parts.get(same)
       if (line) line.count++
-      else parts.set(same, { id: ++next, text: nameOf(key), key, count: 1, sure: true, duty: mark?.days ? { days: mark.days } : undefined, reserve: !!mark?.reserve })
+      else parts.set(same, { id: ++next, text: mark?.callsign ? `${mark.callsign} - ${nameOf(key)}` : nameOf(key), callsigns: mark?.callsign ? [mark.callsign] : undefined, key, count: 1, sure: true, duty: mark?.days ? { days: mark.days } : undefined, reserve: !!mark?.reserve })
     }
     lines.push(...parts.values())
   }
@@ -97,11 +106,11 @@ export function wishOf(t: Takeover): StationWish {
     const count = Math.round(l.count)
     item.count += count
     // Zu viele weist der Server ohnehin ab.
-    for (let i = 0; i < Math.min(count, MAX_ITEMS); i++) item.marks.push({ days: validDays(l.duty), reserve: !!l.reserve })
+    for (let i = 0; i < Math.min(count, MAX_ITEMS); i++) item.marks.push({ days: validDays(l.duty), reserve: !!l.reserve, callsign: l.callsigns?.[i]?.trim() || undefined })
     items.set(l.key, item)
   }
   const kind = t.staffing === 'VOLUNTEER' || t.staffing === 'PROFESSIONAL' ? undefined : t.staffing
-  return { type: t.type, volunteer: t.staffing === 'VOLUNTEER', kind, items: [...items].map(([key, { count, marks }]) => (marks.some((m) => m.days || m.reserve) ? { key, count, marks } : { key, count })), extensions: t.extensions }
+  return { type: t.type, volunteer: t.staffing === 'VOLUNTEER', kind, items: [...items].map(([key, { count, marks }]) => (marks.some((m) => m.days || m.reserve || m.callsign) ? { key, count, marks } : { key, count })), extensions: t.extensions }
 }
 
 /** Was im Plan vom Üblichen abweicht, zum Beispiel „NEF: 1 als Reserve, 2 mit Dienstzeit“. */
@@ -112,6 +121,14 @@ export function marksText(wish: StationWish, nameOf: (key: string) => string): s
     const parts = [reserve && `${reserve} als Reserve`, duty && `${duty} mit Dienstzeit`].filter(Boolean)
     return parts.length ? [`${nameOf(key)}: ${parts.join(', ')}`] : []
   }).join('; ')
+}
+/** Fahrzeuge mit eigenem Funkrufnamen. Mit `room` nur so viele je Typ, wie Platz haben, Reserve zuletzt wie auf dem Server. */
+export const namedIn = (wish: StationWish, room?: (key: string) => number) => wish.items.flatMap(({ key, marks }) =>
+  [...(marks ?? [])].sort((a, b) => Number(!!a.reserve) - Number(!!b.reserve) || Number(!a.callsign) - Number(!b.callsign)).slice(0, room?.(key)).flatMap((m) => (m.callsign ? [{ key, callsign: m.callsign }] : [])))
+/** Funkrufnamen, die im Plan mehrmals stehen. */
+export function doubled(wish: StationWish): Set<string> {
+  const names = namedIn(wish).map((n) => n.callsign)
+  return new Set(names.filter((n, i) => names.indexOf(n) !== i))
 }
 export const totalOf = (wish: StationWish) => wish.items.reduce((sum, i) => sum + i.count, 0)
 

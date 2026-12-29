@@ -66,7 +66,7 @@ export const GROUPS: { key: string; label: string; pages: Page[] }[] = [
       { key: 'spenden', label: 'Spendenseite', about: 'Die öffentliche Seite für freiwillige Spenden, ohne Gegenleistung im Spiel.', icon: 'coins', words: 'donation geld paypal website unterstützen adresse subdomain' },
       { key: 'rechtliches', label: 'Impressum und Datenschutz', about: 'Wer die Website betreibt und welche Daten sie speichert. Beides steht im Spiel und auf allen Websites.', icon: 'rules', words: 'dsgvo anschrift adresse betreiber rechtliches gdpr datenschutzerklärung legal' },
       { key: 'team', label: 'Team und Rechte', about: 'Wer zum Team gehört und was jeder Rang darf.', icon: 'shield', words: 'rollen admin moderator support' },
-      { key: 'audit', label: 'Audit-Log', about: 'Wer wann was geändert hat. Einträge lassen sich nicht löschen.', icon: 'search', permission: 'AUDIT', words: 'protokoll wer hat was geändert' },
+      { key: 'audit', label: 'Audit-Log', about: 'Wer wann was geändert hat. Nur der Owner kann das Protokoll leeren.', icon: 'search', permission: 'AUDIT', words: 'protokoll wer hat was geändert leeren löschen' },
     ],
   },
 ]

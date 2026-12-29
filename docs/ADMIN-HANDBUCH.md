@@ -101,7 +101,7 @@ Die Ränge mit vielen Rechten im Einzelnen:
 | Wartung, Spieleinstellungen, Warteschlange und Backups | | | | |
 | Audit-Log ansehen | ja | | | |
 
-Nur der Owner: Ränge vergeben, Rechte ändern, zweiten Faktor zurücksetzen, Seite „Team und Rechte“, Backup
+Nur der Owner: Audit-Log leeren, Ränge vergeben, Rechte ändern, zweiten Faktor zurücksetzen, Seite „Team und Rechte“, Backup
 wiederherstellen, Straßendaten neu importieren. Die Seite „System“ haben nach der Installation Owner, Co-Owner, Admin-Leitung und Entwicklung.
 
 Rangschutz: Wer nicht Owner ist, kann Konten gleichen oder höheren Ranges nicht ändern (Ausnahme: das eigene
@@ -1351,6 +1351,11 @@ Suche über Name, Aktion, Ziel oder Begründung und Auswahl nach Bereich, 50 Ein
 Betrifft ein Eintrag einen Spieler, Verbund oder ein Ticket, führt der Name dorthin. Einträge lassen sich nicht bearbeiten
 und werden nicht automatisch gelöscht. Nicht protokolliert: Ansehen, Anmeldungen (siehe unten), Eingriffe
 über die Kommandozeile.
+
+Der Owner kann das Log leeren: alle Einträge oder nur die, die älter als 30 Tage, 90 Tage oder ein Jahr sind. Zur Sicherheit gibt er „LEEREN“ ein.
+Das gilt für das ganze Team und ist endgültig, die Einträge fehlen danach auch in den Akten der Spieler und in den Statistiken zum Team. Im Log steht
+danach, wer es wann geleert hat und wie viele Einträge es waren. Diese Zeile bleibt auch beim nächsten Leeren stehen. Versuche des nächtlichen Updates aus den letzten 30 Tagen bleiben, damit das Spiel
+eine Version, die nicht startet, nicht endlos neu versucht.
 
 ## Datenschutz
 

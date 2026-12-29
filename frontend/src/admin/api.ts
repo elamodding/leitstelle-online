@@ -415,6 +415,8 @@ export const adminApi = {
   team: () => get<Team>('/team'),
   saveStaffRank: (role: Role, look: { name: string; color: string }) => put<StaffRole>(`/team/roles/${role}/look`, look),
   savePermissions: (role: Role, permissions: Permission[]) => put(`/team/roles/${role}`, { permissions }),
+  /** `days`: nur Einträge, die älter sind, 0 = alle. */
+  clearAudit: (days: number) => remove<{ count: number }>(`/audit${query({ days: String(days) })}`),
   audit: (filter: { q?: string; type?: string; target?: string; before?: number }) =>
     get<AuditEntry[]>(`/audit${query(filter)}`),
 }

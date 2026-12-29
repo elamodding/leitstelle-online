@@ -24,6 +24,7 @@ import de.leitstellelive.routing.LatLon;
 import de.leitstellelive.staff.ShiftService;
 import de.leitstellelive.users.InboxService;
 import de.leitstellelive.users.UserService;
+import de.leitstellelive.vehicles.CallsignService;
 import de.leitstellelive.vehicles.DutyHours;
 import de.leitstellelive.vehicles.EquipmentService;
 import de.leitstellelive.vehicles.VehicleService;
@@ -54,9 +55,14 @@ import org.springframework.transaction.support.TransactionTemplate;
 @Service
 public class BlueprintService {
 
-    /** Wie ein Fahrzeug nach dem Kauf eingestellt wird. @param duty {@code null} = rund um die Uhr */
-    record Mark(DutyHours duty, boolean reserve) {
-        static final Mark NONE = new Mark(null, false);
+    /**
+     * Wie ein Fahrzeug nach dem Kauf eingestellt wird.
+     *
+     * @param duty     {@code null} = rund um die Uhr
+     * @param callsign Funkrufname, {@code null} = das Spiel vergibt einen
+     */
+    record Mark(DutyHours duty, boolean reserve, String callsign) {
+        static final Mark NONE = new Mark(null, false, null);
     }
 
     /**
@@ -112,6 +118,7 @@ public class BlueprintService {
     private final BuildingService buildings;
     private final ConstructionService constructions;
     private final VehicleService vehicles;
+    private final CallsignService callsigns;
     private final VehicleGrants grants;
     private final EquipmentService equipment;
     private final ShiftService shifts;
@@ -123,7 +130,7 @@ public class BlueprintService {
     private final TransactionTemplate tx;
 
     BlueprintService(JdbcClient db, Json json, Catalog catalog, StationPlanner planner, BuildingService buildings, ConstructionService constructions,
-                     VehicleService vehicles, VehicleGrants grants, EquipmentService equipment, ShiftService shifts, Prices prices, GameSettings settings, UserService users, InboxService inbox,
+                     VehicleService vehicles, CallsignService callsigns, VehicleGrants grants, EquipmentService equipment, ShiftService shifts, Prices prices, GameSettings settings, UserService users, InboxService inbox,
                      ApplicationEventPublisher events, TransactionTemplate tx) {
         this.db = db;
         this.json = json;
@@ -132,6 +139,7 @@ public class BlueprintService {
         this.buildings = buildings;
         this.constructions = constructions;
         this.vehicles = vehicles;
+        this.callsigns = callsigns;
         this.grants = grants;
         this.equipment = equipment;
         this.shifts = shifts;
@@ -189,12 +197,12 @@ public class BlueprintService {
         });
     }
 
-    /** Reserve kommt zuletzt, damit sie auch zuerst wegfällt, wenn der Platz nicht für alle reicht. */
+    /** Reserve kommt zuletzt, damit sie auch zuerst wegfällt, wenn der Platz nicht für alle reicht. Davor die mit Funkrufnamen, sonst bekäme ihn ein anderes Fahrzeug vom Spiel. */
     private static List<Mark> marks(List<Mark> wanted, int count) {
         if (wanted == null || wanted.stream().allMatch(Mark.NONE::equals)) {
             return null;
         }
-        return wanted.stream().sorted(Comparator.comparing(Mark::reserve)).limit(count).toList();
+        return wanted.stream().sorted(Comparator.comparing(Mark::reserve).thenComparing(m -> m.callsign == null)).limit(count).toList();
     }
 
     private void requireSpace(long userId) {
@@ -374,8 +382,11 @@ public class BlueprintService {
     private void finish(Blueprint plan, Building building) {
         tx.executeWithoutResult(status -> {
             if (db.sql("DELETE FROM blueprints WHERE id = :id").param("id", plan.id).update() > 0) {
+                List<String> taken = callsigns.taken(plan.userId, plan.items.stream().filter(i -> i.marks != null && vehicle(i.key) != null).flatMap(i -> i.marks.stream())
+                        .map(Mark::callsign).filter(Objects::nonNull).distinct().toList(), building.id());
                 inbox.send(plan.userId, "Wache fertig ausgebaut", building.name() + " ist jetzt vollständig: Alle Ausbauten des Bauplans stehen, alle Fahrzeuge sind da. "
-                        + "Schau noch nach, ob für Sonderfahrzeuge Lehrgänge fehlen.");
+                        + "Schau noch nach, ob für Sonderfahrzeuge Lehrgänge fehlen."
+                        + (taken.isEmpty() ? "" : " Diese Funkrufnamen des THW gab es im Spiel schon, die Fahrzeuge haben deshalb einen freien bekommen: " + String.join(", ", taken) + "."));
                 changed(plan.userId);
             }
         });
@@ -427,6 +438,10 @@ public class BlueprintService {
     }
 
     private void buy(long userId, long buildingId, String key, Mark mark) {
+        if (mark.callsign != null) {
+            // Vor dem Kauf, in derselben Reihenfolge wie beim Kauf eines Fahrzeugs des THW.
+            callsigns.lock(mark.callsign);
+        }
         long id = vehicles.buy(userId, buildingId, key, false).id();
         if (mark.duty != null) {
             shifts.set(userId, id, mark.duty, ShiftService.Scope.VEHICLE);
@@ -434,6 +449,15 @@ public class BlueprintService {
         if (mark.reserve) {
             vehicles.setReserve(userId, id, true);
         }
+        if (mark.callsign != null) {
+            vehicles.renameIfFree(userId, id, mark.callsign);
+        }
+    }
+
+    /** Welche Funkrufnamen des Plans schon vergeben sind. Ihre Fahrzeuge bekommen dann einen freien vom Spiel. */
+    List<String> taken(long userId, Map<String, List<Mark>> marks) {
+        return callsigns.taken(userId, marks.entrySet().stream().filter(e -> vehicle(e.getKey()) != null).flatMap(e -> e.getValue().stream())
+                .map(Mark::callsign).filter(Objects::nonNull).distinct().toList(), null);
     }
 
     private long remaining(Blueprint plan, Building building) {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { choicesFor, dependsOn, fromReading, fromSite, givesRoom, isLink, marksText, missingOf, newLine, reportText, totalOf, wishOf } from '../src/lib/takeover'
+import { choicesFor, dependsOn, doubled, namedIn, fromReading, fromSite, givesRoom, isLink, marksText, missingOf, newLine, reportText, totalOf, wishOf } from '../src/lib/takeover'
 import type { BuildingType, EquipmentType, StationReading, VehicleType } from '../src/lib/types'
 
 const reading: StationReading = {
@@ -26,6 +26,24 @@ describe('Echte Wache übernehmen', () => {
       { key: 'nef', count: 3, marks: [{ days: duty.days, reserve: false }, { days: undefined, reserve: true }, { days: undefined, reserve: true }] }, { key: 'rtw', count: 1 },
     ])
     expect(marksText(wish, (key) => key.toUpperCase())).toBe('NEF: 2 als Reserve, 1 mit Dienstzeit')
+  })
+  it('gibt jedem Fahrzeug seinen Funkrufnamen mit', () => {
+    const lines = [
+      { text: 'Florian Dorf 1/83-1 - RTW', key: 'rtw', count: 1, sure: true, callsigns: ['Florian Dorf 1/83-1'] },
+      { text: '2x RTW', key: 'rtw', count: 2, sure: true, callsigns: [] }, { text: 'Drehleiter', key: 'dlk-23', count: 1, sure: true, callsigns: [] },
+    ]
+    const t = fromReading('Liste', { ...reading, lines })
+    t.lines[1]!.callsigns = ['', ' Florian Dorf 1/83-3 ']
+    const wish = wishOf(t)
+    expect(wish.items[0]!.marks!.map((m) => m.callsign)).toEqual(['Florian Dorf 1/83-1', undefined, 'Florian Dorf 1/83-3'])
+    expect(wish.items[1]).toEqual({ key: 'dlk-23', count: 1 })
+    expect(namedIn(wish)).toHaveLength(2)
+    expect(doubled(wish).size).toBe(0)
+    // Ein anderes Gebäude liest neu, die Änderungen bleiben.
+    const again = fromReading('Liste', { ...reading, lines }, t)
+    expect(again.lines[1]!.callsigns).toEqual(['', ' Florian Dorf 1/83-3 '])
+    again.lines[1]!.callsigns = ['Florian Dorf 1/83-1']
+    expect([...doubled(wishOf(again))]).toEqual(['Florian Dorf 1/83-1'])
   })
   it('schickt keine Tage ohne Uhrzeit mit', () => {
     const t = fromReading('Liste', reading)
@@ -86,6 +104,31 @@ describe('Vorgeplante echte Wache', () => {
     expect(again.items[0]!.marks!.filter((m) => m.reserve)).toHaveLength(1)
     expect(again.extensions).toEqual(['drohne'])
     expect(fromSite({ id: 8, typeId: 1, name: 'Leer', lat: 1, lon: 2 }, (k) => k)).toBeUndefined()
+  })
+})
+
+describe('Funkrufnamen einer vorgeplanten Wache', () => {
+  it('kommen einzeln zurück', () => {
+    const plan = { type: 'feuerwache', volunteer: true, extensions: [], items: [{ key: 'lf', count: 4, marks: [{ reserve: false, callsign: 'Florian Dorf 1' }, { reserve: false }, { reserve: false }, { reserve: true, callsign: 'Florian Dorf 2' }] }] }
+    const t = fromSite({ id: 7, typeId: 1, name: 'FF Dorf', lat: 1, lon: 2, wish: { keep: 0, plan } }, (k) => k.toUpperCase())!
+    expect(t.lines.map((l) => [l.text, l.count, l.callsigns])).toEqual([['Florian Dorf 1 - LF', 1, ['Florian Dorf 1']], ['LF', 2, undefined], ['Florian Dorf 2 - LF', 1, ['Florian Dorf 2']]])
+    expect(wishOf(t).items[0]!.marks!.map((m) => m.callsign)).toEqual(['Florian Dorf 1', undefined, undefined, 'Florian Dorf 2'])
+  })
+})
+
+describe('Eigene Funkrufnamen', () => {
+  const plan = { type: 'feuerwache', volunteer: true, extensions: [], items: [{ key: 'lf', count: 2 }] }
+  it('bleiben beim Wechsel des Gebäudes, auch wenn die Liste eine Anzahl nennt', () => {
+    const t = fromSite({ id: 7, typeId: 1, name: 'FF Dorf', lat: 1, lon: 2, wish: { keep: 0, plan } }, (k) => k.toUpperCase())!
+    expect(t.text).toBe('2x LF')
+    t.lines[0]!.callsigns = ['Florian Dorf 1', 'Florian Dorf 2']
+    const reading = { name: 'FF Dorf', type: 'feuerwache', staffing: 'VOLUNTEER', lines: [{ text: '2x LF', key: 'lf', count: 2, sure: true }] } as never
+    expect(fromReading(t.text, reading, t).lines[0]!.callsigns).toEqual(['Florian Dorf 1', 'Florian Dorf 2'])
+  })
+  it('zählen nur bei Fahrzeugen, die Platz haben, Reserve zuletzt', () => {
+    const wish = { ...plan, items: [{ key: 'lf', count: 3, marks: [{ reserve: true, callsign: 'C' }, { reserve: false }, { reserve: false, callsign: 'A' }] }] }
+    expect(namedIn(wish, () => 2).map((n) => n.callsign)).toEqual(['A'])
+    expect(namedIn(wish).map((n) => n.callsign)).toEqual(['A', 'C'])
   })
 })
 

@@ -177,4 +177,14 @@ class TeamController {
                       @RequestParam(defaultValue = "9223372036854775807") long before) {
         return audit.search(q, type, target, before);
     }
+
+    /** @param days nur Einträge, die älter als so viele Tage sind, 0 = alle */
+    @DeleteMapping("/audit")
+    @Requires
+    Map<String, Integer> clear(@AuthenticationPrincipal SessionUser admin, @RequestParam int days) {
+        if (days < 0 || days > 3650) {
+            throw ApiException.badRequest("Wähle 0 für alle Einträge oder ein Alter bis 3650 Tage.");
+        }
+        return Map.of("count", audit.clear(admin, days));
+    }
 }

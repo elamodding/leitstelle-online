@@ -2,6 +2,13 @@
 
 Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 
+## 0.110.0
+
+- **Funkrufnamen beim Übernehmen echter Wachen:** Die Namen aus der Liste durchlaufen den Wortfilter der Moderation wie jeder andere Name. Trifft er, nennt das Spiel den Namen, und der Plan beginnt erst nach einer Änderung
+- **Bestehende Wachen:** Schon gekaufte Fahrzeuge behalten ihren Namen. Baupläne und vorgeplante Wachen von vor dem Update haben keine Funkrufnamen gespeichert, dort vergibt das Spiel sie weiter selbst
+- **Audit-Log leeren:** Nur der Owner sieht den Knopf auf der Seite „Audit-Log“. Gelöschte Einträge kommen nur mit einem Backup zurück
+- **Keine Migration**
+
 ## 0.109.0
 
 - **Spenden mit PayPal:** Der Owner trägt unter „Betrieb“ → „Spendenseite“ Client-ID und Secret einer eigenen PayPal-App ein. Beim Einschalten prüft das Spiel beides bei PayPal. Die Spendenseite bleibt so lange geschlossen, bis ihr sie öffnet

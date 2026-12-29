@@ -28,6 +28,8 @@ public class AuditService {
                         Instant createdAt) {
     }
 
+    private static final String CLEARED = "Audit-Log geleert";
+
     private final JdbcClient db;
     private final Json json;
 
@@ -71,6 +73,21 @@ public class AuditService {
                 .param("admin", adminId, Types.BIGINT).param("name", name).param("action", action).param("type", target.type())
                 .param("id", target.id().toString()).param("target", target.name())
                 .param("before", before == null ? null : json.write(before)).param("after", after == null ? null : json.write(after)).update();
+    }
+
+    /**
+     * Löscht Einträge endgültig. Dass und wie viel gelöscht wurde, steht danach als Eintrag da, und der übersteht auch das nächste Leeren.
+     *
+     * @param days nur, was älter als so viele Tage ist, 0 = alles
+     */
+    @Transactional
+    public int clear(SessionUser admin, int days) {
+        // Die Versuche des nächtlichen Updates zählen anhand ihrer Einträge. Ohne sie finge eine Version, die nicht startet, von vorn an.
+        int count = db.sql("DELETE FROM admin_audit_log WHERE (:days = 0 OR created_at < now() - make_interval(days => :days)) "
+                        + "AND action <> :cleared AND NOT (action = :nightly AND created_at > now() - interval '30 days')")
+                .param("days", days).param("cleared", CLEARED).param("nightly", NightlyUpdate.ACTION).update();
+        log(admin, CLEARED, new Target("system", "audit", days == 0 ? "Alle Einträge" : "Einträge älter als " + days + " Tage"), Map.of("count", count));
+        return count;
     }
 
     /** Entfernt persönliche Angaben eines gelöschten Kontos aus alten Einträgen. */
