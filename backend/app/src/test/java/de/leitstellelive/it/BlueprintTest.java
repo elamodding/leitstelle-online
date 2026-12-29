@@ -486,6 +486,22 @@ class BlueprintTest extends IntegrationTest {
         assertThat(mixed.get(1).get("key").asText()).isEqualTo("berg-geraetewagen");
     }
 
+    /** Der RTW des DRK macht aus einer Feuerwache keine Rettungswache, und „Bergwacht“ am Zeilenanfang ist nicht immer eine Überschrift. */
+    @Test
+    void keepsFireStationsAndReadsTheMountainSectionCarefully() {
+        for (String list : List.of("LF 10\nTLF 3000\nRTW DRK\nKTW DRK", "HLF 20\nRTW (DRK)\nKTW (DRK)\nNEF (DRK)", "LF 10\nMTW\nRTW DRK\nKTW DRK",
+                "Wache Musterstadt\nLF 10\nMTF\nRotkreuz Musterstadt 83-01 - RTW\nRotkreuz Musterstadt 85-01 - KTW")) {
+            assertThat(read(list).get("type").asText()).as(list).isEqualTo("feuerwache");
+        }
+        assertThat(read("Bergwacht Musterstadt\nQuad\nBergrettung Land Rover (Baujahr: 2015)\nBergwacht - VW Bus (Kennzeichen: ABC)").get("lines").findValuesAsText("text"))
+                .as("keine Überschriften").contains("Quad", "Bergrettung Land Rover (Baujahr: 2015)").doesNotContain("ABC)", "2015)");
+        for (String car : List.of("MTW", "MZF", "KdoW")) {
+            JsonNode reading = read("Rotkreuz Altenberg 83-01 - RTW\nBergwacht:\n" + car + "\nTelefon 03501 123");
+            assertThat(reading.get("type").asText()).as(car).isEqualTo("rettungswache");
+            assertThat(reading.get("lines").findValuesAsText("key")).as(car).containsExactly("rtw", "bergrettungsfahrzeug");
+        }
+    }
+
     /** Auch eine Rettungswache hat ein MZF, mit eigenen Zeiten am Samstag. */
     @Test
     void readsTheMultiPurposeVehicleOfARescueStation() {

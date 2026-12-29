@@ -159,7 +159,7 @@ class StationReader {
     private static final Pattern OTHER_HEAD = Pattern.compile("^(?:Einsatz|Lösch|Sonder|Rettungsdienst|Dienst)?fahrzeuge|^(?:Rettungsdienst|Löschzug|Im Dienst|Brandschutz|Fuhrpark|Führungsdienst)$",
             Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
     /** „Bergwacht:“, „Fahrzeuge der Bergwacht Musterstadt:“ oder „Bergwacht: Quad, Schneemobil“. Mit Ort nur mit Doppelpunkt, sonst ist es der Name der Wache. */
-    private static final Pattern MOUNTAIN_HEAD = Pattern.compile("^(?:(?:Einsatz)?fahrzeuge (?:der )?)?(?:[DB]RK[- ])?Berg(?:wacht|rettung)(?:(?:[- ][^:\\d]{1,40})?\\s*:\\s*(.*)|)$",
+    private static final Pattern MOUNTAIN_HEAD = Pattern.compile("^(?:(?:Einsatz)?fahrzeuge (?:der )?)?(?:[DB]RK[- ])?Berg(?:wacht|rettung)(?:(?:[- ](?! ?[-–])[^:\\d()]{1,40})?(?:\\([^:()]{1,40}\\))?\\s*:\\s*(.*)|)$",
             Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
     /** Unter „Bergwacht:“ steht oft nur die Marke. Der erste Eintrag mit einem passenden Wort zählt. */
     private static final Map<String, Set<String>> MOUNTAIN_WORDS = new LinkedHashMap<>();
@@ -176,6 +176,8 @@ class StationReader {
                 "mannschaftswagen", "mtw", "mtf", "mzf", "kdow", "pkw", "pickup"));
     }
 
+    /** Telefon, Adresse und Links unter „Bergwacht:“ sind keine Fahrzeuge. */
+    private static final Pattern CONTACT = Pattern.compile("\\b(?:Tel|Telefon|Fax|Mobil|E-?Mail|Internet|Website)\\b|@|www\\.|https?:|\\d{5}", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
     private static final Set<String> TRAILER_WORDS = Set.of("anh", "fwa", "anhaenger", "quadanhaenger", "trailer");
     private static final int MAX_CONTENT = 60;
     /** Kommas in Klammern trennen nichts: „Boot (Mo, Mi, 8-16 Uhr)“. */
@@ -285,11 +287,15 @@ class StationReader {
         String anywhere = hinted == null ? hint(" " + all + " ") : hinted;
         List<Entry> entries = entries(page.goods);
         // RTW und MZF gibt es auch bei der Feuerwehr. „Rotkreuz …“ ohne ein einziges „Florian …“ ist trotzdem keine Feuerwache.
-        boolean aid = !"feuerwache".equals(anywhere) && AID.matcher(all).find() && !all.contains("florian");
+        // Steht ein Löschfahrzeug dabei, das nur die Feuerwache kennt, bleibt es eine Feuerwache mit einem RTW des DRK.
+        boolean aid = !"feuerwache".equals(anywhere) && AID.matcher(all).find() && !all.contains("florian") && !onlyFireKnows(entries, stations);
         BuildingType best = null;
         double most = -1;
         for (BuildingType type : stations) {
-            List<Line> known = lines(entries, aliases(type)).stream().filter(l -> l.key != null).toList();
+            List<Alias> aliases = aliases(type);
+            // Was unter „Bergwacht:“ steht, zählt nur für Gebäude, die eine Bergwacht haben können.
+            boolean alpine = aliases.stream().anyMatch(a -> a.key.equals("bergrettungsfahrzeug"));
+            List<Line> known = lines(alpine ? entries : entries.stream().filter(e -> !e.mountain).toList(), aliases).stream().filter(l -> l.key != null).toList();
             // Bei gleich vielen Treffern passt das Gebäude, das dafür weniger Ausbauten braucht.
             double score = known.stream().mapToDouble(l -> (l.sure ? 1 : 0.6) - (type.unlocking(l.key).isEmpty() ? 0 : 0.001)).sum();
             if (type.key().equals(anywhere)) {
@@ -304,6 +310,14 @@ class StationReader {
             }
         }
         return best;
+    }
+
+    /** Mindestens eine Zeile passt zur Feuerwache, aber zu keinem Gebäude des Rettungsdienstes. */
+    private boolean onlyFireKnows(List<Entry> entries, List<BuildingType> stations) {
+        Map<Boolean, Set<String>> texts = stations.stream().filter(s -> Set.of("feuerwache", "rettungswache", "seg-standort").contains(s.key()))
+                .collect(Collectors.partitioningBy(s -> s.key().equals("feuerwache"),
+                        Collectors.flatMapping(s -> lines(entries, aliases(s)).stream().filter(l -> l.key != null).map(Line::text), Collectors.toSet())));
+        return !texts.get(false).containsAll(texts.get(true));
     }
 
     private static String hint(String text) {
@@ -466,7 +480,9 @@ class StationReader {
                     boolean trailer = entry.words.stream().anyMatch(TRAILER_WORDS::contains);
                     Alias alpine = trailer ? null : alpine(entry.words, aliases);
                     // „Anhänger Quad“ ist kein Quad, den Anhänger ordnet der Spieler selbst zu.
-                    hit = trailer || hit == null || alpine != null && alpine.key.equals(hit.key) ? alpine : hit;
+                    // „MTW“ oder „MZF“ meint hier das Fahrzeug der Bergwacht, nicht das des Sanitätsdienstes.
+                    boolean general = hit != null && hit.tokens.size() == 1 && MOUNTAIN_WORDS.get("bergrettungsfahrzeug").contains(hit.tokens.get(0));
+                    hit = trailer || hit == null || alpine != null && (general || alpine.key.equals(hit.key)) ? alpine : hit;
                 }
             }
             if (!within && section != null) {
@@ -475,7 +491,7 @@ class StationReader {
                 // Das nächste Fahrzeug beendet den Abschnitt, ohne Doppelpunkt auch jede andere Zeile.
                 over = within || complete ? over : section;
             }
-            if (hit != null || entry.likely || within || entry.mountain && !entry.words.isEmpty()) {
+            if (hit != null || entry.likely || within || entry.mountain && !entry.words.isEmpty() && !CONTACT.matcher(entry.text).find()) {
                 String text = within ? section.form.label() + " " + entry.text : entry.text;
                 result.add(new Line(text, hit == null ? null : hit.key, entry.count, hit != null && hit.sure, entry.times.duty(), entry.times.reserve(), entry.times.note(), entry.callsigns));
             }
