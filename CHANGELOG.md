@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.113.0
+
+Du kannst uns helfen, das Spiel schneller zu machen: Wenn du möchtest, speichern wir technische Daten deiner Geräte.
+
+Stand 2026-12-29.
+
+### Für Spieler
+
+- **Freiwillige Frage nach technischen Daten:** Bei manchen ruckelt das Spiel, und bisher wussten wir nicht, woran es liegt. Deshalb fragt dich das Spiel jetzt einmal nach dem Start, ob wir technische Daten deiner Geräte speichern dürfen
+  - Gespeichert werden: Name der Grafikkarte, Zahl der Prozessorkerne, ungefährer Arbeitsspeicher, Art des Geräts, Betriebssystem, Browser, Größe des Bildschirms, deine eingestellte Grafik und die Bilder je Sekunde
+  - Manches verrät der Browser nicht oder nur ungefähr. Den genauen Namen des Prozessors erfahren wir nie, und Firefox und Safari behalten den Arbeitsspeicher ganz für sich
+  - Sagst du Nein, speichern wir nichts davon und fragen auch nicht noch einmal. Nachteile hast du keine, eine Belohnung für ein Ja gibt es aber auch nicht
+  - Schließt du das Fenster ohne Antwort, fragen wir frühestens nach 14 Tagen wieder
+- **Du behältst die Kontrolle:** In den Einstellungen steht unter „Konto“ der neue Abschnitt „Technische Daten“
+  - Dort siehst du jedes gespeicherte Gerät mit allen Werten
+  - Mit dem Schalter nimmst du deine Erlaubnis jederzeit zurück. Dann löschen wir sofort alles, was gespeichert ist
+  - Ein Gerät, auf dem du 180 Tage nicht gespielt hast, löschen wir von selbst
+- **Was das Team damit macht:** In den Statistiken sieht es nur Zahlen über alle Geräte zusammen, zum Beispiel, auf welchen Grafikkarten das Spiel ruckelt. Namen von Spielern stehen dort nicht. Bist du jünger als 16, frag bitte vorher deine Eltern
+
 ## 0.112.1
 
 Wir haben das ganze Spiel auf Tempo, Sicherheit und Fehler geprüft. Es läuft jetzt vor allem bei globalen Großschadenslagen flüssiger.

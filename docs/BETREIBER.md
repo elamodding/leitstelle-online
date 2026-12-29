@@ -2,6 +2,15 @@
 
 Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 
+## 0.113.0
+
+- **Technische Daten der Geräte:** Jeder Spieler wird einmal gefragt, ob das Spiel Grafikkarte, Prozessorkerne, Arbeitsspeicher und Ähnliches speichern darf. Ohne Ja wird nichts gespeichert. Die Frage ist nach dem Update eingeschaltet
+- **Auswertung:** „Statistiken“ → „Geräte“ zeigt, womit gespielt wird und wo es ruckelt, ohne Namen von Spielern
+- **Abschalten:** „Spieleinstellungen“ → „Funktionen“ → „Spieler um technische Daten ihrer Geräte bitten …“. Dann fragt das Spiel niemanden mehr und nimmt nichts mehr an. Gespeichertes bleibt noch höchstens 180 Tage, zurücknehmen können die Spieler weiterhin
+- **Datenschutzerklärung:** Der erzeugte Text bekommt dazu einen eigenen Abschnitt. Habt ihr einen eigenen Text eingetragen, ergänzt ihn selbst. Veröffentlicht die Datenschutzerklärung, bevor ihr Spieler fragt
+- **Zurücksetzen:** Wer beim Zurücksetzen des Spiels die Protokolle löscht, löscht auch die gespeicherten Geräte. Die Antworten der Spieler bleiben
+- **Migration V177** läuft automatisch
+
 ## 0.112.1
 
 - **Prüfung des ganzen Spiels:** Leistung, Sicherheit und Fehler. Es gab keine Lücke, über die jemand an fremde Konten, Daten oder Credits kam. Neue Funktionen sind nicht dabei

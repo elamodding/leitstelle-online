@@ -107,7 +107,8 @@ class LegalTest extends AdminFixtures {
         ok(save(owner, draft(true, Map.of(), Map.of("extra", "## Eigenes\nMehr dazu"))));
         settings.set("forum.open", false);
         settings.set("donation.open", false);
-        assertThat(page("datenschutz").body()).doesNotContain("<h2>Forum</h2>", "<h2>Spenden</h2>").contains("<h2>Eigenes</h2>", "180 Tage");
+        settings.set("feature.deviceData", true);
+        assertThat(page("datenschutz").body()).contains("<h2>Technische Daten deiner Geräte</h2>").doesNotContain("<h2>Forum</h2>", "<h2>Spenden</h2>").contains("<h2>Eigenes</h2>", "180 Tage");
         settings.set("forum.open", true);
         settings.set("donation.open", true);
         settings.set("tickets.imageDays", 0);

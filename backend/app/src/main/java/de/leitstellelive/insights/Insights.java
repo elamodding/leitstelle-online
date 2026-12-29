@@ -34,6 +34,7 @@ public class Insights {
         ALLIANCES("Verbünde", AllianceSheet::fill),
         COMMUNITY("Community", CommunitySheet::fill),
         SUPPORT("Support und Team", SupportSheet::fill),
+        DEVICES("Geräte", DeviceSheet::fill),
         SERVER("Server", ServerSheet::fill);
 
         private final String label;

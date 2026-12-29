@@ -11,6 +11,7 @@ import { decoration, snow } from '@/lib/season'
 import type { PlayerSettings } from '@/lib/types'
 import BaseDialog from './BaseDialog.vue'
 import AccountBox from './AccountBox.vue'
+import DeviceData from './DeviceData.vue'
 import DiscordLink from './DiscordLink.vue'
 import LegalLinks from './LegalLinks.vue'
 import NewsletterBox from './NewsletterBox.vue'
@@ -35,7 +36,7 @@ const TABS: { key: SettingsTab; label: string; icon: InstanceType<typeof UiIcon>
   { key: 'sound', label: 'Ton und Stimmen', icon: 'sound', note: DEVICE },
   { key: 'names', label: 'Funkrufnamen', icon: 'radio', note: ACCOUNT },
   { key: 'community', label: 'Gemeinschaft', icon: 'people', note: ACCOUNT },
-  { key: 'account', label: 'Konto', icon: 'person', note: 'E-Mail-Adresse, Anmeldung, Newsletter und Discord.' },
+  { key: 'account', label: 'Konto', icon: 'person', note: 'E-Mail-Adresse, Anmeldung, Newsletter, Discord und technische Daten.' },
 ]
 const tab = ref<SettingsTab>(props.tab ?? 'play')
 const current = computed(() => TABS.find((t) => t.key === tab.value)!)
@@ -184,6 +185,7 @@ async function renumber(all: boolean) {
           <AccountBox @confirmed="confirmed++" />
           <NewsletterBox :key="confirmed" />
           <DiscordLink />
+          <DeviceData />
           <p class="legal"><LegalLinks /></p>
         </div>
       </div>

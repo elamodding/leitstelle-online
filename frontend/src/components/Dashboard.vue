@@ -9,6 +9,7 @@ import { useSecond } from '@/second'
 import { startBack, useBack } from '@/lib/back'
 import { api, viewedPlayer } from '@/lib/api'
 import { firstLook } from '@/creator'
+import { reportLater } from '@/lib/device'
 import { isRinging } from '@/lib/call'
 import { WINDOWS, type Splitter } from '@/lib/layout'
 import { mayShow, videoPlace } from '@/lib/videoWindow'
@@ -26,6 +27,7 @@ import DialogOverlay from './DialogOverlay.vue'
 import CallDialog from './CallDialog.vue'
 import ChatPanel from './ChatPanel.vue'
 import CheerCard from './CheerCard.vue'
+import DeviceAsk from './DeviceAsk.vue'
 import DiscordAsk from './DiscordAsk.vue'
 import EventDialog from './EventDialog.vue'
 import GraphicsDialog from './GraphicsDialog.vue'
@@ -167,9 +169,10 @@ watch([() => setup.value || game.placing || game.dialog, () => game.me], ([occup
   history.replaceState(history.state, '', location.pathname)
 }, { immediate: true })
 
-/** Höchstens eine Frage je Öffnen der Seite: nach einem Creator-Code oder nach Discord. Ob und wie oft, zählt der Server. */
-const question = ref<'creatorAsk' | 'discordAsk'>()
+/** Höchstens eine Frage je Öffnen der Seite: nach technischen Daten, einem Creator-Code oder Discord. Ob und wie oft, zählt der Server. */
+const question = ref<'deviceAsk' | 'creatorAsk' | 'discordAsk'>()
 async function nextQuestion() {
+  if (game.has('deviceData') && (await api.askDevice().catch(() => undefined))?.ask) return 'deviceAsk'
   if (game.config?.creatorCodes && (await api.askCreator().catch(() => undefined))?.ask) return 'creatorAsk'
   return (await api.askDiscord().catch(() => undefined))?.ask ? 'discordAsk' : undefined
 }
@@ -181,6 +184,8 @@ watch([() => setup.value || game.me?.settings.tutorial || game.me?.practice || g
   game.dialog = { kind: question.value }
   question.value = undefined
 }, { immediate: true })
+
+if (!viewedPlayer && !secondRole) onBeforeUnmount(reportLater())
 
 const menu = ref(false)
 onBeforeUnmount(startBack())
@@ -349,6 +354,7 @@ const badges = computed<Partial<Record<string, number>>>(() => ({
     <CreatorDialog v-else-if="game.dialog?.kind === 'creator'" @close="game.dialog = null" />
     <SocialDialog v-else-if="game.dialog?.kind === 'social'" @close="game.dialog = null" />
     <DiscordAsk v-else-if="game.dialog?.kind === 'discordAsk'" @close="game.dialog = null" />
+    <DeviceAsk v-else-if="game.dialog?.kind === 'deviceAsk'" @close="game.dialog = null" />
     <CreatorAsk v-else-if="game.dialog?.kind === 'creatorAsk'" @close="game.dialog = null" />
     <MissionBoardDialog v-else-if="game.dialog?.kind === 'missionBoard'" :id="game.dialog.id" :key="game.dialog.id" @close="game.dialog?.kind === 'missionBoard' && (game.dialog = null)" />
     <PlansDialog v-else-if="game.dialog?.kind === 'plans'" :start="game.dialog.id" @close="game.dialog?.kind === 'plans' && (game.dialog = null)" />

@@ -1,6 +1,7 @@
 package de.leitstellelive.legal;
 
 import de.leitstellelive.core.GameSettings;
+import de.leitstellelive.devices.DeviceData;
 import de.leitstellelive.discord.DiscordSettings;
 import de.leitstellelive.donations.PayPal;
 import de.leitstellelive.legal.LegalPages.Draft;
@@ -24,7 +25,7 @@ import org.springframework.stereotype.Component;
 class PrivacyText {
 
     /** Was gerade eingeschaltet ist. Davon hängen die Abschnitte ab. */
-    record Services(boolean mail, boolean google, boolean discord, boolean discordLogin, String ai, boolean speech, boolean youtube, boolean forum, boolean donations, boolean paypal) {
+    record Services(boolean mail, boolean google, boolean discord, boolean discordLogin, String ai, boolean speech, boolean youtube, boolean forum, boolean donations, boolean paypal, boolean devices) {
 
         /** Für die Anzeige im Admin-Bereich. */
         List<String> names() {
@@ -38,6 +39,7 @@ class PrivacyText {
             add(names, forum, "Forum");
             add(names, donations, "Spendenseite");
             add(names, paypal, "Spenden mit PayPal");
+            add(names, devices, "Technische Daten der Geräte");
             return names;
         }
 
@@ -56,8 +58,9 @@ class PrivacyText {
     private final List<IdentityProvider> providers;
     private final LoginSettings login;
     private final PayPal paypal;
+    private final DeviceData devices;
 
-    PrivacyText(GameSettings settings, Mailer mailer, DiscordSettings discord, AiSettings ai, SpeechSettings speech, List<IdentityProvider> providers, LoginSettings login, PayPal paypal) {
+    PrivacyText(GameSettings settings, Mailer mailer, DiscordSettings discord, AiSettings ai, SpeechSettings speech, List<IdentityProvider> providers, LoginSettings login, PayPal paypal, DeviceData devices) {
         this.settings = settings;
         this.mailer = mailer;
         this.discord = discord;
@@ -66,6 +69,7 @@ class PrivacyText {
         this.providers = providers;
         this.login = login;
         this.paypal = paypal;
+        this.devices = devices;
     }
 
     Services services() {
@@ -73,7 +77,7 @@ class PrivacyText {
         boolean bot = discord.connected();
         return new Services(mailer.available(), providers.stream().anyMatch(p -> p.key().equals("GOOGLE") && p.ready()), bot, bot && discord.hasSecret() && login.current().discord(),
                 ai.current().active() ? provider(ai.current().url()) : null, speech.current().active(),
-                settings.getBoolean("feature.playerVideos") && settings.getBoolean("feature.youtubeVideos"), settings.getBoolean("forum.open"), settings.getBoolean("donation.open"), settings.getBoolean("donation.open") && paypal.ready());
+                settings.getBoolean("feature.playerVideos") && settings.getBoolean("feature.youtubeVideos"), settings.getBoolean("forum.open"), settings.getBoolean("donation.open"), settings.getBoolean("donation.open") && paypal.ready(), devices.inUse());
     }
 
     private static String provider(String url) {
@@ -139,6 +143,18 @@ class PrivacyText {
                 Was das Team im Admin-Bereich ändert, steht in einem Protokoll, damit es nachvollziehbar bleibt. Es kann auch deinen Spielernamen und geänderte Angaben deines Kontos enthalten. Löschen wir dein Konto, entfernen wir die Angaben dort. Die Nummer deines Kontos und Begründungen, die das Team geschrieben hat, bleiben stehen.
 
                 Rechtsgrundlage ist Art. 6 Abs. 1 Buchst. f DSGVO. Unser berechtigtes Interesse ist ein faires und sicheres Spiel.""");
+        if (on.devices) {
+            part(text, "Technische Daten deiner Geräte", """
+                    Wir fragen dich im Spiel, ob wir technische Daten deiner Geräte speichern dürfen. Damit sehen wir, auf welchen Geräten das Spiel ruckelt, und können es dort schneller machen. Das ist freiwillig. Lehnst du ab, spielst du ohne Nachteile weiter, und wir speichern nichts davon.
+
+                    Erlaubst du es, liest das Spiel auf jedem Gerät, auf dem du dich anmeldest, was der Browser verrät: Art des Geräts, Betriebssystem, Browser und seine Version, Name der Grafikkarte, Zahl der Prozessorkerne, ungefährer Arbeitsspeicher und Größe des Bildschirms. Dazu kommen die eingestellte Grafik und die gemessenen Bilder je Sekunde. Eine zufällige Nummer im Speicher deines Browsers sorgt dafür, dass ein Gerät nicht mehrfach zählt.
+
+                    Die Daten gehören zu deinem Konto, damit du sie ansehen und löschen kannst. In den Statistiken sieht das Team nur Zahlen über alle Geräte zusammen, ohne Namen. An andere geben wir sie nicht weiter. Ein Gerät, auf dem du nicht mehr spielst, löschen wir nach %d Tagen.
+
+                    Deine Erlaubnis nimmst du jederzeit in den Einstellungen unter „Konto“ zurück. Dann löschen wir die Daten sofort. Bist du jünger als 16, frag vorher deine Eltern.
+
+                    Rechtsgrundlage ist deine Einwilligung nach Art. 6 Abs. 1 Buchst. a DSGVO und § 25 Abs. 1 TDDDG.""".formatted(DeviceData.KEEP_DAYS));
+        }
         long images = settings.getLong("tickets.imageDays");
         part(text, "Chat, Tickets und eigene Inhalte", """
                 - **Chat:** Nachrichten löschen wir nach 30 Tagen. Gemeldete bleiben, bis die Meldung bearbeitet ist, und danach noch 30 Tage. Das Team kann Nachrichten lesen, wenn es Meldungen bearbeitet
