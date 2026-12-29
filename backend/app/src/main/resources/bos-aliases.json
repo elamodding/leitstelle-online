@@ -112,6 +112,7 @@
   "ab-mzb": ["AB Boot"],
   "anh-mzb": ["MZB", "Mehrzweckboot", "FwA-Boot", "FwA MZB"],
   "anh-rtb-1": ["RTB", "Rettungsboot", "Schlauchboot", "FwA-S-Boot", "FwA-S-Boote", "Schlauchboote", "FwA RTB"],
+  "anh-rtb-2": ["FwA RTB 2", "Anh RTB 2", "Anhänger RTB 2"],
   "anh-mrb": ["Motorrettungsboot", "Anh MRB", "FwA MRB", "Anhänger MRB", "Bootsanhänger MRB"],
   "anh-schlauch": ["Schlauchanhänger", "SWA"],
   "anh-lima": ["Lichtmastanhänger", "Anhänger Licht", "Anh Licht", "FwA Licht"],

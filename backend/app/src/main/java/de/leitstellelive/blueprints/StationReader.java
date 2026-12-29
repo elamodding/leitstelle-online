@@ -179,7 +179,9 @@ class StationReader {
 
     /** Telefon, Adresse und Links unter „Bergwacht:“ sind keine Fahrzeuge. */
     private static final Pattern CONTACT = Pattern.compile("\\b(?:Tel|Telefon|Fax|Mobil|E-?Mail|Internet|Website)\\b|@|www\\.|https?:|\\d{5}", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
-    private static final Set<String> TRAILER_WORDS = Set.of("anh", "fwa", "anhaenger", "quadanhaenger", "trailer");
+    private static final Set<String> TRAILER_WORDS = Set.of("anh", "fwa", "anhaenger", "quadanhaenger", "trailer",
+            "bootsanhaenger", "bootstrailer");
+    private static final Pattern LAST_NUMBER = Pattern.compile("\\p{L}[ -]?(\\d)\\s*$");
     private static final int MAX_CONTENT = 60;
     /** Kommas in Klammern trennen nichts: „Boot (Mo, Mi, 8-16 Uhr)“. */
     private static final Pattern PART = Pattern.compile("[,;](?![^()]*\\))");
@@ -509,20 +511,27 @@ class StationReader {
                 && StreamSupport.stream(e.capabilities().path("roles").spliterator(), false).anyMatch(r -> r.asText().equals("BOOT"))).map(Catalog.EquipmentType::key).collect(Collectors.toSet());
         List<Line> result = new ArrayList<>(lines);
         for (Line trailer : lines) {
-            if (trailer.key == null || trailer.count > 1 || !boats.contains(trailer.key) || !onTrailer(trailer)) {
+            if (trailer.key == null || !boats.contains(trailer.key) || !onTrailer(trailer)) {
                 continue;
             }
             // Ein Boot, das schon seinen Anhänger hat, nennt ihn in der Zeile und passt deshalb nicht noch einmal.
             for (int i = 0; i < result.size(); i++) {
                 Line boat = result.get(i);
-                if (trailer.key.equals(boat.key) && boat.count == 1 && !onTrailer(boat)) {
-                    result.set(i, new Line(boat.text + " + " + trailer.text, boat.key, 1, boat.sure || trailer.sure, boat.duty, boat.reserve, boat.note, boat.callsigns));
+                if (trailer.key.equals(boat.key) && boat.count == trailer.count && !onTrailer(boat) && sameNumber(boat.text, trailer.text)) {
+                    result.set(i, new Line(boat.text + " + " + trailer.text, boat.key, boat.count, boat.sure || trailer.sure, boat.duty, boat.reserve, boat.note, boat.callsigns));
                     result.remove(trailer);
                     break;
                 }
             }
         }
         return result;
+    }
+
+    /** „MZB 1“ und „FwA-MZB 2“ gehören nicht zusammen. Ohne Nummer in einer der Zeilen passt es. */
+    private static boolean sameNumber(String boat, String trailer) {
+        Matcher first = LAST_NUMBER.matcher(boat);
+        Matcher second = LAST_NUMBER.matcher(trailer);
+        return !first.find() || !second.find() || first.group(1).equals(second.group(1));
     }
 
     private static boolean onTrailer(Line line) {

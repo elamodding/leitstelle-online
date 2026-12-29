@@ -11,3 +11,11 @@ UPDATE building_types SET extensions_json = replace(extensions_json::text, '"anh
 WHERE key = 'feuerwache' AND extensions_json::text NOT LIKE '%"anh-mrb"%';
 UPDATE building_types SET extensions_json = replace(extensions_json::text, '"anh-mzb"', '"anh-mzb", "anh-mrb"')::jsonb
 WHERE key = 'seg-standort' AND extensions_json::text NOT LIKE '%"anh-mrb"%';
+
+-- Fehlt im Adminbereich einer der Nachbareinträge, kommt die Freischaltung trotzdem dazu. Sonst wären beide ohne Ausbau zu kaufen.
+UPDATE building_types t SET extensions_json = (SELECT jsonb_agg(CASE WHEN w.goods IS NOT NULL AND NOT coalesce(x -> 'unlocks', '[]') @> w.goods
+        THEN x || jsonb_build_object('unlocks', coalesce(x -> 'unlocks', '[]') || w.goods) ELSE x END ORDER BY n)
+    FROM jsonb_array_elements(t.extensions_json) WITH ORDINALITY e(x, n)
+    LEFT JOIN (VALUES ('feuerwache', 'verpflegungsdienst', '["gw-betreuung"]'::jsonb), ('feuerwache', 'wasserrettung', '["anh-mrb"]'),
+        ('seg-standort', 'wasserwacht', '["anh-mrb"]')) w(building, extension, goods) ON w.building = t.key AND w.extension = x ->> 'key')
+WHERE key IN ('feuerwache', 'seg-standort') AND jsonb_array_length(extensions_json) > 0;

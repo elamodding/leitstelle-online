@@ -781,6 +781,11 @@ class BlueprintTest extends IntegrationTest {
         // Zwei Boote und ein Anhänger bleiben zwei Boote, ein Anhänger allein bleibt stehen.
         assertThat(read("Feuerwache Musterstadt\nMRB\nMRB\nAnhänger: MRB").get("lines").findValuesAsText("key")).containsExactly("anh-mrb", "anh-mrb");
         assertThat(read("Feuerwache Musterstadt\nLF 20\nAnh-MRB\nFwA-MZB").get("lines").findValuesAsText("key")).containsExactly("lf-20", "anh-mrb", "anh-mzb");
+        assertThat(read("Feuerwache Musterstadt\nRTB 1\nFwA-RTB 2\nRTB 2\nMZB 1\nFwA-MZB 2").get("lines").findValuesAsText("key"))
+                .containsExactly("anh-rtb-1", "anh-rtb-2", "anh-mzb", "anh-mzb");
+        JsonNode two = read("Feuerwache Musterstadt\n2x MRB\n2x Bootsanhänger MRB").get("lines");
+        assertThat(two).hasSize(1);
+        assertThat(two.get(0).get("count").asInt()).isEqualTo(2);
         assertThat(read("Feuerwache Musterstadt\nMRB\nFwA-MZB").get("lines").findValuesAsText("key")).containsExactly("anh-mrb", "anh-mzb");
     }
 
