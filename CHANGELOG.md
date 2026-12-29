@@ -8,11 +8,12 @@ Stand 2026-12-29.
 
 ### Für Spieler
 
-- **Anhänger-Stellplätze für das THW:** Bisher brachte jede Fachgruppe nur Platz für ihre eigenen Anhänger mit. Wolltest du zum Beispiel eine weitere Netzersatzanlage oder ein weiteres Boot, blieb nur der teure Gebäudekomplex. Jetzt baust du einfach Anhänger-Stellplätze dazu
+- **Anhänger-Stellplätze für das THW:** Bisher brachte jede Fachgruppe nur Platz für ihre eigenen Anhänger mit. Wolltest du zum Beispiel ein weiteres Boot oder eine weitere Pumpe, blieb oft nur der teure Gebäudekomplex. Jetzt baust du einfach Anhänger-Stellplätze dazu
   - Du findest sie im Ortsverband unter „Ausbau“ im Block „Anhänger-Stellplätze“. Es gibt sechs Stufen, die du nacheinander baust
   - Stufe 1 und 2 bringen je einen Platz, kosten je 75.000 Credits und dauern 5 Stunden. Die Stufen 3 bis 6 bringen je zwei Plätze, kosten je 150.000 Credits und dauern 10 Stunden. Das ist genauso wie bei der Feuerwache
   - Auf die Plätze passt jeder THW-Anhänger, der einen festen Stellplatz braucht: Netzersatzanlagen, Boote, Pumpen, Drucklufterzeuger, Tieflader, Feldkochherd und viele mehr
   - Die passende Fachgruppe brauchst du weiterhin, damit du einen Anhänger kaufen kannst. Der Stellplatz allein schaltet nichts frei
+  - Ein Fahrzeug zieht immer nur einen Anhänger. Sollen mehrere gleichzeitig ausrücken, brauchst du auch genug Zugfahrzeuge
   - Mehrzweckanhänger OV, Lichtmast-Anhänger und Gerüstsystem-Anhänger stehen wie bisher bei ihrem Zugfahrzeug und brauchen keinen eigenen Platz
 - **Echte Ortsverbände übernehmen:** Hat ein Ortsverband mehr Anhänger, als seine Fachgruppen unterbringen, kann das Spiel die neuen Stellplätze gleich mit einplanen
 

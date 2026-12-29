@@ -693,7 +693,7 @@ class BlueprintTest extends IntegrationTest {
         JsonNode draft = ok(player.post("/api/v1/blueprints/draft", Map.of("type", "thw-ortsverband", "volunteer", false, "lat", BERLIN.lat(), "lon", BERLIN.lon(), "items",
                 List.of(item("gkw", 1), item("mzgw", 1), item("thw-anh-nea-50", 4)))));
         assertThat(draft.get("dropped")).as("%s", draft.get("dropped")).isEmpty();
-        assertThat(draft.get("extensions").toString()).contains("anhaenger-stellplatz-1", "anhaenger-stellplatz-2").doesNotContain("gebaeudekomplex");
+        assertThat(draft.get("extensions").toString()).contains("thw-anhaenger-stellplatz-1", "thw-anhaenger-stellplatz-2").doesNotContain("gebaeudekomplex");
     }
 
     @Test

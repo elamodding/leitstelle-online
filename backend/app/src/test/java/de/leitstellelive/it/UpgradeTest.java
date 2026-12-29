@@ -896,21 +896,21 @@ class UpgradeTest extends StaffFixtures {
                 old.sql("UPDATE building_types SET extensions_json = :own::jsonb WHERE key = 'thw-ortsverband'").param("own", """
                         [{"key": "gebaeudekomplex", "name": "Anbau"}, {"key": "gebaeudekomplex-2", "name": "Anbau 2"},
                          {"key": "%s", "name": "Eigen", "bays": [{"count": 1, "types": ["mzgw"]}, {"count": 1, "types": ["thw-anh-nea-50", "thw-anh-dle"]}]},
-                         {"key": "zwei", "name": "Noch eine", "bays": [{"count": 1, "types": ["thw-anh-dle", "thw-ab-licht"]}]}]""".formatted(own ? "anhaenger-stellplatz-9" : "eigen")).update();
+                         {"key": "zwei", "name": "Noch eine", "bays": [{"count": 1, "types": ["thw-anh-dle", "thw-ab-licht"]}]}]""".formatted(own ? "thw-anhaenger-stellplatz-9" : "eigen")).update();
                 String before = old.sql("SELECT extensions_json::text FROM building_types WHERE key = 'feuerwache'").query(String.class).single();
                 Flyway.configure().dataSource(source).schemas(schema).target("176").load().migrate();
                 List<String> keys = old.sql("SELECT e ->> 'key' FROM building_types t, jsonb_array_elements(extensions_json) WITH ORDINALITY AS x (e, i) WHERE t.key = 'thw-ortsverband' ORDER BY i")
                         .query(String.class).list();
                 if (own) {
-                    assertThat(keys).containsExactly("gebaeudekomplex", "gebaeudekomplex-2", "anhaenger-stellplatz-9", "zwei");
+                    assertThat(keys).containsExactly("gebaeudekomplex", "gebaeudekomplex-2", "thw-anhaenger-stellplatz-9", "zwei");
                     continue;
                 }
-                assertThat(keys).containsExactly("gebaeudekomplex", "gebaeudekomplex-2", "anhaenger-stellplatz-1", "anhaenger-stellplatz-2", "anhaenger-stellplatz-3",
-                        "anhaenger-stellplatz-4", "anhaenger-stellplatz-5", "anhaenger-stellplatz-6", "eigen", "zwei");
+                assertThat(keys).containsExactly("gebaeudekomplex", "gebaeudekomplex-2", "thw-anhaenger-stellplatz-1", "thw-anhaenger-stellplatz-2", "thw-anhaenger-stellplatz-3",
+                        "thw-anhaenger-stellplatz-4", "thw-anhaenger-stellplatz-5", "thw-anhaenger-stellplatz-6", "eigen", "zwei");
                 assertThat(old.sql("SELECT (extensions_json -> 2)::text FROM building_types WHERE key = 'thw-ortsverband'").query(String.class).single())
                         .contains("\"cost\": 75000", "\"minutes\": 300", "\"count\": 1", "\"types\": [\"thw-anh-dle\", \"thw-anh-nea-50\"]").doesNotContain("requires");
                 assertThat(old.sql("SELECT (extensions_json -> 4)::text FROM building_types WHERE key = 'thw-ortsverband'").query(String.class).single())
-                        .contains("\"cost\": 150000", "\"minutes\": 600", "\"count\": 2", "\"requires\": [\"anhaenger-stellplatz-2\"]", "\"name\": \"Anhänger-Stellplätze 3\"");
+                        .contains("\"cost\": 150000", "\"minutes\": 600", "\"count\": 2", "\"requires\": [\"thw-anhaenger-stellplatz-2\"]", "\"name\": \"Anhänger-Stellplätze 3\"");
                 assertThat(old.sql("SELECT extensions_json::text FROM building_types WHERE key = 'feuerwache'").query(String.class).single()).isEqualTo(before);
             } finally {
                 db.sql("DROP SCHEMA IF EXISTS " + schema + " CASCADE").update();

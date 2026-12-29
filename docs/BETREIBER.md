@@ -4,9 +4,9 @@ Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 
 ## 0.112.0
 
-- **Anhänger-Stellplätze im THW-Ortsverband:** Sechs neue Stufen mit zusammen zehn Plätzen, Preise und Bauzeiten wie bei der Feuerwache. Ihr ändert sie wie jede Erweiterung unter „Spielinhalte“ beim Gebäude „THW-Ortsverband“
+- **Anhänger-Stellplätze im THW-Ortsverband:** Sechs neue Stufen mit zusammen zehn Plätzen, Preise und Bauzeiten wie in der Grundeinstellung der Feuerwache. Habt ihr sie dort geändert, passt sie hier von Hand an. Ihr ändert sie wie jede Erweiterung unter „Spielinhalte“ beim Gebäude „THW-Ortsverband“
 - **Welche Anhänger passen:** Alle, die bei euch in einer Erweiterung des Ortsverbands schon einen festen Platz haben, auch selbst angelegte. Legt ihr später einen neuen Anhänger an, tragt ihn bei den Stellplätzen selbst ein
-- **Eigene Änderungen bleiben:** Gibt es im Ortsverband schon eine Erweiterung, deren Schlüssel mit „anhaenger-stellplatz“ beginnt, kommt nichts dazu
+- **Eigene Änderungen bleiben:** Gibt es im Ortsverband schon eine Erweiterung, deren Schlüssel mit „thw-anhaenger-stellplatz“ beginnt, kommt nichts dazu. Dasselbe gilt, wenn dort keine Erweiterung mehr einen festen Platz für Anhänger hat
 - **Migration V176** läuft automatisch
 
 ## 0.111.0
