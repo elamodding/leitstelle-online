@@ -11,7 +11,7 @@ const game = useGame()
 const busy = ref(false)
 async function answer(allowed: boolean) {
   busy.value = true
-  const done = await game.attempt(async () => { await allowDevice(allowed); return true })
+  const done = await game.attempt(async () => { await allowDevice(game.me!.id, allowed); return true })
   busy.value = false
   if (!done) return
   game.toast(allowed ? 'Danke, das hilft uns weiter' : 'Alles klar, wir speichern nichts davon', 'success')
@@ -30,9 +30,11 @@ async function answer(allowed: boolean) {
             <li>Name der Grafikkarte (GPU)</li>
             <li>Zahl der Prozessorkerne (CPU)</li>
             <li>Ungefährer Arbeitsspeicher (RAM)</li>
-            <li>Art des Geräts, Betriebssystem und Browser</li>
-            <li>Größe des Bildschirms</li>
+            <li>Art des Geräts, Betriebssystem, Browser und Version</li>
+            <li>Größe und Anzeigefaktor des Bildschirms</li>
             <li>Eingestellte Grafik und Bilder je Sekunde</li>
+            <li>Wann du zuletzt darauf gespielt hast</li>
+            <li>Eine zufällige Nummer, damit jedes Gerät nur einmal zählt. Sie liegt auch in deinem Browser</li>
           </ul>
         </section>
         <section>

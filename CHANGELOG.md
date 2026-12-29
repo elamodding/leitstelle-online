@@ -8,8 +8,9 @@ Stand 2026-12-29.
 
 ### Für Spieler
 
-- **Freiwillige Frage nach technischen Daten:** Bei manchen ruckelt das Spiel, und bisher wussten wir nicht, woran es liegt. Deshalb fragt dich das Spiel jetzt einmal nach dem Start, ob wir technische Daten deiner Geräte speichern dürfen
-  - Gespeichert werden: Name der Grafikkarte, Zahl der Prozessorkerne, ungefährer Arbeitsspeicher, Art des Geräts, Betriebssystem, Browser, Größe des Bildschirms, deine eingestellte Grafik und die Bilder je Sekunde
+- **Freiwillige Frage nach technischen Daten:** Bei manchen ruckelt das Spiel, und bisher wussten wir nicht, woran es liegt. Deshalb fragt dich das Spiel nach dem Start einmal, ob wir technische Daten deiner Geräte speichern dürfen
+  - Gespeichert werden: Name der Grafikkarte, Zahl der Prozessorkerne, ungefährer Arbeitsspeicher, Art des Geräts, Betriebssystem, Browser mit Version, Größe und Anzeigefaktor des Bildschirms, deine eingestellte Grafik, die Bilder je Sekunde und wann du zuletzt auf dem Gerät gespielt hast
+  - Dazu kommt eine zufällige Nummer, damit jedes Gerät nur einmal zählt. Sie liegt auch in deinem Browser und verschwindet, sobald du deine Erlaubnis zurücknimmst
   - Manches verrät der Browser nicht oder nur ungefähr. Den genauen Namen des Prozessors erfahren wir nie, und Firefox und Safari behalten den Arbeitsspeicher ganz für sich
   - Sagst du Nein, speichern wir nichts davon und fragen auch nicht noch einmal. Nachteile hast du keine, eine Belohnung für ein Ja gibt es aber auch nicht
   - Schließt du das Fenster ohne Antwort, fragen wir frühestens nach 14 Tagen wieder
@@ -18,6 +19,7 @@ Stand 2026-12-29.
   - Mit dem Schalter nimmst du deine Erlaubnis jederzeit zurück. Dann löschen wir sofort alles, was gespeichert ist
   - Ein Gerät, auf dem du 180 Tage nicht gespielt hast, löschen wir von selbst
 - **Was das Team damit macht:** In den Statistiken sieht es nur Zahlen über alle Geräte zusammen, zum Beispiel, auf welchen Grafikkarten das Spiel ruckelt. Namen von Spielern stehen dort nicht. Bist du jünger als 16, frag bitte vorher deine Eltern
+- **Alles zum Nachlesen:** Was wir speichern und warum, steht auch in der Datenschutzerklärung. Die Frage erscheint erst, wenn sie veröffentlicht ist
 
 ## 0.112.1
 

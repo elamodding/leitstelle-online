@@ -185,7 +185,8 @@ async function renumber(all: boolean) {
           <AccountBox @confirmed="confirmed++" />
           <NewsletterBox :key="confirmed" />
           <DiscordLink />
-          <DeviceData />
+          <!-- Während einer Social-Media-Sitzung beträfe der Schalter nur das Konto auf Zeit. -->
+          <DeviceData v-if="!game.me?.session" />
           <p class="legal"><LegalLinks /></p>
         </div>
       </div>

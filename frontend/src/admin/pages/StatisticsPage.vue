@@ -68,6 +68,7 @@ watch([topic, days], () => load())
         <button v-for="range in choices.days" :key="range" type="button" class="btn btn-small" :aria-pressed="days === range" @click="open(topic!, range)">{{ LABEL[range] ?? `${range} Tage` }}</button>
         <span class="muted">Verglichen wird mit dem gleich langen Zeitraum davor.</span>
       </div>
+      <p v-if="topic === 'devices'" class="muted">Gezählt werden nur Spieler, die zugestimmt haben. Das Spiel fragt sie erst, wenn die Datenschutzerklärung unter „Impressum und Datenschutz“ veröffentlicht ist.</p>
       <p v-if="!report" class="empty">{{ failed ? 'Die Zahlen ließen sich nicht berechnen. Mit „Neu berechnen“ versuchst du es noch einmal.' : 'Wird berechnet …' }}</p>
       <div v-else class="report" :class="{ busy }">
         <div class="tiles" :style="{ '--cols': evenColumns(report.figures.length, 7) }"><FigureTile v-for="figure in report.figures" :key="figure.label" :figure="figure" /></div>

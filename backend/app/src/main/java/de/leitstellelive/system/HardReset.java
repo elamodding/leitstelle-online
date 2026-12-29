@@ -44,7 +44,7 @@ public class HardReset implements ApplicationRunner {
         TEAM("Konten des Teams, auch dein eigenes", MISSIONS, ALLIANCES),
         CONTENT("Eigene Inhalte: Vorlagen, Fahrzeuge, Gebäudetypen, Lehrgänge, Symbole", MISSIONS, BUILDINGS),
         SETTINGS("Einstellungen, Spendenseite, Events, gesperrte Adressen und die Zugänge zu KI, Stimmen, Discord, PayPal und Mailserver. Impressum und Datenschutzerklärung bleiben"),
-        LOGS("Protokolle, Anmeldungen und Verlauf der Kennzahlen");
+        LOGS("Protokolle, Anmeldungen, Verlauf der Kennzahlen und technische Daten der Geräte");
 
         private final String label;
         private final List<Part> includes;

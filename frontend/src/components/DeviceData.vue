@@ -11,23 +11,24 @@ const game = useGame()
 const busy = ref(false)
 const redraw = ref(0)
 const state = computed(() => deviceData.state)
-onMounted(() => loadDevices().catch(() => undefined))
+onMounted(() => loadDevices(game.me!.id).catch(() => undefined))
 
 async function change(allowed: boolean) {
   busy.value = true
-  const done = await game.attempt(async () => { await allowDevice(allowed); return true })
+  const done = await game.attempt(async () => { await allowDevice(game.me!.id, allowed); return true })
   busy.value = false
   redraw.value++
   if (done && !allowed) game.toast('Die technischen Daten sind gelöscht', 'success')
 }
 const number = (value: number) => value.toLocaleString('de-DE')
-const facts = (d: DeviceReport): [string, string][] => ([
+const facts = (id: string, d: DeviceReport): [string, string][] => ([
   ['Grafikkarte', d.gpu ?? 'verrät der Browser nicht'],
   ['Prozessorkerne', d.cores ? number(d.cores) : 'verrät der Browser nicht'],
   ['Arbeitsspeicher', d.memoryGb ? `etwa ${number(d.memoryGb)} GB oder mehr` : 'verrät der Browser nicht'],
   ['Bildschirm', `${d.width} × ${d.height}, Faktor ${number(d.ratio)}`],
   ['Grafik', nameOf(d.quality)],
   ['Bilder je Sekunde', d.fps === undefined || d.fps === null ? 'noch nicht gemessen' : number(d.fps)],
+  ['Zufällige Nummer', id],
 ])
 </script>
 
@@ -42,7 +43,7 @@ const facts = (d: DeviceReport): [string, string][] => ([
       <summary>{{ state.devices.length === 1 ? 'Ein Gerät gespeichert' : `${state.devices.length} Geräte gespeichert` }}</summary>
       <article v-for="entry in state.devices" :key="entry.id">
         <h4>{{ KIND_NAMES[entry.device.kind] }} mit {{ entry.device.system }}, {{ entry.device.browser }} <small class="muted">zuletzt {{ formatDateTime(entry.seenAt) }}</small></h4>
-        <dl><template v-for="[name, value] in facts(entry.device)" :key="name"><dt>{{ name }}</dt><dd>{{ value }}</dd></template></dl>
+        <dl><template v-for="[name, value] in facts(entry.id, entry.device)" :key="name"><dt>{{ name }}</dt><dd>{{ value }}</dd></template></dl>
       </article>
     </details>
   </section>

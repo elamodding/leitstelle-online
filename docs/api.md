@@ -135,7 +135,7 @@ Passwort: mindestens 10 Zeichen, höchstens 72 Bytes. Im Wartungsmodus gesperrt.
 | `POST /api/v1/creator/ask` | `{ "ask" }`: ob das Spiel jetzt nach einem Code fragt. Zählt mit, nur für vor Version 0.45.0 Registrierte |
 | `DELETE /api/v1/creator/ask` | nicht mehr fragen |
 | `POST /api/v1/discord/reminder` | `{ "ask" }`: ob das Spiel jetzt an das Verknüpfen mit Discord erinnert. Merkt sich den Zeitpunkt |
-| `GET /api/v1/me/device-data` | technische Daten der eigenen Geräte: `available` (das Team fragt danach), `allowed` (fehlt ohne Antwort), `devices` (`id`, `device`, `seenAt`) |
+| `GET /api/v1/me/device-data` | technische Daten der eigenen Geräte: `available` (das Team fragt danach und die Datenschutzerklärung ist veröffentlicht), `allowed` (fehlt ohne Antwort), `devices` (`id`, `device`, `seenAt`) |
 | `POST /api/v1/me/device-data/question` | `{ "ask" }`: ob das Spiel jetzt nach der Erlaubnis fragt. Merkt sich den Zeitpunkt. Nach einer Antwort nie wieder, sonst frühestens nach 14 Tagen |
 | `PUT /api/v1/me/device-data` | `{ "allowed" }`, Antwort wie `GET`. `false` löscht alle gespeicherten Geräte. Erlauben bei abgeschalteter Funktion: 409 |
 | `PUT /api/v1/me/device-data/{id}` | ein Gerät melden, `id` ist eine zufällige UUID: `kind` (`COMPUTER`, `TABLET`, `PHONE`), `system`, `browser`, `gpu`, `cores`, `memoryGb`, `width`, `height`, `ratio`, `quality`, `fps`. `gpu`, `cores`, `memoryGb` und `fps` dürfen fehlen. Ohne Erlaubnis: 409. Höchstens zehn Geräte, das älteste fällt weg |

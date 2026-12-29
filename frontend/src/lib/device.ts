@@ -1,5 +1,5 @@
 import { reactive } from 'vue'
-import { api } from './api'
+import { api, ApiError } from './api'
 import { chosenQuality, measure, testing, type Quality } from './quality'
 
 /** Technische Daten eines Geräts. Gelesen und gesendet wird nur, was der Spieler erlaubt hat. */
@@ -105,14 +105,15 @@ function collect(fps?: number): DeviceReport {
   }
 }
 
-/** Die Nummer entsteht erst mit der Erlaubnis und verschwindet mit ihr. */
-const STORE = 'deviceId'
-function deviceId(): string {
-  let id = localStorage.getItem(STORE)
+/** Die Nummer entsteht erst mit der Erlaubnis und verschwindet mit ihr. Jedes Konto hat eine eigene, sonst ließen sich zwei Konten im selben Browser darüber verbinden. */
+const store = (account: number) => `deviceId.${account}`
+const forget = (account: number) => localStorage.removeItem(store(account))
+function deviceId(account: number): string {
+  let id = localStorage.getItem(store(account))
   if (!id) {
     // `randomUUID` gibt es nur über HTTPS.
     id = '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, (c) => (Number(c) ^ (crypto.getRandomValues(new Uint8Array(1))[0]! & (15 >> (Number(c) / 4)))).toString(16))
-    localStorage.setItem(STORE, id)
+    localStorage.setItem(store(account), id)
   }
   return id
 }
@@ -120,22 +121,28 @@ function deviceId(): string {
 /** Für Frage und Einstellungen derselbe Stand. */
 export const deviceData = reactive<{ state?: DeviceState }>({})
 
-async function send(fps?: number) {
-  await api.reportDevice(deviceId(), collect(fps))
+async function send(account: number, fps?: number) {
+  try {
+    await api.reportDevice(deviceId(account), collect(fps))
+  } catch (e) {
+    // Gerade erst anderswo zurückgenommen, dann darf auch hier nichts liegen bleiben.
+    if (e instanceof ApiError && e.status === 409) forget(account)
+    throw e
+  }
 }
 
-export async function loadDevices() {
+export async function loadDevices(account: number) {
   deviceData.state = await api.deviceData()
   // Auf einem anderen Gerät zurückgenommen, dann gilt das auch hier.
-  if (deviceData.state.allowed === false) localStorage.removeItem(STORE)
+  if (!deviceData.state.allowed) forget(account)
 }
 
 /** Antwort auf die Frage oder den Schalter. Mit der Erlaubnis geht das erste Mal gleich etwas hinaus, die Messung folgt später. */
-export async function allowDevice(allowed: boolean) {
+export async function allowDevice(account: number, allowed: boolean) {
   deviceData.state = await api.allowDeviceData(allowed)
-  if (!allowed) return localStorage.removeItem(STORE)
+  if (!allowed) return forget(account)
   try {
-    await send()
+    await send(account)
     deviceData.state = await api.deviceData()
   } catch {
     // Die Erlaubnis steht, gesendet wird beim nächsten Start wieder.
@@ -145,20 +152,26 @@ export async function allowDevice(allowed: boolean) {
 const LATER_MS = 30_000
 const SAMPLE_MS = 5000
 const TRIES = 4
-/** Misst einmal je Besuch, wenn das Spiel fertig geladen ist, und meldet das Gerät, falls es erlaubt ist. Gibt eine Funktion zum Aufhören zurück. */
-export function reportLater(): () => void {
+/** Misst einmal je Besuch, wenn das Spiel fertig geladen ist, und meldet das Gerät, falls es erlaubt ist. `current` nennt das Konto. Gibt eine Funktion zum Aufhören zurück. */
+export function reportLater(current: () => number | undefined): () => void {
   let tries = 0
   let over = false
   let timer = setTimeout(report, LATER_MS)
   async function report() {
     try {
-      if (!tries++) await loadDevices()
+      const account = current()
+      if (!account) return
+      if (!tries++) await loadDevices(account)
       if (over || !deviceData.state?.available) return
       if (deviceData.state.allowed) {
         const speed = testing.value ? undefined : await measure(SAMPLE_MS)
-        // Während der Messung kann der Spieler die Erlaubnis zurückgenommen haben.
-        if (over || !deviceData.state?.allowed) return
-        if (speed || tries >= TRIES) return await send(speed && Math.min(1000, Math.round(speed.fps)))
+        if (over) return
+        if (speed || tries >= TRIES) {
+          // Inzwischen kann der Spieler die Erlaubnis zurückgenommen haben, auch auf einem anderen Gerät.
+          await loadDevices(account)
+          if (over || !deviceData.state.allowed) return
+          return await send(account, speed && Math.min(1000, Math.round(speed.fps)))
+        }
       }
     } catch {
       return // Nebensache, beim nächsten Besuch klappt es wieder.

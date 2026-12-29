@@ -53,13 +53,18 @@ public class DeviceData {
         this.settings = settings;
     }
 
+    /** Zustimmen kann nur, wer nachlesen kann, worum es geht. Vorher fragt das Spiel nicht und nimmt nichts an. */
     private boolean available() {
+        return wanted() && settings.getBoolean("legal.privacyOpen");
+    }
+
+    private boolean wanted() {
         return settings.getBoolean("feature.deviceData");
     }
 
-    /** Ob die Datenschutzerklärung davon sprechen muss. Gespeichertes bleibt auch nach dem Abschalten noch eine Weile. */
+    /** Ob die Datenschutzerklärung davon sprechen muss, auch schon in der Vorschau. Gespeichertes bleibt auch nach dem Abschalten noch eine Weile. */
     public boolean inUse() {
-        return available() || db.sql("SELECT EXISTS (SELECT 1 FROM device_reports)").query(Boolean.class).single();
+        return wanted() || db.sql("SELECT EXISTS (SELECT 1 FROM device_reports)").query(Boolean.class).single();
     }
 
     State of(long userId) {

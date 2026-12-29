@@ -25,7 +25,6 @@ CREATE TABLE device_reports (
     ratio      double precision NOT NULL,
     quality    text        NOT NULL CHECK (quality IN ('high', 'medium', 'low', 'minimal')),
     fps        integer,
-    created_at timestamptz NOT NULL DEFAULT now(),
     seen_at    timestamptz NOT NULL DEFAULT now(),
     PRIMARY KEY (user_id, device)
 );

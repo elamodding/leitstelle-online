@@ -185,7 +185,7 @@ watch([() => setup.value || game.me?.settings.tutorial || game.me?.practice || g
   question.value = undefined
 }, { immediate: true })
 
-if (!viewedPlayer && !secondRole) onBeforeUnmount(reportLater())
+if (!viewedPlayer && !secondRole) onBeforeUnmount(reportLater(() => (game.me?.session ? undefined : game.me?.id)))
 
 const menu = ref(false)
 onBeforeUnmount(startBack())

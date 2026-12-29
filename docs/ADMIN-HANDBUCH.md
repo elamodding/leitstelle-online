@@ -174,7 +174,7 @@ Manches braucht ein weiteres Recht: Namen und Listen einzelner Spieler das Recht
 Systemeinstellungen.
 
 - **Themen:** Spieler, Einsätze, Wirtschaft, Gebäude und Fahrzeuge, Personal, Verbünde, Community, Support und Team, Geräte, Server
-- **Geräte:** Womit gespielt wird, zum Beispiel Grafikkarten, Prozessorkerne, Arbeitsspeicher und Browser, und wo es ruckelt. Es zählen nur Spieler, die es erlaubt haben und im Zeitraum da waren. Browser runden den Arbeitsspeicher, Firefox und Safari nennen ihn gar nicht, und den Namen des Prozessors verrät keiner. Die Frage an die Spieler schaltest du in den Spieleinstellungen unter „Funktionen“ ab
+- **Geräte:** Womit gespielt wird, zum Beispiel Grafikkarten, Prozessorkerne, Arbeitsspeicher und Browser, und wo es ruckelt. Es zählen nur Spieler, die es erlaubt haben und im Zeitraum da waren. Browser runden den Arbeitsspeicher, Firefox und Safari nennen ihn gar nicht, und den Namen des Prozessors verrät keiner. Gefragt wird nur, solange die Datenschutzerklärung veröffentlicht ist. Ganz abschalten kannst du die Frage in den Spieleinstellungen unter „Funktionen“
 - **Zeitraum:** 24 Stunden bis 2 Jahre. Jede Kennzahl zeigt die Veränderung zum gleich langen Zeitraum davor: Grün ist gut, Rot ist schlecht, Grau ist neutral
 - **Diagramme:** Fahre mit der Maus darüber oder tippe darauf, um die Werte zu sehen. „Tabelle“ zeigt dieselben Zahlen als Liste, „CSV“ speichert sie für Excel
 - **Tabellen:** Ein Klick auf einen Spaltenkopf sortiert. Spieler und Verbünde führen zu ihrem Eintrag

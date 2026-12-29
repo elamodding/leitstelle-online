@@ -4,6 +4,7 @@ import static de.leitstellelive.insights.Sheet.column;
 import static de.leitstellelive.insights.Sheet.text;
 import static de.leitstellelive.insights.Sheet.within;
 
+import de.leitstellelive.devices.DeviceData;
 import de.leitstellelive.insights.Report.Unit;
 import java.util.Map;
 
@@ -21,7 +22,7 @@ final class DeviceSheet {
     }
 
     static void fill(Sheet s) {
-        s.now("Geräte", "SELECT count(*)" + FROM)
+        s.recent(DeviceData.KEEP_DAYS, "Geräte", "SELECT count(*)" + FROM)
                 .now("Spieler mit diesen Geräten", "SELECT count(DISTINCT user_id)" + FROM)
                 .now("Zugestimmt", Unit.NUMBER, "SELECT count(*) FROM device_consents WHERE allowed", "alle Spieler")
                 .now("Abgelehnt", Unit.NUMBER, "SELECT count(*) FROM device_consents WHERE NOT allowed", "alle Spieler")

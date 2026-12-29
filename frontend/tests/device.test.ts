@@ -3,7 +3,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 const store = new Map<string, string>()
 vi.stubGlobal('localStorage', { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => store.set(k, v), removeItem: (k: string) => store.delete(k) })
 const api = { deviceData: vi.fn(), allowDeviceData: vi.fn(), reportDevice: vi.fn() }
-vi.mock('@/lib/api', () => ({ api }))
+class ApiError extends Error { constructor(readonly status: number) { super() } }
+vi.mock('@/lib/api', () => ({ api, ApiError }))
+const measure = vi.fn()
+vi.mock('@/lib/quality', () => ({ measure, testing: { value: false }, chosenQuality: { value: 'high' } }))
+vi.stubGlobal('navigator', { userAgent: 'Mozilla/5.0 (Windows NT 10.0) Chrome/143.0.0.0 Safari/537.36', maxTouchPoints: 0, hardwareConcurrency: 8 })
+vi.stubGlobal('screen', { width: 1080, height: 1920 })
+vi.stubGlobal('devicePixelRatio', 1.25)
+vi.stubGlobal('document', { createElement: () => ({ getContext: () => null }) })
 const { allowDevice, browserOf, deviceData, gpuName, kindOf, loadDevices, reportLater, systemOf } = await import('@/lib/device')
 
 describe('Name der Grafikkarte', () => {
@@ -43,7 +50,7 @@ describe('Erlaubnis', () => {
   beforeEach(() => { store.clear(); vi.clearAllMocks(); vi.useFakeTimers(); deviceData.state = undefined })
   it('liest und sendet ohne Erlaubnis nichts', async () => {
     api.deviceData.mockResolvedValue({ available: true, devices: [] })
-    const stop = reportLater()
+    const stop = reportLater(() => 7)
     await vi.advanceTimersByTimeAsync(600_000)
     stop()
     expect(api.deviceData).toHaveBeenCalledOnce()
@@ -51,13 +58,45 @@ describe('Erlaubnis', () => {
     expect(store.size).toBe(0)
   })
   it('vergisst die Nummer des Geräts mit der Erlaubnis', async () => {
-    store.set('deviceId', 'x')
+    store.set('deviceId.7', 'x').set('deviceId.8', 'y')
     api.allowDeviceData.mockResolvedValue({ available: true, allowed: false, devices: [] })
-    await allowDevice(false)
-    expect(store.size).toBe(0)
-    store.set('deviceId', 'x')
+    await allowDevice(7, false)
+    expect([...store.keys()]).toEqual(['deviceId.8'])
     api.deviceData.mockResolvedValue({ available: true, allowed: false, devices: [] })
-    await loadDevices()
+    await loadDevices(8)
     expect(store.size).toBe(0)
+  })
+  const yes = { available: true, allowed: true, devices: [] }
+  it('misst und sendet mit Erlaubnis genau einmal', async () => {
+    api.deviceData.mockResolvedValue(yes)
+    api.reportDevice.mockResolvedValue(undefined)
+    measure.mockResolvedValueOnce(undefined).mockResolvedValue({ fps: 59.6 })
+    reportLater(() => 7)
+    await vi.advanceTimersByTimeAsync(600_000)
+    expect(api.reportDevice).toHaveBeenCalledOnce()
+    const [id, device] = api.reportDevice.mock.calls[0]!
+    expect(id).toBe(store.get('deviceId.7'))
+    expect(device).toMatchObject({ kind: 'COMPUTER', system: 'Windows', browser: 'Chrome 143', cores: 8, width: 1920, height: 1080, ratio: 1.25, fps: 60 })
+  })
+  it('sendet nicht mehr, wenn die Erlaubnis während der Messung auf einem anderen Gerät endet', async () => {
+    api.deviceData.mockResolvedValueOnce(yes).mockResolvedValue({ available: true, allowed: false, devices: [] })
+    measure.mockResolvedValue({ fps: 60 })
+    reportLater(() => 7)
+    await vi.advanceTimersByTimeAsync(600_000)
+    expect(api.reportDevice).not.toHaveBeenCalled()
+    expect(store.size).toBe(0)
+  })
+  it('wirft die Nummer weg, wenn der Server ablehnt', async () => {
+    api.deviceData.mockResolvedValue(yes)
+    api.reportDevice.mockRejectedValue(new ApiError(409))
+    measure.mockResolvedValue({ fps: 60 })
+    reportLater(() => 7)
+    await vi.advanceTimersByTimeAsync(600_000)
+    expect(store.size).toBe(0)
+  })
+  it('meldet in einer Sitzung auf Zeit nichts', async () => {
+    reportLater(() => undefined)
+    await vi.advanceTimersByTimeAsync(600_000)
+    expect(api.deviceData).not.toHaveBeenCalled()
   })
 })

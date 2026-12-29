@@ -147,7 +147,7 @@ class PrivacyText {
             part(text, "Technische Daten deiner Geräte", """
                     Wir fragen dich im Spiel, ob wir technische Daten deiner Geräte speichern dürfen. Damit sehen wir, auf welchen Geräten das Spiel ruckelt, und können es dort schneller machen. Das ist freiwillig. Lehnst du ab, spielst du ohne Nachteile weiter, und wir speichern nichts davon.
 
-                    Erlaubst du es, liest das Spiel auf jedem Gerät, auf dem du dich anmeldest, was der Browser verrät: Art des Geräts, Betriebssystem, Browser und seine Version, Name der Grafikkarte, Zahl der Prozessorkerne, ungefährer Arbeitsspeicher und Größe des Bildschirms. Dazu kommen die eingestellte Grafik und die gemessenen Bilder je Sekunde. Eine zufällige Nummer im Speicher deines Browsers sorgt dafür, dass ein Gerät nicht mehrfach zählt.
+                    Erlaubst du es, liest das Spiel auf jedem Gerät, auf dem du dich anmeldest, was der Browser verrät: Art des Geräts, Betriebssystem, Browser und seine Version, Name der Grafikkarte, Zahl der Prozessorkerne, ungefährer Arbeitsspeicher, Größe und Anzeigefaktor des Bildschirms. Dazu kommen die eingestellte Grafik, die gemessenen Bilder je Sekunde und wann du zuletzt auf dem Gerät gespielt hast. Damit ein Gerät nicht mehrfach zählt, legt das Spiel eine zufällige Nummer im Speicher deines Browsers ab und speichert sie auch bei uns.
 
                     Die Daten gehören zu deinem Konto, damit du sie ansehen und löschen kannst. In den Statistiken sieht das Team nur Zahlen über alle Geräte zusammen, ohne Namen. An andere geben wir sie nicht weiter. Ein Gerät, auf dem du nicht mehr spielst, löschen wir nach %d Tagen.
 

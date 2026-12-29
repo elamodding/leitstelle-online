@@ -3,21 +3,35 @@ package de.leitstellelive.it;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import de.leitstellelive.devices.DeviceData;
 import de.leitstellelive.users.Role;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.test.util.ReflectionTestUtils;
 
 /** Technische Daten der Geräte gibt es nur mit Zustimmung. */
 class DeviceDataTest extends AdminFixtures {
 
     private static final String PATH = "/api/v1/me/device-data";
 
-    @AfterEach
-    void on() {
+    @Autowired
+    private DeviceData devices;
+
+    @BeforeEach
+    void open() {
         settings.set("feature.deviceData", true);
+        settings.set("legal.privacyOpen", true);
+    }
+
+    @AfterEach
+    void close() {
+        settings.set("feature.deviceData", true);
+        settings.set("legal.privacyOpen", false);
     }
 
     private static Map<String, Object> device(String gpu, Integer fps) {
@@ -81,6 +95,32 @@ class DeviceDataTest extends AdminFixtures {
         assertThat(asks(player)).as("Nein heißt nein").isFalse();
         settings.set("feature.deviceData", false);
         assertThat(asks(player())).isFalse();
+    }
+
+    @Test
+    void nobodyIsAskedBeforeThePrivacyPolicyIsPublished() {
+        settings.set("legal.privacyOpen", false);
+        Client player = player();
+        assertThat(asks(player)).isFalse();
+        assertThat(answer(player, true).status()).isEqualTo(409);
+        assertThat(player.get(PATH).body().get("available").asBoolean()).isFalse();
+        settings.set("legal.privacyOpen", true);
+        assertThat(asks(player)).as("die Frage ist noch nicht verbraucht").isTrue();
+    }
+
+    @Test
+    void oldDevicesAndDeletedAccountsLeaveNothing() {
+        Client player = player();
+        ok(answer(player, true));
+        UUID old = UUID.randomUUID();
+        ok(report(player, old, device("Testkarte", 60)));
+        ok(report(player, UUID.randomUUID(), device("Testkarte", 60)));
+        db.sql("UPDATE device_reports SET seen_at = now() - interval '181 days' WHERE device = :id").param("id", old).update();
+        ReflectionTestUtils.invokeMethod(devices, "clean");
+        assertThat(stored(player)).isEqualTo(1);
+        db.sql("DELETE FROM users WHERE id = :id").param("id", player.id).update();
+        assertThat(stored(player)).isZero();
+        assertThat(value("SELECT count(*) FROM device_consents WHERE user_id = :id", player.id, Integer.class)).isZero();
     }
 
     @Test
