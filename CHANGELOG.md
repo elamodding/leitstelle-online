@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.115.0
+
+Deine Rettungswache kann jetzt eine Bergwacht bekommen, und „Echte Wache übernehmen“ erkennt, welche Fahrzeuge zur Bergwacht gehören.
+
+Stand 2026-12-29.
+
+### Für Spieler
+
+- **Erweiterung „Bergwacht“ für Rettungswachen:** Du findest sie bei deiner Rettungswache auf der Seite „Ausbau“. Sie kostet 200.000 Credits und baut 8 Stunden
+  - Danach kaufst du auf der Rettungswache alle Fahrzeuge der Bergrettung: Bergrettungsfahrzeug, Geländefahrzeug mit Trageaufbau (Quad), Schneemobil, Gerätewagen Bergrettung, Einsatzfahrzeug Suchhunde, Gerätewagen Höhlenrettung und Drohnenfahrzeug
+  - Vier eigene Stellplätze für diese Fahrzeuge sind dabei. Die Plätze für deine Rettungswagen bleiben also frei
+  - Auch die Einsätze der Bergrettung entstehen jetzt bei dieser Wache. Eine eigene Bergrettungswache brauchst du dafür nicht
+  - Wie bei der Bergrettungswache müssen in der Nähe Berge oder Felsen liegen, sonst lässt sich die Erweiterung nicht bauen
+  - Für Seil und Winde, Suchhunde und Höhlenrettung brauchst du weiterhin ausgebildete Leute, für die Drohne auch. Diese Lehrgänge gibt es jetzt auch an der Rettungsdienstschule, eine Bergrettungsschule ist nicht nötig
+- **Neues Fahrzeug „Schneemobil“:** Es kostet 16.000 Credits, hat Platz für zwei Leute und braucht keinen Lehrgang. Kaufen kannst du es auf der Bergrettungswache und auf der Rettungswache mit Bergwacht
+- **Sechs neue Einsätze für das Schneemobil:** Verletzte auf der Skipiste, ein erschöpfter Langläufer, eine eingeschneite Berghütte, ein Snowboarder im Wald, ein umgekippter Hundeschlitten und zwei Jugendliche, die nach Liftschluss festsitzen. Sie kommen bei Schnee und Glätte, und nur, wenn du ein Schneemobil hast
+- **„Echte Wache übernehmen“ liest „Bergwacht:“ als Überschrift:** Alles darunter ordnet das Spiel der Bergwacht zu, bis die nächste Überschrift kommt
+  - Oft steht dort nur die Marke. „VW Transporter“ und „Land Rover“ werden dann zu Bergrettungsfahrzeugen, aus „Schneemobil“ wird das neue Schneemobil und aus „Quad“ das Geländefahrzeug mit Trageaufbau
+  - Es geht auch in einer Zeile, zum Beispiel „Bergwacht: Land Rover, Quad“
+  - Die Wache selbst bleibt eine Rettungswache mit ihren RTW und KTW. Die Erweiterung „Bergwacht“ nimmt das Spiel von selbst in den Bauplan auf
+  - Kennt das Spiel im Abschnitt „Bergwacht:“ einen Eintrag nicht, steht er trotzdem in der Liste. Du wählst dann selbst aus, was es ist
+- **MZF auf Rettungswachen:** Das Mehrzweckfahrzeug des Sanitätsdienstes gab es bisher nur im Ortsverband Rettungsdienst. Jetzt kaufst du es auch auf der Rettungswache. „Echte Wache übernehmen“ erkennt es dort ebenfalls, mit Funkrufname und Dienstzeiten wie „Mo.–Fr. 6–17 Uhr, Sa. 7–22 Uhr“
+
 ## 0.114.0
 
 Nach einem Lehrgang entscheidest du jetzt selbst: Dein Personal fährt heim oder bleibt an der Schule und macht direkt mit dem nächsten Lehrgang weiter.

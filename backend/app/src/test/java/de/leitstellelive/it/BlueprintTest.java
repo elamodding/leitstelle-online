@@ -454,6 +454,54 @@ class BlueprintTest extends IntegrationTest {
         return found;
     }
 
+    /** Was unter „Bergwacht:“ steht, gehört zur Erweiterung der Rettungswache, auch wenn dort nur die Marke steht. */
+    @Test
+    void readsWhatBelongsToTheMountainRescue() {
+        JsonNode reading = read("""
+                Rettungsdienst:
+                Rotkreuz Altenberg 83-01 - RTW (24 h)
+                Rotkreuz Altenberg 83-02 - RTW (06-14 Uhr) (14-22 Uhr)
+                Rotkreuz Altenberg 85-01 - KTW (Mo.-Fr. 7-15:30 Uhr)
+
+                Bergwacht:
+                VW Transporter
+                Land Rover
+                Schneemobil
+                Quad
+                """);
+        assertThat(reading.get("type").asText()).isEqualTo("rettungswache");
+        assertThat(reading.get("name").asText()).isEqualTo("Rettungswache");
+        assertThat(reading.get("lines").findValuesAsText("key")).containsExactly("rtw", "rtw", "ktw", "bergrettungsfahrzeug", "bergrettungsfahrzeug", "schneemobil", "gelaende-quad");
+        assertThat(reading.get("lines").findValues("sure")).allMatch(JsonNode::asBoolean);
+        assertThat(reading.get("lines").get(0).get("callsigns").get(0).asText()).isEqualTo("Rotkreuz Altenberg 83-01");
+        assertThat(times(reading.get("lines").get(1))).startsWith("1 06:00-22:00");
+
+        assertThat(read("Bergwacht:\nVW Transporter\nQuad").get("type").asText()).as("nur Bergwacht").isEqualTo("bergrettungswache");
+        assertThat(read("DRK Bergwacht Altenberg\nLand Rover\nBergrettungsfahrzeug\nQuad").get("type").asText()).isEqualTo("bergrettungswache");
+        assertThat(read("Rettungswache und Bergwacht Altenberg\nRTW\nBergwacht: 2x Quad, Toyota Hilux, Motorschlitten, Suchhunde\nKTW").get("lines").findValuesAsText("key"))
+                .containsExactly("rtw", "gelaende-quad", "bergrettungsfahrzeug", "schneemobil", "berg-hundefahrzeug", "ktw");
+        JsonNode mixed = read("Rettungswache Nord\nVW Transporter\nBergwacht:\nAnhänger Quad\nGerätewagen\nRettungsdienst:\nVW Transporter\nRTW").get("lines");
+        assertThat(mixed.findValuesAsText("text")).as("nur unter der Überschrift").containsExactly("Anhänger Quad", "Gerätewagen", "RTW");
+        assertThat(mixed.get(0).path("key").isNull() || mixed.get(0).path("key").isMissingNode()).isTrue();
+        assertThat(mixed.get(1).get("key").asText()).isEqualTo("berg-geraetewagen");
+    }
+
+    /** Auch eine Rettungswache hat ein MZF, mit eigenen Zeiten am Samstag. */
+    @Test
+    void readsTheMultiPurposeVehicleOfARescueStation() {
+        JsonNode reading = read("""
+                DRK
+                Rotkreuz Freital 83-01 - RTW (24 h)
+                Rotkreuz Freital 83-04 - MZF (Mo.-Fr. 6-17 Uhr, Sa. 7-22 Uhr)
+                """);
+        assertThat(reading.get("type").asText()).isEqualTo("rettungswache");
+        JsonNode line = reading.get("lines").get(1);
+        assertThat(line.get("key").asText()).isEqualTo("mzf-seg");
+        assertThat(line.get("sure").asBoolean()).isTrue();
+        assertThat(line.get("callsigns").get(0).asText()).isEqualTo("Rotkreuz Freital 83-04");
+        assertThat(times(line)).isEqualTo("1 06:00-17:00, 2 06:00-17:00, 3 06:00-17:00, 4 06:00-17:00, 5 06:00-17:00, 6 07:00-22:00");
+    }
+
     private static final String RESCUE = """
             Florian Dresden 02/83-02 - RTW (24 h)
             Florian Dresden 02/85-01 - KTW (24 h)
