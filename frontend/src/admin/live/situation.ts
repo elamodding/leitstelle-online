@@ -47,6 +47,8 @@ export function useSituation() {
   let offset = 0
   let pending: AdminEvent[] | null = []
   let loadId = 0
+  const fresh = new Set<'missions' | 'vehicles'>()
+  let drawTimer: ReturnType<typeof setTimeout> | undefined
   let live: Live | undefined
   let unwatch: (() => void) | undefined
   let timer: ReturnType<typeof setInterval> | undefined
@@ -55,8 +57,17 @@ export function useSituation() {
 
   function apply(event: AdminEvent) {
     const changed = applyEvent({ missions: missions.value, vehicles: vehicles.value }, event)
-    if (changed === 'missions') triggerRef(missions)
-    if (changed === 'vehicles') triggerRef(vehicles)
+    if (!changed) return
+    fresh.add(changed)
+    // Bei vielen Spielern kommen viele Meldungen je Sekunde, die Karte zeichnet sie gesammelt.
+    drawTimer ??= setTimeout(draw, 200)
+  }
+
+  function draw() {
+    drawTimer = undefined
+    if (fresh.has('missions')) triggerRef(missions)
+    if (fresh.has('vehicles')) triggerRef(vehicles)
+    fresh.clear()
   }
 
   async function load() {
@@ -97,6 +108,7 @@ export function useSituation() {
   onBeforeUnmount(() => {
     loadId++
     clearInterval(timer)
+    clearTimeout(drawTimer)
     live?.stop()
     unwatch?.()
   })

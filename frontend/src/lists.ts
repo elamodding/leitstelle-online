@@ -2,6 +2,7 @@ import { defineStore } from 'pinia'
 import { computed, ref, watch } from 'vue'
 import { useGame } from './game'
 import { api, viewedPlayer } from './lib/api'
+import { spread } from './lib/live'
 import type { AllianceFunds, Bank, Blueprint, BoardSummary, ClinicOverview, Feature, Market, PlannedSite, PlanOverview } from './lib/types'
 
 /**
@@ -29,8 +30,8 @@ function liveList<T>(feature: Feature, fetch: () => Promise<T>, pending?: (data:
       // Beim nächsten Öffnen oder der nächsten Meldung klappt es wieder.
     }
   }
-  function renew() {
-    timer ??= setTimeout(() => void load(), 300)
+  function renew(pause = 300) {
+    timer ??= setTimeout(() => void load(), pause)
   }
   async function change(action: () => Promise<T>) {
     const result = await game.attempt(action)
@@ -43,7 +44,7 @@ function liveList<T>(feature: Feature, fetch: () => Promise<T>, pending?: (data:
     data.value = undefined
     void load()
   }, { immediate: true })
-  watch(() => game.connected, (connected) => connected && renew())
+  watch(() => game.connected, (connected) => connected && renew(spread()))
   return { available, data, load, renew, change }
 }
 

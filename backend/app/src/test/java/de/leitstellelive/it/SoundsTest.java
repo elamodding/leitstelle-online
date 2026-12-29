@@ -91,10 +91,12 @@ class SoundsTest extends AdminFixtures {
         assertThat(value("SELECT get_byte(data, 0) * 256 + get_byte(data, 1) FROM sound_files WHERE id = '" + file + "' AND user_id = :id", player.id, Integer.class)).isEqualTo('R' * 256 + 'I');
 
         long pack = pack(player);
-        assertThat(save(player, pack, Map.of("gibt-es-nicht", sound(file)), Map.of(), null).status()).isEqualTo(400);
+        // Ein gelöschtes Fahrzeug darf nicht das ganze Pack unbrauchbar machen.
+        Response unknown = save(player, pack, Map.of("gibt-es-nicht", sound(file)), Map.of("kein-auto", sound(file)), null);
+        ok(unknown);
+        assertThat(unknown.body().toString()).doesNotContain("gibt-es-nicht", "kein-auto");
         assertThat(save(player, pack, Map.of("ring", Map.of("file", file, "volume", 900)), Map.of(), null).status()).isEqualTo(400);
         assertThat(save(player, pack, Map.of("ring", sound(uploaded(player()))), Map.of(), null).status()).as("fremder Ton").isEqualTo(409);
-        assertThat(save(player, pack, Map.of(), Map.of("kein-auto", sound(file)), null).status()).isEqualTo(400);
         ok(save(player, pack, Map.of("ring", sound(file), "horn-federal-police", sound(file), "horn-all", sound(file)), Map.of("lf-20", sound(file)), null));
 
         assertThat(active(player).get("content").get("sounds")).as("das erste Pack gilt gleich").hasSize(3);

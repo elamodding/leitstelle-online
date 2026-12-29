@@ -14,7 +14,6 @@ import net.dv8tion.jda.api.components.buttons.Button;
 import net.dv8tion.jda.api.entities.Guild;
 import net.dv8tion.jda.api.entities.channel.middleman.StandardGuildMessageChannel;
 import net.dv8tion.jda.api.exceptions.ErrorResponseException;
-import net.dv8tion.jda.api.utils.MarkdownSanitizer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
@@ -93,7 +92,7 @@ class DiscordFeedback {
 
     /** Ohne Wirkung auf die Darstellung, auch keine Links mit falscher Aufschrift. */
     private static String plain(String text) {
-        return MarkdownSanitizer.escape(text).replace("[", "\\[");
+        return DiscordAlliances.plain(text);
     }
 
     private void report(StandardGuildMessageChannel channel, long popupId, Question question, List<Answer> answers) {

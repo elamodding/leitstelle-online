@@ -494,16 +494,20 @@ function syncMissions() {
     if (marker) {
       marker.options.title = mission.keyword
       marker.setIcon(pin).setTooltipContent(label(text))
+      marker.phase = phase
+      const layer = layerOf(mission)
       if (!marker.getLatLng().equals([mission.lat, mission.lon])) {
         // Die Gruppierung merkt sich den Ort, deshalb neu einordnen.
-        const layer = layerOf(mission)
         layer.removeLayer(marker)
         layer.addLayer(marker.setLatLng([mission.lat, mission.lon]))
+      } else {
+        layer.refreshClusters(marker)
       }
     } else {
       marker = L.marker([mission.lat, mission.lon], { icon: pin, title: mission.keyword })
         .bindTooltip(label(text), { direction: 'top', offset: [0, -14] })
         .on('click', () => (game.dialog = { kind: 'mission', id: mission.id }))
+      marker.phase = phase
       missionMarkers.set(mission.id, marker)
       layerOf(mission).addLayer(marker)
       if (started) marker.getElement()?.firstElementChild?.classList.add('marker-new')

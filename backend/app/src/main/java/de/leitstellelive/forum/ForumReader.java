@@ -240,8 +240,18 @@ public class ForumReader {
         return (from > 0 ? "… " : "") + flat.substring(from, to) + (to < flat.length() ? " …" : "");
     }
 
+    /** @param at letzte Änderung, bei Bereichen {@code null} */
+    record Entry(long id, String name, Instant at) {
+    }
+
+    /** Nur was die Sitemap braucht. */
+    List<Entry> boardNames() {
+        return db.sql("SELECT id, name FROM forum_boards ORDER BY position, id").query((rs, i) -> new Entry(rs.getLong("id"), rs.getString("name"), null)).list();
+    }
+
     /** Fürs Verzeichnis der Suchmaschinen: Thema und letzte Änderung. */
-    List<Topic> newest(int limit) {
-        return topics("ORDER BY t.last_at DESC LIMIT " + limit, null, null, 0);
+    List<Entry> newest(int limit) {
+        return db.sql("SELECT id, title, last_at FROM forum_topics WHERE deleted_at IS NULL ORDER BY last_at DESC LIMIT :limit").param("limit", limit)
+                .query((rs, i) -> new Entry(rs.getLong("id"), rs.getString("title"), Sql.instant(rs, "last_at"))).list();
     }
 }

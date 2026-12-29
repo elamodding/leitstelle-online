@@ -2,6 +2,7 @@ import { defineStore } from 'pinia'
 import { computed, ref, watch } from 'vue'
 import { useGame } from './game'
 import { api, viewedPlayer } from './lib/api'
+import { spread } from './lib/live'
 import type { Friend } from './lib/types'
 
 /** Freundesliste. Sie lädt sich neu, sobald der Server eine Änderung meldet. */
@@ -24,8 +25,8 @@ export const useFriends = defineStore('friends', () => {
       // Beim nächsten Öffnen oder der nächsten Meldung klappt es wieder.
     }
   }
-  function renew() {
-    timer ??= setTimeout(() => void load(), 300)
+  function renew(pause = 300) {
+    timer ??= setTimeout(() => void load(), pause)
   }
   async function change(action: () => Promise<Friend[]>) {
     const result = await game.attempt(action)
@@ -41,7 +42,7 @@ export const useFriends = defineStore('friends', () => {
     list.value = undefined
     void load()
   }, { immediate: true })
-  watch(() => game.connected, (connected) => connected && renew())
+  watch(() => game.connected, (connected) => connected && renew(spread()))
 
   return { available, list, incoming, of, load, renew, change }
 })

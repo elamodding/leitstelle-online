@@ -210,12 +210,12 @@ public class PatientService {
     /** Über die Reihenfolge entscheiden der Besitzer des Einsatzes und wer ein Fahrzeug vor Ort hat. */
     private boolean takesPart(Mission mission, long userId) {
         return mission.userId() == userId && !mission.global()
-                || vehicles.ofMission(mission.id()).stream().anyMatch(v -> v.userId() == userId && v.atScene());
+                || vehicles.atScene(mission.id()).stream().anyMatch(v -> v.userId() == userId);
     }
 
     /** Ein Notarzt vor Ort übernimmt selbst, sobald ein Fahrzeug frei ist. */
     private boolean canCallTeleDoctor(long userId, Person p) {
-        List<Vehicle> present = vehicles.ofMission(p.missionId()).stream().filter(v -> v.status() == 4).toList();
+        List<Vehicle> present = vehicles.atScene(p.missionId()).stream().filter(v -> v.status() == 4).toList();
         return present.stream().noneMatch(v -> care.hasRole(v, PersonCare.DOCTOR)) && p.state() == State.WAITING && p.assessed() && p.condition() != null && p.severity() > 1 && p.waitsForDoctor()
                 && present.stream().anyMatch(v -> v.userId() == userId && care.hasRole(v, p.role()));
     }

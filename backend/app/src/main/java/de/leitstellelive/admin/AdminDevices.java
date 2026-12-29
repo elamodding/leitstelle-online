@@ -21,6 +21,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseCookie;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -33,7 +34,7 @@ import org.springframework.transaction.annotation.Transactional;
  * hat davon nichts. Neues Passwort, anderer Rang, geänderte Rechte oder ein zurückgesetzter zweiter Faktor machen alle Einträge ungültig.
  */
 @Service
-class AdminDevices {
+public class AdminDevices {
 
     /** @param current der Browser, aus dem gerade gefragt wird */
     record Device(long id, String userAgent, String ip, Instant createdAt, Instant lastUsedAt, Instant expiresAt, boolean current) {
@@ -50,14 +51,16 @@ class AdminDevices {
     private final JdbcClient db;
     private final GameSettings settings;
     private final AuditService audit;
+    private final ApplicationEventPublisher events;
     private final LoginLog logins;
     private final boolean secure;
     private final SecureRandom random = new SecureRandom();
 
-    AdminDevices(JdbcClient db, GameSettings settings, AuditService audit, LoginLog logins, @Value("${server.servlet.session.cookie.secure:false}") boolean secure) {
+    AdminDevices(JdbcClient db, GameSettings settings, AuditService audit, LoginLog logins, ApplicationEventPublisher events, @Value("${server.servlet.session.cookie.secure:false}") boolean secure) {
         this.db = db;
         this.settings = settings;
         this.audit = audit;
+        this.events = events;
         this.logins = logins;
         this.secure = secure;
     }
@@ -90,7 +93,7 @@ class AdminDevices {
     }
 
     /** Die Sitzung ist bestätigt. War es über ein gemerktes Gerät, endet das, sobald jemand das Gerät abmeldet. */
-    boolean verified(HttpSession session) {
+    public boolean verified(HttpSession session) {
         if (session == null || !AdminAccess.isVerified(session.getAttribute(AdminAccess.VERIFIED_AT))) {
             return false;
         }
@@ -151,6 +154,8 @@ class AdminDevices {
                 .param("id", device, java.sql.Types.BIGINT).update();
         if (gone > 0) {
             audit.log(admin, "Gemerkte Geräte abgemeldet", target(user), Map.of("devices", gone));
+            // Offene Leitstände trennen sich. Wer noch bestätigt ist, verbindet sich von selbst neu.
+            events.publishEvent(new AdminLeft(user));
         }
     }
 

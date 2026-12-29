@@ -93,6 +93,13 @@ public class VehicleRepository {
                     standby, partnerId, refits, refitUntil, postAt, reserve);
         }
 
+        /** Dasselbe Fahrzeug mit dieser Strecke. */
+        public Vehicle withRoute(Route other) {
+            return new Vehicle(id, userId, buildingId, typeId, callsign, crew, status, missionId, other, departAt, arriveAt, lat, lon, version, trainings, outOfService,
+                    nextMissionIds, unavailableUntil, equipment, duty, offDuty, doctorPickup, doctorDue, doctorAboard, airHorn, schoolTrip, courseId, drone, stagingId,
+                    standby, partnerId, refits, refitUntil, postAt, reserve);
+        }
+
         private Route sharedRoute() {
             return route == null ? null : route.simplified(SHARED_ROUTE_POINTS);
         }
@@ -173,6 +180,8 @@ public class VehicleRepository {
                    ARRAY(SELECT e.type_id FROM equipment e WHERE e.vehicle_id = vehicles.id ORDER BY e.id) AS equipment
             FROM vehicles
             """;
+    /** Eine Strecke durch das halbe Land hat 50 Kilobyte. Wer sie nicht braucht, liest sie nicht mit. */
+    private static final String SELECT_BRIEF = SELECT.replace("route_json,", "NULL AS route_json,");
 
     private static final TypeReference<Map<String, Integer>> COUNTS = new TypeReference<>() {
     };
@@ -246,23 +255,23 @@ public class VehicleRepository {
                 .param("id", allianceId).param("since", Sql.ts(since)).query(this::map).list();
     }
 
-    /** Fahrzeuge aller Spieler, die seit {@code since} im Spiel waren, ohne Social-Media-Konten. */
+    /** Fahrzeuge aller Spieler, die seit {@code since} im Spiel waren, ohne Social-Media-Konten und ohne ihre Strecken. */
     public List<Vehicle> ofActive(Instant since) {
-        return db.sql(SELECT + "WHERE user_id IN (SELECT id FROM users WHERE last_seen >= :since AND NOT social) ORDER BY id")
+        return db.sql(SELECT_BRIEF + "WHERE user_id IN (SELECT id FROM users WHERE last_seen >= :since AND NOT social) ORDER BY id")
                 .param("since", Sql.ts(since)).query(this::map).list();
     }
 
-    /** Fahrzeuge anderer Spieler, die gerade in Einsätzen des Verbunds oder globalen Großlagen sind. */
+    /** Fahrzeuge anderer Spieler, die gerade in Einsätzen des Verbunds oder globalen Großlagen sind. Ohne Strecken. */
     public List<Vehicle> ofComrades(long userId) {
-        return db.sql(SELECT + "WHERE user_id <> :user AND current_mission_id IN (SELECT m.id FROM missions m "
+        return db.sql(SELECT_BRIEF + "WHERE user_id <> :user AND current_mission_id IN (SELECT m.id FROM missions m "
                         + "WHERE m.state = 'OPEN' AND (m.global OR m.alliance_id = "
                         + "(SELECT a.alliance_id FROM alliance_members a WHERE a.user_id = :user))) ORDER BY id")
                 .param("user", userId).query(this::map).list();
     }
 
-    /** Fahrzeuge anderer Mitglieder, die gerade irgendwohin unterwegs sind. */
+    /** Fahrzeuge anderer Mitglieder, die gerade irgendwohin unterwegs sind. Ohne Strecken. */
     public List<Vehicle> movingOfComrades(long userId) {
-        return db.sql(SELECT + "WHERE user_id <> :user AND (route_json IS NOT NULL OR post_at IS NOT NULL) AND user_id IN (SELECT m.user_id "
+        return db.sql(SELECT_BRIEF + "WHERE user_id <> :user AND (route_json IS NOT NULL OR post_at IS NOT NULL) AND user_id IN (SELECT m.user_id "
                         + "FROM alliance_members me JOIN alliance_members m ON m.alliance_id = me.alliance_id "
                         + "WHERE me.user_id = :user) ORDER BY id")
                 .param("user", userId).query(this::map).list();
@@ -289,6 +298,23 @@ public class VehicleRepository {
     public List<Vehicle> ofMission(long missionId) {
         return db.sql(SELECT + "WHERE current_mission_id = :mission ORDER BY id").param("mission", missionId)
                 .query(this::map).list();
+    }
+
+    /** Wie {@link #ofMission}, nur ohne Strecken: für alles, was weder die Position braucht noch das Fahrzeug ändert. */
+    public List<Vehicle> briefOfMission(long missionId) {
+        return db.sql(SELECT_BRIEF + "WHERE current_mission_id = :mission ORDER BY id").param("mission", missionId)
+                .query(this::map).list();
+    }
+
+    /** Fahrzeuge, die an der Einsatzstelle stehen, siehe {@link Vehicle#atScene}. */
+    public List<Vehicle> atScene(long missionId) {
+        return db.sql(SELECT + "WHERE current_mission_id = :mission AND status IN (4, 5) ORDER BY id").param("mission", missionId)
+                .query(this::map).list();
+    }
+
+    public boolean anyOfMission(long missionId) {
+        return db.sql("SELECT EXISTS (SELECT 1 FROM vehicles WHERE current_mission_id = :mission)").param("mission", missionId)
+                .query(Boolean.class).single();
     }
 
     /** Fahrzeuge, die von diesem Einsatz aus jemanden abtransportiert haben. */

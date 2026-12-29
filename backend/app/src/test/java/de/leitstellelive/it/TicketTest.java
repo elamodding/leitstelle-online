@@ -303,4 +303,23 @@ class TicketTest extends AdminFixtures {
         assertThat(player.get(TEAM + "/" + id).status()).isEqualTo(404);
         assertThat(player.get(TEAM + "/images/00000000-0000-0000-0000-000000000000").status()).isEqualTo(404);
     }
+
+    @Test
+    void answeringADoneTicketCountsAgainstTheLimit() {
+        Client player = player();
+        long most = settings.getLong("tickets.maxOpen");
+        try {
+            settings.set("tickets.maxOpen", 1);
+            long done = open(player, "Erledigt");
+            ok(player.post(GAME + "/" + done + "/messages", Map.of("text", "Noch etwas.")));
+            ok(player.post(GAME + "/" + done + "/close", null));
+            long current = open(player, "Neu");
+            assertThat(player.post(GAME + "/" + done + "/messages", Map.of("text", "Doch noch nicht.")).status()).isEqualTo(409);
+            ok(player.post(GAME + "/" + current + "/messages", Map.of("text", "Das hier läuft ja.")));
+            ok(player.post(GAME + "/" + current + "/close", null));
+            ok(player.post(GAME + "/" + done + "/messages", Map.of("text", "Jetzt aber.")));
+        } finally {
+            settings.set("tickets.maxOpen", most);
+        }
+    }
 }

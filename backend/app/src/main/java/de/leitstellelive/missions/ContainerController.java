@@ -1,8 +1,10 @@
 package de.leitstellelive.missions;
 
+import de.leitstellelive.users.RateLimiter;
 import de.leitstellelive.users.SessionUser;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
+import java.time.Duration;
 import java.util.Map;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -28,8 +30,10 @@ class ContainerController {
     }
 
     private final ContainerService containers;
+    private final RateLimiter limiter;
 
-    ContainerController(ContainerService containers) {
+    ContainerController(ContainerService containers, RateLimiter limiter) {
+        this.limiter = limiter;
         this.containers = containers;
     }
 
@@ -42,6 +46,7 @@ class ContainerController {
     /** Geeignete freie Fahrzeuge mit ihrer Fahrzeit in Sekunden. */
     @GetMapping("/api/v1/containers/{id}/fetchers")
     Map<Long, Long> fetchers(@AuthenticationPrincipal SessionUser user, @PathVariable long id) {
+        limiter.check("fetchers:" + user.id(), 120, Duration.ofMinutes(1));
         return containers.fetchers(user.id(), id);
     }
 

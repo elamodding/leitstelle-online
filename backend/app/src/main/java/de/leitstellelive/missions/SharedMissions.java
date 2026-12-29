@@ -100,7 +100,7 @@ public class SharedMissions {
                 throw ApiException.conflict("Du hast die Freigabe gerade erst zurückgenommen. Warte einen Moment.");
             }
             missions.setAlliance(missionId, member.allianceId());
-            events.publishEvent(new MissionShared(userId, missionId));
+            events.publishEvent(new MissionShared(userId, missionId, member.allianceId()));
         }
     }
 

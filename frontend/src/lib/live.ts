@@ -19,7 +19,8 @@ export function connectLive<E>(topics: string[], handlers: LiveHandlers<E>): Liv
   let stopped = false
   const client = new Client({
     brokerURL: `${scheme}://${location.host}/ws`,
-    reconnectDelay: 2000,
+    // Nach einem Neustart verbinden sich sonst alle Seiten im selben Augenblick.
+    reconnectDelay: 2000 + Math.random() * 3000,
     heartbeatIncoming: 15_000,
     heartbeatOutgoing: 15_000,
     connectionTimeout: 10_000,
@@ -46,6 +47,9 @@ export function connectLive<E>(topics: string[], handlers: LiveHandlers<E>): Liv
     renew: () => client.forceDisconnect(),
   }
 }
+
+/** Pause, nach der sich Listen nach einem Neuaufbau erneuern. Gestreut, damit nicht alle zugleich fragen. */
+export const spread = () => 300 + Math.random() * 4700
 
 /** Läuft die Seite so lange nicht, gilt die Verbindung als verloren. */
 const ASLEEP_MS = 20_000

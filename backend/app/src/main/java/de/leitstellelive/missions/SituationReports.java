@@ -140,7 +140,7 @@ public class SituationReports {
 
     /** Wer führt, funkt: ein Führungsfahrzeug, sonst das Fahrzeug mit der größten Besatzung. */
     Optional<Vehicle> speaker(long userId, long missionId) {
-        return vehicles.ofMission(missionId).stream().filter(v -> v.userId() == userId && v.status() == 4)
+        return vehicles.atScene(missionId).stream().filter(v -> v.userId() == userId && v.status() == 4)
                 .max(Comparator.<Vehicle>comparingInt(v -> "command".equals(type(v).icon()) ? 1 : 0)
                         .thenComparingInt(Vehicle::crew).thenComparing(Vehicle::id, Comparator.reverseOrder()));
     }

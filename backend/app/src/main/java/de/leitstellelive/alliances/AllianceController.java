@@ -4,6 +4,7 @@ import de.leitstellelive.system.AllianceMap;
 import de.leitstellelive.buildings.BuildingService.Building;
 import de.leitstellelive.buildings.ConstructionService.Demolition;
 import de.leitstellelive.buildings.ConstructionService.Relocation;
+import de.leitstellelive.chat.ChatService;
 import de.leitstellelive.core.ApiException;
 import de.leitstellelive.moderation.TextFilter;
 import de.leitstellelive.routing.LatLon;
@@ -127,6 +128,7 @@ class AllianceController {
     }
 
     private final AllianceService alliances;
+    private final ChatService chat;
     private final AllianceRanks ranks;
     private final AllianceImages images;
     private final TreasuryService treasury;
@@ -136,7 +138,8 @@ class AllianceController {
     private final TextFilter filter;
 
     AllianceController(AllianceService alliances, AllianceRanks ranks, AllianceImages images, TreasuryService treasury, AllianceBuildingService buildings,
-                       AllianceMap map, RateLimiter limiter, TextFilter filter) {
+                       AllianceMap map, RateLimiter limiter, TextFilter filter, ChatService chat) {
+        this.chat = chat;
         this.alliances = alliances;
         this.ranks = ranks;
         this.images = images;
@@ -160,6 +163,7 @@ class AllianceController {
 
     @PostMapping("/alliances")
     AllianceService.View found(@AuthenticationPrincipal SessionUser user, @Valid @RequestBody FoundRequest body) {
+        chat.requireNotMuted(user.id());
         filter.requireClean(body.name, body.tag, body.description);
         alliances.found(user.id(), body.name, body.tag, body.description);
         return own(user);
@@ -170,6 +174,9 @@ class AllianceController {
                                            @Valid @RequestBody TextRequest body) {
         limitRequests(user);
         filter.requireClean(body.text);
+        if (!body.text.isBlank()) {
+            chat.requireNotMuted(user.id());
+        }
         alliances.apply(user.id(), id, body.text);
         return alliances.requestsOf(user.id());
     }
@@ -207,6 +214,7 @@ class AllianceController {
 
     @PutMapping("/alliance/profile")
     AllianceService.View profile(@AuthenticationPrincipal SessionUser user, @Valid @RequestBody ProfileRequest body) {
+        chat.requireNotMuted(user.id());
         filter.requireClean(body.name, body.tag, body.description, body.rules);
         Stream.of(body.motto, body.welcome).filter(Objects::nonNull).forEach(filter::requireClean);
         alliances.updateProfile(user.id(), new AllianceService.Profile(body.name, body.tag, body.description, body.rules, body.color, body.motto,
@@ -216,6 +224,7 @@ class AllianceController {
 
     @PutMapping("/alliance/notice")
     AllianceService.View notice(@AuthenticationPrincipal SessionUser user, @Valid @RequestBody TextRequest body) {
+        chat.requireNotMuted(user.id());
         filter.requireClean(body.text);
         alliances.setNotice(user.id(), body.text);
         return own(user);
@@ -252,6 +261,7 @@ class AllianceController {
     @PutMapping("/alliance/ranks")
     AllianceService.View ranks(@AuthenticationPrincipal SessionUser user, @Valid @RequestBody AllianceRanks.Request body) {
         limiter.check("alliance-ranks:" + user.id(), 30, Duration.ofMinutes(10));
+        chat.requireNotMuted(user.id());
         body.ranks().forEach(r -> filter.requireClean(r.name()));
         ranks.save(user.id(), body);
         return own(user);

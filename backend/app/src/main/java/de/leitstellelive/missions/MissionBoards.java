@@ -97,7 +97,7 @@ class MissionBoards {
     }
 
     List<Vehicle> present(long missionId) {
-        return vehicles.ofMission(missionId).stream().filter(Vehicle::atScene).toList();
+        return vehicles.atScene(missionId);
     }
 
     private boolean isLong(Mission mission) {

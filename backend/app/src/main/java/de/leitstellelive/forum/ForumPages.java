@@ -67,8 +67,8 @@ class ForumPages {
             return ResponseEntity.notFound().build();
         }
         List<Place> places = new ArrayList<>(List.of(new Place("/", null)));
-        reader.home(null).boards().forEach(b -> places.add(new Place(path("bereich", b.id(), b.name()), null)));
-        reader.newest(IN_SITEMAP).forEach(t -> places.add(new Place(path("thema", t.id(), t.title()), t.lastAt())));
+        reader.boardNames().forEach(b -> places.add(new Place(path("bereich", b.id(), b.name()), null)));
+        reader.newest(IN_SITEMAP).forEach(t -> places.add(new Place(path("thema", t.id(), t.name()), t.at())));
         return site.sitemap(Subsites.FORUM, places);
     }
 

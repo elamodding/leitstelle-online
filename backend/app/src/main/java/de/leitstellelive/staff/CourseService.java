@@ -32,6 +32,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -601,8 +602,10 @@ public class CourseService implements JobHandler {
             throw ApiException.badRequest(free < 1 ? "Dieser Lehrgang ist voll." : "Bitte wähle zwischen 1 und " + free + " Teilnehmer aus.");
         }
         List<Member> members = personnel.findAll(memberIds);
+        // Meist kommen alle von derselben Wache.
+        Map<Long, Catalog.BuildingType> types = new HashMap<>();
         if (members.size() != memberIds.size() || members.stream().anyMatch(m -> m.userId() != userId
-                || !catalog.isUseful(training, station(m)))) {
+                || !catalog.isUseful(training, types.computeIfAbsent(m.buildingId(), b -> station(m))))) {
             throw ApiException.notFound("Mindestens eine Person passt nicht zu diesem Lehrgang.");
         }
         for (Member m : members) {

@@ -203,7 +203,7 @@ public class TransportService {
             return List.of();
         }
         Map<Long, Integer> lying = persons.atPosts(carrier.missionId());
-        return vehicles.ofMission(carrier.missionId()).stream().filter(v -> v.status() == 4 && v.post()).map(v -> {
+        return vehicles.atScene(carrier.missionId()).stream().filter(v -> v.status() == 4 && v.post()).map(v -> {
             int places = catalog.vehicleType(v.typeId()).treatmentPlaces();
             int free = Math.max(0, places - lying.getOrDefault(v.id(), 0) - persons.allOfVehicle(v.id(), State.TREATING).size());
             return new Post(v.id(), v.callsign(), free, places,
@@ -335,7 +335,7 @@ public class TransportService {
 
     /** Fahrzeuge des Spielers, die an diesem Einsatz auf ein Ziel warten. */
     List<Long> waitingAt(long missionId, long userId) {
-        return vehicles.ofMission(missionId).stream().filter(v -> v.status() == 5 && v.userId() == userId).map(Vehicle::id).toList();
+        return vehicles.atScene(missionId).stream().filter(v -> v.status() == 5 && v.userId() == userId).map(Vehicle::id).toList();
     }
 
     /** Ein Disponent wählt das Ziel: das nächste passende mit freiem Platz, notfalls eines ohne die Fachabteilung. */
@@ -438,7 +438,7 @@ public class TransportService {
                 || hasDoctor(carrier)) {
             return Optional.empty();
         }
-        List<Vehicle> doctors = vehicles.ofMission(carrier.missionId()).stream()
+        List<Vehicle> doctors = vehicles.atScene(carrier.missionId()).stream()
                 .filter(v -> v.atScene() && hasDoctor(v)).toList();
         if (doctors.size() < 2 && persons.atScene(carrier.missionId()).stream().anyMatch(Person::waitsForDoctor)) {
             return Optional.empty();
@@ -455,7 +455,7 @@ public class TransportService {
         if (carrier.missionId() == null || catalog.vehicleType(carrier.typeId()).isAirborne() || leaving.stream().noneMatch(Person::detained)) {
             return Optional.empty();
         }
-        return vehicles.ofMission(carrier.missionId()).stream()
+        return vehicles.atScene(carrier.missionId()).stream()
                 .filter(v -> v.atScene() && v.status() == 4 && GUARDS.stream().anyMatch(catalog.vehicleType(v.typeId())::hasRole)
                         && persons.ofVehicle(v.id(), State.TREATING).isEmpty() && persons.ofVehicle(v.id(), State.READY).isEmpty())
                 .min(Comparator.comparing(v -> v.userId() != carrier.userId()));

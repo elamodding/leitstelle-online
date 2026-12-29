@@ -661,6 +661,9 @@ public class ContentService {
                         && x.path("key").asText().equals(area.path("extension").asText())), "Eine Leitstelle kann nicht zum Fachbereich gehören.");
                 for (JsonNode vehicle : area.path("vehicles")) {
                     known(Kind.VEHICLE_TYPES, vehicle.asText(), "Das Fahrzeug");
+                    if (!all.get(Kind.VEHICLE_TYPES).containsKey(vehicle.asText())) {
+                        continue;
+                    }
                     JsonNode type = all.get(Kind.VEHICLE_TYPES).get(vehicle.asText()).data;
                     require(type.path("capabilities").path("starter").asBoolean()
                                     && contains(type.path("allowedBuildings"), current),

@@ -115,12 +115,17 @@ public class PatrolService implements JobHandler {
                 .orElseThrow(() -> ApiException.conflict("Einer der Punkte liegt zu weit weg von einer Straße."))).toList();
     }
 
-    @Transactional
     public void save(long userId, long id, String name, List<LatLon> points) {
+        // Vor der Transaktion, denn das fragt den Routing-Dienst.
+        List<LatLon> road = onRoad(points);
+        tx.executeWithoutResult(status -> save(userId, id, road, name));
+    }
+
+    private void save(long userId, long id, List<LatLon> road, String name) {
         if (id == 0 && patrols.ofUser(userId).routes().size() >= MAX_ROUTES) {
             throw ApiException.conflict("Mehr als " + MAX_ROUTES + " Strecken gehen nicht.");
         }
-        patrols.save(userId, id, name.strip(), onRoad(points));
+        patrols.save(userId, id, name.strip(), road);
         events.publishEvent(new PatrolsChanged(userId));
     }
 

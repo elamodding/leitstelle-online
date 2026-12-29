@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.112.1
+
+Wir haben das ganze Spiel auf Tempo, Sicherheit und Fehler geprüft. Es läuft jetzt vor allem bei globalen Großschadenslagen flüssiger.
+
+Stand 2026-12-29.
+
+### Für Spieler
+
+- **Globale Großschadenslagen laufen flüssiger:** Sind viele Spieler mit vielen Fahrzeugen unterwegs, musste der Server bisher sehr viel rechnen. Das Alarmieren und das Laden des Spiels konnten dann mehrere Sekunden dauern
+  - Der Server liest die langen Fahrstrecken nur noch, wenn er sie wirklich braucht. Auf der Karte fahren die Fahrzeuge wie bisher auf ihren Straßen
+  - Der Stand einer globalen Lage kommt höchstens einmal je Sekunde bei dir an, statt bei jedem einzelnen Fahrzeug. Bei deinen eigenen Einsätzen und denen deines Verbunds ändert sich nichts
+- **Ruhiger nach Unterbrechungen:** Nach einem Neustart des Servers oder einer Änderung durch das Team haben alle Spieler im selben Moment neu geladen. Jetzt verteilt sich das auf wenige Sekunden, und das Spiel ist schneller wieder da
+- **Karte und Einsatzfenster:**
+  - Wechselt ein Einsatz seinen Zustand, stimmt die Farbe jetzt auch, wenn mehrere Einsätze auf der Karte zu einem Punkt zusammengefasst sind
+  - Ändert sich viel auf einmal, fragt das Einsatzfenster die Fahrzeiten nicht mehr ständig neu ab
+- **Soundpacks:** Gibt es ein Fahrzeug nicht mehr, für das dein Soundpack einen Ton enthält, kannst du das Pack trotzdem speichern. Der überzählige Ton fällt einfach weg
+- **Tickets:** Antwortest du auf ein erledigtes Ticket, öffnet es sich wieder und zählt zu deinen offenen Tickets. Hast du schon die Höchstzahl offen, sagt dir das Spiel das jetzt. Schließe dann zuerst ein anderes
+- **Stummgeschaltete Spieler:** Eine Stummschaltung gilt jetzt auch für Bewerbungstexte, den Aushang, das Profil, die Rangnamen und das Gründen eines Verbunds. Ohne Text kannst du dich weiterhin bewerben
+- **Grenzen gegen Dauerklicken:** Einige Aktionen, die den Server viel Arbeit kosten, haben jetzt eine Höchstzahl je Minute, zum Beispiel das Alarmieren und das Berechnen von Fahrzeiten. Beim normalen Spielen erreichst du sie nicht
+
 ## 0.112.0
 
 THW-Ortsverbände bekommen eigene Stellplätze für Anhänger, bis zu zehn zusätzliche je Ortsverband.

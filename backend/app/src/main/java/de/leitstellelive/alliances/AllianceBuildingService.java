@@ -47,7 +47,9 @@ public class AllianceBuildingService {
         if (!settings.getBoolean("feature.allianceBuildings")) {
             throw ApiException.forbidden("Verbundsgebäude sind zurzeit abgeschaltet.");
         }
-        memberships.require(userId);
+        // Das Recht zuerst, denn der Bauplatz fragt den Routing-Dienst.
+        Membership asking = memberships.require(userId);
+        catalog.buildingTypes().stream().filter(t -> t.key().equals(typeKey)).findFirst().ifPresent(t -> Memberships.check(asking, right(t)));
         Plan plan = buildings.plan(typeKey, position, true);
         return tx.execute(status -> {
             Membership member = memberships.holdWith(userId, right(plan.type()));
@@ -89,7 +91,12 @@ public class AllianceBuildingService {
 
     public Building relocate(long userId, long buildingId, LatLon position, long acceptedFee) {
         // Der Bauplatz wird vor der Transaktion geprüft, denn das fragt den Routing-Dienst.
-        Building before = tx.execute(status -> locked(memberships.hold(userId).orElseThrow(Memberships::noAlliance), buildingId));
+        Building before = tx.execute(status -> {
+            Membership member = memberships.hold(userId).orElseThrow(Memberships::noAlliance);
+            Building building = locked(member, buildingId);
+            Memberships.check(member, right(catalog.buildingType(building.typeId())));
+            return building;
+        });
         Plan plan = buildings.planMove(before, position);
         return change(userId, buildingId, (building, account) -> constructions.relocate(building, plan, acceptedFee, account));
     }

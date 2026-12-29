@@ -27,7 +27,18 @@ export function useStaff() {
     loaded.value = true
     return true
   }
-  watch(() => [...game.buildings.values()], reload, { immediate: true })
-  onUnmounted(() => closed = true)
+  // Bei vielen Meldungen kurz nacheinander reicht eine Abfrage.
+  let timer: ReturnType<typeof setTimeout> | undefined
+  watch(() => [...game.buildings.values()], () => {
+    timer ??= setTimeout(() => {
+      timer = undefined
+      void reload()
+    }, 300)
+  })
+  void reload()
+  onUnmounted(() => {
+    closed = true
+    clearTimeout(timer)
+  })
   return { members, loaded, reload }
 }

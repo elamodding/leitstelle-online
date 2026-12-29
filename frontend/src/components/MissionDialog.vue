@@ -76,6 +76,9 @@ const chosen = computed(() => vehicles.value.filter((v) => selected.value.has(v.
 const timesKey = computed(() => `${props.id}|${candidates.value.map((v) => `${v.id}:${v.version}`).sort().join()}`)
 
 let request = 0
+/** Einsatz und Fahrweise der laufenden Abfrage, `again`: Danach ist noch einmal zu fragen. */
+let running: string | undefined
+let again = false
 /** Vorlagen und Alarme, die noch auf die Fahrzeiten warten. So geht bei schnellem Tippen keine Taste verloren. */
 let queue: (() => void)[] = []
 
@@ -86,18 +89,37 @@ function runQueue() {
   else waiting.forEach((action) => action())
 }
 
-/** Kurze Pause, damit schnelles Blättern oder mehrere Statuswechsel nur eine Abfrage auslösen. */
+/**
+ * Kurze Pause, damit schnelles Blättern oder mehrere Statuswechsel nur eine Abfrage auslösen. Ändert sich nur ein Fahrzeug,
+ * läuft die Abfrage zu Ende und danach eine weitere. Sonst käme bei einer großen Flotte nie ein Ergebnis an.
+ */
 async function loadTimes() {
+  const key = `${props.id}|${lights.value}`
+  if (running === key) {
+    again = true
+    return
+  }
   const current = ++request
-  loadingTimes.value = true
-  await new Promise((resolve) => setTimeout(resolve, 150))
-  if (current !== request) return
-  const result = candidates.value.length ? await game.attempt(() => api.travelTimes(props.id, lights.value)) : []
-  if (current !== request) return
-  timesFailed.value = !result
-  if (result) times.value = new Map(result.map((t) => [t.vehicleId, t]))
-  loadingTimes.value = false
-  runQueue()
+  running = key
+  let pause = 150
+  try {
+    do {
+      again = false
+      loadingTimes.value = true
+      await new Promise((resolve) => setTimeout(resolve, pause))
+      if (current !== request) return
+      again = false
+      const result = candidates.value.length ? await game.attempt(() => api.travelTimes(props.id, lights.value)) : []
+      if (current !== request) return
+      timesFailed.value = !result
+      if (result) times.value = new Map(result.map((t) => [t.vehicleId, t]))
+      loadingTimes.value = false
+      runQueue()
+      pause = 600
+    } while (again)
+  } finally {
+    if (current === request) running = undefined
+  }
 }
 onUnmounted(() => request++)
 

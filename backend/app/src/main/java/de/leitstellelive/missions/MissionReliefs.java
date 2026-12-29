@@ -290,7 +290,7 @@ public class MissionReliefs implements JobHandler {
                 || db.sql("SELECT count(*) FROM mission_reliefs WHERE mission_id = :id AND state = 'DONE'").param("id", mission.id()).query(Long.class).single() > 1) {
             return;
         }
-        List<Vehicle> there = vehicles.ofMission(mission.id()).stream().filter(Vehicle::atScene).toList();
+        List<Vehicle> there = vehicles.atScene(mission.id());
         List<Vehicle> others = there.stream().filter(v -> !relief.arriving.contains(v.id())).toList();
         // Nur wenn die Neuen wirklich gebraucht werden, sonst zählte auch der Tausch eines überzähligen Fahrzeugs.
         if (!rules.covers(mission.requirements(), service.units(there)) || rules.covers(mission.requirements(), service.units(others))) {

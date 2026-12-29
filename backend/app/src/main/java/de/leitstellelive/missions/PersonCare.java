@@ -199,7 +199,7 @@ class PersonCare {
      * um mehrere, ein Notarzt um alle. Aufruf unter der Sperre des Einsatzes, immer wenn sich die Fahrzeuge vor Ort ändern.
      */
     void update(long missionId, Instant now) {
-        List<Vehicle> present = vehicles.ofMission(missionId).stream().filter(Vehicle::atScene).toList();
+        List<Vehicle> present = vehicles.atScene(missionId);
         clearLostPosts(missionId, present);
         List<Person> list = persons.atScene(missionId);
         if (list.isEmpty()) {
@@ -318,7 +318,7 @@ class PersonCare {
      * den übrigen in eine Klinik bringen lässt.
      */
     void keepOnPosts(long missionId, Instant now) {
-        Set<Long> posts = vehicles.ofMission(missionId).stream().filter(v -> v.atScene() && v.post()).map(Vehicle::id).collect(Collectors.toSet());
+        Set<Long> posts = vehicles.atScene(missionId).stream().filter(Vehicle::post).map(Vehicle::id).collect(Collectors.toSet());
         Instant until = now.plus(Duration.ofMinutes(settings.getLong("treatment.bedMinutes")));
         persons.atScene(missionId).stream().filter(p -> p.state() == State.TREATING && posts.contains(p.vehicleId())).forEach(p -> {
             persons.toPost(p.id(), p.vehicleId(), until);

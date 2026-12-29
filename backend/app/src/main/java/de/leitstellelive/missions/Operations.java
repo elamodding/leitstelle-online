@@ -123,6 +123,8 @@ public class Operations implements JobHandler {
         if (this.vehicles.ofUser(userId).stream().noneMatch(v -> catalog.vehicleType(v.typeId()).hasRole(guard.role))) {
             throw ApiException.conflict("Dafür hast du kein passendes Fahrzeug.");
         }
+        // Schon vor der Ortssuche, sonst ließe sie sich beliebig oft auslösen.
+        requireFreeCheckpoint(userId);
         Location place = place(station, List.of("ROAD", "REST_AREA", "MOTORWAY"));
         ArrayNode needs = JsonNodeFactory.instance.arrayNode();
         needs.addObject().put("type", "vehicle").put("role", guard.role).put("count", vehicles);
@@ -131,8 +133,7 @@ public class Operations implements JobHandler {
                 minutes * 60, credits, JsonNodeFactory.instance.objectNode(), List.of("ROAD"), 0, List.of(), List.of(), PersonGroup.NONE, PersonGroup.NONE, null);
         return tx.execute(status -> {
             hold(userId);
-            requireBelow("SELECT count(*) FROM missions WHERE user_id = :user AND special = 'CHECKPOINT' AND state = 'OPEN'", userId,
-                    settings.getLong("checkpoint.maxOpen"), "Mehr Kontrollstellen zugleich gehen nicht. Beende zuerst eine.");
+            requireFreeCheckpoint(userId);
             long id = service.create(userId, template, place.position(), place.address());
             missions.markSpecial(id, CHECKPOINT, 0);
             jobs.schedule(FIND_JOB, id, Sql.now().plusSeconds(FIND_STEP_SECONDS));
@@ -146,14 +147,15 @@ public class Operations implements JobHandler {
         Building station = station(userId, buildingId);
         MissionTemplate real = generator.possible(userId).stream().filter(t -> t.key().equals(templateKey)).findFirst()
                 .orElseThrow(() -> ApiException.badRequest("Üben kannst du nur, was dein Fuhrpark schafft."));
+        // Schon vor der Ortssuche, sonst ließe sie sich beliebig oft auslösen.
+        requireFreeExercise(userId);
         Location place = place(station, real.locationTypes());
         MissionTemplate template = new MissionTemplate(0, real.key(), "Übung: " + real.keyword(),
                 "Angenommene Lage: " + real.description(), real.org(), real.requirementsJson(), Math.min(MAX_EXERCISE_SECONDS, real.durationSeconds()), 0,
                 real.unlock(), real.locationTypes(), 0, List.of(), List.of(), PersonGroup.NONE, PersonGroup.NONE, null);
         return tx.execute(status -> {
             hold(userId);
-            requireBelow("SELECT count(*) FROM missions WHERE user_id = :user AND special = 'EXERCISE' AND state <> 'EXPIRED' AND created_at >= :since",
-                    userId, settings.getLong("exercise.perDay"), "Für heute sind genug Übungen angesetzt. Morgen geht es weiter.");
+            requireFreeExercise(userId);
             long id = service.create(userId, template, place.position(), place.address());
             missions.markSpecial(id, EXERCISE, 0);
             return id;
@@ -167,16 +169,32 @@ public class Operations implements JobHandler {
      */
     long trial(long userId, long buildingId, MissionTemplate template, boolean asCall) {
         Building station = station(userId, buildingId);
+        // Schon vor der Ortssuche, sonst ließe sie sich beliebig oft auslösen.
+        requireFreeTrial(userId);
         Location place = place(station, template.locationTypes());
         List<MissionTemplate> options = asCall ? EmergencyCalls.options(template, catalog.missionTemplates()) : List.of();
         return tx.execute(status -> {
             hold(userId);
-            requireBelow("SELECT count(*) FROM missions WHERE user_id = :user AND special = 'TEST' AND created_at >= :since", userId,
-                    settings.getLong("ownMissions.testsPerDay"), "Für heute sind genug Probeläufe gestartet. Morgen geht es weiter.");
+            requireFreeTrial(userId);
             long id = service.create(userId, template, place.position(), place.address(), options);
             missions.markSpecial(id, TRIAL, 0);
             return id;
         });
+    }
+
+    private void requireFreeCheckpoint(long userId) {
+        requireBelow("SELECT count(*) FROM missions WHERE user_id = :user AND special = 'CHECKPOINT' AND state = 'OPEN'", userId,
+                settings.getLong("checkpoint.maxOpen"), "Mehr Kontrollstellen zugleich gehen nicht. Beende zuerst eine.");
+    }
+
+    private void requireFreeExercise(long userId) {
+        requireBelow("SELECT count(*) FROM missions WHERE user_id = :user AND special = 'EXERCISE' AND state <> 'EXPIRED' AND created_at >= :since",
+                userId, settings.getLong("exercise.perDay"), "Für heute sind genug Übungen angesetzt. Morgen geht es weiter.");
+    }
+
+    private void requireFreeTrial(long userId) {
+        requireBelow("SELECT count(*) FROM missions WHERE user_id = :user AND special = 'TEST' AND created_at >= :since", userId,
+                settings.getLong("ownMissions.testsPerDay"), "Für heute sind genug Probeläufe gestartet. Morgen geht es weiter.");
     }
 
     long trialsLeft(long userId) {

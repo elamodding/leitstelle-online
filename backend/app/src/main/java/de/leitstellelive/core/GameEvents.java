@@ -166,7 +166,7 @@ public final class GameEvents {
     }
 
     /** {@code userId} hat den Einsatz für seinen Verbund freigegeben. */
-    public record MissionShared(long userId, long missionId) {
+    public record MissionShared(long userId, long missionId, long allianceId) {
     }
 
     /** Der Einsatz ist für den Verbund nicht mehr sichtbar, weil sein Besitzer ausgetreten ist. */

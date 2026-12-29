@@ -22,7 +22,6 @@ import net.dv8tion.jda.api.entities.channel.concrete.TextChannel;
 import net.dv8tion.jda.api.exceptions.ErrorResponseException;
 import net.dv8tion.jda.api.requests.ErrorResponse;
 import net.dv8tion.jda.api.requests.restaction.ChannelAction;
-import net.dv8tion.jda.api.utils.MarkdownSanitizer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
@@ -115,13 +114,13 @@ class DiscordTicketBoard {
         for (Ticket t : open) {
             String state = t.state() == State.WAITING ? "⏳ wartet auf den Spieler" : t.needsAnswer() ? "✍️ wartet auf euch" : t.state().label();
             lines.add(mark(t.priority()) + " " + Optional.ofNullable(channels.get(t.id())).map(c -> "<#" + c + ">").orElse("**#" + t.id() + "**") + " "
-                    + MarkdownSanitizer.escape(DiscordTickets.cut(t.subject(), 60)) + "\n└ " + MarkdownSanitizer.escape(t.player()) + " · " + state + " · "
-                    + (t.assignee() == null ? "niemand zuständig" : MarkdownSanitizer.escape(t.assignee())) + " · seit <t:" + t.createdAt().getEpochSecond() + ":R>");
+                    + DiscordAlliances.plain(DiscordTickets.cut(t.subject(), 60)) + "\n└ " + DiscordAlliances.plain(t.player()) + " · " + state + " · "
+                    + (t.assignee() == null ? "niemand zuständig" : DiscordAlliances.plain(t.assignee())) + " · seit <t:" + t.createdAt().getEpochSecond() + ":R>");
         }
         db.sql("SELECT channel_id, subject, user_name, claimed_by, created_at FROM discord_tickets WHERE guild_id = :guild AND closed_at IS NULL AND channel_id IS NOT NULL ORDER BY created_at")
-                .param("guild", guild.getIdLong()).query((rs, i) -> "🎫 <#" + rs.getLong("channel_id") + "> " + MarkdownSanitizer.escape(DiscordTickets.cut(rs.getString("subject"), 60))
-                        + "\n└ " + MarkdownSanitizer.escape(rs.getString("user_name")) + " · nur auf Discord · "
-                        + (rs.getString("claimed_by") == null ? "niemand zuständig" : MarkdownSanitizer.escape(rs.getString("claimed_by")))
+                .param("guild", guild.getIdLong()).query((rs, i) -> "🎫 <#" + rs.getLong("channel_id") + "> " + DiscordAlliances.plain(DiscordTickets.cut(rs.getString("subject"), 60))
+                        + "\n└ " + DiscordAlliances.plain(rs.getString("user_name")) + " · nur auf Discord · "
+                        + (rs.getString("claimed_by") == null ? "niemand zuständig" : DiscordAlliances.plain(rs.getString("claimed_by")))
                         + " · seit <t:" + rs.getTimestamp("created_at").toInstant().getEpochSecond() + ":R>").list().forEach(lines::add);
         if (lines.isEmpty()) {
             return "Gerade ist kein Ticket offen. 🎉";
@@ -171,8 +170,8 @@ class DiscordTicketBoard {
         }
         StringBuilder text = new StringBuilder();
         for (Ticket t : late.subList(0, Math.min(15, late.size()))) {
-            text.append(mark(t.priority())).append(" **#").append(t.id()).append("** ").append(MarkdownSanitizer.escape(t.subject())).append(" · ")
-                    .append(t.assignee() == null ? "niemand zuständig" : MarkdownSanitizer.escape(t.assignee())).append('\n');
+            text.append(mark(t.priority())).append(" **#").append(t.id()).append("** ").append(DiscordAlliances.plain(t.subject())).append(" · ")
+                    .append(t.assignee() == null ? "niemand zuständig" : DiscordAlliances.plain(t.assignee())).append('\n');
         }
         if (late.size() > 15) {
             text.append("… und ").append(late.size() - 15).append(" weitere");

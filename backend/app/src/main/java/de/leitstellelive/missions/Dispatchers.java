@@ -32,6 +32,7 @@ import java.util.Comparator;
 import java.util.HashSet;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -542,10 +543,12 @@ public class Dispatchers implements JobHandler, ApplicationRunner {
     private boolean dispatchNext(long userId, Desk desk, List<Worker> ready, Player player, Instant stop) {
         // Was der Spieler gerade selbst begonnen hat, bleibt seine Sache.
         List<Long> waiting = player.here ? missions.leftAlone(userId, leftSince(desk)) : missions.dispatchable(userId);
-        for (long id : missionService.coverable(userId, waiting, desk.area, m -> wanted(desk.rules(), m))) {
+        Iterator<Long> coverable = missionService.coverable(userId, waiting, desk.area, m -> wanted(desk.rules(), m)).iterator();
+        while (coverable.hasNext()) {
             if (Sql.now().isAfter(stop)) {
                 return false;
             }
+            long id = coverable.next();
             if (dispatch(userId, id, desk, ready, player.here)) {
                 follow(userId, id, desk);
                 return true;

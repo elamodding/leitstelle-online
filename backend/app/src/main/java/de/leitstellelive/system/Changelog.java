@@ -27,9 +27,12 @@ public final class Changelog {
     private Changelog() {
     }
 
-    public static List<Section> read() {
+    private static List<Section> known;
+
+    /** Die Datei steckt im Programm und ändert sich nicht, sie wird nur einmal gelesen. */
+    public static synchronized List<Section> read() {
         try {
-            return parse(new ClassPathResource("CHANGELOG.md", Changelog.class.getClassLoader()).getContentAsString(StandardCharsets.UTF_8));
+            return known != null ? known : (known = List.copyOf(parse(new ClassPathResource("CHANGELOG.md", Changelog.class.getClassLoader()).getContentAsString(StandardCharsets.UTF_8))));
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }

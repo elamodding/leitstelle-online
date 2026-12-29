@@ -263,6 +263,8 @@ export const useGame = defineStore('game', () => {
   const memberBuildings = shallowRef(new Map<number, MemberBuilding>())
   const designs = shallowRef<Designs>({ players: [], packs: [] })
   let designTimer: ReturnType<typeof setTimeout> | undefined
+  let worldTimer: ReturnType<typeof setTimeout> | undefined
+  let catalogTimer: ReturnType<typeof setTimeout> | undefined
   // Eigene Werte, damit nicht jede Buchung alle Kartenzeichen erneuert.
   const ownId = computed(() => me.value?.id)
   const foreignDesigns = computed(() => me.value?.settings.foreignDesigns ?? true)
@@ -544,6 +546,7 @@ export const useGame = defineStore('game', () => {
   /** Einstieg: prüft Server und Sitzung. */
   async function start() {
     clearTimeout(retryTimer)
+    retryTimer = undefined
     const id = ++startId
     try {
       await checkVersion()
@@ -593,7 +596,8 @@ export const useGame = defineStore('game', () => {
       disconnected: () => {
         // Bei abgelaufener Sitzung oder Wartung schlägt auch die Abfrage fehl und führt zur passenden Ansicht.
         // Das gilt auch für jeden gescheiterten Neuaufbau, denn die Sitzung kann währenddessen ablaufen.
-        if (connected.value || Date.now() - lastLoad > OFFLINE_CHECK_MS) void loadSnapshot()
+        // Steht schon ein Versuch aus oder ist die Seite verborgen, bleibt es bei der wachsenden Pause.
+        if (connected.value || (!retryTimer && !document.hidden && Date.now() - lastLoad > OFFLINE_CHECK_MS)) void loadSnapshot()
         connected.value = false
       },
       event: receive,
@@ -609,6 +613,7 @@ export const useGame = defineStore('game', () => {
     const asked = Date.now()
     lastLoad = asked
     clearTimeout(retryTimer)
+    retryTimer = undefined
     pending ??= []
     try {
       const snapshot = await api.state()
@@ -893,7 +898,11 @@ export const useGame = defineStore('game', () => {
         inboxUnread.value = event.data.unread
         break
       case 'world.changed':
-        void loadWorld()
+        // Nach einer Meldung an alle fragen nicht alle im selben Augenblick.
+        worldTimer ??= setTimeout(() => {
+          worldTimer = undefined
+          void loadWorld()
+        }, Math.random() * 3000)
         break
       case 'staging.updated':
         if (!isOpen(event.data, serverNow())) {
@@ -976,8 +985,13 @@ export const useGame = defineStore('game', () => {
         ticketChange.value = { id: event.data.id, key: Date.now() }
         break
       case 'state.reset':
-      case 'catalog.changed':
         void loadSnapshot()
+        break
+      case 'catalog.changed':
+        catalogTimer ??= setTimeout(() => {
+          catalogTimer = undefined
+          void loadSnapshot()
+        }, Math.random() * 5000)
         break
       case 'mission.finished': {
         const { id, success, credits, rewarded } = event.data
@@ -1169,6 +1183,9 @@ export const useGame = defineStore('game', () => {
     unwatch?.()
     unwatch = undefined
     clearTimeout(retryTimer)
+    clearTimeout(worldTimer)
+    clearTimeout(catalogTimer)
+    retryTimer = worldTimer = catalogTimer = undefined
     connected.value = false
     dialog.value = null
     notice.value = ''

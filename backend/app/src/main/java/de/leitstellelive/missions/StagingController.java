@@ -3,6 +3,7 @@ package de.leitstellelive.missions;
 import de.leitstellelive.missions.StagingService.SendResult;
 import de.leitstellelive.moderation.TextFilter;
 import de.leitstellelive.routing.LatLon;
+import de.leitstellelive.users.RateLimiter;
 import de.leitstellelive.users.SessionUser;
 import de.leitstellelive.vehicles.StagingAreas.Area;
 import de.leitstellelive.vehicles.StagingAreas.Guest;
@@ -11,6 +12,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
+import java.time.Duration;
 import java.util.List;
 import java.util.Set;
 import org.springframework.http.HttpStatus;
@@ -49,8 +51,10 @@ class StagingController {
 
     private final StagingService staging;
     private final TextFilter filter;
+    private final RateLimiter limiter;
 
-    StagingController(StagingService staging, TextFilter filter) {
+    StagingController(StagingService staging, TextFilter filter, RateLimiter limiter) {
+        this.limiter = limiter;
         this.staging = staging;
         this.filter = filter;
     }
@@ -81,6 +85,7 @@ class StagingController {
 
     @PostMapping("/{id}/send")
     SendResult send(@AuthenticationPrincipal SessionUser user, @PathVariable long id, @Valid @RequestBody SendRequest body) {
+        limiter.check("staging:" + user.id(), 60, Duration.ofMinutes(1));
         return staging.send(user.id(), id, body.vehicleIds, body.emergency);
     }
 

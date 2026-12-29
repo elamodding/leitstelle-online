@@ -180,6 +180,8 @@ public class CampaignService implements JobHandler {
             }
         }
         boolean silent = text.length() == asked.text.length();
+        // Vor der Bewertung, sonst fragte eine schon bekannte Aktion die KI bei jedem Versuch erneut.
+        requireNew(userId, text.toString());
         // Vor der Bewertung beansprucht, sonst fragten gleichzeitige Antworten die KI beliebig oft.
         if (db.sql("UPDATE campaigns SET state = 'ANSWERED' WHERE id = :id AND state = 'ASKED'").param("id", asked.id).update() == 0) {
             throw nothingAsked();

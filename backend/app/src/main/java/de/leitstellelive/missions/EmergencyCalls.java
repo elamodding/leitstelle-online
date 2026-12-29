@@ -374,7 +374,7 @@ public class EmergencyCalls {
             missions.setPreviousKeyword(id, call.chosen().keyword());
             missions.addReport(id, null, "Lage anders als eingestuft: Statt „" + call.chosen().keyword() + "“ ist es „"
                     + mission.keyword() + "“.", now);
-            vehicles.ofMission(id).stream().filter(Vehicle::atScene).findFirst().ifPresent(v ->
+            vehicles.atScene(id).stream().findFirst().ifPresent(v ->
                     radio.send(v.userId(), v.id(), id, 4,
                             radio.line("texts.radio.callWrong", "lage", mission.keyword())));
         }

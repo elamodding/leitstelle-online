@@ -267,7 +267,12 @@ public class TicketService {
     /** Eine Antwort des Spielers öffnet ein erledigtes Ticket wieder und beendet das Warten auf ihn. */
     @Transactional
     public void reply(long userId, long id, String text, List<UUID> pictures) {
-        joined(userId, id);
+        if (joined(userId, id).userId == userId) {
+            lock(id);
+            if (require(id).state == State.DONE) {
+                room(userId);
+            }
+        }
         add(id, userId, Kind.PLAYER, text, pictures);
         answered(id, name(userId));
         spread(id, userId);

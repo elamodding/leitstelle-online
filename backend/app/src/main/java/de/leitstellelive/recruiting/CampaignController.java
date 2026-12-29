@@ -73,11 +73,11 @@ class CampaignController {
         return campaigns.publicRelations(user.id(), id, body.description.strip(), body.days);
     }
 
-    /** Ohne eigene Grenze, denn auf jede Beschreibung folgt höchstens eine Antwort. */
     @PostMapping("/public-relations/answers")
     CampaignService.Outcome answer(@AuthenticationPrincipal SessionUser user, @PathVariable long id,
                                    @Valid @RequestBody AnswerRequest body) {
         filter.requireClean(body.answers.toArray(String[]::new));
+        limiter.check("campaign-answer:" + user.id(), RATINGS_PER_HOUR, Duration.ofHours(1));
         return campaigns.answer(user.id(), id, body.answers);
     }
 }

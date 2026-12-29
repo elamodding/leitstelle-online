@@ -7,7 +7,8 @@ public final class Markup {
 
     private static final Pattern BOLD = Pattern.compile("\\*\\*(.+?)\\*\\*");
 
-    private static final Pattern LINK = Pattern.compile("\\[([^\\]]+)]\\([^)]*\\)");
+    /** Endet an der nächsten Klammer. Sonst dauert ein Text aus lauter öffnenden Klammern quadratisch lange. */
+    private static final Pattern LINK = Pattern.compile("\\[([^\\[\\]]+)]\\([^()]*\\)");
 
     private Markup() {
     }
