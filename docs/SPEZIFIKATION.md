@@ -582,7 +582,7 @@ sudo bash /root/leitstelle-live-installer-1.0.0.run
 ```
 Optional ein nicht-interaktiver Modus für Updates und Automatisierung:
 ```bash
-sudo bash leitstelle-live-installer-1.0.0.run --domain spiel.example.de --email admin@example.de --admin-user Elias --non-interactive
+sudo bash leitstelle-live-installer-1.0.0.run --domain spiel.example.de --email admin@example.de --admin-user Florian --non-interactive
 ```
 
 ### 13.4 Was der Installer tun muss

@@ -33,7 +33,7 @@ sudo bash /root/leitstelle-live-installer-0.36.0.run
 Nicht-interaktiv, für Updates und Automatisierung:
 
 ```bash
-sudo bash leitstelle-live-installer-0.36.0.run --domain spiel.example.de --email admin@example.de --admin-user Elias --non-interactive
+sudo bash leitstelle-live-installer-0.36.0.run --domain spiel.example.de --email admin@example.de --admin-user Florian --non-interactive
 ```
 
 Wer direkt als `root` angemeldet ist und kein `sudo` installiert hat, lässt `sudo` weg.

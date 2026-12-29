@@ -960,7 +960,7 @@ warnt, danach bieten viele Mailprogramme auch selbst einen Knopf zum Abmelden an
 
 ## Tickets
 
-Übernimmt jemand ein Ticket, steht der Name auf Discord vorn im Namen des Kanals, zum Beispiel „elias-ticket-0012“. Gibt jemand anderes das Ticket weiter, ändert er sich mit. Discord lässt je Kanal nur zwei Umbenennungen
+Übernimmt jemand ein Ticket, steht der Name auf Discord vorn im Namen des Kanals, zum Beispiel „florian-ticket-0012“. Gibt jemand anderes das Ticket weiter, ändert er sich mit. Discord lässt je Kanal nur zwei Umbenennungen
 in zehn Minuten zu, danach holt der Bot es nach.
 
 Solange niemand vom Team ein neues Ticket übernommen oder beantwortet hat, antwortet darin die KI-Hilfe mit dem Wissen aus Handbuch, Einstellungen und Änderungsliste. Übernimmst du das Ticket oder antwortest du dem Spieler, ist
