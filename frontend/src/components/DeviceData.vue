@@ -26,8 +26,12 @@ async function change(allowed: boolean) {
     <h3>Technische Daten</h3>
     <SettingSwitch
       :key="redraw" :on="!!state.allowed" :disabled="busy" label="Technische Daten meiner Geräte speichern"
-      hint="Grafikkarte, Prozessorkerne, Arbeitsspeicher und Ähnliches. Damit machen wir das Spiel auf Geräten wie deinem schneller. Unser Team sieht sie bei deinem Konto. Freiwillig, gilt für alle deine Geräte. Schaltest du es aus, löschen wir alles sofort. Bist du jünger als 16, frag vorher deine Eltern." @change="change"
+      hint="Grafikkarte, Prozessorkerne, Arbeitsspeicher und Ähnliches. Damit machen wir das Spiel auf Geräten wie deinem schneller. Unser Team kann sie bei deinem Konto sehen. Freiwillig, gilt für alle deine Geräte. Schaltest du es aus, löschen wir alles sofort. Bist du jünger als 16, frag vorher deine Eltern." @change="change"
     />
+    <p v-if="state.allowed && !state.personal" class="note">
+      Du hast zugestimmt, bevor unser Team die Daten auch bei deinem Konto sehen konnte. Bis du das erlaubst, sieht es nur Zahlen über alle Geräte zusammen.
+      <button class="btn btn-small" :disabled="busy" @click="change(true)">Auch beim Konto erlauben</button>
+    </p>
     <details v-if="state.devices.length">
       <summary>{{ state.devices.length === 1 ? 'Ein Gerät gespeichert' : `${state.devices.length} Geräte gespeichert` }}</summary>
       <DeviceList :devices="state.devices" />
@@ -38,5 +42,7 @@ async function change(allowed: boolean) {
 <style scoped>
 .devices { display: grid; gap: 4px; border-top: 1px solid var(--line); margin: 0 16px; padding: 14px 0 16px; }
 h3 { margin: 0; }
+.note { margin: 0; }
+.note .btn { margin-left: 6px; }
 summary { padding: 6px 0; cursor: pointer; }
 </style>

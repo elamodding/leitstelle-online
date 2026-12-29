@@ -3,7 +3,7 @@ import { computed, reactive, ref, shallowRef, watch } from 'vue'
 import { useGame } from '@/game'
 import { api } from '@/lib/api'
 import { neededTrainings, offersFor, planCourses, tripsOf, withBasics, type CoursePlan, type Offer } from '@/lib/courseplan'
-import { courseSeconds, followsAt, followsIn } from '@/lib/courses'
+import { courseSeconds, followsAt, followsIn, toFollow } from '@/lib/courses'
 import { formatClock, formatDuration, formatNumber } from '@/lib/format'
 import { factorOf } from '@/lib/rewards'
 import type { StationNeed } from '@/lib/staffing'
@@ -84,13 +84,13 @@ async function start() {
   for (const { plan, course, groups } of jobs) {
     const ids = groups.flatMap((g) => g.people.map((m) => m.id))
     const vehicleIds = groups.flatMap((g) => g.carriers.map((v) => v.id))
-    const follow = followOf(plan)?.training
+    const offer = followOf(plan)
     // In einem von mehreren Lehrsälen kann niemand sitzen, der weitermachen darf. Dort geht es einfach heim.
-    const followUp = follow && able(plan.training, follow, groups.flatMap((g) => g.people)).length ? follow.key : undefined
+    const follow = toFollow(offer && able(plan.training, offer.training, groups.flatMap((g) => g.people)).length ? offer : undefined)
     // Ein Lehrgang, der nicht klappt, hält die anderen nicht auf. Den Grund zeigt die Meldung.
     const ok = await game.attempt(async () => {
-      const building = await (course.room.courseId ? api.joinCourse(course.room.courseId, ids, vehicleIds, followUp)
-        : api.startCourse(course.offer.schoolId, { training: plan.training.key, ids, vehicleIds, waitMinutes: 0, shared: false, fee: course.offer.fee, followUp }))
+      const building = await (course.room.courseId ? api.joinCourse(course.room.courseId, ids, vehicleIds, follow)
+        : api.startCourse(course.offer.schoolId, { training: plan.training.key, ids, vehicleIds, waitMinutes: 0, shared: false, fee: course.offer.fee, ...follow }))
       if (building) game.apply({ type: 'building.updated', at: '', data: building })
       return true
     })

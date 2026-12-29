@@ -24,7 +24,7 @@ describe('Folgelehrgang', () => {
     expect(followsAt({ typeId: 1, extensions: [] }, school, all, 200).map((o) => [o.training.key, o.price])).toEqual([['notfallsanitaeter', 1200], ['notarzt', 5200]])
   })
   it('nimmt an globalen Schulen den günstigsten Platz aus dem Plan', () => {
-    expect(followsIn([{ training: 'notarzt', price: 25000 }, { training: 'notarzt', price: 20000 }], all)).toEqual([{ training: doctor, price: 20000 }])
+    expect(followsIn([{ training: 'notarzt', price: 25000, seats: 9 }, { training: 'notarzt', price: 20000, seats: 4 }], all)).toEqual([{ training: doctor, price: 20000, seats: 4 }])
   })
   it('zählt Leute mit geplantem Folgelehrgang als in Ausbildung', () => {
     expect(gapsOf({ notarzt: 2 }, [member({ course: 'notfallsanitaeter', followUp: 'notarzt' })], all)[0]).toMatchObject({ missing: 2, learning: 1 })

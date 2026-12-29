@@ -663,6 +663,8 @@ export interface OpenCourse extends Pick<Course, 'id' | 'training' | 'participan
   schoolId: number
   typeId: number
   extensions: string[]
+  /** Heutige Gebühr der Schule, sie gilt für einen Folgelehrgang. */
+  fee: number
   school: string
   place: string
   seats: number

@@ -46,7 +46,7 @@ class DeviceDataTest extends AdminFixtures {
     }
 
     private Response answer(Client player, boolean allowed) {
-        return player.send("PUT", PATH, Map.of("allowed", allowed), true);
+        return player.send("PUT", PATH, Map.of("allowed", allowed, "personal", true), true);
     }
 
     private boolean asks(Client player) {
@@ -165,9 +165,14 @@ class DeviceDataTest extends AdminFixtures {
         assertThat(player.get(PATH).body().get("devices")).as("er selbst sieht sie").hasSize(1);
         assertThat(asks(player)).isTrue();
         assertThat(asks(player)).isFalse();
+        ok(player.send("PUT", PATH, Map.of("allowed", true), true));
+        assertThat(admin.get(path).body().get("devices")).as("Antwort auf den alten Text").isEmpty();
+        assertThat(asks(player)).isTrue();
         ok(answer(player, true));
+        assertThat(asks(player)).isFalse();
         assertThat(admin.get(path).body().get("devices")).hasSize(1);
         ok(answer(player, false));
+        assertThat(asks(player)).isFalse();
         assertThat(admin.get(path).body().get("devices")).isEmpty();
         assertThat(admin.get(path).body().get("allowed").asBoolean()).isFalse();
     }

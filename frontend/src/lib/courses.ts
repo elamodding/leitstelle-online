@@ -79,17 +79,20 @@ export function carrierProblem(people: Pick<Member, 'vehicleId'>[], carriers: Ve
 }
 
 /** Lehrgang, der gleich im Anschluss an derselben Schule möglich ist. `price` gilt je Person. */
-export interface FollowOffer { training: Training; price: number }
+export interface FollowOffer { training: Training; price: number; seats?: number }
+/** So geht die Wahl an den Server. `followUpPrice` ist der angezeigte Preis, teurer wird es dann nicht. */
+export interface Follow { followUp?: string; followUpPrice?: number }
+export const toFollow = (offer?: FollowOffer): Follow => (offer ? { followUp: offer.training.key, followUpPrice: offer.price } : {})
 
 /** Was eine Schule als Folgelehrgang anbietet. `fee` ist die Gebühr eines anderen Mitglieds. */
 export const followsAt = (school: Pick<Building, 'typeId' | 'extensions'>, type: BuildingType | undefined, trainings: Training[], fee = 0): FollowOffer[] =>
   taughtAt(trainings.filter((t) => t.active), schoolKeys(type, school.extensions)).map((training) => ({ training, price: training.cost + fee }))
 
 /** Folgelehrgänge einer globalen Schule: alles aus ihrem Plan, je Lehrgang der günstigste. */
-export function followsIn(plans: Pick<GlobalPlan, 'training' | 'price'>[], trainings: Training[]): FollowOffer[] {
+export function followsIn(plans: Pick<GlobalPlan, 'id' | 'training' | 'price' | 'seats'>[], trainings: Training[]): FollowOffer[] {
   return trainings.flatMap((training) => {
-    const prices = plans.filter((p) => p.training === training.key).map((p) => p.price)
-    return prices.length ? [{ training, price: Math.min(...prices) }] : []
+    const plan = plans.filter((p) => p.training === training.key).sort((a, b) => a.price - b.price || (a.id ?? 0) - (b.id ?? 0))[0]
+    return plan ? [{ training, price: plan.price, seats: plan.seats }] : []
   })
 }
 

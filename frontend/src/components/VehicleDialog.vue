@@ -155,7 +155,7 @@ const STATES: Record<VehicleMission['state'], string> = { OPEN: 'läuft', DONE: 
       <FmsBadge :status="game.statusOf(vehicle)" /> <strong>{{ type.shortName }}</strong> <span class="muted">{{ type.name }}</span>
       · {{ station?.name }}
       <span v-if="reason || vehicle.offDuty" class="note">{{ reason || offDutyText(vehicle) }}</span>
-      <span v-if="followUp" class="muted">Danach geht es dort weiter mit: {{ followUp }}</span>
+      <span v-if="followUp" class="muted follow-up">Nach dem Lehrgang geht es dort weiter mit: {{ followUp }}</span>
       <span v-if="vehicle.doctorDue" class="note">holt am Krankenhaus einen Notarzt ab, noch {{ formatDuration(Math.max(0, (new Date(vehicle.doctorDue).getTime() - game.now) / 1000)) }}</span>
       <span v-else-if="vehicle.doctorAboard" class="note">Notarzt vom Krankenhaus an Bord</span>
     </p>
@@ -320,6 +320,7 @@ const STATES: Record<VehicleMission['state'], string> = { OPEN: 'läuft', DONE: 
 </template>
 
 <style scoped>
+.follow-up { display: block; }
 .pair { display: grid; gap: 6px; justify-items: start; }
 .picture { display: grid; place-items: center; padding: 14px; background: linear-gradient(var(--surface-3) 0 78%, var(--track) 78%); }
 .picture > * { width: 340px; }

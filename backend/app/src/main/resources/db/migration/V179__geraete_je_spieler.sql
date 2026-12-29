@@ -3,4 +3,3 @@
 ALTER TABLE device_consents ADD COLUMN personal boolean NOT NULL DEFAULT false;
 UPDATE device_consents SET personal = true WHERE allowed IS NOT TRUE;
 UPDATE device_consents SET asked_at = now() - interval '365 days' WHERE allowed;
-ALTER TABLE device_consents ALTER COLUMN personal SET DEFAULT true;

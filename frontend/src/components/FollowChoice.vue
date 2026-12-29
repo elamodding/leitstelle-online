@@ -25,7 +25,7 @@ function choose(on: boolean) {
 // Ein anderer Lehrgang oder andere Leute: Was es nicht mehr gibt, darf nicht unbemerkt gewählt bleiben.
 watch([() => props.training.key, all], ([key], [before]) => {
   if (key !== before || (stay.value && !offer.value)) choose(false)
-})
+}, { immediate: true })
 defineExpose({ reset: () => choose(false) })
 </script>
 
@@ -45,7 +45,8 @@ defineExpose({ reset: () => choose(false) })
         <select v-model="model" class="input"><FollowOptions :groups="options" /></select>
       </label>
       <p v-if="chosen.length && !count" class="note">Von den gewählten Leuten kann ihn niemand besuchen. Ihnen fehlt dafür noch etwas, oder sie haben ihn schon.</p>
-      <p v-else-if="chosen.length"><b>{{ count }} {{ count === 1 ? 'Person bleibt' : 'Personen bleiben' }}</b>, das kostet {{ formatNumber(offer.price * count) }} Credits, sobald der Folgelehrgang beginnt.<template v-if="rest"> {{ rest === 1 ? 'Eine Person kann' : `${rest} Personen können` }} ihn nicht besuchen und {{ rest === 1 ? 'fährt' : 'fahren' }} mit dem eigenen Fahrzeug heim, sobald darin niemand mehr lernt.</template></p>
+      <p v-else-if="count > (offer.seats ?? count)" class="note">Dieser Lehrgang hat nur {{ offer.seats }} Plätze. Wähle weniger Leute oder einen anderen Folgelehrgang.</p>
+      <p v-else-if="chosen.length"><b>{{ count }} {{ count === 1 ? 'Person bleibt' : 'Personen bleiben' }}</b>, das kostet {{ formatNumber(offer.price * count) }} Credits, sobald der Folgelehrgang beginnt.<template v-if="rest">{{ ' ' }}{{ rest === 1 ? 'Eine Person kann' : `${rest} Personen können` }} ihn nicht besuchen und {{ rest === 1 ? 'fährt' : 'fahren' }} mit dem eigenen Fahrzeug heim, sobald darin niemand mehr lernt.</template></p>
       <p class="muted">Reichen dann deine Credits nicht oder ist kein Platz frei, fahren alle heim und du bekommst Bescheid. Ändern kannst du die Wahl bis zum Ende des Lehrgangs.</p>
     </div>
   </fieldset>

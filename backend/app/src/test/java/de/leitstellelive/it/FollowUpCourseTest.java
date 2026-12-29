@@ -129,6 +129,7 @@ class FollowUpCourseTest extends AdminFixtures {
         assertThat(followUp(player, course, AGT).status()).as("derselbe").isEqualTo(409);
         assertThat(followUp(player, course, "thw-zugfuehrung").status()).as("andere Schule").isEqualTo(400);
         assertThat(followUp(player, course, "gibt-es-nicht").status()).isEqualTo(400);
+        assertThat(player.send("PUT", "/api/v1/courses/" + course + "/follow-up", Map.of("training", LEADER, "price", 1), true).status()).as("teurer als gesehen").isEqualTo(409);
         assertThat(followUp(player, course, LEADER).status()).isEqualTo(204);
         assertThat(followUp(player, course, null).status()).isEqualTo(204);
 
@@ -207,14 +208,17 @@ class FollowUpCourseTest extends AdminFixtures {
     void globalSchoolsOfferTheNextDate() {
         Client admin = admin(Role.OWNER);
         int minute = (Instant.now().atZone(ZoneOffset.UTC).getMinute() + 30) % 60;
-        List<Map<String, Object>> plans = List.of(AGT, LEADER).stream().map(t -> Map.<String, Object>of("training", t, "seats", 3, "price", 20_000,
+        List<Map<String, Object>> plans = List.of(AGT, LEADER).stream().map(t -> Map.<String, Object>of("training", t, "seats", t.equals(LEADER) ? 2 : 3, "price", 20_000,
                 "firstMinute", minute, "everyMinutes", 60, "durationMinutes", 30)).toList();
         JsonNode school = admin.post(ADMIN + "/global-schools", Map.of("type", "feuerwehrschule", "name", "Landesschule", "lat", SCENE.lat(), "lon", SCENE.lon(),
                 "active", true, "plans", plans)).body();
         long course = StreamSupport.stream(school.get("courses").spliterator(), false).filter(c -> c.get("training").asText().equals(AGT)).findFirst().orElseThrow().get("id").asLong();
         Client player = rich();
         long carrier = bought(player, station(player), "lf-20");
-        List<Long> people = beginners(carrier, 2);
+        List<Long> people = beginners(carrier, 3);
+        assertThat(player.post("/api/v1/courses/" + course + "/participants", Map.of("ids", people, "vehicleIds", List.of(carrier), "followUp", LEADER)).status())
+                .as("mehr Leute als Plätze").isEqualTo(409);
+        people = people.subList(0, 2);
         Response joined = player.post("/api/v1/courses/" + course + "/participants", Map.of("ids", people, "vehicleIds", List.of(carrier), "followUp", LEADER));
         assertThat(joined.status()).as("%s", joined.body()).isEqualTo(204);
         assertThat(followUp(player, course, "gefahrgut").status()).as("nicht im Plan").isEqualTo(400);

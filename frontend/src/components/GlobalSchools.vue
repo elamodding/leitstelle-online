@@ -90,7 +90,7 @@ async function run(action: () => Promise<unknown>, done: string) {
         </div>
         <div v-if="joining === course.id && training" class="picker">
           <p>{{ training.description }}</p>
-          <CoursePicker :training="training" :members="members" :loaded="loaded" :seats="course.seats - course.participants" :price="course.price" :busy="busy" :follows="follows" verb="anmelden" @submit="(ids, vehicles, followUp) => run(() => api.joinCourse(course.id, ids, vehicles, followUp), 'Angemeldet, deine Leute sind unterwegs')">
+          <CoursePicker :training="training" :members="members" :loaded="loaded" :seats="course.seats - course.participants" :price="course.price" :busy="busy" :follows="follows" verb="anmelden" @submit="(ids, vehicles, follow) => run(() => api.joinCourse(course.id, ids, vehicles, follow), 'Angemeldet, deine Leute sind unterwegs')">
             <p class="muted hint">Das Fahrzeug bringt alle zur Schule, wartet dort und fährt sie am Ende heim. Ein Folgelehrgang beginnt hier zum nächsten festen Termin, so lange bleiben alle an der Schule. Dauert der Weg länger als bis zum Beginn, kommen deine Leute in den nächsten passenden Termin. Bis zum Beginn kannst du kostenlos abmelden.</p>
           </CoursePicker>
         </div>

@@ -2,7 +2,7 @@
 import { computed, ref, useTemplateRef, watch } from 'vue'
 import { useGame } from '@/game'
 import { api } from '@/lib/api'
-import { courseSeconds, followsAt, isOpen, ownIn, schoolKeys, taughtAt, WAITS } from '@/lib/courses'
+import { courseSeconds, followsAt, isOpen, ownIn, schoolKeys, taughtAt, WAITS, type Follow } from '@/lib/courses'
 import { formatClock, formatDuration, formatNumber } from '@/lib/format'
 import { factorOf } from '@/lib/rewards'
 import { trainingName } from '@/lib/staff'
@@ -79,12 +79,12 @@ async function run(action: () => Promise<Building | undefined>) {
   return done
 }
 
-async function submit(ids: number[], vehicleIds: number[], followUp?: string) {
+async function submit(ids: number[], vehicleIds: number[], follow: Follow) {
   const key = training.value?.key
   if (!key) return
   const target = joined.value
-  const done = await run(() => (target ? api.joinCourse(target.id, ids, vehicleIds, followUp)
-    : api.startCourse(props.school.id, { training: key, ids, vehicleIds, waitMinutes: wait.value, shared: offered.value && inAlliance.value, fee: guest.value ? props.school.courseFee : undefined, followUp })))
+  const done = await run(() => (target ? api.joinCourse(target.id, ids, vehicleIds, follow)
+    : api.startCourse(props.school.id, { training: key, ids, vehicleIds, waitMinutes: wait.value, shared: offered.value && inAlliance.value, fee: guest.value ? props.school.courseFee : undefined, ...follow })))
   if (!done) return
   picker.value?.reset()
   joining.value = undefined

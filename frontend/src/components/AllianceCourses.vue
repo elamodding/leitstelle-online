@@ -2,7 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { useGame } from '@/game'
 import { api } from '@/lib/api'
-import { followsAt, isOpen, ownIn } from '@/lib/courses'
+import { followsAt, isOpen, ownIn, type Follow } from '@/lib/courses'
 import { formatClock, formatDuration, formatNumber } from '@/lib/format'
 import { trainingName } from '@/lib/staff'
 import type { Building, OpenCourse } from '@/lib/types'
@@ -38,11 +38,7 @@ const rows = computed(() => (courses.value ?? []).filter((c) => isOpen(c, game.n
   free: course.seats - course.participants,
   left: (new Date(course.startsAt).getTime() - game.now) / 1000,
 })))
-/** Im Preis steckt die Gebühr der Schule, sie gilt auch für den Folgelehrgang. */
-function follows(course: OpenCourse) {
-  const cost = game.trainings.find((t) => t.key === course.training)?.cost ?? course.price
-  return followsAt(course, game.buildingType.get(course.typeId), game.trainings, Math.max(0, course.price - cost))
-}
+const follows = (course: OpenCourse) => followsAt(course, game.buildingType.get(course.typeId), game.trainings, course.fee)
 /** Eigene Schulen, um selbst etwas anzubieten. */
 const schools = computed(() => [...game.buildings.values()].filter((b) => b.classrooms > 0 && (b.allianceId || b.userId === game.me?.id)))
 
@@ -60,8 +56,8 @@ async function run(action: () => Promise<Building | undefined>) {
   void reload()
   return done
 }
-async function submit(id: number, ids: number[], vehicleIds: number[], followUp?: string) {
-  if (await run(() => api.joinCourse(id, ids, vehicleIds, followUp))) opened.value = undefined
+async function submit(id: number, ids: number[], vehicleIds: number[], follow?: Follow) {
+  if (await run(() => api.joinCourse(id, ids, vehicleIds, follow))) opened.value = undefined
 }
 </script>
 
@@ -85,7 +81,7 @@ async function submit(id: number, ids: number[], vehicleIds: number[], followUp?
         </span>
       </div>
       <FollowSelect v-if="own" :course-id="course.id" :training="course.training" :offers="follows(course)" :members="members" @changed="reload" />
-      <CoursePicker v-if="opened === course.id && training && free" :training="training" :members="members" :loaded="loaded" :seats="free" :price="course.price" :busy="busy" :follows="follows(course)" verb="anmelden" @submit="(ids, vehicleIds, followUp) => submit(course.id, ids, vehicleIds, followUp)">
+      <CoursePicker v-if="opened === course.id && training && free" :training="training" :members="members" :loaded="loaded" :seats="free" :price="course.price" :busy="busy" :follows="follows(course)" verb="anmelden" @submit="(ids, vehicleIds, follow) => submit(course.id, ids, vehicleIds, follow)">
         <p class="text muted">Das Fahrzeug bringt deine Leute zur Schule, wartet dort und fährt sie am Ende heim, bei einem Folgelehrgang erst danach. Es muss vor dem Beginn ankommen.</p>
       </CoursePicker>
     </section>

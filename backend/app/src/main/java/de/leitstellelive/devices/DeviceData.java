@@ -94,14 +94,20 @@ public class DeviceData {
                 .param("user", userId).update() > 0;
     }
 
-    /** Erlauben geht nur, solange das Team danach fragt, Ablehnen und Zurücknehmen immer. */
+    /**
+     * Erlauben geht nur, solange das Team danach fragt, Ablehnen und Zurücknehmen immer.
+     *
+     * @param informed ob dabei stand, dass das Team die Geräte beim Konto sieht. Eine noch offene Seite von früher weiß davon nichts, dann fragt das Spiel noch einmal
+     */
     @Transactional
-    public void answer(long userId, boolean allowed) {
+    public void answer(long userId, boolean allowed, boolean informed) {
         if (allowed && !available()) {
             throw ApiException.conflict("Technische Daten werden gerade nicht erhoben.");
         }
-        db.sql("INSERT INTO device_consents (user_id, allowed, answered_at) VALUES (:user, :allowed, now()) "
-                + "ON CONFLICT (user_id) DO UPDATE SET allowed = excluded.allowed, personal = true, answered_at = now()").param("user", userId).param("allowed", allowed).update();
+        db.sql("INSERT INTO device_consents (user_id, allowed, personal, asked_at, answered_at) "
+                + "VALUES (:user, :allowed, :personal, now() - CASE WHEN :personal THEN interval '0' ELSE interval '365 days' END, now()) "
+                + "ON CONFLICT (user_id) DO UPDATE SET allowed = excluded.allowed, personal = excluded.personal, asked_at = excluded.asked_at, answered_at = now()")
+                .param("user", userId).param("allowed", allowed).param("personal", !allowed || informed).update();
         if (!allowed) {
             db.sql("DELETE FROM device_reports WHERE user_id = :user").param("user", userId).update();
         }

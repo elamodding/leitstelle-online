@@ -1,3 +1,4 @@
+import type { Follow } from './courses'
 import type { MissionContent } from '@/admin/types'
 import type { DeviceReport, DeviceState } from './device'
 import type { Watch, PopupAnswer, RealStationGroup, OwnVideos,
@@ -191,7 +192,7 @@ export const api = {
   deviceData: () => request<DeviceState>('GET', '/api/v1/me/device-data'),
   askDevice: () => request<{ ask: boolean }>('POST', '/api/v1/me/device-data/question'),
   /** Mit `false` löscht der Server auch alles, was schon gespeichert ist. */
-  allowDeviceData: (allowed: boolean) => request<DeviceState>('PUT', '/api/v1/me/device-data', { allowed }),
+  allowDeviceData: (allowed: boolean) => request<DeviceState>('PUT', '/api/v1/me/device-data', { allowed, personal: true }),
   reportDevice: (id: string, report: DeviceReport) => request<void>('PUT', `/api/v1/me/device-data/${id}`, report),
   askDiscord: () => request<{ ask: boolean }>('POST', '/api/v1/discord/reminder'),
   askCreator: () => request<{ ask: boolean }>('POST', '/api/v1/creator/ask'),
@@ -390,11 +391,11 @@ export const api = {
   dismiss: (buildingId: number, ids: number[]) =>
     request<void>('POST', `/api/v1/buildings/${buildingId}/personnel/dismiss`, { ids }),
   /** Ohne Antwort, wenn die Schule einem anderen Mitglied gehört. */
-  startCourse: (schoolId: number, course: { training: string; ids: number[]; vehicleIds: number[]; waitMinutes: number; shared: boolean; fee?: number; followUp?: string }) =>
+  startCourse: (schoolId: number, course: { training: string; ids: number[]; vehicleIds: number[]; waitMinutes: number; shared: boolean; fee?: number } & Follow) =>
     request<Building | undefined>('POST', `/api/v1/buildings/${schoolId}/courses`, course),
-  joinCourse: (id: number, ids: number[], vehicleIds: number[], followUp?: string) => request<Building | undefined>('POST', `/api/v1/courses/${id}/participants`, { ids, vehicleIds, followUp }),
+  joinCourse: (id: number, ids: number[], vehicleIds: number[], follow?: Follow) => request<Building | undefined>('POST', `/api/v1/courses/${id}/participants`, { ids, vehicleIds, ...follow }),
   /** Folgelehrgang für die eigenen Leute, ohne `training` fahren sie heim. */
-  followUp: (id: number, training?: string) => request<void>('PUT', `/api/v1/courses/${id}/follow-up`, { training: training ?? null }),
+  followUp: (id: number, training?: string, price?: number) => request<void>('PUT', `/api/v1/courses/${id}/follow-up`, { training: training ?? null, price }),
   beginCourse: (id: number) => request<Building>('POST', `/api/v1/courses/${id}/start`),
   leaveCourse: (id: number) => request<Building | undefined>('DELETE', `/api/v1/courses/${id}`),
   shareSchool: (id: number, rooms: number, fee: number) => request<Building>('PUT', `/api/v1/buildings/${id}/sharing`, { rooms, fee }),

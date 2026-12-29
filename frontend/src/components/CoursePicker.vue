@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, useTemplateRef, watch } from 'vue'
 import { useGame } from '@/game'
-import { carrierProblem, isAway, isHome, missingFor, type FollowOffer } from '@/lib/courses'
+import { carrierProblem, isAway, isHome, missingFor, toFollow, type Follow, type FollowOffer } from '@/lib/courses'
 import { formatNumber } from '@/lib/format'
 import { trainingName, usefulAt } from '@/lib/staff'
 import type { Member, Training, Vehicle } from '@/lib/types'
@@ -10,7 +10,7 @@ import FollowChoice from './FollowChoice.vue'
 
 /** Wählt Teilnehmer für einen Lehrgang und die Fahrzeuge, die sie zur Schule bringen. `price` gilt je Person. */
 const props = defineProps<{ training: Training; members: Member[]; loaded: boolean; seats: number; price: number; busy: boolean; verb: string; follows: FollowOffer[] }>()
-const emit = defineEmits<{ submit: [ids: number[], vehicleIds: number[], followUp?: string] }>()
+const emit = defineEmits<{ submit: [ids: number[], vehicleIds: number[], follow: Follow] }>()
 const game = useGame()
 const text = ref('')
 const selected = ref(new Set<number>())
@@ -74,9 +74,11 @@ function pick(event: Event) {
   select.value = ''
 }
 /** Einen Folgelehrgang, den niemand der Gewählten besuchen kann, nimmt der Server nicht an. */
+const next = computed(() => props.follows.find((o) => o.training.key === followUp.value))
 const pointless = computed(() => {
-  const next = props.follows.find((o) => o.training.key === followUp.value)
-  return !!next && !able(props.training, next.training, chosen.value).length
+  if (!next.value) return false
+  const count = able(props.training, next.value.training, chosen.value).length
+  return !count || count > (next.value.seats ?? count)
 })
 const total = computed(() => props.price * chosen.value.length)
 
@@ -110,7 +112,7 @@ function toggle(member: Member) {
   <FollowChoice v-if="available.length" ref="follow" v-model="followUp" :training="training" :offers="follows" :pool="available" :chosen="chosen" />
   <slot />
   <div class="send">
-    <button class="btn btn-primary" :disabled="busy || !ready || chosen.length > seats || pointless || game.funds < total" @click="emit('submit', chosen.map((m) => m.id), carriers.map((v) => v.id), followUp)">
+    <button class="btn btn-primary" :disabled="busy || !ready || chosen.length > seats || pointless || game.funds < total" @click="emit('submit', chosen.map((m) => m.id), carriers.map((v) => v.id), toFollow(next))">
       {{ chosen.length }} {{ chosen.length === 1 ? 'Person' : 'Personen' }} {{ verb }} ({{ formatNumber(total) }} Credits)
     </button>
   </div>

@@ -246,12 +246,12 @@ public class GlobalSchools implements JobHandler {
     }
 
     /** Ein anderer Lehrgang im Plan derselben Schule. */
-    record Beside(long id, long price) {
+    record Beside(long id, long price, int seats) {
     }
 
     /** Diesen Lehrgang bietet die Schule neben dem genannten auch an, der günstigste zuerst. */
     Optional<Beside> planBeside(long plan, long trainingId) {
-        return db.sql("SELECT o.id, o.price FROM global_courses g JOIN global_schools s ON s.id = g.school_id AND s.active "
+        return db.sql("SELECT o.id, o.price, o.seats FROM global_courses g JOIN global_schools s ON s.id = g.school_id AND s.active "
                         + "JOIN global_courses o ON o.school_id = g.school_id WHERE g.id = :plan AND o.training_id = :training ORDER BY o.price, o.id LIMIT 1")
                 .param("plan", plan).param("training", trainingId).query(Beside.class).optional();
     }

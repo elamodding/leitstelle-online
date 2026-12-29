@@ -24,7 +24,7 @@ const lost = computed(() => !!current.value && !options.value.some((g) => g.offe
 async function change(event: Event) {
   const key = (event.target as HTMLSelectElement).value
   busy.value = true
-  const done = await game.attempt(async () => { await api.followUp(props.courseId, key || undefined); return true })
+  const done = await game.attempt(async () => { await api.followUp(props.courseId, key || undefined, props.offers.find((o) => o.training.key === key)?.price); return true })
   busy.value = false
   if (done) {
     const next = game.trainings.find((t) => t.key === key)

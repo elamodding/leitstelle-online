@@ -136,8 +136,8 @@ Passwort: mindestens 10 Zeichen, höchstens 72 Bytes. Im Wartungsmodus gesperrt.
 | `DELETE /api/v1/creator/ask` | nicht mehr fragen |
 | `POST /api/v1/discord/reminder` | `{ "ask" }`: ob das Spiel jetzt an das Verknüpfen mit Discord erinnert. Merkt sich den Zeitpunkt |
 | `GET /api/v1/me/device-data` | technische Daten der eigenen Geräte: `available` (das Team fragt danach und die Datenschutzerklärung ist veröffentlicht), `allowed` (fehlt ohne Antwort), `personal` (bei der Antwort war bekannt, dass das Team die Geräte beim Konto sieht), `devices` (`id`, `device`, `seenAt`) |
-| `POST /api/v1/me/device-data/question` | `{ "ask" }`: ob das Spiel jetzt nach der Erlaubnis fragt. Merkt sich den Zeitpunkt. Nach einer Antwort nie wieder, sonst frühestens nach 14 Tagen |
-| `PUT /api/v1/me/device-data` | `{ "allowed" }`, Antwort wie `GET`. `false` löscht alle gespeicherten Geräte. Erlauben bei abgeschalteter Funktion: 409 |
+| `POST /api/v1/me/device-data/question` | `{ "ask" }`: ob das Spiel jetzt nach der Erlaubnis fragt. Merkt sich den Zeitpunkt. Nach einer Antwort nie wieder, außer sie bezog sich noch auf den früheren Text (`personal` ist `false`), sonst frühestens nach 14 Tagen |
+| `PUT /api/v1/me/device-data` | `{ "allowed", "personal": true }`, Antwort wie `GET`. `personal` heißt: Der Spieler hat gelesen, dass das Team die Geräte beim Konto sieht. Ohne das Feld sieht es sie nicht einzeln. `false` löscht alle gespeicherten Geräte. Erlauben bei abgeschalteter Funktion: 409 |
 | `PUT /api/v1/me/device-data/{id}` | ein Gerät melden, `id` ist eine zufällige UUID: `kind` (`COMPUTER`, `TABLET`, `PHONE`), `system`, `browser`, `gpu`, `cores`, `memoryGb`, `width`, `height`, `ratio`, `quality`, `fps`. `gpu`, `cores`, `memoryGb` und `fps` dürfen fehlen. Ohne Erlaubnis: 409. Höchstens zehn Geräte, das älteste fällt weg |
 | `POST /api/v1/creator/redeem` | `{ "code" }` nachtragen, Antwort: die Belohnung. Nicht in den letzten 24 Stunden gefragt, eigener Code oder schon einer eingegeben: 409 |
 | `GET /api/v1/newsletter` | `active`, `verified` (Adresse bestätigt), `available` (Mailversand eingerichtet), `reward` (Credits fürs erste Aktivieren), `keepHours`, `loss` und `lossUntil` (so viel kostet das Abbestellen bis dahin) |
@@ -904,10 +904,10 @@ Meldet in der Schule `{id}` einen Lehrgang an und schickt die Fahrzeuge los. Ant
 Spielers 204.
 
 ```json
-{ "training": "gefahrgut", "ids": [31, 32], "vehicleIds": [11], "waitMinutes": 0, "shared": false, "fee": 500, "followUp": "zugfuehrer" }
+{ "training": "gefahrgut", "ids": [31, 32], "vehicleIds": [11], "waitMinutes": 0, "shared": false, "fee": 500, "followUp": "zugfuehrer", "followUpPrice": 3500 }
 ```
 
-`followUp` ist der [Folgelehrgang](#folgelehrgang) und darf fehlen, dann fahren alle danach heim.
+`followUp` ist der [Folgelehrgang](#folgelehrgang), `followUpPrice` sein angezeigter Preis je Person. Beide dürfen fehlen, dann fahren alle danach heim.
 
 `fee` ist die angezeigte Gebühr je Teilnehmer. Ist sie inzwischen höher, kommt 409. Ohne das Feld entfällt die Prüfung.
 
@@ -929,13 +929,13 @@ nicht: 409.
 
 | Aufruf | Wirkung |
 |---|---|
-| `POST /api/v1/courses/{id}/participants` | `{ "ids": [33], "vehicleIds": [12], "followUp": "zugfuehrer" }`: eigene Leute dazusetzen, solange der Lehrgang nicht begonnen hat. 409, wenn der Weg länger dauert |
+| `POST /api/v1/courses/{id}/participants` | `{ "ids": [33], "vehicleIds": [12], "followUp": "zugfuehrer", "followUpPrice": 3500 }`: eigene Leute dazusetzen, solange der Lehrgang nicht begonnen hat. 409, wenn der Weg länger dauert |
 | `POST /api/v1/courses/{id}/start` | Der Veranstalter beginnt sofort statt zu warten. Antwort: Gebäude. 409, solange ein Fahrzeug unterwegs ist oder wenn der Unterricht schon läuft |
 | `DELETE /api/v1/courses/{id}` | vor Beginn: Der Veranstalter sagt ab, andere melden nur ihre Leute ab. Alle Beteiligten bekommen ihr Geld zurück, die Fahrzeuge kehren um |
-| `PUT /api/v1/courses/{id}/follow-up` | `{ "training": "zugfuehrer" }`: Folgelehrgang für alle eigenen Leute in diesem Lehrgang, die ihn besuchen können, `null` für die Heimfahrt. Geht bis zum Ende des Unterrichts. 400, wenn die Schule ihn nicht anbietet, 404 ohne eigene Leute, 409, wenn ihn niemand besuchen kann |
+| `PUT /api/v1/courses/{id}/follow-up` | `{ "training": "zugfuehrer", "price": 3500 }`: Folgelehrgang für alle eigenen Leute in diesem Lehrgang, die ihn besuchen können, `null` für die Heimfahrt. Geht bis zum Ende des Unterrichts. 400, wenn die Schule ihn nicht anbietet, 404 ohne eigene Leute, 409, wenn ihn niemand besuchen kann, er mehr als `price` kostet oder an einer globalen Schule zu wenige Plätze hat |
 | `PUT /api/v1/buildings/{id}/sharing` | `{ "rooms": 2, "fee": 500 }`: Lehrsäle der eigenen Schule für den Verbund freigeben. `limits.courseSharing` sagt, ob das geht, `limits.courseMaxFee` nennt die Höchstgebühr |
 | `POST /api/v1/courses/{id}/share` | Der Veranstalter öffnet einen Lehrgang vor dem Beginn nachträglich für seinen Verbund |
-| `GET /api/v1/alliance/courses` | alle offenen Lehrgänge des Verbunds, auch die eigenen: `id`, `training`, `userId`, `organiser`, `schoolId`, `typeId`, `extensions`, `school`, `place`, `participants`, `seats`, `startsAt`, `endsAt`, `price` je Teilnehmer für den Anfragenden |
+| `GET /api/v1/alliance/courses` | alle offenen Lehrgänge des Verbunds, auch die eigenen: `id`, `training`, `userId`, `organiser`, `schoolId`, `typeId`, `extensions`, `school`, `place`, `participants`, `seats`, `startsAt`, `endsAt`, `price` je Teilnehmer für den Anfragenden, `fee` (heutige Gebühr der Schule, gilt für Folgelehrgänge) |
 | `GET /api/v1/alliance/schools` | Schulen anderer Mitglieder mit freigegebenen Lehrsälen oder offenen Lehrgängen, Felder wie beim Gebäude, dazu `owner` |
 
 ### Folgelehrgang
