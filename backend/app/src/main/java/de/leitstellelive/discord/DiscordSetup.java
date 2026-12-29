@@ -355,9 +355,18 @@ final class DiscordSetup {
         if (!options.roles().isEmpty()) {
             rows.addAll(ActionRow.partitionOf(options.picks().stream().map(p -> Button.secondary("role:" + p.key(), p.name())).toList()));
         }
-        rows.addAll(ActionRow.partitionOf(PINGS.stream()
-                .map(key -> Button.primary("role:" + key, DiscordTickets.cut(options.role(key).name(), Button.LABEL_MAX_LENGTH))).toList()));
+        List<ActionRow> pings = ActionRow.partitionOf(PINGS.stream()
+                .map(key -> Button.primary("role:" + key, DiscordTickets.cut(options.role(key).name(), Button.LABEL_MAX_LENGTH))).toList());
+        // Mehr Reihen nimmt Discord je Nachricht nicht an, dann bekommen die Benachrichtigungen eine eigene.
+        boolean split = rows.size() + pings.size() > Message.MAX_COMPONENT_COUNT;
+        if (!split) {
+            rows.addAll(pings);
+            drop("text:pings", channel);
+        }
         message("text:roles", channel, "rollen", embed(options.roleText()), rows);
+        if (split) {
+            message("text:pings", channel, null, embed("## Benachrichtigungen\nWähle, worüber wir dich informieren."), pings);
+        }
         return channel;
     }
 
@@ -822,9 +831,18 @@ final class DiscordSetup {
     }
 
     /** Schreibt den Text oder ändert die eigene frühere Nachricht. */
+    /** Löscht eine Nachricht, die es nicht mehr braucht. */
+    private void drop(String key, StandardGuildMessageChannel channel) {
+        settings.object(guild.getIdLong(), key).ifPresent(id -> {
+            channel.deleteMessageById(id).queue(done -> { }, failed -> { });
+            settings.forget(guild.getIdLong(), key);
+        });
+    }
+
+    /** @param image Titelbild, {@code null} für keines */
     private void message(String key, StandardGuildMessageChannel channel, String image, EmbedBuilder embed, List<ActionRow> rows) {
         MessageCreateBuilder builder = new MessageCreateBuilder().setAllowedMentions(Set.of()).setComponents(rows);
-        if (options.images()) {
+        if (image != null && options.images()) {
             builder.setFiles(FileUpload.fromData(DiscordLook.image(image), image + ".png"));
             builder.addEmbeds(new EmbedBuilder().setColor(options.rgb()).setImage("attachment://" + image + ".png").build());
         }

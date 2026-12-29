@@ -1270,6 +1270,16 @@ höchsten: Zieh die Rolle, die er beim Einladen bekommen hat, in den Servereinst
 | Verbandswerbung | Wer im Verbund die Kasse verwaltet, bucht im Spiel unter „Verbund“, „Werbung“. Der Text erscheint viermal täglich in „verbandswerbung“, höchstens drei Tage. Beenden und neu buchen bringt keine zusätzlichen Nachrichten am selben Tag. Links und Erwähnungen lehnt das Spiel ab, die Wortliste gilt. Darunter steht ein Knopf zur Beitrittsseite des Verbunds. Er braucht die Domain des Servers oder die Adresse unter „Aussehen“, frühere Werbung bekommt ihn nachträglich |
 | Automatische Moderation | löscht die Nachricht, nennt kurz den Grund und schreibt ins Team-Protokoll. Nach drei Verstößen in 24 Stunden folgen 30 Minuten Pause |
 
+| Befehl | Für wen |
+|---|---|
+| `/verknuepfen`, `/profil`, `/auszeichnungen`, `/rangliste`, `/status` | alle |
+| `/ticket-hinzufuegen`, `/ticket-entfernen`, `/ticket-schliessen` | Team |
+| `/verwarnen`, `/verwarnungen`, `/stumm` | wer Mitglieder in eine Pause schicken darf |
+| `/aufraeumen` | wer Nachrichten verwalten darf: löscht die letzten Nachrichten im Kanal |
+
+Löschst du den Kanal eines Tickets aus dem Spiel von Hand, läuft es im Spiel weiter. Erst eine neue Nachricht öffnet wieder einen Kanal.
+Emojis sind in allen Namen erlaubt. „# Titel“ in der ersten Zeile eines Textes wird zur Überschrift. „Bot abschalten“ löscht den Token.
+
 #### Instagram verbinden
 
 Instagram gibt Beiträge nur mit einem Zugangsschlüssel des eigenen Accounts heraus. Das richtest du einmal ein:
@@ -1287,16 +1297,6 @@ Instagram gibt Beiträge nur mit einem Zugangsschlüssel des eigenen Accounts he
 
 Der Schlüssel gilt 60 Tage, der Server verlängert ihn vorher von selbst. War der Server so lange aus oder hast du in Instagram den Zugriff entzogen,
 steht das auf der Seite, und du holst einen neuen. Gib den Schlüssel niemandem, auch nicht im Chat oder in einem Ticket.
-
-| Befehl | Für wen |
-|---|---|
-| `/verknuepfen`, `/profil`, `/auszeichnungen`, `/rangliste`, `/status` | alle |
-| `/ticket-hinzufuegen`, `/ticket-entfernen`, `/ticket-schliessen` | Team |
-| `/verwarnen`, `/verwarnungen`, `/stumm` | wer Mitglieder in eine Pause schicken darf |
-| `/aufraeumen` | wer Nachrichten verwalten darf: löscht die letzten Nachrichten im Kanal |
-
-Löschst du den Kanal eines Tickets aus dem Spiel von Hand, läuft es im Spiel weiter. Erst eine neue Nachricht öffnet wieder einen Kanal.
-Emojis sind in allen Namen erlaubt. „# Titel“ in der ersten Zeile eines Textes wird zur Überschrift. „Bot abschalten“ löscht den Token.
 
 ### Auslastung
 

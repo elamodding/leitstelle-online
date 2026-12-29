@@ -13,6 +13,7 @@ const admin = useAdmin()
 const status = ref<DiscordInstagram>()
 const token = ref('')
 const busy = ref(false)
+const expired = computed(() => !!status.value?.expiresAt && Date.parse(status.value.expiresAt) < Date.now())
 const pending = computed(() => JSON.stringify(form.value.instagram) !== JSON.stringify(props.saved))
 
 async function act(action: () => Promise<DiscordInstagram>, message?: string) {
@@ -41,10 +42,11 @@ function disconnect() {
       <h2>Account verbinden</h2>
       <p v-if="status?.account" class="muted">
         Verbunden mit <a :href="`https://www.instagram.com/${status.account}/`" target="_blank" rel="noopener noreferrer">@{{ status.account }}</a>.
-        Der Schlüssel gilt bis {{ formatStamp(status.expiresAt!) }}, der Server verlängert ihn vorher von selbst.
+        <template v-if="!expired">Der Schlüssel gilt bis {{ formatStamp(status.expiresAt!) }}, der Server verlängert ihn vorher von selbst.</template>
       </p>
-      <p v-else class="muted">Instagram gibt Beiträge nur mit einem Zugangsschlüssel des eigenen Accounts heraus. Den holst du dir einmal bei Meta.</p>
-      <details :open="!!status && !status.account" class="guide">
+      <p v-if="expired" class="error" role="alert">Der Schlüssel ist am {{ formatStamp(status!.expiresAt!) }} abgelaufen. Hol dir bei Meta einen neuen und trag ihn unten ein.</p>
+      <p v-if="status && !status.account" class="muted">Instagram gibt Beiträge nur mit einem Zugangsschlüssel des eigenen Accounts heraus. Den holst du dir einmal bei Meta.</p>
+      <details :open="!!status && (!status.account || expired)" class="guide">
         <summary>So bekommst du den Schlüssel</summary>
         <ol>
           <li>Stelle deinen Instagram-Account in der App auf ein professionelles Konto um, „Creator“ oder „Business“. Das kostet nichts. Eine Facebook-Seite brauchst du nicht.</li>

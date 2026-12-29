@@ -57,6 +57,15 @@ public class DiscordInstagram {
         }
     }
 
+    /** Zuletzt gelesene Beiträge und der Account, zu dem sie gehören. */
+    private record Found(String accountId, List<Post> posts) {
+        static final Found NONE = new Found("", List.of());
+
+        List<Post> of(Access access) {
+            return access != null && access.accountId.equals(accountId) ? posts : List.of();
+        }
+    }
+
     static final Pattern TOKEN = Pattern.compile("[A-Za-z0-9_.|-]{40,1000}");
     static final String NAME = "📸┃instagram";
     static final String TOPIC = "Neue Beiträge und Reels, sobald sie online sind";
@@ -85,7 +94,7 @@ public class DiscordInstagram {
     private volatile Instant next = Instant.MIN;
     private volatile Instant checkedAt;
     private volatile String error;
-    private volatile List<Post> posts = List.of();
+    private volatile Found posts = Found.NONE;
     private volatile int failures;
 
     DiscordInstagram(DiscordSettings settings, DiscordClips clips, DiscordNotices notices, InstagramFeed feed, JdbcClient db) {
@@ -144,7 +153,7 @@ public class DiscordInstagram {
         error = null;
         failures = 0;
         if (account().isEmpty()) {
-            posts = List.of();
+            posts = Found.NONE;
             checkedAt = null;
         }
     }
@@ -200,11 +209,15 @@ public class DiscordInstagram {
             // Daran ändert Instagram nichts. Sobald der Kanal da ist, geht es weiter.
             finish(now, e.getMessage(), 0, Duration.ofMinutes(1));
             return;
+        } catch (RuntimeException e) {
+            LOG.warn("Instagram, Kanal nicht angelegt: {}", e.getMessage());
+            finish(now, "Discord hat den Kanal für Instagram nicht angelegt. Prüfe die Rechte des Bots oder wähle einen vorhandenen Kanal.", 0, pause);
+            return;
         }
         try {
             checkedAt = Instant.now();
             List<Post> found = feed.latest(access.accountId, access.token);
-            posts = found;
+            posts = new Found(access.accountId, found);
             List<Post> fresh = new ArrayList<>(found.stream().filter(p -> p.createdAt().isAfter(access.since) && !clips.sent(KIND, p.id())).toList());
             Collections.reverse(fresh);
             for (Post post : fresh) {
@@ -250,7 +263,7 @@ public class DiscordInstagram {
         Instagram wanted = settings.options().instagram();
         return new State(access == null ? null : access.name, access == null ? null : access.expiresAt, checkedAt, wanted.on() ? error : null,
                 guild.map(g -> clips.hint(g, wanted.ping())).orElse(null),
-                access == null ? List.of() : posts.stream().map(p -> new Clip(p.id(), p.text(), p.link(), p.createdAt(), clips.sent(KIND, p.id()))).toList(),
+                posts.of(access).stream().map(p -> new Clip(p.id(), p.text(), p.link(), p.createdAt(), clips.sent(KIND, p.id()))).toList(),
                 guild.map(clips::channels).orElse(List.of()));
     }
 
@@ -268,12 +281,12 @@ public class DiscordInstagram {
 
     /** Meldet einen Beitrag aus der Liste, auch einen älteren oder schon gemeldeten. */
     State publish(Guild guild, String id) {
-        String account = account().orElseThrow(() -> ApiException.conflict("Verbinde zuerst deinen Instagram-Account."));
-        Post post = posts.stream().filter(p -> p.id().equals(id)).findFirst()
+        Access access = access().orElseThrow(() -> ApiException.conflict("Verbinde zuerst deinen Instagram-Account."));
+        Post post = posts.of(access).stream().filter(p -> p.id().equals(id)).findFirst()
                 .orElseThrow(() -> ApiException.notFound("Diesen Beitrag gibt es in der Liste nicht mehr. Sieh noch einmal nach."));
         locked(() -> {
             try {
-                announce(guild, settings.options().instagram(), account, post, true);
+                announce(guild, settings.options().instagram(), access.name, post, true);
             } catch (ApiException e) {
                 throw e;
             } catch (RuntimeException e) {

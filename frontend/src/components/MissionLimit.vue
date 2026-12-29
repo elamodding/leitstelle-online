@@ -10,7 +10,7 @@ const game = useGame()
 const list = useMissionList()
 const busy = ref(false)
 const chosen = computed(() => game.me?.tempo.maxOpen ?? 0)
-const full = computed(() => list.ownCount >= openLimit(game.maxMissions, chosen.value))
+const full = computed(() => game.maxMissions > 0 && list.ownCount >= openLimit(game.maxMissions, chosen.value))
 
 async function change(event: Event) {
   const select = event.target as HTMLSelectElement

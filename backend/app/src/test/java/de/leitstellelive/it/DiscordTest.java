@@ -273,6 +273,27 @@ class DiscordTest extends AdminFixtures {
         eventually().until(() -> state().get("tickets").size() == 1);
     }
 
+    /** Discord nimmt je Nachricht höchstens fünf Reihen Knöpfe an. */
+    @Test
+    void manyRolesToPickMoveTheNotificationsToTheirOwnMessage() throws Exception {
+        connect();
+        ObjectNode options = state().get("options").deepCopy();
+        ObjectNode many = options.deepCopy();
+        many.putArray("roles");
+        java.util.stream.IntStream.rangeClosed(1, 20).forEach(i -> ((com.fasterxml.jackson.databind.node.ArrayNode) many.get("roles")).add("Wahl " + i));
+        ok(owner.send("PUT", PATH + "/options", many, true));
+        setup();
+        String channel = discord.channel("rollen").get("id").asText();
+        assertThat(discord.messages.get(channel)).hasSize(2);
+        assertThat(discord.messages.get(channel).get(0).toString()).contains("role:Wahl 20").doesNotContain("role:ping:");
+        assertThat(discord.messages.get(channel).get(1).toString()).contains("role:ping:news", "role:ping:instagram");
+
+        ok(owner.send("PUT", PATH + "/options", options, true));
+        setup();
+        eventually().until(() -> discord.messages.get(channel).size() == 1);
+        assertThat(discord.messages.get(channel).get(0).toString()).contains("role:THW", "role:ping:instagram");
+    }
+
     @Test
     void membersPickOnlyHarmlessRoles() throws Exception {
         connect();
@@ -1542,7 +1563,7 @@ class DiscordTest extends AdminFixtures {
         assertThat(options.get("maxOpen").asInt()).isEqualTo(4);
         assertThat(options.get("guard").get("strikes").asInt()).isEqualTo(9);
         assertThat(options.get("guard").get("messages").asInt()).isEqualTo(6);
-        assertThat(options.get("roleNames")).hasSize(18);
+        assertThat(options.get("roleNames")).hasSize(19);
         assertThat(options.get("life").get("quiz").get("questions")).isNotEmpty();
         ObjectNode incomplete = options.deepCopy();
         incomplete.remove("link");
@@ -1700,6 +1721,13 @@ class DiscordTest extends AdminFixtures {
             ok(owner.post(PATH + "/instagram/posts", Map.of("id", "11")));
             assertThat(posts("instagram")).hasSize(3);
             assertThat(owner.post(PATH + "/instagram/posts", Map.of("id", "99")).status()).isEqualTo(404);
+
+            // Beiträge eines früheren Accounts gehören nicht zum neuen.
+            String before = db.sql("SELECT account_id FROM discord_instagram").query(String.class).single();
+            db.sql("UPDATE discord_instagram SET account_id = '999'").update();
+            assertThat(owner.get(PATH + "/instagram").body().get("posts")).isEmpty();
+            assertThat(owner.post(PATH + "/instagram/posts", Map.of("id", "11")).status()).isEqualTo(404);
+            db.sql("UPDATE discord_instagram SET account_id = :id").param("id", before).update();
 
             // Der Schlüssel verlängert sich, bevor er abläuft.
             instagram.renew();
