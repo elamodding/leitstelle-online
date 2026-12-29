@@ -2,12 +2,13 @@
 import { computed, ref, useTemplateRef, watch } from 'vue'
 import { useGame } from '@/game'
 import { api } from '@/lib/api'
-import { courseSeconds, isOpen, ownIn, schoolKeys, taughtAt, WAITS } from '@/lib/courses'
+import { courseSeconds, followsAt, isOpen, ownIn, schoolKeys, taughtAt, WAITS, type Follow } from '@/lib/courses'
 import { formatClock, formatDuration, formatNumber } from '@/lib/format'
 import { factorOf } from '@/lib/rewards'
 import { trainingName } from '@/lib/staff'
 import type { Building, Course, Member, School } from '@/lib/types'
 import CoursePicker from './CoursePicker.vue'
+import FollowSelect from './FollowSelect.vue'
 
 /** Lehrgänge einer Schule, auch der eines anderen Mitglieds. Teilnehmer können aus mehreren Wachen kommen. */
 const props = defineProps<{ school: Building | School; members: Member[]; loaded: boolean }>()
@@ -39,6 +40,7 @@ const offers = computed(() => {
   const keys = schoolKeys(game.buildingType.get(props.school.typeId), props.school.extensions)
   return taughtAt(game.trainings.filter((t) => t.active), keys)
 })
+const follows = computed(() => followsAt(props.school, game.buildingType.get(props.school.typeId), game.trainings, guest.value ? props.school.courseFee : 0))
 /** Schickt Leute in diesen offenen Lehrgang, statt einen neuen anzumelden. */
 const joining = ref<number>()
 const joined = computed(() => props.school.courses.find((c) => c.id === joining.value && isOpen(c, game.now)))
@@ -77,12 +79,12 @@ async function run(action: () => Promise<Building | undefined>) {
   return done
 }
 
-async function submit(ids: number[], vehicleIds: number[]) {
+async function submit(ids: number[], vehicleIds: number[], follow: Follow) {
   const key = training.value?.key
   if (!key) return
   const target = joined.value
-  const done = await run(() => (target ? api.joinCourse(target.id, ids, vehicleIds)
-    : api.startCourse(props.school.id, { training: key, ids, vehicleIds, waitMinutes: wait.value, shared: offered.value && inAlliance.value, fee: guest.value ? props.school.courseFee : undefined })))
+  const done = await run(() => (target ? api.joinCourse(target.id, ids, vehicleIds, follow)
+    : api.startCourse(props.school.id, { training: key, ids, vehicleIds, waitMinutes: wait.value, shared: offered.value && inAlliance.value, fee: guest.value ? props.school.courseFee : undefined, ...follow })))
   if (!done) return
   picker.value?.reset()
   joining.value = undefined
@@ -105,7 +107,9 @@ const save = () => run(() => api.shareSchool(props.school.id, sharedRooms.value,
     <thead><tr><th>Lehrgang</th><th class="num">Teilnehmer</th><th>Stand</th><th /></tr></thead>
     <tbody>
       <tr v-for="course in school.courses" :key="course.id">
-        <td class="main">{{ trainingName(course.training, game.trainings) }}<small v-if="own(course)" class="muted">{{ own(course) }} von dir</small></td>
+        <td class="main">{{ trainingName(course.training, game.trainings) }}<small v-if="own(course)" class="muted">{{ own(course) }} von dir</small>
+          <FollowSelect v-if="own(course)" :course-id="course.id" :training="course.training" :offers="follows" :members="members" @changed="emit('changed')" />
+        </td>
         <td class="num" data-label="Teilnehmer">{{ course.participants }} von {{ school.seats }}</td>
         <td>
           <template v-if="isOpen(course, game.now)">Anmeldung offen{{ course.shared ? ' für den Verbund' : '' }}, beginnt in {{ formatDuration(secondsTo(course.startsAt)) }}</template>
@@ -148,8 +152,8 @@ const save = () => run(() => api.shareSchool(props.school.id, sharedRooms.value,
           noch {{ seats }} {{ seats === 1 ? 'Platz' : 'Plätze' }}.
         </p>
       </div>
-      <CoursePicker v-if="training" ref="picker" :training="training" :members="members" :loaded="loaded" :seats="seats" :price="perPerson" :busy="busy" :verb="joined || wait ? 'anmelden' : 'zur Schule schicken'" @submit="submit">
-        <p class="text muted">Das Fahrzeug bringt alle zur Schule, egal wie weit sie weg ist, wartet dort im Status 6 und fährt sie danach heim. Bis dahin sind Fahrzeug und Teilnehmer für Einsätze gesperrt. Der Unterricht beginnt, sobald alle da sind, bis dahin kannst du kostenlos absagen. Soll die Schule länger auf weitere Teilnehmer warten, stell das bei „Beginn“ ein. Mit „Jetzt beginnen“ geht es früher los.</p>
+      <CoursePicker v-if="training" ref="picker" :training="training" :members="members" :loaded="loaded" :seats="seats" :price="perPerson" :busy="busy" :follows="follows" :verb="joined || wait ? 'anmelden' : 'zur Schule schicken'" @submit="submit">
+        <p class="text muted">Das Fahrzeug bringt alle zur Schule, egal wie weit sie weg ist, wartet dort im Status 6 und fährt sie am Ende heim, bei einem Folgelehrgang erst danach. Bis dahin sind Fahrzeug und Teilnehmer für Einsätze gesperrt. Der Unterricht beginnt, sobald alle da sind, bis dahin kannst du kostenlos absagen. Soll die Schule länger auf weitere Teilnehmer warten, stell das bei „Beginn“ ein. Mit „Jetzt beginnen“ geht es früher los.</p>
       </CoursePicker>
     </template>
   </template>

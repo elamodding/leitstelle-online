@@ -118,7 +118,7 @@ export function withBasics(stations: StationNeed[], members: Member[], trainings
     for (const training of chain) {
       const gap = gaps.get(training.key)
       if (!gap || !lack(gap)) continue
-      const without = crew.filter((m) => !m.trainings.includes(training.key) && m.course !== training.key)
+      const without = crew.filter((m) => !m.trainings.includes(training.key) && m.course !== training.key && m.followUp !== training.key)
       const short = lack(gap) - without.filter((m) => !missingFor(training, m).length).length
       if (short <= 0) continue
       const left = (m: Member) => missingFor(training, m).filter((key) => key !== m.course)
@@ -131,7 +131,7 @@ export function withBasics(stations: StationNeed[], members: Member[], trainings
         if (!ids.length) continue
         const known = gaps.get(key)
         const all = [...new Set([...(known?.pupils ?? []), ...ids])]
-        const learning = known?.learning ?? crew.filter((m) => m.course === key).length
+        const learning = known?.learning ?? crew.filter((m) => m.course === key || m.followUp === key).length
         gaps.set(key, {
           key, name: names.get(key) ?? key, learning, missing: Math.max(known?.missing ?? 0, learning + all.length), pupils: all,
           before: [...new Set([...(known?.before ?? []), training.name])],
@@ -181,7 +181,7 @@ export function planCourses(stations: StationNeed[], trainings: Training[], data
 
     for (const { station, count, pupils } of wanted) {
       if (choice.off.has(`${training.key}|${station.id}`)) continue
-      const without = (people.get(station.id) ?? []).filter((m) => !m.trainings.includes(training.key) && m.course !== training.key)
+      const without = (people.get(station.id) ?? []).filter((m) => !m.trainings.includes(training.key) && m.course !== training.key && m.followUp !== training.key)
       const present = without.filter((m) => {
         const vehicle = vehicles.get(m.vehicleId ?? 0)
         return !isAway(m) && !busy.has(m.id) && (!vehicle || isHome(vehicle))

@@ -121,7 +121,11 @@ public final class GameEvents {
     public record ContainersChanged(long userId) {
     }
 
-    public record CourseFinished(long userId, long courseId, String training, int participants) {
+    /**
+     * @param followUp Name des Folgelehrgangs, der jetzt an derselben Schule beginnt
+     * @param problem  Grund, warum Leute trotz gewünschtem Folgelehrgang heimfahren
+     */
+    public record CourseFinished(long userId, long courseId, String training, int participants, String followUp, String problem) {
     }
 
     /**

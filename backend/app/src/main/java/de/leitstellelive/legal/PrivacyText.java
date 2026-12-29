@@ -149,7 +149,7 @@ class PrivacyText {
 
                     Erlaubst du es, liest das Spiel auf jedem Gerät, auf dem du dich anmeldest, was der Browser verrät: Art des Geräts, Betriebssystem, Browser und seine Version, Name der Grafikkarte, Zahl der Prozessorkerne, ungefährer Arbeitsspeicher, Größe und Anzeigefaktor des Bildschirms. Dazu kommen die eingestellte Grafik, die gemessenen Bilder je Sekunde und wann du zuletzt auf dem Gerät gespielt hast. Damit ein Gerät nicht mehrfach zählt, legt das Spiel eine zufällige Nummer im Speicher deines Browsers ab und speichert sie auch bei uns.
 
-                    Die Daten gehören zu deinem Konto, damit du sie ansehen und löschen kannst. In den Statistiken sieht das Team nur Zahlen über alle Geräte zusammen, ohne Namen. An andere geben wir sie nicht weiter. Ein Gerät, auf dem du nicht mehr spielst, löschen wir nach %d Tagen.
+                    Die Daten gehören zu deinem Konto, damit du sie ansehen und löschen kannst. Unser Team sieht sie im Admin-Bereich auf der Seite deines Kontos, zusammen mit deinem Spielernamen. So können wir dir auch helfen, wenn das Spiel bei dir ruckelt. In den Statistiken stehen nur Zahlen über alle Geräte zusammen, ohne Namen. An andere geben wir sie nicht weiter. Ein Gerät, auf dem du nicht mehr spielst, löschen wir nach %d Tagen.
 
                     Deine Erlaubnis nimmst du jederzeit in den Einstellungen unter „Konto“ zurück. Dann löschen wir die Daten sofort. Bist du jünger als 16, frag vorher deine Eltern.
 

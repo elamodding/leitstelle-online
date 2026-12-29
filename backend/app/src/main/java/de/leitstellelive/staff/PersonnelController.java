@@ -71,7 +71,7 @@ class PersonnelController {
                          Set<@NotNull(message = "Ungültiges Fahrzeug.") Long> vehicleIds,
                          @Min(value = 0, message = "Die Anmeldung kann nicht in der Vergangenheit enden.")
                          @Max(value = 1440, message = "Die Anmeldung bleibt höchstens 1 Tag offen.") int waitMinutes,
-                         boolean shared, @Min(0) Long fee) {
+                         boolean shared, @Min(0) Long fee, String followUp, @Min(0) Long followUpPrice) {
     }
 
     record JoinRequest(@NotEmpty(message = "Bitte wähle mindestens eine Person aus.")
@@ -79,7 +79,11 @@ class PersonnelController {
                        Set<@NotNull(message = "Ungültige Person.") Long> ids,
                        @NotEmpty(message = "Bitte wähle ein Fahrzeug aus, das die Teilnehmer zur Schule bringt.")
                        @Size(max = 20, message = "Das sind zu viele Fahrzeuge auf einmal.")
-                       Set<@NotNull(message = "Ungültiges Fahrzeug.") Long> vehicleIds) {
+                       Set<@NotNull(message = "Ungültiges Fahrzeug.") Long> vehicleIds, String followUp, @Min(0) Long followUpPrice) {
+    }
+
+    /** Ohne {@code training} fahren die eigenen Leute nach dem Lehrgang heim. */
+    record FollowUpRequest(String training, @Min(0) Long price) {
     }
 
     record SharingRequest(@Min(value = 0, message = "Ungültige Anzahl an Lehrsälen.") int rooms,
@@ -129,7 +133,7 @@ class PersonnelController {
     @PostMapping("/buildings/{id}/courses")
     ResponseEntity<Building> startCourse(@AuthenticationPrincipal SessionUser user, @PathVariable long id,
                                          @Valid @RequestBody CourseRequest body) {
-        return own(user, courses.start(user.id(), id, body.training, body.ids, body.vehicleIds, body.waitMinutes, body.shared, body.fee));
+        return own(user, courses.start(user.id(), id, body.training, body.ids, body.vehicleIds, body.waitMinutes, body.shared, body.fee, CourseService.Wish.of(body.followUp, body.followUpPrice)));
     }
 
     /** Schulen anderer Mitglieder mit freigegebenen Lehrsälen oder offenen Lehrgängen. */
@@ -152,7 +156,14 @@ class PersonnelController {
     @PostMapping("/courses/{id}/participants")
     ResponseEntity<Building> joinCourse(@AuthenticationPrincipal SessionUser user, @PathVariable long id,
                                         @Valid @RequestBody JoinRequest body) {
-        return own(user, courses.join(user.id(), id, body.ids, body.vehicleIds));
+        return own(user, courses.join(user.id(), id, body.ids, body.vehicleIds, CourseService.Wish.of(body.followUp, body.followUpPrice)));
+    }
+
+    /** Folgelehrgang oder Heimfahrt für die eigenen Leute, jederzeit bis zum Ende des Lehrgangs änderbar. */
+    @PutMapping("/courses/{id}/follow-up")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void followUp(@AuthenticationPrincipal SessionUser user, @PathVariable long id, @Valid @RequestBody FollowUpRequest body) {
+        courses.followUp(user.id(), id, CourseService.Wish.of(body.training, body.price));
     }
 
     /** Der Veranstalter wartet nicht länger auf weitere Teilnehmer. */

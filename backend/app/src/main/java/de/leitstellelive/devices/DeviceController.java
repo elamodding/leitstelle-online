@@ -34,7 +34,7 @@ class DeviceController {
     record Question(boolean ask) {
     }
 
-    record Answer(@NotNull(message = "Es fehlt die Antwort.") Boolean allowed) {
+    record Answer(@NotNull(message = "Es fehlt die Antwort.") Boolean allowed, boolean personal) {
     }
 
     record Report(@NotNull(message = INVALID) DeviceData.Kind kind, @NotNull(message = INVALID) @Pattern(regexp = NAME, message = INVALID) String system,
@@ -66,11 +66,11 @@ class DeviceController {
         return new Question(devices.ask(user.id()));
     }
 
-    /** Erlauben, ablehnen oder die Erlaubnis zurücknehmen. Dann sind auch alle gespeicherten Geräte weg. */
+    /** {@code personal}: Der gezeigte Text sagt, dass das Team die Geräte beim Konto sieht. Erlauben, ablehnen oder die Erlaubnis zurücknehmen. Dann sind auch alle gespeicherten Geräte weg. */
     @PutMapping
     DeviceData.State answer(@AuthenticationPrincipal SessionUser user, @Valid @RequestBody Answer body) {
         limiter.check("device-data:" + user.id(), 30, Duration.ofMinutes(10));
-        devices.answer(user.id(), body.allowed);
+        devices.answer(user.id(), body.allowed, body.personal);
         return devices.of(user.id());
     }
 

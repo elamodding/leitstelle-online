@@ -89,9 +89,9 @@ async function dismiss() {
         <td>
           {{ trainingsOf(member) || '–' }}
           <small v-if="member.course && member.courseEndsAt" class="course">
-            Im Lehrgang {{ trainingName(member.course, game.trainings) }}, noch {{ formatDuration((new Date(member.courseEndsAt).getTime() - game.now) / 1000) }}
+            Im Lehrgang {{ trainingName(member.course, game.trainings) }}, noch {{ formatDuration((new Date(member.courseEndsAt).getTime() - game.now) / 1000) }}<template v-if="member.followUp">, danach {{ trainingName(member.followUp, game.trainings) }}</template>
           </small>
-          <small v-else-if="member.tripVehicleId" class="course">Auf dem Heimweg vom Lehrgang</small>
+          <small v-else-if="member.tripVehicleId" class="course">{{ game.vehicles.get(member.tripVehicleId)?.courseId ? 'Wartet an der Schule auf die Rückfahrt' : 'Auf dem Heimweg vom Lehrgang' }}</small>
         </td>
         <td>{{ vehicleOf(member)?.callsign ?? (building.volunteer ? 'bei Alarm' : 'frei') }}</td>
       </tr>

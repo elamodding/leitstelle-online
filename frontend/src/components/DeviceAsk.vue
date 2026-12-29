@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { onMounted, ref } from 'vue'
 import { useGame } from '@/game'
-import { allowDevice } from '@/lib/device'
+import { allowDevice, loadDevices } from '@/lib/device'
 import BaseDialog from './BaseDialog.vue'
 import LegalLinks from './LegalLinks.vue'
 
@@ -9,6 +9,11 @@ import LegalLinks from './LegalLinks.vue'
 const emit = defineEmits<{ close: [] }>()
 const game = useGame()
 const busy = ref(false)
+const again = ref(false)
+onMounted(async () => {
+  const state = await loadDevices(game.me!.id).catch(() => undefined)
+  again.value = !!state?.allowed && !state.personal
+})
 async function answer(allowed: boolean) {
   busy.value = true
   const done = await game.attempt(async () => { await allowDevice(game.me!.id, allowed); return true })
@@ -22,6 +27,7 @@ async function answer(allowed: boolean) {
 <template>
   <BaseDialog title="Dürfen wir technische Daten deiner Geräte speichern?" @close="emit('close')">
     <div class="ask">
+      <p v-if="again" class="again">Du hast das schon einmal erlaubt. Neu ist, dass unser Team die Daten auch bei deinem Konto sieht. Deshalb fragen wir noch einmal. Bis du antwortest, zählen deine Geräte nur in den Statistiken mit.</p>
       <p>Das Spiel soll überall flüssig laufen, auch auf älteren Geräten. Dafür müssen wir wissen, womit ihr spielt und wo es ruckelt.</p>
       <div class="lists">
         <section>
@@ -46,7 +52,7 @@ async function answer(allowed: boolean) {
           </ul>
         </section>
       </div>
-      <p>Die Daten gehören zu deinem Konto und bleiben bei uns. In den Statistiken sieht das Team nur Zahlen über alle Geräte zusammen. Spielst du auf einem Gerät 180 Tage nicht mehr, löschen wir es.</p>
+      <p>Die Daten gehören zu deinem Konto und bleiben bei uns. <strong>Unser Team kann sie auf der Seite deines Kontos sehen, zusammen mit deinem Spielernamen.</strong> In den Statistiken stehen nur Zahlen über alle Geräte zusammen. Spielst du auf einem Gerät 180 Tage nicht mehr, löschen wir es.</p>
       <p>Das ist freiwillig, ohne Nachteile und gilt für alle Geräte, auf denen du dich anmeldest. In den Einstellungen unter „Konto“ siehst du alles, was gespeichert ist, und kannst es jederzeit wieder abschalten. Bist du jünger als 16, frag vorher deine Eltern.</p>
       <div class="buttons">
         <button class="btn" :disabled="busy" @click="answer(true)">Ja, erlauben</button>

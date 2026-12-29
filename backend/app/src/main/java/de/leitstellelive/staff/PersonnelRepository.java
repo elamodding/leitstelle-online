@@ -5,9 +5,12 @@ import de.leitstellelive.core.Json;
 import de.leitstellelive.core.Sql;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Types;
 import java.time.Instant;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
@@ -21,9 +24,12 @@ public class PersonnelRepository {
      * @param tripVehicleId Fahrzeug, das sie zur Schule bringt und wieder heim
      * @param age      {@code null} wie {@code rank}, wenn die Laufbahn abgeschaltet ist
      * @param missions so viele Einsätze hat sie mitgemacht
+     * @param followUp Schlüssel des Lehrgangs, den sie danach gleich an derselben Schule besucht, sonst fährt sie heim
+     * @param followUpPrice so viel darf er höchstens kosten
      */
     public record Member(long id, long userId, long buildingId, String name, Long vehicleId, List<String> trainings,
-                         String course, Instant courseEndsAt, Long tripVehicleId, Long courseId, Integer age, String rank, int missions) {
+                         String course, Instant courseEndsAt, Long tripVehicleId, Long courseId, Integer age, String rank, int missions,
+                         String followUp, Long followUpPrice) {
         boolean inCourse() {
             return course != null;
         }
@@ -36,9 +42,11 @@ public class PersonnelRepository {
 
     private static final String SELECT = """
             SELECT p.id, p.user_id, p.building_id, p.name, p.vehicle_id, p.trainings_json, t.key AS course,
-                   c.ends_at, p.trip_vehicle_id, p.course_id, p.start_age, p.hired_at, p.missions, b.volunteer, bt.org
+                   c.ends_at, p.trip_vehicle_id, p.course_id, p.start_age, p.hired_at, p.missions, b.volunteer, bt.org,
+                   f.key AS follow_up, p.follow_up_price
             FROM personnel p JOIN buildings b ON b.id = p.building_id JOIN building_types bt ON bt.id = b.type_id
                 LEFT JOIN courses c ON c.id = p.course_id LEFT JOIN trainings t ON t.id = c.training_id
+                LEFT JOIN trainings f ON f.id = p.follow_up_id
             """;
     private static final TypeReference<List<String>> STRINGS = new TypeReference<>() {
     };
@@ -106,7 +114,7 @@ public class PersonnelRepository {
     }
 
     void enrol(Collection<Long> ids, long courseId) {
-        db.sql("UPDATE personnel SET course_id = :course WHERE id IN (:ids)")
+        db.sql("UPDATE personnel SET course_id = :course, follow_up_id = NULL, follow_up_price = NULL WHERE id IN (:ids)")
                 .param("course", courseId).param("ids", ids).update();
     }
 
@@ -124,12 +132,28 @@ public class PersonnelRepository {
     }
 
     void leaveCourse(Collection<Long> ids) {
-        db.sql("UPDATE personnel SET course_id = NULL WHERE id IN (:ids)").param("ids", ids).update();
+        db.sql("UPDATE personnel SET course_id = NULL, follow_up_id = NULL, follow_up_price = NULL WHERE id IN (:ids)").param("ids", ids).update();
+    }
+
+    /** @param trainingId {@code null} für die Heimfahrt */
+    void followUp(Collection<Long> ids, Long trainingId, Long price) {
+        db.sql("UPDATE personnel SET follow_up_id = :training, follow_up_price = :price WHERE id IN (:ids)")
+                .param("training", trainingId, Types.BIGINT).param("price", price, Types.BIGINT).param("ids", ids).update();
+    }
+
+    /** Zu welchem Lehrgang die Leute an Bord dieser Fahrzeuge gerade gehören. Wer auf die Heimfahrt wartet, zählt nicht. */
+    Map<Long, Long> coursesAboard(Collection<Long> vehicleIds) {
+        Map<Long, Long> result = new HashMap<>();
+        if (!vehicleIds.isEmpty()) {
+            db.sql("SELECT trip_vehicle_id, min(course_id) FROM personnel WHERE trip_vehicle_id IN (:ids) AND course_id IS NOT NULL GROUP BY trip_vehicle_id")
+                    .param("ids", vehicleIds).query((rs, i) -> result.put(rs.getLong(1), rs.getLong(2))).list();
+        }
+        return result;
     }
 
     void graduate(long courseId, String training) {
-        db.sql("UPDATE personnel SET trainings_json = trainings_json || to_jsonb(:training::text), course_id = NULL "
-                        + "WHERE course_id = :course")
+        db.sql("UPDATE personnel SET trainings_json = trainings_json || to_jsonb(:training::text), course_id = NULL, "
+                        + "follow_up_id = NULL, follow_up_price = NULL WHERE course_id = :course")
                 .param("training", training).param("course", courseId).update();
     }
 
@@ -144,6 +168,7 @@ public class PersonnelRepository {
         return new Member(rs.getLong("id"), rs.getLong("user_id"), rs.getLong("building_id"), rs.getString("name"),
                 Sql.nullableLong(rs, "vehicle_id"), json.read(rs.getString("trainings_json"), STRINGS),
                 rs.getString("course"), Sql.instant(rs, "ends_at"), Sql.nullableLong(rs, "trip_vehicle_id"), Sql.nullableLong(rs, "course_id"),
-                career ? careers.age(rs.getInt("start_age"), Sql.instant(rs, "hired_at")) : null, career ? careers.rank(rs.getString("org"), rs.getBoolean("volunteer"), missions) : null, missions);
+                career ? careers.age(rs.getInt("start_age"), Sql.instant(rs, "hired_at")) : null, career ? careers.rank(rs.getString("org"), rs.getBoolean("volunteer"), missions) : null, missions,
+                rs.getString("follow_up"), Sql.nullableLong(rs, "follow_up_price"));
     }
 }

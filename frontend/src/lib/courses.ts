@@ -1,5 +1,6 @@
 import { formatClock } from './format'
-import type { BuildingType, Course, Member, Training, Vehicle, VehicleType } from './types'
+import { usefulAt } from './staff'
+import type { Building, BuildingType, Course, GlobalPlan, Member, Training, Vehicle, VehicleType } from './types'
 
 /** So lange können andere noch dazukommen, 0 = der Unterricht beginnt sofort. */
 export const WAITS = [
@@ -75,4 +76,28 @@ export function carrierProblem(people: Pick<Member, 'vehicleId'>[], carriers: Ve
     return 'So viele Fahrzeuge sind nicht nötig, eines würde leer fahren.'
   }
   return ''
+}
+
+/** Lehrgang, der gleich im Anschluss an derselben Schule möglich ist. `price` gilt je Person. */
+export interface FollowOffer { training: Training; price: number; seats?: number }
+/** So geht die Wahl an den Server. `followUpPrice` ist der angezeigte Preis, teurer wird es dann nicht. */
+export interface Follow { followUp?: string; followUpPrice?: number }
+export const toFollow = (offer?: FollowOffer): Follow => (offer ? { followUp: offer.training.key, followUpPrice: offer.price } : {})
+
+/** Was eine Schule als Folgelehrgang anbietet. `fee` ist die Gebühr eines anderen Mitglieds. */
+export const followsAt = (school: Pick<Building, 'typeId' | 'extensions'>, type: BuildingType | undefined, trainings: Training[], fee = 0): FollowOffer[] =>
+  taughtAt(trainings.filter((t) => t.active), schoolKeys(type, school.extensions)).map((training) => ({ training, price: training.cost + fee }))
+
+/** Folgelehrgänge einer globalen Schule: alles aus ihrem Plan, je Lehrgang der günstigste. */
+export function followsIn(plans: Pick<GlobalPlan, 'id' | 'training' | 'price' | 'seats'>[], trainings: Training[]): FollowOffer[] {
+  return trainings.flatMap((training) => {
+    const plan = plans.filter((p) => p.training === training.key).sort((a, b) => a.price - b.price || (a.id ?? 0) - (b.id ?? 0))[0]
+    return plan ? [{ training, price: plan.price, seats: plan.seats }] : []
+  })
+}
+
+/** Kann diese Person nach `running` gleich mit `next` weitermachen? */
+export function canFollow(member: Pick<Member, 'trainings'>, running: Training, next: Training, station: BuildingType | undefined, types: Pick<VehicleType, 'allowedBuildings' | 'requiredTrainings'>[], all: Training[]): boolean {
+  return next.key !== running.key && !member.trainings.includes(next.key)
+    && missingFor(next, member).every((key) => key === running.key) && usefulAt(next, station, types, all)
 }

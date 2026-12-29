@@ -2,13 +2,14 @@
 import { computed, ref, watch } from 'vue'
 import { useGame } from '@/game'
 import { api } from '@/lib/api'
-import { isOpen, ownIn } from '@/lib/courses'
+import { followsAt, isOpen, ownIn, type Follow } from '@/lib/courses'
 import { formatClock, formatDuration, formatNumber } from '@/lib/format'
 import { trainingName } from '@/lib/staff'
 import type { Building, OpenCourse } from '@/lib/types'
 import { useStaff } from '@/staff'
 import AllianceSchools from './AllianceSchools.vue'
 import CoursePicker from './CoursePicker.vue'
+import FollowSelect from './FollowSelect.vue'
 
 /** Alle offenen Lehrgänge des Verbunds. Hier meldet jeder seine Leute direkt an. */
 const game = useGame()
@@ -37,6 +38,7 @@ const rows = computed(() => (courses.value ?? []).filter((c) => isOpen(c, game.n
   free: course.seats - course.participants,
   left: (new Date(course.startsAt).getTime() - game.now) / 1000,
 })))
+const follows = (course: OpenCourse) => followsAt(course, game.buildingType.get(course.typeId), game.trainings, course.fee)
 /** Eigene Schulen, um selbst etwas anzubieten. */
 const schools = computed(() => [...game.buildings.values()].filter((b) => b.classrooms > 0 && (b.allianceId || b.userId === game.me?.id)))
 
@@ -54,8 +56,8 @@ async function run(action: () => Promise<Building | undefined>) {
   void reload()
   return done
 }
-async function submit(id: number, ids: number[], vehicleIds: number[]) {
-  if (await run(() => api.joinCourse(id, ids, vehicleIds))) opened.value = undefined
+async function submit(id: number, ids: number[], vehicleIds: number[], follow?: Follow) {
+  if (await run(() => api.joinCourse(id, ids, vehicleIds, follow))) opened.value = undefined
 }
 </script>
 
@@ -78,8 +80,9 @@ async function submit(id: number, ids: number[], vehicleIds: number[]) {
           <button v-if="free" class="btn btn-small" :class="{ 'btn-primary': opened !== course.id }" :aria-expanded="opened === course.id" @click="opened = opened === course.id ? undefined : course.id">{{ opened === course.id ? 'Doch nicht' : 'Leute anmelden' }}</button>
         </span>
       </div>
-      <CoursePicker v-if="opened === course.id && training && free" :training="training" :members="members" :loaded="loaded" :seats="free" :price="course.price" :busy="busy" verb="anmelden" @submit="(ids, vehicleIds) => submit(course.id, ids, vehicleIds)">
-        <p class="text muted">Das Fahrzeug bringt deine Leute zur Schule, wartet dort und fährt sie danach heim. Es muss vor dem Beginn ankommen.</p>
+      <FollowSelect v-if="own" :course-id="course.id" :training="course.training" :offers="follows(course)" :members="members" @changed="reload" />
+      <CoursePicker v-if="opened === course.id && training && free" :training="training" :members="members" :loaded="loaded" :seats="free" :price="course.price" :busy="busy" :follows="follows(course)" verb="anmelden" @submit="(ids, vehicleIds, follow) => submit(course.id, ids, vehicleIds, follow)">
+        <p class="text muted">Das Fahrzeug bringt deine Leute zur Schule, wartet dort und fährt sie am Ende heim, bei einem Folgelehrgang erst danach. Es muss vor dem Beginn ankommen.</p>
       </CoursePicker>
     </section>
 

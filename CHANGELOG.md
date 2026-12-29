@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.114.0
+
+Nach einem Lehrgang entscheidest du jetzt selbst: Dein Personal fährt heim oder bleibt an der Schule und macht direkt mit dem nächsten Lehrgang weiter.
+
+Stand 2026-12-29.
+
+### Für Spieler
+
+- **Folgelehrgang oder Heimfahrt:** Wenn du Leute zu einem Lehrgang schickst, wählst du unter „Nach dem Lehrgang“, wie es weitergeht
+  - **Heimfahrt:** Das Personal kehrt wie bisher zur Wache zurück. Das ist voreingestellt, du musst also nichts ändern
+  - **Folgelehrgang:** Das Personal bleibt vor Ort und beginnt direkt mit dem gewünschten Aufbaulehrgang. Die Fahrt nach Hause und wieder zur Schule fällt weg
+  - Ganz oben in der Auswahl steht, was auf dem laufenden Lehrgang aufbaut, zum Beispiel erst Notfallsanitäter, dann Notarzt. Darunter folgen die anderen Lehrgänge dieser Schule, die für deine Leute passen
+- **Überall, wo es Lehrgänge gibt:** in deinen eigenen Schulen, in Schulen des Verbunds und seiner Mitglieder, in den Schulen für alle und in der Wachenübersicht bei „Lehrgänge starten“. An den Schulen für alle geht es mit dem nächsten festen Termin weiter, so lange warten deine Leute dort
+- **Auch nachträglich:** Sitzen deine Leute schon im Unterricht, stellst du beim Lehrgang unter „Danach“ um, so oft du willst und bis zum Ende. Läuft der Folgelehrgang, kannst du dort gleich den übernächsten wählen
+- **Bezahlt wird erst beim Beginn:** Der Folgelehrgang kostet so viel wie sonst auch, abgebucht wird erst, wenn er wirklich anfängt. Teurer als bei deiner Wahl wird er nicht
+- **Wenn es nicht klappt:** Reichen dann deine Credits nicht oder ist kein Lehrsaal oder Platz frei, fährt dein Personal heim. Du bekommst eine Meldung mit dem Grund
+- **Fahrzeuge warten mit:** Ein Fahrzeug bleibt an der Schule, solange noch jemand von seinen Leuten lernt. Wer keinen Folgelehrgang besucht, wartet und fährt dann mit heim. Im Personal der Wache steht, was deine Leute gerade tun und was danach kommt
+- **Wachenübersicht rechnet mit:** Wer schon für einen Folgelehrgang vorgesehen ist, zählt bei den fehlenden Ausbildungen als „in Ausbildung“
+- **Technische Daten, das ändert sich:** Unser Team kann die technischen Daten deiner Geräte jetzt auch auf der Seite deines Kontos sehen, zusammen mit deinem Spielernamen. So können wir dir helfen, wenn das Spiel bei dir ruckelt
+  - Das geht nur, wenn du es erlaubt hast. Hast du schon zugestimmt, fragen wir dich deshalb noch einmal. Bis du antwortest, sieht das Team deine Geräte nicht einzeln
+  - Sagst du Nein, löschen wir alles, was gespeichert ist. In den Einstellungen unter „Konto“ kannst du deine Antwort jederzeit ändern
+
 ## 0.113.0
 
 Du kannst uns helfen, das Spiel schneller zu machen: Wenn du möchtest, speichern wir technische Daten deiner Geräte.

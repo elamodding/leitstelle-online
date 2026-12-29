@@ -317,6 +317,7 @@ Reiter der Spielerakte. Wofür dir das Recht fehlt, fehlt auch der Reiter:
 | Kontobewegungen | Einnahmen und Ausgaben in 24 Stunden, 7 und 30 Tagen, die Herkunft in den letzten 30 Tagen, darunter alle Buchungen mit Suche |
 | Tickets | Alle Anfragen des Spielers, auch erledigte |
 | Anmeldungen | Zeit, Adresse und Gerät, dazu Konten mit derselben Adresse |
+| Technische Daten | Grafikkarte, Prozessorkerne, Arbeitsspeicher, Bildschirm, Browser und Bilder je Sekunde seiner Geräte. Nur mit seiner Erlaubnis, sonst steht dort, woran es liegt |
 | Auszeichnungen | Von Hand verleihen und zurücknehmen |
 | Verlauf | Was das Team an diesem Konto geändert hat |
 

@@ -11,6 +11,7 @@ import { useAdmin } from '../../store'
 import { useEntryTab } from '../../tabs'
 import type { PlayerDetail } from '../../types'
 import AccountTab from './AccountTab.vue'
+import DevicesTab from './DevicesTab.vue'
 import HistoryTab from './HistoryTab.vue'
 import LoginsTab from './LoginsTab.vue'
 import MedalsTab from './MedalsTab.vue'
@@ -39,6 +40,7 @@ const tabs = computed(() => [
   { key: 'bewegungen', label: 'Kontobewegungen' },
   ...(admin.can('TICKETS') ? [{ key: 'tickets', label: 'Tickets' }] : []),
   { key: 'anmeldungen', label: 'Anmeldungen' },
+  { key: 'geraete', label: 'Technische Daten' },
   ...(admin.can('BOOSTERS') ? [{ key: 'auszeichnungen', label: 'Auszeichnungen' }] : []),
   ...(admin.can('AUDIT') ? [{ key: 'verlauf', label: 'Verlauf' }] : []),
 ])
@@ -85,6 +87,7 @@ onMounted(load)
       <TransactionsTab v-else-if="tab === 'bewegungen'" :id="id" :revision="revision" />
       <TicketsTab v-else-if="tab === 'tickets'" :id="id" :revision="revision" />
       <LoginsTab v-else-if="tab === 'anmeldungen'" :logins="detail.logins" :related="detail.related" />
+      <DevicesTab v-else-if="tab === 'geraete'" :id="id" :revision="revision" />
       <MedalsTab v-else-if="tab === 'auszeichnungen'" :key="detail.account.id" :detail="detail" />
       <HistoryTab v-else-if="tab === 'verlauf'" :id="id" :revision="revision" />
     </template>

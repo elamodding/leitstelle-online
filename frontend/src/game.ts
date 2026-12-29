@@ -1126,7 +1126,8 @@ export const useGame = defineStore('game', () => {
         promotion.value = event.data
         break
       case 'course.finished':
-        toast(`Lehrgang ${event.data.training} beendet, Teilnehmer: ${event.data.participants}`, 'success')
+        toast(`Lehrgang ${event.data.training} beendet, Teilnehmer: ${event.data.participants}${event.data.followUp ? `. An der Schule geht es weiter mit: ${event.data.followUp}` : ''}`, 'success')
+        if (event.data.problem) toast(`Nicht alle können zum Folgelehrgang bleiben: ${event.data.problem}. Sie fahren heim.`)
         break
       case 'construction.finished': {
         const { building, work } = event.data

@@ -23,7 +23,7 @@ public class DeviceData {
     private static final int ASK_AGAIN_DAYS = 14;
     private static final int MAX_DEVICES = 10;
 
-    enum Kind { COMPUTER, TABLET, PHONE }
+    public enum Kind { COMPUTER, TABLET, PHONE }
 
     /**
      * Was der Browser über ein Gerät verrät.
@@ -32,17 +32,18 @@ public class DeviceData {
      * @param memoryGb gerundeter Arbeitsspeicher, {@code null} wenn der Browser ihn verschweigt
      * @param fps      gemessene Bilder je Sekunde, {@code null} ohne Messung
      */
-    record Device(Kind kind, String system, String browser, String gpu, Integer cores, Double memoryGb, int width, int height, double ratio, String quality, Integer fps) {
+    public record Device(Kind kind, String system, String browser, String gpu, Integer cores, Double memoryGb, int width, int height, double ratio, String quality, Integer fps) {
     }
 
-    record Stored(UUID id, Device device, Instant seenAt) {
+    public record Stored(UUID id, Device device, Instant seenAt) {
     }
 
     /**
      * @param available das Team fragt zurzeit danach
      * @param allowed   Antwort des Spielers, {@code null} ohne
+     * @param personal  er weiß, dass das Team die Geräte auf seiner Seite sieht. Fehlt bei älteren Antworten
      */
-    record State(boolean available, Boolean allowed, List<Stored> devices) {
+    public record State(boolean available, Boolean allowed, boolean personal, List<Stored> devices) {
     }
 
     private final JdbcClient db;
@@ -68,8 +69,16 @@ public class DeviceData {
     }
 
     State of(long userId) {
-        Boolean allowed = db.sql("SELECT allowed FROM device_consents WHERE user_id = :user AND allowed IS NOT NULL").param("user", userId).query(Boolean.class).optional().orElse(null);
-        return new State(available(), allowed, db.sql("SELECT * FROM device_reports WHERE user_id = :user ORDER BY seen_at DESC").param("user", userId).query(DeviceData::stored).list());
+        record Consent(boolean allowed, boolean personal) {
+        }
+        Consent consent = db.sql("SELECT allowed, personal FROM device_consents WHERE user_id = :user AND allowed IS NOT NULL").param("user", userId).query(Consent.class).optional().orElse(null);
+        return new State(available(), consent == null ? null : consent.allowed, consent != null && consent.personal, db.sql("SELECT * FROM device_reports WHERE user_id = :user ORDER BY seen_at DESC").param("user", userId).query(DeviceData::stored).list());
+    }
+
+    /** Für das Team. Geräte zeigt sie nur, wenn der Spieler davon weiß. */
+    public State forTeam(long userId) {
+        State state = of(userId);
+        return state.personal ? state : new State(state.available, state.allowed, false, List.of());
     }
 
     private static Stored stored(ResultSet rs, int row) throws SQLException {
@@ -78,21 +87,27 @@ public class DeviceData {
                 rs.getObject("fps", Integer.class)), rs.getObject("seen_at", OffsetDateTime.class).toInstant());
     }
 
-    /** Merkt sich, dass jetzt gefragt wird. @return ob das Spiel fragen soll. Wer geantwortet hat, wird nie wieder gefragt */
+    /** Merkt sich, dass jetzt gefragt wird. @return ob das Spiel fragen soll. Wer geantwortet hat, wird nicht wieder gefragt, außer es kam etwas Neues dazu */
     boolean ask(long userId) {
         return available() && db.sql("INSERT INTO device_consents (user_id) VALUES (:user) ON CONFLICT (user_id) DO UPDATE SET asked_at = now() "
-                        + "WHERE device_consents.allowed IS NULL AND device_consents.asked_at < now() - make_interval(days => " + ASK_AGAIN_DAYS + ")")
+                        + "WHERE (device_consents.allowed IS NULL OR NOT device_consents.personal) AND device_consents.asked_at < now() - make_interval(days => " + ASK_AGAIN_DAYS + ")")
                 .param("user", userId).update() > 0;
     }
 
-    /** Erlauben geht nur, solange das Team danach fragt, Ablehnen und Zurücknehmen immer. */
+    /**
+     * Erlauben geht nur, solange das Team danach fragt, Ablehnen und Zurücknehmen immer.
+     *
+     * @param informed ob dabei stand, dass das Team die Geräte beim Konto sieht. Eine noch offene Seite von früher weiß davon nichts, dann fragt das Spiel noch einmal
+     */
     @Transactional
-    public void answer(long userId, boolean allowed) {
+    public void answer(long userId, boolean allowed, boolean informed) {
         if (allowed && !available()) {
             throw ApiException.conflict("Technische Daten werden gerade nicht erhoben.");
         }
-        db.sql("INSERT INTO device_consents (user_id, allowed, answered_at) VALUES (:user, :allowed, now()) "
-                + "ON CONFLICT (user_id) DO UPDATE SET allowed = excluded.allowed, answered_at = now()").param("user", userId).param("allowed", allowed).update();
+        db.sql("INSERT INTO device_consents (user_id, allowed, personal, asked_at, answered_at) "
+                + "VALUES (:user, :allowed, :personal, now() - CASE WHEN :personal THEN interval '0' ELSE interval '365 days' END, now()) "
+                + "ON CONFLICT (user_id) DO UPDATE SET allowed = excluded.allowed, personal = excluded.personal, asked_at = excluded.asked_at, answered_at = now()")
+                .param("user", userId).param("allowed", allowed).param("personal", !allowed || informed).update();
         if (!allowed) {
             db.sql("DELETE FROM device_reports WHERE user_id = :user").param("user", userId).update();
         }
