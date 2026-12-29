@@ -123,6 +123,34 @@ class OrganisationTest extends StaffFixtures {
         assertThat(player.post("/api/v1/buildings/" + inland + "/extensions", Map.of("key", "wasserwacht")).status()).isEqualTo(400);
     }
 
+    /** Mit der Bergwacht kauft eine Rettungswache alles der Bergrettung und bekommt deren Einsätze, aber nur nahe Bergen. */
+    @Test
+    void rescueStationGetsItsMountainRescue() {
+        Client player = experienced(3);
+        db.sql("UPDATE users SET credits = 5000000 WHERE id = :id").param("id", player.id).update();
+        long station = build(player, "rettungswache", LAKE).body().get("id").asLong();
+        String extensions = "/api/v1/buildings/" + station + "/extensions";
+        assertThat(player.buy(station, "schneemobil").status()).as("noch keine Bergwacht").isEqualTo(409);
+        assertThat(player.post(extensions, Map.of("key", "bergwacht")).status()).as("keine Berge").isEqualTo(400);
+        db.sql("INSERT INTO terrain (kind, name, geom) VALUES ('MOUNTAIN', 'Testspitze', ST_SetSRID(ST_MakePoint(:lon, :lat), 4326)::geography)")
+                .param("lat", LAKE.lat()).param("lon", LAKE.lon()).update();
+        Response begun = player.post(extensions, Map.of("key", "bergwacht"));
+        assertThat(begun.status()).as("%s", begun.body()).isEqualTo(200);
+        db.sql("DELETE FROM constructions WHERE building_id = :id").param("id", station).update();
+        db.sql("UPDATE buildings SET extensions_json = '[\"bergwacht\"]' WHERE id = :id").param("id", station).update();
+        // Vier Fahrzeuge der Bergwacht haben eigene Stellplätze.
+        for (String type : List.of("bergrettungsfahrzeug", "bergrettungsfahrzeug", "schneemobil", "gelaende-quad")) {
+            Response bought = player.buy(station, type);
+            assertThat(bought.status()).as("%s: %s", type, bought.body()).isEqualTo(200);
+        }
+        assertThat(player.buy(station, "rtw").status()).as("der eigene Stellplatz bleibt frei").isEqualTo(200);
+        db.sql("UPDATE buildings SET bonus_slots = 1 WHERE id = :id").param("id", station).update();
+        Response van = player.buy(station, "mzf-seg");
+        assertThat(van.status()).as("%s", van.body()).isEqualTo(200);
+        assertThat(generator.possibleAt(player.id, generator.generating(player.id).stream().filter(b -> b.id() == station).findFirst().orElseThrow()))
+                .extracting(t -> t.key()).contains("berg-fuss-verletzt");
+    }
+
     @Test
     void terrainMustBeNear() {
         Client player = experienced(3);

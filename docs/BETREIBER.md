@@ -2,6 +2,15 @@
 
 Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 
+## 0.115.0
+
+- **Bergwacht an Rettungswachen:** neue Erweiterung mit allen Fahrzeugen der Bergrettung und vier eigenen Stellplätzen. Preis, Bauzeit und Fahrzeuge ändert ihr im Admin-Bereich bei der Rettungswache. Gibt es dort schon eine Erweiterung mit dem Schlüssel „bergwacht“, bleibt sie unverändert. Prüft dann, ob sie die Bergfahrzeuge freischaltet, sonst lassen sie sich auf jeder Rettungswache ohne Ausbau kaufen
+- **Neu in den Spieldaten:** Fahrzeug „Schneemobil“ und sechs Einsätze bei Schnee und Glätte
+- **„Echte Wache übernehmen“** versteht „Bergwacht:“ als Überschrift
+- **Lehrgänge:** Seil und Winde, Suchhundeführung, Höhlenrettung und Drohnenpilot gibt es auch an der Rettungsdienstschule
+- **MZF des Sanitätsdienstes** gibt es auch auf Rettungswachen. Offene Tickets zum MZF auf einer Rettungswache könnt ihr nach dem Update schließen
+- **Migration V180** läuft automatisch
+
 ## 0.114.0
 
 - **Technische Daten je Spieler:** Auf der Seite eines Spielers gibt es den Reiter „Technische Daten“ mit allen gespeicherten Geräten. Nötig ist das Recht „Spieler ansehen“. Hat der Spieler nicht zugestimmt oder fragt das Spiel gerade nicht, steht dort der Grund

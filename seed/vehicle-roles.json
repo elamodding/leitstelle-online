@@ -36,6 +36,7 @@
   {"key": "STROEM", "label": "Einsatzfahrzeug Strömungsrettung", "labelPlural": "Einsatzfahrzeuge Strömungsrettung"},
   {"key": "BRF", "label": "Bergrettungsfahrzeug", "labelPlural": "Bergrettungsfahrzeuge"},
   {"key": "ATV", "label": "Geländefahrzeug", "labelPlural": "Geländefahrzeuge"},
+  {"key": "SCHNEEMOBIL", "label": "Schneemobil", "labelPlural": "Schneemobile"},
   {"key": "GWBERG", "label": "Gerätewagen Bergrettung", "labelPlural": "Gerätewagen Bergrettung"},
   {"key": "BHUND", "label": "Suchhundefahrzeug", "labelPlural": "Suchhundefahrzeuge"},
   {"key": "SRB", "label": "Seenotrettungsboot", "labelPlural": "Seenotrettungsboote"},
