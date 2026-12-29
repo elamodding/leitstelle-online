@@ -427,6 +427,7 @@
   "feature.videoWindow": true,
   "feature.playerVideos": true,
   "feature.youtubeVideos": true,
+  "feature.runGame": true,
   "videos.maxFiles": 3,
   "videos.maxMegabytes": 40,
   "videos.totalMegabytes": 5000,

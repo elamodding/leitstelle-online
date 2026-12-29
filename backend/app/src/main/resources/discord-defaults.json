@@ -158,7 +158,8 @@
     "ping:updates": "🚀 Updates #90A4AE",
     "ping:events": "🎉 Events #90A4AE",
     "ping:globals": "🌍 Großschadenslagen #90A4AE",
-    "ping:tiktok": "🎵 Neue TikToks #90A4AE"
+    "ping:tiktok": "🎵 Neue TikToks #90A4AE",
+    "ping:instagram": "📸 Neue Instagram-Beiträge #90A4AE"
   },
   "tiktok": {
     "on": false,
@@ -166,6 +167,13 @@
     "channel": "",
     "ping": "ping:tiktok",
     "text": "# 🎵 Neues TikTok von @{account}\n{titel}\n\nSchau rein und lass ein Like da!",
+    "minutes": 10
+  },
+  "instagram": {
+    "on": false,
+    "channel": "",
+    "ping": "ping:instagram",
+    "text": "# 📸 Neu auf Instagram von @{account}\n{titel}\n\nSchau rein und lass ein Like da!",
     "minutes": 10
   },
   "alliances": {"on": true, "atOnce": true, "minMembers": 1, "max": 50},

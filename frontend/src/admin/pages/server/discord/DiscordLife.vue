@@ -62,7 +62,7 @@ const links = list(() => life.value.sites.more, (lines) => { life.value.sites.mo
     <section class="box">
       <h2>Alle Links zum Spiel</h2>
       <label class="check"><input v-model="life.sites.on" type="checkbox" /> Kanal „alle-links“ im Bereich „Leitstelle“ mit Beschreibung und Knopf zu jeder Seite</label>
-      <p class="muted">Spiel, News, Forum, Wiki, Spendenseite und TikTok trägt der Bot selbst ein. Eine Seite steht dort, solange sie auch im Spiel verlinkt ist. Den Kanal legt der Bot von selbst an, Änderungen erscheinen nach etwa einer Minute.</p>
+      <p class="muted">Spiel, News, Forum, Wiki, Spendenseite, TikTok und Instagram trägt der Bot selbst ein. Eine Seite steht dort, solange sie auch im Spiel verlinkt ist. Den Kanal legt der Bot von selbst an, Änderungen erscheinen nach etwa einer Minute.</p>
       <label class="field">Weitere Links, je Zeile: Name | Adresse | Beschreibung <textarea v-model.lazy="links" class="input" rows="4" placeholder="📸 Instagram | https://www.instagram.com/name | Bilder und Storys" /></label>
       <p class="muted">Höchstens 10. Die Beschreibung darf fehlen. Schaltest du ab, bleibt der Kanal stehen, bis du ihn in Discord löschst. Danach bleibt er weg, bis du unter „Bot und Aufbau“ „Nur ergänzen“ startest.</p>
     </section>

@@ -178,6 +178,7 @@ onBeforeUnmount(() => document.removeEventListener('click', outside))
       <button v-if="own && game.has('graphicPacks') && !viewedPlayer" class="item" title="Fahrzeuge, Symbole und Banner gestalten" @click="game.dialog = { kind: 'graphics' }"><UiIcon name="palette" :size="20" /><span>Grafikpacks</span></button>
       <button v-if="own && game.has('soundPacks') && !viewedPlayer" class="item" title="Eigene Klingeltöne, Hörner und Hinweistöne" @click="game.dialog = { kind: 'sounds' }"><UiIcon name="sound" :size="20" /><span>Soundpacks</span></button>
       <button v-if="videoOpen || videoChoice" class="item" :title="videoOpen ? 'Video ausblenden' : 'Ein Video als kleines Fenster über dem Spiel zeigen, auch eigene und von YouTube'" @click="videoOpen ? hideVideo() : (game.dialog = { kind: 'videos' })"><UiIcon :name="videoOpen ? 'hide' : 'play'" :size="20" /><span>{{ videoOpen ? 'Video aus' : 'Video' }}</span></button>
+      <button v-if="game.has('runGame')" class="item" title="Kleines Laufspiel für die Zeit ohne Einsätze" @click="game.dialog = { kind: 'run' }"><UiIcon name="run" :size="20" /><span>Einsatzlauf</span></button>
       <a v-if="staff" class="item" href="/admin"><UiIcon name="shield" :size="20" /><span>Admin-Bereich</span></a>
       <button class="item" @click="game.logout"><UiIcon name="exit" :size="20" /><span>Abmelden</span></button>
     </NavGroup>

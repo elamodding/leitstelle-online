@@ -97,10 +97,58 @@ export function tripsOf(course: CourseBatch): Group[][] {
 
 const lack = (gap: Gap) => Math.max(0, gap.missing - gap.learning)
 
+/** Wie viele Lehrgänge mindestens davor liegen. */
+function depthOf(training: Training, trainings: Training[]): number {
+  return Math.max(0, ...trainings.filter((t) => training.requires.includes(t.key)).map((t) => depthOf(t, trainings) + 1))
+}
+
+/**
+ * Ergänzt die Grundlagen: Fehlt ein Notarzt und kann ihn niemand lernen, fehlt zuerst ein Notfallsanitäter.
+ * Mit `only` zählt nur dieser Lehrgang samt seinen Grundlagen.
+ */
+export function withBasics(stations: StationNeed[], members: Member[], trainings: Training[], only?: string): StationNeed[] {
+  const people = new Map<number, Member[]>()
+  for (const m of members) people.set(m.buildingId, [...(people.get(m.buildingId) ?? []), m])
+  const names = new Map(trainings.map((t) => [t.key, t.name]))
+  // Von oben nach unten: Eine Grundlage kann selbst wieder eine brauchen.
+  const chain = trainings.filter((t) => t.requires.length).map((t) => ({ t, depth: depthOf(t, trainings) })).sort((a, b) => b.depth - a.depth).map((e) => e.t)
+  return stations.map((station) => {
+    const gaps = new Map(station.gaps.filter((g) => !only || g.key === only).map((g) => [g.key, g]))
+    const crew = people.get(station.id) ?? []
+    for (const training of chain) {
+      const gap = gaps.get(training.key)
+      if (!gap || !lack(gap)) continue
+      const without = crew.filter((m) => !m.trainings.includes(training.key) && m.course !== training.key)
+      const short = lack(gap) - without.filter((m) => !missingFor(training, m).length).length
+      if (short <= 0) continue
+      const left = (m: Member) => missingFor(training, m).filter((key) => key !== m.course)
+      const inNeed = new Set(station.vehicles.filter((v) => v.gaps.some((g) => g.key === training.key)).map((v) => v.id))
+      const rank = (m: Member) => (gap.pupils?.includes(m.id) ? 0 : inNeed.has(m.vehicleId ?? 0) ? 1 : m.vehicleId ? 3 : 2)
+      const pupils = without.filter((m) => missingFor(training, m).length)
+        .sort((a, b) => left(a).length - left(b).length || rank(a) - rank(b) || a.trainings.length - b.trainings.length || a.id - b.id).slice(0, short)
+      for (const key of training.requires) {
+        const ids = pupils.filter((m) => left(m).includes(key)).map((m) => m.id)
+        if (!ids.length) continue
+        const known = gaps.get(key)
+        const all = [...new Set([...(known?.pupils ?? []), ...ids])]
+        const learning = known?.learning ?? crew.filter((m) => m.course === key).length
+        gaps.set(key, {
+          key, name: names.get(key) ?? key, learning, missing: Math.max(known?.missing ?? 0, learning + all.length), pupils: all,
+          before: [...new Set([...(known?.before ?? []), training.name])],
+        })
+      }
+    }
+    return { ...station, gaps: [...gaps.values()] }
+  })
+}
+
 /** Lehrgänge, die an diesen Wachen fehlen und in denen noch niemand dafür sitzt. */
 export function neededTrainings(stations: StationNeed[], trainings: Training[]): Training[] {
   const sum = (t: Training) => stations.reduce((n, s) => n + s.gaps.filter((g) => g.key === t.key).reduce((k, g) => k + lack(g), 0), 0)
-  return trainings.filter((t) => t.active && sum(t) > 0).sort((a, b) => sum(b) - sum(a) || a.name.localeCompare(b.name, 'de'))
+  const basics = new Set(stations.flatMap((s) => s.gaps.filter((g) => g.before).map((g) => g.key)))
+  // Grundlagen stehen vor dem, was darauf aufbaut.
+  const place = (t: Training) => (basics.has(t.key) ? depthOf(t, trainings) : trainings.length)
+  return trainings.filter((t) => t.active && sum(t) > 0).sort((a, b) => place(a) - place(b) || sum(b) - sum(a) || a.name.localeCompare(b.name, 'de'))
 }
 
 /**
@@ -122,7 +170,7 @@ export function planCourses(stations: StationNeed[], trainings: Training[], data
   return trainings.map((training): CoursePlan => {
     const wanted = stations.flatMap((station) => {
       const gap = station.gaps.find((g) => g.key === training.key)
-      return gap && lack(gap) ? [{ station, count: lack(gap) }] : []
+      return gap && lack(gap) ? [{ station, count: lack(gap), pupils: new Set(gap.pupils) }] : []
     })
     const offers = data.offers(training).map((o) => ({ ...o, rooms: o.kind === 'global' ? o.rooms : o.rooms.slice(taken.get(o.key) ?? 0) })).filter((o) => o.rooms.length)
     const total = wanted.reduce((n, w) => n + (choice.off.has(`${training.key}|${w.station.id}`) ? 0 : w.count), 0)
@@ -131,7 +179,7 @@ export function planCourses(stations: StationNeed[], trainings: Training[], data
     const plan: CoursePlan = { training, offers, offer, courses: [], people: 0, cost: 0, open: [] }
     if (choice.off.has(training.key)) return plan
 
-    for (const { station, count } of wanted) {
+    for (const { station, count, pupils } of wanted) {
       if (choice.off.has(`${training.key}|${station.id}`)) continue
       const without = (people.get(station.id) ?? []).filter((m) => !m.trainings.includes(training.key) && m.course !== training.key)
       const present = without.filter((m) => {
@@ -140,17 +188,19 @@ export function planCourses(stations: StationNeed[], trainings: Training[], data
       })
       const short = new Map(station.vehicles.map((v) => [v.id, v.gaps.find((g) => g.key === training.key)?.missing ?? 0]))
       // Zuerst die Besatzung des Fahrzeugs, dem die Ausbildung fehlt, dann freie Leute. Wer schon viel kann, bleibt eher da.
-      const rank = (m: Member) => (short.get(m.vehicleId ?? 0) ? 0 : m.vehicleId ? 2 : 1)
+      const rank = (m: Member) => (pupils.has(m.id) ? -1 : short.get(m.vehicleId ?? 0) ? 0 : m.vehicleId ? 2 : 1)
       const able = present.filter((m) => !missingFor(training, m).length).sort((a, b) => rank(a) - rank(b) || a.trainings.length - b.trainings.length || a.id - b.id)
       const first: Member[] = []
       const rest: Member[] = []
       for (const m of able) {
         const need = short.get(m.vehicleId ?? 0) ?? 0
         if (need > 0) short.set(m.vehicleId!, need - 1)
-        ;(need > 0 ? first : rest).push(m)
+        ;(need > 0 || pupils.has(m.id) ? first : rest).push(m)
       }
       let chosen = [...first, ...rest.sort((a, b) => Number(!!a.vehicleId) - Number(!!b.vehicleId))].slice(0, count)
-      let reason = present.length > able.length ? `braucht vorher: ${training.requires.map((k) => trainingName(k, data.trainings)).join(', ')}`
+      const learning = training.requires.filter((key) => without.some((m) => m.course === key))
+      let reason = learning.length ? `der Lehrgang ${learning.map((k) => trainingName(k, data.trainings)).join(', ')} läuft noch, danach geht es hier weiter`
+        : present.length > able.length ? `braucht vorher: ${training.requires.map((k) => trainingName(k, data.trainings)).join(', ')}`
         : without.length > present.length ? 'die übrigen Leute sind gerade unterwegs oder in einem Lehrgang' : 'es gibt niemanden mehr, der noch lernen kann'
       const free = (parked.get(station.id) ?? []).filter((v) => !gone.has(v.id))
       const places = free.reduce((n, v) => n + seats(v), 0)

@@ -1,6 +1,7 @@
 package de.leitstellelive.admin;
 
 import de.leitstellelive.discord.DiscordGate;
+import de.leitstellelive.discord.DiscordInstagram;
 import de.leitstellelive.discord.DiscordGiveaways;
 import org.springframework.web.bind.annotation.PathVariable;
 import de.leitstellelive.discord.DiscordQuestions;
@@ -71,6 +72,9 @@ class DiscordController {
     record LinkRequest(String link) {
     }
 
+    record IdRequest(String id) {
+    }
+
     record ServerRequest(String server) {
     }
 
@@ -87,11 +91,12 @@ class DiscordController {
     private final DiscordLogin login;
     private final DiscordGiveaways giveaways;
     private final DiscordQuestions questions;
+    private final DiscordInstagram instagram;
     private final AuditService audit;
     private final TransactionTemplate tx;
 
     DiscordController(DiscordBot bot, DiscordSettings settings, DiscordTickets tickets, DiscordLinks links,
-                      DiscordModeration moderation, DiscordGate gate, DiscordLogin login, DiscordGiveaways giveaways, DiscordQuestions questions, AuditService audit, TransactionTemplate tx) {
+                      DiscordModeration moderation, DiscordGate gate, DiscordLogin login, DiscordGiveaways giveaways, DiscordQuestions questions, DiscordInstagram instagram, AuditService audit, TransactionTemplate tx) {
         this.bot = bot;
         this.settings = settings;
         this.tickets = tickets;
@@ -101,6 +106,7 @@ class DiscordController {
         this.login = login;
         this.giveaways = giveaways;
         this.questions = questions;
+        this.instagram = instagram;
         this.audit = audit;
         this.tx = tx;
     }
@@ -212,6 +218,47 @@ class DiscordController {
     DiscordBot.TikTokState tiktokPost(@AuthenticationPrincipal SessionUser admin, @RequestBody LinkRequest body) {
         DiscordBot.TikTokState state = bot.tiktokPost(body.link);
         tx.executeWithoutResult(s -> audit.log(admin, "TikTok auf Discord gemeldet", TARGET, null, null, Map.of("link", body.link)));
+        return state;
+    }
+
+    @GetMapping("/instagram")
+    DiscordInstagram.State instagram() {
+        return bot.instagramState();
+    }
+
+    /** Prüft den Zugangsschlüssel bei Instagram und speichert ihn. */
+    @PutMapping("/instagram/token")
+    DiscordInstagram.State instagramToken(@AuthenticationPrincipal SessionUser admin, @RequestBody TokenRequest body) {
+        String token = DiscordInstagram.clean(body.token);
+        DiscordInstagram.Account account = instagram.check(token);
+        tx.executeWithoutResult(s -> {
+            instagram.save(token, account);
+            audit.log(admin, "Instagram verbunden", TARGET, null, null, Map.of("account", account.name()));
+        });
+        instagram.reset();
+        return bot.instagramState();
+    }
+
+    @DeleteMapping("/instagram/token")
+    DiscordInstagram.State instagramOff(@AuthenticationPrincipal SessionUser admin) {
+        tx.executeWithoutResult(s -> {
+            instagram.off();
+            audit.log(admin, "Instagram getrennt", TARGET, null, null, null);
+        });
+        instagram.reset();
+        return bot.instagramState();
+    }
+
+    @PostMapping("/instagram/check")
+    DiscordInstagram.State instagramCheck(@AuthenticationPrincipal SessionUser admin) {
+        tx.executeWithoutResult(s -> audit.log(admin, "Nach neuen Instagram-Beiträgen gesehen", TARGET, null, null, null));
+        return bot.instagramCheck();
+    }
+
+    @PostMapping("/instagram/posts")
+    DiscordInstagram.State instagramPost(@AuthenticationPrincipal SessionUser admin, @RequestBody IdRequest body) {
+        DiscordInstagram.State state = bot.instagramPost(body.id);
+        tx.executeWithoutResult(s -> audit.log(admin, "Instagram-Beitrag auf Discord gemeldet", TARGET, null, null, Map.of("id", body.id)));
         return state;
     }
 

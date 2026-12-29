@@ -71,12 +71,13 @@ final class DiscordSetup {
     static final String PING_EVENTS = "ping:events";
     static final String PING_GLOBALS = "ping:globals";
     static final String PING_TIKTOK = "ping:tiktok";
+    static final String PING_INSTAGRAM = "ping:instagram";
     /** Benachrichtigungen, die sich jeder selbst ein- und ausschaltet. */
-    static final List<String> PINGS = List.of(PING_NEWS, PING_UPDATES, PING_EVENTS, PING_GLOBALS, PING_TIKTOK);
+    static final List<String> PINGS = List.of(PING_NEWS, PING_UPDATES, PING_EVENTS, PING_GLOBALS, PING_TIKTOK, PING_INSTAGRAM);
     /** Rollen, die der Bot immer anlegt, von oben nach unten. Die Rollen zur Wahl folgen auf {@code sep:picks}, die für Stufen auf {@code sep:levels}. */
     static final List<String> OWN_ROLES = List.of(BOT, "sep:team", "staff:lead", "staff:mod", "staff:support", "sep:game",
             LINKED, UNLINKED, DiscordAllianceRanks.AREAS_HEAD, DiscordAllianceRanks.RANKS_HEAD, LEVELS_HEAD, "sep:picks", "sep:pings", PING_NEWS, PING_UPDATES, PING_EVENTS,
-            PING_GLOBALS, PING_TIKTOK);
+            PING_GLOBALS, PING_TIKTOK, PING_INSTAGRAM);
 
     static final String NEWS = "channel:news";
     static final String UPDATES = "channel:updates";
@@ -84,6 +85,7 @@ final class DiscordSetup {
     static final String GLOBALS = "channel:globals";
     static final String ADS = "channel:ads";
     static final String TIKTOK = "channel:tiktok";
+    static final String INSTAGRAM = "channel:instagram";
     static final String CREATORS = "channel:creators";
     static final String SITES = "channel:sites";
     static final String TICKETS = "category:tickets";
@@ -313,6 +315,9 @@ final class DiscordSetup {
         if (options.tiktok().on() && options.tiktok().channel().isEmpty()) {
             channel(TIKTOK, news, "🎵┃tiktok", "Neue Videos, sobald sie online sind", Access.READ, true);
         }
+        if (options.instagram().on() && options.instagram().channel().isEmpty()) {
+            channel(INSTAGRAM, news, DiscordInstagram.NAME, DiscordInstagram.TOPIC, Access.READ, true);
+        }
         if (options.life().creators()) {
             channel(CREATORS, news, DiscordCreators.NAME, DiscordCreators.TOPIC, Access.READ, true);
         }
@@ -350,9 +355,18 @@ final class DiscordSetup {
         if (!options.roles().isEmpty()) {
             rows.addAll(ActionRow.partitionOf(options.picks().stream().map(p -> Button.secondary("role:" + p.key(), p.name())).toList()));
         }
-        rows.addAll(ActionRow.partitionOf(PINGS.stream()
-                .map(key -> Button.primary("role:" + key, DiscordTickets.cut(options.role(key).name(), Button.LABEL_MAX_LENGTH))).toList()));
+        List<ActionRow> pings = ActionRow.partitionOf(PINGS.stream()
+                .map(key -> Button.primary("role:" + key, DiscordTickets.cut(options.role(key).name(), Button.LABEL_MAX_LENGTH))).toList());
+        // Mehr Reihen nimmt Discord je Nachricht nicht an, dann bekommen die Benachrichtigungen eine eigene.
+        boolean split = rows.size() + pings.size() > Message.MAX_COMPONENT_COUNT;
+        if (!split) {
+            rows.addAll(pings);
+            drop("text:pings", channel);
+        }
         message("text:roles", channel, "rollen", embed(options.roleText()), rows);
+        if (split) {
+            message("text:pings", channel, null, embed("## Benachrichtigungen\nWähle, worüber wir dich informieren."), pings);
+        }
         return channel;
     }
 
@@ -817,9 +831,18 @@ final class DiscordSetup {
     }
 
     /** Schreibt den Text oder ändert die eigene frühere Nachricht. */
+    /** Löscht eine Nachricht, die es nicht mehr braucht. */
+    private void drop(String key, StandardGuildMessageChannel channel) {
+        settings.object(guild.getIdLong(), key).ifPresent(id -> {
+            channel.deleteMessageById(id).queue(done -> { }, failed -> { });
+            settings.forget(guild.getIdLong(), key);
+        });
+    }
+
+    /** @param image Titelbild, {@code null} für keines */
     private void message(String key, StandardGuildMessageChannel channel, String image, EmbedBuilder embed, List<ActionRow> rows) {
         MessageCreateBuilder builder = new MessageCreateBuilder().setAllowedMentions(Set.of()).setComponents(rows);
-        if (options.images()) {
+        if (image != null && options.images()) {
             builder.setFiles(FileUpload.fromData(DiscordLook.image(image), image + ".png"));
             builder.addEmbeds(new EmbedBuilder().setColor(options.rgb()).setImage("attachment://" + image + ".png").build());
         }

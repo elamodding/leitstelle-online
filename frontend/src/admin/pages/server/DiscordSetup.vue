@@ -14,13 +14,14 @@ import DiscordPortal from './discord/DiscordPortal.vue'
 import DiscordQuestions from './discord/DiscordQuestions.vue'
 import DiscordRights from './discord/DiscordRights.vue'
 import DiscordStructure from './discord/DiscordStructure.vue'
+import DiscordInstagram from './discord/DiscordInstagram.vue'
 import DiscordTikTok from './discord/DiscordTikTok.vue'
 
 /** Verwaltung des Discord-Bots. Alle Einstellungen teilen sich ein Formular, die Unterseiten zeigen je einen Teil davon. */
 const PAGES = [
   { key: 'bot', label: 'Bot und Aufbau' }, { key: 'portal', label: 'Überblick' }, { key: 'struktur', label: 'Kanäle und Texte' },
   { key: 'rechte', label: 'Rollen und Rechte' }, { key: 'aussehen', label: 'Aussehen' }, { key: 'mitglieder', label: 'Verknüpfen und Begrüßen' },
-  { key: 'leben', label: 'Leben und Spiele' }, { key: 'fragen', label: 'Fragen-Kanal' }, { key: 'gewinne', label: 'Gewinnspiele' }, { key: 'tiktok', label: 'TikTok' }, { key: 'moderation', label: 'Moderation' },
+  { key: 'leben', label: 'Leben und Spiele' }, { key: 'fragen', label: 'Fragen-Kanal' }, { key: 'gewinne', label: 'Gewinnspiele' }, { key: 'tiktok', label: 'TikTok' }, { key: 'instagram', label: 'Instagram' }, { key: 'moderation', label: 'Moderation' },
 ] as const
 const FAST_MS = 1_500
 const SLOW_MS = 10_000
@@ -106,6 +107,7 @@ async function save() {
       <DiscordMembers v-else-if="page === 'mitglieder'" v-model="form" :members="!active || bot.members" />
       <DiscordLife v-else-if="page === 'leben'" v-model="form" />
       <DiscordQuestions v-else-if="page === 'fragen'" v-model="form" />
+      <DiscordInstagram v-else-if="page === 'instagram'" v-model="form" :ready="bot.status === 'ONLINE' && !!bot.server" :saved="state.options.instagram" />
       <DiscordTikTok v-else-if="page === 'tiktok'" v-model="form" :ready="bot.status === 'ONLINE' && !!bot.server" :saved="state.options.tiktok" />
       <DiscordGuard v-else v-model="form" :content="!active || bot.content" />
       <SaveBar :changed="changed" :busy="busy" @discard="form = copy(state.options)">

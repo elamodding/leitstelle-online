@@ -2,8 +2,9 @@
 import { computed, ref } from 'vue'
 import { useGame } from '@/game'
 import { viewedPlayer } from '@/lib/api'
-import { allowed, factorText, gapText, SPEEDS, WAITING_LIMITS } from '@/lib/tempo'
+import { allowed, factorText, gapText, SPEEDS } from '@/lib/tempo'
 import BaseDialog from './BaseDialog.vue'
+import MissionLimit from './MissionLimit.vue'
 
 /** Jede Auswahl gilt sofort. */
 const emit = defineEmits<{ close: [] }>()
@@ -40,11 +41,8 @@ async function change(values: Parameters<typeof game.setTempo>[0]) {
       </section>
       <section v-if="tempo">
         <h3>Damit es nicht zu viel wird</h3>
-        <label class="line">Keine neuen Einsätze, wenn schon so viele warten
-          <select class="input" :value="tempo.maxWaiting" @change="change({ maxWaiting: Number(($event.target as HTMLSelectElement).value) })">
-            <option v-for="n in WAITING_LIMITS" :key="n" :value="n">{{ n || 'Keine Grenze' }}</option>
-          </select>
-        </label>
+        <MissionLimit />
+        <p class="muted">Das Limit gilt für alle Einsätze, die von selbst entstehen, auch wenn Disponenten für dich arbeiten. Extras vom Team, Kontrollen, Übungen und laufende Absicherungen kommen obendrauf.</p>
         <label class="check"><input type="checkbox" :checked="tempo.pauseAway" @change="change({ pauseAway: ($event.target as HTMLInputElement).checked })" /><span>Anhalten, sobald ich das Spiel verlasse<small class="muted">Sonst kommen noch eine Weile neue Einsätze. Disponenten in deiner Leitstelle arbeiten trotzdem.</small></span></label>
       </section>
     </fieldset>
@@ -61,8 +59,6 @@ h3, p { margin: 0; }
 .step small { color: var(--text-muted); }
 .on, .on:hover:not(:disabled) { border-color: var(--accent-strong); background: var(--accent-strong); color: #fff; }
 .on small { color: inherit; }
-.line { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
-.line .input { width: auto; }
 .check { display: flex; align-items: flex-start; gap: 8px; }
 .check small { display: block; }
 </style>

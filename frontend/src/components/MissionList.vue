@@ -5,11 +5,12 @@ import { formatDuration } from '@/lib/format'
 import type { MissionPhase, MissionScope } from '@/lib/mission'
 import { motionShown } from '@/lib/motion'
 import { quality } from '@/lib/quality'
-import { speedText } from '@/lib/tempo'
+import { openLimit, speedText } from '@/lib/tempo'
 import type { PersonKind } from '@/lib/types'
 import { useMissionList } from '@/missionList'
 import BasePanel from './BasePanel.vue'
 import CounterTile from './CounterTile.vue'
+import MissionLimit from './MissionLimit.vue'
 import MissionCard from './MissionCard.vue'
 import UiIcon from './UiIcon.vue'
 
@@ -66,7 +67,7 @@ const anyOffDuty = computed(() => [...game.vehicles.values()].some((v) => v.offD
 </script>
 
 <template>
-  <BasePanel title="Einsätze" :count="`${list.ownCount}/${game.maxMissions}`">
+  <BasePanel title="Einsätze" :count="`${list.ownCount}/${openLimit(game.maxMissions, game.me?.tempo.maxOpen ?? 0)}`">
     <template #actions>
       <button v-if="game.me" class="btn btn-small" :class="{ paused: !game.me.gameSpeed }" :title="game.me.gameSpeed ? 'Neue Einsätze anhalten' : 'Neue Einsätze wieder zulassen'" :aria-label="game.me.gameSpeed ? 'Neue Einsätze anhalten' : 'Neue Einsätze wieder zulassen'" @click="game.togglePause">
         <UiIcon :name="game.me.gameSpeed ? 'pause' : 'play'" />
@@ -80,6 +81,7 @@ const anyOffDuty = computed(() => [...game.vehicles.values()].some((v) => v.offD
       </button>
     </template>
     <template #toolbar>
+      <MissionLimit v-if="game.me && game.maxMissions" class="limit" />
       <div v-if="filters" class="toolbar">
         <div class="phases" role="group" aria-label="Statusfilter">
           <button
@@ -136,6 +138,7 @@ const anyOffDuty = computed(() => [...game.vehicles.values()].some((v) => v.offD
       <template v-else-if="!anyReady && anyOffDuty">Gerade ist kein Fahrzeug im Dienst. Mit der nächsten Dienstzeit kommen wieder Einsätze.</template>
       <template v-else-if="!anyReady">Kein Fahrzeug ist einsatzbereit. Besetze eines unter „Details“, dann kommen Einsätze.</template>
       <template v-else>Alles ruhig. Der nächste Einsatz kommt bestimmt.</template>
+      <button v-if="game.has('runGame') && game.vehicles.size && !list.hiddenMissions.length" class="btn btn-small run" @click="game.dialog = { kind: 'run' }"><UiIcon name="run" /> Zeit für einen Einsatzlauf?</button>
     </p>
     <div v-else-if="!list.visible.length" class="empty">
       <p>Kein Einsatz passt zum Filter.</p>
@@ -147,6 +150,7 @@ const anyOffDuty = computed(() => [...game.vehicles.values()].some((v) => v.offD
 <style scoped>
 .paused { background: #6b4a00; border-color: #a87400; color: #fff; }
 .active { margin-left: 5px; }
+.limit { padding: 2px 10px 10px; }
 .toolbar { display: grid; gap: 8px; padding: 2px 10px 10px; }
 .phases { display: flex; flex-wrap: wrap; gap: 6px; }
 .phases button { display: flex; flex: 1 1 auto; align-items: center; justify-content: center; gap: 6px; padding: 5px 6px; background: var(--surface-2); border: 1px solid transparent; border-radius: var(--radius); color: var(--text-muted); font-size: 13px; white-space: nowrap; transition: background-color var(--quick), border-color var(--quick); }
@@ -166,6 +170,7 @@ const anyOffDuty = computed(() => [...game.vehicles.values()].some((v) => v.offD
 .event:hover { background: var(--hover); }
 .hidden { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 7px 12px; border-bottom: 1px solid var(--line); color: var(--text-muted); font-size: 13px; }
 .reset { margin-top: 8px; }
+.run { display: block; margin: 10px auto 0; }
 .list { position: relative; display: grid; }
 .mission-enter-active { transition: opacity 0.3s, transform 0.35s var(--ease); animation: arrive 1.6s; }
 .mission-move { transition: transform 0.35s var(--ease); }

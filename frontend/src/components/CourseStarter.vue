@@ -2,7 +2,7 @@
 import { computed, reactive, ref, shallowRef, watch } from 'vue'
 import { useGame } from '@/game'
 import { api } from '@/lib/api'
-import { neededTrainings, offersFor, planCourses, tripsOf, type CoursePlan, type Offer } from '@/lib/courseplan'
+import { neededTrainings, offersFor, planCourses, tripsOf, withBasics, type CoursePlan, type Offer } from '@/lib/courseplan'
 import { courseSeconds } from '@/lib/courses'
 import { formatClock, formatDuration, formatNumber } from '@/lib/format'
 import { factorOf } from '@/lib/rewards'
@@ -36,8 +36,11 @@ const sources = computed(() => ({
 }))
 /** Nur Termine, die noch kommen. Einmal je Minute reicht dafür. */
 const minute = computed(() => Math.floor(game.now / 60_000) * 60_000 + 60_000)
-const trainings = computed(() => neededTrainings(props.stations, game.trainings).filter((t) => !props.training || t.key === props.training))
-const planned = computed(() => planCourses(props.stations, trainings.value, {
+const stations = computed(() => withBasics(props.stations, props.members, game.trainings, props.training))
+const trainings = computed(() => neededTrainings(stations.value, game.trainings))
+/** Worauf dieser Lehrgang vorbereitet. */
+const before = (key: string) => [...new Set(stations.value.flatMap((s) => s.gaps.find((g) => g.key === key)?.before ?? []))].join(', ')
+const planned = computed(() => planCourses(stations.value, trainings.value, {
   members: props.members, vehicles: game.vehicles.values(), vehicleType: (id) => game.vehicleType.get(id), trainings: game.trainings,
   offers: (t) => offersFor(t, sources.value, (id) => game.buildingType.get(id), minute.value),
 }, choice))
@@ -100,6 +103,7 @@ async function start() {
         <span class="muted">Dauer {{ formatDuration(seconds(p)) }}</span>
         <span v-if="p.people" class="sum">{{ persons(p.people) }}, {{ formatNumber(p.cost) }} Credits</span>
       </div>
+      <p v-if="before(p.training.key)" class="basis">Grundlage für {{ before(p.training.key) }}. Ist der Lehrgang vorbei, startest du hier den nächsten.</p>
       <template v-if="!choice.off.has(p.training.key)">
         <label v-if="p.offer" class="school">Schule
           <select class="input" :value="p.offer.key" :disabled="busy" @change="choice.school[p.training.key] = ($event.target as HTMLSelectElement).value">
@@ -137,6 +141,7 @@ header p { flex: 1 1 280px; font-size: 14px; }
 .name { display: flex; align-items: center; gap: 8px; }
 .name strong { color: #fff; font: 600 18px/1.2 var(--font-head); }
 .sum { margin-left: auto; font-variant-numeric: tabular-nums; }
+.basis { font-size: 14px; }
 .school { display: grid; gap: 4px; }
 .school .input { width: 100%; }
 ul { display: grid; margin: 0; padding: 0; list-style: none; }

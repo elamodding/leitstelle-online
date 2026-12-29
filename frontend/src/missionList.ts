@@ -3,7 +3,7 @@ import { computed, ref, watch } from 'vue'
 import { useGame } from './game'
 import { viewedPlayer } from './lib/api'
 import { isRinging } from './lib/call'
-import { arrangeMissions, MISSION_SORTS, phaseOf, scopesOf, type MissionPhase, type MissionScope, type MissionSort } from './lib/mission'
+import { arrangeMissions, MISSION_SORTS, phaseOf, scopesOf, takesPlace, type MissionPhase, type MissionScope, type MissionSort } from './lib/mission'
 import { lacking } from './lib/needs'
 import { personsAtScene } from './lib/persons'
 import type { PersonKind } from './lib/types'
@@ -60,7 +60,10 @@ export const useMissionList = defineStore('missionList', () => {
 
   const all = computed(() => showsHidden.value ? hiddenMissions.value : [...game.shownMissions.values()].filter((m) => !hidden.value.has(m.id)))
   /** Eigene Einsätze zählen auch ausgeblendet zur Höchstzahl. */
-  const ownCount = computed(() => [...game.shownMissions.values()].filter((m) => !m.major && m.ownerId === game.me?.id).length)
+  const own = computed(() => [...game.shownMissions.values()].filter((m) => !m.major && m.ownerId === game.me?.id))
+  const ownCount = computed(() => own.value.filter(takesPlace).length)
+  /** Eigene, die obendrauf kommen. */
+  const extraCount = computed(() => own.value.length - ownCount.value)
   const counts = computed(() => {
     const result = { open: 0, short: 0, enroute: 0, working: 0 }
     all.value.forEach((m) => result[phaseOf(m)]++)
@@ -118,6 +121,6 @@ export const useMissionList = defineStore('missionList', () => {
   }
 
   return {
-    phases, scopes, scopeCounts, toggleScope, persons, search, sort, all, counts, personCounts, visible, togglePhase, togglePersons, neighbour, nextOpen, hidden, hiddenMissions, showsHidden, toggleHidden, ownCount,
+    phases, scopes, scopeCounts, toggleScope, persons, search, sort, all, counts, personCounts, visible, togglePhase, togglePersons, neighbour, nextOpen, hidden, hiddenMissions, showsHidden, toggleHidden, ownCount, extraCount,
   }
 })

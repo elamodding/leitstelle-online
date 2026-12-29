@@ -36,6 +36,10 @@ class DiscordTest extends AdminFixtures {
     String gateway;
     @Value("${app.tiktok-url}")
     String tiktokUrl;
+    @Value("${app.instagram-url}")
+    String instagramUrl;
+    @Autowired
+    de.leitstellelive.discord.DiscordInstagram instagram;
     @Autowired
     ApplicationEventPublisher publisher;
     @Autowired
@@ -267,6 +271,27 @@ class DiscordTest extends AdminFixtures {
         ok(owner.post(PATH + "/reconnect", Map.of()));
 
         eventually().until(() -> state().get("tickets").size() == 1);
+    }
+
+    /** Discord nimmt je Nachricht höchstens fünf Reihen Knöpfe an. */
+    @Test
+    void manyRolesToPickMoveTheNotificationsToTheirOwnMessage() throws Exception {
+        connect();
+        ObjectNode options = state().get("options").deepCopy();
+        ObjectNode many = options.deepCopy();
+        many.putArray("roles");
+        java.util.stream.IntStream.rangeClosed(1, 20).forEach(i -> ((com.fasterxml.jackson.databind.node.ArrayNode) many.get("roles")).add("Wahl " + i));
+        ok(owner.send("PUT", PATH + "/options", many, true));
+        setup();
+        String channel = discord.channel("rollen").get("id").asText();
+        assertThat(discord.messages.get(channel)).hasSize(2);
+        assertThat(discord.messages.get(channel).get(0).toString()).contains("role:Wahl 20").doesNotContain("role:ping:");
+        assertThat(discord.messages.get(channel).get(1).toString()).contains("role:ping:news", "role:ping:instagram");
+
+        ok(owner.send("PUT", PATH + "/options", options, true));
+        setup();
+        eventually().until(() -> discord.messages.get(channel).size() == 1);
+        assertThat(discord.messages.get(channel).get(0).toString()).contains("role:THW", "role:ping:instagram");
     }
 
     @Test
@@ -1538,7 +1563,7 @@ class DiscordTest extends AdminFixtures {
         assertThat(options.get("maxOpen").asInt()).isEqualTo(4);
         assertThat(options.get("guard").get("strikes").asInt()).isEqualTo(9);
         assertThat(options.get("guard").get("messages").asInt()).isEqualTo(6);
-        assertThat(options.get("roleNames")).hasSize(18);
+        assertThat(options.get("roleNames")).hasSize(19);
         assertThat(options.get("life").get("quiz").get("questions")).isNotEmpty();
         ObjectNode incomplete = options.deepCopy();
         incomplete.remove("link");
@@ -1641,6 +1666,85 @@ class DiscordTest extends AdminFixtures {
                 assertThat(owner.send("PUT", PATH + "/options", tiktok(options.deepCopy(), bad, ""), true).status()).isEqualTo(400);
             }
             assertThat(owner.send("PUT", PATH + "/options", tiktok(options.deepCopy(), "name", "staff:lead"), true).status()).isEqualTo(400);
+        }
+    }
+
+    private ObjectNode instagram(ObjectNode options, String ping) {
+        ((ObjectNode) options.get("instagram")).put("on", true).put("ping", ping);
+        return options;
+    }
+
+    @Test
+    void newInstagramPostsArePostedOnceWithAPing() throws Exception {
+        String token = "IGAAtest" + "a1B2".repeat(20);
+        try (FakeInstagram site = new FakeInstagram(URI.create(instagramUrl).getPort(), token)) {
+            connect();
+            setup();
+            assertThat(owner.send("PUT", PATH + "/instagram/token", Map.of("token", "kurz"), true).status()).isEqualTo(400);
+            Response wrong = owner.send("PUT", PATH + "/instagram/token", Map.of("token", token + "x"), true);
+            assertThat(wrong.status()).isEqualTo(409);
+            assertThat(wrong.body().toString()).contains("Zugangsschlüssel nicht an").doesNotContain(token);
+            assertThat(admin(Role.ADMIN).get(PATH + "/instagram").status()).isEqualTo(403);
+            assertThat(owner.post(PATH + "/instagram/check", Map.of()).body().toString()).contains("Verbinde zuerst");
+
+            java.time.Instant now = java.time.Instant.now();
+            site.posts.add(site.post("11", "IMAGE", "Schon lange online", now.minus(Duration.ofDays(2))));
+            Response linked = owner.send("PUT", PATH + "/instagram/token", Map.of("token", " " + token + " "), true);
+            ok(linked);
+            assertThat(linked.body().get("account").asText()).isEqualTo("leitstelle.live");
+            assertThat(linked.body().toString()).doesNotContain(token);
+            assertThat(owner.post(PATH + "/instagram/check", Map.of()).body().toString()).contains("Schalte");
+            ok(owner.send("PUT", PATH + "/options", instagram(state().get("options").deepCopy(), "ping:instagram"), true));
+            // Den Kanal legt der Bot selbst an, alte Beiträge zählen nicht als neu.
+            Response first = owner.post(PATH + "/instagram/check", Map.of());
+            ok(first);
+            assertThat(first.body().has("error")).isFalse();
+            assertThat(first.body().get("posts")).singleElement().satisfies(v -> assertThat(v.get("posted").asBoolean()).isFalse());
+            assertThat(posts("instagram")).isEmpty();
+
+            db.sql("UPDATE discord_instagram SET since = now() - interval '1 hour'").update();
+            site.posts.add(0, site.post("12", "VIDEO", "Kran *kippt* um {account} @everyone", now.minus(Duration.ofMinutes(9))));
+            site.posts.add(0, site.post("13", "CAROUSEL_ALBUM", null, now.minus(Duration.ofMinutes(5))));
+            // Diesmal über den Minutentakt.
+            instagram.reset();
+            round();
+            eventually().untilAsserted(() -> assertThat(posts("instagram")).hasSize(2));
+            ok(owner.post(PATH + "/instagram/check", Map.of()));
+            assertThat(posts("instagram")).hasSize(2);
+            List<Call> sent = discord.calls.stream().filter(c -> c.path().equals("/channels/" + id("instagram") + "/messages") && c.method().equals("POST")).toList();
+            String mention = "<@&" + roleId("Neue Instagram-Beiträge") + ">";
+            assertThat(sent.get(0).body()).contains("Neu auf Instagram von @leitstelle.live", "um {account} @everyone", "attachment://instagram.jpg",
+                    "https://www.instagram.com/p/C12/").doesNotContain(mention);
+            assertThat(sent.get(1).body()).contains(mention, "https://www.instagram.com/p/C13/");
+
+            // Von Hand geht auch ein älterer.
+            ok(owner.post(PATH + "/instagram/posts", Map.of("id", "11")));
+            assertThat(posts("instagram")).hasSize(3);
+            assertThat(owner.post(PATH + "/instagram/posts", Map.of("id", "99")).status()).isEqualTo(404);
+
+            // Beiträge eines früheren Accounts gehören nicht zum neuen.
+            String before = db.sql("SELECT account_id FROM discord_instagram").query(String.class).single();
+            db.sql("UPDATE discord_instagram SET account_id = '999'").update();
+            assertThat(owner.get(PATH + "/instagram").body().get("posts")).isEmpty();
+            assertThat(owner.post(PATH + "/instagram/posts", Map.of("id", "11")).status()).isEqualTo(404);
+            db.sql("UPDATE discord_instagram SET account_id = :id").param("id", before).update();
+
+            // Der Schlüssel verlängert sich, bevor er abläuft.
+            instagram.renew();
+            assertThat(site.renewals).isZero();
+            db.sql("UPDATE discord_instagram SET renew_at = now() - interval '1 minute', expires_at = now() + interval '2 days'").update();
+            instagram.renew();
+            instagram.renew();
+            assertThat(site.renewals).isEqualTo(1);
+            assertThat(db.sql("SELECT token FROM discord_instagram WHERE expires_at > now() + interval '59 days'").query(String.class).single()).isEqualTo(site.token);
+
+            site.token = "anders";
+            Response rejected = owner.post(PATH + "/instagram/check", Map.of());
+            assertThat(rejected.body().get("error").asText()).contains("Erzeuge bei Meta einen neuen");
+            JsonNode off = owner.send("DELETE", PATH + "/instagram/token", null, true).body();
+            assertThat(off.has("account") || off.has("error")).isFalse();
+            assertThat(off.get("posts")).isEmpty();
+            assertThat(db.sql("SELECT count(*) FROM admin_audit_log WHERE before_json::text || after_json::text LIKE '%IGAAtest%' OR after_json::text LIKE '%IGAAtest%'").query(Long.class).single()).isZero();
         }
     }
 

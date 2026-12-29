@@ -87,6 +87,10 @@ public class DiscordSettings {
     public record TikTok(boolean on, String account, String channel, String ping, String text, int minutes) {
     }
 
+    /** Meldet neue Beiträge des verbundenen Instagram-Accounts, siehe {@link DiscordInstagram}. Die Felder bedeuten dasselbe wie bei {@link TikTok}. */
+    public record Instagram(boolean on, String channel, String ping, String text, int minutes) {
+    }
+
     /**
      * Eigene Bereiche der Verbünde, siehe {@link DiscordAlliances}.
      *
@@ -116,7 +120,7 @@ public class DiscordSettings {
                           List<String> roles, String layout, String welcome, String rules, String roleText,
                           String ticketIntro, String ticketReply, String color, boolean images, String categoryStyle,
                           Map<String, String> roleNames, Map<String, List<String>> rights, Look look, Link link, Join join, Guard guard,
-                          TikTok tiktok, DiscordLife life, Alliances alliances, String gameUrl) {
+                          TikTok tiktok, Instagram instagram, DiscordLife life, Alliances alliances, String gameUrl) {
 
         int rgb() {
             return Integer.parseInt(color.substring(1), 16);
@@ -312,6 +316,9 @@ public class DiscordSettings {
                         + "signups_since = CASE WHEN :signups THEN now() ELSE discord_settings.signups_since END")
                 .param("options", json.write(options)).param("restart", restart).param("fresh", fresh)
                 .param("signups", options.signups && !before.signups).update();
+        if (options.instagram.on && !before.instagram.on) {
+            db.sql("UPDATE discord_instagram SET since = now()").update();
+        }
     }
 
     static void check(Options o) {
@@ -360,6 +367,8 @@ public class DiscordSettings {
                 && text(o.join.leaveText, 1, 500), "Texte für Kanäle haben 1 bis 2000 Zeichen, Direktnachrichten bis 1500, der Abschied bis 500.");
         checkGuard(o.guard);
         checkTikTok(o.tiktok);
+        checkClips(o.tiktok.channel, o.tiktok.ping, o.tiktok.text, o.tiktok.minutes, "TikTok", "Videos");
+        checkClips(o.instagram.channel, o.instagram.ping, o.instagram.text, o.instagram.minutes, "Instagram-Beitrag", "Beiträgen");
         DiscordLife.check(o.life);
         require(between(o.alliances.minMembers, 1, 50) && between(o.alliances.max, 1, 55), "Bereiche für Verbünde gibt es ab 1 bis 50 Mitgliedern, höchstens 55 Stück.");
         for (Pick step : DiscordBase.steps(o).values()) {
@@ -383,10 +392,13 @@ public class DiscordSettings {
     private static void checkTikTok(TikTok t) {
         require(t.account.matches(TikTokFeed.ACCOUNT) || t.account.isEmpty() && !t.on,
                 "Der TikTok-Name hat 2 bis 24 Zeichen: Buchstaben, Ziffern, Punkt und Unterstrich, ohne @.");
-        require(t.channel.matches("\\d{0,19}"), "Diesen Kanal gibt es nicht.");
-        require(List.of("", "everyone", "here").contains(t.ping) || DiscordSetup.PINGS.contains(t.ping), "Diese Benachrichtigung gibt es nicht.");
-        require(text(t.text, 1, 1500), "Der Text zu einem neuen TikTok hat 1 bis 1500 Zeichen.");
-        require(between(t.minutes, 5, 1440), "Nach neuen Videos schaut der Bot alle 5 bis 1440 Minuten.");
+    }
+
+    private static void checkClips(String channel, String ping, String text, int minutes, String one, String many) {
+        require(channel.matches("\\d{0,19}"), "Diesen Kanal gibt es nicht.");
+        require(List.of("", "everyone", "here").contains(ping) || DiscordSetup.PINGS.contains(ping), "Diese Benachrichtigung gibt es nicht.");
+        require(text(text, 1, 1500), "Der Text zu einem neuen " + one + " hat 1 bis 1500 Zeichen.");
+        require(between(minutes, 5, 1440), "Nach neuen " + many + " schaut der Bot alle 5 bis 1440 Minuten.");
     }
 
     private static void checkGuard(Guard g) {

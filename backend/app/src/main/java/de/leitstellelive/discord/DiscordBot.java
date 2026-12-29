@@ -37,11 +37,9 @@ import org.springframework.jdbc.core.RowMapper;
 import de.leitstellelive.alliances.AllianceAds;
 import org.springframework.transaction.event.TransactionalEventListener;
 import net.dv8tion.jda.api.utils.MarkdownSanitizer;
-import net.dv8tion.jda.api.utils.FileUpload;
 import net.dv8tion.jda.api.components.actionrow.ActionRow;
 import net.dv8tion.jda.api.components.buttons.Button;
 import net.dv8tion.jda.api.exceptions.ErrorResponseException;
-import net.dv8tion.jda.api.requests.restaction.MessageCreateAction;
 import de.leitstellelive.discord.DiscordSettings.TikTok;
 import de.leitstellelive.discord.TikTokFeed.Video;
 import net.dv8tion.jda.api.requests.GatewayIntent;
@@ -239,6 +237,8 @@ public class DiscordBot extends ListenerAdapter {
     private final MilestoneService milestones;
     private final RewardService rewards;
     private final TikTokFeed tiktok;
+    private final DiscordClips feeds;
+    private final DiscordInstagram instagram;
     private final JdbcClient db;
     private final Presence presence;
     /** So viele Nachrichten füllt eine Änderungsliste höchstens. */
@@ -287,7 +287,7 @@ public class DiscordBot extends ListenerAdapter {
 
     DiscordBot(DiscordSettings settings, DiscordTickets tickets, DiscordTicketHelp ticketHelp, DiscordLinks links, DiscordRanks ranks, DiscordMirror mirror,
                DiscordModeration moderation, DiscordBase base, DiscordRooms rooms, DiscordLevels levels, DiscordGames games,
-               DiscordGiveaways giveaways, DiscordPulse pulse, DiscordCreators creatorList, DiscordSites siteList, DiscordFeedback feedback, DiscordTicketBoard ticketBoard, DiscordQuestions questions, DiscordAlliances alliances, DiscordAllianceChat allianceChat, DiscordForum forum, DiscordWiki wiki, PressReader press, GameAddress address, ModerationNews moderationNews, AllianceAds ads, MilestoneService milestones, RewardService rewards, TikTokFeed tiktok, JdbcClient db, Presence presence,
+               DiscordGiveaways giveaways, DiscordPulse pulse, DiscordCreators creatorList, DiscordSites siteList, DiscordFeedback feedback, DiscordTicketBoard ticketBoard, DiscordQuestions questions, DiscordAlliances alliances, DiscordAllianceChat allianceChat, DiscordForum forum, DiscordWiki wiki, PressReader press, GameAddress address, ModerationNews moderationNews, AllianceAds ads, MilestoneService milestones, RewardService rewards, TikTokFeed tiktok, DiscordClips feeds, DiscordInstagram instagram, JdbcClient db, Presence presence,
                ObjectMapper mapper, @Value("${app.discord-url}") String url,
                @Value("${app.discord-gateway}") String gateway, @Value("${app.version}") String version) {
         this.settings = settings;
@@ -319,6 +319,8 @@ public class DiscordBot extends ListenerAdapter {
         this.milestones = milestones;
         this.rewards = rewards;
         this.tiktok = tiktok;
+        this.feeds = feeds;
+        this.instagram = instagram;
         this.db = db;
         this.presence = presence;
         this.mapper = mapper;
@@ -439,6 +441,7 @@ public class DiscordBot extends ListenerAdapter {
             now.getPresence().setActivity(activity(settings.options()));
         }
         resetTikTok();
+        instagram.reset();
         base.restart();
         alliances.changed();
         worker.execute(() -> {
@@ -639,6 +642,7 @@ public class DiscordBot extends ListenerAdapter {
                 progress.add("Abgebrochen: " + e.getMessage() + " Du kannst die Einrichtung einfach noch einmal starten.");
             } finally {
                 resetTikTok();
+                instagram.reset();
                 base.restart();
                 running.set(false);
             }
@@ -1635,6 +1639,7 @@ public class DiscordBot extends ListenerAdapter {
             tiktokNext = Instant.now().plus(Duration.ofMinutes(options.tiktok().minutes()));
             clips.execute(() -> tiktok(guild.get()));
         }
+        instagram.tick(guild.get());
     }
 
     /** Sucht neue Videos und meldet sie, das älteste zuerst. */
@@ -1668,7 +1673,7 @@ public class DiscordBot extends ListenerAdapter {
             tiktokAt = Instant.now();
             List<Video> videos = tiktok.latest(wanted.account());
             tiktokVideos = videos;
-            List<Video> fresh = new ArrayList<>(videos.stream().filter(v -> v.createdAt().isAfter(config.tiktokSince()) && !clipPosted(v)).toList());
+            List<Video> fresh = new ArrayList<>(videos.stream().filter(v -> v.createdAt().isAfter(config.tiktokSince()) && !feeds.sent("tiktok", v.id())).toList());
             Collections.reverse(fresh);
             for (Video video : fresh) {
                 if (tiktokRound.get() != round) {
@@ -1704,70 +1709,23 @@ public class DiscordBot extends ListenerAdapter {
         tiktokFailures = 0;
     }
 
-    private boolean clipPosted(Video video) {
-        return db.sql("SELECT EXISTS (SELECT 1 FROM discord_posts WHERE kind = 'tiktok' AND ref = :id)").param("id", video.id())
-                .query(Boolean.class).single();
-    }
-
-    /** Der gewählte Kanal, sonst der eigene. */
     private StandardGuildMessageChannel clips(Guild guild, TikTok wanted) {
-        StandardGuildMessageChannel channel = wanted.channel().isEmpty() ? target(guild, DiscordSetup.TIKTOK).orElse(null)
-                : guild.getChannelById(StandardGuildMessageChannel.class, wanted.channel());
-        if (channel == null) {
-            throw ApiException.conflict(wanted.channel().isEmpty() ? "Der Kanal „tiktok“ fehlt noch. Lege ihn unter „Bot und Aufbau“ mit „Nur ergänzen“ an."
-                    : "Den gewählten Kanal gibt es nicht mehr.");
-        }
-        if (!channel.canTalk()) {
-            throw ApiException.conflict("Im Kanal „" + channel.getName() + "“ darf der Bot nicht schreiben.");
-        }
-        return channel;
+        return feeds.channel(guild, DiscordSetup.TIKTOK, "tiktok", wanted.channel());
     }
 
     private void announce(StandardGuildMessageChannel channel, TikTok wanted, Video video, boolean notify) {
-        String title = MarkdownSanitizer.escape(DiscordTickets.cut(video.title(), 1500));
-        EmbedBuilder embed = DiscordEmbeds.text(channel.getJDA().getSelfUser(), settings.options().rgb(), DiscordTickets.cut(
-                fill(wanted.text(), Map.of("titel", title, "account", video.account())), 4000)).setTimestamp(video.createdAt());
-        Optional<TikTokFeed.Image> image = tiktok.image(video);
-        image.ifPresent(i -> embed.setImage("attachment://" + i.name()));
-        OptionalLong role = DiscordSetup.PINGS.contains(wanted.ping()) ? settings.object(channel.getGuild().getIdLong(), wanted.ping())
-                : OptionalLong.empty();
-        String ping = List.of("everyone", "here").contains(wanted.ping()) ? "@" + wanted.ping()
-                : role.isPresent() ? "<@&" + role.getAsLong() + ">" : "";
-        MessageCreateAction message = channel.sendMessage(notify ? ping : "").addEmbeds(embed.build())
-                .addComponents(ActionRow.of(Button.link(video.link(), "Auf TikTok ansehen")))
-                .setAllowedMentions(Set.of(Message.MentionType.ROLE, Message.MentionType.EVERYONE, Message.MentionType.HERE));
-        image.ifPresent(i -> message.addFiles(FileUpload.fromData(i.bytes(), i.name())));
-        remember("tiktok", video.id(), message::complete);
-    }
-
-    /** Ersetzt alle Platzhalter auf einmal, damit einer im Titel eines Videos stehen bleibt. */
-    private static String fill(String text, Map<String, String> values) {
-        return Pattern.compile("\\{(titel|account)}").matcher(text).replaceAll(m -> Matcher.quoteReplacement(values.get(m.group(1))));
+        feeds.send(channel, new DiscordClips.Notice("tiktok", video.id(), wanted.text(), video.title(), video.account(), video.createdAt(), video.link(),
+                "Auf TikTok ansehen", tiktok.image(video).orElse(null)), notify ? wanted.ping() : "");
     }
 
     public TikTokState tiktokState() {
         Optional<Guild> guild = guild();
         TikTok wanted = settings.options().tiktok();
         return new TikTokState(tiktokAt, wanted.on() ? tiktokError : null,
-                guild.map(g -> pingHint(g, wanted.ping())).orElse(null),
+                guild.map(g -> feeds.hint(g, wanted.ping())).orElse(null),
                 tiktokVideos.stream().filter(v -> v.account().equalsIgnoreCase(wanted.account()))
-                        .map(v -> new Clip(v.id(), v.title(), v.link(), v.createdAt(), clipPosted(v))).toList(),
-                guild.map(g -> g.getChannels().stream().filter(StandardGuildMessageChannel.class::isInstance)
-                        .map(StandardGuildMessageChannel.class::cast).filter(c -> c.canTalk() && !tickets.isTicket(c.getIdLong()))
-                        .map(c -> new Server(c.getId(), c.getName())).toList()).orElse(List.of()));
-    }
-
-    private String pingHint(Guild guild, String ping) {
-        if (ping.isEmpty()) {
-            return null;
-        }
-        // Auch die Rollen darf nur erwähnen, wer dieses Recht hat.
-        if (!guild.getSelfMember().hasPermission(Permission.MESSAGE_MENTION_EVERYONE)) {
-            return "Dem Bot fehlt in Discord das Recht, alle und alle Rollen zu erwähnen. Bis dahin benachrichtigt er niemanden.";
-        }
-        boolean gone = DiscordSetup.PINGS.contains(ping) && settings.object(guild.getIdLong(), ping).stream()
-                .noneMatch(id -> guild.getRoleById(id) != null);
-        return gone ? "Die Rolle für die Benachrichtigung fehlt noch. Lege sie unter „Bot und Aufbau“ mit „Nur ergänzen“ an." : null;
+                        .map(v -> new Clip(v.id(), v.title(), v.link(), v.createdAt(), feeds.sent("tiktok", v.id()))).toList(),
+                guild.map(feeds::channels).orElse(List.of()));
     }
 
     /** Sofort nachsehen statt erst zur nächsten Runde. */
@@ -1813,6 +1771,18 @@ public class DiscordBot extends ListenerAdapter {
             Thread.currentThread().interrupt();
         }
         throw ApiException.conflict("Der Bot sieht gerade nach neuen Videos. Versuche es gleich noch einmal.");
+    }
+
+    public DiscordInstagram.State instagramState() {
+        return instagram.state(guild());
+    }
+
+    public DiscordInstagram.State instagramCheck() {
+        return instagram.checkNow(connected());
+    }
+
+    public DiscordInstagram.State instagramPost(String id) {
+        return instagram.publish(connected(), id);
     }
 
     private Guild connected() {
@@ -2059,7 +2029,7 @@ public class DiscordBot extends ListenerAdapter {
                     special.boosters().forEach(b -> gifts.add("⚡ " + b.label()));
                     String text = special.text() + "\n\n### Als Dankeschön für alle Spieler\n" + String.join("\n", gifts)
                             + "\n\nHol dir deine Belohnung im Spiel unter „Belohnungen“ → „Boni“. Sie läuft ab " + stamp(special.endAt());
-                    remember("milestone", String.valueOf(party.id),
+                    feeds.remember("milestone", String.valueOf(party.id),
                             () -> send(channel, "🎉 Danke! " + special.title(), text, DiscordSetup.PING_NEWS));
                 }));
     }
@@ -2090,7 +2060,7 @@ public class DiscordBot extends ListenerAdapter {
                     : "**" + MarkdownSanitizer.escape(item.pack()) + "** von **" + MarkdownSanitizer.escape(item.subject()) + "**")
                     + "\n\n🕒 " + stamp(item.at());
             Button button = address.known().map(url -> Button.link(url.replaceAll("/+$", "") + "/admin/moderation", "Zur Moderation")).orElse(null);
-            remember("moderation", String.valueOf(item.id()), () -> send(channel, "🛡️ " + item.kind().title, text, "staff:mod", button));
+            feeds.remember("moderation", String.valueOf(item.id()), () -> send(channel, "🛡️ " + item.kind().title, text, "staff:mod", button));
         });
     }
 
@@ -2104,7 +2074,7 @@ public class DiscordBot extends ListenerAdapter {
                 .query((rs, i) -> new Signup(rs.getLong(1), rs.getString(2), Sql.instant(rs, "created_at"), rs.getLong(4))).list().forEach(s -> {
                     String text = "**" + MarkdownSanitizer.escape(s.name) + "** ist neu im Spiel.\n\n🕒 " + stamp(s.at)
                             + "\n👥 Damit sind es " + number(s.number) + " Spieler";
-                    remember("signup", String.valueOf(s.id), () -> send(channel, "🆕 Neue Registrierung", text, null));
+                    feeds.remember("signup", String.valueOf(s.id), () -> send(channel, "🆕 Neue Registrierung", text, null));
                 });
     }
 
@@ -2117,7 +2087,7 @@ public class DiscordBot extends ListenerAdapter {
         // Übersprungene Versionen stehen mit in der Meldung, denn für sie gab es keine eigene.
         known.stream().max(ReleaseCheck::compare).ifPresent(last -> {
             List<String> parts = Changelog.split(Changelog.forPlayers(Changelog.join(Changelog.between(Changelog.read(), last, version))), 4000);
-            remember("release", version, () -> send(channel, "🚀 Version " + version + " ist da", parts.get(0), DiscordSetup.PING_UPDATES,
+            feeds.remember("release", version, () -> send(channel, "🚀 Version " + version + " ist da", parts.get(0), DiscordSetup.PING_UPDATES,
                     press.updateLink(version).map(u -> Button.link(u, "Alle Änderungen auf der Website")).orElse(null)));
             for (int i = 1; i < Math.min(parts.size(), RELEASE_PARTS); i++) {
                 send(channel, "Version " + version + ", Teil " + (i + 1), parts.get(i), null);
@@ -2141,20 +2111,6 @@ public class DiscordBot extends ListenerAdapter {
                 .setTitle(DiscordTickets.cut(title, 250)).setTimestamp(Instant.now())
                 .setDescription(DiscordTickets.cut(text, 4000)).build()).setComponents(button == null ? List.of() : List.of(ActionRow.of(button)))
                 .setAllowedMentions(Set.of(Message.MentionType.ROLE)).complete();
-    }
-
-    /** Merkt sich die Meldung vor dem Senden: Geht nur die Antwort verloren, soll sie nicht noch einmal hinausgehen. */
-    private void remember(String kind, String ref, Runnable send) {
-        boolean added = db.sql("INSERT INTO discord_posts (kind, ref) VALUES (:kind, :ref) ON CONFLICT DO NOTHING").param("kind", kind)
-                .param("ref", ref).update() > 0;
-        try {
-            send.run();
-        } catch (RuntimeException e) {
-            if (added && !(e instanceof ErrorResponseException response && response.isServerError())) {
-                db.sql("DELETE FROM discord_posts WHERE kind = :kind AND ref = :ref").param("kind", kind).param("ref", ref).update();
-            }
-            throw e;
-        }
     }
 
     private void posted(String kind, String ref) {

@@ -37,15 +37,17 @@ class DiscordSites {
     private final DiscordNotices notices;
     private final GameAddress address;
     private final Subsites sites;
+    private final DiscordInstagram instagram;
     private volatile Instant next = Instant.now().plus(WARM_UP);
     /** Was zuletzt geschrieben wurde, damit Unverändertes nicht noch einmal hinausgeht. */
     private volatile String shown = "";
 
-    DiscordSites(DiscordSettings settings, DiscordNotices notices, GameAddress address, Subsites sites) {
+    DiscordSites(DiscordSettings settings, DiscordNotices notices, GameAddress address, Subsites sites, DiscordInstagram instagram) {
         this.settings = settings;
         this.notices = notices;
         this.address = address;
         this.sites = sites;
+        this.instagram = instagram;
     }
 
     void tick(Guild guild) {
@@ -77,12 +79,22 @@ class DiscordSites {
         address.known().ifPresent(url -> links.add(new DiscordLife.Site("🚨 Zum Spiel", url, "Direkt im Browser spielen, am PC, Tablet und Handy")));
         ORDER.forEach(key -> sites.linked(key).ifPresent(url -> links.add(new DiscordLife.Site(SITES.get(key).get(0), url, SITES.get(key).get(1)))));
         DiscordSettings.TikTok tiktok = settings.options().tiktok();
-        String profile = "https://www.tiktok.com/@" + tiktok.account();
         List<DiscordLife.Site> own = settings.options().life().sites().links();
-        if (tiktok.on() && !tiktok.account().isBlank() && own.stream().noneMatch(l -> l.url().equalsIgnoreCase(profile))) {
-            links.add(new DiscordLife.Site("🎵 TikTok", profile, "Videos zum Spiel und zu allem Neuen"));
+        if (tiktok.on() && !tiktok.account().isBlank()) {
+            profile(links, own, new DiscordLife.Site("🎵 TikTok", "https://www.tiktok.com/@" + tiktok.account(), "Videos zum Spiel und zu allem Neuen"));
+        }
+        if (settings.options().instagram().on()) {
+            instagram.account().ifPresent(name -> profile(links, own, new DiscordLife.Site("📸 Instagram", "https://www.instagram.com/" + name + "/", "Beiträge, Reels und Storys zum Spiel")));
         }
         links.addAll(own);
         return links;
+    }
+
+    /** Steht dieselbe Seite schon in den eigenen Links, gilt deren Beschriftung. */
+    private static void profile(List<DiscordLife.Site> links, List<DiscordLife.Site> own, DiscordLife.Site site) {
+        String url = site.url().replaceAll("/$", "");
+        if (own.stream().noneMatch(l -> l.url().replaceAll("/$", "").equalsIgnoreCase(url))) {
+            links.add(site);
+        }
     }
 }

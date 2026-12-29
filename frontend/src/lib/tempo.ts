@@ -10,7 +10,12 @@ export const SPEEDS = [
   { value: 5, label: 'Stressig' },
   { value: 10, label: 'Ausnahmezustand' },
 ]
-export const WAITING_LIMITS = [0, 3, 5, 10, 20]
+const OPEN_LIMITS = [1, 2, 3, 5, 8, 10, 15, 20, 25, 30, 40, 50, 75, 100, 150, 200, 300, 500]
+/** Wählbare eigene Höchstzahlen, soweit die Wachen überhaupt mehr zulassen. Die schon gewählte bleibt immer dabei. */
+export const openLimits = (stations: number, chosen: number) =>
+  [...new Set([...OPEN_LIMITS.filter((n) => n < stations), ...(chosen ? [chosen] : [])])].sort((a, b) => a - b)
+/** Was gerade gilt: die eigene Grenze, höchstens aber die der Wachen. */
+export const openLimit = (stations: number, chosen: number) => (chosen ? Math.min(chosen, stations) : stations)
 
 /** Stufen bis zur Grenze des Servers. Eine schon gewählte bleibt sichtbar, auch wenn die Grenze inzwischen niedriger liegt. */
 export const allowed = (values: number[], max: number, chosen: number) => values.filter((v) => v <= max || v === chosen)

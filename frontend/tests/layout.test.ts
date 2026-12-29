@@ -146,4 +146,13 @@ describe('Neue Version', () => {
   it('zeigt auch ohne Angaben des Servers eine Zahl', () => {
     expect(useGame().maxMissions).toBe(0)
   })
+
+  it('zählt die Plätze aus Erweiterungen wie der Server mit', () => {
+    const game = useGame()
+    game.world = { ...game.world, limits: { ...game.limits, missionsPerStation: 4, vehiclesPerExtra: 5 } }
+    game.buildingTypes = [{ id: 3, extensions: [{ key: 'gebiet-1', extraMissions: 2 }, { key: 'gebiet-2', extraMissions: 2 }] }] as unknown as typeof game.buildingTypes
+    game.buildings = new Map([[1, { id: 1, typeId: 3, slots: 2, extensions: ['gebiet-1'], constructions: [] }]]) as unknown as typeof game.buildings
+    expect(game.stationLimit(1)).toBe(6)
+    expect(game.maxMissions).toBe(6)
+  })
 })

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { carriersFor, neededTrainings, offersFor, planCourses, tripsOf, type Offer, type PlanData } from '@/lib/courseplan'
+import { carriersFor, neededTrainings, offersFor, planCourses, tripsOf, withBasics, type Offer, type PlanData } from '@/lib/courseplan'
 import type { StationNeed } from '@/lib/staffing'
 import type { Building, BuildingType, GlobalSchool, Member, School, Training, Vehicle, VehicleType } from '@/lib/types'
 
@@ -82,5 +82,23 @@ describe('Lehrgänge aus der Wachenübersicht', () => {
     const list = offersFor(agt, { own: [school], members: [shared, full], global: [global] }, type, Date.parse('2026-01-01'))
     expect(list.map((o) => [o.key, o.price, o.rooms.length])).toEqual([['g4', 500, 1], ['s1', 1000, 1], ['s2', 1200, 1]])
     expect(list[0]!.rooms[0]).toMatchObject({ courseId: 7, seats: 6 })
+  })
+
+  it('bietet zuerst die Grundlage an und danach, was darauf aufbaut', () => {
+    const all = [training('notsan', { name: 'Notfallsanitäter' }), training('na', { name: 'Notarzt', requires: ['notsan'] }), training('lna', { name: 'Leitender Notarzt', requires: ['na'] })]
+    const plan = (members: Member[], key = 'na', only?: string) => {
+      const stations = withBasics([need(1, key, 1, members.filter((m) => m.course === key).length)], members, all, only)
+      return planCourses(stations, neededTrainings(stations, all), { ...data(members, [vehicle(1, 1)], [offer(2)]), trainings: all }, none())
+    }
+    const chosen = (plans: ReturnType<typeof plan>) => plans.map((p) => [p.training.key, p.courses.flatMap((c) => c.groups.flatMap((g) => g.people.map((m) => m.id)))])
+    expect(chosen(plan(crew(1, 3), 'na', 'na'))).toEqual([['notsan', [100]], ['na', []]])
+    expect(plan(crew(1, 3))[1]!.open[0]!.reason).toBe('braucht vorher: Notfallsanitäter')
+    // Sitzt schon jemand im ersten Lehrgang, kommt kein zweiter dazu.
+    const learning = plan([member(1, 1, [], { course: 'notsan' }), member(2, 1)])
+    expect(chosen(learning)).toEqual([['na', []]])
+    expect(learning[0]!.open[0]!.reason).toContain('läuft noch')
+    expect(chosen(plan([member(1, 1, ['notsan']), member(2, 1)]))).toEqual([['na', [1]]])
+    expect(chosen(plan(crew(1, 2), 'lna'))).toEqual([['notsan', [100]], ['na', []], ['lna', []]])
+    expect(withBasics([need(1, 'lna', 1)], crew(1, 2), all)[0]!.gaps.map((g) => [g.key, g.missing, g.before])).toEqual([['lna', 1, undefined], ['na', 1, ['Leitender Notarzt']], ['notsan', 1, ['Notarzt']]])
   })
 })

@@ -2,6 +2,16 @@
 
 Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 
+## 0.111.0
+
+- **Einsatzlimit:** Das eigene Limit der Spieler zählt jetzt alle offenen Einsätze, bisher nur die, zu denen noch niemand alarmiert war. Wer eine Grenze gewählt hatte, behält die Zahl, sie greift aber früher. Die Grenze der Wachen bleibt gleich, die Anzeige im Spiel rechnet jetzt auch die Plätze aus Erweiterungen ein
+- **Instagram auf Discord:** Unter „Server und KI“ → „Discord“ → „Instagram“ verbindet der Owner den eigenen Account mit einem Zugangsschlüssel. Die Schritte stehen dort und im [Admin-Handbuch](ADMIN-HANDBUCH.md#instagram-verbinden). Nach dem Update sind die Meldungen aus
+- **Neue Rolle und neuer Kanal:** Den Kanal für Instagram legt der Bot nach dem Einschalten selbst an, die Rolle für die Benachrichtigung unter „Bot und Aufbau“ mit „Nur ergänzen“
+- **Netzwerk:** Mit verbundenem Account ruft der Server `graph.instagram.com` auf, für Vorschaubilder die Server unter `cdninstagram.com` und `fbcdn.net`
+- **Schlüssel:** Er steht wie der Token des Bots in der Datenbank und damit auch in Backups. „Trennen“ löscht ihn
+- **Einsatzlauf:** Das Laufspiel schaltest du unter „System“ → „Spieleinstellungen“ → „Funktionen“ ab. Es läuft ganz im Browser, die Bestweite bleibt auf dem Gerät, Belohnungen gibt es keine
+- **Migrationen V174 und V175** laufen automatisch
+
 ## 0.110.0
 
 - **Funkrufnamen beim Übernehmen echter Wachen:** Die Namen aus der Liste durchlaufen den Wortfilter der Moderation wie jeder andere Name. Trifft er, nennt das Spiel den Namen, und der Plan beginnt erst nach einer Änderung

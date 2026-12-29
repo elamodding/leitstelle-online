@@ -9,6 +9,9 @@ export type MissionPhase = 'open' | 'short' | 'enroute' | 'working'
 /** Kennzeichnung der vom Team erzeugten Einsätze. */
 export const SPECIAL_LABEL = { ADMIN: 'Admin-Einsatz', EVENT: 'Event', TEST: 'Testeinsatz', ALLIANCE_EVENT: 'Verbandsevent', CHECKPOINT: 'Selbst eingerichtet', EXERCISE: 'Übung', HIDDEN: 'Getarnt' }
 
+/** Belegt der Einsatz einen Platz der Höchstzahl? Extras und laufende Absicherungen kommen obendrauf. Der Server rechnet genauso. */
+export const takesPlace = (mission: Pick<Mission, 'major' | 'special' | 'guard' | 'workEndsAt'>) => !mission.major && !mission.special && !(mission.guard && mission.workEndsAt)
+
 /** Einsätze eines Verbandsevents gehören wie Großlagen dem ganzen Verbund, sind aber gewöhnliche Einsätze. */
 export const isMajor = (mission: { major: boolean; special?: string }) => mission.major && mission.special !== 'ALLIANCE_EVENT'
 

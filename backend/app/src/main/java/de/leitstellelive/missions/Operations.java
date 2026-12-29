@@ -247,7 +247,7 @@ public class Operations implements JobHandler {
     @Transactional
     public Optional<Long> find(long userId, String org, LatLon position, String address, String note) {
         List<Building> stations = generator.generating(userId);
-        long room = generator.limits(stations).values().stream().mapToLong(l -> l).sum() - missions.countOpen(userId);
+        long room = generator.room(userId, stations);
         List<MissionTemplate> small = room <= 0 ? List.of() : generator.possible(userId).stream().filter(t -> t.org().equals(org) && t.procedure() == null
                 && t.credits() <= settings.getLong("checkpoint.findMaxCredits") && t.locationTypes().stream().anyMatch(ROADSIDE::contains) && weather.suits(t, position, Sql.now())).toList();
         Building station = stations.stream().filter(b -> catalog.buildingType(b.typeId()).org().equals(org))
