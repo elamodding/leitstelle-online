@@ -687,6 +687,15 @@ class BlueprintTest extends IntegrationTest {
         assertThat(draft.get("extensions").toString()).contains("fachgruppe-bergungstauchen", "zugtrupp-logistik", "oertliche-gefahrenabwehr", "abstuetzsystem-holz");
     }
 
+    /** Mehr Anhänger, als die Fachgruppen unterbringen, stehen auf eigenen Stellplätzen. */
+    @Test
+    void moreReliefTrailersGetTheirOwnPlaces() {
+        JsonNode draft = ok(player.post("/api/v1/blueprints/draft", Map.of("type", "thw-ortsverband", "volunteer", false, "lat", BERLIN.lat(), "lon", BERLIN.lon(), "items",
+                List.of(item("gkw", 1), item("mzgw", 1), item("thw-anh-nea-50", 4)))));
+        assertThat(draft.get("dropped")).as("%s", draft.get("dropped")).isEmpty();
+        assertThat(draft.get("extensions").toString()).contains("anhaenger-stellplatz-1", "anhaenger-stellplatz-2").doesNotContain("gebaeudekomplex");
+    }
+
     @Test
     void tellsOrganisationsApart() {
         assertThat(read("THW Ortsverband Beispiel\nGKW\nMzGW\nMTW OV\nLKW Ladekran").get("type").asText()).isEqualTo("thw-ortsverband");

@@ -731,7 +731,7 @@ class UpgradeTest extends StaffFixtures {
             old.sql("INSERT INTO transactions (user_id, amount, balance_after, reason, ref_type, ref_id) SELECT user_id, -30000, 7, 'Kauf', 'equipment', min(id) "
                     + "FROM equipment GROUP BY user_id").update();
 
-            Flyway.configure().dataSource(source).schemas(schema).load().migrate();
+            Flyway.configure().dataSource(source).schemas(schema).target("175").load().migrate();
 
             assertThat(old.sql("SELECT credits FROM users ORDER BY name").query(Long.class).list()).containsExactly(68_007L, 7L);
             assertThat(old.sql("SELECT amount || ' ' || balance_after FROM transactions WHERE ref_type = 'refund'").query(String.class).list()).containsExactly("68000 68007");
@@ -767,7 +767,7 @@ class UpgradeTest extends StaffFixtures {
             old.sql("UPDATE equipment_types SET carriers_json = '[\"mzgw\"]' WHERE key = 'thw-anh-schlb'").update();
             old.sql("UPDATE vehicle_types SET radio_code = '79/56' WHERE key = 'tauchkraftwagen'").update();
 
-            Flyway.configure().dataSource(source).schemas(schema).load().migrate();
+            Flyway.configure().dataSource(source).schemas(schema).target("175").load().migrate();
 
             assertThat(old.sql("SELECT x ->> 'key' FROM building_types, jsonb_array_elements(extensions_json) WITH ORDINALITY e(x, n) WHERE key = 'thw-ortsverband' ORDER BY n")
                     .query(String.class).list()).containsExactly("tz1-notversorgung", "tz1-zugtrupp", "fachgruppe-raeumen", "abstuetzsystem-holz", "fachgruppe-bergungstauchen", "oertliche-gefahrenabwehr");
@@ -879,6 +879,42 @@ class UpgradeTest extends StaffFixtures {
                     .containsExactly("[\"urologie\"]", "[\"urologie\", \"hubschrauberlandeplatz\"]");
         } finally {
             db.sql("DROP SCHEMA IF EXISTS " + schema + " CASCADE").update();
+        }
+    }
+
+    /** V176 gibt dem Ortsverband Anhänger-Stellplätze für alle Anhänger, die dort schon feste Plätze haben, und lässt eigene des Teams in Ruhe. */
+    @Test
+    void theReliefStationGetsPlacesForTrailers() {
+        for (boolean own : List.of(false, true)) {
+            String schema = "upgrade_" + uniqueName();
+            var source = new DriverManagerDataSource(url + "?currentSchema=" + schema + ",public", username, password);
+            try {
+                Flyway.configure().dataSource(source).schemas(schema).target("175").load().migrate();
+                JdbcClient old = JdbcClient.create(source);
+                copyFromPublic(old, schema, "building_types");
+                copyFromPublic(old, schema, "equipment_types");
+                old.sql("UPDATE building_types SET extensions_json = :own::jsonb WHERE key = 'thw-ortsverband'").param("own", """
+                        [{"key": "gebaeudekomplex", "name": "Anbau"}, {"key": "gebaeudekomplex-2", "name": "Anbau 2"},
+                         {"key": "%s", "name": "Eigen", "bays": [{"count": 1, "types": ["mzgw"]}, {"count": 1, "types": ["thw-anh-nea-50", "thw-anh-dle"]}]},
+                         {"key": "zwei", "name": "Noch eine", "bays": [{"count": 1, "types": ["thw-anh-dle", "thw-ab-licht"]}]}]""".formatted(own ? "anhaenger-stellplatz-9" : "eigen")).update();
+                String before = old.sql("SELECT extensions_json::text FROM building_types WHERE key = 'feuerwache'").query(String.class).single();
+                Flyway.configure().dataSource(source).schemas(schema).target("176").load().migrate();
+                List<String> keys = old.sql("SELECT e ->> 'key' FROM building_types t, jsonb_array_elements(extensions_json) WITH ORDINALITY AS x (e, i) WHERE t.key = 'thw-ortsverband' ORDER BY i")
+                        .query(String.class).list();
+                if (own) {
+                    assertThat(keys).containsExactly("gebaeudekomplex", "gebaeudekomplex-2", "anhaenger-stellplatz-9", "zwei");
+                    continue;
+                }
+                assertThat(keys).containsExactly("gebaeudekomplex", "gebaeudekomplex-2", "anhaenger-stellplatz-1", "anhaenger-stellplatz-2", "anhaenger-stellplatz-3",
+                        "anhaenger-stellplatz-4", "anhaenger-stellplatz-5", "anhaenger-stellplatz-6", "eigen", "zwei");
+                assertThat(old.sql("SELECT (extensions_json -> 2)::text FROM building_types WHERE key = 'thw-ortsverband'").query(String.class).single())
+                        .contains("\"cost\": 75000", "\"minutes\": 300", "\"count\": 1", "\"types\": [\"thw-anh-dle\", \"thw-anh-nea-50\"]").doesNotContain("requires");
+                assertThat(old.sql("SELECT (extensions_json -> 4)::text FROM building_types WHERE key = 'thw-ortsverband'").query(String.class).single())
+                        .contains("\"cost\": 150000", "\"minutes\": 600", "\"count\": 2", "\"requires\": [\"anhaenger-stellplatz-2\"]", "\"name\": \"Anhänger-Stellplätze 3\"");
+                assertThat(old.sql("SELECT extensions_json::text FROM building_types WHERE key = 'feuerwache'").query(String.class).single()).isEqualTo(before);
+            } finally {
+                db.sql("DROP SCHEMA IF EXISTS " + schema + " CASCADE").update();
+            }
         }
     }
 }

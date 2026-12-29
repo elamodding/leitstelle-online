@@ -34,8 +34,9 @@ describe('Ausbau in Blöcken', () => {
 
   it('finds a fitting picture', () => {
     const art = (more: Partial<BuildingExtension>) => stageArt(extension('x', more))
-    expect([art({ storage: 1 }), art({ cells: 1 }), art({ bays: [{ count: 1, types: ['wlf'] }, { count: 3, types: ['ab-l'] }] }), art({ bays: [{ count: 1, types: ['anh-th', 'anh-mzb'] }] }), art({ slots: 3 })])
-      .toEqual(['shelf', 'cell', 'container', 'trailer', 'garage'])
+    expect([art({ storage: 1 }), art({ cells: 1 }), art({ bays: [{ count: 1, types: ['wlf'] }, { count: 3, types: ['ab-l'] }] }), art({ bays: [{ count: 1, types: ['anh-th', 'anh-mzb'] }] }),
+      art({ bays: [{ count: 1, types: ['thw-anh-dle', 'thw-anh-nea-50'] }] }), art({ bays: [{ count: 1, types: ['mzgw', 'thw-anh-dle'] }] }), art({ slots: 3 })])
+      .toEqual(['shelf', 'cell', 'container', 'trailer', 'trailer', 'garage', 'garage'])
   })
 
   it('hides what can only be chosen when building, unless the station has it', () => {
