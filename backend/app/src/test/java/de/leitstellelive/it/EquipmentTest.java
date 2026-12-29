@@ -530,6 +530,25 @@ class EquipmentTest extends StaffFixtures {
                 .noneMatch(t -> t.key().equals("wr-person-wasser"));
     }
 
+    /** Motorrettungsboot und GW-Bt bringen einer Feuerwache eigene Einsätze, sobald sie einsatzbereit sind. */
+    @Test
+    void motorBoatAndCareTruckBringTheirMissions() {
+        Client player = rich();
+        long station = fireStation(player, "wasserrettung", "verpflegungsdienst", "anhaenger-stellplatz-1");
+        long engine = bought(player, station, "hlf-20");
+        bought(player, station, "lf-10");
+        assertThat(generator.possible(player.id)).noneMatch(t -> t.key().startsWith("mrb116-") || t.key().startsWith("bt116-"));
+
+        long boat = equipped(player, station, "anh-mrb");
+        assertThat(carrier(boat)).isEqualTo(engine);
+        train(crewOf(engine).subList(0, 1), "bootsfuehrer");
+        assertThat(auto(player, engine).status()).isEqualTo(200);
+        long care = bought(player, station, "gw-betreuung");
+        db.sql("UPDATE vehicles SET crew = 3, status = 2 WHERE id = :id").param("id", care).update();
+
+        assertThat(generator.possible(player.id)).extracting(MissionTemplate::key).contains("mrb116-motorausfall", "bt116-stromausfall");
+    }
+
     /** Der Wechsellader des THW steht überall, seine Behälter gehören zur Fachgruppe. Der Anhänger EGS braucht keine Erweiterung. */
     @Test
     void theThwCarriesTheContainersOfItsSpecialistGroups() {

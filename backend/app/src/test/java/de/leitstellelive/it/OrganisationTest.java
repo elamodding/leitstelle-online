@@ -166,8 +166,6 @@ class OrganisationTest extends StaffFixtures {
         }
         Response boat = player.post("/api/v1/buildings/" + station + "/equipment", Map.of("type", "anh-mrb"));
         assertThat(boat.status()).as("%s", boat.body()).isEqualTo(200);
-        assertThat(generator.possibleAt(player.id, generator.generating(player.id).stream().filter(b -> b.id() == station).findFirst().orElseThrow()))
-                .extracting(t -> t.key()).contains("bt116-stromausfall", "mrb116-motorausfall");
     }
 
     @Test
