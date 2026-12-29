@@ -48,10 +48,10 @@ public class UserService {
     /**
      * Bremsen für ruhiges Spielen, neben der Häufigkeit neuer Einsätze.
      *
-     * @param maxWaiting so viele eigene Einsätze dürfen unbearbeitet warten, bis keine neuen mehr kommen, 0 = unbegrenzt
+     * @param maxOpen höchstens so viele eigene Einsätze zugleich, dann kommen keine neuen mehr, 0 = nur die Grenze der Wachen
      * @param pauseAway  keine neuen Einsätze, sobald der Spieler nicht mehr im Spiel ist
      */
-    public record Tempo(int maxWaiting, boolean pauseAway) {
+    public record Tempo(int maxOpen, boolean pauseAway) {
     }
 
     /** Wählbare Häufigkeiten neuer Einsätze, 0 = Pause. Das Frontend kennt sie auch ({@code lib/tempo.ts}). */
@@ -294,7 +294,7 @@ public class UserService {
     }
 
     public Profile profile(long id) {
-        return db.sql("SELECT id, coalesce(session_name, name), role, credits, rank_points, game_speed, settings_json, max_waiting, "
+        return db.sql("SELECT id, coalesce(session_name, name), role, credits, rank_points, game_speed, settings_json, max_open, "
                         + "pause_away, practice_json IS NOT NULL, social, session_name, session_until FROM users WHERE id = :id")
                 .param("id", id).query((rs, i) -> new Profile(rs.getLong(1), rs.getString(2),
                         Role.valueOf(rs.getString(3)), rs.getLong(4), rs.getLong(5), rs.getDouble(6),
@@ -320,8 +320,8 @@ public class UserService {
         if (speed != profile(id).gameSpeed) {
             check(SPEEDS, speed, "game.maxSpeed");
         }
-        db.sql("UPDATE users SET game_speed = :speed, max_waiting = :waiting, pause_away = :away WHERE id = :id")
-                .param("speed", speed).param("waiting", tempo.maxWaiting)
+        db.sql("UPDATE users SET game_speed = :speed, max_open = :waiting, pause_away = :away WHERE id = :id")
+                .param("speed", speed).param("waiting", tempo.maxOpen)
                 .param("away", tempo.pauseAway).param("id", id).update();
         events.publishEvent(new SettingsChanged(id));
     }

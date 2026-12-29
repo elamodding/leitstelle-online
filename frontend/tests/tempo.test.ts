@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { allowed, gapText, resumeSpeed, speedText } from '@/lib/tempo'
+import { allowed, gapText, openLimit, openLimits, resumeSpeed, speedText } from '@/lib/tempo'
 
 describe('Einsatztempo', () => {
   it('bietet nur erlaubte Stufen und die schon gewählte an', () => {
@@ -19,5 +19,15 @@ describe('Einsatztempo', () => {
     expect(resumeSpeed('0', 5)).toBe(1)
     expect(speedText(0)).toBe('Pause')
     expect(speedText(1.5)).toBe('1,5x')
+  })
+  it('bietet nur Grenzen an, die unter der der Wachen liegen, und die schon gewählte', () => {
+    expect(openLimits(12, 0)).toEqual([1, 2, 3, 5, 8, 10])
+    expect(openLimits(12, 40)).toEqual([1, 2, 3, 5, 8, 10, 40])
+    expect(openLimits(12, 5)).toEqual([1, 2, 3, 5, 8, 10])
+  })
+  it('nimmt die kleinere der beiden Grenzen', () => {
+    expect(openLimit(50, 0)).toBe(50)
+    expect(openLimit(50, 10)).toBe(10)
+    expect(openLimit(8, 10)).toBe(8)
   })
 })

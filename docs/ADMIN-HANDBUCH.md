@@ -1235,6 +1235,7 @@ Rollen sehen alle Tickets. Aus den Einstellungen entfernte Kanäle und Rollen l�
 | Leben und Spiele | eigene Sprachkanäle, Stufen und ihre Rollen, Tagesquiz, Blitzalarm, Wochenbeste, Adresse des Spiels und Zahlen ganz oben in der Kanalliste, Vorschläge, Umfragen, Kanal mit allen Creator-Codes, Kanal mit allen Links zum Spiel und eigenen Links dazu |
 | Gewinnspiele | Gewinnspiel mit Credits oder Booster starten und absagen, frühere mit ihren Gewinnern |
 | TikTok | Account, Kanal, Benachrichtigung und Text für neue Videos, Stand der letzten Abfrage, Video von Hand melden |
+| Instagram | Account mit Zugangsschlüssel verbinden, Kanal, Benachrichtigung und Text für neue Beiträge, Stand der letzten Abfrage, Beitrag von Hand melden |
 | Moderation | Grenzen für Spam, Links, Wörter, Folgen bei mehreren Verstößen |
 
 Manches erlaubt Discord erst unter Bedingungen. Der Ablauf nennt dann den Grund: Das Bild hinter der Einladung braucht Boost-Stufe 1, das Banner
@@ -1265,8 +1266,27 @@ höchsten: Zieh die Rolle, die er beim Einladen bekommen hat, in den Servereinst
 | Events, Großschadenslagen | Beginn und Ende stehen in „events“ und „großschadenslagen“, bei einer Lage mit Dauer, Beteiligten und Credits |
 | Neue Registrierungen | Name, Zeitpunkt und Zahl der Spieler erscheinen sofort in „registrierungen“. Den Kanal sehen nur Leitung, Moderation und Support. Teamkonten, die der Admin-Bereich anlegt, zählen nicht. Abschalten: „Kanäle und Texte“ |
 | Neue TikToks | Der Bot liest alle paar Minuten die öffentliche Profil-Einbettung von TikTok, ohne Zugang und Schlüssel. Gemeldet wird, was nach dem Einschalten entsteht, jedes Video einmal. Kommen mehrere zugleich, benachrichtigt nur das neueste. Private Accounts gehen nicht. Gibt TikTok keine Liste heraus, steht der Grund unter „TikTok“, der Bot versucht es in größeren Abständen weiter, und du meldest ein Video dort mit seinem Link |
+| Neue Instagram-Beiträge | Der Bot fragt alle paar Minuten bei Instagram nach, dafür verbindest du deinen Account einmal mit einem Zugangsschlüssel, siehe [Instagram verbinden](#instagram-verbinden). Gemeldet werden Beiträge und Reels, die nach dem Einschalten entstehen, jeder einmal, mit Bild und Knopf zum Beitrag. Storys gehören nicht dazu. Kommen mehrere zugleich, benachrichtigt nur der neueste. Klappt etwas nicht, steht der Grund unter „Instagram“ |
 | Verbandswerbung | Wer im Verbund die Kasse verwaltet, bucht im Spiel unter „Verbund“, „Werbung“. Der Text erscheint viermal täglich in „verbandswerbung“, höchstens drei Tage. Beenden und neu buchen bringt keine zusätzlichen Nachrichten am selben Tag. Links und Erwähnungen lehnt das Spiel ab, die Wortliste gilt. Darunter steht ein Knopf zur Beitrittsseite des Verbunds. Er braucht die Domain des Servers oder die Adresse unter „Aussehen“, frühere Werbung bekommt ihn nachträglich |
 | Automatische Moderation | löscht die Nachricht, nennt kurz den Grund und schreibt ins Team-Protokoll. Nach drei Verstößen in 24 Stunden folgen 30 Minuten Pause |
+
+#### Instagram verbinden
+
+Instagram gibt Beiträge nur mit einem Zugangsschlüssel des eigenen Accounts heraus. Das richtest du einmal ein:
+
+1. Stelle deinen Instagram-Account in der App auf ein professionelles Konto um, „Creator“ oder „Business“. Das kostet nichts, eine
+   Facebook-Seite brauchst du nicht
+2. Öffne [developers.facebook.com/apps](https://developers.facebook.com/apps/), melde dich an und lege eine App an. Wähle dabei den Anwendungsfall
+   für Instagram
+3. Öffne in der App den Bereich „Instagram“ und dort „API setup with Instagram login“
+4. Füge unter „Generate access tokens“ deinen Account hinzu, bestätige die Anfrage in Instagram und klicke auf „Generate token“. Die Berechtigung
+   `instagram_business_basic` genügt, eine Prüfung durch Meta ist für den eigenen Account nicht nötig
+5. Füge den Schlüssel unter „Server und KI“ → „Discord“ → „Instagram“ ein und klicke auf „Prüfen und verbinden“
+6. Schalte die Meldungen darunter ein und speichere. Den Kanal legt der Bot an, die Rolle für die Benachrichtigung „Bot und Aufbau“ mit
+   „Nur ergänzen“
+
+Der Schlüssel gilt 60 Tage, der Server verlängert ihn vorher von selbst. War der Server so lange aus oder hast du in Instagram den Zugriff entzogen,
+steht das auf der Seite, und du holst einen neuen. Gib den Schlüssel niemandem, auch nicht im Chat oder in einem Ticket.
 
 | Befehl | Für wen |
 |---|---|
@@ -1408,6 +1428,11 @@ eine Version, die nicht startet, nicht endlos neu versucht.
 
 - Der Server ruft die öffentliche Seite des eingestellten Accounts ab. Daten von Spielern gehen dabei nicht hinaus
 - Gespeichert werden nur die Kennungen gemeldeter Videos
+
+### Instagram
+
+- Der Server ruft Name und Beiträge des verbundenen Accounts ab. Daten von Spielern gehen dabei nicht hinaus
+- Gespeichert werden der Zugangsschlüssel, Name und Nummer des Accounts und die Kennungen gemeldeter Beiträge. „Trennen“ löscht den Schlüssel
 
 ### Discord-Tickets
 

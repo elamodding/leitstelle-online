@@ -1,5 +1,36 @@
 # Changelog
 
+## 0.111.0
+
+Dein Einsatzlimit funktioniert jetzt, steht direkt über der Einsatzliste, und für ruhige Minuten gibt es ein kleines Laufspiel.
+
+Stand 2026-12-29.
+
+### Für Spieler
+
+- **Einsatzlimit, das wirklich gilt:** Du legst fest, wie viele Einsätze du höchstens zugleich möchtest. Ist die Zahl erreicht, kommt nichts Neues, bis ein Einsatz fertig ist
+  - Die Auswahl „Einsatzlimit“ steht jetzt immer sichtbar direkt über der Einsatzliste. Vorher lag sie versteckt im Fenster für das Einsatztempo, dort findest du sie weiterhin auch
+  - Bisher zählten nur Einsätze, zu denen du noch niemanden alarmiert hattest. Sobald ein Fahrzeug unterwegs war, kam der nächste, und die Liste wuchs immer weiter. Jetzt zählen alle offenen Einsätze
+  - Das Limit gilt auch, wenn Disponenten für dich arbeiten oder eine Streife etwas entdeckt
+  - Hattest du schon eine Grenze gewählt, bleibt die Zahl gleich. Weil jetzt mehr mitzählt, ist sie schneller erreicht. Sieh am besten einmal nach, ob sie dir noch passt
+- **Richtige Zahl über der Einsatzliste:** Dort steht, wie viele Einsätze offen sind und wie viele es höchstens werden. Diese Höchstzahl war zu niedrig, weil die zusätzlichen Einsätze aus Erweiterungen wie „Größeres Einsatzgebiet“ fehlten. Deshalb kamen scheinbar zu viele Einsätze
+  - Einsätze vom Team, eigene Kontrollen, Übungen und laufende Absicherungen belegen keinen Platz. Hast du welche, steht ihre Zahl gleich darunter
+- **Vom Notfallsanitäter zum Notarzt:** Fehlt auf einer Wache ein Notarzt, bietet dir die Wachenübersicht jetzt zuerst den Lehrgang zum Notfallsanitäter an. Bisher stand dort nur, dass er vorher nötig ist, starten konntest du ihn da nicht
+  - An der Wache steht „Zuerst nötig“ mit der Ausbildung, die den Anfang macht. „Lehrgang starten“ sucht dafür gleich die passenden Leute, Fahrzeuge und die Schule aus
+  - Ist der erste Lehrgang vorbei, startest du an derselben Stelle den Notarzt, und das Spiel nimmt genau diese Leute
+  - Das gilt für alle Ausbildungen, die aufeinander aufbauen, zum Beispiel vom Atemschutzgeräteträger zum Zugführer oder vom Notarzt zum Leitenden Notarzt
+- **Einsatzlauf:** Ein kleines Laufspiel für die Zeit zwischen zwei Einsätzen. Deine Feuerwehrkraft läuft los, springt über Pylonen, Hydranten und Absperrungen und duckt sich unter Drohnen. Es wird immer schneller, und irgendwann wird es Nacht
+  - Du findest es unter „Einstellungen“ direkt unter „Video“. Ist bei dir gerade nichts los, steht ein Knopf dafür auch in der leeren Einsatzliste
+  - Am Computer springst du mit der Leertaste oder dem Pfeil nach oben und duckst dich mit dem Pfeil nach unten. Am Handy und Tablet tippst du auf das Bild oder die beiden Knöpfe. Kurz drücken springt niedriger
+  - Deine Bestweite merkt sich das Spiel auf deinem Gerät. Die Einsätze auf der Karte laufen währenddessen weiter, Notrufe kannst du trotzdem annehmen
+- **Neue Instagram-Beiträge auf Discord:** Erscheint bei uns auf Instagram ein neuer Beitrag oder ein Reel, steht er bald darauf von selbst auf unserem Discord, sobald wir das eingerichtet haben. Möchtest du benachrichtigt werden, hol dir dann in „rollen“ die Rolle dafür
+
+### Für das Team
+
+- **Instagram verbinden:** Der Owner verbindet den Account unter „Server und KI“ → „Discord“ → „Instagram“ einmal mit einem Zugangsschlüssel von Meta. Die Seite erklärt jeden Schritt. Danach meldet der Bot neue Beiträge mit Bild, Text und Knopf und verlängert den Schlüssel selbst
+  - Kanal, Benachrichtigung, Text und wie oft er nachsieht, stellt ihr dort ein
+  - Auch ein älterer Beitrag lässt sich mit einem Klick melden
+
 ## 0.110.0
 
 Übernimmst du eine echte Wache, bekommen ihre Fahrzeuge jetzt genau die Funkrufnamen aus deiner Liste.

@@ -54,8 +54,7 @@ public class MissionGenerator implements JobHandler {
     /** So lange nach dem letzten Lebenszeichen gilt jemand als gegangen, kurze Verbindungsabbrüche zählen nicht. */
     private static final long AWAY_SECONDS = 120;
 
-    /** @param maxWaiting so viele unbearbeitete Einsätze dürfen warten, 0 = unbegrenzt */
-    private record Player(double speed, Instant lastSeen, int maxWaiting, boolean pauseAway) {
+    private record Player(double speed, Instant lastSeen, boolean pauseAway) {
     }
 
     /** @param station Wache, bei der er entsteht @param possible alle Vorlagen, die gerade in Frage kamen */
@@ -174,6 +173,16 @@ public class MissionGenerator implements JobHandler {
                 b -> base + (step == 0 ? 0 : counts.getOrDefault(b.id(), 0L) / step) + built(b).mapToLong(Extension::extraMissions).sum()));
     }
 
+    /** So viele Einsätze darf der Spieler insgesamt noch bekommen: Platz bei seinen Wachen, höchstens bis zu seiner eigenen Grenze. */
+    long room(long userId, List<Building> stations) {
+        return Math.min(limits(stations).values().stream().mapToLong(l -> l).sum(), ownLimit(userId)) - missions.countOpen(userId);
+    }
+
+    /** Selbst gewählte Höchstzahl offener Einsätze. Sie gilt für alles, was von selbst entsteht, auch bei Disponenten und Streifen. */
+    private long ownLimit(long userId) {
+        return db.sql("SELECT max_open FROM users WHERE id = :id AND max_open > 0").param("id", userId).query(Long.class).optional().orElse(Long.MAX_VALUE);
+    }
+
     /** Fertige Erweiterungen einer Wache. */
     private Stream<Extension> built(Building station) {
         return catalog.buildingType(station.typeId()).extensions().stream().filter(e -> station.extensions().contains(e.key()));
@@ -191,7 +200,7 @@ public class MissionGenerator implements JobHandler {
     /** Offene Einsätze je Wache, bei der sie entstanden sind. Laufende Absicherungen zählen wie in {@code countOpen} nicht. */
     public Map<Long, Long> open(long userId) {
         return counts("SELECT building_id, count(*) FROM missions WHERE user_id = :user AND state = 'OPEN' "
-                + "AND NOT major AND special IS NULL AND NOT (guard AND work_ends_at IS NOT NULL) AND building_id IS NOT NULL GROUP BY building_id", "user", userId);
+                + "AND " + MissionRepository.COUNTED + " AND building_id IS NOT NULL GROUP BY building_id", "user", userId);
     }
 
     private Map<Long, Long> counts(String sql, String name, Object value) {
@@ -207,8 +216,8 @@ public class MissionGenerator implements JobHandler {
 
     @Override
     public Instant run(long userId) {
-        Player player = db.sql("SELECT game_speed, last_seen, max_waiting, pause_away FROM users WHERE id = :id").param("id", userId)
-                .query((rs, i) -> new Player(rs.getDouble(1), Sql.instant(rs, "last_seen"), rs.getInt(3), rs.getBoolean(4))).optional().orElse(null);
+        Player player = db.sql("SELECT game_speed, last_seen, pause_away FROM users WHERE id = :id").param("id", userId)
+                .query((rs, i) -> new Player(rs.getDouble(1), Sql.instant(rs, "last_seen"), rs.getBoolean(3))).optional().orElse(null);
         // Krankenhäuser ohne Stellplätze erhöhen weder die Zahl der Einsätze noch ziehen sie welche an.
         List<Building> all = buildings.usableBy(userId);
         List<Building> own = generating(userId, all);
@@ -217,9 +226,7 @@ public class MissionGenerator implements JobHandler {
                 Sql.now().minusSeconds(player.pauseAway ? Math.min(AWAY_SECONDS, patience) : patience))) {
             return null;
         }
-        if (player.maxWaiting == 0 || missions.unattendedSince(userId, Instant.EPOCH) < player.maxWaiting) {
-            create(userId, all, own, v -> true, Set.of(), random -> random < callShare(userId));
-        }
+        create(userId, all, own, v -> true, Set.of(), random -> random < callShare(userId));
         db.sql("UPDATE users SET last_generated_at = :now WHERE id = :id")
                 .param("now", Sql.ts(Sql.now())).param("id", userId).update();
         double seconds = interval(userId) / speed(player.speed)
@@ -240,7 +247,11 @@ public class MissionGenerator implements JobHandler {
         Map<Long, Long> open = open(userId);
         List<Building> free = own.stream().filter(b -> open.getOrDefault(b.id(), 0L) < limits.get(b.id())).toList();
         // Einsätze ohne bekannte Wache, etwa nach einem Abriss, belegen die freien Plätze.
-        long unknown = missions.countOpen(userId) - open.values().stream().mapToLong(l -> l).sum();
+        long count = missions.countOpen(userId);
+        if (count >= ownLimit(userId)) {
+            return Optional.empty();
+        }
+        long unknown = count - open.values().stream().mapToLong(l -> l).sum();
         return unknown < free.stream().mapToLong(b -> limits.get(b.id()) - open.getOrDefault(b.id(), 0L)).sum()
                 ? generate(userId, all, own, free, counts, orgs, asCall) : Optional.empty();
     }

@@ -152,6 +152,8 @@ type Dialog =
   | { kind: 'discordAsk' }
   /** Häufigkeit neuer Einsätze. */
   | { kind: 'tempo' }
+  /** Kleines Laufspiel für die Zeit ohne Einsätze. */
+  | { kind: 'run' }
   | { kind: 'settings'; tab?: SettingsTab }
   | { kind: 'layout' }
   | { kind: 'statistics'; tab?: 'online' }
@@ -219,7 +221,7 @@ export const useGame = defineStore('game', () => {
   const aao = ref<AaoPreset[]>([])
   const world = shallowRef<World>({
     limits: DEFAULT_LIMITS,
-    features: { map3d: true, chat: true, allianceBuildings: true, allianceMap: true, majorMissions: true, allianceEvents: true, globalMissions: true, allianceAds: true, tickets: true, emergencyCalls: true, graphicPacks: true, graphicGallery: true, imageSearch: true, videoWindow: true, playerVideos: false, youtubeVideos: false, soundPacks: true, soundGallery: true, callTalk: true, aiRating: false, ticketAi: false, dailyRewards: true, boosters: true, dispatchCenter: true, practice: false, phoneVoice: true, realVoices: false, radioVoice: true, onlineList: true, quests: false, staging: true, weather: false, checkpoints: false, exercises: false, patrols: false, traffic: false, allianceBoard: false, medals: false, friends: false, sitePlans: false, blueprints: false, vehicleTrade: false, bank: false, refits: false, ownMissions: false, clinics: false, treatmentPosts: false, missionPlans: false, missionBoards: false, allianceFunds: false, ticketRating: false },
+    features: { map3d: true, chat: true, allianceBuildings: true, allianceMap: true, majorMissions: true, allianceEvents: true, globalMissions: true, allianceAds: true, tickets: true, emergencyCalls: true, graphicPacks: true, graphicGallery: true, imageSearch: true, videoWindow: true, playerVideos: false, youtubeVideos: false, runGame: false, soundPacks: true, soundGallery: true, callTalk: true, aiRating: false, ticketAi: false, dailyRewards: true, boosters: true, dispatchCenter: true, practice: false, phoneVoice: true, realVoices: false, radioVoice: true, onlineList: true, quests: false, staging: true, weather: false, checkpoints: false, exercises: false, patrols: false, traffic: false, allianceBoard: false, medals: false, friends: false, sitePlans: false, blueprints: false, vehicleTrade: false, bank: false, refits: false, ownMissions: false, clinics: false, treatmentPosts: false, missionPlans: false, missionBoards: false, allianceFunds: false, ticketRating: false },
     snippets: [], callsignSchemes: [], majorTemplates: [], events: [], banners: [], popups: [], unreadTickets: 0, ranks: [], staffRanks: [], rewards: NO_REWARDS, practiceSites: [], globalSchools: [], holidays: [],
   })
   const limits = computed(() => world.value.limits)
@@ -381,11 +383,15 @@ export const useGame = defineStore('game', () => {
   const NONE: Vehicle[] = []
   const vehiclesOf = (buildingId: number) => byStation.value.get(buildingId) ?? NONE
   /** Krankenhäuser ohne Stellplätze zählen wie auf dem Server nicht mit. */
-  /** So viele Einsätze darf eine Wache zugleich haben, je mehr Fahrzeuge, desto mehr. */
+  /** So viele Einsätze darf eine Wache zugleich haben: je mehr Fahrzeuge, desto mehr, dazu die aus ihren Erweiterungen. */
   function stationLimit(id: number) {
     const { missionsPerStation, vehiclesPerExtra } = limits.value
     const own = vehiclesOf(id).length
-    return missionsPerStation + (vehiclesPerExtra ? Math.floor(own / vehiclesPerExtra) : 0)
+    return missionsPerStation + (vehiclesPerExtra ? Math.floor(own / vehiclesPerExtra) : 0) + extraMissions(id)
+  }
+  function extraMissions(id: number) {
+    const building = buildings.value.get(id)
+    return (building && buildingType.value.get(building.typeId)?.extensions.filter((e) => building.extensions.includes(e.key)).reduce((sum, e) => sum + (e.extraMissions ?? 0), 0)) ?? 0
   }
   const maxMissions = computed(() => [...buildings.value.values()]
     .filter((b) => b.slots > 0 && !b.allianceId && !isUnfinished(b)).reduce((sum, b) => sum + stationLimit(b.id), 0))

@@ -99,7 +99,7 @@ export const TABS = {
     { key: 'backups', label: 'Backups und Straßendaten', words: 'sicherung wiederherstellen routing' }, { key: 'zuruecksetzen', label: 'Zurücksetzen', words: 'hard reset löschen', owner: true },
   ],
   server: [
-    { key: 'dienste', label: 'Dienste', words: 'neustart' }, { key: 'auslastung', label: 'Auslastung', words: 'cpu speicher festplatte' }, { key: 'ki', label: 'KI', words: 'stimmen elevenlabs gemini groq' }, { key: 'discord', label: 'Discord', words: 'bot tiktok gewinnspiel' },
+    { key: 'dienste', label: 'Dienste', words: 'neustart' }, { key: 'auslastung', label: 'Auslastung', words: 'cpu speicher festplatte' }, { key: 'ki', label: 'KI', words: 'stimmen elevenlabs gemini groq' }, { key: 'discord', label: 'Discord', words: 'bot tiktok instagram gewinnspiel' },
     { key: 'mail', label: 'E-Mail', words: 'smtp strato' }, { key: 'anmeldung', label: 'Anmeldung', words: 'google login' }, { key: 'update', label: 'Updates', words: 'version' },
     { key: 'adresse', label: 'Domain und HTTPS', words: 'zertifikat' }, { key: 'google', label: 'Google', words: 'suchmaschine' }, { key: 'leistung', label: 'Speicher und Straßendaten', words: 'arbeitsspeicher region' },
     { key: 'protokolle', label: 'Protokolle', words: 'logs' },

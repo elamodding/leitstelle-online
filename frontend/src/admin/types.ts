@@ -1148,7 +1148,8 @@ export interface DiscordOptions {
     domains: string[]; gameWords: boolean; words: string[]; strikes: number; timeoutMinutes: number
   }
   /** Meldet neue Videos. Leerer Kanal ist der eigene des Bots, leere Benachrichtigung niemand. */
-  tiktok: { on: boolean; account: string; channel: string; ping: string; text: string; minutes: number }
+  tiktok: DiscordClips & { account: string }
+  instagram: DiscordClips
   /** Eigene Bereiche der Verbünde. */
   alliances: { on: boolean; atOnce: boolean; minMembers: number; max: number }
   /** Was den Server lebendig macht. */
@@ -1200,6 +1201,18 @@ export interface DiscordGiveaway {
   won: string[]
 }
 
+/** Meldungen über Neues aus einem sozialen Netzwerk. */
+export interface DiscordClips { on: boolean; channel: string; ping: string; text: string; minutes: number }
+export interface DiscordInstagram {
+  /** Fehlt ohne Verbindung. */
+  account?: string
+  expiresAt?: string
+  checkedAt?: string
+  error?: string
+  hint?: string
+  posts: { id: string; title: string; link: string; createdAt: string; posted: boolean }[]
+  channels: { id: string; name: string }[]
+}
 export interface DiscordTikTok {
   /** Letzter Versuch seit dem Start. */
   checkedAt?: string

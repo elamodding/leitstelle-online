@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useGame } from '@/game'
+import { withBasics } from '@/lib/courseplan'
 import { formatDuration, formatNumber } from '@/lib/format'
 import { ORGS } from '@/lib/orgs'
 import { allGaps, orderStations, stationNeeds, type Gap, type StaffingOrder, type StationNeed } from '@/lib/staffing'
@@ -40,6 +41,8 @@ const picked = computed(() => gaps.value.find((g) => g.key === training.value)?.
 const shown = computed(() => orderStations(matching.value.filter((s) => (state.value === 'all' || s.state === state.value)
   && (!picked.value || s.gaps.some((g) => g.key === picked.value))), order.value))
 const startStations = computed(() => (starting.value?.station ? all.value.filter((s) => s.id === starting.value!.station) : matching.value))
+/** Was zuerst gelernt werden muss, weil es sonst niemand lernen kann. */
+const basics = computed(() => new Map(withBasics(shown.value, members.value, game.trainings).map((s) => [s.id, s.gaps.filter((g) => g.pupils)])))
 /** Ausbildungen, für die noch jemand in den Lehrgang müsste. */
 const lacking = (list: Gap[]) => list.some((g) => g.missing > g.learning)
 const count = (key: StationNeed['state'] | 'all') => (key === 'all' ? matching.value.length : matching.value.filter((s) => s.state === key).length)
@@ -104,6 +107,7 @@ function toggle(id: number) {
             <template v-if="s.tooSmall"> Die Wache hat nur {{ s.building.personnelCapacity }} Personalplätze. Baue sie aus, um genug Leute aufzunehmen.</template>
             <template v-if="campaignLeft(s) > 0"> Werbung läuft noch {{ formatDuration(campaignLeft(s)) }}.</template></p>
           <p v-if="s.gaps.length" class="lack"><b>Ausbildungen fehlen:</b> {{ s.gaps.map(gapText).join(', ') }}</p>
+          <p v-for="g in basics.get(s.id)" :key="g.key" class="lack"><b>Zuerst nötig:</b> {{ g.pupils!.length }} {{ g.name }}, darauf baut {{ g.before!.join(', ') }} auf</p>
           <p v-if="!s.vehicles.length" class="muted">Hier steht kein Fahrzeug, das Personal braucht.</p>
           <table v-if="open.has(s.id) && s.vehicles.length" class="table">
             <thead><tr><th scope="col">Fahrzeug</th><th scope="col">Besatzung</th><th scope="col">Ausbildungen</th></tr></thead>

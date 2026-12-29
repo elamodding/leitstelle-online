@@ -197,11 +197,6 @@ class MissionRepository {
                 .param("before", ts(before)).param("id", id).query(Boolean.class).single();
     }
 
-    long unattendedSince(long userId, Instant since) {
-        return db.sql("SELECT count(*) " + UNATTENDED + " AND m.created_at >= :since").param("user", userId)
-                .param("since", ts(since)).query(Long.class).single();
-    }
-
     void markDispatched(long id, String dispatcher, long centerId, Instant now, double factor) {
         db.sql("UPDATE missions SET dispatcher = :dispatcher, center_id = :center, dispatched_at = :now, credits_factor = :factor, "
                         + "credits = round(credits * :factor), bonus_credits = round(bonus_credits * :factor), version = version + 1 "
@@ -273,9 +268,14 @@ class MissionRepository {
                 .param("id", allianceId).update();
     }
 
+    /**
+     * Diese Einsätze belegen einen Platz. Extras vom Team, Kontrollen, Übungen und laufende Absicherungen kommen obendrauf.
+     * Das Frontend rechnet genauso ({@code takesPlace} in {@code lib/mission.ts}).
+     */
+    static final String COUNTED = "NOT major AND special IS NULL AND NOT (guard AND work_ends_at IS NOT NULL)";
+
     long countOpen(long userId) {
-        return db.sql("SELECT count(*) FROM missions WHERE user_id = :user AND state = 'OPEN' AND NOT major "
-                        + "AND special IS NULL AND NOT (guard AND work_ends_at IS NOT NULL)")
+        return db.sql("SELECT count(*) FROM missions WHERE user_id = :user AND state = 'OPEN' AND " + COUNTED)
                 .param("user", userId).query(Long.class).single();
     }
 

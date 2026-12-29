@@ -161,7 +161,7 @@ Profil:
 
 ```json
 { "id": 7, "name": "Florian_1", "role": "PLAYER", "credits": 150000, "rankPoints": 0, "gameSpeed": 1,
-  "tempo": { "maxWaiting": 0, "pauseAway": false },
+  "tempo": { "maxOpen": 0, "pauseAway": false },
   "settings": { "maxDistanceKm": 50, "allianceRadio": true, "callsignScheme": "",
                 "calls": "SOME", "situationReports": false, "tutorial": false, "setup": false,
                 "learning": false, "lessons": [] } }
@@ -186,11 +186,11 @@ Häufigkeit neuer Einsätze: 0 (Pause), 0.25, 0.5, 0.75, 1, 1.5, 2, 3, 5 oder 10
 
 ### PUT /api/v1/me/tempo
 
-Alles zum Einsatztempo auf einmal: Häufigkeit wie oben, `maxWaiting` keine neuen Einsätze ab so vielen wartenden (0 bis 100, 0 = keine
-Grenze), `pauseAway` ohne offenes Spiel keine neuen. Antwort: Profil.
+Alles zum Einsatztempo auf einmal: Häufigkeit wie oben, `maxOpen` höchstens so viele offene eigene Einsätze zugleich (0 bis
+1000, 0 = nur die Grenze der Wachen; Extras vom Team, Kontrollen, Übungen und laufende Absicherungen zählen nicht mit), `pauseAway` ohne offenes Spiel keine neuen. Antwort: Profil.
 
 ```json
-{ "speed": 1.5, "maxWaiting": 10, "pauseAway": true }
+{ "speed": 1.5, "maxOpen": 10, "pauseAway": true }
 ```
 
 ### PUT /api/v1/me/settings
@@ -2607,10 +2607,15 @@ Nur der Owner. Die Aufträge (`POST /server/…`) verhalten sich wie die unter [
 | `PUT /discord/options` | alle Einstellungen in der Form von `options`, Fehlendes oder Falsches: 400 |
 | `POST /discord/setup` | `{ "mode": "RESET", "server": "…" }`: löscht vorher alle Kanäle und Rollen, `server` muss der gewählte sein, sonst 409. `STYLE` gestaltet um und setzt die Rechte, `EXTEND` ergänzt nur. Läuft im Hintergrund |
 | `GET /discord/portal` | `ping`, `members`, `linked`, `invite`, `channels` (`id`, `name`), `links`, `incidents` |
-| `POST /discord/posts` | `{ "channel", "title", "text", "ping" }`: als Bot schreiben, `ping` leer, `ping:news`, `ping:updates`, `ping:events`, `ping:globals` oder `ping:tiktok` |
+| `POST /discord/posts` | `{ "channel", "title", "text", "ping" }`: als Bot schreiben, `ping` leer, `ping:news`, `ping:updates`, `ping:events`, `ping:globals`, `ping:tiktok` oder `ping:instagram` |
 | `GET /discord/tiktok` | `checkedAt`, `error`, `hint` (warum niemand benachrichtigt würde), `videos` (`id`, `title`, `link`, `createdAt`, `posted`), `channels` |
 | `POST /discord/tiktok/check` | sofort nach neuen Videos sehen, Antwort wie `GET`. Meldungen aus oder Bot nicht verbunden: 409 |
 | `POST /discord/tiktok/posts` | `{ "link" }`: dieses Video melden, auch ein älteres. Kein TikTok-Link: 400, kein Kanal: 409, Antwort wie `GET` |
+| `GET /discord/instagram` | `account` (fehlt ohne Verbindung), `expiresAt` (bis dahin gilt der Schlüssel), `checkedAt`, `error`, `hint`, `posts` (`id`, `title`, `link`, `createdAt`, `posted`), `channels` |
+| `PUT /discord/instagram/token` | `{ "token" }`: prüft den Zugangsschlüssel bei Instagram und speichert ihn. Falsche Form: 400, von Instagram abgelehnt: 409. Er wird nie zurückgegeben, Antwort wie `GET` |
+| `DELETE /discord/instagram/token` | trennen und Schlüssel löschen, Antwort wie `GET` |
+| `POST /discord/instagram/check` | sofort nach neuen Beiträgen sehen, Antwort wie `GET`. Nicht verbunden oder Meldungen aus: 409 |
+| `POST /discord/instagram/posts` | `{ "id" }`: diesen Beitrag aus der Liste melden, auch einen älteren. Nicht mehr in der Liste: 404, Antwort wie `GET` |
 | `GET /discord/giveaways` | Gewinnspiele, neueste zuerst: `id`, `title`, `text`, `credits`, `booster`, `winners`, `createdBy`, `createdAt`, `endsAt`, `endedAt`, `cancelled`, `entries`, `won` (Namen) |
 | `POST /discord/giveaways` | `{ "title", "text", "credits", "booster", "winners", "endsAt" }`: starten, `booster` wie beim Vergeben oder weglassen. Ohne Preis: 400, ohne Kanal: 409, Antwort wie `GET` |
 | `DELETE /discord/giveaways/{id}` | absagen, niemand gewinnt. Schon vorbei: 409, Antwort wie `GET` |

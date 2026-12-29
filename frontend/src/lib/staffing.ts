@@ -3,7 +3,15 @@ import { BREATHING, breathingNeed, countTrainings, needs, trainingName } from '.
 import type { Building, BuildingType, Member, Org, Training, Vehicle, VehicleType } from './types'
 
 /** Was einer Wache oder einem Fahrzeug an Ausbildungen fehlt. */
-export interface Gap { key: string; name: string; missing: number; learning: number }
+export interface Gap {
+  key: string
+  name: string
+  missing: number
+  learning: number
+  /** Grundlage: für diese Leute, damit sie danach die Ausbildungen in `before` lernen können. */
+  pupils?: number[]
+  before?: string[]
+}
 export interface VehicleNeed {
   id: number
   callsign: string

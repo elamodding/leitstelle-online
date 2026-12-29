@@ -128,9 +128,9 @@ public class SocialAccounts {
         // Name und Kennwort passen zu keiner Anmeldung. Einstellungen kommen vom Social-Media-Konto, Rang und Wachen vom anderen.
         long copy = db.sql("""
                         INSERT INTO users (name, password_hash, role, social, session_owner_id, session_name, session_until, session_version, credits,
-                            rank_points, rank_rewarded, game_speed, max_waiting, pause_away, settings_json, last_seen, discord_reminded_at, muted_until)
+                            rank_points, rank_rewarded, game_speed, max_open, pause_away, settings_json, last_seen, discord_reminded_at, muted_until)
                         SELECT '~' || o.id, '', 'PLAYER', true, o.id, s.name, :until, o.session_version, greatest(s.credits, 0),
-                            s.rank_points, greatest(s.rank_points, s.rank_rewarded), o.game_speed, o.max_waiting, o.pause_away,
+                            s.rank_points, greatest(s.rank_points, s.rank_rewarded), o.game_speed, o.max_open, o.pause_away,
                             coalesce(o.settings_json, '{}') || '{"tutorial": false, "setup": false, "learning": false, "simple": false}', now(), now(), o.muted_until
                         FROM users o, users s WHERE o.id = :owner AND s.id = :source AND NOT s.social AND s.practice_json IS NULL
                             AND EXISTS (SELECT 1 FROM buildings b WHERE b.user_id = s.id)

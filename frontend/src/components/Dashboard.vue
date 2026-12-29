@@ -78,6 +78,7 @@ import ClinicsDialog from './ClinicsDialog.vue'
 import QuestDialog from './QuestDialog.vue'
 import HolidayCatch from './HolidayCatch.vue'
 import RewardDialog from './RewardDialog.vue'
+import RunDialog from './RunDialog.vue'
 import TempoDialog from './TempoDialog.vue'
 import RankUpCard from './RankUpCard.vue'
 import StatisticsDialog from './StatisticsDialog.vue'
@@ -360,6 +361,7 @@ const badges = computed<Partial<Record<string, number>>>(() => ({
     <QuestDialog v-else-if="game.dialog?.kind === 'quests'" @close="game.dialog = null" />
     <RewardDialog v-else-if="game.dialog?.kind === 'rewards'" @close="game.dialog = null" />
     <TempoDialog v-else-if="game.dialog?.kind === 'tempo'" @close="game.dialog = null" />
+    <RunDialog v-else-if="game.dialog?.kind === 'run'" @close="game.dialog = null" />
     <LayoutDialog v-else-if="game.dialog?.kind === 'layout'" @close="game.dialog = null" />
     <SettingsDialog v-else-if="game.dialog?.kind === 'settings'" :tab="game.dialog.tab" @close="game.dialog = null" />
     <RankDialog v-else-if="game.dialog?.kind === 'ranks'" @close="game.dialog = null" />

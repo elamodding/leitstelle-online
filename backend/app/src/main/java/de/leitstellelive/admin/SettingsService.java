@@ -498,6 +498,7 @@ class SettingsService implements KnowledgeSource {
             system("Funktionen", "feature.videoWindow", "Video-Fenster über der Karte: Video des Teams", Kind.BOOLEAN, 0, 1),
             system("Funktionen", "feature.playerVideos", "Video-Fenster über der Karte: eigene Videos hochladen", Kind.BOOLEAN, 0, 1),
             system("Funktionen", "feature.youtubeVideos", "Video-Fenster über der Karte: YouTube-Videos", Kind.BOOLEAN, 0, 1),
+            system("Funktionen", "feature.runGame", "Einsatzlauf: kleines Laufspiel für die Zeit ohne Einsätze", Kind.BOOLEAN, 0, 1),
             system("Funktionen", "feature.graphicGallery", "Galerie der Grafikpacks", Kind.BOOLEAN, 0, 1),
             system("Funktionen", "feature.emergencyCalls", "Notrufabfrage", Kind.BOOLEAN, 0, 1),
             system("Funktionen", "crewCalls.recorded", "Einzelruf: Besatzung antwortet mit den aufgenommenen Sätzen. Ist das aus, formuliert die KI frei, und ohne eigene "

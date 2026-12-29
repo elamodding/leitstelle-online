@@ -41,8 +41,8 @@ class TempoTest extends AdminFixtures {
         nightFactor = settings.getDouble("night.missionsFactor");
     }
 
-    private Response tempo(Client client, double speed, int maxWaiting, boolean pauseAway) {
-        return put(client, "/api/v1/me/tempo", Map.of("speed", speed, "maxWaiting", maxWaiting, "pauseAway", pauseAway));
+    private Response tempo(Client client, double speed, int maxOpen, boolean pauseAway) {
+        return put(client, "/api/v1/me/tempo", Map.of("speed", speed, "maxOpen", maxOpen, "pauseAway", pauseAway));
     }
 
     private double workSpeed(long mission) {
@@ -64,7 +64,7 @@ class TempoTest extends AdminFixtures {
         Client player = player();
         JsonNode saved = tempo(player, 0.25, 5, true).body();
         assertThat(saved.get("gameSpeed").asDouble()).isEqualTo(0.25);
-        assertThat(saved.at("/tempo/maxWaiting").asInt()).isEqualTo(5);
+        assertThat(saved.at("/tempo/maxOpen").asInt()).isEqualTo(5);
         assertThat(saved.at("/tempo/pauseAway").asBoolean()).isTrue();
 
         assertThat(tempo(player, 1.1, 0, false).status()).as("keine Stufe").isEqualTo(400);
@@ -118,8 +118,9 @@ class TempoTest extends AdminFixtures {
         assertThat(run(player)).isNull();
     }
 
+    /** Auch bearbeitete Einsätze zählen, sonst wächst die Liste über die eigene Grenze hinaus. */
     @Test
-    void newMissionsWaitUntilEnoughAreHandled() {
+    void theOwnLimitCountsAllOpenMissions() {
         routing.snaps = p -> Optional.of(new RoutingClient.SnappedPoint(p.lat(), p.lon(), "Teststraße", 5));
         Client player = player();
         long vehicle = vehicle(player, station(player));
@@ -131,6 +132,12 @@ class TempoTest extends AdminFixtures {
         assertThat(missions(player)).isEqualTo(before);
 
         player.alarm(first, vehicle);
+        run(player);
+        assertThat(missions(player)).as("alarmiert ist nicht erledigt").isEqualTo(before);
+
+        db.sql("UPDATE missions SET special = 'ADMIN' WHERE id = :id").param("id", first).update();
+        run(player);
+        assertThat(missions(player)).as("Extras vom Team belegen keinen Platz").isEqualTo(before + 1);
         run(player);
         assertThat(missions(player)).isEqualTo(before + 1);
     }
