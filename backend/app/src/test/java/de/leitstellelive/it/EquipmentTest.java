@@ -389,7 +389,10 @@ class EquipmentTest extends StaffFixtures {
         built(ems, "rettungsdienst");
         long truck = bought(player, ems, "gw-san");
         long base = building(player, "seg-standort", "Ortsverband");
+        travelMillis = 50;
         for (long target : List.of(base, ems, plain)) {
+            // Erst wenn die vorige Überführung ganz vorbei ist, sonst überschreibt sie den Status gleich wieder.
+            eventually().until(() -> value("SELECT count(*) FROM jobs WHERE type LIKE 'vehicle.%' AND ref_id = :id", truck, Long.class), n -> n == 0);
             db.sql("UPDATE vehicles SET status = 2 WHERE id = :id").param("id", truck).update();
             Response moved = relocate(player, truck, target);
             assertThat(moved.status()).as("%s", moved.body()).isEqualTo(target == plain ? 409 : 200);
