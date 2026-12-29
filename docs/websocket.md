@@ -48,7 +48,7 @@ dann aktuellen Datensatz.
 | `building.updated` | persönlich | Gebäude (nach Neubau, Beginn und Ende von Bauarbeiten, Fahrzeugkauf und Verlegung, bei Änderungen an Personal, Besatzung, Dienst oder Lehrgängen, wenn Betten oder Zellen belegt oder frei werden, bei Personalwerbung und Wechsel der Besetzung, bei der Anfahrt der Freiwilligen und wenn ein Dienst beginnt oder endet) |
 | `construction.finished` | persönlich | `{ "buildingId": 3, "building": "Wache 1", "work": "Ausbaustufe 2" }`; ohne `work` ist das Gebäude selbst fertig |
 | `campaign.finished` | persönlich | `{ "buildingId": 3, "building": "Wache 1", "joined": 6, "noSpace": false }`; `noSpace`: Für weitere Leute fehlte der Platz |
-| `course.finished` | persönlich | `{ "id": 4, "training": "Gefahrgut", "participants": 3 }`; `training` ist der Name des Lehrgangs |
+| `course.finished` | persönlich | `{ "id": 4, "training": "Gefahrgut", "participants": 3, "followUp": "Zugführer", "problem": "kein Lehrsaal ist frei" }`; `training` ist der Name des Lehrgangs, `followUp` der des Folgelehrgangs, der jetzt beginnt, `problem` der Grund, warum jemand trotz gewähltem Folgelehrgang heimfährt |
 | `crew.call` | persönlich | [Einzelruf](api.md#einzelruf) in seinem neuen Stand |
 | `alliance.schools` | persönlich | `{}`; Schulen oder Lehrgänge im Verbund geändert, `GET /api/v1/alliance/schools` neu laden |
 | `aao.updated` | persönlich | alle AAO-Vorlagen in ihrer Reihenfolge (wie `aao` im Snapshot) |

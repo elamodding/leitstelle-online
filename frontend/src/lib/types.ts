@@ -661,6 +661,8 @@ export interface OpenCourse extends Pick<Course, 'id' | 'training' | 'participan
   userId: number
   organiser: string
   schoolId: number
+  typeId: number
+  extensions: string[]
   school: string
   place: string
   seats: number
@@ -728,6 +730,8 @@ export interface Member {
   courseId?: number
   /** Fahrzeug, das die Person zur Schule bringt und wieder heim. */
   tripVehicleId?: number
+  /** Folgelehrgang, den sie danach gleich an der Schule besucht. Fehlt bei der Heimfahrt. */
+  followUp?: string
   /** Beides fehlt, wenn die Laufbahn abgeschaltet ist. */
   age?: number
   rank?: string
@@ -2618,7 +2622,7 @@ export type LiveEvent =
   | { type: 'crew.call'; at: string; data: CrewCall }
   | { type: 'credits.changed'; at: string; data: { transactionId: number; credits: number; rankPoints: number; amount: number; reason: string } }
   | { type: 'rank.reached'; at: string; data: { rankId: number; reward: number } }
-  | { type: 'course.finished'; at: string; data: { id: number; training: string; participants: number } }
+  | { type: 'course.finished'; at: string; data: { id: number; training: string; participants: number; followUp?: string; problem?: string } }
   | { type: 'aao.updated'; at: string; data: AaoPreset[] }
   | { type: 'me.updated'; at: string; data: Profile }
   | { type: 'maintenance'; at: string; data: { enabled: boolean } }

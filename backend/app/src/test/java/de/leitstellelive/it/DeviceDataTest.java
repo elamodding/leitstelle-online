@@ -147,4 +147,28 @@ class DeviceDataTest extends AdminFixtures {
         String report = admin(Role.OWNER).get("/api/v1/admin/insights/devices?days=7&fresh=true").body().toString();
         assertThat(report).contains("[\"" + gpu + "\",1.0,12.0,100.0]").doesNotContain(player.name);
     }
+
+    /** Wer vor dieser Neuerung zugestimmt hat, wird noch einmal gefragt. Bis dahin sieht das Team seine Geräte nicht. */
+    @Test
+    void theTeamSeesTheDevicesOfAPlayerWhoKnowsAboutIt() {
+        Client player = player();
+        Client admin = admin(Role.OWNER);
+        String path = "/api/v1/admin/players/" + player.id + "/devices";
+        assertThat(player.get(path).status()).isEqualTo(404);
+        assertThat(admin.get(path).body().has("allowed")).as("ohne Antwort").isFalse();
+        ok(answer(player, true));
+        ok(report(player, UUID.randomUUID(), device("Testkarte", 60)));
+        assertThat(admin.get(path).body().at("/devices/0/device/gpu").asText()).isEqualTo("Testkarte");
+
+        db.sql("UPDATE device_consents SET personal = false, asked_at = now() - interval '365 days' WHERE user_id = :id").param("id", player.id).update();
+        assertThat(admin.get(path).body().get("devices")).isEmpty();
+        assertThat(player.get(PATH).body().get("devices")).as("er selbst sieht sie").hasSize(1);
+        assertThat(asks(player)).isTrue();
+        assertThat(asks(player)).isFalse();
+        ok(answer(player, true));
+        assertThat(admin.get(path).body().get("devices")).hasSize(1);
+        ok(answer(player, false));
+        assertThat(admin.get(path).body().get("devices")).isEmpty();
+        assertThat(admin.get(path).body().get("allowed").asBoolean()).isFalse();
+    }
 }

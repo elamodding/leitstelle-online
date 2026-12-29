@@ -21,6 +21,8 @@ export interface DeviceState {
   available: boolean
   /** Fehlt, solange der Spieler nicht geantwortet hat. */
   allowed?: boolean
+  /** Der Spieler weiß, dass das Team die Geräte bei seinem Konto sieht. */
+  personal: boolean
   devices: StoredDevice[]
 }
 
@@ -135,6 +137,7 @@ export async function loadDevices(account: number) {
   deviceData.state = await api.deviceData()
   // Auf einem anderen Gerät zurückgenommen, dann gilt das auch hier.
   if (!deviceData.state.allowed) forget(account)
+  return deviceData.state
 }
 
 /** Antwort auf die Frage oder den Schalter. Mit der Erlaubnis geht das erste Mal gleich etwas hinaus, die Messung folgt später. */

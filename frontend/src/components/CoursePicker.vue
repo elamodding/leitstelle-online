@@ -1,22 +1,28 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, ref, useTemplateRef, watch } from 'vue'
 import { useGame } from '@/game'
-import { carrierProblem, isAway, isHome, missingFor } from '@/lib/courses'
+import { carrierProblem, isAway, isHome, missingFor, type FollowOffer } from '@/lib/courses'
 import { formatNumber } from '@/lib/format'
 import { trainingName, usefulAt } from '@/lib/staff'
 import type { Member, Training, Vehicle } from '@/lib/types'
+import { useFollow } from '@/follow'
+import FollowChoice from './FollowChoice.vue'
 
 /** Wählt Teilnehmer für einen Lehrgang und die Fahrzeuge, die sie zur Schule bringen. `price` gilt je Person. */
-const props = defineProps<{ training: Training; members: Member[]; loaded: boolean; seats: number; price: number; busy: boolean; verb: string }>()
-const emit = defineEmits<{ submit: [ids: number[], vehicleIds: number[]] }>()
+const props = defineProps<{ training: Training; members: Member[]; loaded: boolean; seats: number; price: number; busy: boolean; verb: string; follows: FollowOffer[] }>()
+const emit = defineEmits<{ submit: [ids: number[], vehicleIds: number[], followUp?: string] }>()
 const game = useGame()
 const text = ref('')
 const selected = ref(new Set<number>())
 /** Fahrzeuge, die die Teilnehmer ihrer Wache zur Schule bringen. */
 const picked = ref(new Set<number>())
+const followUp = ref<string>()
+const follow = useTemplateRef('follow')
+const { able } = useFollow()
 function reset() {
   selected.value = new Set()
   picked.value = new Set()
+  follow.value?.reset()
 }
 watch(() => props.training.key, reset)
 defineExpose({ reset })
@@ -67,6 +73,11 @@ function pick(event: Event) {
   picked.value.add(Number(select.value))
   select.value = ''
 }
+/** Einen Folgelehrgang, den niemand der Gewählten besuchen kann, nimmt der Server nicht an. */
+const pointless = computed(() => {
+  const next = props.follows.find((o) => o.training.key === followUp.value)
+  return !!next && !able(props.training, next.training, chosen.value).length
+})
 const total = computed(() => props.price * chosen.value.length)
 
 function toggle(member: Member) {
@@ -96,9 +107,10 @@ function toggle(member: Member) {
     <p v-if="!groups.length" class="empty">{{ loaded ? 'Niemand kann gerade an diesem Lehrgang teilnehmen.' : 'Personal wird geladen …' }}</p>
   </div>
   <p v-if="waiting" class="text note">{{ waiting }} {{ waiting === 1 ? 'weiterer Person fehlt' : 'weiteren Personen fehlt' }} dafür noch: {{ requirements }}.</p>
+  <FollowChoice v-if="available.length" ref="follow" v-model="followUp" :training="training" :offers="follows" :pool="available" :chosen="chosen" />
   <slot />
   <div class="send">
-    <button class="btn btn-primary" :disabled="busy || !ready || chosen.length > seats || game.funds < total" @click="emit('submit', chosen.map((m) => m.id), carriers.map((v) => v.id))">
+    <button class="btn btn-primary" :disabled="busy || !ready || chosen.length > seats || pointless || game.funds < total" @click="emit('submit', chosen.map((m) => m.id), carriers.map((v) => v.id), followUp)">
       {{ chosen.length }} {{ chosen.length === 1 ? 'Person' : 'Personen' }} {{ verb }} ({{ formatNumber(total) }} Credits)
     </button>
   </div>

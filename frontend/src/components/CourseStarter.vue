@@ -3,11 +3,13 @@ import { computed, reactive, ref, shallowRef, watch } from 'vue'
 import { useGame } from '@/game'
 import { api } from '@/lib/api'
 import { neededTrainings, offersFor, planCourses, tripsOf, withBasics, type CoursePlan, type Offer } from '@/lib/courseplan'
-import { courseSeconds } from '@/lib/courses'
+import { courseSeconds, followsAt, followsIn } from '@/lib/courses'
 import { formatClock, formatDuration, formatNumber } from '@/lib/format'
 import { factorOf } from '@/lib/rewards'
 import type { StationNeed } from '@/lib/staffing'
 import type { Member, School } from '@/lib/types'
+import { useFollow } from '@/follow'
+import FollowOptions from './FollowOptions.vue'
 
 /** Startet alle fehlenden Lehrgänge der gewählten Wachen auf einmal. Teilnehmer, Fahrzeuge und Schule sucht das Spiel aus. */
 const props = defineProps<{ stations: StationNeed[]; members: Member[]; training?: string; reload: () => Promise<boolean> }>()
@@ -50,6 +52,20 @@ const cost = computed(() => plans.value.reduce((n, p) => n + p.cost, 0))
 const people = computed(() => plans.value.reduce((n, p) => n + p.people, 0))
 const ORIGIN = { own: '', member: 'Schule eines Mitglieds', global: 'Schule für alle' } as const
 const offerText = (o: Offer) => `${o.name}${ORIGIN[o.kind] ? ` (${ORIGIN[o.kind]})` : ''}: ${formatNumber(o.price)} Credits je Person`
+/** Danach gleich weiter, je Lehrgang. Ohne Eintrag fahren alle heim. */
+const { able, groups: followGroups } = useFollow()
+const next = reactive<Record<string, string>>({})
+const learners = (p: CoursePlan) => p.courses.flatMap((c) => c.groups.flatMap((g) => g.people))
+function follows(p: CoursePlan) {
+  if (!p.offer) return []
+  const id = p.offer.schoolId
+  if (p.offer.kind === 'global') return followsIn(sources.value.global.find((s) => s.id === id)?.plans ?? [], game.trainings)
+  const school = [...sources.value.own, ...sources.value.members].find((s) => s.id === id)
+  return school ? followsAt(school, game.buildingType.get(school.typeId), game.trainings, p.offer.fee) : []
+}
+const afterwards = (p: CoursePlan) => followGroups(p.training, follows(p), learners(p))
+const followOf = (p: CoursePlan) => afterwards(p).flatMap((g) => g.offers).find((o) => o.training.key === next[p.training.key])
+const staying = (p: CoursePlan) => able(p.training, followOf(p)!.training, learners(p)).length
 const persons = (n: number) => `${n} ${n === 1 ? 'Person' : 'Leute'}`
 const seconds = (p: CoursePlan) => courseSeconds(p.training, game.limits.courseFactor, factorOf(game.world.rewards, 'TRAINING', game.now))
 const stationsOf = (p: CoursePlan) => p.courses.flatMap((c, i) => c.groups.map((g) => ({ ...g, course: i })))
@@ -68,10 +84,13 @@ async function start() {
   for (const { plan, course, groups } of jobs) {
     const ids = groups.flatMap((g) => g.people.map((m) => m.id))
     const vehicleIds = groups.flatMap((g) => g.carriers.map((v) => v.id))
+    const follow = followOf(plan)?.training
+    // In einem von mehreren Lehrsälen kann niemand sitzen, der weitermachen darf. Dort geht es einfach heim.
+    const followUp = follow && able(plan.training, follow, groups.flatMap((g) => g.people)).length ? follow.key : undefined
     // Ein Lehrgang, der nicht klappt, hält die anderen nicht auf. Den Grund zeigt die Meldung.
     const ok = await game.attempt(async () => {
-      const building = await (course.room.courseId ? api.joinCourse(course.room.courseId, ids, vehicleIds)
-        : api.startCourse(course.offer.schoolId, { training: plan.training.key, ids, vehicleIds, waitMinutes: 0, shared: false, fee: course.offer.fee }))
+      const building = await (course.room.courseId ? api.joinCourse(course.room.courseId, ids, vehicleIds, followUp)
+        : api.startCourse(course.offer.schoolId, { training: plan.training.key, ids, vehicleIds, waitMinutes: 0, shared: false, fee: course.offer.fee, followUp }))
       if (building) game.apply({ type: 'building.updated', at: '', data: building })
       return true
     })
@@ -103,7 +122,7 @@ async function start() {
         <span class="muted">Dauer {{ formatDuration(seconds(p)) }}</span>
         <span v-if="p.people" class="sum">{{ persons(p.people) }}, {{ formatNumber(p.cost) }} Credits</span>
       </div>
-      <p v-if="before(p.training.key)" class="basis">Grundlage für {{ before(p.training.key) }}. Ist der Lehrgang vorbei, startest du hier den nächsten.</p>
+      <p v-if="before(p.training.key)" class="basis">Grundlage für {{ before(p.training.key) }}. {{ afterwards(p).length ? 'Mit einem Folgelehrgang geht es danach gleich weiter, sonst startest du hier später den nächsten.' : 'Ist der Lehrgang vorbei, startest du hier den nächsten.' }}</p>
       <template v-if="!choice.off.has(p.training.key)">
         <label v-if="p.offer" class="school">Schule
           <select class="input" :value="p.offer.key" :disabled="busy" @change="choice.school[p.training.key] = ($event.target as HTMLSelectElement).value">
@@ -111,6 +130,13 @@ async function start() {
           </select>
         </label>
         <p v-else class="lack">Dafür hat gerade keine Schule Platz. Baue eine passende Schule, warte auf einen freien Lehrsaal oder frage deinen Verbund.</p>
+        <label v-if="p.people && afterwards(p).length" class="school">Nach dem Lehrgang
+          <select class="input" :value="followOf(p)?.training.key ?? ''" :disabled="busy" @change="next[p.training.key] = ($event.target as HTMLSelectElement).value">
+            <option value="">Heimfahrt: zurück zur Wache</option>
+            <FollowOptions :groups="afterwards(p)" />
+          </select>
+          <span v-if="followOf(p)" class="muted">{{ staying(p) === 1 ? '1 Person bleibt' : `${staying(p)} Leute bleiben` }} vor Ort. Die {{ formatNumber(followOf(p)!.price * staying(p)) }} Credits dafür bezahlst du erst, wenn der Folgelehrgang beginnt.</span>
+        </label>
         <ul v-if="p.people || skipped(p).length">
           <li v-for="g in stationsOf(p)" :key="`${g.course}-${g.station.id}`">
             <label><input type="checkbox" checked :disabled="busy" @change="toggle(`${p.training.key}|${g.station.id}`)" /><b>{{ g.station.building.name }}</b></label>

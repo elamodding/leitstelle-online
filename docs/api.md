@@ -135,7 +135,7 @@ Passwort: mindestens 10 Zeichen, höchstens 72 Bytes. Im Wartungsmodus gesperrt.
 | `POST /api/v1/creator/ask` | `{ "ask" }`: ob das Spiel jetzt nach einem Code fragt. Zählt mit, nur für vor Version 0.45.0 Registrierte |
 | `DELETE /api/v1/creator/ask` | nicht mehr fragen |
 | `POST /api/v1/discord/reminder` | `{ "ask" }`: ob das Spiel jetzt an das Verknüpfen mit Discord erinnert. Merkt sich den Zeitpunkt |
-| `GET /api/v1/me/device-data` | technische Daten der eigenen Geräte: `available` (das Team fragt danach und die Datenschutzerklärung ist veröffentlicht), `allowed` (fehlt ohne Antwort), `devices` (`id`, `device`, `seenAt`) |
+| `GET /api/v1/me/device-data` | technische Daten der eigenen Geräte: `available` (das Team fragt danach und die Datenschutzerklärung ist veröffentlicht), `allowed` (fehlt ohne Antwort), `personal` (bei der Antwort war bekannt, dass das Team die Geräte beim Konto sieht), `devices` (`id`, `device`, `seenAt`) |
 | `POST /api/v1/me/device-data/question` | `{ "ask" }`: ob das Spiel jetzt nach der Erlaubnis fragt. Merkt sich den Zeitpunkt. Nach einer Antwort nie wieder, sonst frühestens nach 14 Tagen |
 | `PUT /api/v1/me/device-data` | `{ "allowed" }`, Antwort wie `GET`. `false` löscht alle gespeicherten Geräte. Erlauben bei abgeschalteter Funktion: 409 |
 | `PUT /api/v1/me/device-data/{id}` | ein Gerät melden, `id` ist eine zufällige UUID: `kind` (`COMPUTER`, `TABLET`, `PHONE`), `system`, `browser`, `gpu`, `cores`, `memoryGb`, `width`, `height`, `ratio`, `quality`, `fps`. `gpu`, `cores`, `memoryGb` und `fps` dürfen fehlen. Ohne Erlaubnis: 409. Höchstens zehn Geräte, das älteste fällt weg |
@@ -793,7 +793,7 @@ Das gesamte eigene Personal.
 ```
 
 `vehicleId` ist das fest zugeteilte Fahrzeug; die Zuteilung bleibt während eines Lehrgangs bestehen. `course`
-und `courseEndsAt` sind nur während eines Lehrgangs gesetzt. `tripVehicleId` ist das Fahrzeug, das die Person zur Schule bringt und
+und `courseEndsAt` sind nur während eines Lehrgangs gesetzt. `followUp` ist der gewählte Folgelehrgang und fehlt bei der Heimfahrt. `tripVehicleId` ist das Fahrzeug, das die Person zur Schule bringt und
 wieder heim. Solange eines von beiden gesetzt ist, zählt sie nicht zur Besatzung.
 
 ### Personalwerbung
@@ -904,8 +904,10 @@ Meldet in der Schule `{id}` einen Lehrgang an und schickt die Fahrzeuge los. Ant
 Spielers 204.
 
 ```json
-{ "training": "gefahrgut", "ids": [31, 32], "vehicleIds": [11], "waitMinutes": 0, "shared": false, "fee": 500 }
+{ "training": "gefahrgut", "ids": [31, 32], "vehicleIds": [11], "waitMinutes": 0, "shared": false, "fee": 500, "followUp": "zugfuehrer" }
 ```
+
+`followUp` ist der [Folgelehrgang](#folgelehrgang) und darf fehlen, dann fahren alle danach heim.
 
 `fee` ist die angezeigte Gebühr je Teilnehmer. Ist sie inzwischen höher, kommt 409. Ohne das Feld entfällt die Prüfung.
 
@@ -918,7 +920,7 @@ Die Schule ist eine eigene, eine des Verbunds oder eine mit freigegebenen Lehrs�
 Teilnehmer dazu. Teilnehmer können von verschiedenen eigenen Wachen der
 Organisation des Lehrgangs kommen. Jeder zahlt `cost` aus dem eigenen Guthaben, auch in Verbundsschulen; deren
 Lehrsäle teilen sich alle Mitglieder. Der Lehrgang dauert `durationMinutes` in Echtzeit, multipliziert mit `trainings.durationFactor`;
-die Spielgeschwindigkeit wirkt nicht darauf. Danach haben die Teilnehmer die Ausbildung und fahren heim.
+die Spielgeschwindigkeit wirkt nicht darauf. Danach haben die Teilnehmer die Ausbildung und fahren heim oder bleiben zum [Folgelehrgang](#folgelehrgang).
 
 Unbekannter Lehrgang, falsche Schule, kein Fahrzeug oder Teilnehmerzahl außerhalb von 1 bis `seats`: 400. Fremde Schule oder
 Person, fremdes Fahrzeug, Person einer anderen Organisation: 404. Alle Lehrsäle belegt, Person schon in einem Lehrgang oder mit
@@ -927,13 +929,25 @@ nicht: 409.
 
 | Aufruf | Wirkung |
 |---|---|
-| `POST /api/v1/courses/{id}/participants` | `{ "ids": [33], "vehicleIds": [12] }`: eigene Leute dazusetzen, solange der Lehrgang nicht begonnen hat. 409, wenn der Weg länger dauert |
+| `POST /api/v1/courses/{id}/participants` | `{ "ids": [33], "vehicleIds": [12], "followUp": "zugfuehrer" }`: eigene Leute dazusetzen, solange der Lehrgang nicht begonnen hat. 409, wenn der Weg länger dauert |
 | `POST /api/v1/courses/{id}/start` | Der Veranstalter beginnt sofort statt zu warten. Antwort: Gebäude. 409, solange ein Fahrzeug unterwegs ist oder wenn der Unterricht schon läuft |
 | `DELETE /api/v1/courses/{id}` | vor Beginn: Der Veranstalter sagt ab, andere melden nur ihre Leute ab. Alle Beteiligten bekommen ihr Geld zurück, die Fahrzeuge kehren um |
+| `PUT /api/v1/courses/{id}/follow-up` | `{ "training": "zugfuehrer" }`: Folgelehrgang für alle eigenen Leute in diesem Lehrgang, die ihn besuchen können, `null` für die Heimfahrt. Geht bis zum Ende des Unterrichts. 400, wenn die Schule ihn nicht anbietet, 404 ohne eigene Leute, 409, wenn ihn niemand besuchen kann |
 | `PUT /api/v1/buildings/{id}/sharing` | `{ "rooms": 2, "fee": 500 }`: Lehrsäle der eigenen Schule für den Verbund freigeben. `limits.courseSharing` sagt, ob das geht, `limits.courseMaxFee` nennt die Höchstgebühr |
 | `POST /api/v1/courses/{id}/share` | Der Veranstalter öffnet einen Lehrgang vor dem Beginn nachträglich für seinen Verbund |
-| `GET /api/v1/alliance/courses` | alle offenen Lehrgänge des Verbunds, auch die eigenen: `id`, `training`, `userId`, `organiser`, `schoolId`, `school`, `place`, `participants`, `seats`, `startsAt`, `endsAt`, `price` je Teilnehmer für den Anfragenden |
+| `GET /api/v1/alliance/courses` | alle offenen Lehrgänge des Verbunds, auch die eigenen: `id`, `training`, `userId`, `organiser`, `schoolId`, `typeId`, `extensions`, `school`, `place`, `participants`, `seats`, `startsAt`, `endsAt`, `price` je Teilnehmer für den Anfragenden |
 | `GET /api/v1/alliance/schools` | Schulen anderer Mitglieder mit freigegebenen Lehrsälen oder offenen Lehrgängen, Felder wie beim Gebäude, dazu `owner` |
+
+### Folgelehrgang
+
+Am Ende eines Lehrgangs bleiben Leute mit `followUp` (Feld im [Personal](#get-apiv1personnel)) an der Schule und beginnen sofort den nächsten. Eine Ausbildung, die er
+voraussetzt, darf der laufende Lehrgang gerade erst vermitteln. Alle, die an dieser Schule denselben Folgelehrgang gewählt haben, sitzen zusammen in einem
+Lehrsaal. An einer globalen Schule geht es mit dem nächsten Termin mit genug Plätzen weiter.
+
+- Bezahlt wird erst beim Beginn, höchstens der Preis zum Zeitpunkt der Wahl
+- Reichen die Credits nicht, ist kein Lehrsaal frei, ist er teurer geworden oder gibt es ihn dort nicht mehr, fahren die Leute heim. `course.finished` nennt den Grund
+- Ein Fahrzeug wartet, solange noch jemand von seinen Leuten an der Schule lernt. Wer nicht weiterlernt, wartet mit
+- Die Wahl gilt für einen Folgelehrgang. Danach lässt sich der nächste wählen
 
 ### Globale Schulen
 
@@ -2218,6 +2232,7 @@ Höchstens 2000 Einsätze je Auftrag, Vielecke mit 3 bis 200 Punkten. Keine Empf
 | `GET /players/counts?q=` | `PLAYERS_VIEW` | Treffer je `filter`: `{ "ALL": 120, "ONLINE": 7, … }` |
 | `GET /players/{id}` | `PLAYERS_VIEW` | `online`, `account`, `alliance`, `buildings`, `vehicles`, `personnel`, `missions`, `transactions`, `logins` (30), `related` (gleiche IP), `warnings` (`id`, `adminName`, `reason`, `createdAt`) |
 | `GET /players/{id}/transactions?before=&q=&sign=` | `PLAYERS_VIEW` | Kontoauszug, 50 je Abruf; `before`: nur ältere als diese Nummer, `q`: Teil des Grunds, `sign`: `1` Einnahmen, `-1` Ausgaben |
+| `GET /players/{id}/devices` | `PLAYERS_VIEW` | technische Daten seiner Geräte, Aufbau wie `GET /api/v1/me/device-data`. `devices` ist leer, solange `personal` fehlt |
 | `GET /players/{id}/balance` | `PLAYERS_VIEW` | `spans` (`days`, `income`, `expense` für 1, 7 und 30 Tage), `parts` (`label`, `income`, `expense`, `count` der letzten 30 Tage) |
 | `GET /players/{id}/state` | `PLAYERS_VIEW` | Snapshot wie `GET /api/v1/state` (Leseansicht), aber ohne geflüsterte Nachrichten |
 | `PUT /players/{id}/social` | `PLAYERS_MONEY` | `{ "social": true }`: Social-Media-Account ein oder aus, 409 bei Verbundsleitungen und in der Übungsstadt |

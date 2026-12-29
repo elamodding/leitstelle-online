@@ -390,9 +390,11 @@ export const api = {
   dismiss: (buildingId: number, ids: number[]) =>
     request<void>('POST', `/api/v1/buildings/${buildingId}/personnel/dismiss`, { ids }),
   /** Ohne Antwort, wenn die Schule einem anderen Mitglied gehört. */
-  startCourse: (schoolId: number, course: { training: string; ids: number[]; vehicleIds: number[]; waitMinutes: number; shared: boolean; fee?: number }) =>
+  startCourse: (schoolId: number, course: { training: string; ids: number[]; vehicleIds: number[]; waitMinutes: number; shared: boolean; fee?: number; followUp?: string }) =>
     request<Building | undefined>('POST', `/api/v1/buildings/${schoolId}/courses`, course),
-  joinCourse: (id: number, ids: number[], vehicleIds: number[]) => request<Building | undefined>('POST', `/api/v1/courses/${id}/participants`, { ids, vehicleIds }),
+  joinCourse: (id: number, ids: number[], vehicleIds: number[], followUp?: string) => request<Building | undefined>('POST', `/api/v1/courses/${id}/participants`, { ids, vehicleIds, followUp }),
+  /** Folgelehrgang für die eigenen Leute, ohne `training` fahren sie heim. */
+  followUp: (id: number, training?: string) => request<void>('PUT', `/api/v1/courses/${id}/follow-up`, { training: training ?? null }),
   beginCourse: (id: number) => request<Building>('POST', `/api/v1/courses/${id}/start`),
   leaveCourse: (id: number) => request<Building | undefined>('DELETE', `/api/v1/courses/${id}`),
   shareSchool: (id: number, rooms: number, fee: number) => request<Building>('PUT', `/api/v1/buildings/${id}/sharing`, { rooms, fee }),

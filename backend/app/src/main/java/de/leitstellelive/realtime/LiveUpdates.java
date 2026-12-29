@@ -471,8 +471,14 @@ class LiveUpdates {
 
     @TransactionalEventListener(fallbackExecution = true)
     void on(CourseFinished e) {
-        send(e.userId(), "course.finished", Map.of("id", e.courseId(), "training", e.training(),
-                "participants", e.participants()));
+        Map<String, Object> data = new HashMap<>(Map.of("id", e.courseId(), "training", e.training(), "participants", e.participants()));
+        if (e.followUp() != null) {
+            data.put("followUp", e.followUp());
+        }
+        if (e.problem() != null) {
+            data.put("problem", e.problem());
+        }
+        send(e.userId(), "course.finished", data);
     }
 
     @TransactionalEventListener(fallbackExecution = true)

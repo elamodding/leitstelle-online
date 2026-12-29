@@ -53,11 +53,11 @@ export interface StaffingData {
   minBreathing: number
 }
 
-function gapsOf(required: Record<string, number>, members: Member[], trainings: Training[]): Gap[] {
+export function gapsOf(required: Record<string, number>, members: Member[], trainings: Training[]): Gap[] {
   const present = countTrainings(members)
   return Object.entries(required).flatMap(([key, count]) => {
     const missing = count - (present[key] ?? 0)
-    return missing > 0 ? [{ key, name: trainingName(key, trainings), missing, learning: members.filter((m) => m.course === key).length }] : []
+    return missing > 0 ? [{ key, name: trainingName(key, trainings), missing, learning: members.filter((m) => m.course === key || m.followUp === key).length }] : []
   }).sort((a, b) => b.missing - a.missing || a.name.localeCompare(b.name, 'de'))
 }
 

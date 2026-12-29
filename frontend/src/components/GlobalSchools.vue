@@ -2,13 +2,14 @@
 import { computed, ref } from 'vue'
 import { useGame } from '@/game'
 import { api } from '@/lib/api'
-import { isOpen, ownIn } from '@/lib/courses'
+import { followsIn, isOpen, ownIn } from '@/lib/courses'
 import { formatClock, formatDuration, formatNumber, formatSpan } from '@/lib/format'
 import { trainingName } from '@/lib/staff'
 import type { GlobalSession } from '@/lib/types'
 import { useStaff } from '@/staff'
 import BaseDialog from './BaseDialog.vue'
 import CoursePicker from './CoursePicker.vue'
+import FollowSelect from './FollowSelect.vue'
 
 /** Schulen des Teams. Ihre Lehrgänge beginnen von selbst, jeder Platz kostet Credits. */
 const props = defineProps<{ start?: number }>()
@@ -22,6 +23,7 @@ const joining = ref<number>()
 
 const schools = computed(() => game.world.globalSchools)
 const school = computed(() => schools.value.find((s) => s.id === chosen.value) ?? schools.value[0])
+const follows = computed(() => (school.value?.active ? followsIn(school.value.plans, game.trainings) : []))
 const own = (c: GlobalSession) => ownIn(c, members.value).length
 /** Offene Termine und alles, wo eigene Leute sitzen. Je Lehrgang reicht der nächste, spätere öffnen sich bei Bedarf. */
 const rows = computed(() => {
@@ -74,6 +76,7 @@ async function run(action: () => Promise<unknown>, done: string) {
             <strong>{{ name }}</strong>
             <span v-if="mine" class="badge">{{ mine }} von dir</span>
             <span class="muted">Dauer {{ formatSpan(length(course)) }} · {{ course.participants }} von {{ course.seats }} Plätzen belegt</span>
+            <FollowSelect v-if="mine" class="after" :course-id="course.id" :training="course.training" :offers="follows" :members="members" @changed="reload" />
           </div>
           <div class="when">
             <template v-if="open"><b>Beginn {{ formatClock(course.startsAt) }} Uhr</b><span class="muted">in {{ formatDuration(secondsTo(course.startsAt)) }}</span></template>
@@ -87,8 +90,8 @@ async function run(action: () => Promise<unknown>, done: string) {
         </div>
         <div v-if="joining === course.id && training" class="picker">
           <p>{{ training.description }}</p>
-          <CoursePicker :training="training" :members="members" :loaded="loaded" :seats="course.seats - course.participants" :price="course.price" :busy="busy" verb="anmelden" @submit="(ids, vehicles) => run(() => api.joinCourse(course.id, ids, vehicles), 'Angemeldet, deine Leute sind unterwegs')">
-            <p class="muted hint">Das Fahrzeug bringt alle zur Schule, wartet dort und fährt sie danach heim. Dauert der Weg länger als bis zum Beginn, kommen deine Leute in den nächsten passenden Termin. Bis zum Beginn kannst du kostenlos abmelden.</p>
+          <CoursePicker :training="training" :members="members" :loaded="loaded" :seats="course.seats - course.participants" :price="course.price" :busy="busy" :follows="follows" verb="anmelden" @submit="(ids, vehicles, followUp) => run(() => api.joinCourse(course.id, ids, vehicles, followUp), 'Angemeldet, deine Leute sind unterwegs')">
+            <p class="muted hint">Das Fahrzeug bringt alle zur Schule, wartet dort und fährt sie am Ende heim. Ein Folgelehrgang beginnt hier zum nächsten festen Termin, so lange bleiben alle an der Schule. Dauert der Weg länger als bis zum Beginn, kommen deine Leute in den nächsten passenden Termin. Bis zum Beginn kannst du kostenlos abmelden.</p>
           </CoursePicker>
         </div>
       </article>
@@ -112,6 +115,7 @@ article.mine { box-shadow: inset 4px 0 0 var(--text); background: var(--surface-
 .what { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
 .what strong { color: #fff; font: 700 18px/1.2 var(--font-head); }
 .what .muted { flex-basis: 100%; }
+.after { flex-basis: 100%; }
 .badge { padding: 0 7px; border-radius: var(--radius); background: var(--text); color: #1c1c1d; font-size: 13px; font-weight: 600; }
 .when, .price { display: grid; font-variant-numeric: tabular-nums; }
 .when .muted, .price .muted { font-size: 13px; }

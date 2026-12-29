@@ -2,6 +2,14 @@
 
 Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 
+## 0.114.0
+
+- **Technische Daten je Spieler:** Auf der Seite eines Spielers gibt es den Reiter „Technische Daten“ mit allen gespeicherten Geräten. Nötig ist das Recht „Spieler ansehen“. Hat der Spieler nicht zugestimmt oder fragt das Spiel gerade nicht, steht dort der Grund
+- **Neue Zustimmung:** Bisher hieß es in der Frage, das Team sehe nur Zahlen über alle zusammen. Wer schon zugestimmt hat, wird deshalb noch einmal gefragt. Bis dahin zählen seine Geräte nur in den Statistiken mit und fehlen auf seiner Seite
+- **Datenschutzerklärung:** Der erzeugte Text ist angepasst. Habt ihr einen eigenen Text veröffentlicht, ergänzt dort vor dem Update, dass das Team die Daten beim Konto mit dem Spielernamen sieht
+- **Folgelehrgang oder Heimfahrt:** Personal kann nach einem Lehrgang gleich an der Schule weiterlernen. Preise, Dauer und Zahl der Lehrsäle gelten wie bei jedem anderen Lehrgang, neue Einstellungen gibt es dafür nicht. Beendet ihr Lehrgänge von Hand, beginnen gewählte Folgelehrgänge ebenfalls sofort
+- **Migrationen V178 und V179** laufen automatisch
+
 ## 0.113.0
 
 - **Technische Daten der Geräte:** Jeder Spieler wird einmal gefragt, ob das Spiel Grafikkarte, Prozessorkerne, Arbeitsspeicher und Ähnliches speichern darf. Ohne Ja wird nichts gespeichert. **Die Frage erscheint erst, wenn ihr die Datenschutzerklärung veröffentlicht habt:** im Admin-Bereich unter „Impressum und Datenschutz“, Haken ganz unten

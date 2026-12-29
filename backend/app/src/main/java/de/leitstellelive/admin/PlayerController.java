@@ -9,6 +9,7 @@ import static de.leitstellelive.admin.Permission.PLAYERS_VIEW;
 import de.leitstellelive.admin.AuditService.Target;
 import de.leitstellelive.admin.PlayerService.Account;
 import de.leitstellelive.core.ApiException;
+import de.leitstellelive.devices.DeviceData;
 import de.leitstellelive.economy.EconomyService;
 import de.leitstellelive.insights.PlayerMoney;
 import de.leitstellelive.system.SnapshotService;
@@ -108,9 +109,10 @@ public class PlayerController {
     private final AuditService audit;
     private final SocialAccounts social;
     private final PlayerMoney money;
+    private final DeviceData devices;
 
     PlayerController(PlayerService players, UserService users, EconomyService economy, InboxService inbox,
-                     SnapshotService snapshots, AuditService audit, SocialAccounts social, PlayerMoney money) {
+                     SnapshotService snapshots, AuditService audit, SocialAccounts social, PlayerMoney money, DeviceData devices) {
         this.players = players;
         this.users = users;
         this.economy = economy;
@@ -119,6 +121,7 @@ public class PlayerController {
         this.audit = audit;
         this.social = social;
         this.money = money;
+        this.devices = devices;
     }
 
     @GetMapping
@@ -155,6 +158,13 @@ public class PlayerController {
     @Requires(PLAYERS_VIEW)
     PlayerMoney.Balance balance(@PathVariable long id) {
         return money.of(id);
+    }
+
+    /** Technische Daten seiner Geräte, soweit er das erlaubt hat. */
+    @GetMapping("/{id}/devices")
+    @Requires(PLAYERS_VIEW)
+    DeviceData.State devices(@PathVariable long id) {
+        return devices.forTeam(id);
     }
 
     /** Spielstand wie ihn der Spieler sieht, für „Als Spieler ansehen“. Geflüstertes bleibt privat. */
