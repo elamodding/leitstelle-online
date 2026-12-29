@@ -89,8 +89,10 @@ class DiscordAllianceChat {
             }
             db.sql("UPDATE chat_messages SET discord_message = NULL WHERE id = :id").param("id", gone.id).update();
         }
-        List<Line> lines = db.sql("SELECT c.id, p.discord_id, u.name, c.text" + from + "JOIN users u ON u.id = c.user_id WHERE c.discord_message IS NULL "
-                        + "AND c.deleted_by IS NULL AND c.recipient_id IS NULL AND c.created_at > now() - interval '1 day' ORDER BY c.id LIMIT :limit")
+        // Reihum aus jedem Verbund, sonst hielte ein Kanal, in den der Bot nicht schreiben darf, alle anderen auf.
+        List<Line> lines = db.sql("SELECT id, discord_id, name, text FROM (SELECT c.id, p.discord_id, u.name, c.text, "
+                        + "row_number() OVER (PARTITION BY c.alliance_id ORDER BY c.id) AS turn" + from + "JOIN users u ON u.id = c.user_id WHERE c.discord_message IS NULL "
+                        + "AND c.deleted_by IS NULL AND c.recipient_id IS NULL AND c.created_at > now() - interval '1 day') x ORDER BY turn, id LIMIT :limit")
                 .param("limit", BATCH).query((rs, i) -> new Line(rs.getLong(1), rs.getLong(2), rs.getString(3), rs.getString(4))).list();
         int sent = 0;
         for (Line line : lines) {

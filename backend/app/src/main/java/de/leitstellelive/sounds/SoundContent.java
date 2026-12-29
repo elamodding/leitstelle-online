@@ -40,7 +40,8 @@ public record SoundContent(Map<String, Sound> sounds, Map<String, Sound> horns) 
         Map<String, Sound> result = new TreeMap<>();
         (part == null ? Map.<String, Sound>of() : part).forEach((key, sound) -> {
             if (!keys.contains(key)) {
-                throw ApiException.badRequest("Das Pack enthält einen Ton für etwas, das es nicht gibt.");
+                // Das Team kann ein Fahrzeug gelöscht haben, daran soll das ganze Pack nicht scheitern.
+                return;
             }
             if (sound == null || sound.file == null || !files.contains(sound.file)) {
                 throw ApiException.conflict("Einen der Töne gibt es nicht mehr. Bitte wähle einen anderen.");

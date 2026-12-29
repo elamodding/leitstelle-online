@@ -253,7 +253,7 @@ public class MissionDevelopment {
     }
 
     private List<Vehicle> onSite(long missionId) {
-        return vehicles.ofMission(missionId).stream().filter(Vehicle::atScene).toList();
+        return vehicles.atScene(missionId);
     }
 
     /** Bei Großlagen zählen die Fahrzeuge aller Mitglieder, bei globalen die aller aktiven Spieler, sonst nur die des Besitzers. */

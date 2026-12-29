@@ -1052,8 +1052,10 @@ class DiscordAlliances {
         });
     }
 
+    /** Ohne Wirkung auf die Darstellung, auch keine Links mit falscher Aufschrift. */
     static String plain(String text) {
-        return MarkdownSanitizer.escape(text);
+        // Stünde davor schon ein Backslash, höbe er den eigenen wieder auf.
+        return MarkdownSanitizer.escape(text).replaceAll("(\\\\*)\\[", "$1$1\\\\[");
     }
 
     private static String number(long value) {

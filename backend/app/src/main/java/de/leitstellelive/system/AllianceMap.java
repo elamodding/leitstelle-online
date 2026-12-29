@@ -1,15 +1,21 @@
 package de.leitstellelive.system;
 
-import java.util.Set;
 import de.leitstellelive.alliances.Memberships;
 import de.leitstellelive.buildings.BuildingService.MemberBuilding;
 import de.leitstellelive.buildings.BuildingService;
 import de.leitstellelive.content.Catalog.EquipmentKind;
 import de.leitstellelive.content.Catalog;
 import de.leitstellelive.core.GameSettings;
+import de.leitstellelive.routing.Route;
 import de.leitstellelive.vehicles.VehicleRepository.Vehicle;
 import de.leitstellelive.vehicles.VehicleRepository;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.springframework.stereotype.Component;
@@ -21,6 +27,19 @@ public class AllianceMap {
     /** @param vehicles unterwegs oder in einem Einsatz des Verbunds, außerhalb davon nur mit dem, was die Karte zeigt */
     public record View(List<MemberBuilding> buildings, List<Vehicle> vehicles) {
     }
+
+    private record Slim(long version, Route route) {
+    }
+
+    /** So viele Strecken zu höchstens 500 Punkten bleiben im Speicher, zusammen unter 50 Megabyte. */
+    private static final int KEPT_ROUTES = 1500;
+
+    private final Map<Long, Slim> routes = Collections.synchronizedMap(new LinkedHashMap<>(16, 0.75f, true) {
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<Long, Slim> eldest) {
+            return size() > KEPT_ROUTES;
+        }
+    });
 
     private final BuildingService buildings;
     private final VehicleRepository vehicles;
@@ -39,14 +58,52 @@ public class AllianceMap {
 
     public View of(long userId) {
         Set<Long> globals = vehicles.openGlobals();
-        List<Vehicle> shared = vehicles.ofComrades(userId).stream()
+        List<Vehicle> shared = withRoutes(vehicles.ofComrades(userId)).stream()
                 .map(v -> globals.contains(v.missionId()) ? forEveryone(v) : v.shared()).toList();
         if (!active()) {
             return new View(List.of(), shared);
         }
         return new View(buildings.ofComrades(userId), Stream.concat(shared.stream(),
-                vehicles.movingOfComrades(userId).stream().map(this::onMap)).collect(Collectors.toMap(Vehicle::id, v -> v, (a, b) -> a))
+                withRoutes(vehicles.movingOfComrades(userId)).stream().map(this::onMap)).collect(Collectors.toMap(Vehicle::id, v -> v, (a, b) -> a))
                 .values().stream().toList());
+    }
+
+    /**
+     * Dasselbe Fahrzeug mit der Strecke für die Karten der anderen. Sie zu vereinfachen kostet Rechenzeit und hängt nur an der Version
+     * des Fahrzeugs, deshalb wird sie einmal berechnet und nicht für jeden Zuschauer neu.
+     */
+    public Vehicle slim(Vehicle vehicle) {
+        Slim known = routes.get(vehicle.id());
+        if (known == null || known.version != vehicle.version()) {
+            known = new Slim(vehicle.version(), vehicle.shared().route());
+            routes.put(vehicle.id(), known);
+        }
+        return vehicle.withRoute(known.route);
+    }
+
+    /**
+     * Ergänzt die Strecken. Gelesen werden nur die, die noch nicht bekannt sind. Wer inzwischen nicht mehr beim selben Einsatz ist,
+     * fehlt: Ob ein Spieler ihn sehen darf, wurde am alten Stand geprüft, und die Änderung kommt ohnehin als Meldung.
+     */
+    private List<Vehicle> withRoutes(List<Vehicle> brief) {
+        Map<Long, Vehicle> result = new LinkedHashMap<>();
+        List<Long> unknown = new ArrayList<>();
+        for (Vehicle vehicle : brief) {
+            Slim known = routes.get(vehicle.id());
+            boolean fits = known != null && known.version == vehicle.version();
+            result.put(vehicle.id(), fits ? vehicle.withRoute(known.route) : vehicle);
+            if (!fits) {
+                unknown.add(vehicle.id());
+            }
+        }
+        if (!unknown.isEmpty()) {
+            Map<Long, Vehicle> now = vehicles.findAll(unknown).stream().collect(Collectors.toMap(Vehicle::id, v -> v));
+            unknown.forEach(id -> result.computeIfPresent(id, (k, old) -> {
+                Vehicle vehicle = now.get(id);
+                return vehicle == null || !Objects.equals(vehicle.missionId(), old.missionId()) ? null : slim(vehicle);
+            }));
+        }
+        return List.copyOf(result.values());
     }
 
     /** Von der Ausrüstung sind nur Anhänger auf der Karte zu sehen. */

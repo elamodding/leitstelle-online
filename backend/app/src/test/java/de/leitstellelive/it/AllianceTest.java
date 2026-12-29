@@ -566,4 +566,16 @@ class AllianceTest extends AllianceFixtures {
         assertThat(alone.get("chat")).isEmpty();
         assertThat(alone.get("allianceRadio")).isEmpty();
     }
+
+    @Test
+    void whoIsMutedWritesNowhereInTheAlliance() {
+        Client leader = settled();
+        long alliance = found(leader);
+        Client applicant = settled();
+        db.sql("UPDATE users SET muted_until = now() + interval '1 day' WHERE id IN (:ids)").param("ids", java.util.List.of(leader.id, applicant.id)).update();
+        assertThat(leader.send("PUT", "/api/v1/alliance/notice", Map.of("text", "Hallo"), true).status()).isEqualTo(403);
+        assertThat(found(applicant, allianceName(), tag()).status()).isEqualTo(403);
+        assertThat(applicant.post("/api/v1/alliances/" + alliance + "/application", Map.of("text", "Nehmt mich")).status()).isEqualTo(403);
+        ok(applicant.post("/api/v1/alliances/" + alliance + "/application", Map.of("text", "")));
+    }
 }

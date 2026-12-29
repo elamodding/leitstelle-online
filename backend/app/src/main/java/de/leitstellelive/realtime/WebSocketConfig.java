@@ -6,6 +6,8 @@ import java.util.List;
 import de.leitstellelive.users.SessionUser;
 import de.leitstellelive.admin.Permission;
 import de.leitstellelive.admin.AdminAccess;
+import de.leitstellelive.admin.AdminDevices;
+import java.util.Map;
 import java.util.Set;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.context.annotation.Bean;
@@ -19,10 +21,14 @@ import org.springframework.messaging.simp.config.MessageBrokerRegistry;
 import org.springframework.messaging.simp.stomp.StompCommand;
 import org.springframework.messaging.simp.stomp.StompHeaderAccessor;
 import org.springframework.messaging.support.ChannelInterceptor;
-import org.springframework.scheduling.TaskScheduler;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
 import org.springframework.web.socket.CloseStatus;
+import org.springframework.web.socket.WebSocketHandler;
 import org.springframework.web.socket.WebSocketSession;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.http.server.ServerHttpRequest;
+import org.springframework.http.server.ServerHttpResponse;
+import org.springframework.http.server.ServletServerHttpRequest;
 import org.springframework.web.socket.config.annotation.EnableWebSocketMessageBroker;
 import org.springframework.web.socket.config.annotation.StompEndpointRegistry;
 import org.springframework.web.socket.config.annotation.WebSocketMessageBrokerConfigurer;
@@ -36,23 +42,26 @@ import org.springframework.web.socket.handler.WebSocketHandlerDecorator;
 @Configuration
 @ConditionalOnWebApplication
 @EnableWebSocketMessageBroker
-class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
+public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
 
     static final String ADMIN_TOPIC = "/topic/admin";
+    public static final String PULSE = "pulse";
     private static final Set<String> TOPICS = Set.of("/user/queue/state", "/topic/global");
 
-    private final TaskScheduler scheduler;
+    private final ThreadPoolTaskScheduler scheduler;
     private final LiveSessions sessions;
     private final AdminAccess access;
+    private final AdminDevices devices;
 
-    WebSocketConfig(@Lazy TaskScheduler taskScheduler, @Lazy LiveSessions sessions,
-                    AdminAccess access) {
-        this.scheduler = taskScheduler;
+    WebSocketConfig(@Lazy @Qualifier(PULSE) ThreadPoolTaskScheduler scheduler, @Lazy LiveSessions sessions,
+                    AdminAccess access, @Lazy AdminDevices devices) {
+        this.devices = devices;
+        this.scheduler = scheduler;
         this.sessions = sessions;
         this.access = access;
     }
 
-    /** Gemeinsamer Zeitplaner für Heartbeats, Job-Abfrage und Wartungsaufgaben. */
+    /** Zeitplaner für Wartungsaufgaben. Manche davon fragen das Routing und warten, wenn es hängt. */
     @Bean
     static ThreadPoolTaskScheduler taskScheduler() {
         ThreadPoolTaskScheduler scheduler = new ThreadPoolTaskScheduler();
@@ -61,11 +70,34 @@ class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
         return scheduler;
     }
 
+    /** Eigene Threads für Heartbeats, Job-Abfrage und gebündelte Meldungen: Ein hängender Dienst darf den Spielablauf nicht anhalten. */
+    @Bean(PULSE)
+    static ThreadPoolTaskScheduler pulse() {
+        ThreadPoolTaskScheduler scheduler = new ThreadPoolTaskScheduler();
+        scheduler.setPoolSize(4);
+        scheduler.setThreadNamePrefix("takt-");
+        return scheduler;
+    }
+
     @Override
     public void registerStompEndpoints(StompEndpointRegistry registry) {
         // Übernimmt die Bestätigung des zweiten Faktors aus der Anmeldesitzung.
         registry.addEndpoint("/ws").addInterceptors(
-                new HttpSessionHandshakeInterceptor(List.of(AdminAccess.VERIFIED_AT)));
+                new HttpSessionHandshakeInterceptor(List.of(AdminAccess.VERIFIED_AT)) {
+                    @Override
+                    public boolean beforeHandshake(ServerHttpRequest request, ServerHttpResponse response, WebSocketHandler handler,
+                                                   Map<String, Object> attributes) throws Exception {
+                        super.beforeHandshake(request, response, handler, attributes);
+                        if (request instanceof ServletServerHttpRequest servlet) {
+                            attributes.put(LiveSessions.ADDRESS, servlet.getServletRequest().getRemoteAddr());
+                            // Ein abgemeldetes Gerät kommt nicht mehr in den Leitstand.
+                            if (attributes.containsKey(AdminAccess.VERIFIED_AT) && !devices.verified(servlet.getServletRequest().getSession(false))) {
+                                attributes.remove(AdminAccess.VERIFIED_AT);
+                            }
+                        }
+                        return true;
+                    }
+                });
     }
 
     @Override

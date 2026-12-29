@@ -2,6 +2,7 @@ import { defineStore } from 'pinia'
 import { computed, ref, watch } from 'vue'
 import { useGame } from './game'
 import { api, viewedPlayer } from './lib/api'
+import { spread } from './lib/live'
 import { isReady, questText } from './lib/quests'
 import type { QuestOverview } from './lib/types'
 
@@ -46,8 +47,8 @@ export const useQuests = defineStore('quests', () => {
   }
 
   /** Mehrere Meldungen kurz nacheinander ergeben eine Abfrage. */
-  function renew() {
-    timer ??= setTimeout(() => void load(), 400)
+  function renew(pause = 400) {
+    timer ??= setTimeout(() => void load(), pause)
   }
 
   async function claim(id?: number) {
@@ -78,7 +79,7 @@ export const useQuests = defineStore('quests', () => {
     void load()
   }, { immediate: true })
   // Während einer Unterbrechung kann eine Meldung verloren gehen.
-  watch(() => game.connected, (connected) => connected && renew())
+  watch(() => game.connected, (connected) => connected && renew(spread()))
   // Beginnt ein Feiertag, kommen seine Missionen dazu, ändert ihn das Team, ändern sie sich mit.
   watch(() => game.holiday && [game.holiday.key, game.holiday.endsAt, game.holiday.catchSeconds, game.holiday.missions].join(), () => setTimeout(() => void load(), 1000 + Math.random() * 20_000))
   // Ist ein Zeitraum vorbei, gibt es neue. Etwas versetzt, damit nicht alle zugleich fragen.

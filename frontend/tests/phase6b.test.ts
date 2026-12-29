@@ -97,6 +97,7 @@ describe('world settings', () => {
   })
   it('loads the world again after a change', async () => {
     const game = useGame()
+    vi.spyOn(Math, 'random').mockReturnValue(0)
     const next = world({ snippets: ['Neu'] })
     vi.stubGlobal('fetch', vi.fn(() => Promise.resolve({ ok: true, status: 200, text: () => Promise.resolve(JSON.stringify(next)) })))
     game.apply({ type: 'world.changed', at, data: {} })

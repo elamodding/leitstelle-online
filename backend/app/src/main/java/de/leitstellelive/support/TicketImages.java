@@ -16,6 +16,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /** Bilder in Tickets. Sie werden erst hochgeladen und mit der Nachricht an das Ticket gehängt. */
 @Service
@@ -35,8 +36,10 @@ public class TicketImages {
 
     private final JdbcClient db;
     private final GameSettings settings;
+    private final TransactionTemplate tx;
 
-    TicketImages(JdbcClient db, GameSettings settings) {
+    TicketImages(JdbcClient db, GameSettings settings, TransactionTemplate tx) {
+        this.tx = tx;
         this.db = db;
         this.settings = settings;
     }
@@ -59,12 +62,16 @@ public class TicketImages {
         }
     }
 
-    @Transactional
     public Image upload(long userId, byte[] upload) {
         if (most() == 0) {
             throw ApiException.forbidden("Bilder in Tickets sind zurzeit abgeschaltet.");
         }
+        // Das Umrechnen dauert und belegt sonst so lange eine Datenbankverbindung.
         Images.Encoded image = Images.encode(upload, megabytes(), WIDTH, HEIGHT);
+        return tx.execute(status -> keep(userId, image));
+    }
+
+    private Image keep(long userId, Images.Encoded image) {
         if (db.sql("SELECT count(*) FROM ticket_images WHERE uploader_id = :user AND message_id IS NULL").param("user", userId).query(Long.class).single() >= LOOSE) {
             // Übrig gebliebene aus abgebrochenen Nachrichten machen Platz.
             db.sql("DELETE FROM ticket_images WHERE id = (SELECT id FROM ticket_images WHERE uploader_id = :user AND message_id IS NULL ORDER BY created_at LIMIT 1)")

@@ -1,7 +1,9 @@
 package de.leitstellelive.site;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 
+import java.time.Duration;
 import org.junit.jupiter.api.Test;
 
 class MarkupTest {
@@ -28,5 +30,13 @@ class MarkupTest {
     void neverLetsHtmlThrough() {
         assertThat(Markup.html("<script>alert(\"1\")</script> & **<b>**", 2)).isEqualTo(
                 "<p>&lt;script&gt;alert(&quot;1&quot;)&lt;/script&gt; &amp; <strong>&lt;b&gt;</strong></p>\n");
+    }
+
+    /** Ein Forenbeitrag darf 4000 Zeichen haben und ist ohne Anmeldung zu sehen. */
+    @Test
+    void openBracketsDoNotCostTime() {
+        String brackets = "[".repeat(200_000);
+        assertThat(assertTimeoutPreemptively(Duration.ofSeconds(5), () -> Markup.html(brackets, 2))).contains(brackets);
+        assertThat(Markup.html("[a [b](https://example.org) c]", 2)).isEqualTo("<p>[a b c]</p>\n");
     }
 }

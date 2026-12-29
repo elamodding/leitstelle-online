@@ -843,7 +843,7 @@ public class DiscordBot extends ListenerAdapter {
 
     @TransactionalEventListener(fallbackExecution = true)
     void onRemoved(AllianceMembersRemoved event) {
-        alliances(null);
+        alliances(event.allianceId());
     }
 
     @TransactionalEventListener(fallbackExecution = true)
@@ -853,7 +853,7 @@ public class DiscordBot extends ListenerAdapter {
 
     @TransactionalEventListener(fallbackExecution = true)
     void onShared(MissionShared event) {
-        alliances(null);
+        alliances(event.allianceId());
     }
 
     @TransactionalEventListener(fallbackExecution = true)

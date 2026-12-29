@@ -36,6 +36,7 @@ import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -256,6 +257,12 @@ public class MissionPlans implements JobHandler {
         for (long userId : waiting) {
             try {
                 offer(userId);
+            } catch (ApiException e) {
+                log.warn("Keine neuen Aufträge für Spieler {}: {}", userId, e.toString());
+                if (e.status() == HttpStatus.SERVICE_UNAVAILABLE) {
+                    // Das Routing antwortet nicht, für alle anderen würde es genauso lange dauern.
+                    return;
+                }
             } catch (RuntimeException e) {
                 log.warn("Keine neuen Aufträge für Spieler {}: {}", userId, e.toString());
             }

@@ -2,6 +2,19 @@
 
 Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 
+## 0.112.1
+
+- **Prüfung des ganzen Spiels:** Leistung, Sicherheit und Fehler. Es gab keine Lücke, über die jemand an fremde Konten, Daten oder Credits kam. Neue Funktionen sind nicht dabei
+- **Globale Lagen:** Der Server hat bei jeder Änderung die kompletten Strecken aller beteiligten Fahrzeuge gelesen. Das passiert nur noch, wo sie gebraucht werden. Vereinfachte Strecken für die Karten der anderen bleiben im Speicher, höchstens 50 MB
+- **Antwortet der Routing-Dienst nicht,** laufen Aufträge und Live-Verbindungen jetzt trotzdem weiter. Sie haben eigene Threads
+- **Sicherheit:**
+  - Ein Beitrag mit sehr vielen eckigen Klammern konnte die öffentlichen Forenseiten ausbremsen
+  - Bei Werbeaktionen ließ sich die KI häufiger befragen, als die Grenze je Stunde erlaubt
+  - Gesperrte Adressen verlieren auch schon offene Live-Verbindungen. Wird ein gemerktes Gerät abgemeldet, gilt das sofort auch für offene Fenster der Einsatzzentrale. Das Team ist von Adresssperren weiterhin ausgenommen
+  - Namen mit eckigen Klammern können auf Discord keine Links mehr vortäuschen
+- **Backup und Wiederherstellung:** `leitstelle-live backup` lässt nach einem Fehler keine halben Dateien mehr liegen. Bricht eine Wiederherstellung ab, startet das Spiel wieder, statt aus zu bleiben
+- **Keine Migration**
+
 ## 0.112.0
 
 - **Anhänger-Stellplätze im THW-Ortsverband:** Sechs neue Stufen mit zusammen zehn Plätzen, Preise und Bauzeiten wie in der Grundeinstellung der Feuerwache. Habt ihr sie dort geändert, passt sie hier von Hand an. Ihr ändert sie wie jede Erweiterung unter „Spielinhalte“ beim Gebäude „THW-Ortsverband“

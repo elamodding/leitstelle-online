@@ -772,7 +772,7 @@ public class MissionService {
         Map<String, Integer> needs = PersonCare.needs(atScene);
         JsonNode requirements = PersonCare.withNeeds(mission.requirements(), needs);
         List<Vehicle> transported = people.isEmpty() ? List.of() : vehicles.transportedFrom(mission.id());
-        List<Vehicle> staying = new ArrayList<>(vehicles.ofMission(mission.id()).stream().filter(v -> v.status() == 3 || v.atScene()).toList());
+        List<Vehicle> staying = new ArrayList<>(vehicles.briefOfMission(mission.id()).stream().filter(v -> v.status() == 3 || v.atScene()).toList());
         // Wer noch am längsten fährt, dreht zuerst um. Vor Ort gehen die zuletzt gekauften zuerst.
         List<Vehicle> candidates = staying.stream().filter(v -> v.userId() == userId && v.status() != 5 && v.postAt() == null && !caring.contains(v.id()))
                 .sorted(Comparator.comparing((Vehicle v) -> v.status() != 3)
@@ -806,7 +806,7 @@ public class MissionService {
         Map<String, Integer> needs = PersonCare.needs(atScene);
         JsonNode requirements = PersonCare.withNeeds(mission.requirements(), needs);
         List<Vehicle> transported = people.isEmpty() ? List.of() : vehicles.transportedFrom(mission.id());
-        List<Vehicle> staying = vehicles.ofMission(mission.id()).stream().filter(Vehicle::atScene).toList();
+        List<Vehicle> staying = vehicles.atScene(mission.id());
         Set<Long> result = new HashSet<>();
         for (Vehicle vehicle : leaving) {
             List<Vehicle> rest = staying.stream().filter(v -> v.id() != vehicle.id()).toList();
@@ -928,7 +928,7 @@ public class MissionService {
     }
 
     private List<Vehicle> pursuing(long missionId) {
-        return vehicles.ofMission(missionId).stream().filter(v -> v.atScene() && v.route() != null).toList();
+        return vehicles.atScene(missionId).stream().filter(v -> v.route() != null).toList();
     }
 
     private void catchUp(Vehicle vehicle, long missionId, LatLon position, Chases.Pursuit pursuit) {
@@ -968,7 +968,7 @@ public class MissionService {
                 missions.addReport(missionId, null, "Der Fahrer gibt Gas und flüchtet. Die Streifen nehmen die Verfolgung auf.", now);
                 jobs.schedule(CHASE_JOB, missionId, flight.arriveAt());
                 int place = 0;
-                for (Vehicle vehicle : vehicles.ofMission(missionId).stream().filter(Vehicle::atScene).toList()) {
+                for (Vehicle vehicle : vehicles.atScene(missionId)) {
                     Chases.Pursuit pursuit = chases.pursue(flight, vehicle.positionAt(now), place++, lights(vehicle), now).orElseThrow();
                     vehicles.update(vehicle, vehicle.status(), missionId, vehicle.positionAt(now), pursuit.route(), pursuit.departAt(), pursuit.arriveAt());
                     events.publishEvent(new VehicleChanged(vehicle.userId(), vehicle.id()));
@@ -992,7 +992,7 @@ public class MissionService {
         Flight flight = mission.flight().stopped(now);
         missions.setFlight(id, flight);
         LatLon end = flight.positionAt(flight.arriveAt());
-        for (Vehicle vehicle : vehicles.ofMission(id).stream().filter(Vehicle::atScene).toList()) {
+        for (Vehicle vehicle : vehicles.atScene(id)) {
             LatLon position = vehicle.positionAt(now);
             Chases.Pursuit rest = vehicle.status() == 5 ? null : chases.pursue(flight, position, 0, lights(vehicle), now).orElse(null);
             if (rest != null) {
@@ -1031,8 +1031,7 @@ public class MissionService {
             events.publishEvent(new MissionUpdated(mission.userId(), missionId));
             return;
         }
-        List<Vehicle> counting = new ArrayList<>(vehicles.ofMission(missionId).stream().filter(Vehicle::atScene)
-                .toList());
+        List<Vehicle> counting = new ArrayList<>(vehicles.atScene(missionId));
         counting.addAll(without(vehicles.transportedFrom(missionId), counting));
         List<Unit> units = units(missionId, counting);
         boolean fulfilled = !counting.isEmpty() && isFulfilled(mission, units);
@@ -1114,7 +1113,7 @@ public class MissionService {
         if (mission.global() || mission.extras().isEmpty()) {
             return false;
         }
-        List<Vehicle> assigned = vehicles.ofMission(mission.id());
+        List<Vehicle> assigned = vehicles.briefOfMission(mission.id());
         return missing(mission, assigned.stream().filter(Vehicle::atScene).toList()).stream()
                 .anyMatch(e -> assigned.stream().anyMatch(v -> v.status() == 3 && e.helps(equipped(v))));
     }
@@ -1162,7 +1161,7 @@ public class MissionService {
 
     /** Fahrzeuge am Einsatzort und solche, die von dort gerade jemanden wegbringen. */
     private List<Vehicle> present(long missionId) {
-        List<Vehicle> result = new ArrayList<>(vehicles.ofMission(missionId).stream().filter(Vehicle::atScene).toList());
+        List<Vehicle> result = new ArrayList<>(vehicles.atScene(missionId));
         result.addAll(without(vehicles.transportedFrom(missionId), result));
         return result;
     }
@@ -1261,7 +1260,7 @@ public class MissionService {
         List<Long> order = missions.arrivalOrder(mission.id());
         present.sort(Comparator.comparingInt(v -> order.indexOf(v.id())));
         if (early) {
-            present.addAll(without(vehicles.ofMission(mission.id()), present));
+            present.addAll(without(vehicles.briefOfMission(mission.id()), present));
             present.addAll(without(vehicles.followersOf(mission.id()), present));
         }
         Map<String, Integer> needs = PersonCare.allNeeds(persons.ofMission(mission.id()));
@@ -1370,7 +1369,7 @@ public class MissionService {
     }
 
     private boolean isWorkedOn(Mission mission) {
-        return !vehicles.ofMission(mission.id()).isEmpty() || !vehicles.followersOf(mission.id()).isEmpty()
+        return vehicles.anyOfMission(mission.id()) || !vehicles.followersOf(mission.id()).isEmpty()
                 || mission.workEndsAt() != null || isWorkDone(mission) && care.anyAtScene(mission.id());
     }
 
@@ -1398,7 +1397,7 @@ public class MissionService {
      */
     void wrapUp(Mission mission, Instant now) {
         double done = earned(mission, now);
-        boolean assigned = !vehicles.ofMission(mission.id()).isEmpty() || !vehicles.followersOf(mission.id()).isEmpty();
+        boolean assigned = vehicles.anyOfMission(mission.id()) || !vehicles.followersOf(mission.id()).isEmpty();
         double enroute = assigned ? settings.getLong("updates.enrouteShare") / 100.0 : 0;
         double share = Math.max(done, enroute);
         if (share <= 0) {
@@ -1509,7 +1508,7 @@ public class MissionService {
     /** Alles richtet sich nach der Einstufung. So bleibt eine falsche bis zur ersten Ankunft unbemerkt. */
     private MissionView toCallView(Mission m) {
         EmergencyCalls.Option chosen = m.call().chosen();
-        List<Vehicle> assigned = vehicles.ofMission(m.id());
+        List<Vehicle> assigned = vehicles.briefOfMission(m.id());
         List<Vehicle> followers = vehicles.followersOf(m.id());
         LatLon position = EmergencyCalls.knownPosition(m);
         JsonNode requirements = chosen == null ? JsonNodeFactory.instance.arrayNode() : chosen.requirements();
@@ -1528,7 +1527,7 @@ public class MissionService {
     }
 
     private MissionView toFullView(Mission m) {
-        List<Vehicle> assigned = vehicles.ofMission(m.id());
+        List<Vehicle> assigned = vehicles.briefOfMission(m.id());
         List<Vehicle> followers = vehicles.followersOf(m.id());
         List<Dropped> dropped = containers.ofMission(m.id());
         List<Vehicle> onSite = assigned.stream().filter(Vehicle::atScene).toList();
@@ -1573,8 +1572,11 @@ public class MissionService {
 
     /** Abgesetzte Abrollbehälter helfen mit, solange irgendjemand vor Ort ist, der sie bedient. */
     private List<Unit> standing(long missionId, List<Vehicle> here) {
-        return here.stream().noneMatch(v -> v.crew() > 0) ? List.of()
-                : containers.ofMission(missionId).stream().map(this::standing).toList();
+        return here.stream().noneMatch(v -> v.crew() > 0) ? List.of() : standing(containers.ofMission(missionId), here);
+    }
+
+    private List<Unit> standing(List<Dropped> dropped, List<Vehicle> here) {
+        return here.stream().noneMatch(v -> v.crew() > 0) ? List.of() : dropped.stream().map(this::standing).toList();
     }
 
     private Unit standing(Dropped container) {
@@ -1625,19 +1627,20 @@ public class MissionService {
 
     /**
      * Diese Einsätze, soweit ihnen etwas fehlt und alle freien eigenen Fahrzeuge zusammen dafür reichen. Fragt den Routing-Dienst
-     * nicht. Freiwillige zählen so, als kämen alle, genau rechnet erst {@link #reinforcements}.
+     * nicht. Freiwillige zählen so, als kämen alle, genau rechnet erst {@link #reinforcements}. Jeder Einsatz wird erst geprüft,
+     * wenn der Aufrufer ihn abruft, denn meist nimmt er schon den ersten.
      *
      * @param area   nur Fahrzeuge dieser Wachen, ohne Wachen, auf denen nicht mehr als die Reserve steht
      * @param wanted nur Einsätze, die er überhaupt übernehmen soll
      */
-    List<Long> coverable(long userId, List<Long> missionIds, Area area, Predicate<Mission> wanted) {
+    Stream<Long> coverable(long userId, List<Long> missionIds, Area area, Predicate<Mission> wanted) {
         List<Vehicle> fleet = vehicles.ofUser(userId).stream().filter(v -> area.stations.containsKey(v.buildingId())).toList();
         // Die Reserve steht zwar bereit, zählt aber weder als Hilfe noch als freies Fahrzeug einer Wache.
         Map<Long, Long> spare = fleet.stream().filter(v -> v.isAvailable() && v.stagingId() == null && !v.reserve()).collect(Collectors.groupingBy(Vehicle::buildingId, Collectors.counting()));
         return missionIds.stream().filter(id -> missions.find(id).filter(m -> m.state() == State.OPEN && wanted.test(m)).map(m -> {
-            List<Vehicle> there = join(vehicles.ofMission(id), vehicles.followersOf(id));
+            List<Vehicle> there = join(vehicles.briefOfMission(id), vehicles.followersOf(id));
             return lacking(m, there, List.of()) > 0 && lacking(m, there, inReach(fleet, m).stream().filter(v -> area.covers(v, m) && spare.getOrDefault(v.buildingId(), 0L) > area.reserve).toList()) == 0;
-        }).orElse(false)).toList();
+        }).orElse(false));
     }
 
     /** Was in einem Bereitstellungsraum steht oder einen Abrollbehälter holt, hat der Spieler wie die Reserve für etwas anderes vorgesehen, Disponenten lassen es in Ruhe. */
@@ -1682,12 +1685,13 @@ public class MissionService {
         if (mission == null || isWorkDone(mission) && !care.anyAtScene(missionId)) {
             return Set.of();
         }
-        List<Vehicle> there = join(vehicles.ofMission(missionId), vehicles.followersOf(missionId));
+        List<Vehicle> there = join(vehicles.briefOfMission(missionId), vehicles.followersOf(missionId));
         if (there.stream().anyMatch(v -> v.crew() == 0)) {
             // Freiwillige sammeln sich noch, erst danach steht fest, wer mitkommt.
             return Set.of();
         }
-        double open = lacking(mission, there, List.of());
+        Scene scene = scene(mission, there);
+        double open = lacking(mission, scene, List.of());
         Map<Long, Vehicle> free = open == 0 ? Map.of() : deployable(userId, mission, area).stream()
                 .collect(Collectors.toMap(Vehicle::id, v -> v));
         if (free.isEmpty()) {
@@ -1705,7 +1709,7 @@ public class MissionService {
                 continue;
             }
             chosen.add(vehicle);
-            double now = lacking(mission, there, chosen);
+            double now = lacking(mission, scene, chosen);
             if (now < open) {
                 open = now;
                 spare.computeIfPresent(vehicle.buildingId(), (k, n) -> n - 1);
@@ -1719,7 +1723,7 @@ public class MissionService {
         // Ein später gewähltes Fahrzeug kann ein früheres überflüssig machen.
         for (Vehicle vehicle : List.copyOf(chosen)) {
             List<Vehicle> without = without(chosen, List.of(vehicle));
-            if (lacking(mission, there, without) <= open) {
+            if (lacking(mission, scene, without) <= open) {
                 chosen = new ArrayList<>(without);
             }
         }
@@ -1728,10 +1732,23 @@ public class MissionService {
 
     /** Summe der Anteile, die an den Anforderungen und zur Versorgung der Personen noch fehlen, 0 = alles gedeckt. */
     private double lacking(Mission m, List<Vehicle> there, List<Vehicle> more) {
+        return lacking(m, scene(m, there), more);
+    }
+
+    /** Was sich beim Ausprobieren verschiedener Fahrzeuge nicht ändert und deshalb nur einmal gelesen wird. */
+    private record Scene(List<Vehicle> there, List<PersonRepository.Person> atScene, List<Vehicle> transported, List<Dropped> dropped) {
+    }
+
+    private Scene scene(Mission m, List<Vehicle> there) {
         List<PersonRepository.Person> atScene = persons.atScene(m.id());
-        Map<String, Integer> needs = PersonCare.needs(atScene);
-        return status(m.requirements().size(), PersonCare.withNeeds(m.requirements(), needs), needs, atScene, join(there, more),
-                atScene.isEmpty() && there.isEmpty() ? List.of() : vehicles.transportedFrom(m.id()), standing(m.id(), join(there, more))).stream()
+        return new Scene(there, atScene, atScene.isEmpty() && there.isEmpty() ? List.of() : vehicles.transportedFrom(m.id()), containers.ofMission(m.id()));
+    }
+
+    private double lacking(Mission m, Scene scene, List<Vehicle> more) {
+        Map<String, Integer> needs = PersonCare.needs(scene.atScene);
+        List<Vehicle> here = join(scene.there, more);
+        return status(m.requirements().size(), PersonCare.withNeeds(m.requirements(), needs), needs, scene.atScene, here, scene.transported,
+                standing(scene.dropped, here)).stream()
                 .filter(s -> s.missing() > 0).mapToDouble(s -> (double) s.missing() / Math.max(1, s.required())).sum();
     }
 

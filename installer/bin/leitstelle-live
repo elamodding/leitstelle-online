@@ -126,7 +126,12 @@ cmd_backup() {
   install -d -m 700 "$BACKUPS"
   # Das Straßenverzeichnis ist groß, ändert sich nicht und lässt sich jederzeit neu laden, deshalb bleibt es draußen.
   # Erst unter anderem Namen schreiben, damit nie ein halbes Backup als fertig gilt.
-  (umask 077; as_postgres pg_dump -Fc --exclude-table-data=streets "$DB" > "$target.part")
+  # Auf einer vollen Platte scheitert schon der Dump. Ohne Aufräumen davor würde sie nie wieder frei.
+  [[ ${1:-} != --prune ]] || prune_backups
+  if ! (umask 077; as_postgres pg_dump -Fc --exclude-table-data=streets "$DB" > "$target.part"); then
+    rm -f "$target.part"
+    die "Das Backup ist fehlgeschlagen. Ist auf der Platte noch Platz?"
+  fi
   mv "$target.part" "$target"
   (umask 077; tar -C /etc -czf "$BACKUPS/config-$stamp.tar.gz" leitstelle-live)
   [[ ${1:-} != --prune ]] || prune_backups
@@ -171,6 +176,8 @@ cmd_restore() {
   fi
   rm -f "$list"
   keep_streets "$fresh"
+  # Auch bei Fehlern und Strg+C läuft das Spiel danach wieder.
+  trap 'systemctl start leitstelle-live' EXIT
   systemctl stop leitstelle-live
   clear_sessions
   as_postgres dropdb --if-exists --force "$old"
@@ -178,11 +185,11 @@ cmd_restore() {
   # Beide Umbenennungen in einer Transaktion: Entweder ist der Tausch vollständig oder gar nicht passiert.
   if ! as_postgres psql -qv ON_ERROR_STOP=1 -1 -c "ALTER DATABASE $DB RENAME TO $old" \
     -c "ALTER DATABASE $fresh RENAME TO $DB"; then
-    systemctl start leitstelle-live
     die "Die Datenbanken konnten nicht getauscht werden. Der bisherige Spielstand ist unverändert."
   fi
-  as_postgres dropdb "$old"
+  trap - EXIT
   systemctl start leitstelle-live
+  as_postgres dropdb "$old"
   echo "Wiederherstellung abgeschlossen."
 }
 
@@ -611,9 +618,11 @@ cmd_update() {
   local file=${1:-} work
   if [[ $file == --latest ]]; then
     work=$(mktemp -d)
+    # Auch nach einem gescheiterten Versuch bleibt der große Installer nicht liegen.
+    # shellcheck disable=SC2064
+    trap "rm -rf '$work'" EXIT
     file=$(download_latest "$work")
     bash "$file" --update
-    rm -rf "$work"
   else
     [[ -r $file ]] || die "Aufruf: leitstelle-live update <installer.run> oder update --latest"
     bash "$file" --update

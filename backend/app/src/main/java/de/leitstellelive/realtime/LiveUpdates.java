@@ -93,6 +93,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.LongConsumer;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
@@ -116,6 +119,8 @@ import org.springframework.util.MimeTypeUtils;
 @Component
 @ConditionalOnWebApplication
 class LiveUpdates {
+
+    private static final Logger LOG = LoggerFactory.getLogger(LiveUpdates.class);
 
     record Envelope(String type, Instant at, Object data) {
     }
@@ -156,6 +161,8 @@ class LiveUpdates {
 
     /** Lagetafeln mit Änderungen, die noch niemand erfahren hat. */
     private final Set<Long> boardChanges = ConcurrentHashMap.newKeySet();
+    /** Globale Lagen mit Änderungen, die noch niemand erfahren hat. */
+    private final Set<Long> globalChanges = ConcurrentHashMap.newKeySet();
 
     LiveUpdates(SimpMessagingTemplate messaging, MissionService missions, VehicleRepository vehicles,
                 BuildingService buildings, RadioService radio, CrewCalls crewCalls, UserService users, AaoService aao,
@@ -203,7 +210,7 @@ class LiveUpdates {
         sendMission(e.missionId(), "mission.shared");
         // Von diesen Fahrzeugen wissen die anderen Mitglieder noch nichts.
         vehicles.ofMission(e.missionId()).forEach(v ->
-                sendAll(vehicles.comradesAt(e.missionId(), v.userId()), "alliance.vehicle", v.shared()));
+                sendAll(vehicles.comradesAt(e.missionId(), v.userId()), "alliance.vehicle", allianceMap.slim(v)));
         boardChanges.add(e.missionId());
     }
 
@@ -214,7 +221,32 @@ class LiveUpdates {
 
     @TransactionalEventListener(fallbackExecution = true)
     void on(MissionUpdated e) {
-        sendMission(e.missionId(), "mission.updated");
+        if (vehicles.isGlobal(e.missionId())) {
+            // Eine globale Lage geht an alle, und dort bewegen sich viele zugleich.
+            globalChanges.add(e.missionId());
+        } else {
+            sendMission(e.missionId(), "mission.updated");
+        }
+    }
+
+    @Scheduled(fixedDelay = 1000, scheduler = WebSocketConfig.PULSE)
+    void sendGlobals() {
+        drain(globalChanges, id -> sendMission(id, "mission.updated"));
+    }
+
+    /** Eine gescheiterte Meldung hält die übrigen nicht auf. Lag es an der Datenbank, kommt sie beim nächsten Mal wieder dran. */
+    private void drain(Set<Long> changes, LongConsumer send) {
+        for (long id : List.copyOf(changes)) {
+            changes.remove(id);
+            try {
+                send.accept(id);
+            } catch (DataAccessException e) {
+                changes.add(id);
+                LOG.warn("Meldung zu {} verschiebt sich: {}", id, e.toString());
+            } catch (RuntimeException e) {
+                LOG.error("Meldung zu {} ist gescheitert", id, e);
+            }
+        }
     }
 
     /** Nur eine Kurzfassung. Wer die Tafel offen hat, lädt sie danach selbst, denn sie zeigt jedem seine eigenen Aufgaben. */
@@ -224,18 +256,15 @@ class LiveUpdates {
     }
 
     /** An einer großen Lage ändern viele zugleich etwas. Je Einsatz geht höchstens einmal je Sekunde eine Meldung hinaus. */
-    @Scheduled(fixedDelay = 1000)
+    @Scheduled(fixedDelay = 1000, scheduler = WebSocketConfig.PULSE)
     void sendBoards() {
-        for (Long id : List.copyOf(boardChanges)) {
-            boardChanges.remove(id);
-            desk.summary(id).ifPresent(board -> desk.audience(id).ifPresent(to -> {
-                if (to.global()) {
-                    sendGlobal("mission.board", board);
-                } else {
-                    sendAll(to.allianceId() == null ? List.of(to.ownerId()) : memberships.memberIds(to.allianceId()), "mission.board", board);
-                }
-            }));
-        }
+        drain(boardChanges, id -> desk.summary(id).ifPresent(board -> desk.audience(id).ifPresent(to -> {
+            if (to.global()) {
+                sendGlobal("mission.board", board);
+            } else {
+                sendAll(to.allianceId() == null ? List.of(to.ownerId()) : memberships.memberIds(to.allianceId()), "mission.board", board);
+            }
+        })));
     }
 
     private void sendMission(long missionId, String type) {
@@ -275,17 +304,17 @@ class LiveUpdates {
             send(e.userId(), v.route() == null ? "vehicle.status" : "vehicle.route", v);
             noteStaging(v);
             if (v.missionId() != null && vehicles.isGlobal(v.missionId())) {
-                sendGlobal("alliance.vehicle", allianceMap.forEveryone(v));
+                sendGlobal("alliance.vehicle", allianceMap.forEveryone(allianceMap.slim(v)));
                 return;
             }
             List<Long> partners = v.missionId() == null ? List.of() : vehicles.comradesAt(v.missionId(), e.userId());
             if (!partners.isEmpty()) {
-                sendAll(partners, "alliance.vehicle", v.shared());
+                sendAll(partners, "alliance.vehicle", allianceMap.slim(v));
             }
             Set<Long> others = new HashSet<>(allianceMap.watchers(e.userId()));
             partners.forEach(others::remove);
             if (!others.isEmpty()) {
-                sendAll(others, "alliance.vehicle", allianceMap.onMap(v));
+                sendAll(others, "alliance.vehicle", allianceMap.onMap(allianceMap.slim(v)));
             }
         });
     }
@@ -309,12 +338,9 @@ class LiveUpdates {
     }
 
     /** Beim Aufbruch bewegen sich viele zugleich. Es geht nur hinaus, dass sich etwas geändert hat, wer den Raum offen hat, lädt nach. */
-    @Scheduled(fixedDelay = 1000)
+    @Scheduled(fixedDelay = 1000, scheduler = WebSocketConfig.PULSE)
     void sendStaging() {
-        for (long id : List.copyOf(changedAreas)) {
-            changedAreas.remove(id);
-            staging.find(id).filter(a -> a.global() && a.open()).ifPresent(a -> sendGlobal("staging.vehicles", Map.of("id", id)));
-        }
+        drain(changedAreas, id -> staging.find(id).filter(a -> a.global() && a.open()).ifPresent(a -> sendGlobal("staging.vehicles", Map.of("id", id))));
     }
 
     @TransactionalEventListener(fallbackExecution = true)
@@ -429,7 +455,7 @@ class LiveUpdates {
     }
 
     /** Alle Lehrgänge einer Schule beginnen oft zur selben Zeit. Statt einer Nachricht je Lehrgang geht jede Schule einmal raus. */
-    @Scheduled(fixedDelay = 500)
+    @Scheduled(fixedDelay = 500, scheduler = WebSocketConfig.PULSE)
     void sendSchools() {
         for (long id : List.copyOf(changedSchools)) {
             changedSchools.remove(id);

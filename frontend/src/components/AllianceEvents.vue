@@ -16,10 +16,19 @@ async function load() {
   const found = await game.attempt(() => api.allianceEvents())
   if (found) data.value = found
 }
+/** Der regelmäßige Abruf meldet keinen Fehler, der nächste kommt gleich. */
+async function refresh() {
+  if (document.hidden) return
+  try {
+    data.value = await api.allianceEvents()
+  } catch {
+    // Der alte Stand bleibt stehen.
+  }
+}
 let timer: ReturnType<typeof setInterval>
 onMounted(() => {
   void load()
-  timer = setInterval(load, 20_000)
+  timer = setInterval(refresh, 20_000)
 })
 onBeforeUnmount(() => clearInterval(timer))
 // Beginn und Ende meldet der Verbund sofort, die Zahlen dazu kommen mit dem Abruf.

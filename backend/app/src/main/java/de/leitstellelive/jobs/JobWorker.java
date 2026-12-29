@@ -3,6 +3,7 @@ package de.leitstellelive.jobs;
 import static de.leitstellelive.core.Sql.ts;
 
 import jakarta.annotation.PreDestroy;
+import de.leitstellelive.realtime.WebSocketConfig;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.OffsetDateTime;
@@ -46,7 +47,7 @@ class JobWorker {
         this.handlers = handlers.stream().collect(Collectors.toMap(JobHandler::type, Function.identity()));
     }
 
-    @Scheduled(fixedDelay = 150)
+    @Scheduled(fixedDelay = 150, scheduler = WebSocketConfig.PULSE)
     void poll() {
         int free = slots.drainPermits();
         if (free == 0) {

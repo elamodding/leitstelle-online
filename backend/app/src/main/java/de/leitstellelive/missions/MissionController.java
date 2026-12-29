@@ -90,6 +90,8 @@ class MissionController {
         if (body.redirect && body.followUp) {
             throw ApiException.badRequest("Entweder sofort abziehen oder nach dem jetzigen Einsatz.");
         }
+        // Weit über dem, was jemand von Hand schafft. Jeder Alarm rechnet Routen.
+        limiter.check("alarm:" + user.id(), 300, Duration.ofMinutes(1));
         return missions.alarm(user.id(), id, body.vehicleIds,
                 body.redirect ? Busy.REDIRECT : body.followUp ? Busy.FOLLOW_UP : Busy.REJECT, !Boolean.FALSE.equals(body.lights));
     }
@@ -153,6 +155,7 @@ class MissionController {
     /** Schickt eigene Fahrzeuge heim, die hier niemand mehr braucht. */
     @PostMapping("/recall-surplus")
     Recalled recallSurplus(@AuthenticationPrincipal SessionUser user, @PathVariable long id) {
+        limiter.check("surplus:" + user.id(), 60, Duration.ofMinutes(1));
         return new Recalled(missions.recallSurplus(user.id(), id));
     }
 
@@ -167,6 +170,7 @@ class MissionController {
     @GetMapping("/travel-times")
     List<MissionService.TravelTime> travelTimes(@AuthenticationPrincipal SessionUser user, @PathVariable long id,
                                                 @RequestParam(defaultValue = "true") boolean lights) {
+        limiter.check("times:" + user.id(), 300, Duration.ofMinutes(1));
         return missions.travelTimes(user.id(), id, lights);
     }
 }
