@@ -32,6 +32,7 @@
   {"key": "GWW", "label": "Gerätewagen Wasserrettung", "labelPlural": "Gerätewagen Wasserrettung"},
   {"key": "BOOT", "label": "Rettungsboot", "labelPlural": "Rettungsboote"},
   {"key": "MZB", "label": "Mehrzweckboot", "labelPlural": "Mehrzweckboote"},
+  {"key": "MRB", "label": "Motorrettungsboot", "labelPlural": "Motorrettungsboote"},
   {"key": "WTAUCH", "label": "Tauchereinsatzfahrzeug", "labelPlural": "Tauchereinsatzfahrzeuge"},
   {"key": "STROEM", "label": "Einsatzfahrzeug Strömungsrettung", "labelPlural": "Einsatzfahrzeuge Strömungsrettung"},
   {"key": "BRF", "label": "Bergrettungsfahrzeug", "labelPlural": "Bergrettungsfahrzeuge"},

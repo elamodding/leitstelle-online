@@ -2,6 +2,13 @@
 
 Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 
+## 0.116.0
+
+- **Neu in den Spieldaten:** Motorrettungsboot auf Anhänger (Funktion „MRB“, zählt auch als Rettungsboot), vier Einsätze dafür und drei Betreuungseinsätze für die Feuerwehr
+- **GW-Bt auf Feuerwachen:** freigeschaltet durch „Verpflegungsdienst“. Das Motorrettungsboot kommt mit „Wasserrettung“ und „Wasserwacht“. Eigene Änderungen an diesen Erweiterungen bleiben erhalten. Habt ihr eine davon gelöscht, sind die Fahrzeuge dort ohne Ausbau zu kaufen, bis ihr sie im Admin-Bereich einer anderen zuordnet
+- **„Echte Wache übernehmen“** erkennt GW-Bt, GW-V, GW-WR und MRB auf Feuerwachen. Offene Tickets dazu könnt ihr nach dem Update schließen
+- **Migration V181** läuft automatisch
+
 ## 0.115.0
 
 - **Bergwacht an Rettungswachen:** neue Erweiterung mit allen Fahrzeugen der Bergrettung und vier eigenen Stellplätzen. Preis, Bauzeit und Fahrzeuge ändert ihr im Admin-Bereich bei der Rettungswache. Gibt es dort schon eine Erweiterung mit dem Schlüssel „bergwacht“, bleibt sie unverändert. Prüft dann, ob sie die Bergfahrzeuge freischaltet, sonst lassen sie sich auf jeder Rettungswache ohne Ausbau kaufen

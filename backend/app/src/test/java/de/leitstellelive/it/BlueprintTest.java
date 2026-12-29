@@ -760,6 +760,35 @@ class BlueprintTest extends IntegrationTest {
         assertThat(draft.get("extensions").toString()).contains("thw-anhaenger-stellplatz-1", "thw-anhaenger-stellplatz-2").doesNotContain("gebaeudekomplex");
     }
 
+    /** Fahrzeuge des Katastrophenschutzes auf einer Feuerwache. Boot und Anhänger sind ein Stück. */
+    @Test
+    void readsCivilProtectionAndBoats() {
+        JsonNode station = read("""
+                Feuerwache Musterstadt
+                HLF 20
+                Kater Musterstadt 33/74-01 - GW-Bt
+                Kater Musterstadt 33/75-01 - GW-V
+                Kater Musterstadt 71/58-01 - GW-WR
+                Kater Musterstadt 71/88-01 - MRB
+                Anh-MRB
+                """);
+        assertThat(station.get("type").asText()).isEqualTo("feuerwache");
+        JsonNode lines = station.get("lines");
+        assertThat(lines.findValuesAsText("key")).containsExactly("hlf-20", "gw-betreuung", "gw-verpflegung", "gw-wasserrettung", "anh-mrb");
+        assertThat(lines.findValuesAsText("sure")).containsOnly("true");
+        assertThat(lines.get(4).get("text").asText()).isEqualTo("Kater Musterstadt 71/88-01 - MRB + Anh-MRB");
+        assertThat(lines.get(1).get("callsigns").toString()).contains("Kater Musterstadt 33/74-01");
+        // Zwei Boote und ein Anhänger bleiben zwei Boote, ein Anhänger allein bleibt stehen.
+        assertThat(read("Feuerwache Musterstadt\nMRB\nMRB\nAnhänger: MRB").get("lines").findValuesAsText("key")).containsExactly("anh-mrb", "anh-mrb");
+        assertThat(read("Feuerwache Musterstadt\nLF 20\nAnh-MRB\nFwA-MZB").get("lines").findValuesAsText("key")).containsExactly("lf-20", "anh-mrb", "anh-mzb");
+        assertThat(read("Feuerwache Musterstadt\nRTB 1\nFwA-RTB 2\nRTB 2\nMZB 1\nFwA-MZB 2").get("lines").findValuesAsText("key"))
+                .containsExactly("anh-rtb-1", "anh-rtb-2", "anh-mzb", "anh-mzb");
+        JsonNode two = read("Feuerwache Musterstadt\n2x MRB\n2x Bootsanhänger MRB").get("lines");
+        assertThat(two).hasSize(1);
+        assertThat(two.get(0).get("count").asInt()).isEqualTo(2);
+        assertThat(read("Feuerwache Musterstadt\nMRB\nFwA-MZB").get("lines").findValuesAsText("key")).containsExactly("anh-mrb", "anh-mzb");
+    }
+
     @Test
     void tellsOrganisationsApart() {
         assertThat(read("THW Ortsverband Beispiel\nGKW\nMzGW\nMTW OV\nLKW Ladekran").get("type").asText()).isEqualTo("thw-ortsverband");

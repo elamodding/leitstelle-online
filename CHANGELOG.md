@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.116.0
+
+„Echte Wache übernehmen“ erkennt mehr Fahrzeuge des Katastrophenschutzes, und mit dem Motorrettungsboot kommt ein neues Boot aufs Wasser.
+
+Stand 2026-12-29.
+
+### Für Spieler
+
+- **Motorrettungsboot (MRB):** ein neues Boot auf Anhänger für 10.000 Credits. Du kaufst es auf der Wasserrettungswache, auf der Feuerwache mit der Erweiterung „Wasserrettung“ und im Ortsverband Rettungsdienst mit der Erweiterung „Wasserwacht“. Im Zugfahrzeug muss jemand mit dem Lehrgang für Bootsführer sitzen. Bei allen Einsätzen, die ein Rettungsboot verlangen, zählt es ebenfalls
+- **Vier neue Einsätze für das Motorrettungsboot:** ein Motorboot treibt ohne Antrieb, ein Surfer kommt nicht mehr ans Ufer, auf einem Ausflugsschiff ist jemand gestürzt, und Ausflügler sitzen auf einer Insel fest
+- **Gerätewagen Betreuung (GW-Bt) auf Feuerwachen:** Bisher gab es ihn nur im Ortsverband Rettungsdienst. Jetzt kaufst du ihn auch auf Feuerwachen mit der Erweiterung „Verpflegungsdienst“. Deren zwei eigene Stellplätze gelten auch für ihn
+- **Drei neue Betreuungseinsätze für die Feuerwehr:** eine Anlaufstelle bei Stromausfall, Anwohner während einer Bombenentschärfung und gestrandete Reisende am Bahnhof. Sie kommen nur, wenn du eine Feuerwache mit „Verpflegungsdienst“ hast
+- **„Echte Wache übernehmen“ kennt mehr Kürzel:** GW-Bt, GW-V (Verpflegung), GW-WR (Wasserrettung) und MRB erkennt das Spiel jetzt auf Feuerwachen von selbst und schlägt die nötigen Ausbauten vor
+- **Boot und Anhänger zählen zusammen:** Stehen in deiner Liste „MRB“ und „Anh-MRB“ in zwei Zeilen, macht das Spiel daraus ein Boot auf seinem Anhänger. Vorher hättest du zwei Boote bekommen. Das gilt genauso für Rettungsboote und Mehrzweckboote
+
+### Für das Team
+
+- Das Motorrettungsboot und die sieben Einsätze lassen sich im Admin-Bereich wie alle anderen ändern oder abschalten
+
 ## 0.115.0
 
 Deine Rettungswache kann jetzt eine Bergwacht bekommen, und „Echte Wache übernehmen“ erkennt, welche Fahrzeuge zur Bergwacht gehören.
