@@ -1,4 +1,5 @@
 import type { MissionContent } from '@/admin/types'
+import type { DeviceReport, DeviceState } from './device'
 import type { Watch, PopupAnswer, RealStationGroup, OwnVideos,
   AllianceFunds, BoosterKind, GoalKind, ProjectKind,
 } from './types'
@@ -187,6 +188,11 @@ export const api = {
   /** Wem ein Creator-Code gehört und was er bringt, vor der Registrierung. */
   creatorOffer: (code: string) => request<{ code: string; creator: string; reward: CreatorReward }>('GET', `/api/v1/auth/creator?code=${encodeURIComponent(code)}`),
   creatorCodes: () => request<CreatorCode[]>('GET', '/api/v1/creator'),
+  deviceData: () => request<DeviceState>('GET', '/api/v1/me/device-data'),
+  askDevice: () => request<{ ask: boolean }>('POST', '/api/v1/me/device-data/question'),
+  /** Mit `false` löscht der Server auch alles, was schon gespeichert ist. */
+  allowDeviceData: (allowed: boolean) => request<DeviceState>('PUT', '/api/v1/me/device-data', { allowed }),
+  reportDevice: (id: string, report: DeviceReport) => request<void>('PUT', `/api/v1/me/device-data/${id}`, report),
   askDiscord: () => request<{ ask: boolean }>('POST', '/api/v1/discord/reminder'),
   askCreator: () => request<{ ask: boolean }>('POST', '/api/v1/creator/ask'),
   declineCreator: () => request<void>('DELETE', '/api/v1/creator/ask'),

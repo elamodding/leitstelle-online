@@ -108,6 +108,7 @@ async function ownText() {
         <section class="box">
           <label class="check"><input v-model="form.imprintOpen" type="checkbox" /> Impressum veröffentlichen</label>
           <label class="check"><input v-model="form.privacyOpen" type="checkbox" /> Datenschutzerklärung veröffentlichen</label>
+          <p class="muted">Erst mit veröffentlichter Datenschutzerklärung fragt das Spiel die Spieler, ob es technische Daten ihrer Geräte speichern darf. Nutzt du einen eigenen Text, beschreib das dort vorher.</p>
           <div class="actions"><button class="btn btn-primary" :disabled="busy || !changed">Speichern</button></div>
         </section>
       </form>

@@ -97,8 +97,17 @@ final class Sheet {
     Sheet kept(int keep, String label, Trend trend, String sql) {
         boolean whole = period.days() * 2 <= keep;
         figures.add(new Figure(label, value(sql, period), whole ? value(sql, period.before()) : null, Unit.NUMBER, trend,
-                period.days() > keep ? "nur die letzten " + keep + " Tage" : null));
+                shortened(keep)));
         return this;
+    }
+
+    /** Wie {@link #now}, für Einträge, die der Server nach {@code keep} Tagen löscht. */
+    Sheet recent(int keep, String label, String sql) {
+        return now(label, Unit.NUMBER, sql, shortened(keep));
+    }
+
+    private String shortened(int keep) {
+        return period.days() > keep ? "nur die letzten " + keep + " Tage" : null;
     }
 
     Sheet figure(Figure figure) {
