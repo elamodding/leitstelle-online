@@ -151,6 +151,25 @@ class OrganisationTest extends StaffFixtures {
                 .extracting(t -> t.key()).contains("berg-fuss-verletzt");
     }
 
+    /** Der GW-Bt steht auf Feuerwachen mit Verpflegungsdienst, das Motorrettungsboot auf Feuerwachen mit Wasserrettung. */
+    @Test
+    void fireStationGetsCareTruckAndMotorBoat() {
+        Client player = experienced(3);
+        db.sql("UPDATE users SET credits = 5000000 WHERE id = :id").param("id", player.id).update();
+        long station = build(player, "feuerwache", LAKE).body().get("id").asLong();
+        assertThat(player.buy(station, "gw-betreuung").status()).as("noch kein Verpflegungsdienst").isEqualTo(409);
+        assertThat(player.post("/api/v1/buildings/" + station + "/equipment", Map.of("type", "anh-mrb")).status()).as("noch keine Wasserrettung").isEqualTo(409);
+        db.sql("UPDATE buildings SET extensions_json = '[\"verpflegungsdienst\", \"wasserrettung\", \"anhaenger-stellplatz-1\"]', bonus_slots = 5 WHERE id = :id").param("id", station).update();
+        for (String type : List.of("lf-10", "gw-betreuung", "gw-wasserrettung")) {
+            Response bought = player.buy(station, type);
+            assertThat(bought.status()).as("%s: %s", type, bought.body()).isEqualTo(200);
+        }
+        Response boat = player.post("/api/v1/buildings/" + station + "/equipment", Map.of("type", "anh-mrb"));
+        assertThat(boat.status()).as("%s", boat.body()).isEqualTo(200);
+        assertThat(generator.possibleAt(player.id, generator.generating(player.id).stream().filter(b -> b.id() == station).findFirst().orElseThrow()))
+                .extracting(t -> t.key()).contains("bt116-stromausfall", "mrb116-motorausfall");
+    }
+
     @Test
     void terrainMustBeNear() {
         Client player = experienced(3);

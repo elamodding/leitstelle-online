@@ -23,6 +23,7 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
+import java.util.stream.StreamSupport;
 import org.springframework.stereotype.Component;
 
 /**
@@ -216,7 +217,7 @@ class StationReader {
                 : stations.stream().filter(t -> t.key().equals(wanted)).findFirst()
                         .orElseThrow(() -> ApiException.badRequest("Diese Wache kannst du nicht bauen."));
         String name = page.name == null ? name(rows, type) : page.name;
-        return new Reading(name.length() > 60 ? name.substring(0, 60).strip() : name, type.key(), staffing(type, all), page.address, lines(entries(page.goods), aliases(type)));
+        return new Reading(name.length() > 60 ? name.substring(0, 60).strip() : name, type.key(), staffing(type, all), page.address, boatsWithTrailers(lines(entries(page.goods), aliases(type))));
     }
 
     /** Aus einer ganzen Seite zählen nur der Abschnitt mit den Fahrzeugen und die Angaben davor, nicht das Menü. */
@@ -500,6 +501,32 @@ class StationReader {
             }
         }
         return result;
+    }
+
+    /** „MRB“ und „Anh-MRB“ sind Boot und Anhänger. Im Spiel ist das zusammen ein Stück. */
+    private List<Line> boatsWithTrailers(List<Line> lines) {
+        Set<String> boats = catalog.equipmentTypes().stream().filter(e -> "TRAILER".equals(e.kind().name())
+                && StreamSupport.stream(e.capabilities().path("roles").spliterator(), false).anyMatch(r -> r.asText().equals("BOOT"))).map(Catalog.EquipmentType::key).collect(Collectors.toSet());
+        List<Line> result = new ArrayList<>(lines);
+        for (Line trailer : lines) {
+            if (trailer.key == null || trailer.count > 1 || !boats.contains(trailer.key) || !onTrailer(trailer)) {
+                continue;
+            }
+            // Ein Boot, das schon seinen Anhänger hat, nennt ihn in der Zeile und passt deshalb nicht noch einmal.
+            for (int i = 0; i < result.size(); i++) {
+                Line boat = result.get(i);
+                if (trailer.key.equals(boat.key) && boat.count == 1 && !onTrailer(boat)) {
+                    result.set(i, new Line(boat.text + " + " + trailer.text, boat.key, 1, boat.sure || trailer.sure, boat.duty, boat.reserve, boat.note, boat.callsigns));
+                    result.remove(trailer);
+                    break;
+                }
+            }
+        }
+        return result;
+    }
+
+    private static boolean onTrailer(Line line) {
+        return tokens(line.text).stream().anyMatch(TRAILER_WORDS::contains);
     }
 
     /** Was unter „Bergwacht:“ nur mit Marke oder Sammelbegriff dasteht. */
