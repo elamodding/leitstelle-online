@@ -120,7 +120,7 @@ class SystemTest extends AdminFixtures {
         assertThat(owner.get(ADMIN + "/audit?type=probe").body().findValuesAsText("adminName")).containsExactly("Spiel", "Neu");
         ok(owner.send("DELETE", ADMIN + "/audit?days=0", null, true));
         // Es bleibt, wer geleert hat, und was das nächtliche Update zum Zählen braucht.
-        assertThat(owner.get(ADMIN + "/audit").body().findValuesAsText("action")).containsExactly("Audit-Log geleert", "Update nachts von selbst gestartet");
+        assertThat(owner.get(ADMIN + "/audit").body().findValuesAsText("action")).containsExactly("Audit-Log geleert", "Audit-Log geleert", "Update nachts von selbst gestartet");
         db.sql("DELETE FROM admin_audit_log WHERE target_type = 'probe'").update();
     }
 

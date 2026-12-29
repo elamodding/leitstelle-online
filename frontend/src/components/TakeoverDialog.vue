@@ -90,7 +90,8 @@ function signNote(l: CompareLine, i: number) {
   const sign = l.callsigns?.[i]?.trim() ?? ''
   if (!sign) return ''
   if (taken.value.has(sign)) return 'Gibt es im Spiel schon. Beim THW ist jeder Funkrufname einmalig, sonst vergibt das Spiel einen freien.'
-  return twice.value.has(sign) ? 'Steht hier mehrmals.' : ''
+  if (!twice.value.has(sign)) return ''
+  return /^heros /i.test(sign) ? 'Steht hier mehrmals. Beim THW ist jeder Funkrufname einmalig, nur eins der Fahrzeuge bekommt ihn.' : 'Steht hier mehrmals.'
 }
 const service = (l: CompareLine) => [l.duty?.days.length ? dutyText(l.duty) : 'rund um die Uhr', l.reserve && 'Reserve'].filter(Boolean).join(', ')
 
@@ -215,6 +216,8 @@ h3 { margin: 6px 0 0; font-size: 16px; }
 .service { grid-column: 1 / -1; }
 .signs { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); gap: 6px 12px; }
 .signs label { gap: 3px; align-content: start; color: var(--text-muted); font-size: 13px; font-weight: 400; }
+/* Der Name soll sich vom Platzhalter abheben. */
+.signs .input { color: var(--text); }
 .signs small { color: var(--fms-3); }
 .service summary { cursor: pointer; color: var(--text-muted); }
 .service[open] summary { margin-bottom: 8px; }

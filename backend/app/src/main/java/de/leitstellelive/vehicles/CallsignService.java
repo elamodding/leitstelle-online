@@ -304,10 +304,17 @@ public class CallsignService {
         if (!unique(callsign)) {
             return true;
         }
-        db.sql("SELECT pg_advisory_xact_lock(:lock)").param("lock", LOCK).query((rs, i) -> i).list();
+        lock(callsign);
         return !db.sql(TAKEN).param("name", callsign).param("id", vehicleId)
                 .param("user", db.sql("SELECT user_id FROM vehicles WHERE id = :id").param("id", vehicleId).query(Long.class).single())
                 .query(Boolean.class).single();
+    }
+
+    /** Solange die Transaktion läuft, vergibt niemand sonst einen Namen, den es nur einmal geben darf. */
+    public void lock(String callsign) {
+        if (unique(callsign)) {
+            db.sql("SELECT pg_advisory_xact_lock(:lock)").param("lock", LOCK).query((rs, i) -> i).list();
+        }
     }
 
     private static boolean unique(String callsign) {

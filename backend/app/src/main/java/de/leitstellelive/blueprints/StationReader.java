@@ -112,7 +112,7 @@ class StationReader {
     private static final Pattern GOODS_END = Pattern.compile("^(Adresse|Anschrift|Kontakt.*|Website.*|Impressum)\\b.*", Pattern.CASE_INSENSITIVE);
     private static final Pattern NAME = Pattern.compile("^Wache:\\s*(.+)$", Pattern.CASE_INSENSITIVE);
     /** „Stapler (ehem. Radlader)“ ist ein Stapler. */
-    private static final Pattern FORMER = Pattern.compile("\\((ehem|früher|vorher|ex)\\b[^)]{0,80}\\)", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+    static final Pattern FORMER = Pattern.compile("\\((ehem|früher|vorher|ex)\\b[^)]{0,80}\\)", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
     private static final Pattern RETIRED = Pattern.compile("\\(?\\ba\\. ?D\\.\\)?|außer Dienst", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
     /** Übliche Kürzel und Funkkennungen. Eine unbekannte Zeile ohne beides ist meistens gar kein Fahrzeug. */
     private static final Pattern VEHICLE_LIKE = Pattern.compile("\\b(H?LF|TLF|TSF|KLF|MLF|DLA?K?|RW|GW|SW|ELW|KDOW|MTW|MTF|MZF|WLF|AB|RC|ANH|FWA|LKW|PKW|RTW|NEF|KTW|ITW|NAW"

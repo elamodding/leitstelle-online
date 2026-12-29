@@ -116,6 +116,22 @@ describe('Funkrufnamen einer vorgeplanten Wache', () => {
   })
 })
 
+describe('Eigene Funkrufnamen', () => {
+  const plan = { type: 'feuerwache', volunteer: true, extensions: [], items: [{ key: 'lf', count: 2 }] }
+  it('bleiben beim Wechsel des Gebäudes, auch wenn die Liste eine Anzahl nennt', () => {
+    const t = fromSite({ id: 7, typeId: 1, name: 'FF Dorf', lat: 1, lon: 2, wish: { keep: 0, plan } }, (k) => k.toUpperCase())!
+    expect(t.text).toBe('2x LF')
+    t.lines[0]!.callsigns = ['Florian Dorf 1', 'Florian Dorf 2']
+    const reading = { name: 'FF Dorf', type: 'feuerwache', staffing: 'VOLUNTEER', lines: [{ text: '2x LF', key: 'lf', count: 2, sure: true }] } as never
+    expect(fromReading(t.text, reading, t).lines[0]!.callsigns).toEqual(['Florian Dorf 1', 'Florian Dorf 2'])
+  })
+  it('zählen nur bei Fahrzeugen, die Platz haben, Reserve zuletzt', () => {
+    const wish = { ...plan, items: [{ key: 'lf', count: 3, marks: [{ reserve: true, callsign: 'C' }, { reserve: false }, { reserve: false, callsign: 'A' }] }] }
+    expect(namedIn(wish, () => 2).map((n) => n.callsign)).toEqual(['A'])
+    expect(namedIn(wish).map((n) => n.callsign)).toEqual(['A', 'C'])
+  })
+})
+
 describe('Weglassen von Stellplätzen', () => {
   const type = { extensions: [{ key: 'halle', slots: 5, bays: [], storage: 0 }, { key: 'zug', slots: 0, bays: [], storage: 0 }] } as unknown as BuildingType
   const plan = (left: number) => ({ items: [{ key: 'lf', count: 1, left }] })

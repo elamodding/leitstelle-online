@@ -197,12 +197,12 @@ public class BlueprintService {
         });
     }
 
-    /** Reserve kommt zuletzt, damit sie auch zuerst wegfällt, wenn der Platz nicht für alle reicht. */
+    /** Reserve kommt zuletzt, damit sie auch zuerst wegfällt, wenn der Platz nicht für alle reicht. Davor die mit Funkrufnamen, sonst bekäme ihn ein anderes Fahrzeug vom Spiel. */
     private static List<Mark> marks(List<Mark> wanted, int count) {
         if (wanted == null || wanted.stream().allMatch(Mark.NONE::equals)) {
             return null;
         }
-        return wanted.stream().sorted(Comparator.comparing(Mark::reserve)).limit(count).toList();
+        return wanted.stream().sorted(Comparator.comparing(Mark::reserve).thenComparing(m -> m.callsign == null)).limit(count).toList();
     }
 
     private void requireSpace(long userId) {
@@ -438,6 +438,10 @@ public class BlueprintService {
     }
 
     private void buy(long userId, long buildingId, String key, Mark mark) {
+        if (mark.callsign != null) {
+            // Vor dem Kauf, in derselben Reihenfolge wie beim Kauf eines Fahrzeugs des THW.
+            callsigns.lock(mark.callsign);
+        }
         long id = vehicles.buy(userId, buildingId, key, false).id();
         if (mark.duty != null) {
             shifts.set(userId, id, mark.duty, ShiftService.Scope.VEHICLE);

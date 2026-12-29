@@ -32,8 +32,8 @@ const marks = computed(() => {
 })
 const vehicleKeys = computed(() => new Set(game.vehicleTypes.map((t) => t.key)))
 const named = computed(() => {
-  const planned = new Set(draft.value?.items.map((i) => i.key))
-  return takeover.value ? namedIn(wishOf(takeover.value)).filter((n) => planned.has(n.key) && vehicleKeys.value.has(n.key)) : []
+  const planned = new Map(draft.value?.items.map((i) => [i.key, i.count]))
+  return takeover.value ? namedIn(wishOf(takeover.value), (key) => planned.get(key) ?? 0).filter((n) => vehicleKeys.value.has(n.key)) : []
 })
 const wish = () => ({ ...wishOf(takeover.value!), lat: props.position.lat, lon: props.position.lon })
 

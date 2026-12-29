@@ -28,6 +28,8 @@ public class AuditService {
                         Instant createdAt) {
     }
 
+    private static final String CLEARED = "Audit-Log geleert";
+
     private final JdbcClient db;
     private final Json json;
 
@@ -74,7 +76,7 @@ public class AuditService {
     }
 
     /**
-     * Löscht Einträge endgültig. Dass und wie viel gelöscht wurde, steht danach als Eintrag da.
+     * Löscht Einträge endgültig. Dass und wie viel gelöscht wurde, steht danach als Eintrag da, und der übersteht auch das nächste Leeren.
      *
      * @param days nur, was älter als so viele Tage ist, 0 = alles
      */
@@ -82,9 +84,9 @@ public class AuditService {
     public int clear(SessionUser admin, int days) {
         // Die Versuche des nächtlichen Updates zählen anhand ihrer Einträge. Ohne sie finge eine Version, die nicht startet, von vorn an.
         int count = db.sql("DELETE FROM admin_audit_log WHERE (:days = 0 OR created_at < now() - make_interval(days => :days)) "
-                        + "AND NOT (action = :nightly AND created_at > now() - interval '30 days')")
-                .param("days", days).param("nightly", NightlyUpdate.ACTION).update();
-        log(admin, "Audit-Log geleert", new Target("system", "audit", days == 0 ? "Alle Einträge" : "Einträge älter als " + days + " Tage"), Map.of("count", count));
+                        + "AND action <> :cleared AND NOT (action = :nightly AND created_at > now() - interval '30 days')")
+                .param("days", days).param("cleared", CLEARED).param("nightly", NightlyUpdate.ACTION).update();
+        log(admin, CLEARED, new Target("system", "audit", days == 0 ? "Alle Einträge" : "Einträge älter als " + days + " Tage"), Map.of("count", count));
         return count;
     }
 

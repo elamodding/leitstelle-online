@@ -46,8 +46,10 @@ export const newLine = (): CompareLine => ({ id: ++next, text: '', key: '', coun
 export function fromReading(text: string, reading: StationReading, before?: Takeover): Takeover {
   // Beim Wechsel des Gebäudes wird neu gelesen. Von Hand geänderte Funkrufnamen bleiben dabei.
   const typed = new Map<string, (string[] | undefined)[]>()
-  for (const l of before?.lines ?? []) typed.set(l.text, [...(typed.get(l.text) ?? []), l.callsigns])
-  const signs = (l: StationReading['lines'][number]) => typed.get(l.text)?.shift() ?? l.callsigns
+  // Mehrere gleiche einer vorgeplanten Wache stehen in der Liste mit Anzahl, im Vergleich ohne.
+  const plain = (row: string) => row.replace(/^\d+x /, '')
+  for (const l of before?.lines ?? []) typed.set(plain(l.text), [...(typed.get(plain(l.text)) ?? []), l.callsigns])
+  const signs = (l: StationReading['lines'][number]) => typed.get(plain(l.text))?.shift() ?? l.callsigns
   return {
     text, name: before?.name || reading.name, type: reading.type, staffing: reading.staffing, extensions: [], keep: before?.keep ?? 0, address: reading.address, site: before?.site,
     lines: reading.lines.map((l) => ({ id: ++next, text: l.text, key: l.key ?? '', count: l.count, sure: l.sure, unknown: !l.key, duty: l.duty ?? undefined, reserve: l.reserve, note: l.note ?? undefined, callsigns: signs(l) })),
@@ -120,8 +122,9 @@ export function marksText(wish: StationWish, nameOf: (key: string) => string): s
     return parts.length ? [`${nameOf(key)}: ${parts.join(', ')}`] : []
   }).join('; ')
 }
-/** Fahrzeuge mit eigenem Funkrufnamen, für die Bestätigung. */
-export const namedIn = (wish: StationWish) => wish.items.flatMap(({ key, marks }) => (marks ?? []).flatMap((m) => (m.callsign ? [{ key, callsign: m.callsign }] : [])))
+/** Fahrzeuge mit eigenem Funkrufnamen. Mit `room` nur so viele je Typ, wie Platz haben, Reserve zuletzt wie auf dem Server. */
+export const namedIn = (wish: StationWish, room?: (key: string) => number) => wish.items.flatMap(({ key, marks }) =>
+  [...(marks ?? [])].sort((a, b) => Number(!!a.reserve) - Number(!!b.reserve) || Number(!a.callsign) - Number(!b.callsign)).slice(0, room?.(key)).flatMap((m) => (m.callsign ? [{ key, callsign: m.callsign }] : [])))
 /** Funkrufnamen, die im Plan mehrmals stehen. */
 export function doubled(wish: StationWish): Set<string> {
   const names = namedIn(wish).map((n) => n.callsign)
