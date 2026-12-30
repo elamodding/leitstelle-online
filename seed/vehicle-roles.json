@@ -222,6 +222,7 @@
   {"key": "UNTERKUNFT", "label": "Ausstattung Notunterkunft", "labelPlural": "Ausstattungen Notunterkunft"},
   {"key": "SAEGE", "label": "Anhänger Motorkettensägen", "labelPlural": "Anhänger Motorkettensägen"},
   {"key": "KTLF", "label": "Kleintanklöschfahrzeug", "labelPlural": "Kleintanklöschfahrzeuge"},
+  {"key": "TSFL", "label": "Tragkraftspritzenfahrzeug Logistik", "labelPlural": "Tragkraftspritzenfahrzeuge Logistik"},
   {"key": "WASSERLOG", "label": "Logistikanhänger Wassergefahren", "labelPlural": "Logistikanhänger Wassergefahren"},
   {"key": "KOMM", "label": "Abrollbehälter Kommunikation", "labelPlural": "Abrollbehälter Kommunikation"},
   {"key": "JUGEND", "label": "Anhänger Jugendfeuerwehr", "labelPlural": "Anhänger Jugendfeuerwehr"},
