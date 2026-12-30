@@ -53,6 +53,7 @@ import MissionList from './MissionList.vue'
 import NavRail from './NavRail.vue'
 import DiscordBar from './DiscordBar.vue'
 import NoticeBar from './NoticeBar.vue'
+import StagingCall from './StagingCall.vue'
 import StagingNotice from './StagingNotice.vue'
 import RadioPanel from './RadioPanel.vue'
 import ApplicationDialog from './ApplicationDialog.vue'
@@ -334,6 +335,7 @@ const badges = computed<Partial<Record<string, number>>>(() => ({
     <VideoWindow v-if="!secondRole && videoPlace.open && videoAllowed" :key="videoKey" />
     <!-- Erst nach dem Einrichten, und nicht mitten im Aussuchen eines Platzes auf der Karte. -->
     <PopupDialog v-if="game.popup && !secondRole && !viewedPlayer && !setup && !game.placing && !guide.running" :key="`n${game.popup.id}/${game.popup.round}`" :popup="game.popup" :send="(answer) => game.answerPopup(game.popup!, answer)" @close="game.popup && game.closePopup(game.popup)" />
+    <StagingCall v-else-if="!secondRole && !viewedPlayer && !setup && !game.placing && !game.dialog && !invited && !guide.running && !guide.lesson" />
     <DialogOverlay />
     <template v-if="!secondRole"><RankUpCard /><CheerCard /></template>
     <SetupDialog v-if="setup" />

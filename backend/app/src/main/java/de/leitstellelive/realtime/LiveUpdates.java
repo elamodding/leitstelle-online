@@ -56,6 +56,7 @@ import de.leitstellelive.core.GameEvents.MissionBoardChanged;
 import de.leitstellelive.core.GameEvents.OwnListChanged;
 import de.leitstellelive.core.GameEvents.PatrolsChanged;
 import de.leitstellelive.core.GameEvents.TrafficChanged;
+import de.leitstellelive.core.GameEvents.StagingAnnounced;
 import de.leitstellelive.core.GameEvents.StagingChanged;
 import de.leitstellelive.core.GameEvents.StateReset;
 import de.leitstellelive.core.GameEvents.TicketChanged;
@@ -430,6 +431,11 @@ class LiveUpdates {
         } else {
             sendGlobal(type, data);
         }
+    }
+
+    @TransactionalEventListener(fallbackExecution = true)
+    void on(StagingAnnounced e) {
+        staging.find(e.areaId()).ifPresent(area -> sendGlobal("staging.announced", area));
     }
 
     @TransactionalEventListener(fallbackExecution = true)

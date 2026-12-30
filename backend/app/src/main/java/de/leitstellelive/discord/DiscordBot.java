@@ -1721,7 +1721,11 @@ public class DiscordBot extends ListenerAdapter {
         post(options.releases(), guild.get(), DiscordSetup.UPDATES, this::release);
         // Wer nach dem Update noch keinen eigenen Kanal hat, liest es bei den Ankündigungen.
         post(options.events(), guild.get(), present(guild.get(), DiscordSetup.EVENTS), this::events);
-        post(options.globals(), guild.get(), present(guild.get(), DiscordSetup.GLOBALS), this::globals);
+        String major = present(guild.get(), DiscordSetup.GLOBALS);
+        post(options.globals(), guild.get(), major, this::globals);
+        // Jede für sich: Scheitert eine Meldung, gehen die anderen trotzdem hinaus.
+        post(options.globals(), guild.get(), major, this::gatherings);
+        post(options.globals(), guild.get(), major, this::openedAreas);
         post(options.ads(), guild.get(), DiscordSetup.ADS, channel -> {
             ads(channel);
             retrofit(channel);
@@ -2043,31 +2047,48 @@ public class DiscordBot extends ListenerAdapter {
                     posted("global-end", String.valueOf(m.id));
                 });
         deletedGlobals(channel);
-        openedAreas(channel);
     }
 
-    /**
-     * Einmal je Raum, sobald er Fahrzeuge aufnimmt. Teilen sich mehrere Lagen einen Raum, nennt die Meldung die nächste.
-     * Läuft die Lage schon, hat ihr Beginn die Rolle gerade erst erwähnt.
-     */
-    private void openedAreas(StandardGuildMessageChannel channel) {
-        record Opened(long id, String name, String address, Instant start) {
+    /** Einmal je geplanter Lage, sobald ihre Vorlaufzeit beginnt, auch wenn ihr Raum schon lange offen ist. */
+    private void gatherings(StandardGuildMessageChannel channel) {
+        record Gathering(long deployment, long area, String title, String name, String address, Instant start) {
         }
         db.sql("""
-                        SELECT s.id, s.name, s.address, min(d.run_at) FILTER (WHERE l.mission_id IS NULL) AS start
-                        FROM staging_areas s LEFT JOIN staging_links l ON l.staging_id = s.id
-                            LEFT JOIN deployments d ON d.id = l.deployment_id LEFT JOIN missions m ON m.id = l.mission_id
+                        SELECT d.id, d.title, d.run_at, s.id AS area, s.name, s.address
+                        FROM staging_links l JOIN staging_areas s ON s.id = l.staging_id JOIN deployments d ON d.id = l.deployment_id
+                        WHERE l.announced_at IS NOT NULL AND l.mission_id IS NULL AND d.state = 'PLANNED'
+                            AND d.request_json ->> 'special' IS DISTINCT FROM 'TEST'
+                            AND NOT EXISTS (SELECT 1 FROM discord_posts p WHERE p.kind = 'staging-open' AND p.ref = 'lage:' || d.id)
+                        ORDER BY d.run_at, d.id LIMIT 5""")
+                .query((rs, i) -> new Gathering(rs.getLong("id"), rs.getLong("area"), rs.getString("title"), rs.getString("name"),
+                        rs.getString("address"), Sql.instant(rs, "run_at")))
+                .list().forEach(g -> {
+                    send(channel, "🚩 Bereitstellungsraum offen: " + g.title, "Bald beginnt eine globale Großschadenslage für alle Spieler. Ab sofort könnt ihr "
+                            + "Fahrzeuge in den Bereitstellungsraum alarmieren, egal wie weit eure Wachen entfernt sind. Du findest ihn im Spiel unter „Wachen“ "
+                            + "und auf der Karte.\n\n🚒 " + g.name + "\n📍 " + g.address + "\n⏳ Die globale Großschadenslage beginnt " + stamp(g.start),
+                            DiscordSetup.PING_GLOBALS);
+                    posted("staging-open", "lage:" + g.deployment);
+                    // Damit ist auch der Raum selbst gemeldet.
+                    posted("staging-open", "area:" + g.area);
+                });
+    }
+
+    /** Räume, die das Team ohne geplante Lage öffnet, einmal je Raum. Läuft die Lage schon, hat ihr Beginn die Rolle gerade erst erwähnt. */
+    private void openedAreas(StandardGuildMessageChannel channel) {
+        record Opened(long id, String name, String address) {
+        }
+        db.sql("""
+                        SELECT s.id, s.name, s.address FROM staging_areas s
                         WHERE s.user_id IS NULL AND s.opens_at <= now()
-                            AND (l.id IS NULL AND s.keep OR m.state = 'OPEN' AND m.special IS DISTINCT FROM 'TEST'
-                                OR l.mission_id IS NULL AND d.state = 'PLANNED' AND d.request_json ->> 'special' IS DISTINCT FROM 'TEST')
-                            AND NOT EXISTS (SELECT 1 FROM discord_posts p WHERE p.kind = 'staging-open'
-                                AND p.ref = 'area:' || s.id)
-                        GROUP BY s.id ORDER BY s.id LIMIT 5""")
-                .query((rs, i) -> new Opened(rs.getLong("id"), rs.getString("name"), rs.getString("address"), Sql.instant(rs, "start")))
+                            AND (s.keep AND NOT EXISTS (SELECT 1 FROM staging_links l WHERE l.staging_id = s.id)
+                                OR EXISTS (SELECT 1 FROM staging_links l JOIN missions m ON m.id = l.mission_id
+                                    WHERE l.staging_id = s.id AND m.state = 'OPEN' AND m.special IS DISTINCT FROM 'TEST'))
+                            AND NOT EXISTS (SELECT 1 FROM discord_posts p WHERE p.kind = 'staging-open' AND p.ref = 'area:' || s.id)
+                        ORDER BY s.id LIMIT 5""")
+                .query((rs, i) -> new Opened(rs.getLong("id"), rs.getString("name"), rs.getString("address")))
                 .list().forEach(a -> {
                     send(channel, "🚩 Bereitstellungsraum offen: " + a.name, "Ab sofort könnt ihr Fahrzeuge dorthin alarmieren, egal wie weit eure Wachen "
-                            + "entfernt sind. Du findest ihn im Spiel unter „Wachen“ und auf der Karte.\n\n📍 " + a.address
-                            + (a.start == null ? "" : "\n⏳ Die globale Großschadenslage beginnt " + stamp(a.start)), a.start == null ? null : DiscordSetup.PING_GLOBALS);
+                            + "entfernt sind. Du findest ihn im Spiel unter „Wachen“ und auf der Karte.\n\n📍 " + a.address, null);
                     posted("staging-open", "area:" + a.id);
                 });
     }

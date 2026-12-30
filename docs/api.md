@@ -1566,7 +1566,7 @@ bei Großlagen verlangt der Einsatz `limits.treatmentMinPatients` Patienten (son
 ## Bereitstellungsräume
 
 `stagingAreas` im Snapshot nennt die eigenen Räume und alle globalen, die offen sind oder für die schon eine Lage geplant ist (Fahrzeuge erst ab `opensAt`): `id`, `userId` (fehlt bei globalen), `name`, `address`, `lat`, `lon`,
-`opensAt`, `startsAt` (Beginn der nächsten geplanten globalen Lage), `missionIds` (laufende globale Lagen, für die er da ist), `keep` (bleibt auch ohne Lage). Fahrzeuge nennen ihren Raum als `stagingId`. Änderungen kommen als `staging.updated` und `staging.removed`.
+`opensAt`, `startsAt` (Beginn der nächsten geplanten globalen Lage), `calls` (geplante Lagen, für die schon zum Sammeln aufgerufen ist, je `id` und `startsAt`), `missionIds` (laufende globale Lagen, für die er da ist), `keep` (bleibt auch ohne Lage). Fahrzeuge nennen ihren Raum als `stagingId`. Änderungen kommen als `staging.updated` und `staging.removed`, der Aufruf zum Sammeln als `staging.announced`.
 
 | Aufruf | Wirkung |
 |---|---|

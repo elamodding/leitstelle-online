@@ -132,6 +132,7 @@ Zeitabhängige Aktionen sind Zeilen in der Tabelle `jobs`; es gibt keinen Spiel-
 | `mission.expire` | Einsatz ohne zugeordnete Fahrzeuge und ohne laufende Abarbeitung läuft ab, wenn seit der letzten Alarmierung, Abfahrt oder Änderung der Freigabe die Frist um ist (`missions.expireHours`, freigegeben `missions.sharedExpireHours`, Großlage `alliance.majorExpireHours`). Danach stündlich neu geprüft |
 | `vehicle.arrive` | Ankunft am Einsatzort, am Transportziel (Status 7) oder auf der Wache |
 | `vehicle.return` | Rückfahrtroute eines freigegebenen Fahrzeugs berechnen |
+| `staging.announce` | ruft zum Beginn der Vorlaufzeit für eine geplante globale Lage zum Sammeln auf, im Spiel und über den Bot auf Discord (`StagingService`) |
 | `staging.open`, `staging.close` | globaler Bereitstellungsraum: öffnet vor der geplanten Lage, schließt, wenn keine Lage mehr dazugehört und er nicht bleiben soll, dann fahren alle heim (`StagingService`) |
 | `vehicle.next` | freigegebenes Fahrzeug zu seinem Folgeeinsatz schicken, ist der erledigt, zur Wache |
 | `person.treated` | Ende der Versorgung einer Person |

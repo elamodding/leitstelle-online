@@ -101,6 +101,10 @@ public final class GameEvents {
     public record StagingChanged(Long userId, long areaId) {
     }
 
+    /** Ab jetzt sammeln sich alle für eine geplante globale Lage. Kommt je Lage einmal, auch wenn der Raum schon lange offen ist. */
+    public record StagingAnnounced(long areaId) {
+    }
+
     /** Eine Liste, die der Client selbst lädt, hat sich geändert: {@code sites}, {@code market}, {@code bank}, {@code blueprints} oder {@code plans}. */
     public record OwnListChanged(long userId, String list) {
     }

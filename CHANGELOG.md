@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.123.1
+
+Vor jeder globalen Großschadenslage bekommst du jetzt sicher Bescheid, sobald du Fahrzeuge in den Bereitstellungsraum schicken kannst.
+
+Stand 2026-12-31.
+
+### Für Spieler
+
+- **Aufruf zur globalen Großschadenslage:** Sobald der Bereitstellungsraum für eine Lage offen ist, normalerweise zwölf Stunden vor dem Beginn, öffnet sich im Spiel ein Fenster. Es zeigt, wie lange es noch dauert, wo der Raum liegt und wann es losgeht. Mit „Bereitstellungsraum öffnen“ schickst du gleich Fahrzeuge hin
+- **Auch wenn du gerade nicht da warst:** Wer erst später ins Spiel kommt, sieht das Fenster beim nächsten Öffnen, solange die Lage noch nicht begonnen hat. Bist du im Spiel, hörst du dazu einen Ton. Nach „Später“ kommt das Fenster zu dieser Lage nicht noch einmal, der Hinweis oben bleibt stehen
+- **Behoben: keine Ankündigung bei schon offenen Räumen:** Nutzte eine Lage einen Bereitstellungsraum, der bereits offen war, blieb es im Spiel und auf Discord still. Jetzt wird jede Lage einzeln angekündigt, auf Discord mit Erwähnung der Rolle für Großschadenslagen
+
+### Für das Team
+
+- **Updates bei vollem Server:** Sind beim Neustart viele Spieler online, wartet das Update jetzt länger auf das Spiel und wiederholt seine Prüfungen, statt nach dem ersten Aussetzer zur alten Version zurückzukehren
+- **Grund bei gescheiterten Updates:** Die Meldung auf der Seite „Server“ nennt jetzt, woran es lag
+
 ## 0.123.0
 
 Du möchtest Leitstelle-Live mitgestalten? Ab jetzt bewirbst du dich direkt im Spiel für das Team.
