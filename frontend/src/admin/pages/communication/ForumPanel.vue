@@ -7,7 +7,7 @@ import EmptyNote from '../../components/EmptyNote.vue'
 import AddressBox from '../../components/AddressBox.vue'
 import ConfirmButton from '../../components/ConfirmButton.vue'
 import { useAdmin } from '../../store'
-import type { ForumBoardAdmin, ForumDraft, ForumState } from '../../types'
+import type { ForumBoardAdmin, ForumBody, ForumDraft, ForumState } from '../../types'
 import { useUnsaved } from '../../unsaved'
 
 const admin = useAdmin()
@@ -35,17 +35,27 @@ async function work<T>(done: string, call: () => Promise<T>): Promise<boolean> {
 }
 const saveOptions = () => work('Forum gespeichert', () => adminApi.forumOptions({ ...options }))
 const edited = ref<{ id?: number }>()
-const form = reactive<ForumDraft>({ name: '', description: '', teamOnly: false, synced: true, channel: '' })
+const form = reactive<ForumDraft>({ name: '', description: '', teamOnly: false, synced: true, channel: '', tags: [], tagRequired: false })
 const original = ref('')
 useUnsaved(() => optionsChanged.value || (!!edited.value && JSON.stringify(form) !== original.value))
 function edit(board?: ForumBoardAdmin) {
-  Object.assign(form, { name: board?.name ?? '', description: board?.description ?? '', teamOnly: board?.teamOnly ?? false, synced: board?.synced ?? true, channel: board?.channel ?? '' })
+  Object.assign(form, { name: board?.name ?? '', description: board?.description ?? '', teamOnly: board?.teamOnly ?? false, synced: board?.synced ?? true, channel: board?.channel ?? '',
+    tags: board?.tags.map((t) => ({ ...t })) ?? [], tagRequired: board?.tagRequired ?? false })
   original.value = JSON.stringify(form)
   edited.value = { id: board?.id }
 }
+const TAGS = 20
+function moveTag(index: number, by: number) {
+  form.tags.splice(index + by, 0, ...form.tags.splice(index, 1))
+}
+function changes(): ForumBody {
+  const { tags, tagRequired, ...rest } = form
+  const old = JSON.parse(original.value) as ForumDraft
+  return { ...rest, ...(JSON.stringify(tags) === JSON.stringify(old.tags) ? {} : { tags, tagsBefore: old.tags }), ...(tagRequired === old.tagRequired ? {} : { tagRequired }) }
+}
 async function saveBoard() {
   const id = edited.value?.id
-  if (await work('Bereich gespeichert', () => (id ? adminApi.saveForumBoard(id, { ...form }) : adminApi.addForumBoard({ ...form })))) edited.value = undefined
+  if (await work('Bereich gespeichert', () => (id ? adminApi.saveForumBoard(id, changes()) : adminApi.addForumBoard({ ...form })))) edited.value = undefined
 }
 function move(index: number, by: number) {
   const ids = state.value!.boards.map((b) => b.id)
@@ -102,7 +112,8 @@ function stand(b: ForumBoardAdmin): { text: string; bad?: boolean; good?: boolea
         <thead><tr><th>Bereich</th><th>Themen eröffnet</th><th class="num">Themen</th><th class="num">Beiträge</th><th>Discord</th><th /></tr></thead>
         <tbody>
           <tr v-for="(b, i) in state.boards" :key="b.id">
-            <td>{{ b.name }}<small class="muted">{{ b.description }}</small></td><td>{{ b.teamOnly ? 'nur das Team' : 'jeder Spieler' }}</td>
+            <td>{{ b.name }}<small class="muted">{{ b.description }}</small>
+              <span v-if="b.tags.length" class="marks"><span v-for="t in b.tags" :key="t.id" class="tag" :title="t.team ? 'Vergibt nur das Team' : undefined">{{ t.emoji }} {{ t.name }}</span></span></td><td>{{ b.teamOnly ? 'nur das Team' : 'jeder Spieler' }}</td>
             <td class="num">{{ formatNumber(b.topics) }}</td><td class="num">{{ formatNumber(b.posts) }}</td>
             <td><span class="tag state" :class="{ 'tag-bad': stand(b).bad, 'tag-good': stand(b).good }">{{ stand(b).text }}</span></td>
             <td class="tools">
@@ -131,6 +142,22 @@ function stand(b: ForumBoardAdmin): { text: string; bad?: boolean; good?: boolea
           </select>
         </label>
         <p v-if="form.synced && form.channel && !edited.id" class="muted">Was in diesem Kanal schon steht, holt der Bot ins Forum.</p>
+        <fieldset class="marking">
+          <legend>Markierungen</legend>
+          <p class="muted">Wie die Tags in Forenkanälen auf Discord, höchstens {{ TAGS }}. Abgeglichen wird in beide Richtungen.</p>
+          <div v-for="(t, i) in form.tags" :key="t.id ?? `neu${i}`" class="mark">
+            <input v-model="t.emoji" class="input emoji" maxlength="32" :placeholder="t.server ? 'Server' : '🙂'" :title="t.server ? 'Eigenes Emoji eures Discord-Servers. Ein anderes hier ersetzt es.' : undefined" :aria-label="`Emoji der ${i + 1}. Markierung`" />
+            <input v-model="t.name" class="input" maxlength="20" required placeholder="Name" :aria-label="`Name der ${i + 1}. Markierung`" />
+            <label class="check"><input v-model="t.team" type="checkbox" /> nur Team</label>
+            <span class="tools">
+              <button type="button" class="btn btn-small" :disabled="!i" aria-label="Nach oben" @click="moveTag(i, -1)">↑</button>
+              <button type="button" class="btn btn-small" :disabled="i === form.tags.length - 1" aria-label="Nach unten" @click="moveTag(i, 1)">↓</button>
+              <button type="button" class="btn btn-small" @click="form.tags.splice(i, 1)">Entfernen</button>
+            </span>
+          </div>
+          <button type="button" class="btn btn-small add" :disabled="form.tags.length >= TAGS" @click="form.tags.push({ id: null, name: '', emoji: '', team: false, server: false })">Markierung hinzufügen</button>
+          <label class="check"><input v-model="form.tagRequired" type="checkbox" :disabled="!form.tags.length" /> Ein neues Thema braucht mindestens eine Markierung</label>
+        </fieldset>
         <div class="actions"><button class="btn btn-primary" :disabled="busy || !form.name.trim()">Speichern</button></div>
       </form>
     </BaseDialog>
@@ -160,6 +187,12 @@ function stand(b: ForumBoardAdmin): { text: string; bad?: boolean; good?: boolea
 .head { margin-right: auto; }
 td small { display: block; max-width: 420px; }
 .state { white-space: normal; }
+.marks { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; }
+.marking { display: grid; gap: 8px; margin: 0; padding: 12px; border: 1px solid var(--line); border-radius: var(--radius); }
+.mark { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.mark .input { flex: 1 1 120px; min-width: 0; }
+.mark .emoji { flex: 0 0 68px; text-align: center; }
+.add { justify-self: start; }
 .tools { white-space: nowrap; }
 .tools .btn + .btn { margin-left: 6px; }
 </style>

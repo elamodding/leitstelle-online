@@ -46,7 +46,7 @@ setInterval(() => { now.value = Date.now() }, 30_000)
         <button class="btn btn-small" @click="signIn">Neu anmelden</button>
       </div>
       <HomePage v-if="route.name === 'home'" />
-      <BoardView v-else-if="route.name === 'board'" :id="route.id" :key="`b${route.id}`" :page="route.page" :write="route.write" />
+      <BoardView v-else-if="route.name === 'board'" :id="route.id" :key="`b${route.id}`" :page="route.page" :write="route.write" :tag="route.tag" />
       <TopicView v-else-if="route.name === 'topic'" :id="route.id" :key="`t${route.id}`" :page="route.page" :post="route.post" />
       <SearchView v-else-if="route.name === 'search'" :q="route.q" />
       <div v-else-if="route.name === 'signIn'" class="sheet sign">

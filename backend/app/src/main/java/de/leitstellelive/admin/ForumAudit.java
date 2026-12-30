@@ -18,4 +18,9 @@ class ForumAudit implements ForumLog {
     public void add(SessionUser admin, String action, long topic, String title, Object before, Object after) {
         audit.log(admin, action, new AuditService.Target("forum", topic, title), null, before, after);
     }
+
+    @Override
+    public void addDiscord(Long admin, String name, String action, long topic, String title) {
+        audit.logDiscord(admin, name, action, new AuditService.Target("forum", topic, title), null, null);
+    }
 }

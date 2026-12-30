@@ -43,7 +43,12 @@ class ForumController {
     record Info(Me me, boolean open, boolean guests, String game, int title, int text) {
     }
 
-    record Entered(String title, String text) {
+    /** @param tags Markierungen eines neuen Themas */
+    record Entered(String title, String text, List<Long> tags) {
+    }
+
+    /** @param close {@code false}, wenn noch etwas offen ist */
+    record Answer(boolean close) {
     }
 
     record LoginRequest(String code, String state, String path) {
@@ -54,17 +59,19 @@ class ForumController {
     private final ForumAccess access;
     private final ForumLogin login;
     private final ForumTeam team;
+    private final ForumClosing closing;
     private final SearchSite game;
     private final RateLimiter limiter;
     private final JdbcClient db;
 
-    ForumController(ForumReader reader, ForumWriter writer, ForumAccess access, ForumLogin login, ForumTeam team, SearchSite game, RateLimiter limiter,
+    ForumController(ForumReader reader, ForumWriter writer, ForumAccess access, ForumLogin login, ForumTeam team, ForumClosing closing, SearchSite game, RateLimiter limiter,
                     JdbcClient db) {
         this.reader = reader;
         this.writer = writer;
         this.access = access;
         this.login = login;
         this.team = team;
+        this.closing = closing;
         this.game = game;
         this.limiter = limiter;
         this.db = db;
@@ -93,9 +100,10 @@ class ForumController {
     }
 
     @GetMapping("/boards/{id}")
-    ForumReader.BoardPage board(@AuthenticationPrincipal SessionUser user, @PathVariable long id, @RequestParam(defaultValue = "1") int page) {
+    ForumReader.BoardPage board(@AuthenticationPrincipal SessionUser user, @PathVariable long id, @RequestParam(defaultValue = "1") int page,
+                                @RequestParam(required = false) Long tag) {
         access.requireRead(user);
-        return reader.topics(id, page, user);
+        return reader.topics(id, page, tag, user);
     }
 
     /** @param page 0 für die Seite mit dem ersten ungelesenen Beitrag */
@@ -120,7 +128,7 @@ class ForumController {
 
     @PostMapping("/boards/{id}/topics")
     Map<String, Long> open(@AuthenticationPrincipal SessionUser user, @PathVariable long id, @RequestBody Entered body) {
-        return Map.of("id", writer.open(user, id, body.title, body.text));
+        return Map.of("id", writer.open(user, id, body.title, body.text, body.tags));
     }
 
     @PostMapping("/topics/{id}/posts")
@@ -156,6 +164,26 @@ class ForumController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void deleteTopic(@AuthenticationPrincipal SessionUser user, @PathVariable long id) {
         team.deleteTopic(user, id);
+    }
+
+    /** Das Team fragt den Verfasser, ob das Thema geschlossen werden kann. */
+    @PutMapping("/topics/{id}/closing")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void askToClose(@AuthenticationPrincipal SessionUser user, @PathVariable long id) {
+        closing.ask(user, id);
+    }
+
+    @DeleteMapping("/topics/{id}/closing")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void withdraw(@AuthenticationPrincipal SessionUser user, @PathVariable long id) {
+        closing.withdraw(user, id);
+    }
+
+    /** Der Verfasser antwortet darauf. */
+    @PostMapping("/topics/{id}/closing")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void answer(@AuthenticationPrincipal SessionUser user, @PathVariable long id, @RequestBody Answer body) {
+        closing.answer(user, id, body.close);
     }
 
     @PutMapping("/topics/{id}/follow")

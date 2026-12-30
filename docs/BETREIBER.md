@@ -2,6 +2,14 @@
 
 Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 
+## 0.121.0
+
+- **Markierungen im Forum:** Sie entsprechen den Tags der Forenkanäle auf Discord und werden in beide Richtungen abgeglichen: Name, Emoji, Reihenfolge, „nur Team“ und die Pflicht, eine zu wählen. Höchstens 20 je Bereich und 5 je Thema, mehr erlaubt Discord nicht
+- **Beim ersten Abgleich nach dem Update** führt der Bot beide Seiten zusammen: Tags, die eure Kanäle schon haben, bleiben und kommen ins Forum. Dazu kommen Vorschläge für die Bereiche „Fragen und Hilfe“, „Ideen und Vorschläge“, „Fehler melden“ und „Verbünde“, falls sie noch so heißen. Bei gleichem Namen gilt die Fassung aus dem Web. Was ihr nicht wollt, löscht ihr unter „Kommunikation“ → „Forum“
+- **Rechte des Bots:** Für die Tags braucht er im Forenkanal „Kanal verwalten“, zum Vergeben und Schließen „Threads verwalten“. Fehlt etwas, steht es beim Bereich
+- **Schließen mit Bestätigung:** `/beitrag-fertig` sehen auf Discord alle, die Mitglieder in eine Pause schicken dürfen. Wer das sonst noch darf, stellt ihr in den Servereinstellungen unter „Integrationen“ ein. Frage, Rücknahme und ein Schließen durch das Team stehen im Protokoll. Löscht jemand auf Discord die Nachricht mit der Frage, ist sie ohne Eintrag zurückgezogen
+- **Migration V186** läuft automatisch
+
 ## 0.120.0
 
 - **Geländestapler auf Tieflader:** Preis, Zugfahrzeuge und Ausbildung ändert ihr unter „Inhalte“. Der Umbau eines vorhandenen Staplers kostet den Unterschied zwischen den Preisen von Anhänger und Stapler

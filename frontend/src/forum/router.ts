@@ -4,7 +4,7 @@ import { startNav } from '@/site/nav'
 /** `page` 0 heißt beim Thema: dort, wo es ungelesen weitergeht. */
 export type Route =
   | { name: 'home' } | { name: 'missing' }
-  | { name: 'board'; id: number; page: number; write: boolean }
+  | { name: 'board'; id: number; page: number; write: boolean; tag: number | null }
   | { name: 'topic'; id: number; page: number; post: number | null }
   | { name: 'search'; q: string }
   | { name: 'signIn'; code: string; state: string; next: string }
@@ -19,7 +19,7 @@ export function parse(path: string, query: string): Route {
   const found = /^\/(bereich|thema)\/(\d{1,15})(?:-[^/]*)?\/?$/.exec(path)
   if (!found) return { name: 'missing' }
   const id = Number(found[2])
-  return found[1] === 'bereich' ? { name: 'board', id, page: Math.max(1, count(q.get('seite'), 1)), write: q.has('neu') }
+  return found[1] === 'bereich' ? { name: 'board', id, page: Math.max(1, count(q.get('seite'), 1)), write: q.has('neu'), tag: count(q.get('markierung'), 0) || null }
     : { name: 'topic', id, page: count(q.get('seite'), 0), post: count(q.get('beitrag'), 0) || null }
 }
 

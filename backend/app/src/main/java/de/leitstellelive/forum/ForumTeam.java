@@ -17,8 +17,10 @@ public class ForumTeam {
     private final ForumWriter writer;
     private final ForumLog log;
     private final JdbcClient db;
+    private final ForumAccess access;
 
-    ForumTeam(ForumWriter writer, ForumLog log, JdbcClient db) {
+    ForumTeam(ForumWriter writer, ForumLog log, JdbcClient db, ForumAccess access) {
+        this.access = access;
         this.writer = writer;
         this.log = log;
         this.db = db;
@@ -45,8 +47,10 @@ public class ForumTeam {
         List<State> states = writer.change(user, topic, change);
         State before = states.get(0);
         State after = states.get(1);
+        boolean moderated = access.moderates(user);
         boolean mine = before.userId() != null && before.userId() == user.id();
-        if (!before.equals(after) && (!mine || before.board() != after.board() || before.pinned() != after.pinned() || before.closed() != after.closed())) {
+        if (!before.equals(after) && (!mine || before.board() != after.board() || before.pinned() != after.pinned() || before.closed() != after.closed()
+                || moderated && !before.tags().equals(after.tags()))) {
             log.add(user, "Thema im Forum geändert", topic, after.title(), before, after);
         }
     }

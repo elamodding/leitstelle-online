@@ -138,6 +138,9 @@ public class HardReset implements ApplicationRunner {
                 case FORUM -> {
                     clear("forum_topics", "forum_gone");
                     db.sql("UPDATE forum_boards SET discord_channel = NULL, discord_error = NULL").update();
+                    db.sql("DELETE FROM forum_tags WHERE gone").update();
+                    db.sql("UPDATE forum_tags SET discord_tag = NULL, discord_emoji = NULL").update();
+                    db.sql("UPDATE forum_boards b SET tags_stale = EXISTS (SELECT 1 FROM forum_tags t WHERE t.board_id = b.id)").update();
                 }
                 case GRAPHICS -> clear("own_missions", "sound_reports", "sound_adoptions", "user_sounds", "sound_packs", "sound_files", "player_videos", "graphic_reports", "building_graphics", "graphic_adoptions", "user_graphics", "graphic_packs",
                         "graphic_images");

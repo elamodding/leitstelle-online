@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.121.0
+
+Im Forum haben Themen jetzt Markierungen wie auf Discord, und ist dein Thema erledigt, bestätigst du das Schließen mit einem Knopf.
+
+Stand 2026-12-30.
+
+### Für Spieler
+
+- **Markierungen im Forum:** Themen tragen jetzt kleine Schilder wie „Einsteiger“, „Karte“ oder „Gelöst“. So siehst du schon in der Liste, worum es geht und wie weit eine Sache ist. Jeder Bereich hat eigene Markierungen, das Team legt sie fest
+- **Selbst auswählen:** Eröffnest du ein Thema, tippst du passende Markierungen an, höchstens fünf. In manchen Bereichen ist eine davon Pflicht, dann steht das dabei. Später änderst du sie bei deinem Thema unter „Titel und Markierungen“. Einige wie „Geplant“ oder „Behoben“ vergibt nur das Team
+- **Nach Markierungen filtern:** Über der Liste eines Bereichs stehen alle Markierungen. Ein Klick zeigt nur die Themen, die sie tragen
+- **Auf Discord dasselbe:** Verbundene Bereiche nutzen dort die Tags des Forenkanals. Markierst du einen Beitrag auf Discord, erscheint das auf der Website, und umgekehrt
+- **Ist dein Thema erledigt?** Hält das Team dein Thema für fertig, fragt es dich. Du bekommst eine Nachricht in dein Postfach im Spiel und siehst im Thema zwei Knöpfe: „Ja, Thema schließen“ und „Noch offen“. In verbundenen Bereichen stehen die Knöpfe auch im Beitrag auf Discord. Antworten kannst du dort, wenn du den Beitrag auf Discord eröffnet hast oder dein Spielkonto verknüpft ist
+- **Geschlossen heißt nicht gelöscht:** Nach deiner Zustimmung schreiben Spieler dort nichts mehr. Lesen kann man alles weiterhin, auf der Website und auf Discord
+
+### Für das Team
+
+- **Markierungen verwalten:** im Admin-Bereich unter „Kommunikation“ → „Forum“, beim Bereich auf „Bearbeiten“. Dort legst du Name, Emoji und Reihenfolge fest, bestimmst, was nur das Team vergibt, und ob ein neues Thema eine Markierung braucht
+- **Befehl „/beitrag-fertig“:** Gib ihn auf Discord in einem Forumsbeitrag ein. Der Verfasser bekommt dort die Frage mit den Knöpfen. Im Forum macht das der Knopf „Fertig? Verfasser fragen“. Meldet sich niemand, schließt du das Thema wie bisher selbst
+
 ## 0.120.0
 
 Der Geländestapler des THW muss nicht mehr selbst zum Einsatz fahren: Ein Lkw bringt ihn auf dem Tieflader hin.

@@ -321,6 +321,175 @@ class DiscordForumTest extends AdminFixtures {
         }
     }
 
+    private JsonNode marks(String channel) {
+        return discord.channels.get(channel).path("available_tags");
+    }
+
+    private void draft(Object... marks) {
+        ok(owner.send("PUT", BOARDS + "/" + board, Map.of("name", "Testbereich", "description", "Nur zum Prüfen", "teamOnly", false, "synced", true, "channel", channel(),
+                "tags", List.of(marks)), true));
+        run();
+        idle();
+    }
+
+    private static Map<String, Object> mark(Long id, String name, String emoji, boolean team) {
+        Map<String, Object> mark = new java.util.HashMap<>(Map.of("name", name, "emoji", emoji, "team", team, "server", false));
+        mark.put("id", id);
+        return mark;
+    }
+
+    private long markId(String name) {
+        return db.sql("SELECT id FROM forum_tags WHERE board_id = :board AND name = :name AND NOT gone").param("board", board).param("name", name).query(Long.class).single();
+    }
+
+    private List<String> names(long topic) {
+        return topic(owner, topic).get("topic").get("tags").findValuesAsText("name");
+    }
+
+    @Test
+    void marksAreTheSameOnBothSides() throws Exception {
+        String channel = connect();
+        draft(mark(null, "Frage", "❓", false), mark(null, "Gelöst", "✅", true));
+        assertThat(marks(channel).findValuesAsText("name")).containsExactly("Frage", "Gelöst");
+        assertThat(marks(channel).get(1).get("moderated").asBoolean()).isTrue();
+        assertThat(marks(channel).get(0).get("emoji_name").asText()).isEqualTo("❓");
+        String question = marks(channel).get(0).get("id").asText();
+        String solved = marks(channel).get(1).get("id").asText();
+
+        Client client = player();
+        var opened = client.post(FORUM + "/boards/" + board + "/topics", Map.of("title", "Markiert im Web", "text", "Hallo", "tags", List.of(markId("Frage"))));
+        ok(opened);
+        long id = opened.body().get("id").asLong();
+        String thread = thread(id);
+        assertThat(discord.threads.get(thread).get("applied_tags").toString()).contains(question);
+        ok(owner.send("PUT", FORUM + "/topics/" + id, Map.of("tags", List.of(markId("Frage"), markId("Gelöst"))), true));
+        eventually().until(() -> discord.threads.get(thread).get("applied_tags").size() == 2);
+        idle();
+        discord.mark(thread, List.of(solved));
+        eventually().until(() -> names(id).equals(List.of("Gelöst")));
+
+        // Auf Discord umbenannt, gelöscht und neu angelegt, gleich danach vergeben.
+        discord.setTags(channel, "[{\"id\": \"" + solved + "\", \"name\": \"Erledigt\", \"moderated\": true, \"emoji_id\": null, \"emoji_name\": \"✅\"}, "
+                + "{\"id\": \"990000000000000001\", \"name\": \"Neu\", \"moderated\": false, \"emoji_id\": null, \"emoji_name\": null}]");
+        discord.mark(thread, List.of(solved, "990000000000000001"));
+        eventually().until(() -> names(id).equals(List.of("Erledigt", "Neu")));
+        run();
+        int sent = discord.tagLists.get();
+        run();
+        assertThat(discord.tagLists.get()).as("Ohne Änderung schickt der Bot nichts").isEqualTo(sent);
+
+        // Im Web umbenannt und ergänzt, Discord behält dabei die Kennung.
+        draft(mark(markId("Neu"), "Ganz neu", "🆕", false), mark(null, "Dritte", "", false));
+        assertThat(marks(channel).findValuesAsText("name")).containsExactly("Ganz neu", "Dritte");
+        assertThat(marks(channel).get(0).get("id").asText()).isEqualTo("990000000000000001");
+        assertThat(names(id)).containsExactly("Ganz neu");
+        assertThat(value("SELECT count(*) FROM forum_tags WHERE board_id = :id AND (gone OR discord_tag IS NULL)", board, Long.class)).isZero();
+        assertThat(value("SELECT tags_stale FROM forum_boards WHERE id = :id", board, Boolean.class)).isFalse();
+    }
+
+    @Test
+    void theMarksOfAnExistingChannelAreKept() throws Exception {
+        String channel = connect();
+        discord.offline = true;
+        discord.setTags(channel, "[{\"name\": \"Schon da\", \"moderated\": false, \"emoji_id\": null, \"emoji_name\": \"🚒\"}, "
+                + "{\"name\": \"Gelöst\", \"moderated\": false, \"emoji_id\": null, \"emoji_name\": null}]");
+        discord.offline = false;
+        draft(mark(null, "Gelöst", "✅", true), mark(null, "Nur im Web", "", false));
+        assertThat(marks(channel).findValuesAsText("name")).containsExactly("Gelöst", "Nur im Web", "Schon da");
+        assertThat(marks(channel).get(0).get("moderated").asBoolean()).isTrue();
+    }
+
+    @Test
+    void theAuthorClosesThePostWithAButton() throws Exception {
+        String channel = connect();
+        String thread = discord.post(channel, LENA, "Fertig oder nicht", "Meine Frage");
+        long id = byTitle("Fertig oder nicht");
+        String command = "{\"id\": \"1\", \"name\": \"beitrag-fertig\", \"type\": 1}";
+        discord.interact(2, MOD, List.of(), thread, command);
+        eventually().until(() -> shown(thread).contains("forum:close") && shown(thread).contains("<@" + LENA + ">"));
+        idle();
+        press(thread, TOM, "forum:close");
+        assertThat(discord.locked(thread)).isFalse();
+        assertThat(closeState(id)).isEqualTo("ASKED");
+
+        press(thread, LENA, "forum:keep");
+        eventually().until(() -> shown(thread).contains("Hier ist noch etwas offen") && !shown(thread).contains("forum:close"));
+        discord.interact(2, MOD, List.of(), thread, command);
+        eventually().until(() -> shown(thread).contains("forum:close"));
+        idle();
+        // Noch einmal gefragt, steht die Frage nur einmal da. Löscht jemand sie, ist sie zurückgezogen.
+        String first = question(thread);
+        discord.interact(2, MOD, List.of(), thread, command);
+        eventually().until(() -> question(thread) != null && !question(thread).equals(first) && !discord.messages.get(thread).toString().contains(first));
+        idle();
+        discord.erase(thread, question(thread));
+        eventually().until(() -> closeState(id).equals("WITHDRAWN"));
+        idle();
+        discord.interact(2, MOD, List.of(), thread, command);
+        eventually().until(() -> shown(thread).contains("forum:close"));
+        idle();
+        press(thread, LENA, "forum:close");
+        eventually().until(() -> discord.locked(thread) && shown(thread).contains("Dieser Beitrag ist geschlossen"));
+        assertThat(shown(thread)).contains("Meine Frage").doesNotContain("forum:close");
+        Client client = player();
+        assertThat(topic(client, id).get("topic").get("closed").asBoolean()).isTrue();
+        assertThat(topic(client, id).toString()).contains("Meine Frage").doesNotContain("Dieser Beitrag ist geschlossen");
+        assertThat(client.post(FORUM + "/topics/" + id + "/posts", Map.of("text", "Noch was")).status()).isEqualTo(409);
+        ok(owner.send("PUT", FORUM + "/topics/" + id, Map.of("closed", false), true));
+        eventually().until(() -> !discord.locked(thread) && shown(thread).contains("der Beitrag ist geöffnet"));
+        ok(owner.send("PUT", FORUM + "/topics/" + id, Map.of("closed", true), true));
+        eventually().until(() -> discord.locked(thread) && shown(thread).contains("Dieser Beitrag ist geschlossen"));
+
+        // Im Web gefragt und beantwortet, zeigt es auch Discord.
+        long own = open(client, "Aus dem Web", "Anfang");
+        String second = thread(own);
+        ok(owner.send("PUT", FORUM + "/topics/" + own + "/closing", null, true));
+        eventually().until(() -> shown(second).contains("forum:close"));
+        ok(client.post(FORUM + "/topics/" + own + "/closing", Map.of("close", true)));
+        eventually().until(() -> discord.locked(second) && shown(second).contains("Dieser Beitrag ist geschlossen"));
+    }
+
+    /** Die Nachricht mit den Knöpfen. */
+    private String question(String thread) {
+        return discord.messages.get(thread).stream().filter(m -> m.toString().contains("forum:close")).map(m -> m.get("id").asText()).reduce((a, b) -> b).orElse(null);
+    }
+
+    /** Tags, die ein Beitrag schon hatte, gehen nicht verloren, auch wenn im Web vorher jemand etwas ändert. */
+    @Test
+    void tagsTheWebDoesNotKnowYetStay() throws Exception {
+        String channel = connect();
+        discord.setTags(channel, "[{\"id\": \"990000000000000011\", \"name\": \"Alt\", \"moderated\": false, \"emoji_id\": null, \"emoji_name\": null}, "
+                + "{\"id\": \"990000000000000012\", \"name\": \"Dazu\", \"moderated\": false, \"emoji_id\": null, \"emoji_name\": null}]");
+        String thread = discord.post(channel, LENA, "Von früher", "Text");
+        long id = byTitle("Von früher");
+        run();
+        // So sieht es nach dem Update aus: Das Web hat die Tags dieses Beitrags noch nie gelesen.
+        discord.offline = true;
+        discord.mark(thread, List.of("990000000000000011"));
+        discord.offline = false;
+        db.sql("UPDATE forum_topics SET marks_read = false WHERE id = :id").param("id", id).update();
+        ok(owner.send("PUT", FORUM + "/topics/" + id, Map.of("title", "Neuer Titel"), true));
+        eventually().until(() -> discord.threads.get(thread).get("name").asText().equals("Neuer Titel"));
+        idle();
+        assertThat(discord.threads.get(thread).get("applied_tags").toString()).contains("990000000000000011");
+        db.sql("DELETE FROM forum_topic_tags WHERE topic_id = :id").param("id", id).update();
+        db.sql("UPDATE forum_topics SET marks_read = false WHERE id = :id").param("id", id).update();
+        ok(owner.send("PUT", FORUM + "/topics/" + id, Map.of("tags", List.of(markId("Dazu"))), true));
+        eventually().until(() -> discord.threads.get(thread).get("applied_tags").size() == 2);
+        idle();
+        assertThat(names(id)).containsExactly("Alt", "Dazu");
+    }
+
+    private String closeState(long topic) {
+        return value("SELECT close_state FROM forum_topics WHERE id = :id", topic, String.class);
+    }
+
+    private void press(String thread, String user, String button) throws Exception {
+        discord.interact(3, user, List.of(), thread, "{\"custom_id\": \"" + button + "\", \"component_type\": 2, \"id\": 1}");
+        Thread.sleep(400);
+        idle();
+    }
+
     private void exchange(String channel, boolean on) {
         ok(owner.send("PUT", BOARDS + "/" + board, Map.of("name", "Testbereich", "description", "Nur zum Prüfen", "teamOnly", false, "synced", on, "channel", channel), true));
         idle();

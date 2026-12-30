@@ -33,7 +33,8 @@ public class ForumReader {
     }
 
     /** @param unread Themen mit neuen Beiträgen, ohne Anmeldung 0 */
-    public record Board(long id, String name, String description, boolean teamOnly, long topics, long posts, long unread, Topic latest) {
+    public record Board(long id, String name, String description, boolean teamOnly, long topics, long posts, long unread, Topic latest, List<ForumTags.Tag> tags,
+                        boolean tagRequired) {
     }
 
     /**
@@ -42,7 +43,7 @@ public class ForumReader {
      * @param lastAuthor von ihm
      */
     public record Topic(long id, long boardId, String board, String title, Author author, Instant createdAt, boolean pinned, boolean closed,
-                        long replies, long lastPost, Author lastAuthor, Instant lastAt, boolean unread) {
+                        long replies, long lastPost, Author lastAuthor, Instant lastAt, boolean unread, List<ForumTags.Tag> tags) {
     }
 
     /**
@@ -55,10 +56,19 @@ public class ForumReader {
                        String link, boolean mine, boolean edit, long posts) {
     }
 
-    public record TopicPage(Topic topic, boolean following, List<Post> posts, int page, int pages, long version) {
+    /** Das Team fragt, ob das Thema geschlossen werden kann. @param by wer gefragt hat, nur fürs Team und nur mit Spielkonto */
+    public record Closing(Instant at, String by) {
     }
 
-    public record BoardPage(Board board, List<Topic> topics, int page, int pages, long version) {
+    /**
+     * @param closing nur für den Verfasser und das Team, solange die Frage offen ist
+     * @param marks   Markierungen, die es im Bereich gibt
+     */
+    public record TopicPage(Topic topic, boolean following, List<Post> posts, int page, int pages, long version, Closing closing, List<ForumTags.Tag> marks) {
+    }
+
+    /** @param count so viele Themen passen zur gewählten Markierung, ohne Auswahl alle */
+    public record BoardPage(Board board, List<Topic> topics, long count, int page, int pages, long version) {
     }
 
     public record Home(List<Board> boards, List<Topic> latest, long topics, long posts, long version) {
@@ -76,7 +86,7 @@ public class ForumReader {
             + "%1$su.name AS %1$s_name, %1$su.role AS %1$s_role, %1$sa.tag AS %1$s_tag";
     private static final String JOIN = " LEFT JOIN users %1$su ON %1$su.id = %1$s.user_id LEFT JOIN alliance_members %1$sm ON %1$sm.user_id = %1$s.user_id "
             + "LEFT JOIN alliances %1$sa ON %1$sa.id = %1$sm.alliance_id ";
-    private static final String TOPIC = "SELECT t.*, b.name AS board, l.id AS last_post, l.created_at AS last_created, "
+    private static final String TOPIC = "SELECT t.*, " + ForumTags.OF_TOPIC + "::text AS tags, b.name AS board, l.id AS last_post, l.created_at AS last_created, "
             + "(SELECT count(*) FROM forum_posts c WHERE c.topic_id = t.id AND c.deleted_at IS NULL AND NOT c.opening) AS replies, "
             + "CAST(:user AS bigint) IS NOT NULL AND t.last_at > (SELECT coalesce(forum_read_at, created_at) FROM users WHERE id = :user) "
             + "AND coalesce(l.id, 0) > coalesce((SELECT post_id FROM forum_reads r WHERE r.user_id = :user AND r.topic_id = t.id), 0) AS unread, "
@@ -86,8 +96,10 @@ public class ForumReader {
 
     private final JdbcClient db;
     private final ForumAccess access;
+    private final ForumTags tags;
 
-    ForumReader(JdbcClient db, ForumAccess access) {
+    ForumReader(JdbcClient db, ForumAccess access, ForumTags tags) {
+        this.tags = tags;
         this.db = db;
         this.access = access;
     }
@@ -123,21 +135,26 @@ public class ForumReader {
                                AND coalesce((SELECT max(id) FROM forum_posts p WHERE p.topic_id = t.id AND p.deleted_at IS NULL), 0) > coalesce(r.post_id, 0)) AS unread
                         FROM forum_boards b WHERE b.id = :id""").param("id", id).param("user", id(user), Types.BIGINT)
                 .query((rs, i) -> new Board(id, rs.getString("name"), rs.getString("description"), rs.getBoolean("team_only"), rs.getLong("topics"),
-                        rs.getLong("posts"), rs.getLong("unread"), latest)).optional()
+                        rs.getLong("posts"), rs.getLong("unread"), latest, tags.ofBoard(id), rs.getBoolean("tag_required"))).optional()
                 .orElseThrow(() -> ApiException.notFound("Diesen Bereich gibt es nicht mehr."));
     }
 
     private List<Topic> topics(String rest, SessionUser user, Long board, int offset) {
+        return topics(rest, user, board, offset, null);
+    }
+
+    private List<Topic> topics(String rest, SessionUser user, Long board, int offset, Long tag) {
         boolean names = access.options().discordNames();
-        return db.sql(TOPIC + rest).param("user", id(user), Types.BIGINT).param("board", board, Types.BIGINT).param("offset", offset)
+        return db.sql(TOPIC + rest).param("user", id(user), Types.BIGINT).param("board", board, Types.BIGINT).param("offset", offset).param("tag", tag, Types.BIGINT)
                 .query((rs, i) -> topic(rs, names)).list();
     }
 
-    private static Topic topic(ResultSet rs, boolean names) throws SQLException {
+    private Topic topic(ResultSet rs, boolean names) throws SQLException {
         Instant last = Sql.instant(rs, "last_created");
         return new Topic(rs.getLong("id"), rs.getLong("board_id"), rs.getString("board"), rs.getString("title"), author(rs, "t", names),
                 Sql.instant(rs, "created_at"), rs.getBoolean("pinned"), rs.getBoolean("closed"), rs.getLong("replies"), rs.getLong("last_post"),
-                last == null ? null : author(rs, "l", names), Sql.instant(rs, "last_at"), rs.getBoolean("unread"));
+                last == null ? null : author(rs, "l", names), Sql.instant(rs, "last_at"), rs.getBoolean("unread"),
+                tags.read(rs.getString("tags")));
     }
 
     private static Author author(ResultSet rs, String prefix, boolean names) throws SQLException {
@@ -150,14 +167,18 @@ public class ForumReader {
                 : new Author(null, names ? shown : "Mitglied auf Discord", false, null, true);
     }
 
+    /** @param tag nur Themen mit dieser Markierung, {@code null} für alle */
     @Transactional(readOnly = true)
-    public BoardPage topics(long board, int page, SessionUser user) {
+    public BoardPage topics(long board, int page, Long tag, SessionUser user) {
         long version = version(null);
         Board found = board(board, user);
-        int pages = pages(found.topics, TOPICS);
+        String marked = tag == null ? "" : "AND EXISTS (SELECT 1 FROM forum_topic_tags x WHERE x.topic_id = t.id AND x.tag_id = :tag) ";
+        long count = tag == null ? found.topics : db.sql("SELECT count(*) FROM forum_topics t WHERE t.board_id = :board AND t.deleted_at IS NULL " + marked)
+                .param("board", board).param("tag", tag).query(Long.class).single();
+        int pages = pages(count, TOPICS);
         int now = Math.min(Math.max(1, page), pages);
-        return new BoardPage(found, topics("AND t.board_id = :board ORDER BY t.pinned DESC, t.last_at DESC, t.id DESC LIMIT " + TOPICS + " OFFSET :offset",
-                user, board, (now - 1) * TOPICS), now, pages, version);
+        return new BoardPage(found, topics("AND t.board_id = :board " + marked + "ORDER BY t.pinned DESC, t.last_at DESC, t.id DESC LIMIT " + TOPICS + " OFFSET :offset",
+                user, board, (now - 1) * TOPICS, tag), count, now, pages, version);
     }
 
     private static int pages(long rows, int size) {
@@ -204,7 +225,15 @@ public class ForumReader {
                             !deleted && !discord && (moderates || mine && !topic.closed && Sql.instant(rs, "created_at").isAfter(editable)), rs.getLong("written"));
                 }).list();
         return new TopicPage(topic, user != null && db.sql("SELECT EXISTS (SELECT 1 FROM forum_follows WHERE user_id = :user AND topic_id = :topic)")
-                .param("user", user.id()).param("topic", id).query(Boolean.class).single(), posts, now, pages, version);
+                .param("user", user.id()).param("topic", id).query(Boolean.class).single(), posts, now, pages, version, closing(topic, user, moderates), tags.ofBoard(topic.boardId));
+    }
+
+    private Closing closing(Topic topic, SessionUser user, boolean moderates) {
+        if (user == null || !moderates && !(topic.author.id != null && topic.author.id == user.id())) {
+            return null;
+        }
+        return db.sql("SELECT t.close_at, u.name FROM forum_topics t LEFT JOIN users u ON u.id = t.close_asker WHERE t.id = :id AND t.close_state = 'ASKED'").param("id", topic.id)
+                .query((rs, i) -> new Closing(Sql.instant(rs, "close_at"), moderates ? rs.getString("name") : null)).optional().orElse(null);
     }
 
     public Place place(long post) {
