@@ -12,6 +12,7 @@ import type { PlayerSettings } from '@/lib/types'
 import BaseDialog from './BaseDialog.vue'
 import AccountBox from './AccountBox.vue'
 import DeviceData from './DeviceData.vue'
+import DeckBox from './DeckBox.vue'
 import DiscordLink from './DiscordLink.vue'
 import LegalLinks from './LegalLinks.vue'
 import NewsletterBox from './NewsletterBox.vue'
@@ -34,6 +35,7 @@ const TABS: { key: SettingsTab; label: string; icon: InstanceType<typeof UiIcon>
   { key: 'play', label: 'Spielweise', icon: 'missions', note: ACCOUNT },
   { key: 'view', label: 'Karte und Grafik', icon: 'map', note: DEVICE },
   { key: 'sound', label: 'Ton und Stimmen', icon: 'sound', note: DEVICE },
+  { key: 'deck', label: 'Stream Deck', icon: 'deck', note: 'Das Spiel mit den Tasten eines Stream Decks bedienen.' },
   { key: 'names', label: 'Funkrufnamen', icon: 'radio', note: ACCOUNT },
   { key: 'community', label: 'Gemeinschaft', icon: 'people', note: ACCOUNT },
   { key: 'account', label: 'Konto', icon: 'person', note: 'E-Mail-Adresse, Anmeldung, Newsletter, Discord und technische Daten.' },
@@ -180,6 +182,8 @@ async function renumber(all: boolean) {
           <SettingSwitch v-if="game.has('graphicPacks')" :on="settings.foreignDesigns" label="Grafiken der Verbundsmitglieder zeigen" hint="Symbole, Banner und Fahrzeugbilder, die andere gestaltet haben." @change="change({ foreignDesigns: $event })" />
           <SettingSwitch v-if="game.has('onlineList')" :on="settings.showOnline ?? true" label="Anderen zeigen, dass ich online bin" hint="Sonst zählst du unter „Gemeinschaft“ → „Online“ mit, dein Name steht aber nicht da." @change="change({ showOnline: $event })" />
         </section>
+
+        <DeckBox v-else-if="tab === 'deck'" />
 
         <div v-else-if="tab === 'account'" class="account-tab">
           <AccountBox @confirmed="confirmed++" />

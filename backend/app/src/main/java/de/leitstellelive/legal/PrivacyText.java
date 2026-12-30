@@ -1,6 +1,7 @@
 package de.leitstellelive.legal;
 
 import de.leitstellelive.core.GameSettings;
+import de.leitstellelive.deck.DeckDevices;
 import de.leitstellelive.devices.DeviceData;
 import de.leitstellelive.discord.DiscordSettings;
 import de.leitstellelive.donations.PayPal;
@@ -154,6 +155,12 @@ class PrivacyText {
                     Deine Erlaubnis nimmst du jederzeit in den Einstellungen unter „Konto“ zurück. Dann löschen wir die Daten sofort. Bist du jünger als 16, frag vorher deine Eltern.
 
                     Rechtsgrundlage ist deine Einwilligung nach Art. 6 Abs. 1 Buchst. a DSGVO und § 25 Abs. 1 TDDDG.""".formatted(DeviceData.KEEP_DAYS));
+        }
+        if (settings.getBoolean("feature.streamDeck")) {
+            part(text, "Stream Deck", """
+                    Verbindest du ein Stream Deck mit dem Spiel, speichern wir den Namen des Computers oder den Namen, den du dem Gerät gibst, die Prüfsumme seines Schlüssels, wann du es verbunden und wann du es zuletzt benutzt hast. So kannst du deine Geräte ansehen und wieder trennen. Trennst du ein Gerät, löschen wir das sofort, sonst nach %d Tagen ohne Nutzung.
+
+                    Rechtsgrundlage ist Art. 6 Abs. 1 Buchst. b DSGVO.""".formatted(DeckDevices.UNUSED_DAYS));
         }
         long images = settings.getLong("tickets.imageDays");
         part(text, "Chat, Tickets und eigene Inhalte", """

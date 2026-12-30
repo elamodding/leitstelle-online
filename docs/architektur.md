@@ -877,6 +877,12 @@ Der Browser lädt die 3D-Technik erst beim Einschalten. Gebäude (`/stadt`) und 
 `?fenster=karte` und `?fenster=listen` öffnen dieselbe Anwendung mit nur einem Teil der Oberfläche. Beide Fenster haben ihre eigene Verbindung zum Server und reden über einen `BroadcastChannel`
 (`src/second.ts`) miteinander: Lebenszeichen, „auf der Karte zeigen“ und Bauen. Töne und Hinweise kommen nur aus dem Hauptfenster.
 
+## Stream Deck
+
+Das Plugin (`streamdeck/`) läuft in der App von Elgato auf dem Rechner des Spielers. Es kennt keine Spielregeln: Es fragt alle 2,5 Sekunden den Stand ab, solange eine seiner Tasten zu sehen ist, zeichnet daraus die Tasten und schickt Tastendrücke an den Server. Der reicht sie über den WebSocket an das zuletzt benutzte Browserfenster weiter, und `frontend/src/deck.ts` löst dort dasselbe aus wie ein Klick. So gelten Rechte, Prüfungen und Einstellungen des Spiels unverändert, und ein verlorener Schlüssel kann nicht mehr als diese Tasten.
+Damit der Server weiß, was offen ist, meldet jedes Fenster bei verbundenem Gerät seine Auswahl (`DeckDesk`, nur im Arbeitsspeicher). `DeckFilter` meldet das Plugin mit seinem Schlüssel an und nur unter `/api/v1/deck/`.
+`streamdeck/src/keys.ts` beschreibt jede Taste, `face.ts` zeichnet sie, `link.ts` spricht mit dem Server. Eine neue Taste braucht einen Eintrag in `keys.ts` und in `manifest.json`, eine Aktion in `deck.ts` und bei Einstellungen ein Feld in `ui/taste.js`. Ein Test vergleicht die Listen. `npm run build` prüft das Plugin mit den Regeln von Elgato und packt es, `build-release.sh` legt es zum Herunterladen ins Paket.
+
 ## Gelände
 
 `TerrainScan` im Routing-Dienst liest aus den OSM-Daten Punkte an Ufern (Seen, benannte Flüsse und Kanäle), Berge

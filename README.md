@@ -90,6 +90,7 @@ Der vollständige Zielumfang steht in [docs/SPEZIFIKATION.md](docs/SPEZIFIKATION
 | `backend/app` | Spiel-Backend (Java 17, Spring Boot), Migrationen, Tests |
 | `backend/routing` | Routing-Dienst (GraphHopper) und OSM-Import |
 | `frontend` | Vue 3, TypeScript, Vite, Leaflet |
+| `streamdeck` | Plugin für das Elgato Stream Deck, TypeScript |
 | `installer` | `install.sh`, Vorlagen (Nginx, systemd, Cron), Befehl `leitstelle-live` |
 | `seed` | Startdaten als JSON mit Schemata, Landes- und Bundesländergrenzen, Spieleinstellungen |
 | `assets/branding` | Logo und Favicon |
@@ -157,6 +158,7 @@ sudo -u postgres psql -d leitstelle_test -c "CREATE EXTENSION IF NOT EXISTS post
 redis-server --port 6390 --daemonize yes
 (cd backend && mvn package)
 (cd frontend && npm ci && npm run lint && npm test && npm run typecheck)
+(cd streamdeck && npm ci && npm run lint && npm test && npm run build)
 ```
 
 Vorgaben aus `backend/app/src/test/resources/application-test.yml`, per Umgebungsvariable änderbar:

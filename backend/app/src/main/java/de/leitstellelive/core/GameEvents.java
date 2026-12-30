@@ -227,6 +227,14 @@ public final class GameEvents {
     public record CrewCallChanged(long userId, long callId) {
     }
 
+    /** Ein Stream Deck ist verbunden oder getrennt. */
+    public record DeckChanged(long userId) {
+    }
+
+    /** Eine Taste am Stream Deck. @param tab Fenster, das sie ausführt */
+    public record DeckCommand(long userId, String tab, String action, String value) {
+    }
+
     public record RadioMessageCreated(long userId, long messageId) {
     }
 

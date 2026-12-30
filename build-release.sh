@@ -23,9 +23,16 @@ done
 echo "==> [1/4] Backend und Routing-Dienst $VERSION bauen"
 (cd backend && mvn "${MAVEN_ARGS[@]}" clean package)
 
-echo "==> [2/4] Frontend bauen"
+echo "==> [2/4] Frontend und Plugin für das Stream Deck bauen"
 (
   cd frontend
+  npm ci --no-audit --no-fund
+  if $RUN_TESTS; then npm run lint; npm test; fi
+  npm run build
+)
+(
+  # Das Plugin für das Stream Deck liegt später im Spiel zum Herunterladen bereit.
+  cd streamdeck
   npm ci --no-audit --no-fund
   if $RUN_TESTS; then npm run lint; npm test; fi
   npm run build
@@ -37,6 +44,8 @@ trap 'rm -rf "$STAGE"' EXIT
 mkdir -p "$STAGE/release/app" dist
 cp backend/app/target/leitstelle-live.jar backend/routing/target/leitstelle-live-routing.jar "$STAGE/release/app/"
 cp -r frontend/dist "$STAGE/release/web"
+mkdir -p "$STAGE/release/web/streamdeck"
+cp streamdeck/dist/leitstelle-live.streamDeckPlugin "$STAGE/release/web/streamdeck/"
 cp -r installer "$STAGE/installer"
 # Auch in der installierten Version, damit ein Rollback die passenden Vorlagen findet.
 cp -r installer "$STAGE/release/installer"

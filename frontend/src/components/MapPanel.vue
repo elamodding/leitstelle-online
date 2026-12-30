@@ -1244,6 +1244,13 @@ watch(() => game.focus, (f) => {
     spot.value = { lat: f.lat, lon: f.lon }
   }
 })
+watch(() => game.mapZoom, (zoom) => {
+  if (!zoom) return
+  // Während eine Stufe noch läuft, übergeht Leaflet die nächste.
+  const inner = map as L.Map & { _animatingZoom?: boolean; _onZoomTransitionEnd(): void }
+  if (inner._animatingZoom) inner._onZoomTransitionEnd()
+  map.setZoom(map.getZoom() + zoom.step)
+})
 function showLayers() {
   for (const key of LAYER_KEYS) {
     if (visible[key]) layers[key].addTo(map)

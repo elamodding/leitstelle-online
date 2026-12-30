@@ -2,6 +2,15 @@
 
 Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 
+## 0.118.0
+
+- **Plugin für das Stream Deck:** Es liegt im Installer und steht nach dem Update unter `/streamdeck/leitstelle-live.streamDeckPlugin` bereit. Spieler laden es in den Einstellungen unter „Stream Deck“ herunter, ihr müsst nichts einrichten
+- **Abschalten:** im Admin-Bereich bei den Einstellungen, „Stream Deck“
+- **Sicherheit:** Ein Gerät bekommt gegen einen Code, der zehn Minuten und nur einmal gilt, einen eigenen Schlüssel. Damit sieht es den Stand für die Tasten und löst Tastendrücke im geöffneten Spiel aus, mehr nicht. Ein neues Passwort oder eine Sperre beendet die Verbindung, ebenso 180 Tage ohne Benutzung
+- **Datenschutzerklärung:** ein neuer Abschnitt „Stream Deck“, solange die Funktion eingeschaltet ist
+- **Elgato Marketplace:** Das Plugin ist dort nicht eingetragen. Dafür bräuchtet ihr ein eigenes Konto bei Elgato, nötig ist es nicht
+- **Migration V183** läuft automatisch
+
 ## 0.117.0
 
 - **Erinnerung nach Pause:** Der Bot schreibt allen verknüpften Spielern nach 5 Tagen ohne Spiel eine Direktnachricht. Das ist nach dem Update sofort eingeschaltet. Tage, Texte und Schalter stehen im Admin-Bereich bei Discord unter „Erinnerung nach Pause“

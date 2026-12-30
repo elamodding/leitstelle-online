@@ -1,6 +1,8 @@
 package de.leitstellelive.users;
 
 import de.leitstellelive.creators.CreatorController;
+import de.leitstellelive.deck.DeckDevices;
+import de.leitstellelive.deck.DeckFilter;
 import de.leitstellelive.discord.DiscordGate;
 import de.leitstellelive.newsletter.NewsletterController;
 import de.leitstellelive.system.MaintenanceFilter;
@@ -29,7 +31,7 @@ class SecurityConfig {
 
     @Bean
     SecurityFilterChain security(HttpSecurity http, SecurityContextRepository contexts, MaintenanceFilter maintenance,
-                                 IpBlocks blocks, DiscordGate discord,
+                                 IpBlocks blocks, DiscordGate discord, DeckDevices decks,
                                  UserService users, ObjectProvider<SignIn> signIn) throws Exception {
         // Token steht im lesbaren Cookie XSRF-TOKEN, der Client schickt es im Header X-XSRF-TOKEN zurück.
         CsrfTokenRequestAttributeHandler csrfHandler = new CsrfTokenRequestAttributeHandler();
@@ -40,7 +42,9 @@ class SecurityConfig {
                         // Eigenes Token, nur lokal erreichbar (siehe InternalController).
                         .ignoringRequestMatchers("/internal/**")
                         // Mailprogramme melden direkt ab, den Zugang gibt der geheime Schlüssel in der Adresse.
-                        .ignoringRequestMatchers(NewsletterController.UNSUBSCRIBE))
+                        .ignoringRequestMatchers(NewsletterController.UNSUBSCRIBE)
+                        // Dort gilt nur der Schlüssel des Stream Decks, keine Sitzung.
+                        .ignoringRequestMatchers(DeckFilter::covers))
                 .securityContext(c -> c.securityContextRepository(contexts))
                 .authorizeHttpRequests(a -> a
                         .requestMatchers(HttpMethod.GET, "/api/health", "/api/v1/config", "/api/v1/icons/*", "/api/v1/alliance-images/*", "/api/v1/discord/callback",
@@ -48,10 +52,11 @@ class SecurityConfig {
                                 "/api/v1/forum", "/api/v1/forum/**", "/api/v1/wiki", "/api/v1/wiki/**", "/api/v1/news/web", "/api/v1/news/web/**", "/api/v1/donation").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/login", "/api/v1/auth/register", "/api/v1/auth/forgot",
                                 "/api/v1/auth/reset", "/api/v1/auth/external/*", "/api/v1/auth/register/external",
-                                NewsletterController.UNSUBSCRIBE, "/api/v1/forum/login", "/api/v1/donation/paypal", "/api/v1/donation/paypal/finish").permitAll()
+                                NewsletterController.UNSUBSCRIBE, "/api/v1/forum/login", "/api/v1/donation/paypal", "/api/v1/donation/paypal/finish", "/api/v1/deck/pair").permitAll()
                         .requestMatchers("/internal/**", "/error", "/api/v1/site/**").permitAll()
                         .requestMatchers("/api/v1/**", "/ws").authenticated()
                         .anyRequest().denyAll())
+                .addFilterBefore(new DeckFilter(decks), AuthorizationFilter.class)
                 .addFilterBefore(new SessionCheckFilter(users, signIn), AuthorizationFilter.class)
                 // Erst nach der Sitzungsprüfung ist sicher, ob jemand zum Team gehört.
                 .addFilterBefore(blocks, AuthorizationFilter.class)
