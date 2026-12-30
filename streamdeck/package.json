@@ -1,0 +1,24 @@
+{
+  "name": "leitstelle-live-streamdeck",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "lint": "tsc --noEmit",
+    "test": "node --test --experimental-strip-types \"tests/*.test.ts\"",
+    "build": "rollup -c && node --experimental-strip-types scripts/pack.mjs"
+  },
+  "dependencies": {
+    "@elgato/streamdeck": "3.0.9"
+  },
+  "devDependencies": {
+    "@elgato/cli": "1.10.8",
+    "@rollup/plugin-commonjs": "^29.0.2",
+    "@rollup/plugin-node-resolve": "^15.3.1",
+    "@rollup/plugin-terser": "^1.0.0",
+    "@rollup/plugin-typescript": "^12.1.0",
+    "@types/node": "^22.0.0",
+    "rollup": "^4.0.2",
+    "tslib": "^2.6.2",
+    "typescript": "^5.6.0"
+  }
+}

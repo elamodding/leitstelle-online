@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <link rel="stylesheet" href="taste.css" />
+    <script src="taste.js"></script>
+  </head>
+  <body>
+    <form id="felder" hidden></form>
+    <p id="hinweis" hidden></p>
+    <section id="verbinden" hidden>
+      <h1>Mit dem Spiel verbinden</h1>
+      <ol>
+        <li>Öffne Leitstelle-Live im Browser und melde dich an.</li>
+        <li>Wähle links „Einstellungen“ und dann „Stream Deck“.</li>
+        <li>Drücke dort auf „Code holen“ und gib den Code hier ein.</li>
+      </ol>
+      <form id="code-form">
+        <label>Code <input id="code" autocomplete="off" spellcheck="false" maxlength="12" placeholder="ABCD 2345" required /></label>
+        <details>
+          <summary>Andere Adresse</summary>
+          <label>Adresse <input id="adresse" autocomplete="off" spellcheck="false" maxlength="200" /></label>
+        </details>
+        <button id="verbinden-knopf">Verbinden</button>
+      </form>
+    </section>
+    <section id="verbunden" hidden>
+      <p id="stand"></p>
+      <button id="trennen" type="button">Verbindung trennen</button>
+    </section>
+    <p id="fehler" role="alert" hidden></p>
+  </body>
+</html>

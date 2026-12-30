@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.118.0
+
+Leitstelle-Live gibt es jetzt auf den Tasten deines Stream Decks.
+
+Stand 2026-12-30.
+
+### Für Spieler
+
+- **Plugin für das Elgato Stream Deck:** Klingelt die 112, blinkt eine Taste rot, und ein Druck nimmt den Notruf an. 15 verschiedene Tasten und 3 Drehregler stehen zur Auswahl. Sie zeigen immer den aktuellen Stand und lösen im Spiel dasselbe aus wie ein Klick
+- **So richtest du es ein:** Unter „Einstellungen“ → „Stream Deck“ in der Leiste links lädst du das Plugin herunter und öffnest es mit einem Doppelklick. Danach ziehst du in der App „Stream Deck“ eine Taste auf dein Gerät, holst im Spiel einen Code und gibst ihn dort ein. Dein Passwort braucht das Plugin nie. Du brauchst die App ab Version 7.1 für Windows oder macOS
+- **Rufe annehmen:** eigene Tasten für Notruf, Einzelruf und Sprechwunsch. Beim Sprechwunsch stellst du ein, ob du das Krankenhaus selbst aussuchst oder das Fahrzeug gleich zum nächsten passenden fährt
+- **Einsätze abarbeiten:** Eine Taste zeigt, wie viele Einsätze offen und wie viele unversorgt sind, und öffnet den nächsten davon. Weitere Tasten blättern durch die Liste, wählen passende Fahrzeuge oder eine AAO-Vorlage aus, alarmieren und springen auf Wunsch gleich zum nächsten Einsatz, zeigen den Einsatz auf der Karte, geben ihn für den Verbund frei oder schicken übrige Fahrzeuge heim
+- **Fahrzeuge im Blick:** Leg ein Lieblingsfahrzeug auf eine Taste, sie zeigt seinen Funkstatus in der passenden Farbe. Eine andere zählt, wie viele Fahrzeuge einer Organisation gerade frei, auf Anfahrt oder am Einsatz sind
+- **Dazu:** Credits, 18 Fenster des Spiels zum direkten Öffnen, Ton aus und an, Karte zoomen
+- **Drehregler:** Auf dem Stream Deck + änderst du mit den Reglern die Lautstärke, zoomst die Karte oder blätterst durch die Einsätze
+- **Gut zu wissen:** Das Spiel muss im Browser geöffnet sein, darf aber im Hintergrund liegen. Hast du mehrere Fenster offen, gehen die Tasten an das, das du zuletzt benutzt hast. Verbundene Geräte siehst und trennst du an derselben Stelle in den Einstellungen. Nach einem neuen Passwort verbindest du sie neu
+
+### Für das Team
+
+- Das Stream Deck lässt sich im Admin-Bereich bei den Einstellungen unter „Funktionen“ abschalten. Verbundene Geräte zeigen dann „abgeschaltet“
+
 ## 0.117.0
 
 Warst du länger nicht im Dienst, meldet sich deine Leitstelle jetzt auf Discord bei dir.

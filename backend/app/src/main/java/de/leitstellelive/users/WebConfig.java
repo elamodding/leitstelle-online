@@ -44,6 +44,9 @@ class WebConfig implements WebMvcConfigurer {
                     }
                     if (read && IMAGE.matcher(request.getServletPath()).matches()) {
                         limiter.check("image:" + user.id(), 2000, Duration.ofSeconds(10));
+                    } else if (request.getServletPath().startsWith("/api/v1/deck/")) {
+                        // Das Stream Deck fragt laufend ab, das soll das Spiel im Browser nicht ausbremsen.
+                        limiter.check("deck:" + user.id(), 150, Duration.ofSeconds(10));
                     } else {
                         limiter.check((read ? "read:" : "write:") + user.id(), read ? 100 : 40, Duration.ofSeconds(10));
                     }

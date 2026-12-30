@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onUnmounted, ref, useTemplateRef, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, useTemplateRef, watch } from 'vue'
 import { useGame } from '@/game'
 import { playEffect } from '@/lib/sound'
 import { api, viewedPlayer } from '@/lib/api'
@@ -8,6 +8,7 @@ import { isMajor, SPECIAL_LABEL } from '@/lib/mission'
 import { ORG_KEYS, ORGS } from '@/lib/orgs'
 import { lackText, needRows, suggest } from '@/lib/needs'
 import { chooseVehicles, describePreset } from '@/lib/aao'
+import { missionDesk, type MissionDesk } from '@/lib/deck'
 import type { AaoPreset, PlayerSettings, TravelTime, Vehicle } from '@/lib/types'
 import { availability, DISTANCES, inRange, inReach, partnersOf, type Availability } from '@/lib/vehicles'
 import { useMissionList } from '@/missionList'
@@ -244,6 +245,32 @@ async function alarm(goOn = false) {
     show(next)
   }
 }
+
+const desk: MissionDesk = {
+  get selected() { return selected.value.size },
+  get missing() { return mission.value ? needRows(mission.value, chosen.value, game).reduce((sum, r) => sum + Math.max(0, r.missing), 0) : 0 },
+  suitable: chooseSuitable,
+  preset(id) {
+    const preset = game.aao.find((p) => p.id === id)
+    if (preset) choosePreset(preset)
+    else game.toast('Diese AAO-Vorlage gibt es nicht mehr.', 'error')
+  },
+  alarm(next) {
+    if (excluded.value) return
+    if (!selected.value.size && !queue.length) game.toast('Wähle zuerst Fahrzeuge aus.')
+    else void alarm(next)
+  },
+  share() {
+    if (shareable.value) void share()
+    else game.toast(mission.value?.allianceId ? 'Dieser Einsatz ist schon freigegeben.' : 'Diesen Einsatz kannst du nicht freigeben.')
+  },
+  recall() {
+    if (assigned.value.length > 1 && !mission.value?.call && !busy.value) void recallSurplus()
+    else game.toast('Hier gibt es niemanden zum Heimschicken.')
+  },
+}
+onMounted(() => (missionDesk.value = desk))
+onUnmounted(() => missionDesk.value === desk && (missionDesk.value = undefined))
 
 const excluded = computed(() => !!mission.value?.global && !!game.me?.social)
 const shareable = computed(() =>

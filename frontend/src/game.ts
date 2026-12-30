@@ -91,9 +91,9 @@ export type Placing =
   | { kind: 'move'; name: string; type: BuildingType; alliance: boolean; building: Building }
 
 /** Bereiche des Fensters „Einstellungen“. */
-export type SettingsTab = 'play' | 'view' | 'sound' | 'names' | 'community' | 'account'
+export type SettingsTab = 'play' | 'view' | 'sound' | 'deck' | 'names' | 'community' | 'account'
 
-type Dialog =
+export type Dialog =
   | { kind: 'mission'; id: number }
   | { kind: 'building'; id: number; tab?: 'statistics' | 'expansion' | 'staff' }
   /** `from`: Wache, zu der es nach dem Schließen zurückgeht. */
@@ -223,7 +223,7 @@ export const useGame = defineStore('game', () => {
   const aao = ref<AaoPreset[]>([])
   const world = shallowRef<World>({
     limits: DEFAULT_LIMITS,
-    features: { deviceData: false, map3d: true, chat: true, allianceBuildings: true, allianceMap: true, majorMissions: true, allianceEvents: true, globalMissions: true, allianceAds: true, tickets: true, emergencyCalls: true, graphicPacks: true, graphicGallery: true, imageSearch: true, videoWindow: true, playerVideos: false, youtubeVideos: false, runGame: false, soundPacks: true, soundGallery: true, callTalk: true, aiRating: false, ticketAi: false, dailyRewards: true, boosters: true, dispatchCenter: true, practice: false, phoneVoice: true, realVoices: false, radioVoice: true, onlineList: true, quests: false, staging: true, weather: false, checkpoints: false, exercises: false, patrols: false, traffic: false, allianceBoard: false, medals: false, friends: false, sitePlans: false, blueprints: false, vehicleTrade: false, bank: false, refits: false, ownMissions: false, clinics: false, treatmentPosts: false, missionPlans: false, missionBoards: false, allianceFunds: false, ticketRating: false },
+    features: { deviceData: false, streamDeck: false, map3d: true, chat: true, allianceBuildings: true, allianceMap: true, majorMissions: true, allianceEvents: true, globalMissions: true, allianceAds: true, tickets: true, emergencyCalls: true, graphicPacks: true, graphicGallery: true, imageSearch: true, videoWindow: true, playerVideos: false, youtubeVideos: false, runGame: false, soundPacks: true, soundGallery: true, callTalk: true, aiRating: false, ticketAi: false, dailyRewards: true, boosters: true, dispatchCenter: true, practice: false, phoneVoice: true, realVoices: false, radioVoice: true, onlineList: true, quests: false, staging: true, weather: false, checkpoints: false, exercises: false, patrols: false, traffic: false, allianceBoard: false, medals: false, friends: false, sitePlans: false, blueprints: false, vehicleTrade: false, bank: false, refits: false, ownMissions: false, clinics: false, treatmentPosts: false, missionPlans: false, missionBoards: false, allianceFunds: false, ticketRating: false },
     snippets: [], callsignSchemes: [], majorTemplates: [], events: [], banners: [], popups: [], unreadTickets: 0, ranks: [], staffRanks: [], rewards: NO_REWARDS, practiceSites: [], globalSchools: [], holidays: [],
   })
   const limits = computed(() => world.value.limits)
@@ -242,6 +242,9 @@ export const useGame = defineStore('game', () => {
   const newsUnread = computed(() => (world.value.newsAt ?? '') > newsSeen.value)
   /** Zuletzt geändertes Ticket, damit ein offenes Gespräch sich erneuert. */
   const ticketChange = ref<{ id: number; key: number }>()
+  /** Zuletzt gedrückte Taste am Stream Deck. Ausgeführt wird sie in `deck.ts`. */
+  const deckCommand = ref<{ tab: string; action: string; value: string }>()
+  const deckVersion = ref(0)
   /** Geschlossene Ankündigungen, nur für diese Sitzung. */
   const hiddenBanners = ref(new Set<number>())
   const banners = computed(() => world.value.banners.filter((b) => !hiddenBanners.value.has(b.id)))
@@ -295,6 +298,8 @@ export const useGame = defineStore('game', () => {
   /** Mitte der sichtbaren Karte */
   const mapCenter = ref<{ lat: number; lon: number }>()
   const selectedVehicleId = ref<number>()
+  /** Karte um so viele Stufen näher heran (oder weiter weg). `key` erlaubt dieselbe Stufe mehrmals. */
+  const mapZoom = ref<{ step: number; key: number }>()
   const sound = ref(localStorage.getItem('sound') !== 'off')
   const chatSound = ref(localStorage.getItem('chatSound') === 'on')
   /** Ton, wenn ein Fahrzeug sprechen will. Wer nie gewählt hat, hört ihn wie die übrigen Töne. */
@@ -986,6 +991,12 @@ export const useGame = defineStore('game', () => {
         renewWorld()
         ticketChange.value = { id: event.data.id, key: Date.now() }
         break
+      case 'deck.command':
+        deckCommand.value = event.data
+        break
+      case 'deck.changed':
+        deckVersion.value++
+        break
       case 'state.reset':
         void loadSnapshot()
         break
@@ -1523,6 +1534,6 @@ export const useGame = defineStore('game', () => {
     setTutorial, saveSettings, changeSettings, unsaved, openTransport, closeTransport, answerReport, canListen, listen, ambience, toggleAmbience, closeAfterAlarm, toggleCloseAfterAlarm, openPatient, closePatient, closeShop, closeVehicle, apply, vehicleRoles, schoolsVersion, trainings, aao, limits,
     alliance, allianceRequests, majorTemplates, chat, inboxUnread, promotion, reward, cheer, simple, notice, comrades, memberBuildings, comradeVehicles, looks, designs, loadDesigns, findVehicle, vehiclesAt, shownMissions, can, canBuild, isMine, mayAnswer, memberName,
     outdated, checkVersion, chatSound, toggleChatSound, requestSound, toggleRequestSound, voice, toggleVoice, phoneVoice, togglePhoneVoice, readyToTalk, pickUp, followCall, hearCaller, hearCrew, toggleAllianceRadio, world, has, buildingPrice, extensionPrice, removeVehicle, removeBuilding, levelPrice, buildSeconds, vehiclePrice, newsUnread,
-    setRewards, reportOf, statusOf, markNewsRead, ticketChange, banners, hideBanner, popup, closePopup, answerPopup, runningEvents, notes, noteOf, writeNote, ignored, ignorePlayer, shownChat, darkMap, deepMap, hills, largeVehicles, layerMenu, patrols, traffic,
+    setRewards, reportOf, statusOf, markNewsRead, ticketChange, deckCommand, deckVersion, mapZoom, banners, hideBanner, popup, closePopup, answerPopup, runningEvents, notes, noteOf, writeNote, ignored, ignorePlayer, shownChat, darkMap, deepMap, hills, largeVehicles, layerMenu, patrols, traffic,
   }
 })

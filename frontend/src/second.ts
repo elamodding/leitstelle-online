@@ -10,6 +10,7 @@ type Message = { from: 'main' | SecondView; user: number } & (
   | { kind: 'here' | 'bye' | 'close' }
   | { kind: 'show'; focus?: Focus; vehicleId?: number }
   | { kind: 'place'; placing: Placing }
+  | { kind: 'zoom'; step: number }
 )
 
 const BEAT_MS = 2000
@@ -39,7 +40,7 @@ export const useSecond = defineStore('second', () => {
   /** Das zweite Fenster steht allein da. */
   const orphan = ref(false)
 
-  function send(message: { kind: 'here' | 'bye' | 'close' } | { kind: 'show'; focus?: Focus; vehicleId?: number } | { kind: 'place'; placing: Placing }) {
+  function send(message: { kind: 'here' | 'bye' | 'close' } | { kind: 'show'; focus?: Focus; vehicleId?: number } | { kind: 'place'; placing: Placing } | { kind: 'zoom'; step: number }) {
     if (!game.me) return
     // Vues Stellvertreter-Objekte lassen sich nicht verschicken, eine schlichte Kopie schon.
     channel?.postMessage(JSON.parse(JSON.stringify({ ...message, from: own, user: game.me.id })))
@@ -66,6 +67,7 @@ export const useSecond = defineStore('second', () => {
       if (data.vehicleId !== undefined) game.selectedVehicleId = data.vehicleId
       if (data.focus) game.focus = data.focus
     }
+    if (data.kind === 'zoom' && parts.value.map) game.mapZoom = { step: data.step, key: Date.now() }
     if (data.kind === 'place' && parts.value.map) {
       game.dialog = null
       game.placing = data.placing
@@ -104,6 +106,12 @@ export const useSecond = defineStore('second', () => {
     game.toast('Weiter geht es auf der Karte im anderen Fenster')
   }, { flush: 'sync' })
 
+  /** Zoomt die Karte, auch wenn sie im anderen Fenster liegt. */
+  function zoom(step: number) {
+    if (parts.value.map) game.mapZoom = { step, key: Date.now() }
+    else send({ kind: 'zoom', step })
+  }
+
   /** Öffnet das Fenster gleich auf dem anderen Monitor, wenn der Browser ihn verrät. Sonst zieht man es selbst hinüber. */
   async function open() {
     const view = secondMode.value === 'off' ? 'map' : secondMode.value
@@ -127,5 +135,5 @@ export const useSecond = defineStore('second', () => {
     popup?.close()
     popup = null
   }
-  return { available, parts, orphan, other, open, close }
+  return { available, parts, orphan, other, zoom, open, close }
 })

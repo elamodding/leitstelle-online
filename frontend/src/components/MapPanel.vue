@@ -1244,6 +1244,7 @@ watch(() => game.focus, (f) => {
     spot.value = { lat: f.lat, lon: f.lon }
   }
 })
+watch(() => game.mapZoom, (zoom) => zoom && map.setZoom(map.getZoom() + zoom.step))
 function showLayers() {
   for (const key of LAYER_KEYS) {
     if (visible[key]) layers[key].addTo(map)

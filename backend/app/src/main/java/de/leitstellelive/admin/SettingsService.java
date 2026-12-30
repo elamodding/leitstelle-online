@@ -500,6 +500,7 @@ class SettingsService implements KnowledgeSource {
             system("Funktionen", "feature.youtubeVideos", "Video-Fenster über der Karte: YouTube-Videos", Kind.BOOLEAN, 0, 1),
             system("Funktionen", "feature.deviceData", "Spieler um technische Daten ihrer Geräte bitten, etwa Grafikkarte und Arbeitsspeicher. Gefragt wird nur, solange die Datenschutzerklärung veröffentlicht ist", Kind.BOOLEAN, 0, 1),
             system("Funktionen", "feature.runGame", "Einsatzlauf: kleines Laufspiel für die Zeit ohne Einsätze", Kind.BOOLEAN, 0, 1),
+            system("Funktionen", "feature.streamDeck", "Stream Deck: Plugin verbinden und das Spiel mit Tasten bedienen", Kind.BOOLEAN, 0, 1),
             system("Funktionen", "feature.graphicGallery", "Galerie der Grafikpacks", Kind.BOOLEAN, 0, 1),
             system("Funktionen", "feature.emergencyCalls", "Notrufabfrage", Kind.BOOLEAN, 0, 1),
             system("Funktionen", "crewCalls.recorded", "Einzelruf: Besatzung antwortet mit den aufgenommenen Sätzen. Ist das aus, formuliert die KI frei, und ohne eigene "

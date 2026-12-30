@@ -1,0 +1,18 @@
+:root { color-scheme: dark; }
+* { box-sizing: border-box; }
+body { margin: 0; padding: 8px 10px 14px; background: #2d2d2d; color: #d8d8d8; font: 12px/1.45 -apple-system, "Segoe UI", Arial, sans-serif; }
+[hidden] { display: none !important; }
+h1 { margin: 0 0 6px; color: #fff; font-size: 13px; }
+ol { margin: 0 0 10px; padding-left: 18px; }
+p { margin: 8px 0; }
+label { display: grid; grid-template-columns: 96px 1fr; align-items: center; gap: 8px; margin: 6px 0; }
+input, select { width: 100%; min-width: 0; height: 28px; padding: 0 7px; background: #3d3d3d; border: 1px solid #4a4a4a; border-radius: 3px; color: #fff; font: inherit; }
+input:focus-visible, select:focus-visible, button:focus-visible, summary:focus-visible { outline: 2px solid #e3121b; outline-offset: 1px; }
+#code { font: 700 15px ui-monospace, Consolas, monospace; letter-spacing: .1em; text-transform: uppercase; }
+button { height: 28px; padding: 0 12px; background: #4a4a4a; border: 0; border-radius: 3px; color: #fff; font: inherit; cursor: pointer; }
+button:disabled { opacity: .5; cursor: default; }
+#verbinden-knopf { margin-top: 6px; background: #e3121b; font-weight: 600; }
+summary { padding: 4px 0; cursor: pointer; }
+#verbunden { margin-top: 12px; padding-top: 6px; border-top: 1px solid #444; }
+#felder + #hinweis { color: #aaa; }
+#fehler { padding: 7px 9px; background: #4b1d20; border-left: 3px solid #e3121b; color: #fff; }

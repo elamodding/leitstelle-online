@@ -1,5 +1,6 @@
 import type { Follow } from './courses'
 import type { MissionContent } from '@/admin/types'
+import type { DeckCode, DeckState, DeckView } from './deck'
 import type { DeviceReport, DeviceState } from './device'
 import type { Watch, PopupAnswer, RealStationGroup, OwnVideos,
   AllianceFunds, BoosterKind, GoalKind, ProjectKind,
@@ -238,6 +239,12 @@ export const api = {
   addYoutube: (name: string, youtubeId: string, portrait: boolean) => request<OwnVideos>('POST', '/api/v1/my-videos/links', { name, youtubeId, portrait }),
   deleteOwnVideo: (id: string) => request<OwnVideos>('DELETE', `/api/v1/my-videos/${id}`),
   discord: () => request<DiscordAccount>('GET', '/api/v1/discord'),
+  deck: () => request<DeckState>('GET', '/api/v1/me/deck'),
+  deckCode: () => request<DeckCode>('POST', '/api/v1/me/deck/code'),
+  removeDeck: (id: number) => request<DeckState>('DELETE', `/api/v1/me/deck/${id}`),
+  showDeck: (tab: string, view: DeckView) => request<void>('PUT', `/api/v1/me/deck/view/${tab}`, view),
+  /** Läuft auch zu Ende, wenn der Browser das Fenster gerade schließt. */
+  hideDeck: (tab: string) => fetch(`/api/v1/me/deck/view/${tab}`, { method: 'DELETE', keepalive: true, headers: { 'X-XSRF-TOKEN': decodeURIComponent(csrfToken() ?? '') } }),
   discordCode: () => request<DiscordCode>('POST', '/api/v1/discord/code'),
   discordLogin: () => request<{ url: string }>('POST', '/api/v1/discord/login'),
   discordAway: (on: boolean) => request<DiscordAccount>('PUT', '/api/v1/discord/away', { on }),

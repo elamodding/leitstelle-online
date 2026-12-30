@@ -5,6 +5,7 @@ import { useGuide } from '@/guide'
 import { useLayout } from '@/layout'
 import { secondRole } from '@/lib/second'
 import { useSites } from '@/lists'
+import { useDeck } from '@/deck'
 import { useSecond } from '@/second'
 import { startBack, useBack } from '@/lib/back'
 import { api, viewedPlayer } from '@/lib/api'
@@ -105,6 +106,7 @@ const game = useGame()
 const guide = useGuide()
 const layout = useLayout()
 const second = useSecond()
+if (!viewedPlayer && !secondRole) useDeck()
 useRinging()
 provide('dialogOverlay', DialogOverlay)
 /** Ein beendetes Gespräch ist nach dem Schließen erledigt, ein laufendes wartet in der Leitung. */

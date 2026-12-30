@@ -1,0 +1,370 @@
+{
+  "$schema": "https://schemas.elgato.com/streamdeck/plugins/manifest.json",
+  "Name": "Leitstelle-Live",
+  "Version": "0.0.0.0",
+  "Author": "Leitstelle-Live",
+  "Description": "Bedient das Browserspiel Leitstelle-Live mit den Tasten deines Stream Decks: Notrufe annehmen, Fahrzeuge alarmieren, Sprechwünsche beantworten und den Stand immer im Blick behalten.",
+  "Category": "Leitstelle-Live",
+  "CategoryIcon": "imgs/keys/category",
+  "Icon": "imgs/plugin/marketplace",
+  "UUID": "de.leitstelle-live.spiel",
+  "CodePath": "bin/plugin.js",
+  "SDKVersion": 3,
+  "Software": {
+    "MinimumVersion": "7.1"
+  },
+  "OS": [
+    {
+      "Platform": "mac",
+      "MinimumVersion": "12"
+    },
+    {
+      "Platform": "windows",
+      "MinimumVersion": "10"
+    }
+  ],
+  "Nodejs": {
+    "Version": "24"
+  },
+  "Actions": [
+    {
+      "Name": "Offene Einsätze",
+      "UUID": "de.leitstelle-live.spiel.missions",
+      "Icon": "imgs/keys/missions-icon",
+      "Tooltip": "Zeigt, wie viele Einsätze offen sind und wie viele noch Hilfe brauchen. Drücken öffnet den nächsten davon.",
+      "PropertyInspectorPath": "ui/taste.html",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableAutomaticStates": true,
+      "States": [
+        {
+          "Image": "imgs/keys/missions",
+          "TitleAlignment": "bottom",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
+      "Name": "Notruf annehmen",
+      "UUID": "de.leitstelle-live.spiel.call",
+      "Icon": "imgs/keys/call-icon",
+      "Tooltip": "Blinkt, wenn die 112 klingelt. Drücken nimmt den Notruf an.",
+      "PropertyInspectorPath": "ui/taste.html",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableAutomaticStates": true,
+      "States": [
+        {
+          "Image": "imgs/keys/call",
+          "TitleAlignment": "bottom",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
+      "Name": "Einzelruf annehmen",
+      "UUID": "de.leitstelle-live.spiel.crew",
+      "Icon": "imgs/keys/crew-icon",
+      "Tooltip": "Blinkt, wenn eine Besatzung anruft. Drücken nimmt das Gespräch an.",
+      "PropertyInspectorPath": "ui/taste.html",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableAutomaticStates": true,
+      "States": [
+        {
+          "Image": "imgs/keys/crew",
+          "TitleAlignment": "bottom",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
+      "Name": "Sprechwunsch",
+      "UUID": "de.leitstelle-live.spiel.radio",
+      "Icon": "imgs/keys/radio-icon",
+      "Tooltip": "Zeigt offene Sprechwünsche. Drücken nimmt den ältesten an.",
+      "PropertyInspectorPath": "ui/taste.html",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableAutomaticStates": true,
+      "States": [
+        {
+          "Image": "imgs/keys/radio",
+          "TitleAlignment": "bottom",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
+      "Name": "Passende Fahrzeuge",
+      "UUID": "de.leitstelle-live.spiel.suitable",
+      "Icon": "imgs/keys/suitable-icon",
+      "Tooltip": "Wählt im offenen Einsatz die nächsten freien Fahrzeuge aus, die noch fehlen.",
+      "PropertyInspectorPath": "ui/taste.html",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableAutomaticStates": true,
+      "States": [
+        {
+          "Image": "imgs/keys/suitable",
+          "TitleAlignment": "bottom",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
+      "Name": "AAO-Vorlage",
+      "UUID": "de.leitstelle-live.spiel.preset",
+      "Icon": "imgs/keys/preset-icon",
+      "Tooltip": "Wählt im offenen Einsatz die Fahrzeuge einer AAO-Vorlage aus.",
+      "PropertyInspectorPath": "ui/taste.html",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableAutomaticStates": true,
+      "States": [
+        {
+          "Image": "imgs/keys/preset",
+          "TitleAlignment": "bottom",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
+      "Name": "Alarmieren",
+      "UUID": "de.leitstelle-live.spiel.alarm",
+      "Icon": "imgs/keys/alarm-icon",
+      "Tooltip": "Alarmiert die ausgewählten Fahrzeuge, auf Wunsch geht es gleich zum nächsten Einsatz.",
+      "PropertyInspectorPath": "ui/taste.html",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableAutomaticStates": true,
+      "States": [
+        {
+          "Image": "imgs/keys/alarm",
+          "TitleAlignment": "bottom",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
+      "Name": "Einsatz blättern",
+      "UUID": "de.leitstelle-live.spiel.browse",
+      "Icon": "imgs/keys/browse-icon",
+      "Tooltip": "Öffnet den nächsten oder vorigen Einsatz der Liste.",
+      "PropertyInspectorPath": "ui/taste.html",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableAutomaticStates": true,
+      "States": [
+        {
+          "Image": "imgs/keys/browse",
+          "TitleAlignment": "bottom",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
+      "Name": "Einsatz bearbeiten",
+      "UUID": "de.leitstelle-live.spiel.mission",
+      "Icon": "imgs/keys/mission-icon",
+      "Tooltip": "Zeigt den offenen Einsatz auf der Karte, gibt ihn frei oder schickt Übrige heim.",
+      "PropertyInspectorPath": "ui/taste.html",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableAutomaticStates": true,
+      "States": [
+        {
+          "Image": "imgs/keys/mission",
+          "TitleAlignment": "bottom",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
+      "Name": "Fahrzeug",
+      "UUID": "de.leitstelle-live.spiel.vehicle",
+      "Icon": "imgs/keys/vehicle-icon",
+      "Tooltip": "Zeigt den Funkstatus eines Fahrzeugs. Drücken öffnet es oder zeigt es auf der Karte.",
+      "PropertyInspectorPath": "ui/taste.html",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableAutomaticStates": true,
+      "States": [
+        {
+          "Image": "imgs/keys/vehicle",
+          "TitleAlignment": "bottom",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
+      "Name": "Fahrzeuge zählen",
+      "UUID": "de.leitstelle-live.spiel.fleet",
+      "Icon": "imgs/keys/fleet-icon",
+      "Tooltip": "Zeigt, wie viele Fahrzeuge frei, auf Anfahrt oder am Einsatz sind.",
+      "PropertyInspectorPath": "ui/taste.html",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableAutomaticStates": true,
+      "States": [
+        {
+          "Image": "imgs/keys/fleet",
+          "TitleAlignment": "bottom",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
+      "Name": "Credits",
+      "UUID": "de.leitstelle-live.spiel.credits",
+      "Icon": "imgs/keys/credits-icon",
+      "Tooltip": "Zeigt deine Credits. Drücken öffnet die Statistik.",
+      "PropertyInspectorPath": "ui/taste.html",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableAutomaticStates": true,
+      "States": [
+        {
+          "Image": "imgs/keys/credits",
+          "TitleAlignment": "bottom",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
+      "Name": "Fenster öffnen",
+      "UUID": "de.leitstelle-live.spiel.window",
+      "Icon": "imgs/keys/window-icon",
+      "Tooltip": "Öffnet oder schließt ein Fenster im Spiel, zum Beispiel Verbund oder Postfach.",
+      "PropertyInspectorPath": "ui/taste.html",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableAutomaticStates": true,
+      "States": [
+        {
+          "Image": "imgs/keys/window",
+          "TitleAlignment": "bottom",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
+      "Name": "Ton aus und an",
+      "UUID": "de.leitstelle-live.spiel.mute",
+      "Icon": "imgs/keys/mute-icon",
+      "Tooltip": "Schaltet alle Töne des Spiels stumm und wieder ein.",
+      "PropertyInspectorPath": "ui/taste.html",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableAutomaticStates": true,
+      "States": [
+        {
+          "Image": "imgs/keys/mute",
+          "TitleAlignment": "bottom",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
+      "Name": "Karte zoomen",
+      "UUID": "de.leitstelle-live.spiel.zoom",
+      "Icon": "imgs/keys/zoom-icon",
+      "Tooltip": "Holt die Karte näher heran oder weiter weg.",
+      "PropertyInspectorPath": "ui/taste.html",
+      "Controllers": [
+        "Keypad"
+      ],
+      "DisableAutomaticStates": true,
+      "States": [
+        {
+          "Image": "imgs/keys/zoom",
+          "TitleAlignment": "bottom",
+          "ShowTitle": false
+        }
+      ]
+    },
+    {
+      "Name": "Lautstärke (Drehregler)",
+      "UUID": "de.leitstelle-live.spiel.volumedial",
+      "Icon": "imgs/keys/volumedial-icon",
+      "Tooltip": "Drehen ändert die Lautstärke, Drücken schaltet stumm.",
+      "PropertyInspectorPath": "ui/taste.html",
+      "Controllers": [
+        "Encoder"
+      ],
+      "Encoder": {
+        "layout": "$B1",
+        "TriggerDescription": {
+          "Rotate": "Lautstärke ändern",
+          "Push": "Ton aus und an",
+          "Touch": "Ton aus und an"
+        }
+      },
+      "States": [
+        {
+          "Image": "imgs/keys/volumedial"
+        }
+      ]
+    },
+    {
+      "Name": "Karte (Drehregler)",
+      "UUID": "de.leitstelle-live.spiel.zoomdial",
+      "Icon": "imgs/keys/zoomdial-icon",
+      "Tooltip": "Drehen zoomt die Karte, Drücken zeigt den offenen Einsatz.",
+      "PropertyInspectorPath": "ui/taste.html",
+      "Controllers": [
+        "Encoder"
+      ],
+      "Encoder": {
+        "layout": "$B1",
+        "TriggerDescription": {
+          "Rotate": "Karte zoomen",
+          "Push": "Einsatz zeigen",
+          "Touch": "Einsatz zeigen"
+        }
+      },
+      "States": [
+        {
+          "Image": "imgs/keys/zoomdial"
+        }
+      ]
+    },
+    {
+      "Name": "Einsätze (Drehregler)",
+      "UUID": "de.leitstelle-live.spiel.browsedial",
+      "Icon": "imgs/keys/browsedial-icon",
+      "Tooltip": "Drehen blättert durch die Einsätze, Drücken öffnet den nächsten, der Hilfe braucht.",
+      "PropertyInspectorPath": "ui/taste.html",
+      "Controllers": [
+        "Encoder"
+      ],
+      "Encoder": {
+        "layout": "$B1",
+        "TriggerDescription": {
+          "Rotate": "Einsätze blättern",
+          "Push": "Nächster offener",
+          "Touch": "Nächster offener"
+        }
+      },
+      "States": [
+        {
+          "Image": "imgs/keys/browsedial"
+        }
+      ]
+    }
+  ]
+}

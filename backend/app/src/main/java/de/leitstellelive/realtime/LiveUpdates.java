@@ -26,6 +26,8 @@ import de.leitstellelive.core.GameEvents.ConstructionFinished;
 import de.leitstellelive.core.GameEvents.CourseFinished;
 import de.leitstellelive.core.GameEvents.CreditsChanged;
 import de.leitstellelive.core.GameEvents.CrewCallChanged;
+import de.leitstellelive.core.GameEvents.DeckChanged;
+import de.leitstellelive.core.GameEvents.DeckCommand;
 import de.leitstellelive.core.GameEvents.DesignChanged;
 import de.leitstellelive.core.GameEvents.EventProgressChanged;
 import de.leitstellelive.core.GameEvents.InboxChanged;
@@ -203,6 +205,16 @@ class LiveUpdates {
     @TransactionalEventListener(fallbackExecution = true)
     void on(MissionCreated e) {
         sendMission(e.missionId(), "mission.created");
+    }
+
+    @TransactionalEventListener(fallbackExecution = true)
+    void on(DeckChanged e) {
+        send(e.userId(), "deck.changed", Map.of());
+    }
+
+    @TransactionalEventListener(fallbackExecution = true)
+    void on(DeckCommand e) {
+        send(e.userId(), "deck.command", Map.of("tab", e.tab(), "action", e.action(), "value", e.value() == null ? "" : e.value()));
     }
 
     @TransactionalEventListener(fallbackExecution = true)

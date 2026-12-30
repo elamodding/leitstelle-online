@@ -275,7 +275,7 @@ public class UserService {
     }
 
     /** Rolle eines Kontos, wenn eine Anmeldung mit diesem Sitzungsstand noch gilt, sonst {@code null}. */
-    Role role(long id, int version) {
+    public Role role(long id, int version) {
         Login login = db.sql(LOGIN + "WHERE id = :id").param("id", id).query(UserService::login).optional().orElse(null);
         return login == null || !isSessionValid(new SessionUser(id, login.role, version)) ? null : login.role;
     }
