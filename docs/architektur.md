@@ -301,6 +301,9 @@ Snapshot und kommt danach live (`alliance.building`, `alliance.vehicle`). Bei ab
 Fahrzeuge nur noch an Mitglieder, die denselben freigegebenen Einsatz sehen. Ob ein Spieler sie immer oder nur in
 freigegebenen Einsätzen sehen will, wählt er im Browser unter „Ebenen“ (`localStorage`).
 
+Ein Spielstand trägt zusammen höchstens rund 60.000 Stützpunkte für eigene und ebenso viele für fremde Fahrzeuge
+(`FittedRoutes`). Wie viele Spielstände zugleich entstehen, begrenzt `Snapshots` nach dem Speicher des Servers.
+
 Fremde Fahrzeuge tragen höchstens 500 Stützpunkte ihrer Strecke (`Vehicle.shared()`), gespeichert werden höchstens 2000 je Abschnitt. `LiveUpdates` schreibt eine Nachricht an viele Empfänger nur einmal. Mehrere Fahrzeuge fahren im Abstand
 von `speed.departGap` Sekunden los, so verteilen sich Routen und Nachrichten am Ende einer großen Lage.
 

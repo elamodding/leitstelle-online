@@ -210,6 +210,8 @@ const complete = (world: World): World => ({ ...world, rewards: world.rewards ??
 
 /** Zentraler Spielzustand: Snapshot laden, danach Änderungen per WebSocket einarbeiten. */
 export const useGame = defineStore('game', () => {
+  /** Der Server ist erreichbar, aber gerade laden zu viele Spieler zugleich. */
+  const crowded = ref(false)
   const phase = ref<'loading' | 'login' | 'game' | 'discord' | 'maintenance' | 'offline'>('loading')
   const config = ref<PublicConfig>()
   const connected = ref(false)
@@ -565,6 +567,7 @@ export const useGame = defineStore('game', () => {
       enter(snapshot)
     } catch (e) {
       if (id !== startId || handleSessionError(e)) return
+      crowded.value = e instanceof ApiError && e.status === 503
       phase.value = 'offline'
       retryStart()
     }
@@ -590,7 +593,13 @@ export const useGame = defineStore('game', () => {
       // Leseansicht: kein Live-Kanal eines fremden Kontos, stattdessen regelmäßig abfragen.
       connected.value = true
       clearInterval(resyncTimer)
-      resyncTimer = setInterval(() => void loadSnapshot(), VIEW_MS)
+      // Dauert eine Abfrage länger, darf die nächste sie nicht überholen, sonst käme nie eine Antwort an.
+      let asking = false
+      resyncTimer = setInterval(() => {
+        if (asking || retryTimer) return
+        asking = true
+        void loadSnapshot().finally(() => (asking = false))
+      }, VIEW_MS)
       return
     }
     live = connectLive<LiveEvent>(['/user/queue/state', '/topic/global'], {
@@ -1531,7 +1540,7 @@ export const useGame = defineStore('game', () => {
 
   return {
     ownStations,
-    phase, config, holiday, connected, updating, me, buildingTypes, vehicleTypes, equipmentTypes, buildings, vehicles, missions, stagingAreas, comingAreas, containers, stagingMoved, radio, crewCall, adoptCrewCall, toasts, dialog,
+    phase, crowded, config, holiday, connected, updating, me, buildingTypes, vehicleTypes, equipmentTypes, buildings, vehicles, missions, stagingAreas, comingAreas, containers, stagingMoved, radio, crewCall, adoptCrewCall, toasts, dialog,
     funds, beginPractice, endPractice, placing, focus, mapCenter, selectedVehicleId, sound, now, maxMissions, stationLimit, vehiclesOf, vehicleType, equipmentType, typeOf, peopleAt, usedSlots, takenSlots, freeStorage, buildingType,
     serverNow, toast, attempt, expectLive, start, logout, setTempo, togglePause, toggleSound, loadSounds, focusOn, locate,
     setTutorial, saveSettings, changeSettings, unsaved, openTransport, closeTransport, answerReport, canListen, listen, ambience, toggleAmbience, closeAfterAlarm, toggleCloseAfterAlarm, openPatient, closePatient, closeShop, closeVehicle, apply, vehicleRoles, schoolsVersion, trainings, aao, limits,

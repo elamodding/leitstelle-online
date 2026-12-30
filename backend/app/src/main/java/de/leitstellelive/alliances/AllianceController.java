@@ -1,6 +1,7 @@
 package de.leitstellelive.alliances;
 
 import de.leitstellelive.system.AllianceMap;
+import de.leitstellelive.system.Snapshots;
 import de.leitstellelive.buildings.BuildingService.Building;
 import de.leitstellelive.buildings.ConstructionService.Demolition;
 import de.leitstellelive.buildings.ConstructionService.Relocation;
@@ -134,11 +135,12 @@ class AllianceController {
     private final TreasuryService treasury;
     private final AllianceBuildingService buildings;
     private final AllianceMap map;
+    private final Snapshots gate;
     private final RateLimiter limiter;
     private final TextFilter filter;
 
     AllianceController(AllianceService alliances, AllianceRanks ranks, AllianceImages images, TreasuryService treasury, AllianceBuildingService buildings,
-                       AllianceMap map, RateLimiter limiter, TextFilter filter, ChatService chat) {
+                       AllianceMap map, Snapshots gate, RateLimiter limiter, TextFilter filter, ChatService chat) {
         this.chat = chat;
         this.alliances = alliances;
         this.ranks = ranks;
@@ -146,6 +148,7 @@ class AllianceController {
         this.treasury = treasury;
         this.buildings = buildings;
         this.map = map;
+        this.gate = gate;
         this.limiter = limiter;
         this.filter = filter;
     }
@@ -202,8 +205,8 @@ class AllianceController {
 
     /** Gebäude und Fahrzeuge der anderen Mitglieder für die Karte. */
     @GetMapping("/alliance/map")
-    AllianceMap.View map(@AuthenticationPrincipal SessionUser user) {
-        return map.of(user.id());
+    ResponseEntity<byte[]> map(@AuthenticationPrincipal SessionUser user) {
+        return gate.answer(() -> map.of(user.id()));
     }
 
     @DeleteMapping("/alliance")

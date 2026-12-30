@@ -13,6 +13,7 @@ import de.leitstellelive.devices.DeviceData;
 import de.leitstellelive.economy.EconomyService;
 import de.leitstellelive.insights.PlayerMoney;
 import de.leitstellelive.system.SnapshotService;
+import de.leitstellelive.system.Snapshots;
 import de.leitstellelive.social.SocialAccounts;
 import de.leitstellelive.users.InboxService;
 import de.leitstellelive.users.Role;
@@ -32,6 +33,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -106,18 +108,20 @@ public class PlayerController {
     private final EconomyService economy;
     private final InboxService inbox;
     private final SnapshotService snapshots;
+    private final Snapshots gate;
     private final AuditService audit;
     private final SocialAccounts social;
     private final PlayerMoney money;
     private final DeviceData devices;
 
     PlayerController(PlayerService players, UserService users, EconomyService economy, InboxService inbox,
-                     SnapshotService snapshots, AuditService audit, SocialAccounts social, PlayerMoney money, DeviceData devices) {
+                     SnapshotService snapshots, Snapshots gate, AuditService audit, SocialAccounts social, PlayerMoney money, DeviceData devices) {
         this.players = players;
         this.users = users;
         this.economy = economy;
         this.inbox = inbox;
         this.snapshots = snapshots;
+        this.gate = gate;
         this.audit = audit;
         this.social = social;
         this.money = money;
@@ -170,8 +174,8 @@ public class PlayerController {
     /** Spielstand wie ihn der Spieler sieht, für „Als Spieler ansehen“. Geflüstertes bleibt privat. */
     @GetMapping("/{id}/state")
     @Requires(PLAYERS_VIEW)
-    SnapshotService.Snapshot state(@PathVariable long id) {
-        return snapshots.withoutWhispers(id);
+    ResponseEntity<byte[]> state(@PathVariable long id) {
+        return gate.answer(() -> snapshots.withoutWhispers(id));
     }
 
     @PostMapping("/{id}/money")

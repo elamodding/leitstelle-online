@@ -15,6 +15,7 @@ import de.leitstellelive.users.InboxService;
 import de.leitstellelive.users.NoteService;
 import de.leitstellelive.users.UserService;
 import de.leitstellelive.vehicles.DroppedContainers;
+import de.leitstellelive.vehicles.FittedRoutes;
 import de.leitstellelive.vehicles.PatrolRuns;
 import de.leitstellelive.vehicles.Traffic;
 import de.leitstellelive.vehicles.StagingAreas;
@@ -72,6 +73,7 @@ public class SnapshotService {
     private final WorldService world;
     private final InboxService inbox;
     private final AllianceMap allianceMap;
+    private final FittedRoutes fitted;
     private final CrewCalls crewCalls;
     private final StagingAreas staging;
     private final DroppedContainers containers;
@@ -82,7 +84,7 @@ public class SnapshotService {
     SnapshotService(UserService users, Catalog catalog, BuildingService buildings, VehicleRepository vehicles,
                     MissionService missions, RadioService radio, AaoService aao,
                     AllianceService alliances, ChatService chat, WorldService world,
-                    InboxService inbox, AllianceMap allianceMap, CrewCalls crewCalls, StagingAreas staging,
+                    InboxService inbox, AllianceMap allianceMap, FittedRoutes fitted, CrewCalls crewCalls, StagingAreas staging,
                     DroppedContainers containers, NoteService notes, PatrolRuns patrols, Traffic traffic) {
         this.traffic = traffic;
         this.patrols = patrols;
@@ -99,6 +101,7 @@ public class SnapshotService {
         this.world = world;
         this.inbox = inbox;
         this.allianceMap = allianceMap;
+        this.fitted = fitted;
         this.crewCalls = crewCalls;
         this.staging = staging;
         this.containers = containers;
@@ -121,7 +124,7 @@ public class SnapshotService {
         return new Snapshot(Sql.now(), profile, catalog.buildingTypes(), catalog.vehicleTypes(),
                 catalog.equipmentTypes(), catalog.roles(), catalog.trainings(), aao.ofUser(userId),
                 buildings.visibleTo(userId),
-                vehicles.ofUser(userId), missions.openVisibleTo(userId), radio.latest(userId), world.of(userId),
+                vehicles.ofUser(userId, fitted), missions.openVisibleTo(userId), radio.latest(userId), world.of(userId),
                 alliances.view(userId).orElse(null), alliances.requestsOf(userId),
                 others.vehicles(), others.buildings(),
                 profile.settings().allianceRadio() ? radio.latestOfComrades(userId) : List.of(),

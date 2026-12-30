@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.119.1
+
+Der Server hält jetzt auch dann durch, wenn sehr viele Fahrzeuge unterwegs sind und viele von euch gleichzeitig ins Spiel kommen.
+
+Stand 2026-12-30.
+
+### Für Spieler
+
+- **Schutz vor Abstürzen:** Waren in einem Verbund oder bei einer globalen Großschadenslage sehr viele Fahrzeuge auf langen Strecken unterwegs, wurde dein Spielstand beim Laden riesig. Luden dann viele Spieler gleichzeitig, reichte der Speicher des Servers nicht, und er startete neu. Danach luden wieder alle auf einmal, und es konnte von vorn losgehen. Jetzt ist der Spielstand in solchen Lagen viel kleiner, und der Server bearbeitet nur so viele auf einmal, wie er schafft
+- **Schnelleres Laden bei großen Lagen:** Auch auf dem Handy und bei langsamer Verbindung kommst du schneller ins Spiel
+- **Bei großem Andrang** kann das Laden länger dauern. Schafft es der Server nicht gleich, siehst du „Gerade ist viel los“. Das Spiel fragt dann von selbst weiter, du musst nichts tun
+- **Strecken auf der Karte:** Erst wenn viele deiner Fahrzeuge gleichzeitig auf langen Strecken unterwegs sind, werden ihre Strecken beim Laden vereinfacht. Ganz nah herangezoomt siehst du dann kleine Abweichungen von der Straße. Fahrzeit und Ankunft ändern sich nicht
+
 ## 0.119.0
 
 Das TSF-L kommt ins Spiel: ein kleines Löschfahrzeug, das auch Material an die Einsatzstelle bringt.

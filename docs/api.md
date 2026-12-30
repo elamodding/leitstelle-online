@@ -277,6 +277,9 @@ Vollständiger Zustand für Start und Wiederverbindung.
 }
 ```
 
+Laden sehr viele Spieler gleichzeitig, wartet die Abfrage bis zu 20 Sekunden und endet danach mit `503`. Der Client fragt nach
+einer Pause noch einmal. Sind sehr viele Fahrzeuge unterwegs, haben ihre Strecken weniger Stützpunkte als in `vehicle.updated`.
+
 `radio` enthält die letzten 50 Funkmeldungen und alle offenen Sprechwünsche, ohne erledigte (`handled`).
 Meldungen werden nach einem Tag gelöscht, offene Sprechwünsche bleiben. `missions` enthält nur offene
 Einsätze. `aao` sind die eigenen [AAO-Vorlagen](#alarm--und-ausrückeordnung-aao). Das Personal ist nicht
