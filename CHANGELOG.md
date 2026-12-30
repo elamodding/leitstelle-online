@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.119.0
+
+Das TSF-L kommt ins Spiel: ein kleines Löschfahrzeug, das auch Material an die Einsatzstelle bringt.
+
+Stand 2026-12-30.
+
+### Für Spieler
+
+- **Neues Fahrzeug TSF-L (Tragkraftspritzenfahrzeug Logistik):** In Bayern steht es in vielen kleinen Feuerwehren und löst dort ältere TSF und LF 8 ab. Es kostet 9.500 Credits, nimmt eine Staffel mit (1/5, also bis zu 6 Einsatzkräfte) und hat eine Tragkraftspritze mit 1.000 l/min. Einen Wassertank hat es wie das TSF nicht. Du kaufst es auf jeder Feuerwache, auch als erstes Fahrzeug einer neuen Wache
+- **Löschfahrzeug und Logistik in einem:** Das TSF-L zählt bei Einsätzen als Löschfahrzeug und als Logistikfahrzeug, auch beides gleichzeitig. Du brauchst dafür keinen zusätzlichen Gerätewagen
+- **Ladefläche für Rollcontainer:** 15 Plätze sind frei, das reicht für einen großen oder einen kleinen Rollcontainer. Du hast die Wahl aus elf, darunter Schlauch/Wasser (klein), Öl, Unwetter/Starkregen, Licht, Tragkraftspritze, Waldbrand und Tierrettung. Mit dem Schlauch-Container verlegt das TSF-L lange Schlauchleitungen und zählt zusätzlich als Schlauchwagen. Im FTZ lässt sich die Ladefläche vergrößern. Rollcontainer brauchen wie bisher die Erweiterung „Lagerraum“, manche dazu ihre eigene, etwa „Waldbrand“ oder „Tierrettung“
+- **Anhänger:** Das TSF-L zieht dieselben Anhänger wie das TSF-W, zum Beispiel den Schlauchanhänger oder ein Boot
+- **Sechs neue Einsätze für das TSF-L:** ein brennender Schuppen, bei dem es Wasser nur aus dem Weiher gibt, ein Werkstattbrand, der wieder aufflammt und bei dem die Schläuche knapp werden, ein vom Hochwasser abgeschnittener Weiler, eine lange Ölspur durch das Dorf, bei Hitze ein brennendes Stoppelfeld am Waldrand und ein Ort ohne Wasser, weil die Brunnenpumpe ausgefallen ist. Sie kommen, sobald du ein TSF-L und genug weitere Fahrzeuge hast
+- **Funkrufname:** In Bayern bekommt das TSF-L die Kennung 44, in den anderen Bundesländern die des TSF
+- **„Echte Wache übernehmen“** erkennt „TSF-L“ in deiner Fahrzeugliste jetzt als eigenes Fahrzeug. Bisher wurde daraus ein normales TSF
+
 ## 0.118.0
 
 Leitstelle-Live gibt es jetzt auf den Tasten deines Stream Decks.

@@ -60,6 +60,21 @@ class SeedDataTest {
         }
     }
 
+    /** Eine Jahreszeit ohne eigenen Feiertag kommt nur, wenn ein Event die Vorlage nennt. */
+    @Test
+    void missionsOfNewVehiclesDoNotWaitForAnEvent() throws IOException {
+        Set<String> holidays = new HashSet<>();
+        for (Holiday holiday : Holiday.values()) {
+            holidays.add(holiday.label());
+        }
+        read("seed/mission-templates.json").forEach(m -> {
+            String key = m.get("key").asText();
+            if (m.has("season") && !key.startsWith("sai-")) {
+                assertThat(holidays).as(key).contains(m.get("season").asText());
+            }
+        });
+    }
+
     @Test
     void everyRequiredRoleIsProvidedByAVehicleType() throws IOException {
         Set<String> provided = new HashSet<>();

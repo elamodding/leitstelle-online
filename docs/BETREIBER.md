@@ -2,6 +2,13 @@
 
 Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 
+## 0.119.0
+
+- **Neu in den Spieldaten:** Fahrzeugtyp TSF-L mit der Funktion „Tragkraftspritzenfahrzeug Logistik“ und sechs Einsatzvorlagen, deren Schlüssel mit `fw119-tsfl` beginnen. Alles lässt sich unter „Inhalte“ ändern oder abschalten
+- **Anhänger und Rollcontainer:** 16 Anhänger und 11 Rollcontainer nennen das TSF-L zusätzlich als Zugfahrzeug oder Träger. Eure eigenen Änderungen daran bleiben erhalten
+- **Schon übernommene Wachen** behalten ihr TSF, auch wenn in der Liste „TSF-L“ stand. Wer das neue Fahrzeug möchte, kauft es dazu
+- **Migration V184** läuft automatisch
+
 ## 0.118.0
 
 - **Plugin für das Stream Deck:** Es liegt im Installer und steht nach dem Update unter `/streamdeck/leitstelle-live.streamDeckPlugin` bereit. Spieler laden es in den Einstellungen unter „Stream Deck“ herunter, ihr müsst nichts einrichten

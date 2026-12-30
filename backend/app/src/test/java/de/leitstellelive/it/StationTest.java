@@ -646,8 +646,8 @@ class StationTest extends StaffFixtures {
     void everyStarterIsABasicVehicle() {
         List<String> starters = catalog.vehicleTypes().stream().filter(t -> t.isStarter() && t.org().equals("fire"))
                 .map(t -> t.shortName()).toList();
-        assertThat(starters).contains("TSF", "TSF-W", "KLF", "MLF", "LF 10", "LF 20", "HLF 10", "HLF 20", "TLF 3000")
-                .hasSize(18);
+        assertThat(starters).contains("TSF", "TSF-L", "TSF-W", "KLF", "MLF", "LF 10", "LF 20", "HLF 10", "HLF 20", "TLF 3000")
+                .hasSize(19);
         assertThat(catalog.vehicleTypes().stream().filter(t -> t.isStarter())).allMatch(t -> t.isBasic());
         assertThat(catalog.vehicleTypes().stream().filter(t -> t.isStarter() && List.of("ems", "police")
                 .contains(t.org()))).extracting(t -> t.key()).containsExactlyInAnyOrder("rtw", "fustw", "wsp-streife");

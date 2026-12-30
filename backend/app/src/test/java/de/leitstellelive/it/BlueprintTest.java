@@ -256,6 +256,8 @@ class BlueprintTest extends IntegrationTest {
         expected.put("FwA-S-Boote 2 - Schlauchboote", "anh-rtb-1");
         expected.put("FwA-MKS", "anh-mks");
         expected.put("Florian Marbach 11/48-01 - KTLF", "ktlf");
+        expected.put("Florian Marbach 44/1 - TSF-L", "tsf-l");
+        expected.put("Florian Marbach 44/2 - Tragkraftspritzenfahrzeug Logistik", "tsf-l");
         expected.put("Florian Flughafen 01/39-01 - RTF", "rettungstreppe");
         expected.put("FwA-Logistik Wassergefahren", "anh-wassergefahren");
         expected.put("FwA-Kippmulde", "anh-kippmulde");

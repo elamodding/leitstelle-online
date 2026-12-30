@@ -306,6 +306,22 @@ class EquipmentTest extends StaffFixtures {
     }
 
     @Test
+    void theSmallLogisticsEngineLoadsHosesAndPullsATrailer() {
+        Client player = rich();
+        long station = fireStation(player, "lagerraum", "anhaenger-stellplatz-1");
+        long small = bought(player, station, "tsf-l");
+        long hoses = equipped(player, station, "rc-schlauch-klein");
+        long oil = equipped(player, station, "rc-oel");
+        assertThat(load(player, hoses, small).status()).isEqualTo(200);
+        assertThat(load(player, oil, small).status()).as("15 von 15 sind belegt").isEqualTo(409);
+        assertThat(load(player, hoses, null).status()).isEqualTo(200);
+        assertThat(load(player, oil, small).status()).isEqualTo(200);
+        long trailer = equipped(player, station, "anh-schlauch");
+        assertThat(load(player, trailer, null).status()).isEqualTo(200);
+        assertThat(load(player, trailer, small).status()).isEqualTo(200);
+    }
+
+    @Test
     void modulesLeaveTheVehicleWithTheirContainer() {
         Client player = rich();
         long station = fireStation(player, "abroll-stellplatz-1", "lagerraum");

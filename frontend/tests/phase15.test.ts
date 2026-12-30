@@ -41,7 +41,7 @@ describe('Einstieg', () => {
     expect(starterVehicles(type('rettungswache'), vehicles).map((v) => v.key)).toEqual(['rtw'])
     expect(starterVehicles(type('polizeirevier'), vehicles).map((v) => v.key)).toEqual(['fustw'])
     const fire = starterVehicles(type('feuerwache'), vehicles)
-    expect(fire).toHaveLength(18)
+    expect(fire).toHaveLength(19)
     expect(fire.every((v) => v.org === 'fire')).toBe(true)
   })
 
