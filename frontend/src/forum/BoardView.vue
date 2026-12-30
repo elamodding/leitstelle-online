@@ -69,7 +69,7 @@ async function open() {
       <TopicList v-if="data.topics.length" :topics="data.topics" />
       <p v-else-if="tag" class="sheet empty">Mit dieser Markierung gibt es hier kein Thema.</p>
       <p v-else class="sheet empty">Hier gibt es noch kein Thema.<template v-if="mayOpen"> Eröffne das erste.</template></p>
-      <footer class="foot"><span class="muted">{{ formatNumber(data.board.topics) }} {{ data.board.topics === 1 ? 'Thema' : 'Themen' }}</span><PageLinks :page="data.page" :pages="data.pages" :to="(p) => path({ markierung: tag ?? undefined, seite: p > 1 ? p : undefined })" /></footer>
+      <footer class="foot"><span class="muted">{{ formatNumber(data.count) }} {{ data.count === 1 ? 'Thema' : 'Themen' }}</span><PageLinks :page="data.page" :pages="data.pages" :to="(p) => path({ markierung: tag ?? undefined, seite: p > 1 ? p : undefined })" /></footer>
     </template>
   </template>
 </template>

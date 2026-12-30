@@ -67,7 +67,8 @@ public class ForumReader {
     public record TopicPage(Topic topic, boolean following, List<Post> posts, int page, int pages, long version, Closing closing, List<ForumTags.Tag> marks) {
     }
 
-    public record BoardPage(Board board, List<Topic> topics, int page, int pages, long version) {
+    /** @param count so viele Themen passen zur gewählten Markierung, ohne Auswahl alle */
+    public record BoardPage(Board board, List<Topic> topics, long count, int page, int pages, long version) {
     }
 
     public record Home(List<Board> boards, List<Topic> latest, long topics, long posts, long version) {
@@ -172,11 +173,12 @@ public class ForumReader {
         long version = version(null);
         Board found = board(board, user);
         String marked = tag == null ? "" : "AND EXISTS (SELECT 1 FROM forum_topic_tags x WHERE x.topic_id = t.id AND x.tag_id = :tag) ";
-        int pages = pages(tag == null ? found.topics : db.sql("SELECT count(*) FROM forum_topics t WHERE t.board_id = :board AND t.deleted_at IS NULL " + marked)
-                .param("board", board).param("tag", tag).query(Long.class).single(), TOPICS);
+        long count = tag == null ? found.topics : db.sql("SELECT count(*) FROM forum_topics t WHERE t.board_id = :board AND t.deleted_at IS NULL " + marked)
+                .param("board", board).param("tag", tag).query(Long.class).single();
+        int pages = pages(count, TOPICS);
         int now = Math.min(Math.max(1, page), pages);
         return new BoardPage(found, topics("AND t.board_id = :board " + marked + "ORDER BY t.pinned DESC, t.last_at DESC, t.id DESC LIMIT " + TOPICS + " OFFSET :offset",
-                user, board, (now - 1) * TOPICS, tag), now, pages, version);
+                user, board, (now - 1) * TOPICS, tag), count, now, pages, version);
     }
 
     private static int pages(long rows, int size) {

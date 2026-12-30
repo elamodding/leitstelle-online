@@ -14,7 +14,8 @@ export interface Post {
   link: string | null; mine: boolean; edit: boolean; posts: number
 }
 export interface Home { boards: Board[]; latest: Topic[]; topics: number; posts: number; version: number }
-export interface BoardPage { board: Board; topics: Topic[]; page: number; pages: number; version: number }
+/** `count`: so viele Themen passen zur gewählten Markierung. */
+export interface BoardPage { board: Board; topics: Topic[]; count: number; page: number; pages: number; version: number }
 /** `closing`: Das Team fragt, ob das Thema geschlossen werden kann. Das sehen nur der Verfasser und das Team. */
 export interface TopicPage {
   topic: Topic; following: boolean; posts: Post[]; page: number; pages: number; version: number

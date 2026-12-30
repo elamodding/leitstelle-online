@@ -268,6 +268,8 @@ class ForumTest extends AdminFixtures {
         assertThat(change(player(), "PUT", FORUM + "/topics/" + id, Map.of("tags", List.of(question))).status()).isEqualTo(403);
         assertThat(anna.get(FORUM + "/boards/" + board + "?tag=" + solved).body().get("topics")).hasSize(1);
         assertThat(anna.get(FORUM + "/boards/" + board + "?tag=" + question).body().get("topics")).isEmpty();
+        assertThat(anna.get(FORUM + "/boards/" + board + "?tag=" + question).body().get("count").asLong()).isZero();
+        assertThat(anna.get(FORUM + "/boards/" + board).body().get("count").asLong()).isEqualTo(1);
         assertThat(audit(owner, "forum", id).toString()).contains("Thema im Forum geändert", "Erledigt");
 
         Map<String, Object> draft = new LinkedHashMap<>(Map.of("name", "Prüfmarken", "description", "", "teamOnly", false, "synced", false, "channel", "", "tagRequired", false));
