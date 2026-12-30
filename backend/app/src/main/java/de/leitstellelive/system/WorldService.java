@@ -2,6 +2,7 @@ package de.leitstellelive.system;
 
 import de.leitstellelive.geo.PlaceService;
 import de.leitstellelive.core.GameSettings;
+import de.leitstellelive.discord.DiscordOffers;
 import de.leitstellelive.economy.Prices;
 import de.leitstellelive.creators.CreatorService;
 import de.leitstellelive.events.EventService.PlayerEvent;
@@ -24,6 +25,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.UUID;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 
 /**
@@ -52,6 +54,7 @@ public class WorldService {
      * @param creator       der Spieler hat einen eigenen Creator-Code
      * @param globalSchools Schulen des Teams mit ihren Terminen
      * @param video         Video für das Fenster über der Karte, {@code null} ohne eines
+     * @param discord       was Discord dem Spieler gerade bringt, {@code null} ohne etwas
      */
     public record World(Map<String, Number> limits, Map<String, Boolean> features, List<String> snippets,
                         List<SchemeName> callsignSchemes, List<SharedMissions.MajorTemplate> majorTemplates,
@@ -59,7 +62,7 @@ public class WorldService {
                         Instant newsAt, long unreadTickets, List<RankService.Rank> ranks,
                         List<RankService.StaffRank> staffRanks, RewardService.Rewards rewards,
                         List<PracticeSites.Site> practiceSites, boolean creator, List<GlobalSchools.School> globalSchools,
-                        List<HolidayCalendar.Phase> holidays, UUID video) {
+                        List<HolidayCalendar.Phase> holidays, UUID video, DiscordOffers.Offer discord) {
     }
 
     private final GameSettings settings;
@@ -80,10 +83,12 @@ public class WorldService {
     private final HolidayCalendar holidays;
     private final SpeechService speech;
     private final WindowVideo video;
+    private final ObjectProvider<DiscordOffers> discord;
 
     WorldService(GameSettings settings, Prices prices, CallsignService callsigns, SharedMissions shared,
                  EventService events, NewsService news, PopupService popups, TicketService tickets, AiRater ai, RankService ranks,
-                 RewardService rewards, PracticeSites practice, CreatorService creators, GlobalSchools schools, UpdateNotice update, HolidayCalendar holidays, SpeechService speech, WindowVideo video) {
+                 RewardService rewards, PracticeSites practice, CreatorService creators, GlobalSchools schools, UpdateNotice update, HolidayCalendar holidays, SpeechService speech, WindowVideo video, ObjectProvider<DiscordOffers> discord) {
+        this.discord = discord;
         this.video = video;
         this.speech = speech;
         this.holidays = holidays;
@@ -230,6 +235,11 @@ public class WorldService {
                 shared.majorTemplates(), events.of(userId), news.banners(userId), popups.open(userId),
                 settings.getInstant("system.maintenanceAt"), update.since(), settings.getInstant("updates.plannedAt"), news.latest().orElse(null), tickets.unread(userId),
                 ranks.all(), settings.getBoolean("feature.staffTags") ? ranks.staff() : List.of(), rewards.of(userId), practice.all(), creators.isCreator(userId), schools.open(), holidays.phases(),
-                settings.getBoolean("feature.videoWindow") ? video.current().map(WindowVideo.Video::id).orElse(null) : null);
+                settings.getBoolean("feature.videoWindow") ? video.current().map(WindowVideo.Video::id).orElse(null) : null, offer(userId));
+    }
+
+    private DiscordOffers.Offer offer(long userId) {
+        DiscordOffers offers = discord.getIfAvailable();
+        return offers == null ? null : offers.of(userId);
     }
 }

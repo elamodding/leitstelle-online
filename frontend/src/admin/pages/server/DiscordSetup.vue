@@ -5,6 +5,7 @@ import SaveBar from '../../components/SaveBar.vue'
 import { useAdmin } from '../../store'
 import type { DiscordOptions, DiscordState } from '../../types'
 import DiscordAway from './discord/DiscordAway.vue'
+import DiscordCodes from './discord/DiscordCodes.vue'
 import DiscordConnect from './discord/DiscordConnect.vue'
 import DiscordGiveaways from './discord/DiscordGiveaways.vue'
 import DiscordGuard from './discord/DiscordGuard.vue'
@@ -22,7 +23,7 @@ import DiscordTikTok from './discord/DiscordTikTok.vue'
 const PAGES = [
   { key: 'bot', label: 'Bot und Aufbau' }, { key: 'portal', label: 'Überblick' }, { key: 'struktur', label: 'Kanäle und Texte' },
   { key: 'rechte', label: 'Rollen und Rechte' }, { key: 'aussehen', label: 'Aussehen' }, { key: 'mitglieder', label: 'Verknüpfen und Begrüßen' },
-  { key: 'leben', label: 'Leben und Spiele' }, { key: 'erinnerung', label: 'Erinnerung nach Pause' }, { key: 'fragen', label: 'Fragen-Kanal' }, { key: 'gewinne', label: 'Gewinnspiele' }, { key: 'tiktok', label: 'TikTok' }, { key: 'instagram', label: 'Instagram' }, { key: 'moderation', label: 'Moderation' },
+  { key: 'leben', label: 'Leben und Spiele' }, { key: 'wochencode', label: 'Wochencode' }, { key: 'erinnerung', label: 'Erinnerung nach Pause' }, { key: 'fragen', label: 'Fragen-Kanal' }, { key: 'gewinne', label: 'Gewinnspiele' }, { key: 'tiktok', label: 'TikTok' }, { key: 'instagram', label: 'Instagram' }, { key: 'moderation', label: 'Moderation' },
 ] as const
 const FAST_MS = 1_500
 const SLOW_MS = 10_000
@@ -108,6 +109,7 @@ async function save() {
       <DiscordMembers v-else-if="page === 'mitglieder'" v-model="form" :members="!active || bot.members" />
       <DiscordLife v-else-if="page === 'leben'" v-model="form" />
       <DiscordAway v-else-if="page === 'erinnerung'" v-model="form" :ready="bot.status === 'ONLINE' && !!bot.server" :saved="state.options.life.away" />
+      <DiscordCodes v-else-if="page === 'wochencode'" v-model="form" :ready="bot.status === 'ONLINE' && !!bot.server" :saved="state.options.life.weeklyCode" />
       <DiscordQuestions v-else-if="page === 'fragen'" v-model="form" />
       <DiscordInstagram v-else-if="page === 'instagram'" v-model="form" :ready="bot.status === 'ONLINE' && !!bot.server" :saved="state.options.instagram" />
       <DiscordTikTok v-else-if="page === 'tiktok'" v-model="form" :ready="bot.status === 'ONLINE' && !!bot.server" :saved="state.options.tiktok" />

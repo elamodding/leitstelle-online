@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, provide, ref, useTemplateRef, watch } from 'vue'
 import { useGame } from '@/game'
+import { takeBrought } from '@/weeklyCode'
 import { useGuide } from '@/guide'
 import { useLayout } from '@/layout'
 import { secondRole } from '@/lib/second'
@@ -49,6 +50,7 @@ import MoveDialog from './MoveDialog.vue'
 import { useMissionList } from '@/missionList'
 import MissionList from './MissionList.vue'
 import NavRail from './NavRail.vue'
+import DiscordBar from './DiscordBar.vue'
 import NoticeBar from './NoticeBar.vue'
 import StagingNotice from './StagingNotice.vue'
 import RadioPanel from './RadioPanel.vue'
@@ -171,6 +173,14 @@ watch([() => setup.value || game.placing || game.dialog, () => game.me], ([occup
   history.replaceState(history.state, '', location.pathname)
 }, { immediate: true })
 
+/** Der Knopf unter dem Wochencode auf Discord führt mit `/?wochencode=…` hierher. */
+watch([() => setup.value || game.me?.settings.tutorial || game.me?.practice || game.me?.session || game.placing || game.dialog || invited.value, () => game.me], ([occupied, me]) => {
+  const code = !occupied && me && !viewedPlayer && !secondRole && takeBrought()
+  if (!code) return
+  if (game.world.discord?.code) game.dialog = { kind: 'rewards', code }
+  else game.toast('Zurzeit gibt es keinen Wochencode.')
+}, { immediate: true })
+
 /** Höchstens eine Frage je Öffnen der Seite: nach technischen Daten, einem Creator-Code oder Discord. Ob und wie oft, zählt der Server. */
 const question = ref<'deviceAsk' | 'creatorAsk' | 'discordAsk'>()
 async function nextQuestion() {
@@ -277,7 +287,7 @@ const badges = computed<Partial<Record<string, number>>>(() => ({
       Das Hauptfenster ist geschlossen.
       <a class="btn btn-small" href="/">Hier weiterspielen</a>
     </p>
-    <template v-if="!secondRole"><NoticeBar /><StagingNotice /></template>
+    <template v-if="!secondRole"><NoticeBar /><StagingNotice /><DiscordBar /></template>
     <HolidayCatch v-if="game.holiday?.catchSeconds && !secondRole" />
     <SocialBar v-if="game.me?.session && !viewedPlayer" :session="game.me.session" />
     <p v-if="game.outdated" class="banner update" role="status">
@@ -367,7 +377,7 @@ const badges = computed<Partial<Record<string, number>>>(() => ({
     <MedalDialog v-else-if="game.dialog?.kind === 'medals'" @close="game.dialog = null" />
     <FriendsDialog v-else-if="game.dialog?.kind === 'friends'" @close="game.dialog = null" />
     <QuestDialog v-else-if="game.dialog?.kind === 'quests'" @close="game.dialog = null" />
-    <RewardDialog v-else-if="game.dialog?.kind === 'rewards'" @close="game.dialog = null" />
+    <RewardDialog v-else-if="game.dialog?.kind === 'rewards'" :code="game.dialog.code" @close="game.dialog = null" />
     <TempoDialog v-else-if="game.dialog?.kind === 'tempo'" @close="game.dialog = null" />
     <RunDialog v-else-if="game.dialog?.kind === 'run'" @close="game.dialog = null" />
     <LayoutDialog v-else-if="game.dialog?.kind === 'layout'" @close="game.dialog = null" />

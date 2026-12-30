@@ -60,7 +60,7 @@ public class DiscordLinks {
     /** Ohne Zeichen, die sich leicht verwechseln lassen. */
     private static final String LETTERS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
     private static final int LENGTH = 8;
-    private static final String REWARD = "economy.discordLinkCredits";
+    static final String REWARD = "economy.discordLinkCredits";
     private static final Duration VALID = Duration.ofMinutes(10);
     private static final int BATCH = 20;
     private static final int RANKING_DAYS = 7;

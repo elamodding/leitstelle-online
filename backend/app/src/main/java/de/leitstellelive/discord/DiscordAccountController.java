@@ -61,10 +61,12 @@ class DiscordAccountController {
     private final DiscordGate gate;
     private final DiscordLogin login;
     private final DiscordAway away;
+    private final WeeklyCodes codes;
+    private final DiscordOffers offers;
     private final ExternalAuthController external;
 
     DiscordAccountController(DiscordBot bot, DiscordSettings settings, DiscordLinks links, RateLimiter limiter,
-                             DiscordGate gate, DiscordLogin login, DiscordAway away, ExternalAuthController external) {
+                             DiscordGate gate, DiscordLogin login, DiscordAway away, WeeklyCodes codes, DiscordOffers offers, ExternalAuthController external) {
         this.bot = bot;
         this.settings = settings;
         this.links = links;
@@ -72,6 +74,8 @@ class DiscordAccountController {
         this.gate = gate;
         this.login = login;
         this.away = away;
+        this.codes = codes;
+        this.offers = offers;
         this.external = external;
     }
 
@@ -91,6 +95,20 @@ class DiscordAccountController {
     Reminder remind(@AuthenticationPrincipal SessionUser user) {
         State state = state(user);
         return new Reminder(state.available && !state.required && state.name == null && links.remind(user.id()));
+    }
+
+    record CodeRequest(String code) {
+    }
+
+    /** @param offer was Discord dem Spieler danach noch bringt */
+    record Redeemed(long credits, DiscordOffers.Offer offer) {
+    }
+
+    /** Löst den Wochencode von Discord ein. */
+    @PostMapping("/weekly-code")
+    Redeemed redeem(@AuthenticationPrincipal SessionUser user, @RequestBody CodeRequest body) {
+        limiter.check("weekly-code:" + user.id(), 15, Duration.ofMinutes(10));
+        return new Redeemed(codes.redeem(user.id(), body.code), offers.of(user.id()));
     }
 
     /** Erinnerung per Direktnachricht nach einer Pause an- oder abschalten. */

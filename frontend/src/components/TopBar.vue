@@ -4,6 +4,7 @@ import { useGame } from '@/game'
 import { viewedPlayer } from '@/lib/api'
 import { canClaim } from '@/lib/events'
 import { formatFactor, formatMinutes, formatNumber } from '@/lib/format'
+import { codeOpen, offerFor } from '@/weeklyCode'
 import { isRunning, KIND_SHORT, readyRewards } from '@/lib/rewards'
 import { showsTrim } from '@/lib/quality'
 import { decoration } from '@/lib/season'
@@ -31,7 +32,7 @@ const rest = (iso: string) => {
   const seconds = (new Date(iso).getTime() - game.now) / 1000
   return seconds >= 3600 ? `${Math.floor(seconds / 3600)} Std.` : formatMinutes(Math.max(0, seconds))
 }
-const unread = computed(() => game.me?.session ? 0 : readyRewards(game.world.rewards, game.now) + game.world.events.filter((e) => canClaim(e)).length + game.inboxUnread + game.world.unreadTickets + (game.newsUnread ? 1 : 0))
+const unread = computed(() => game.me?.session ? 0 : readyRewards(game.world.rewards, game.now) + game.world.events.filter((e) => canClaim(e)).length + game.inboxUnread + game.world.unreadTickets + (game.newsUnread ? 1 : 0) + (codeOpen(offerFor(game.me, game.world.discord, !!viewedPlayer)) ? 1 : 0))
 
 /** Kurz nach einem Einsatz steigt der Betrag am Guthaben auf. */
 const gain = ref<{ id: number; credits: number }>()

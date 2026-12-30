@@ -82,7 +82,7 @@ class DiscordTest extends AdminFixtures {
         db.sql("UPDATE missions SET state = 'EXPIRED', finished_at = now() WHERE global AND state = 'OPEN'").update();
         for (String table : List.of("moderation_news", "discord_alliance_members", "discord_alliances", "discord_settings", "discord_objects", "discord_tickets", "discord_posts",
                 "discord_links", "discord_link_codes", "discord_game_tickets", "discord_incidents", "tickets", "discord_leftovers",
-                "discord_members", "discord_rooms", "discord_quiz", "discord_alarms", "discord_giveaways", "discord_questions", "discord_link_rewards", "external_logins", "email_bonus_subjects")) {
+                "discord_members", "discord_rooms", "discord_quiz", "discord_alarms", "discord_giveaways", "discord_questions", "discord_link_rewards", "weekly_codes", "external_logins", "email_bonus_subjects")) {
             db.sql("DELETE FROM " + table).update();
         }
         db.sql("DELETE FROM staff_ranks").update();
@@ -118,8 +118,12 @@ class DiscordTest extends AdminFixtures {
     }
 
     private void setup() {
+        ObjectNode options = state().get("options").deepCopy();
         // Sonst bekämen auch die Verbünde aller anderen Tests einen Bereich.
-        alliances(o -> o.put("atOnce", false));
+        ((ObjectNode) options.get("alliances")).put("atOnce", false);
+        // Sonst postet der Minutentakt des Bots irgendwann mitten im Test einen Code.
+        ((ObjectNode) options.get("life").get("weeklyCode")).put("on", false);
+        ok(owner.send("PUT", PATH + "/options", options, true));
         build("EXTEND");
         assertThat(state().get("bot").get("progress").toString()).endsWith("\"Fertig.\"]");
         // Die Rollen für Ränge kommen danach in Portionen, die für den niedrigsten zuletzt.
@@ -2272,6 +2276,108 @@ class DiscordTest extends AdminFixtures {
             settings.set("donation.open", false);
             List.of("forum", "wiki", "donation").forEach(k -> settings.set("sites." + k + ".shown", "AUTO"));
         }
+    }
+
+    private JsonNode offer(Client client) {
+        return client.get("/api/v1/world").body().path("discord");
+    }
+
+    private String shownCode(int index) {
+        java.util.regex.Matcher found = java.util.regex.Pattern.compile("[A-Z]+-[A-Z2-9]{5}").matcher(posts("wochencode").get(index).toString());
+        assertThat(found.find()).isTrue();
+        return found.group();
+    }
+
+    @Test
+    void aNewCodeComesEveryWeekAndPaysEachPlayerOnce() throws Exception {
+        String path = "/api/v1/discord/weekly-code";
+        connect();
+        setup();
+        ObjectNode options = state().get("options").deepCopy();
+        options.put("gameUrl", "https://spiel.example");
+        ((ObjectNode) options.get("life").get("weeklyCode")).put("credits", 7_000);
+        ok(owner.send("PUT", PATH + "/options", options, true));
+        assertThat(discord.channel("wochencode")).as("wie auf einem Server, der vor dem Update eingerichtet wurde").isNull();
+        Client lena = player();
+        minute();
+        assertThat(offer(lena).has("code")).isFalse();
+        assertThat(lena.post(path, Map.of("code", "BLAULICHT-23456")).status()).isEqualTo(409);
+        life(l -> ((ObjectNode) l.get("weeklyCode")).put("on", true));
+        minute();
+        minute();
+        assertThat(posts("wochencode")).singleElement().satisfies(m -> assertThat(m.toString()).contains("Exklusiv", "7.000 Credits", "wochencode="));
+        String first = shownCode(0);
+        assertThat(offer(lena).get("open").asBoolean()).isTrue();
+        assertThat(offer(lena).get("reward").asLong()).isEqualTo(15_000);
+        assertThat(offer(lena).get("code").get("redeemed").asBoolean()).isFalse();
+        assertThat(offer(lena).toString()).as("den Code gibt es nur auf Discord").doesNotContain(first);
+
+        long before = credits(lena);
+        assertThat(lena.post(path, Map.of("code", "BLAULICHT-23456")).status()).isEqualTo(400);
+        assertThat(lena.post(path, Map.of()).status()).isEqualTo(400);
+        Response paid = lena.post(path, Map.of("code", " " + first.toLowerCase(java.util.Locale.ROOT).replace("-", " ")));
+        ok(paid);
+        assertThat(paid.body().get("credits").asLong()).isEqualTo(7_000);
+        assertThat(paid.body().get("offer").get("code").get("redeemed").asBoolean()).isTrue();
+        assertThat(credits(lena)).isEqualTo(before + 7_000);
+        assertThat(lena.post(path, Map.of("code", first)).status()).isEqualTo(409);
+        assertThat(credits(lena)).isEqualTo(before + 7_000);
+
+        // Eine Woche später: Der alte gilt nicht mehr und steht auch auf Discord als abgelaufen da.
+        db.sql("UPDATE weekly_codes SET created_at = now() - interval '11 days'").update();
+        minute();
+        assertThat(posts("wochencode")).hasSize(2);
+        assertThat(posts("wochencode").get(0).toString()).contains("abgelaufen").doesNotContain("wochencode=");
+        String second = shownCode(1);
+        assertThat(second).isNotEqualTo(first);
+        assertThat(player().post(path, Map.of("code", first)).body().get("message").asText()).contains("abgelaufen");
+        ok(lena.post(path, Map.of("code", second)));
+        assertThat(credits(lena)).isEqualTo(before + 14_000);
+
+        assertThat(admin(Role.ADMIN).post(PATH + "/codes", null).status()).isEqualTo(403);
+        JsonNode now = owner.post(PATH + "/codes", null).body();
+        assertThat(posts("wochencode")).hasSize(3);
+        assertThat(now.get("codes").get(1).get("uses").asLong()).isEqualTo(1);
+
+        life(l -> ((ObjectNode) l.get("weeklyCode")).put("linkedOnly", true));
+        String third = shownCode(2);
+        assertThat(lena.post(path, Map.of("code", third)).status()).isEqualTo(409);
+        ok(linked(LENA).post(path, Map.of("code", third)));
+        // Dasselbe Discord-Konto schaltet den Code nicht für ein zweites Spielkonto frei.
+        db.sql("DELETE FROM discord_links").update();
+        assertThat(linked(LENA).post(path, Map.of("code", third)).status()).isEqualTo(409);
+
+        // Ohne den Kanal könnte niemand mehr nachlesen: Im neuen steht gleich ein neuer Code.
+        discord.channels.remove(discord.channel("wochencode").get("id").asText());
+        connect();
+        minute();
+        assertThat(owner.get(PATH + "/codes").body().get("hint").asText()).contains("Nur ergänzen");
+        db.sql("DELETE FROM discord_objects WHERE key = 'channel:codes'").update();
+        minute();
+        assertThat(posts("wochencode")).hasSize(1);
+        third = shownCode(0);
+        life(l -> ((ObjectNode) l.get("weeklyCode")).put("on", false));
+        assertThat(player().post(path, Map.of("code", third)).status()).isEqualTo(409);
+        assertThat(offer(lena).has("code")).isFalse();
+        assertThat(owner.post(PATH + "/codes", null).status()).isEqualTo(409);
+    }
+
+    /** Lehnt Discord die Nachricht ab, gilt weiter der alte Code. */
+    @Test
+    void aCodeCountsOnlyOnceItIsOnDiscord() throws Exception {
+        connect();
+        setup();
+        life(l -> ((ObjectNode) l.get("weeklyCode")).put("on", true));
+        minute();
+        minute();
+        String first = shownCode(0);
+        discord.mute = id("wochencode");
+        assertThat(owner.post(PATH + "/codes", null).status()).isEqualTo(409);
+        ok(player().post("/api/v1/discord/weekly-code", Map.of("code", first)));
+        discord.mute = "";
+        ok(owner.post(PATH + "/codes", null));
+        assertThat(posts("wochencode")).hasSize(2);
+        assertThat(db.sql("SELECT count(*) FROM weekly_codes").query(Long.class).single()).as("der gescheiterte ging noch einmal hinaus").isEqualTo(2);
     }
 
     @Test

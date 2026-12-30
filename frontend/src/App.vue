@@ -15,6 +15,7 @@ import { useGame } from './game'
 import { motionShown } from './lib/motion'
 import { showsFalling } from './lib/quality'
 import { snow as falling } from './lib/season'
+import { rememberCode } from './weeklyCode'
 
 /** Der Admin-Bereich wird erst bei Bedarf geladen, Spieler brauchen seinen Code nicht. */
 const AdminApp = defineAsyncComponent(() => import('./admin/AdminApp.vue'))
@@ -30,6 +31,7 @@ function toGame() {
 }
 onMounted(() => {
   if (isAdmin || leaving.value !== null) return
+  rememberCode(location.search)
   if (rememberInvite(location.search)) {
     const rest = new URLSearchParams(location.search)
     rest.delete('creator')

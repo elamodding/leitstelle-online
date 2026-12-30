@@ -41,6 +41,7 @@ import net.dv8tion.jda.api.utils.MarkdownSanitizer;
 import net.dv8tion.jda.api.components.actionrow.ActionRow;
 import net.dv8tion.jda.api.components.buttons.Button;
 import net.dv8tion.jda.api.exceptions.ErrorResponseException;
+import net.dv8tion.jda.api.exceptions.InsufficientPermissionException;
 import de.leitstellelive.discord.DiscordSettings.TikTok;
 import de.leitstellelive.discord.TikTokFeed.Video;
 import net.dv8tion.jda.api.requests.GatewayIntent;
@@ -227,6 +228,7 @@ public class DiscordBot extends ListenerAdapter {
     private final DiscordPulse pulse;
     private final DiscordCreators creatorList;
     private final DiscordSites siteList;
+    private final WeeklyCodes codes;
     private final DiscordFeedback feedback;
     private final DiscordTicketBoard ticketBoard;
     private final DiscordQuestions questions;
@@ -294,7 +296,7 @@ public class DiscordBot extends ListenerAdapter {
 
     DiscordBot(DiscordSettings settings, DiscordTickets tickets, DiscordTicketHelp ticketHelp, DiscordLinks links, DiscordRanks ranks, DiscordMirror mirror,
                DiscordModeration moderation, DiscordBase base, DiscordRooms rooms, DiscordLevels levels, DiscordGames games,
-               DiscordGiveaways giveaways, DiscordPulse pulse, DiscordCreators creatorList, DiscordSites siteList, DiscordFeedback feedback, DiscordTicketBoard ticketBoard, DiscordQuestions questions, DiscordAway away, DiscordAlliances alliances, DiscordAllianceChat allianceChat, DiscordForum forum, ForumClosing closing, DiscordWiki wiki, PressReader press, GameAddress address, ModerationNews moderationNews, AllianceAds ads, MilestoneService milestones, RewardService rewards, TikTokFeed tiktok, DiscordClips feeds, DiscordInstagram instagram, JdbcClient db, Presence presence,
+               DiscordGiveaways giveaways, DiscordPulse pulse, DiscordCreators creatorList, DiscordSites siteList, WeeklyCodes codes, DiscordFeedback feedback, DiscordTicketBoard ticketBoard, DiscordQuestions questions, DiscordAway away, DiscordAlliances alliances, DiscordAllianceChat allianceChat, DiscordForum forum, ForumClosing closing, DiscordWiki wiki, PressReader press, GameAddress address, ModerationNews moderationNews, AllianceAds ads, MilestoneService milestones, RewardService rewards, TikTokFeed tiktok, DiscordClips feeds, DiscordInstagram instagram, JdbcClient db, Presence presence,
                ObjectMapper mapper, @Value("${app.discord-url}") String url,
                @Value("${app.discord-gateway}") String gateway, @Value("${app.version}") String version) {
         this.settings = settings;
@@ -314,6 +316,7 @@ public class DiscordBot extends ListenerAdapter {
         this.pulse = pulse;
         this.creatorList = creatorList;
         this.siteList = siteList;
+        this.codes = codes;
         this.feedback = feedback;
         this.ticketBoard = ticketBoard;
         this.questions = questions;
@@ -417,6 +420,21 @@ public class DiscordBot extends ListenerAdapter {
         away.test(connected().getJDA(), userId);
     }
 
+    public WeeklyCodes.State codes() {
+        return codes.state(guild().orElse(null));
+    }
+
+    /** Stellt sofort einen neuen Wochencode auf Discord. */
+    public WeeklyCodes.State newCode() {
+        try {
+            codes.renew(connected());
+        } catch (ErrorResponseException | InsufficientPermissionException e) {
+            LOG.warn("Wochencode nicht gesendet: {}", e.getMessage());
+            throw ApiException.conflict("Discord hat die Nachricht nicht angenommen.");
+        }
+        return codes();
+    }
+
     /** Kennung der Anwendung, zu der der Bot gehört, {@code null}, solange sie nicht bekannt ist. */
     String applicationId() {
         Application app = application;
@@ -449,7 +467,8 @@ public class DiscordBot extends ListenerAdapter {
     }
 
     /** Übernimmt, was ohne neue Einrichtung gilt. */
-    public void optionsChanged() {
+    public void optionsChanged(Options before) {
+        codes.changed(before);
         JDA now = jda;
         if (now != null) {
             now.getPresence().setActivity(activity(settings.options()));
@@ -1628,7 +1647,7 @@ public class DiscordBot extends ListenerAdapter {
 
     /** Was den Server lebendig hält. Scheitert eines, läuft der Rest trotzdem. */
     private void life(Guild guild) {
-        for (Consumer<Guild> part : List.<Consumer<Guild>>of(rooms::sweep, levels::voices, games::tick, giveaways::tick, pulse::counters, creatorList::tick, siteList::tick, feedback::tick, ticketBoard::tick, questions::tick, away::tick, this::week)) {
+        for (Consumer<Guild> part : List.<Consumer<Guild>>of(rooms::sweep, levels::voices, games::tick, giveaways::tick, pulse::counters, creatorList::tick, siteList::tick, codes::tick, feedback::tick, ticketBoard::tick, questions::tick, away::tick, this::week)) {
             try {
                 part.accept(guild);
             } catch (RuntimeException e) {

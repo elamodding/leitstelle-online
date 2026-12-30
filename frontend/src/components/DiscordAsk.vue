@@ -1,8 +1,10 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import { linkedText, useDiscordLink } from '@/discordLink'
 import { useGame } from '@/game'
 import { formatClock, formatNumber } from '@/lib/format'
 import BaseDialog from './BaseDialog.vue'
+import WeeklyCode from './WeeklyCode.vue'
 
 /** Erinnert ab und zu daran, das Spielkonto mit Discord zu verknüpfen. */
 const emit = defineEmits<{ close: [] }>()
@@ -12,6 +14,7 @@ const { account, code, busy, request, login } = useDiscordLink((now, before) => 
   game.toast(linkedText(now, before), 'success')
   emit('close')
 })
+const weekly = computed(() => game.world.discord?.code)
 const GAINS = ['Deine Rolle passt sich deinem Rang an', 'Gewinnspiele, Quiz und Neuigkeiten zuerst', 'Tickets auch auf Discord beantworten']
 </script>
 
@@ -41,7 +44,10 @@ const GAINS = ['Deine Rolle passt sich deinem Rang an', 'Gewinnspiele, Quiz und 
         <g class="bubble three"><path fill="#f3f1ec" d="M482 100h130v44H520l-16 14v-14h-22z" /><circle cx="504" cy="122" r="11" fill="#f07a13" /><path stroke="#55524d" stroke-width="7" stroke-linecap="round" d="M526 122h64" /></g>
       </svg>
       <div class="text">
-        <p v-if="account?.reward" class="gift"><b>{{ formatNumber(account.reward) }}</b> Credits, sobald du dein Konto verknüpfst</p>
+        <div class="gifts">
+          <p v-if="account?.reward" class="gift"><b>{{ formatNumber(account.reward) }}</b> Credits einmalig, sobald du dein Konto verknüpfst</p>
+          <p v-if="weekly" class="gift"><b>{{ formatNumber(weekly.credits) }}</b> Credits jede Woche mit einem <strong>exklusiven Code</strong>, den es nur auf unserem Discord gibt</p>
+        </div>
         <ul><li v-for="g in GAINS" :key="g">{{ g }}</li></ul>
         <p v-if="code" role="status">Gib auf Discord <code>/verknuepfen</code> ein und dazu diesen Code, er gilt bis {{ formatClock(code.expiresAt) }}: <strong class="code">{{ code.code }}</strong></p>
         <div class="buttons">
@@ -51,6 +57,7 @@ const GAINS = ['Deine Rolle passt sich deinem Rang an', 'Gewinnspiele, Quiz und 
           <button class="btn btn-quiet" @click="emit('close')">Später</button>
         </div>
         <p class="muted">Du musst zuerst auf unserem Server sein. Verknüpfen geht auch jederzeit in den Einstellungen.</p>
+        <WeeklyCode v-if="weekly && !weekly.redeemed" class="weekly" />
       </div>
     </div>
   </BaseDialog>
@@ -70,8 +77,10 @@ const GAINS = ['Deine Rolle passt sich deinem Rang an', 'Gewinnspiele, Quiz und 
 @keyframes pop { from { opacity: 0; transform: scale(0.6); } }
 .text { display: grid; gap: 12px; padding: 16px 18px 18px; }
 p { margin: 0; }
-.gift { font-size: 17px; }
-.gift b { margin-right: 4px; color: #fff; font: 700 34px/1 var(--font-head); font-variant-numeric: tabular-nums; }
+.gifts { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; }
+.gift { padding: 12px 14px; background: var(--surface-2); border-left: 3px solid var(--brand-red); font-size: 15px; line-height: 1.35; }
+.weekly { padding-top: 12px; border-top: 1px solid var(--line); }
+.gift b { display: block; margin-bottom: 4px; color: #fff; font: 700 34px/1 var(--font-head); font-variant-numeric: tabular-nums; }
 ul { display: grid; gap: 4px; margin: 0; padding-left: 18px; }
 li::marker { color: var(--brand-red); }
 .buttons { display: flex; flex-wrap: wrap; gap: 8px; }
