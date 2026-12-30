@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.123.0
+
+Du möchtest Leitstelle-Live mitgestalten? Ab jetzt bewirbst du dich direkt im Spiel für das Team.
+
+Stand 2026-12-30.
+
+### Für Spieler
+
+- **Bewerbung für das Team:** Links in der Leiste steht unter „Hilfe“ der neue Punkt „Ins Team“. Dort siehst du, für welche Posten gerade jemand gesucht wird und was die Aufgaben sind, zum Beispiel Support, Moderation oder Grafik
+- **So geht es:** Posten auswählen, ein paar Fragen beantworten und abschicken. Unter dem Formular steht immer, was noch fehlt. Gibt es ein Mindestalter, bestätigst du es mit einem Haken, dein Geburtsdatum fragt das Spiel nicht ab
+- **Stand verfolgen:** Im selben Fenster siehst du, ob deine Bewerbung eingegangen ist, gerade geprüft wird oder entschieden ist. Die Antwort des Teams kommt außerdem in dein Postfach
+- **Zurückziehen:** Bis zur Entscheidung kannst du deine Bewerbung jederzeit zurückziehen, dann wird sie gelöscht. Lesen können sie nur die Teammitglieder, die darüber entscheiden
+
+### Für das Team
+
+- **Neue Seite „Bewerbungen“:** Hier liest du, wer sich beworben hat, siehst die wichtigsten Angaben zum Konto, schreibst Notizen für das Team und nimmst an oder lehnst ab, auf Wunsch mit eigener Nachricht an den Spieler. Schreiben zwei zugleich an der Notiz, warnt die Seite, bevor etwas verloren geht
+- **Hinweis bei neuen Bewerbungen:** im Spiel, auf der Übersicht unter „Zu erledigen“ und auf Discord im Protokollkanal der Moderation, dort ohne Namen, solange der Bot auch sonst Neues aus der Moderation meldet
+- **Fair entscheiden:** Über die eigene Bewerbung und die von Leuten mit gleichem oder höherem Rang entscheidet nur der Owner
+- **Formular selbst gestalten:** Posten, Fragen, Mindestalter, Wartezeit und der Text über dem Formular lassen sich ändern. Mit einem Haken je Posten legst du fest, was gerade gesucht wird
+
 ## 0.122.0
 
 Auf unserem Discord gibt es jetzt jede Woche einen exklusiven Code, der dir im Spiel Credits bringt.

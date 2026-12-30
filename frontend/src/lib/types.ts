@@ -2214,7 +2214,25 @@ export interface QuestClaim {
   quests: QuestOverview
 }
 
-export type Feature = 'deviceData' | 'streamDeck' | 'map3d' | 'chat' | 'allianceBuildings' | 'allianceMap' | 'majorMissions' | 'allianceEvents' | 'globalMissions' | 'allianceAds' | 'tickets' | 'emergencyCalls' | 'graphicPacks' | 'graphicGallery' | 'imageSearch' | 'videoWindow' | 'playerVideos' | 'youtubeVideos' | 'runGame' | 'soundPacks' | 'phoneVoice' | 'realVoices' | 'soundGallery' | 'callTalk' | 'aiRating' | 'ticketAi' | 'dailyRewards' | 'boosters' | 'dispatchCenter' | 'practice' | 'radioVoice' | 'onlineList' | 'quests' | 'staging' | 'weather' | 'checkpoints' | 'exercises' | 'patrols' | 'traffic' | 'allianceBoard' | 'medals' | 'friends' | 'sitePlans' | 'blueprints' | 'vehicleTrade' | 'bank' | 'refits' | 'ownMissions' | 'clinics' | 'treatmentPosts' | 'missionPlans' | 'missionBoards' | 'allianceFunds' | 'ticketRating'
+export type ApplicationState = 'NEW' | 'REVIEW' | 'ACCEPTED' | 'REJECTED'
+export interface ApplicationAnswer { question: string; answer: string }
+export interface ApplicationPost { key: string; name: string; text: string; open: boolean }
+export interface ApplicationQuestion { key: string; text: string; hint: string; required: boolean }
+/** Bewerbung für das Team aus Sicht des Spielers. */
+export interface ApplicationView {
+  open: boolean
+  intro: string
+  /** 0 = keins. */
+  minAge: number
+  posts: ApplicationPost[]
+  questions: ApplicationQuestion[]
+  /** Warum es gerade nicht geht. Fehlt, wenn es geht. */
+  blocked?: string
+  own: { id: number; post: string; answers: ApplicationAnswer[]; state: ApplicationState; reply: string; createdAt: string; decidedAt?: string }[]
+  keepDays: number
+}
+
+export type Feature = 'teamApplications' | 'deviceData' | 'streamDeck' | 'map3d' | 'chat' | 'allianceBuildings' | 'allianceMap' | 'majorMissions' | 'allianceEvents' | 'globalMissions' | 'allianceAds' | 'tickets' | 'emergencyCalls' | 'graphicPacks' | 'graphicGallery' | 'imageSearch' | 'videoWindow' | 'playerVideos' | 'youtubeVideos' | 'runGame' | 'soundPacks' | 'phoneVoice' | 'realVoices' | 'soundGallery' | 'callTalk' | 'aiRating' | 'ticketAi' | 'dailyRewards' | 'boosters' | 'dispatchCenter' | 'practice' | 'radioVoice' | 'onlineList' | 'quests' | 'staging' | 'weather' | 'checkpoints' | 'exercises' | 'patrols' | 'traffic' | 'allianceBoard' | 'medals' | 'friends' | 'sitePlans' | 'blueprints' | 'vehicleTrade' | 'bank' | 'refits' | 'ownMissions' | 'clinics' | 'treatmentPosts' | 'missionPlans' | 'missionBoards' | 'allianceFunds' | 'ticketRating'
 
 export type BoosterKind = 'SPEED' | 'WORK' | 'CREDITS' | 'BUILD' | 'TRAINING' | 'STAFF'
 
@@ -2657,7 +2675,7 @@ export type LiveEvent =
   | { type: 'friends.changed'; at: string; data: { request?: string } }
   | { type: 'medals.earned'; at: string; data: { names: string[]; credits: number } }
   | { type: 'ticket.updated'; at: string; data: { id: number; unread: number } }
-  | { type: 'state.reset' | 'catalog.changed' | 'world.changed'; at: string; data: Record<string, never> }
+  | { type: 'state.reset' | 'catalog.changed' | 'world.changed' | 'application.changed'; at: string; data: Record<string, never> }
 
 export interface Coverage {
   zoom: number

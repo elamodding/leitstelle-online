@@ -10,6 +10,7 @@ import de.leitstellelive.legal.LegalPages.Imprint;
 import de.leitstellelive.mail.Mailer;
 import de.leitstellelive.recruiting.AiSettings;
 import de.leitstellelive.speech.SpeechSettings;
+import de.leitstellelive.team.TeamApplications;
 import de.leitstellelive.users.IdentityProvider;
 import de.leitstellelive.users.LoginSettings;
 import java.net.URI;
@@ -166,11 +167,12 @@ class PrivacyText {
         part(text, "Chat, Tickets und eigene Inhalte", """
                 - **Chat:** Nachrichten löschen wir nach 30 Tagen. Gemeldete bleiben, bis die Meldung bearbeitet ist, und danach noch 30 Tage. Das Team kann Nachrichten lesen, wenn es Meldungen bearbeitet
                 - **Tickets:** Wir speichern, was du uns schreibst, solange dein Konto besteht. Auf deinen Wunsch gehen Angaben zu deinem Gerät mit, etwa Browser, Fenstergröße, Sprache und Zeitzone. %s
+                - **Bewerbungen für das Team:** Bewirbst du dich, speichern wir den Posten, deine Antworten und unsere Notizen dazu. Lesen können das nur Teammitglieder, die über Bewerbungen entscheiden. Solange wir nicht entschieden haben, ziehst du sie im Spiel zurück, dann ist sie sofort gelöscht. Sonst löschen wir sie %d Tage nach der Entscheidung, ohne Entscheidung ebenso lange nach dem Absenden, spätestens mit deinem Konto. Im Protokoll des Teams bleibt nur, dass und wie wir entschieden haben, ohne Posten und Antworten
                 - **Eigene Inhalte:** Hochgeladene Bilder, Töne und Videos, selbst gebaute Einsätze und Notizen speichern wir, bis du sie oder dein Konto löschst. Was du für andere freigibst, können andere sehen und benutzen
                 - **Umfragen:** Beantwortest du eine Frage im Spiel, speichern wir die Antwort mit deinem Konto, damit wir nachfragen können%s
 
                 Rechtsgrundlage ist Art. 6 Abs. 1 Buchst. b DSGVO, bei Umfragen deine Einwilligung nach Art. 6 Abs. 1 Buchst. a DSGVO.""".formatted(images == 0
-                ? "Bilder bleiben, solange das Ticket besteht" : "Bilder löschen wir " + images + (images == 1 ? " Tag" : " Tage") + " nach dem Erledigen",
+                ? "Bilder bleiben, solange das Ticket besteht" : "Bilder löschen wir " + images + (images == 1 ? " Tag" : " Tage") + " nach dem Erledigen", TeamApplications.KEEP_DAYS,
                 on.discord && discord.options().feedback() ? ". Das Team liest sie mit deinem Spielernamen in einem internen Kanal auf unserem Server bei Discord. Dort bleibt sie auch nach dem Löschen deines Kontos, bis du uns bittest, sie zu entfernen" : ""));
         if (on.mail) {
             part(text, "E-Mails und Newsletter", """

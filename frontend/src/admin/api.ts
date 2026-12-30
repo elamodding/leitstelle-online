@@ -9,7 +9,7 @@ import type {
   DeployRequest, Deployment, Economy, EventDraft, EventRow, EventTemplate, GraphicsWork, SoundsWork, Icon, IpBlock, Login, LoginKind,
   MeasureRequest, MessageCase, MissionContent, MissionDetail, ModerationWaiting, Named, Permission, PlayerDetail, PlayerRow,
   Position, ProfileCase, Release, Requirement, Restrictions, Role, ServerLog, ServerState, Setting, SettingValues, Situation, Suspicion, SystemOverview,
-  RankDraft, RankOverview, StaffRole, Team, TextList, TicketCounts, TicketFilter, TicketOptions, TicketPresence, TicketTemplate, TicketValues, UploadedImage, UploadedSound,
+  ApplicationForm, ApplicationOverview, TeamApplication, RankDraft, RankOverview, StaffRole, Team, TextList, TicketCounts, TicketFilter, TicketOptions, TicketPresence, TicketTemplate, TicketValues, UploadedImage, UploadedSound,
 } from './types'
 import type { DonationPage } from '@/donation/types'
 
@@ -187,6 +187,11 @@ export const adminApi = {
   milestones: () => get<MilestoneOverview>('/milestones'),
   saveMilestones: (plan: MilestonePlan) => put<MilestoneOverview>('/milestones', plan),
   resetMilestones: () => remove<MilestoneOverview>('/milestones'),
+  applications: () => get<ApplicationOverview>('/applications'),
+  saveApplicationForm: (form: ApplicationForm) => put<ApplicationForm>('/applications/form', form),
+  editApplication: (id: number, change: { review: boolean } | { note: string; noteSeen: string }) => put<TeamApplication>(`/applications/${id}`, change),
+  decideApplication: (id: number, accept: boolean, reply: string) => post<TeamApplication>(`/applications/${id}/decision`, { accept, reply }),
+  deleteApplication: (id: number) => remove(`/applications/${id}`),
   creators: () => get<CreatorOverview>('/creators'),
   saveCreator: (id: number, code: Pick<CreatorAdminCode, 'code' | 'userId' | 'active' | 'note' | 'plan'>) => put<CreatorAdminCode>(`/creators/${id}`, code),
   activateCreator: (id: number, active: boolean) => put<CreatorAdminCode>(`/creators/${id}/active`, { active }),

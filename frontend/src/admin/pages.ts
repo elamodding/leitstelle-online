@@ -2,7 +2,7 @@ import type { Permission } from './types'
 
 export type PageKey =
   | 'dashboard' | 'statistik' | 'live' | 'spieler' | 'raenge' | 'verbuende' | 'massenaktionen' | 'inhalte' | 'texte' | 'wirtschaft'
-  | 'events' | 'booster' | 'meilensteine' | 'missionen' | 'auszeichnungen' | 'feiertage' | 'creator' | 'schulen' | 'moderation' | 'kommunikation' | 'tickets' | 'sicherheit' | 'system' | 'server' | 'audit' | 'team' | 'spenden' | 'rechtliches'
+  | 'events' | 'booster' | 'meilensteine' | 'missionen' | 'auszeichnungen' | 'feiertage' | 'creator' | 'schulen' | 'moderation' | 'kommunikation' | 'tickets' | 'bewerbungen' | 'sicherheit' | 'system' | 'server' | 'audit' | 'team' | 'spenden' | 'rechtliches'
 
 /** Zeichen aus `UiIcon`. */
 type IconName = 'target' | 'chart' | 'map' | 'person' | 'people' | 'shield' | 'help' | 'mail' | 'hide' | 'missions' | 'rules' | 'school' | 'coins' | 'up' | 'calendar' | 'bolt' | 'flag' | 'star' | 'gift' | 'share' | 'sliders' | 'wrench' | 'filter' | 'search' | 'windows' | 'bell'
@@ -34,6 +34,7 @@ export const GROUPS: { key: string; label: string; pages: Page[] }[] = [
       { key: 'verbuende', label: 'Verbünde', about: 'Mitglieder, Kasse, Ränge und Projekte aller Verbünde.', icon: 'people', permission: 'ALLIANCES', words: 'verband allianz werbung verbandsevent' },
       { key: 'moderation', label: 'Moderation', about: 'Was Spieler melden oder einreichen und was das Team prüfen muss.', icon: 'shield', permission: 'MODERATION', words: 'meldungen melden chat verwarnen' },
       { key: 'tickets', label: 'Tickets', about: 'Fragen und Fehler von Spielern, aus dem Spiel und von Discord.', icon: 'help', permission: 'TICKETS', words: 'support hilfe fragen' },
+      { key: 'bewerbungen', label: 'Bewerbungen', about: 'Wer ins Team möchte: Bewerbungen lesen, entscheiden und das Formular einstellen.', icon: 'star', permission: 'APPLICATIONS', words: 'team bewerben bewerbung mitmachen posten formular fragen mindestalter' },
       { key: 'kommunikation', label: 'Kommunikation', about: 'Alles, was du den Spielern mitteilst: im Spiel, per E-Mail und auf den Websites.', icon: 'mail', permission: 'COMMUNICATION', words: 'rundnachricht postfach popup' },
       { key: 'sicherheit', label: 'Sicherheit', about: 'Auffällige Konten, Anmeldungen und gesperrte Adressen.', icon: 'hide', permission: 'SECURITY', words: 'ip sperre mehrfachkonten betrug' },
       { key: 'massenaktionen', label: 'Massenaktionen', about: 'Eine Aktion für viele Spieler auf einmal, vorher mit Vorschau.', icon: 'filter', permission: 'BULK', words: 'alle spieler credits verteilen einsätze beenden' },
@@ -85,6 +86,7 @@ export const TABS = {
     { key: 'forum', label: 'Forum', words: 'bereiche themen discord adresse subdomain website' },
     { key: 'wiki', label: 'Wiki', words: 'anleitungen artikel hinweise nachschlagen adresse subdomain website' },
   ],
+  bewerbungen: [{ key: 'eingegangen', label: 'Eingegangen', words: 'annehmen ablehnen offen' }, { key: 'formular', label: 'Formular', words: 'posten fragen mindestalter einschalten' }],
   texte: [{ key: 'bausteine', label: 'Textbausteine' }, { key: 'funkrufnamen', label: 'Funkrufnamen' }, { key: 'symbole', label: 'Symbole' }, { key: 'video', label: 'Video-Fenster', words: 'videos der spieler youtube speicher' }],
   missionen: [{ key: 'taeglich', label: 'Täglich' }, { key: 'woechentlich', label: 'Wöchentlich' }, { key: 'monatlich', label: 'Monatlich' }],
   booster: [

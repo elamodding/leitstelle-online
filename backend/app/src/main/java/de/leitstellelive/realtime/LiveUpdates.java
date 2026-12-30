@@ -75,6 +75,8 @@ import de.leitstellelive.support.TicketService;
 import de.leitstellelive.system.AllianceMap;
 import de.leitstellelive.admin.AdminAccess;
 import de.leitstellelive.admin.Permission;
+import de.leitstellelive.core.GameEvents.ApplicationChanged;
+import de.leitstellelive.core.GameEvents.ApplicationReceived;
 import de.leitstellelive.core.GameEvents.ModerationWaiting;
 import de.leitstellelive.moderation.ModerationNews;
 import de.leitstellelive.users.InboxService;
@@ -586,6 +588,20 @@ class LiveUpdates {
                 .query((rs, i) -> Map.entry(rs.getLong("id"), Role.valueOf(rs.getString("role")))).list().stream()
                 .filter(u -> access.may(u.getValue(), Permission.MODERATION) && ModerationNews.concerns(item, u.getKey(), u.getValue()))
                 .forEach(u -> send(u.getKey(), "moderation.waiting", Map.of("text", item.text()))));
+    }
+
+    @TransactionalEventListener(fallbackExecution = true)
+    void on(ApplicationReceived e) {
+        db.sql("SELECT u.name || ' als ' || a.post FROM team_applications a JOIN users u ON u.id = a.user_id WHERE a.id = :id").param("id", e.applicationId())
+                .query(String.class).optional().ifPresent(text -> db.sql("SELECT id, role FROM users WHERE role <> 'PLAYER'")
+                        .query((rs, i) -> Map.entry(rs.getLong("id"), Role.valueOf(rs.getString("role")))).list().stream()
+                        .filter(u -> access.may(u.getValue(), Permission.APPLICATIONS))
+                        .forEach(u -> send(u.getKey(), "moderation.waiting", Map.of("text", "Neue Bewerbung von " + text))));
+    }
+
+    @TransactionalEventListener(fallbackExecution = true)
+    void on(ApplicationChanged e) {
+        send(e.userId(), "application.changed", Map.of());
     }
 
     @TransactionalEventListener(fallbackExecution = true)

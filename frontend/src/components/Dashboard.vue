@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, provide, ref, useTemplateRef, watch } from 'vue'
 import { useGame } from '@/game'
+import { takeApply } from '@/lib/application'
 import { takeBrought } from '@/weeklyCode'
 import { useGuide } from '@/guide'
 import { useLayout } from '@/layout'
@@ -54,6 +55,7 @@ import DiscordBar from './DiscordBar.vue'
 import NoticeBar from './NoticeBar.vue'
 import StagingNotice from './StagingNotice.vue'
 import RadioPanel from './RadioPanel.vue'
+import ApplicationDialog from './ApplicationDialog.vue'
 import ReportDialog from './ReportDialog.vue'
 import SettingsDialog from './SettingsDialog.vue'
 import SetupDialog from './SetupDialog.vue'
@@ -179,6 +181,11 @@ watch([() => setup.value || game.me?.settings.tutorial || game.me?.practice || g
   if (!code) return
   if (game.world.discord?.code) game.dialog = { kind: 'rewards', code }
   else game.toast('Zurzeit gibt es keinen Wochencode.')
+}, { immediate: true })
+
+/** Der Link `/?bewerben` öffnet die Bewerbung für das Team. */
+watch([() => setup.value || game.me?.settings.tutorial || game.me?.practice || game.me?.session || game.placing || game.dialog || invited.value, () => game.me], ([occupied, me]) => {
+  if (!occupied && me && !viewedPlayer && !secondRole && takeApply()) game.dialog = { kind: 'application' }
 }, { immediate: true })
 
 /** Höchstens eine Frage je Öffnen der Seite: nach technischen Daten, einem Creator-Code oder Discord. Ob und wie oft, zählt der Server. */
@@ -390,6 +397,7 @@ const badges = computed<Partial<Record<string, number>>>(() => ({
     <SoundsDialog v-else-if="game.dialog?.kind === 'sounds'" @close="game.dialog = null" />
     <GraphicsReport v-else-if="game.dialog?.kind === 'graphicsReport'" :target="{ userId: game.dialog.id }" :name="`Gestaltung von ${game.dialog.name}`" @close="game.dialog = null" />
     <ReportDialog v-else-if="game.dialog?.kind === 'report'" :id="game.dialog.id" :name="game.dialog.name" @close="game.dialog = null" />
+    <ApplicationDialog v-else-if="game.dialog?.kind === 'application'" @close="game.dialog = null" />
     <InboxDialog v-else-if="game.dialog?.kind === 'inbox'" @close="game.dialog = null" />
     <AccountDialog v-else-if="game.dialog?.kind === 'account'" @close="game.dialog = null" />
   </div>

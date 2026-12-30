@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref, watch } from 'vue'
 import { useGame, type HelpTab } from '@/game'
-import { api } from '@/lib/api'
+import { api, viewedPlayer } from '@/lib/api'
 import { formatDate } from '@/lib/format'
 import type { Article } from '@/lib/types'
 import BaseDialog from './BaseDialog.vue'
@@ -33,6 +33,7 @@ watch(tab, (now) => now === 'news' && articles.value && game.markNewsRead())
       <button :aria-pressed="tab === 'news'" @click="tab = 'news'">Neuigkeiten</button>
       <button :aria-pressed="tab === 'guide'" @click="tab = 'guide'">Anleitung</button>
       <button :aria-pressed="tab === 'tickets'" @click="tab = 'tickets'">Tickets</button>
+      <button v-if="game.has('teamApplications') && !viewedPlayer && !game.me?.session && game.me?.role === 'PLAYER'" @click="game.dialog = { kind: 'application' }">Ins Team</button>
       <span class="legal"><LegalLinks /></span>
     </nav>
     <TicketPanel v-if="tab === 'tickets'" />
