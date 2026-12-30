@@ -98,7 +98,7 @@ dann aktuellen Datensatz.
 | `world.changed` | `/topic/global` | `{}`; [`GET /api/v1/world`](api.md#get-apiv1world) neu laden |
 
 `world.changed` folgt auf geänderte Spieleinstellungen, Ränge, Textlisten, Ankündigungen, Neuigkeiten, Events, besondere
-Belohnungen und Wartungspläne, auf Booster für alle Spieler, auch wenn ein Event oder eine Ankündigung zeitgesteuert beginnt oder endet. Der Inhalt hängt vom
+Belohnungen und Wartungspläne, auf Booster für alle Spieler, auf einen neuen Wochencode auf Discord, auch wenn ein Event oder eine Ankündigung zeitgesteuert beginnt oder endet. Der Inhalt hängt vom
 Spieler ab (Zielgruppen), deshalb ist `data` leer. Interne Notizen an Tickets lösen kein `ticket.updated` aus.
 
 `mission.updated` folgt unter anderem auf Alarmierung, Rückalarmierung, Ankunft, Eskalation, Nachforderung und

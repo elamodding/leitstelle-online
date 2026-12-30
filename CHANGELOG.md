@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.122.0
+
+Auf unserem Discord gibt es jetzt jede Woche einen exklusiven Code, der dir im Spiel Credits bringt.
+
+Stand 2026-12-30.
+
+### Für Spieler
+
+- **Exklusive Wochencodes:** Jede Woche steht auf unserem Discord im Kanal „wochencode“ ein neuer Code, den es nirgendwo sonst gibt. Du gibst ihn im Spiel ein und bekommst sofort Credits, zum Start sind es 10.000 je Code
+- **So löst du ihn ein:** unter „Belohnungen“ → „Boni“ in das Feld „Exklusiver Wochencode von Discord“ tippen. Groß- und Kleinschreibung und der Strich sind egal. Noch schneller geht es mit dem Knopf „Im Spiel einlösen“ unter der Nachricht auf Discord, dann ist der Code schon eingetragen
+- **Er gilt bis zum nächsten:** Jeden Code löst du einmal ein. Sobald auf Discord ein neuer steht, ist der alte abgelaufen, also schau jede Woche vorbei. Wann der nächste kommt, steht im Spiel und auf Discord dabei
+- **Hinweis im Spiel:** Liegt ein neuer Code bereit, siehst du das oben im Spiel und links in der Leiste bei „Discord“. Dort steht auch, wie viele Credits auf dich warten. Mit dem Kreuz schließt du den Hinweis, zum selben Code kommt er dann nicht wieder
+- **Noch nicht auf Discord?** Das Spiel erinnert dich ab jetzt deutlicher daran, was du dort bekommst: einmalig 15.000 Credits für das Verknüpfen deines Kontos und dazu jede Woche den exklusiven Code. Schließt du den Hinweis, bleibt er drei Tage oder bis zum nächsten Code weg
+
+### Für das Team
+
+- **Wochencode einstellen:** unter „Server und KI“ → „Discord“ → „Wochencode“. Dort wählst du Wochentag, Uhrzeit, Credits und wen der Bot benachrichtigt. Du siehst die letzten Codes und wie oft sie eingelöst wurden, und mit „Jetzt neuen Code“ stellst du sofort einen neuen auf Discord
+- **Nur für Verknüpfte:** Auf Wunsch lösen den Code nur Spieler ein, die ihr Konto mit Discord verknüpft haben. Zu Beginn ist das aus, dann reicht der Code
+
 ## 0.121.0
 
 Im Forum haben Themen jetzt Markierungen wie auf Discord, und ist dein Thema erledigt, bestätigst du das Schließen mit einem Knopf.

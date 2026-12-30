@@ -7,7 +7,9 @@ import { claimText, giftText, isOpen } from '@/lib/rewards'
 import type { RewardClaim } from '@/lib/types'
 import BaseDialog from './BaseDialog.vue'
 import NewsletterBox from './NewsletterBox.vue'
+import WeeklyCode from './WeeklyCode.vue'
 
+defineProps<{ /** Wochencode, schon eingetragen */ code?: string }>()
 const emit = defineEmits<{ close: [] }>()
 const game = useGame()
 const busy = ref(false)
@@ -27,6 +29,8 @@ async function claim(action: () => Promise<RewardClaim>) {
 
 <template>
   <BaseDialog title="Belohnungen" @close="emit('close')">
+    <WeeklyCode :brought="code" />
+
     <section v-if="daily.enabled">
       <header>
         <h3>Tägliche Belohnung</h3>

@@ -2443,6 +2443,8 @@ export interface World {
   holidays: HolidayPhase[]
   /** Hat einen eigenen Creator-Code. */
   creator?: boolean
+  /** Fehlt, wenn es auf Discord nichts zu holen gibt. */
+  discord?: DiscordOffer
 }
 
 /** Belohnung rund um Creator-Codes. `points` zählen für den Rang. */
@@ -2775,6 +2777,18 @@ export interface DiscordAccount {
   awayDays: number
   /** Der Spieler will daran erinnert werden. */
   away: boolean
+}
+
+/** Was Discord dem Spieler gerade bringt. */
+export interface DiscordOffer {
+  /** Er kann sein Konto verknüpfen und hat es noch nicht getan. */
+  open: boolean
+  /** Credits, die das Verknüpfen noch bringt. */
+  reward: number
+  /** Link zum Server, leer ohne. */
+  invite: string
+  /** Der geltende Wochencode. Wie er lautet, steht nur auf Discord. */
+  code?: { id: number; credits: number; redeemed: boolean; nextAt: string; linkedOnly: boolean }
 }
 
 export interface DiscordCode { code: string; expiresAt: string }

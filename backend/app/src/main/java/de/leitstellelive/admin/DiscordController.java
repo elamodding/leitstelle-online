@@ -16,6 +16,7 @@ import de.leitstellelive.discord.DiscordAway;
 import de.leitstellelive.discord.DiscordBot;
 import de.leitstellelive.discord.DiscordSettings;
 import de.leitstellelive.discord.DiscordTickets;
+import de.leitstellelive.discord.WeeklyCodes;
 import de.leitstellelive.users.SessionUser;
 import java.util.List;
 import java.util.Map;
@@ -177,7 +178,7 @@ class DiscordController {
             audit.log(admin, "Discord-Einstellungen geändert", TARGET, null, before, options);
         });
         gate.refresh();
-        bot.optionsChanged();
+        bot.optionsChanged(before);
         return state();
     }
 
@@ -276,6 +277,20 @@ class DiscordController {
     void awayTest(@AuthenticationPrincipal SessionUser admin) {
         bot.awayTest(admin.id());
         tx.executeWithoutResult(s -> audit.log(admin, "Erinnerung auf Discord ausprobiert", TARGET, null, null, null));
+    }
+
+    /** Die letzten Wochencodes und wie oft sie eingelöst wurden. */
+    @GetMapping("/codes")
+    WeeklyCodes.State codes() {
+        return bot.codes();
+    }
+
+    /** Stellt sofort einen neuen Wochencode auf Discord, der bisherige gilt dann nicht mehr. */
+    @PostMapping("/codes")
+    WeeklyCodes.State newCode(@AuthenticationPrincipal SessionUser admin) {
+        WeeklyCodes.State now = bot.newCode();
+        tx.executeWithoutResult(s -> audit.log(admin, "Neuen Wochencode auf Discord gestellt", TARGET, null, null, now.codes().get(0)));
+        return now;
     }
 
     /** Laufende und vergangene Gewinnspiele. */

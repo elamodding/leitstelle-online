@@ -1173,6 +1173,8 @@ export interface DiscordOptions {
     creators: boolean
     /** Direktnachricht nach so vielen Tagen Pause. Texte als „Überschrift | Text“. */
     away: { on: boolean; days: number; texts: string[] }
+    /** Jede Woche ein Code für Credits im Spiel. `day` 1 = Montag. */
+    weeklyCode: { on: boolean; day: number; hour: number; credits: number; ping: string; linkedOnly: boolean }
     /** Kanal, in dem die KI Fragen beantwortet, dazu eigene Hinweise des Teams. */
     questions: { on: boolean; perHour: number; perDay: number; hours: number; notes: string[] }
   }
@@ -1205,6 +1207,13 @@ export interface DiscordGiveaway {
   cancelled: boolean
   entries: number
   won: string[]
+}
+
+/** Die letzten Wochencodes, der neueste zuerst. */
+export interface DiscordCodes {
+  nextAt?: string
+  hint?: string
+  codes: { id: number; code: string; credits: number; postedAt?: string; uses: number }[]
 }
 
 /** Was die Erinnerungen nach einer Pause bewirken. */

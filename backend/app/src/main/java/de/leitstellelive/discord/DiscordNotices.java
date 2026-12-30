@@ -38,11 +38,10 @@ class DiscordNotices {
         if (known.isPresent()) {
             return guild.getChannelById(StandardGuildMessageChannel.class, known.getAsLong());
         }
-        OptionalLong area = areas.stream().map(a -> settings.object(guild.getIdLong(), a)).filter(OptionalLong::isPresent).findFirst().orElse(OptionalLong.empty());
-        Category category = area.isPresent() ? guild.getCategoryById(area.getAsLong()) : null;
-        if (category == null || !guild.getSelfMember().hasPermission(Permission.MANAGE_CHANNEL, Permission.MANAGE_ROLES)) {
+        if (!creates(guild, areas)) {
             return null;
         }
+        Category category = category(guild, areas);
         ChannelAction<TextChannel> action = guild.createTextChannel(name, category).setTopic(topic)
                 .addPermissionOverride(guild.getPublicRole(), Set.of(), DiscordSetup.WRITE)
                 .addPermissionOverride(guild.getSelfMember(), DiscordSetup.TALK, Set.of());
@@ -62,6 +61,16 @@ class DiscordNotices {
         TextChannel channel = action.complete();
         settings.remember(guild.getIdLong(), key, channel.getIdLong());
         return channel;
+    }
+
+    private Category category(Guild guild, List<String> areas) {
+        OptionalLong area = areas.stream().map(a -> settings.object(guild.getIdLong(), a)).filter(OptionalLong::isPresent).findFirst().orElse(OptionalLong.empty());
+        return area.isPresent() ? guild.getCategoryById(area.getAsLong()) : null;
+    }
+
+    /** Ob der Bot einen Kanal in einem dieser Bereiche selbst anlegen kann. */
+    boolean creates(Guild guild, List<String> areas) {
+        return category(guild, areas) != null && guild.getSelfMember().hasPermission(Permission.MANAGE_CHANNEL, Permission.MANAGE_ROLES);
     }
 
     /** Kanal bei den Protokollen, mit denselben Rechten wie der Bereich. Ist der nicht für alle anderen gesperrt, bleibt es still. */

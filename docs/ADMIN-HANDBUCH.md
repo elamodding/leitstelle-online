@@ -1238,6 +1238,7 @@ Rollen sehen alle Tickets. Aus den Einstellungen entfernte Kanäle und Rollen l�
 | Verknüpfen und Begrüßen | Verknüpfung und ob sie Pflicht ist, Tickets aus dem Spiel, Begrüßung im Kanal und per Direktnachricht |
 | Leben und Spiele | eigene Sprachkanäle, Stufen und ihre Rollen, Tagesquiz, Blitzalarm, Wochenbeste, Adresse des Spiels und Zahlen ganz oben in der Kanalliste, Vorschläge, Umfragen, Kanal mit allen Creator-Codes, Kanal mit allen Links zum Spiel und eigenen Links dazu |
 | Gewinnspiele | Gewinnspiel mit Credits oder Booster starten und absagen, frühere mit ihren Gewinnern |
+| Wochencode | Wochentag, Uhrzeit, Credits und Benachrichtigung für den wöchentlichen Code, sofort einen neuen stellen, die letzten Codes und wie oft sie eingelöst wurden |
 | TikTok | Account, Kanal, Benachrichtigung und Text für neue Videos, Stand der letzten Abfrage, Video von Hand melden |
 | Instagram | Account mit Zugangsschlüssel verbinden, Kanal, Benachrichtigung und Text für neue Beiträge, Stand der letzten Abfrage, Beitrag von Hand melden |
 | Moderation | Grenzen für Spam, Links, Wörter, Folgen bei mehreren Verstößen |
@@ -1265,6 +1266,7 @@ höchsten: Zieh die Rolle, die er beim Einladen bekommen hat, in den Servereinst
 | Tagesquiz, Blitzalarm | Beim Quiz zählt die erste Antwort, aufgelöst wird nach 23 Stunden, eine Stunde vor der nächsten Frage. Den Blitzalarm bekommt, wer zuerst drückt. Mit eingerichteter KI schreibt sie die Quizfrage, eine zweite Anfrage prüft die Antwort, und was schon gefragt wurde, kommt nicht wieder. Antwortet sie nicht, kommt die Frage aus der Liste |
 | Bereiche der Verbünde | Jeder Verbund mit verknüpften Mitgliedern bekommt eine Rolle und acht Kanäle, die nur er sieht: Regeln, Mitteilungen, Chat, Daten, Einsätze, Bewerbungen und einen Sprachkanal, dazu die Kategorie. Der Bot hält alles aktuell und legt von Hand gelöschte Kanäle neu an. Der Chat läuft in beide Richtungen, es gelten Wortliste, Stummschaltung und Sperren des Spiels. Ohne verknüpftes Mitglied verschwindet der Bereich nach sieben Tagen, mit dem Verbund sofort. Dazu trägt jeder die Rolle seines Verbandsrangs (🔰), gleichnamige Ränge verschiedener Verbünde teilen sich eine |
 | Gewinnspiele | Mitmachen können nur verknüpfte Spieler. Zum Ende zieht der Bot die Gewinner und schreibt Credits und Booster gut |
+| Wochencode | Jede Woche stellt der Bot einen neuen Code in den Kanal „wochencode“. Im Spiel bringt er jedem Spieler einmal Credits und gilt, bis der nächste auf Discord steht. War der Bot zur geplanten Zeit nicht da, holt er es nach. Auf Wunsch lösen ihn nur Spieler mit verknüpftem Konto ein. Im Spiel weist ein Streifen oben darauf hin, ohne den Code zu verraten |
 | Rollen | Knöpfe in „rollen“. Eine Rolle, der du in Discord Rechte gibst, kann sich niemand mehr selbst nehmen |
 | Neuigkeiten, Versionen | erscheinen nach höchstens einer Minute, nur solche ab dem Einschalten. Benachrichtigt wird, wer die Rolle dafür gewählt hat |
 | Events, Großschadenslagen | Beginn und Ende stehen in „events“ und „großschadenslagen“, bei einer Lage mit Dauer, Beteiligten und Credits |

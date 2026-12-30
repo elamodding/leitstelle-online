@@ -136,6 +136,7 @@ Passwort: mindestens 10 Zeichen, höchstens 72 Bytes. Im Wartungsmodus gesperrt.
 | `DELETE /api/v1/creator/ask` | nicht mehr fragen |
 | `PUT /api/v1/discord/away` | `{ "on" }`: Erinnerung per Direktnachricht nach einer Pause an- oder abschalten. Antwort wie `GET /api/v1/discord`, darin `awayDays` (nach so vielen Tagen, 0 = nie) und `away` |
 | `POST /api/v1/discord/reminder` | `{ "ask" }`: ob das Spiel jetzt an das Verknüpfen mit Discord erinnert. Merkt sich den Zeitpunkt |
+| `POST /api/v1/discord/weekly-code` | `{ "code" }`: löst den Wochencode von Discord ein, Schreibweise und Striche sind egal. Antwort `{ "credits", "offer" }`, `offer` wie `world.discord`. Unbekannt: 400. Abgelaufen, schon eingelöst, Codes abgeschaltet oder Verknüpfung nötig: 409. Höchstens 15 Versuche in 10 Minuten |
 | `GET /api/v1/me/device-data` | technische Daten der eigenen Geräte: `available` (das Team fragt danach und die Datenschutzerklärung ist veröffentlicht), `allowed` (fehlt ohne Antwort), `personal` (bei der Antwort war bekannt, dass das Team die Geräte beim Konto sieht), `devices` (`id`, `device`, `seenAt`) |
 | `POST /api/v1/me/device-data/question` | `{ "ask" }`: ob das Spiel jetzt nach der Erlaubnis fragt. Merkt sich den Zeitpunkt. Nach einer Antwort nie wieder, außer sie bezog sich noch auf den früheren Text (`personal` ist `false`), sonst frühestens nach 14 Tagen |
 | `PUT /api/v1/me/device-data` | `{ "allowed", "personal": true }`, Antwort wie `GET`. `personal` heißt: Der Spieler hat gelesen, dass das Team die Geräte beim Konto sieht. Ohne das Feld sieht es sie nicht einzeln. `false` löscht alle gespeicherten Geräte. Erlauben bei abgeschalteter Funktion: 409 |
@@ -585,6 +586,7 @@ Der Teil `world` des Snapshots allein, zum Nachladen nach [`world.changed`](webs
 | `majorTemplates` | startbare [Großlagen](#großlagen) (auch ohne Verbund gefüllt) |
 | `events` | laufende [Events](#events) und beendete mit noch abholbarer Belohnung |
 | `rewards` | [Belohnungen und Booster](#belohnungen-und-booster) des Spielers |
+| `discord` | was Discord dem Spieler gerade bringt, fehlt ohne etwas: `open` (kann sein Konto verknüpfen und hat es noch nicht), `reward` (Credits dafür), `invite` (Link zum Server), `code` mit `id`, `credits`, `redeemed`, `nextAt` und `linkedOnly`. Den Wochencode selbst nennt die API nicht |
 | `banners` | laufende Ankündigungen für diesen Spieler, Warnungen zuerst; `level` `INFO` oder `WARNING` |
 | `maintenanceAt` | geplanter Beginn einer Wartung, sonst fehlt das Feld |
 | `newsAt` | letzte Veröffentlichung einer [Neuigkeit](#neuigkeiten) |
@@ -2655,6 +2657,8 @@ Nur der Owner. Die Aufträge (`POST /server/…`) verhalten sich wie die unter [
 | `POST /discord/tiktok/posts` | `{ "link" }`: dieses Video melden, auch ein älteres. Kein TikTok-Link: 400, kein Kanal: 409, Antwort wie `GET` |
 | `GET /discord/away` | Erinnerung nach einer Pause: `waiting`, `reminded`, `back`, `closed` (kam nicht an, etwa keine Direktnachrichten erlaubt oder Discord verlassen), `off` (abgeschaltet) |
 | `POST /discord/away/test` | Erinnerung zur Probe an das eigene Discord-Konto. Nicht verknüpft oder von Discord abgelehnt: 409 |
+| `GET /discord/codes` | Wochencodes: `nextAt` (dann kommt der nächste, fehlt, wenn zurzeit keiner kommen kann), `hint` (warum keiner kommt oder niemand benachrichtigt würde), `codes` (die letzten 12 mit `id`, `code`, `credits`, `postedAt`, `uses`) |
+| `POST /discord/codes` | sofort einen neuen Wochencode auf Discord stellen, der bisherige gilt dann nicht mehr. Abgeschaltet, kein Kanal, Bot nicht verbunden oder von Discord abgelehnt: 409. Antwort wie `GET` |
 | `GET /discord/instagram` | `account` (fehlt ohne Verbindung), `expiresAt` (bis dahin gilt der Schlüssel), `checkedAt`, `error`, `hint`, `posts` (`id`, `title`, `link`, `createdAt`, `posted`), `channels` |
 | `PUT /discord/instagram/token` | `{ "token" }`: prüft den Zugangsschlüssel bei Instagram und speichert ihn. Falsche Form: 400, von Instagram abgelehnt: 409. Er wird nie zurückgegeben, Antwort wie `GET` |
 | `DELETE /discord/instagram/token` | trennen und Schlüssel löschen, Antwort wie `GET` |

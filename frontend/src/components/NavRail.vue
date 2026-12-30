@@ -13,6 +13,8 @@ import { hideVideo, mayShow, videoPlace } from '@/lib/videoWindow'
 import { useQuests } from '@/quests'
 import { useSecond } from '@/second'
 import { loadSubsites, subsites } from '@/subsites'
+import { codeOpen, discordCredits, offerFor } from '@/weeklyCode'
+import { formatNumber } from '@/lib/format'
 import NavGroup from './NavGroup.vue'
 import UiIcon from './UiIcon.vue'
 
@@ -49,8 +51,13 @@ const own = computed(() => !game.me?.session)
 const pending = computed(() => (game.alliance
   ? (game.can('MEMBERS') ? game.alliance.requests.filter((r) => r.kind === 'APPLICATION').length : 0) + board.open
   : game.allianceRequests.filter((r) => r.kind === 'INVITATION').length))
+/** Solange auf Discord noch Credits warten, steht der Weg dorthin gut sichtbar in der Leiste. */
+const discord = computed(() => {
+  const offer = offerFor(game.me, game.world.discord, !!viewedPlayer)
+  return offer?.open || codeOpen(offer) ? offer : undefined
+})
 const rewards = computed(() => game.world.events.filter((e) => canClaim(e)).length)
-const hasRewards = computed(() => (own.value && (game.world.events.length > 0 || game.has('dailyRewards') || game.world.rewards.specials.length > 0 || game.world.rewards.boostersEnabled)) || game.world.creator)
+const hasRewards = computed(() => (own.value && (game.world.events.length > 0 || game.has('dailyRewards') || game.world.rewards.specials.length > 0 || !!game.world.discord?.code || game.world.rewards.boostersEnabled)) || game.world.creator)
 
 /** Ungelesene Post und Freundschaftsanfragen. */
 const contacts = computed(() => (own.value ? game.inboxUnread : 0) + friends.incoming)
@@ -119,7 +126,7 @@ onBeforeUnmount(() => document.removeEventListener('click', outside))
       <UiIcon name="target" :size="20" /><span>Missionen</span><b v-if="quests.ready">{{ quests.ready }}</b>
     </button>
       <button
-        v-if="own && (game.has('dailyRewards') || game.world.rewards.specials.length)" class="item" title="Tägliche und besondere Belohnungen"
+        v-if="own && (game.has('dailyRewards') || game.world.rewards.specials.length || game.world.discord?.code)" class="item" title="Tägliche und besondere Belohnungen"
         :aria-label="ready ? `Boni, ${ready} bereit` : 'Boni'" @click="game.dialog = { kind: 'rewards' }"
       >
         <UiIcon name="calendar" :size="20" /><span>Boni</span><b v-if="ready">{{ ready }}</b>
@@ -139,6 +146,12 @@ onBeforeUnmount(() => document.removeEventListener('click', outside))
       <button v-if="own && game.has('medals') && !viewedPlayer" class="item" title="Deine Auszeichnungen und was noch fehlt" @click="game.dialog = { kind: 'medals' }"><UiIcon name="star" :size="20" /><span>Auszeichnungen</span></button>
       <button v-if="game.world.creator" class="item" title="Dein Creator-Code, Registrierungen und Belohnungen" @click="game.dialog = { kind: 'creator' }"><UiIcon name="share" :size="20" /><span>Creator</span></button>
     </NavGroup>
+    <button
+      v-if="discord" class="item" :title="discord.open ? 'Exklusive Codes und Credits auf unserem Discord' : 'Neuer Wochencode auf Discord'"
+      :aria-label="`Discord, ${formatNumber(discordCredits(discord))} Credits warten`" @click="game.dialog = { kind: discord.open ? 'discordAsk' : 'rewards' }"
+    >
+      <UiIcon name="chat" :size="20" /><span>Discord</span><b v-if="discordCredits(discord)" class="credits">+{{ formatNumber(discordCredits(discord)) }}</b>
+    </button>
     <button v-if="game.me?.social && !viewedPlayer" class="item" title="Mit den Wachen eines anderen Accounts spielen" @click="game.dialog = { kind: 'social' }"><UiIcon name="people" :size="20" /><span>Sitzung</span></button>
     <NavGroup v-if="(!game.me?.social || hasContacts) && (all || game.alliance || pending || contacts)" icon="people" label="Gemeinschaft" guide="nav-community" :count="contacts + pending" counted="ungelesen oder offen" :open="group === 'community'" @update:open="toggle('community')($event)">
     <button
@@ -192,6 +205,7 @@ onBeforeUnmount(() => document.removeEventListener('click', outside))
 .rail :deep(.item:hover), .rail :deep(.item[aria-expanded='true']) { background: var(--surface-2); color: #fff; }
 .rail :deep(.item span) { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 .rail :deep(.item b) { position: absolute; top: 3px; left: calc(50% + 6px); min-width: 17px; padding: 0 4px; border-radius: var(--radius); background: var(--brand-red); color: #fff; font-size: 11px; line-height: 17px; }
+@media (min-width: 1200px) { .rail .item b.credits { left: auto; right: 6px; } }
 .rail :deep(.item .stock) { background: var(--border); }
 .rail :deep(.event) { color: #8ce99a; }
 .space { flex: 1; }

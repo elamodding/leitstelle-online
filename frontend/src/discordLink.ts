@@ -44,6 +44,8 @@ export function useDiscordLink(changed: (now: DiscordAccount, before?: DiscordAc
       const before = account.value
       account.value = now
       if (now.name) code.value = undefined
+      // Hinweis und Knopf im Spiel sollen gleich dazu passen.
+      if (before && before.name !== now.name) void game.loadWorld()
       changed(now, before)
     }
     if (!closed && (always || code.value)) timer = setTimeout(look, PAUSE_MS)
@@ -81,7 +83,10 @@ export function useDiscordLink(changed: (now: DiscordAccount, before?: DiscordAc
     busy.value = true
     const now = await game.attempt(api.discordUnlink)
     busy.value = false
-    if (now) account.value = now
+    if (now) {
+      account.value = now
+      void game.loadWorld()
+    }
     return now
   }
 

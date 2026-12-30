@@ -103,6 +103,7 @@ final class DiscordSetup {
     static final String QUIZ = "channel:quiz";
     static final String QUESTIONS = "channel:questions";
     static final String GIVEAWAYS = "channel:giveaways";
+    static final String CODES = "channel:codes";
     /** Wer ihn betritt, bekommt einen eigenen Sprachkanal. */
     static final String ROOM_DOOR = "voice:door";
 
@@ -332,6 +333,9 @@ final class DiscordSetup {
         // Gewinnspiele startet das Team jederzeit, deshalb gibt es ihren Kanal immer.
         Category fun = category("category:fun", "🎮 Mitmachen", Access.READ, true);
         channel(GIVEAWAYS, fun, "🎁┃gewinnspiele", "Credits und Booster für dein Spielkonto", Access.READ, true);
+        if (life.weeklyCode().on()) {
+            channel(CODES, fun, WeeklyCodes.NAME, WeeklyCodes.TOPIC, Access.READ, true);
+        }
         if (life.levels().on() || life.weekly()) {
             channel(HALL, fun, "🏆┃ruhmeshalle", "Wer aufgestiegen ist und die Besten der Woche", Access.READ, true);
         }

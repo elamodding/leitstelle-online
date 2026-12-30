@@ -83,6 +83,12 @@ class DiscordClips {
         return gone ? "Die Rolle für die Benachrichtigung fehlt noch. Lege sie unter „Bot und Aufbau“ mit „Nur ergänzen“ an." : null;
     }
 
+    /** @param ping leer für niemanden, sonst wie in den Einstellungen */
+    String mention(Guild guild, String ping) {
+        OptionalLong role = DiscordSetup.PINGS.contains(ping) ? settings.object(guild.getIdLong(), ping) : OptionalLong.empty();
+        return List.of("everyone", "here").contains(ping) ? "@" + ping : role.isPresent() ? "<@&" + role.getAsLong() + ">" : "";
+    }
+
     /** @param ping leer für niemanden */
     void send(StandardGuildMessageChannel channel, Notice notice, String ping) {
         String title = MarkdownSanitizer.escape(DiscordTickets.cut(notice.title, 1500));
@@ -91,9 +97,7 @@ class DiscordClips {
         if (notice.image != null) {
             embed.setImage("attachment://" + notice.image.name());
         }
-        OptionalLong role = DiscordSetup.PINGS.contains(ping) ? settings.object(channel.getGuild().getIdLong(), ping) : OptionalLong.empty();
-        String mention = List.of("everyone", "here").contains(ping) ? "@" + ping : role.isPresent() ? "<@&" + role.getAsLong() + ">" : "";
-        MessageCreateAction message = channel.sendMessage(mention).addEmbeds(embed.build())
+        MessageCreateAction message = channel.sendMessage(mention(channel.getGuild(), ping)).addEmbeds(embed.build())
                 .addComponents(ActionRow.of(Button.link(notice.link, notice.button)))
                 .setAllowedMentions(Set.of(Message.MentionType.ROLE, Message.MentionType.EVERYONE, Message.MentionType.HERE));
         if (notice.image != null) {

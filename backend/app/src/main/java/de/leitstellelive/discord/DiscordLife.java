@@ -24,9 +24,10 @@ import java.util.stream.Stream;
  * @param questions   Kanal, in dem eine KI Fragen zum Spiel beantwortet
  * @param sites       Kanal mit allen Links zum Spiel
  * @param away        Erinnerung an Verknüpfte, die länger nicht gespielt haben, siehe {@link DiscordAway}
+ * @param weeklyCode  jede Woche ein Code für Credits im Spiel, siehe {@link WeeklyCodes}
  */
 public record DiscordLife(Rooms rooms, Levels levels, Quiz quiz, Alarm alarm, boolean suggestions, boolean counters, boolean weekly,
-                          boolean polls, boolean creators, Questions questions, Sites sites, Away away) {
+                          boolean polls, boolean creators, Questions questions, Sites sites, Away away, WeeklyCode weeklyCode) {
 
     /**
      * Eigene Sprachkanäle.
@@ -150,6 +151,14 @@ public record DiscordLife(Rooms rooms, Levels levels, Quiz quiz, Alarm alarm, bo
         }
     }
 
+    /**
+     * @param day        Wochentag, 1 = Montag
+     * @param ping       leer für niemanden, {@code everyone}, {@code here} oder eine Rolle aus {@link DiscordSetup#PINGS}
+     * @param linkedOnly einlösen kann nur, wer sein Spielkonto verknüpft hat
+     */
+    public record WeeklyCode(boolean on, int day, int hour, int credits, String ping, boolean linkedOnly) {
+    }
+
     record Call(String title, String text) {
 
         static Call of(String line) {
@@ -189,6 +198,9 @@ public record DiscordLife(Rooms rooms, Levels levels, Quiz quiz, Alarm alarm, bo
         require(between(l.away.days, 2, 365), "Die Erinnerung kommt nach 2 bis 365 Tagen.");
         require(l.away.texts.size() <= 100 && (!l.away.on || !l.away.texts.isEmpty()), "Für die Erinnerung braucht es 1 bis 100 Texte.");
         l.away.calls();
+        require(between(l.weeklyCode.day, 1, 7) && between(l.weeklyCode.hour, 0, 23), "Der Wochencode braucht einen Wochentag und eine Uhrzeit.");
+        require(between(l.weeklyCode.credits, 1, 1_000_000), "Ein Wochencode bringt 1 bis 1.000.000 Credits.");
+        require(l.weeklyCode.ping != null && (List.of("", "everyone", "here").contains(l.weeklyCode.ping) || DiscordSetup.PINGS.contains(l.weeklyCode.ping)), "Diese Benachrichtigung gibt es nicht.");
         require(l.questions.notes.size() <= 200 && l.questions.notes.stream().allMatch(n -> !n.isBlank() && n.length() <= 800),
                 "Für den Fragen-Kanal sind höchstens 200 Hinweise mit je höchstens 800 Zeichen möglich.");
     }

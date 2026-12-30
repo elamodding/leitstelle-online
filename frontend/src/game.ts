@@ -57,6 +57,7 @@ import type {
   PublicConfig,
   RadioMessage,
   StagingArea, DroppedContainer,
+  DiscordOffer,
   Rewards,
   Right,
   Snapshot,
@@ -126,7 +127,7 @@ export type Dialog =
   /** Bildergeschichte: So funktioniert das Spiel. */
   | { kind: 'intro' }
   | { kind: 'events' }
-  | { kind: 'rewards' }
+  | { kind: 'rewards'; /** Wochencode aus dem Link von Discord */ code?: string }
   | { kind: 'quests' }
   /** Profil eines Spielers */
   | { kind: 'player'; id: number }
@@ -724,6 +725,10 @@ export const useGame = defineStore('game', () => {
     const before = world.value.rewards
     world.value = { ...world.value, rewards }
     announce(before)
+  }
+  const setDiscord = (discord?: DiscordOffer) => {
+    world.value = { ...world.value, discord }
+    renewWorld()
   }
   // Um Mitternacht gibt es die nächste tägliche Belohnung. Etwas versetzt, damit nicht alle zugleich fragen.
   watch(() => now.value >= new Date(world.value.rewards.daily.nextAt).getTime(), (over) => {
@@ -1546,6 +1551,6 @@ export const useGame = defineStore('game', () => {
     setTutorial, saveSettings, changeSettings, unsaved, openTransport, closeTransport, answerReport, canListen, listen, ambience, toggleAmbience, closeAfterAlarm, toggleCloseAfterAlarm, openPatient, closePatient, closeShop, closeVehicle, apply, vehicleRoles, schoolsVersion, trainings, aao, limits,
     alliance, allianceRequests, majorTemplates, chat, inboxUnread, promotion, reward, cheer, simple, notice, comrades, memberBuildings, comradeVehicles, looks, designs, loadDesigns, findVehicle, vehiclesAt, shownMissions, can, canBuild, isMine, mayAnswer, memberName,
     outdated, checkVersion, chatSound, toggleChatSound, requestSound, toggleRequestSound, voice, toggleVoice, phoneVoice, togglePhoneVoice, readyToTalk, pickUp, followCall, hearCaller, hearCrew, toggleAllianceRadio, world, has, buildingPrice, extensionPrice, removeVehicle, removeBuilding, levelPrice, buildSeconds, vehiclePrice, newsUnread,
-    setRewards, reportOf, statusOf, markNewsRead, ticketChange, deckCommand, deckVersion, mapZoom, banners, hideBanner, popup, closePopup, answerPopup, runningEvents, notes, noteOf, writeNote, ignored, ignorePlayer, shownChat, darkMap, deepMap, hills, largeVehicles, layerMenu, patrols, traffic,
+    setRewards, setDiscord, loadWorld, reportOf, statusOf, markNewsRead, ticketChange, deckCommand, deckVersion, mapZoom, banners, hideBanner, popup, closePopup, answerPopup, runningEvents, notes, noteOf, writeNote, ignored, ignorePlayer, shownChat, darkMap, deepMap, hills, largeVehicles, layerMenu, patrols, traffic,
   }
 })

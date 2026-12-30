@@ -2,6 +2,14 @@
 
 Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 
+## 0.122.0
+
+- **Wochencode auf Discord:** Kurz nach dem Update legt der Bot im Bereich „Mitmachen“ den Kanal „wochencode“ an und stellt den ersten Code hinein. Danach kommt freitags um 18 Uhr ein neuer, frühestens drei Tage nach dem letzten. Er bringt 10.000 Credits und benachrichtigt die Rolle für Events. Alles ändert ihr unter „Server und KI“ → „Discord“ → „Wochencode“
+- **Kanal gelöscht?** Der Bot legt ihn nicht von selbst neu an, dann kommt auch kein neuer Code. Mit „Nur ergänzen“ unter „Bot und Aufbau“ entsteht er wieder, kurz darauf steht ein neuer Code darin. Der Hinweis steht auch auf der Seite „Wochencode“
+- **Weitergegebene Codes:** Wer den Code kennt, kann ihn einlösen, auch ohne auf eurem Discord zu sein. Wollt ihr das nicht, setzt den Haken „Nur mit verknüpftem Discord-Konto einlösen“
+- **Hinweis im Spiel:** Der Streifen oben und der Punkt „Discord“ in der Leiste erscheinen nur, solange der Bot verbunden ist oder ein Code gilt. Das Fenster „Komm zu uns auf Discord“ kommt wie bisher alle sieben Tage, einstellbar unter „Spieleinstellungen“ → „Start“
+- **Migration V187** läuft automatisch
+
 ## 0.121.0
 
 - **Markierungen im Forum:** Sie entsprechen den Tags der Forenkanäle auf Discord und werden in beide Richtungen abgeglichen: Name, Emoji, Reihenfolge, „nur Team“ und die Pflicht, eine zu wählen. Höchstens 20 je Bereich und 5 je Thema, mehr erlaubt Discord nicht

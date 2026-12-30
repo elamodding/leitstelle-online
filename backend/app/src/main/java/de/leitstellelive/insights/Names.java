@@ -17,7 +17,7 @@ final class Names {
             Map.entry("salary", "Gehälter"), Map.entry("course", "Lehrgänge"), Map.entry("dispatcher", "Disponenten"), Map.entry("campaign", "Werbeaktionen"),
             Map.entry("daily", "Tägliche Belohnung"), Map.entry("special", "Besondere Belohnungen"), Map.entry("event", "Events"),
             Map.entry("quest", "Missionen"), Map.entry("medal", "Auszeichnungen"), Map.entry("rank", "Beförderungen"), Map.entry("creator", "Creator-Codes"), Map.entry("board", "Lagetafel"),
-            Map.entry("discord", "Discord verknüpft"), Map.entry("email", "E-Mail und Newsletter"), Map.entry("crewcall", "Einzelrufe"),
+            Map.entry("discord", "Discord"), Map.entry("email", "E-Mail und Newsletter"), Map.entry("crewcall", "Einzelrufe"),
             Map.entry("promotion", "Beförderung von Personal"), Map.entry("alliance", "Verbünde"), Map.entry("credit", "Bankkredite"),
             Map.entry("trade", "Fahrzeugmarkt"), Map.entry("sale", "Verkäufe"), Map.entry("refund", "Erstattungen"), Map.entry("demolition", "Abriss"),
             Map.entry("relocation", "Umzüge"), Map.entry("doctor", "Notarztabholung"), Map.entry("admin", "Buchungen des Teams"));
