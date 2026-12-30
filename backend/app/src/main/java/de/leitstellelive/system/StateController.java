@@ -9,6 +9,7 @@ import de.leitstellelive.users.SessionUser;
 import java.util.List;
 import java.util.Map;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -17,6 +18,7 @@ import org.springframework.web.bind.annotation.RestController;
 class StateController {
 
     private final SnapshotService snapshots;
+    private final Snapshots gate;
     private final WorldService worlds;
     private final GameSettings settings;
     private final PasswordReset resets;
@@ -25,10 +27,11 @@ class StateController {
     private final HolidayCalendar holidays;
     private final String version;
 
-    StateController(SnapshotService snapshots, WorldService worlds, GameSettings settings, PasswordReset resets,
+    StateController(SnapshotService snapshots, Snapshots gate, WorldService worlds, GameSettings settings, PasswordReset resets,
                     CreatorService creators, List<IdentityProvider> providers, HolidayCalendar holidays,
                     @Value("${app.version}") String version) {
         this.snapshots = snapshots;
+        this.gate = gate;
         this.worlds = worlds;
         this.settings = settings;
         this.resets = resets;
@@ -57,7 +60,7 @@ class StateController {
     }
 
     @GetMapping("/api/v1/state")
-    SnapshotService.Snapshot state(@AuthenticationPrincipal SessionUser user) {
-        return snapshots.of(user.id());
+    ResponseEntity<byte[]> state(@AuthenticationPrincipal SessionUser user) {
+        return gate.answer(() -> snapshots.of(user.id()));
     }
 }

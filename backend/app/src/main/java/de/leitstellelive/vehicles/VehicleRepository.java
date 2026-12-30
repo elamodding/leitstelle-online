@@ -22,8 +22,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.LongPredicate;
 import java.util.Optional;
+import javax.sql.DataSource;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.OptimisticLockingFailureException;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
@@ -168,6 +170,8 @@ public class VehicleRepository {
     }
 
     private static final int SHARED_ROUTE_POINTS = 500;
+    /** So viele Fahrzeuge mit voller Strecke liegen beim Lesen eines Spielstands zugleich im Speicher. */
+    public static final int READ_AT_ONCE = 50;
     private static final String SELECT = """
             SELECT id, user_id, building_id, type_id, callsign, crew, status, current_mission_id, route_json,
                    depart_at, arrive_at, ST_Y(geom::geometry) AS lat, ST_X(geom::geometry) AS lon, version,
@@ -190,11 +194,16 @@ public class VehicleRepository {
     };
 
     private final JdbcClient db;
+    /** Holt große Ergebnisse in Blöcken aus der Datenbank, sonst liegt alles auf einmal im Speicher. Wirkt nur in einer Transaktion. */
+    private final JdbcClient inBlocks;
     private final Json json;
     private final ApplicationEventPublisher events;
 
-    public VehicleRepository(JdbcClient db, Json json, ApplicationEventPublisher events) {
+    public VehicleRepository(JdbcClient db, DataSource source, Json json, ApplicationEventPublisher events) {
         this.db = db;
+        JdbcTemplate small = new JdbcTemplate(source);
+        small.setFetchSize(READ_AT_ONCE);
+        this.inBlocks = JdbcClient.create(small);
         this.json = json;
         this.events = events;
     }
@@ -241,6 +250,17 @@ public class VehicleRepository {
 
     public List<Vehicle> ofUser(long userId) {
         return db.sql(SELECT + "WHERE user_id = :user ORDER BY id").param("user", userId).query(this::map).list();
+    }
+
+    /**
+     * Wie {@link #ofUser} für den Spielstand, mit gekürzten Strecken, sobald sehr viele Fahrzeuge unterwegs sind. Gelesen
+     * und gekürzt wird in kleinen Blöcken, damit nie alle vollen Strecken zugleich im Speicher liegen. Das geht nur in einer Transaktion.
+     */
+    public List<Vehicle> ofUser(long userId, FittedRoutes fitted) {
+        int points = FittedRoutes.pointsEach(db.sql("SELECT count(*) FROM vehicles WHERE user_id = :user AND route_json IS NOT NULL")
+                .param("user", userId).query(Integer.class).single());
+        return inBlocks.sql(SELECT + "WHERE user_id = :user ORDER BY id").param("user", userId)
+                .query((rs, i) -> fitted.fit(map(rs, i), points)).list();
     }
 
     public List<Vehicle> ofAlliance(long allianceId) {

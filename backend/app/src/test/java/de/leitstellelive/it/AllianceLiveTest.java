@@ -252,6 +252,35 @@ class AllianceLiveTest extends AllianceFixtures {
         assertThat(value("SELECT jsonb_array_length(route_json::jsonb -> 'points') FROM vehicles WHERE id = :id", own, Integer.class)).isBetween(501, 2000);
     }
 
+    /** Hunderte lange Strecken machten den Spielstand über 40 Megabyte groß, und der Server hatte bei vielen Spielern keinen Speicher mehr. */
+    @Test
+    void manyVehiclesShareTheRoomForTheirRoutes() throws Exception {
+        List<Client> a = alliance(2);
+        long vehicle = vehicle(a.get(0), home(a.get(0)));
+        db.sql("""
+                INSERT INTO vehicles (user_id, building_id, type_id, callsign, crew, status, depart_at, arrive_at, geom, route_json)
+                SELECT v.user_id, v.building_id, v.type_id, 'Kolonne ' || n, 1, 3, now(), now() + interval '2 hours', v.geom,
+                       jsonb_build_object('distance', 90000, 'timeMs', 7200000,
+                           'points', (SELECT jsonb_agg(jsonb_build_array(10 + i * 0.001, 50 + sin(i / 5.0) * 0.02) ORDER BY i) FROM generate_series(0, 1999) i),
+                           'times', (SELECT jsonb_agg(i * 3600 ORDER BY i) FROM generate_series(0, 1999) i))
+                FROM vehicles v, generate_series(1, 200) n WHERE v.id = :id""").param("id", vehicle).update();
+
+        for (int round = 0; round < 2; round++) {
+            JsonNode mine = a.get(0).get("/api/v1/state").body().get("vehicles");
+            JsonNode theirs = a.get(1).get("/api/v1/state").body().get("allianceVehicles");
+            for (JsonNode vehicles : List.of(mine, theirs)) {
+                List<JsonNode> column = new ArrayList<>();
+                vehicles.forEach(v -> {
+                    if (v.get("callsign").asText().startsWith("Kolonne")) {
+                        column.add(v);
+                    }
+                });
+                assertThat(column).hasSize(200).allSatisfy(v -> assertThat(v.at("/route/points").size()).isBetween(100, 300));
+                assertThat(column).allSatisfy(v -> assertThat(v.at("/route/points/" + (v.at("/route/points").size() - 1) + "/0").asDouble()).isEqualTo(11.999));
+            }
+        }
+    }
+
     @Test
     void theMapOfMembersCanBeSwitchedOff() throws Exception {
         List<Client> a = alliance(2);

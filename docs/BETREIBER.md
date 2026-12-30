@@ -2,6 +2,13 @@
 
 Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 
+## 0.119.1
+
+- **Schutz vor Speichermangel:** Ein Spielstand enthält höchstens rund 60.000 Stützpunkte für eigene und ebenso viele für fremde Fahrzeuge, mindestens aber 40 je Fahrzeug. Vorher waren es bei Hunderten Fahrzeugen auf langen Strecken über 40 Megabyte je Abruf
+- **Gleichzeitige Abrufe:** Bei 1 oder 2 Gigabyte Speicher für das Spiel (`APP_HEAP`) entstehen 2 oder 5 Spielstände auf einmal, bei 4 Gigabyte 10, nie mehr als 12. Alle anderen warten bis zu 20 Sekunden, danach fragt der Browser von selbst noch einmal. Im Protokoll steht dann „Zu viele Spielstände auf einmal gefragt“
+- **So erkennt ihr Speichermangel:** Im Protokoll (Admin-Bereich, Seite „Server“, oder `leitstelle-live logs`) steht „Terminating due to java.lang.OutOfMemoryError“. Findet ihr das nach diesem Update noch, meldet es bitte
+- **Keine Migration**
+
 ## 0.119.0
 
 - **Neu in den Spieldaten:** Fahrzeugtyp TSF-L mit der Funktion „Tragkraftspritzenfahrzeug Logistik“ und sechs Einsatzvorlagen, deren Schlüssel mit `fw119-tsfl` beginnen. Alles lässt sich unter „Inhalte“ ändern oder abschalten

@@ -7,10 +7,13 @@ import de.leitstellelive.content.Catalog.EquipmentKind;
 import de.leitstellelive.content.Catalog;
 import de.leitstellelive.core.GameSettings;
 import de.leitstellelive.routing.Route;
+import de.leitstellelive.vehicles.FittedRoutes;
 import de.leitstellelive.vehicles.VehicleRepository.Vehicle;
 import de.leitstellelive.vehicles.VehicleRepository;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -31,8 +34,8 @@ public class AllianceMap {
     private record Slim(long version, Route route) {
     }
 
-    /** So viele Strecken zu höchstens 500 Punkten bleiben im Speicher, zusammen unter 50 Megabyte. */
-    private static final int KEPT_ROUTES = 1500;
+    /** So viele Strecken zu höchstens 500 Punkten bleiben im Speicher, bei 32 Kilobyte je Strecke zusammen höchstens ein Achtel davon. */
+    private static final int KEPT_ROUTES = (int) Math.max(1500, Runtime.getRuntime().maxMemory() / 8 / 32_768);
 
     private final Map<Long, Slim> routes = Collections.synchronizedMap(new LinkedHashMap<>(16, 0.75f, true) {
         @Override
@@ -46,9 +49,11 @@ public class AllianceMap {
     private final Memberships memberships;
     private final GameSettings settings;
     private final Catalog catalog;
+    private final FittedRoutes fitted;
 
     AllianceMap(BuildingService buildings, VehicleRepository vehicles, Memberships memberships, GameSettings settings,
-                Catalog catalog) {
+                Catalog catalog, FittedRoutes fitted) {
+        this.fitted = fitted;
         this.catalog = catalog;
         this.buildings = buildings;
         this.vehicles = vehicles;
@@ -61,11 +66,17 @@ public class AllianceMap {
         List<Vehicle> shared = withRoutes(vehicles.ofComrades(userId)).stream()
                 .map(v -> globals.contains(v.missionId()) ? forEveryone(v) : v.shared()).toList();
         if (!active()) {
-            return new View(List.of(), shared);
+            return new View(List.of(), fitting(shared));
         }
-        return new View(buildings.ofComrades(userId), Stream.concat(shared.stream(),
+        return new View(buildings.ofComrades(userId), fitting(Stream.concat(shared.stream(),
                 withRoutes(vehicles.movingOfComrades(userId)).stream().map(this::onMap)).collect(Collectors.toMap(Vehicle::id, v -> v, (a, b) -> a))
-                .values().stream().toList());
+                .values()));
+    }
+
+    /** Sind sehr viele Fahrzeuge zu sehen, bekommt jedes eine einfachere Strecke. */
+    private List<Vehicle> fitting(Collection<Vehicle> all) {
+        int points = FittedRoutes.pointsEach((int) all.stream().filter(v -> v.route() != null).count());
+        return all.stream().map(v -> fitted.fit(v, points)).toList();
     }
 
     /**
@@ -97,10 +108,13 @@ public class AllianceMap {
             }
         }
         if (!unknown.isEmpty()) {
-            Map<Long, Vehicle> now = vehicles.findAll(unknown).stream().collect(Collectors.toMap(Vehicle::id, v -> v));
+            Map<Long, Vehicle> now = new HashMap<>();
+            for (int i = 0; i < unknown.size(); i += VehicleRepository.READ_AT_ONCE) {
+                vehicles.findAll(unknown.subList(i, Math.min(unknown.size(), i + VehicleRepository.READ_AT_ONCE))).forEach(v -> now.put(v.id(), slim(v)));
+            }
             unknown.forEach(id -> result.computeIfPresent(id, (k, old) -> {
                 Vehicle vehicle = now.get(id);
-                return vehicle == null || !Objects.equals(vehicle.missionId(), old.missionId()) ? null : slim(vehicle);
+                return vehicle == null || !Objects.equals(vehicle.missionId(), old.missionId()) ? null : vehicle;
             }));
         }
         return List.copyOf(result.values());
