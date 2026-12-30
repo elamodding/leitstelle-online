@@ -2291,14 +2291,18 @@ class DiscordTest extends AdminFixtures {
         setup();
         ObjectNode options = state().get("options").deepCopy();
         options.put("gameUrl", "https://spiel.example");
-        ((ObjectNode) options.get("life").get("weeklyCode")).put("credits", 7_000);
+        // Erst aus: Der Bot hat auch hier seinen eigenen Minutentakt, sonst stünde manchmal schon ein Code da.
+        ((ObjectNode) options.get("life").get("weeklyCode")).put("credits", 7_000).put("on", false);
         ok(owner.send("PUT", PATH + "/options", options, true));
+        db.sql("DELETE FROM weekly_codes").update();
         // Wie auf einem Server, der vor dem Update eingerichtet wurde.
         db.sql("DELETE FROM discord_objects WHERE key = 'channel:codes'").update();
         discord.channels.remove(discord.channel("wochencode").get("id").asText());
         Client lena = player();
+        minute();
         assertThat(offer(lena).has("code")).isFalse();
         assertThat(lena.post(path, Map.of("code", "BLAULICHT-23456")).status()).isEqualTo(409);
+        life(l -> ((ObjectNode) l.get("weeklyCode")).put("on", true));
         minute();
         minute();
         assertThat(posts("wochencode")).singleElement().satisfies(m -> assertThat(m.toString()).contains("Exklusiv", "7.000 Credits", "wochencode="));
