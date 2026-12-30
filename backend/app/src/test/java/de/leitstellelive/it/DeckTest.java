@@ -12,22 +12,8 @@ import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.boot.test.context.TestConfiguration;
-import org.springframework.context.annotation.Import;
-import org.springframework.context.event.EventListener;
 
-@Import(DeckTest.Pressed.class)
 class DeckTest extends IntegrationTest {
-
-    @TestConfiguration
-    static class Pressed {
-        static final List<de.leitstellelive.core.GameEvents.DeckCommand> SEEN = new java.util.concurrent.CopyOnWriteArrayList<>();
-
-        @EventListener
-        void on(de.leitstellelive.core.GameEvents.DeckCommand e) {
-            SEEN.add(e);
-        }
-    }
 
     private static final String TAB = "0123456789abcdef";
 
@@ -35,7 +21,7 @@ class DeckTest extends IntegrationTest {
     void reset() {
         settings.set("feature.streamDeck", "true");
         settings.set("system.maintenance", "false");
-        Pressed.SEEN.clear();
+        DeckCommands.SEEN.clear();
     }
 
     /** Das Plugin: kein Cookie, nur der Schlüssel. */
@@ -200,7 +186,7 @@ class DeckTest extends IntegrationTest {
         show(player, TAB, 0, 9L);
         assertThat(ok(deck("GET", "/api/v1/deck/state", null, key)).at("/view/mission").asLong()).isEqualTo(9);
         assertThat(deck("POST", "/api/v1/deck/press", Map.of("action", "call.answer"), key).status()).isEqualTo(204);
-        assertThat(Pressed.SEEN).extracting(e -> e.tab() + " " + e.action() + " " + e.value()).containsExactly("fedcba9876543210 mission.preset 7", TAB + " call.answer null");
+        assertThat(DeckCommands.SEEN).extracting(e -> e.tab() + " " + e.action() + " " + e.value()).containsExactly("fedcba9876543210 mission.preset 7", TAB + " call.answer null");
 
         assertThat(player.send("DELETE", "/api/v1/me/deck/view/" + TAB, null, true).status()).isEqualTo(204);
         assertThat(player.send("DELETE", "/api/v1/me/deck/view/fedcba9876543210", null, true).status()).isEqualTo(204);

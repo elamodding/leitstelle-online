@@ -46,7 +46,9 @@ import org.springframework.test.context.ActiveProfiles;
 /** Gemeinsame Basis: ein Server für alle Klassen, Routing ersetzt, PostgreSQL und Redis sind echt. */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("test")
-@Import(FakeRouting.class)
+// Zusätze einzelner Tests gehören hierher. Eine eigene Konfiguration, auch als innere Klasse, startet einen zweiten Server,
+// der den übrigen Tests die Aufträge wegnimmt.
+@Import({FakeRouting.class, DeckCommands.class})
 abstract class IntegrationTest {
 
     static final LatLon BERLIN = new LatLon(52.520, 13.405);
