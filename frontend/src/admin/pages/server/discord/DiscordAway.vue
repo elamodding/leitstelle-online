@@ -54,10 +54,10 @@ async function test() {
         <dt>Warten auf ihre Nachricht</dt><dd>{{ saved.on ? formatNumber(numbers.waiting) : 'aus' }}</dd>
         <dt>Erinnert</dt><dd>{{ formatNumber(numbers.reminded) }}</dd>
         <dt>Danach zurückgekommen</dt><dd>{{ formatNumber(numbers.back) }}</dd>
-        <dt>Nehmen keine Direktnachrichten an</dt><dd>{{ formatNumber(numbers.closed) }}</dd>
+        <dt>Nachricht kam nicht an</dt><dd>{{ formatNumber(numbers.closed) }}</dd>
         <dt>Haben die Erinnerung abgeschaltet</dt><dd>{{ formatNumber(numbers.off) }}</dd>
       </dl>
-      <p class="muted">Es zählt je Spieler die letzte Nachricht.</p>
+      <p class="muted">Es zählt je Spieler die letzte Nachricht. Meist kommt sie nicht an, weil er keine Direktnachrichten annimmt oder den Discord verlassen hat. Während einer Wartung schreibt der Bot niemandem.</p>
       <div class="actions"><button type="button" class="btn" :disabled="busy || !ready || pending" @click="test">Probe an mich schicken</button></div>
       <p class="muted">{{ !ready ? 'Der Bot ist nicht verbunden.' : pending ? 'Speichere zuerst deine Änderungen.' : 'Schickt dir einen zufälligen Text. Dein eigenes Spielkonto muss mit Discord verknüpft sein.' }}</p>
     </section>

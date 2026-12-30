@@ -54,6 +54,8 @@ final class FakeDiscord implements AutoCloseable {
     final Map<String, ObjectNode> channels = new ConcurrentHashMap<>();
     final Map<String, ObjectNode> roles = new ConcurrentHashMap<>();
     final Map<String, List<ObjectNode>> messages = new ConcurrentHashMap<>();
+    /** Mit diesem Fehler lehnt Discord Erinnerungen ab, 0 = nimmt sie an. */
+    volatile int refuseReminder;
     /** Änderungen am Server und an Mitgliedern. */
     final ObjectNode guildChanges = mapper.createObjectNode();
     final Map<String, ObjectNode> memberChanges = new ConcurrentHashMap<>();
@@ -300,6 +302,9 @@ final class FakeDiscord implements AutoCloseable {
                     + "\"archive_timestamp\": \"2026-12-24T12:00:00+00:00\", \"create_timestamp\": \"2026-12-24T12:00:00+00:00\"}}");
         }
         if (parts[0].equals("channels") && parts.length > 2 && parts[2].equals("messages")) {
+            if (refuseReminder != 0 && method.equals("POST") && body.contains("away:off")) {
+                return mapper.createObjectNode().put("message", "abgelehnt").put("code", refuseReminder);
+            }
             List<ObjectNode> list = messages.computeIfAbsent(parts[1], k -> new CopyOnWriteArrayList<>());
             if (method.equals("GET")) {
                 if (parts.length == 4) {

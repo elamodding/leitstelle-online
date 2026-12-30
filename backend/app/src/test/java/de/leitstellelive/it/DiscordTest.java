@@ -13,6 +13,7 @@ import de.leitstellelive.milestones.MilestoneService;
 import de.leitstellelive.users.Role;
 import java.net.URI;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import org.awaitility.core.ConditionFactory;
@@ -1816,6 +1817,40 @@ class DiscordTest extends AdminFixtures {
         assertThat(reminders()).as("gesperrt").isEmpty();
         db.sql("UPDATE users SET banned_until = NULL WHERE id = :id").param("id", client.id).update();
         assertThat(reminders()).hasSize(1);
+    }
+
+    @Test
+    void aRefusedReminderBelongsToThatPlayerOrComesLater() throws Exception {
+        connect();
+        setup();
+        Client client = linked(LENA);
+        away(client, 6);
+        settings.set("system.maintenance", true);
+        try {
+            assertThat(reminders()).as("Wartung").isEmpty();
+        } finally {
+            settings.set("system.maintenance", false);
+        }
+
+        // Discord hält den Bot gerade für einen Werber: Der Spieler bleibt an der Reihe.
+        discord.refuseReminder = 20026;
+        assertThat(reminders()).hasSize(1);
+        assertThat(state("away").get("waiting").asInt()).isEqualTo(1);
+        assertThat(state("away").get("closed").asInt()).isZero();
+        assertThat(reminders()).as("eine Stunde Ruhe").hasSize(1);
+        ReflectionTestUtils.setField(reminder, "next", Instant.MIN);
+
+        // Kein gemeinsamer Server mehr: Das hält die anderen nicht auf.
+        discord.refuseReminder = 50278;
+        assertThat(reminders()).hasSize(2);
+        assertThat(state("away").get("waiting").asInt()).isZero();
+        assertThat(state("away").get("closed").asInt()).isEqualTo(1);
+        assertThat(ReflectionTestUtils.getField(reminder, "next")).isEqualTo(Instant.MIN);
+
+        discord.refuseReminder = 0;
+        db.sql("UPDATE discord_links SET away_sent_at = NULL").update();
+        assertThat(reminders()).hasSize(3);
+        assertThat(state("away").get("reminded").asInt()).isEqualTo(1);
     }
 
     @Test

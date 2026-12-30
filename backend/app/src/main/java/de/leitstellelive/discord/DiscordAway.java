@@ -1,8 +1,11 @@
 package de.leitstellelive.discord;
 
 import de.leitstellelive.core.ApiException;
+import de.leitstellelive.core.GameSettings;
 import de.leitstellelive.discord.DiscordLife.Away;
 import de.leitstellelive.discord.DiscordLife.Call;
+import java.sql.Timestamp;
+import java.sql.Types;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZonedDateTime;
@@ -32,13 +35,13 @@ public class DiscordAway {
      * @param waiting  sind lange genug weg und bekommen die Nachricht noch
      * @param reminded haben sie in ihrer letzten Pause bekommen
      * @param back     haben danach wieder gespielt
-     * @param closed   nehmen keine Direktnachrichten vom Bot an
+     * @param closed   ihre letzte Nachricht kam nicht an, meist weil sie keine annehmen oder den Discord verlassen haben
      * @param off      wollen keine Erinnerungen
      */
     public record State(long waiting, long reminded, long back, long closed, long off) {
     }
 
-    private record Player(long userId, long discordId, String name, int count, int days) {
+    private record Player(long userId, long discordId, String name, int count, int days, Timestamp sentAt, boolean arrived) {
     }
 
     static final String OFF = "away:off";
@@ -48,6 +51,8 @@ public class DiscordAway {
     private static final int BATCH = 2;
     /** Zu viele Direktnachrichten in kurzer Zeit eröffnet, oder Discord hält den Bot gerade für einen Werber. */
     private static final Set<Integer> LATER = Set.of(40003, 20026);
+    /** Nimmt keine Direktnachrichten an (50007) oder ist auf keinem gemeinsamen Server mehr (50278). Das liegt nur an diesem Spieler. */
+    private static final Set<Integer> CLOSED = Set.of(50007, 50278);
     private static final Duration PAUSE = Duration.ofHours(1);
     private static final String SEEN = "coalesce(u.last_seen, u.created_at)";
     private static final String WAITING = " FROM discord_links l JOIN users u ON u.id = l.user_id WHERE " + SEEN + " < now() - make_interval(days => :days) "
@@ -56,12 +61,14 @@ public class DiscordAway {
     private static final Logger LOG = LoggerFactory.getLogger(DiscordAway.class);
 
     private final DiscordSettings settings;
+    private final GameSettings game;
     private final GameAddress address;
     private final JdbcClient db;
     private volatile Instant next = Instant.MIN;
 
-    DiscordAway(DiscordSettings settings, GameAddress address, JdbcClient db) {
+    DiscordAway(DiscordSettings settings, GameSettings game, GameAddress address, JdbcClient db) {
         this.settings = settings;
+        this.game = game;
         this.address = address;
         this.db = db;
     }
@@ -76,13 +83,14 @@ public class DiscordAway {
 
     void remind(JDA jda) {
         Away rules = settings.options().life().away();
-        if (!rules.on() || Instant.now().isBefore(next)) {
+        // Während einer Wartung führt der Knopf ins Leere.
+        if (!rules.on() || game.getBoolean("system.maintenance") || Instant.now().isBefore(next)) {
             return;
         }
         // Wer gerade erst weg ist, kommt am ehesten zurück und ist deshalb zuerst dran.
-        List<Player> players = db.sql("SELECT l.user_id, l.discord_id, u.name, l.away_count, extract(day FROM now() - " + SEEN + ")::int AS days" + WAITING
+        List<Player> players = db.sql("SELECT l.user_id, l.discord_id, u.name, l.away_count, extract(day FROM now() - " + SEEN + ")::int, l.away_sent_at, l.away_arrived" + WAITING
                         + "ORDER BY " + SEEN + " DESC, u.id LIMIT " + BATCH).param("days", rules.days())
-                .query((rs, i) -> new Player(rs.getLong(1), rs.getLong(2), rs.getString(3), rs.getInt(4), rs.getInt(5))).list();
+                .query((rs, i) -> new Player(rs.getLong(1), rs.getLong(2), rs.getString(3), rs.getInt(4), rs.getInt(5), rs.getTimestamp(6), rs.getBoolean(7))).list();
         for (Player player : players) {
             if (!remind(jda, rules, player)) {
                 next = Instant.now().plus(PAUSE);
@@ -103,7 +111,7 @@ public class DiscordAway {
             if (!later) {
                 mark(player);
             }
-            return e.getErrorResponse() == ErrorResponse.UNKNOWN_USER;
+            return e.getErrorResponse() == ErrorResponse.UNKNOWN_USER || CLOSED.contains(e.getErrorCode());
         }
         // Vor dem Senden: Lieber fehlt eine Erinnerung, als dass sie zweimal kommt.
         mark(player);
@@ -113,7 +121,11 @@ public class DiscordAway {
             send(jda, channel, calls.get((int) ((player.userId + player.count) % calls.size())), player.name, player.days);
         } catch (ErrorResponseException e) {
             LOG.info("Discord, Erinnerung nicht zugestellt: {}", e.getMessage());
-            return e.getErrorResponse() == ErrorResponse.CANNOT_SEND_TO_USER;
+            if (LATER.contains(e.getErrorCode())) {
+                // Sicher nicht zugestellt, also ist der Spieler später noch einmal dran.
+                unmark(player);
+            }
+            return CLOSED.contains(e.getErrorCode());
         }
         db.sql("UPDATE discord_links SET away_arrived = true WHERE user_id = :id AND discord_id = :discord").param("id", player.userId).param("discord", player.discordId).update();
         return true;
@@ -121,6 +133,12 @@ public class DiscordAway {
 
     private void mark(Player player) {
         db.sql("UPDATE discord_links SET away_sent_at = now(), away_count = away_count + 1, away_arrived = false WHERE user_id = :id AND discord_id = :discord")
+                .param("id", player.userId).param("discord", player.discordId).update();
+    }
+
+    private void unmark(Player player) {
+        db.sql("UPDATE discord_links SET away_sent_at = :sent, away_count = :count, away_arrived = :arrived WHERE user_id = :id AND discord_id = :discord")
+                .param("sent", player.sentAt, Types.TIMESTAMP).param("count", player.count).param("arrived", player.arrived)
                 .param("id", player.userId).param("discord", player.discordId).update();
     }
 
@@ -151,8 +169,8 @@ public class DiscordAway {
         try {
             send(jda, jda.openPrivateChannelById(me.discordId).complete(), rules.calls().get(ThreadLocalRandom.current().nextInt(rules.texts().size())), me.name, rules.days());
         } catch (ErrorResponseException e) {
-            throw ApiException.conflict(e.getErrorResponse() == ErrorResponse.CANNOT_SEND_TO_USER
-                    ? "Du nimmst keine Direktnachrichten vom Bot an. Erlaube sie in Discord in den Datenschutzeinstellungen des Servers." : "Discord hat die Nachricht nicht angenommen.");
+            throw ApiException.conflict(CLOSED.contains(e.getErrorCode())
+                    ? "Der Bot erreicht dich nicht. Du musst auf dem Discord-Server sein und dort in den Datenschutzeinstellungen Direktnachrichten erlauben." : "Discord hat die Nachricht nicht angenommen.");
         }
     }
 
