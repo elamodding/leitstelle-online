@@ -5,7 +5,8 @@ import { quote } from '@/forum/forum'
 describe('Adressen im Forum', () => {
   it('erkennt Bereich, Thema und Seite', () => {
     expect(parse('/', '')).toEqual({ name: 'home' })
-    expect(parse('/bereich/3-fragen', '?seite=2')).toEqual({ name: 'board', id: 3, page: 2, write: false })
+    expect(parse('/bereich/3-fragen', '?seite=2')).toEqual({ name: 'board', id: 3, page: 2, write: false, tag: null })
+    expect(parse('/bereich/3', '?markierung=8')).toMatchObject({ tag: 8, page: 1 })
     expect(parse('/bereich/3', '?neu=1')).toMatchObject({ write: true, page: 1 })
     expect(parse('/thema/12-x', '')).toEqual({ name: 'topic', id: 12, page: 0, post: null })
     expect(parse('/thema/12', '?beitrag=99')).toMatchObject({ post: 99 })

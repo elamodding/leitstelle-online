@@ -18,12 +18,18 @@ public class ForumBoards {
      * @param channel  dieser Kanal, {@code null}, solange es keinen gibt
      * @param error    warum der Abgleich gerade nicht klappt
      * @param waiting  Themen und Beiträge, die noch nach Discord müssen
+     * @param tagRequired ein neues Thema braucht mindestens eine Markierung
      */
-    public record Board(long id, String name, String description, boolean teamOnly, boolean synced, String channel, String error, long topics, long posts, long waiting) {
+    public record Board(long id, String name, String description, boolean teamOnly, boolean synced, String channel, String error, long topics, long posts, long waiting,
+                        List<ForumTags.Tag> tags, boolean tagRequired) {
     }
 
-    /** @param channel vorhandener Forenkanal, leer für einen eigenen des Bots */
-    public record Draft(String name, String description, boolean teamOnly, boolean synced, String channel) {
+    /**
+     * @param channel     vorhandener Forenkanal, leer für einen eigenen des Bots
+     * @param tags        Markierungen in ihrer Reihenfolge, {@code null} lässt sie, wie sie sind
+     * @param tagRequired {@code null} lässt es, wie es ist
+     */
+    public record Draft(String name, String description, boolean teamOnly, boolean synced, String channel, List<ForumTags.Draft> tags, Boolean tagRequired) {
     }
 
     /** Was auf Discord fehlt. {@code b} ist der Bereich. Einen dort gelöschten ersten Beitrag kann der Bot nicht ersetzen, der zählt nicht. */
@@ -34,9 +40,11 @@ public class ForumBoards {
 
     private final JdbcClient db;
     private final ApplicationEventPublisher events;
+    private final ForumTags tags;
 
-    ForumBoards(JdbcClient db, ApplicationEventPublisher events) {
+    ForumBoards(JdbcClient db, ApplicationEventPublisher events, ForumTags tags) {
         this.db = db;
+        this.tags = tags;
         this.events = events;
     }
 
@@ -45,7 +53,8 @@ public class ForumBoards {
                         + "(SELECT count(*) FROM forum_posts p JOIN forum_topics t ON t.id = p.topic_id WHERE t.board_id = b.id AND t.deleted_at IS NULL "
                         + "AND p.deleted_at IS NULL) AS posts, CASE WHEN b.synced THEN " + WAITING + " ELSE 0 END AS waiting FROM forum_boards b ORDER BY b.position, b.id")
                 .query((rs, i) -> new Board(rs.getLong("id"), rs.getString("name"), rs.getString("description"), rs.getBoolean("team_only"), rs.getBoolean("synced"),
-                        rs.getString("discord_channel"), rs.getString("discord_error"), rs.getLong("topics"), rs.getLong("posts"), rs.getLong("waiting"))).list();
+                        rs.getString("discord_channel"), rs.getString("discord_error"), rs.getLong("topics"), rs.getLong("posts"), rs.getLong("waiting"),
+                        tags.ofBoard(rs.getLong("id")), rs.getBoolean("tag_required"))).list();
     }
 
     public Board get(long id) {
@@ -65,7 +74,7 @@ public class ForumBoards {
         if (!channel.matches("\\d{0,20}")) {
             throw ApiException.badRequest("Diesen Kanal gibt es nicht.");
         }
-        return new Draft(name, description, draft.teamOnly, draft.synced, channel);
+        return new Draft(name, description, draft.teamOnly, draft.synced, channel, ForumTags.check(draft.tags), draft.tagRequired);
     }
 
     @Transactional
@@ -78,6 +87,7 @@ public class ForumBoards {
                         + "(SELECT coalesce(max(position), 0) + 1 FROM forum_boards)) RETURNING id").param("name", draft.name).param("description", draft.description)
                 .param("team", draft.teamOnly).param("synced", draft.synced).query(Long.class).single();
         assign(id, draft.channel);
+        tags.save(id, draft.tags, Boolean.TRUE.equals(draft.tagRequired));
         events.publishEvent(new ForumChanged());
         return get(id);
     }
@@ -93,6 +103,7 @@ public class ForumBoards {
             unlink(id);
             assign(id, draft.channel);
         }
+        tags.save(id, draft.tags, draft.tagRequired == null ? before.tagRequired : draft.tagRequired);
         db.sql("UPDATE forum_topics SET discord_retry = NULL WHERE board_id = :id").param("id", id).update();
         events.publishEvent(new ForumChanged());
         return get(id);
@@ -117,7 +128,8 @@ public class ForumBoards {
         // Wie überall kommt das Thema vor seinen Beiträgen.
         db.sql("SELECT id FROM forum_topics WHERE " + mine + " ORDER BY id FOR UPDATE").query(Long.class).list();
         db.sql("UPDATE forum_posts SET discord_message = NULL, from_discord = false, dirty = false WHERE topic_id IN (SELECT id FROM forum_topics WHERE " + mine + ")").update();
-        db.sql("UPDATE forum_topics SET discord_thread = NULL, discord_read = 0, discord_retry = NULL, dirty = false WHERE " + mine).update();
+        db.sql("UPDATE forum_topics SET discord_thread = NULL, discord_read = 0, discord_retry = NULL, dirty = false, close_message = NULL, close_shown = NULL WHERE " + mine).update();
+        tags.unlink(board);
         db.sql("UPDATE forum_boards SET discord_channel = NULL, discord_own = false, discord_stale = false WHERE " + (board == null ? "true" : "id = " + board)).update();
     }
 
@@ -151,6 +163,7 @@ public class ForumBoards {
             }
             get(into);
             unlink(id);
+            db.sql("SELECT id FROM forum_topics WHERE board_id = :id ORDER BY id").param("id", id).query(Long.class).list().forEach(topic -> tags.move(topic, into));
             db.sql("UPDATE forum_topics SET board_id = :into, changed_at = now() WHERE board_id = :id").param("into", into).param("id", id).update();
         }
         db.sql("DELETE FROM forum_boards WHERE id = :id").param("id", id).update();

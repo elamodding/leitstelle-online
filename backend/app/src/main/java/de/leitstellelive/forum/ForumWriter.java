@@ -38,12 +38,12 @@ public class ForumWriter {
     public record Member(Long userId, long discordId, String name) {
     }
 
-    /** @param board {@code null} lässt den Bereich, {@code pinned} und {@code closed} ebenso */
-    public record TopicChange(String title, Long board, Boolean pinned, Boolean closed) {
+    /** @param board {@code null} lässt den Bereich, {@code pinned}, {@code closed} und {@code tags} ebenso */
+    public record TopicChange(String title, Long board, Boolean pinned, Boolean closed, List<Long> tags) {
     }
 
     /** Was sich an einem Thema geändert hat, fürs Audit-Log. */
-    record State(long id, String title, long board, boolean pinned, boolean closed, Long userId) {
+    record State(long id, String title, long board, boolean pinned, boolean closed, Long userId, List<String> tags) {
     }
 
     private record Written(long id, long topicId, Long userId, boolean opening, boolean fromDiscord, Instant createdAt, String text, boolean closed, Long message) {
@@ -56,10 +56,11 @@ public class ForumWriter {
     private final InboxService inbox;
     private final ModerationNews news;
     private final ForumSite site;
+    private final ForumTags tags;
     private final ApplicationEventPublisher events;
 
     ForumWriter(JdbcClient db, ForumAccess access, TextFilter filter, RateLimiter limiter, InboxService inbox, ModerationNews news, ForumSite site,
-                ApplicationEventPublisher events) {
+                ForumTags tags, ApplicationEventPublisher events) {
         this.db = db;
         this.access = access;
         this.filter = filter;
@@ -67,6 +68,7 @@ public class ForumWriter {
         this.inbox = inbox;
         this.news = news;
         this.site = site;
+        this.tags = tags;
         this.events = events;
     }
 
@@ -74,7 +76,7 @@ public class ForumWriter {
 
     /** @return Kennung des Themas */
     @Transactional
-    public long open(SessionUser user, long board, String title, String text) {
+    public long open(SessionUser user, long board, String title, String text, List<Long> marks) {
         boolean moderates = access.moderates(user);
         access.requireWrite(user, moderates);
         boolean teamOnly = db.sql("SELECT team_only FROM forum_boards WHERE id = :id FOR SHARE").param("id", board).query(Boolean.class).optional()
@@ -90,6 +92,7 @@ public class ForumWriter {
         limitPosts(user, moderates);
         long topic = db.sql("INSERT INTO forum_topics (board_id, user_id, title) VALUES (:board, :user, :title) RETURNING id").param("board", board)
                 .param("user", user.id()).param("title", head).query(Long.class).single();
+        tags.set(topic, board, marks, moderates, true);
         long post = insert(topic, user.id(), null, null, body, true, null, Sql.now());
         follow(user.id(), topic);
         read(user.id(), topic, post);
@@ -218,8 +221,9 @@ public class ForumWriter {
             throw ApiException.forbidden("Das darf nur das Team.");
         }
         State after = new State(id, change.title == null ? before.title : title(change.title), change.board == null ? before.board : change.board,
-                change.pinned == null ? before.pinned : change.pinned, change.closed == null ? before.closed : change.closed, before.userId);
-        if (after.equals(before)) {
+                change.pinned == null ? before.pinned : change.pinned, change.closed == null ? before.closed : change.closed, before.userId, before.tags);
+        boolean marked = change.tags != null && after.board == before.board && tags.set(id, before.board, change.tags, moderates, false);
+        if (after.equals(before) && !marked) {
             return List.of(before, after);
         }
         // Anheften und verschieben ordnet nur, Titel und Sperre greifen in das Thema ein.
@@ -230,22 +234,23 @@ public class ForumWriter {
             throw ApiException.notFound("Diesen Bereich gibt es nicht mehr.");
         }
         db.sql("UPDATE forum_topics SET title = :title, pinned = :pinned, closed = :closed, dirty = dirty OR discord_thread IS NOT NULL AND (title <> :title "
-                        + "OR closed <> :closed), changed_at = now() WHERE id = :id").param("title", after.title).param("pinned", after.pinned)
-                .param("closed", after.closed).param("id", id).update();
+                        + "OR closed <> :closed OR :marked), changed_at = now(), close_state = CASE WHEN :closed AND close_state = 'ASKED' THEN 'CLOSED' ELSE close_state END WHERE id = :id").param("title", after.title).param("pinned", after.pinned)
+                .param("closed", after.closed).param("marked", marked).param("id", id).update();
         if (after.board != before.board) {
             move(id, after.board);
         }
         events.publishEvent(new ForumChanged());
-        return List.of(before, after);
+        return List.of(before, lock(id));
     }
 
     /** Auf Discord lässt sich ein Beitrag nicht in einen anderen Kanal verschieben. Dort verschwindet er und entsteht im neuen Kanal noch einmal. */
     private void move(long topic, long board) {
+        tags.move(topic, board);
         db.sql("INSERT INTO forum_gone (thread_id) SELECT discord_thread FROM forum_topics WHERE id = :id AND discord_thread IS NOT NULL")
                 .param("id", topic).update();
         db.sql("UPDATE forum_posts SET discord_message = NULL, from_discord = false, dirty = false WHERE topic_id = :id").param("id", topic).update();
-        db.sql("UPDATE forum_topics SET board_id = :board, discord_thread = NULL, discord_read = 0, discord_retry = NULL, dirty = false WHERE id = :id")
-                .param("board", board).param("id", topic).update();
+        db.sql("UPDATE forum_topics SET board_id = :board, discord_thread = NULL, discord_read = 0, discord_retry = NULL, dirty = false, "
+                + "close_message = NULL, close_shown = NULL WHERE id = :id").param("board", board).param("id", topic).update();
     }
 
     /** @return Titel und Verfasser, wenn es ein fremdes Thema war */
@@ -366,7 +371,7 @@ public class ForumWriter {
 
     /** Ein neues Thema auf Discord. Kommt dieselbe Nachricht zweimal, zählt sie einmal. */
     @Transactional
-    public void openOnDiscord(long board, long thread, String title, boolean closed, Member author, String text, Instant at) {
+    public void openOnDiscord(long board, long thread, String title, boolean closed, List<Long> marks, Member author, String text, Instant at) {
         once(thread);
         if (knows(thread)) {
             return;
@@ -376,6 +381,7 @@ public class ForumWriter {
                         + "VALUES (:board, :user, :discord, :name, :title, :closed, :thread, :thread, :at) RETURNING id").param("board", board)
                 .param("user", author.userId, Types.BIGINT).param("discord", author.discordId).param("name", author.name).param("title", filter.mask(head))
                 .param("closed", closed).param("thread", thread).param("at", Sql.ts(at)).query(Long.class).single();
+        tags.fromDiscord(topic, board, marks);
         insert(topic, author.userId, author.discordId, author.name, filter.mask(text), true, thread, at);
         if (author.userId != null) {
             follow(author.userId, topic);
@@ -449,7 +455,8 @@ public class ForumWriter {
     public void threadMissing(long thread) {
         db.sql("SELECT id FROM forum_topics WHERE discord_thread = :id AND deleted_at IS NULL FOR UPDATE").param("id", thread).query(Long.class).optional().ifPresent(topic -> {
             db.sql("UPDATE forum_posts SET discord_message = NULL, from_discord = false, dirty = false WHERE topic_id = :id").param("id", topic).update();
-            db.sql("UPDATE forum_topics SET discord_thread = NULL, discord_read = 0, discord_retry = NULL, dirty = false WHERE id = :id").param("id", topic).update();
+            db.sql("UPDATE forum_topics SET discord_thread = NULL, discord_read = 0, discord_retry = NULL, dirty = false, "
+                    + "close_message = NULL, close_shown = NULL WHERE id = :id").param("id", topic).update();
         });
     }
 
@@ -459,12 +466,24 @@ public class ForumWriter {
                 .param("id", thread).update();
     }
 
-    /** Titel oder Sperre auf Discord geändert. Wartet dasselbe Thema noch auf eine Änderung von der Website, gilt die. */
+    /** Titel, Sperre oder Markierungen auf Discord geändert. Wartet dasselbe Thema noch auf eine Änderung von der Website, gilt die. */
     @Transactional
-    public void threadChanged(long thread, String title, boolean closed) {
-        db.sql("UPDATE forum_topics SET title = :title, closed = :closed, changed_at = now() WHERE discord_thread = :id AND deleted_at IS NULL AND NOT dirty "
-                        + "AND (title <> :title OR closed <> :closed)").param("title", filter.mask(cut(title.strip(), TITLE))).param("closed", closed)
-                .param("id", thread).update();
+    public void threadChanged(long thread, String title, boolean closed, List<Long> marks) {
+        Optional<Long> found = db.sql("SELECT id FROM forum_topics WHERE discord_thread = :id AND deleted_at IS NULL AND NOT dirty FOR UPDATE").param("id", thread)
+                .query(Long.class).optional();
+        if (found.isEmpty()) {
+            return;
+        }
+        State now = lock(found.get());
+        if (tags.fromDiscord(now.id, now.board, marks)) {
+            changed(now.id);
+        }
+        if (db.sql("UPDATE forum_topics SET title = :title, closed = :closed, changed_at = now(), close_state = CASE WHEN :closed AND close_state = 'ASKED' THEN 'CLOSED' "
+                        + "ELSE close_state END WHERE id = :id AND (title <> :title OR closed <> :closed)").param("title", filter.mask(cut(title.strip(), TITLE)))
+                .param("closed", closed).param("id", now.id).update() > 0 && closed) {
+            // Eine offene Frage nach dem Schließen ist damit beantwortet.
+            events.publishEvent(new ForumChanged());
+        }
     }
 
     // ---- Gemeinsames
@@ -488,10 +507,10 @@ public class ForumWriter {
         db.sql("UPDATE forum_topics SET changed_at = now() WHERE id = :id").param("id", topic).update();
     }
 
-    private State lock(long topic) {
+    State lock(long topic) {
         return db.sql("SELECT * FROM forum_topics WHERE id = :id AND deleted_at IS NULL FOR UPDATE").param("id", topic)
                 .query((rs, i) -> new State(topic, rs.getString("title"), rs.getLong("board_id"), rs.getBoolean("pinned"), rs.getBoolean("closed"),
-                        Sql.nullableLong(rs, "user_id"))).optional().orElseThrow(() -> ApiException.notFound("Dieses Thema gibt es nicht mehr."));
+                        Sql.nullableLong(rs, "user_id"), tags.ofTopic(topic).stream().map(ForumTags.Tag::name).toList())).optional().orElseThrow(() -> ApiException.notFound("Dieses Thema gibt es nicht mehr."));
     }
 
     private Written post(long id) {

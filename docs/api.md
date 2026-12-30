@@ -1967,13 +1967,15 @@ Eigene Seite unter einer Subdomain mit eigener Sitzung. Lesen dürfen Gäste nur
 | `GET /info` | `me` (fehlt ohne Anmeldung), `open`, `guests`, Adresse des Spiels, `title`, `text` |
 | `GET` | Startseite: Bereiche, neueste Themen, Zahlen |
 | `GET /version?topic` | Zähler, an dem die Seite erkennt, ob es Neues gibt |
-| `GET /boards/{id}?page`, `GET /topics/{id}?page` | Bereich und Thema. Seite 0 eines Themas ist die mit dem ersten ungelesenen Beitrag |
+| `GET /boards/{id}?page&tag`, `GET /topics/{id}?page` | Bereich und Thema. `tag` zeigt nur Themen mit dieser Markierung, `closing` steht beim Thema für den Verfasser und das Team, solange die Frage zum Schließen offen ist. Seite 0 eines Themas ist die mit dem ersten ungelesenen Beitrag |
 | `GET /posts/{id}`, `GET /search?q` | Stelle eines Beitrags (`id`, `topicId`, `page`) und Suche |
-| `POST /boards/{id}/topics` | `{ "title", "text" }`, Antwort `id` |
+| `POST /boards/{id}/topics` | `{ "title", "text", "tags" }` mit den Kennungen der Markierungen, höchstens 5, Antwort `id` |
 | `POST /topics/{id}/posts` | `{ "text" }`, Antwort ist die Stelle des Beitrags |
 | `PUT /posts/{id}`, `DELETE /posts/{id}` | eigenen Beitrag ändern oder löschen, das Team auch fremde, aber nicht die von Teammitgliedern mit gleichem oder höherem Rang |
 | `POST /posts/{id}/report` | `{ "text" }`, meldet dem Team |
-| `PUT /topics/{id}`, `DELETE /topics/{id}` | nur Team: `{ "title", "board", "pinned", "closed" }` |
+| `PUT /topics/{id}`, `DELETE /topics/{id}` | nur Team: `{ "title", "board", "pinned", "closed", "tags" }`. Den Titel und die Markierungen ändert auch der Verfasser, solange das Thema offen ist. Markierungen des Teams bleiben dabei |
+| `PUT /topics/{id}/closing`, `DELETE …/closing` | nur Team: fragt den Verfasser, ob das Thema geschlossen werden kann, oder zieht die Frage zurück |
+| `POST /topics/{id}/closing` | Verfasser: `{ "close" }`, schließt das Thema oder lässt es offen |
 | `PUT /topics/{id}/follow`, `DELETE …/follow` | Thema folgen, bei Antworten kommt eine Nachricht ins Postfach |
 | `POST /topics/{id}/read/{post}`, `POST /read` | gelesen bis zu diesem Beitrag, alles gelesen |
 | `POST /code` | im Spiel: `{ "state", "path" }`, Antwort `url` zurück ins Forum mit einem Code, der einmal und 60 Sekunden gilt |

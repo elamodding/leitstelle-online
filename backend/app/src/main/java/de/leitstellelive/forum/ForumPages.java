@@ -116,7 +116,7 @@ class ForumPages {
     }
 
     private Shown board(long id, int number) {
-        ForumReader.BoardPage page = reader.topics(id, number, null);
+        ForumReader.BoardPage page = reader.topics(id, number, null, null);
         String path = path("bereich", id, page.board().name());
         return new Shown(200, page.board().name() + numbered(page.page()) + " – " + NAME, page.board().description().isEmpty() ? ABOUT : page.board().description(),
                 SubsitePages.numbered(path, page.page()), true, "<p>" + SubsitePages.link("/", "Forum") + "</p>\n<h1>" + Markup.escape(page.board().name()) + "</h1>\n<p>"

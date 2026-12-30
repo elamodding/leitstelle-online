@@ -219,7 +219,9 @@ class ForumTest extends AdminFixtures {
         board = id;
         long topic = open(anna, "Zieht gleich um", "Hallo zusammen");
         board = own;
-        List<Long> order = owner.get(MANAGE).body().get("boards").findValuesAsText("id").stream().map(Long::valueOf).sorted(java.util.Comparator.reverseOrder()).toList();
+        List<Long> order = new java.util.ArrayList<>();
+        owner.get(MANAGE).body().get("boards").forEach(b -> order.add(b.get("id").asLong()));
+        order.sort(java.util.Comparator.reverseOrder());
         ok(owner.post(MANAGE + "/boards/order", Map.of("ids", order)));
         assertThat(anna.get(FORUM).body().get("boards").get(0).get("id").asLong()).isEqualTo(order.get(0));
         // Ohne neuen Bereich muss die Zahl der Themen stimmen, die dabei verschwinden.
@@ -239,6 +241,84 @@ class ForumTest extends AdminFixtures {
         assertThat(owner.get("/api/v1/site/links").body().get("forum").asText()).isEqualTo("http://127.0.0.1:" + port);
         ok(change(owner, "PUT", MANAGE + "/address", Map.of("address", "http://127.0.0.1:" + port, "shown", "OFF")));
         assertThat(owner.get("/api/v1/site/links").body().has("forum")).isFalse();
+    }
+
+    @Test
+    void topicsCarryTheMarksOfTheirBoard() {
+        Client owner = admin(Role.OWNER);
+        Client anna = player();
+        List<Map<String, Object>> marks = List.of(Map.of("name", "Frage", "emoji", "❓", "team", false, "server", false), Map.of("name", "Erledigt", "emoji", "", "team", true, "server", false));
+        ok(owner.post(MANAGE + "/boards", Map.of("name", "Prüfmarken", "description", "", "teamOnly", false, "synced", false, "channel", "", "tags", marks, "tagRequired", true)));
+        long own = board;
+        board = value("SELECT id FROM forum_boards WHERE name = 'Prüfmarken' AND :id = 0", 0L, Long.class);
+        JsonNode shown = anna.get(FORUM + "/boards/" + board).body().get("board");
+        assertThat(shown.get("tagRequired").asBoolean()).isTrue();
+        long question = shown.get("tags").get(0).get("id").asLong();
+        long solved = shown.get("tags").get(1).get("id").asLong();
+        String path = FORUM + "/boards/" + board + "/topics";
+        assertThat(anna.post(path, Map.of("title", "Ohne Marke", "text", "Fehlt noch")).status()).isEqualTo(400);
+        assertThat(anna.post(path, Map.of("title", "Selbst erledigt", "text", "Geht nicht", "tags", List.of(solved))).status()).isEqualTo(403);
+        Response opened = anna.post(path, Map.of("title", "Mit Marke", "text", "So geht es", "tags", List.of(question)));
+        ok(opened);
+        long id = opened.body().get("id").asLong();
+        ok(change(owner, "PUT", FORUM + "/topics/" + id, Map.of("tags", List.of(question, solved))));
+        // Die Markierung des Teams bleibt, auch wenn der Verfasser seine wegnimmt.
+        ok(change(anna, "PUT", FORUM + "/topics/" + id, Map.of("tags", List.of())));
+        assertThat(topic(anna, id).get("topic").get("tags").findValuesAsText("name")).containsExactly("Erledigt");
+        assertThat(change(player(), "PUT", FORUM + "/topics/" + id, Map.of("tags", List.of(question))).status()).isEqualTo(403);
+        assertThat(anna.get(FORUM + "/boards/" + board + "?tag=" + solved).body().get("topics")).hasSize(1);
+        assertThat(anna.get(FORUM + "/boards/" + board + "?tag=" + question).body().get("topics")).isEmpty();
+        assertThat(audit(owner, "forum", id).toString()).contains("Thema im Forum geändert", "Erledigt");
+
+        Map<String, Object> draft = new LinkedHashMap<>(Map.of("name", "Prüfmarken", "description", "", "teamOnly", false, "synced", false, "channel", "", "tagRequired", false));
+        draft.put("tags", List.of(Map.of("name", "Frage", "emoji", "abc", "team", false, "server", false)));
+        assertThat(change(owner, "PUT", MANAGE + "/boards/" + board, draft).status()).isEqualTo(400);
+        draft.put("tags", List.of(Map.of("name", "Frage", "emoji", "", "team", false, "server", false), Map.of("name", "frage", "emoji", "", "team", false, "server", false)));
+        assertThat(change(owner, "PUT", MANAGE + "/boards/" + board, draft).status()).isEqualTo(400);
+        // Gleichnamige bleiben beim Umzug erhalten.
+        long old = board;
+        ok(owner.post(MANAGE + "/boards", Map.of("name", "Prüfziel", "description", "", "teamOnly", false, "synced", false, "channel", "", "tags",
+                List.of(Map.of("name", "erledigt", "emoji", "🇩🇪", "team", true, "server", false)))));
+        long target = value("SELECT id FROM forum_boards WHERE name = 'Prüfziel' AND :id = 0", 0L, Long.class);
+        ok(change(owner, "PUT", FORUM + "/topics/" + id, Map.of("board", target)));
+        assertThat(topic(anna, id).get("topic").get("tags").findValuesAsText("name")).containsExactly("erledigt");
+        draft.put("tags", List.of());
+        ok(change(owner, "PUT", MANAGE + "/boards/" + old, draft));
+        assertThat(anna.get(FORUM + "/boards/" + old).body().get("board").get("tags")).isEmpty();
+        board = own;
+    }
+
+    @Test
+    void theAuthorConfirmsThatATopicIsDone() {
+        Client anna = player();
+        Client bert = player();
+        Client team = admin(Role.MODERATOR);
+        long id = open(anna, "Ist das fertig?", "Eine Frage");
+        String path = FORUM + "/topics/" + id + "/closing";
+        assertThat(change(anna, "PUT", path, null).status()).isEqualTo(403);
+        assertThat(anna.post(path, Map.of("close", true)).status()).isEqualTo(409);
+        ok(change(team, "PUT", path, null));
+        assertThat(change(team, "PUT", path, null).status()).isEqualTo(409);
+        assertThat(value("SELECT count(*) FROM inbox_messages WHERE user_id = :id AND title LIKE 'Ist dein Thema%'", anna.id, Long.class)).isEqualTo(1);
+        assertThat(topic(anna, id).has("closing")).isTrue();
+        assertThat(topic(anna, id).get("closing").has("by")).isFalse();
+        assertThat(topic(team, id).get("closing").get("by").asText()).isEqualTo(team.name);
+        assertThat(topic(bert, id).has("closing")).isFalse();
+        assertThat(bert.post(path, Map.of("close", true)).status()).isEqualTo(403);
+        ok(anna.post(path, Map.of("close", false)));
+        assertThat(topic(anna, id).get("topic").get("closed").asBoolean()).isFalse();
+        assertThat(value("SELECT count(*) FROM inbox_messages WHERE user_id = :id AND title = 'Thema im Forum bleibt offen'", team.id, Long.class)).isEqualTo(1);
+        ok(change(team, "PUT", path, null));
+        ok(change(team, "DELETE", path, null));
+        assertThat(anna.post(path, Map.of("close", true)).status()).isEqualTo(409);
+        ok(change(team, "PUT", path, null));
+        ok(anna.post(path, Map.of("close", true)));
+        // Geschlossen heißt: lesen ja, schreiben nein.
+        assertThat(topic(bert, id).get("topic").get("closed").asBoolean()).isTrue();
+        assertThat(topic(new Client(), id).get("posts")).hasSize(1);
+        assertThat(reply(anna, id, "Doch noch etwas").status()).isEqualTo(409);
+        assertThat(change(team, "PUT", path, null).status()).isEqualTo(409);
+        assertThat(audit(admin(Role.OWNER), "forum", id).toString()).contains("Im Forum gefragt, ob das Thema fertig ist", "zurückgezogen");
     }
 
     @Test

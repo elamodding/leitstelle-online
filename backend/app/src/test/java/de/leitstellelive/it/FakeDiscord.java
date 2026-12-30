@@ -213,9 +213,15 @@ final class FakeDiscord implements AutoCloseable {
         }
         if (method.equals("PATCH") && parts[0].equals("channels") && parts.length == 2 && threads.containsKey(parts[1])) {
             JsonNode change = mapper.readTree(body);
+            if (change.has("applied_tags")) {
+                threads.get(parts[1]).set("applied_tags", change.get("applied_tags"));
+            }
             changeThread(parts[1], change.path("name").asText(threads.get(parts[1]).get("name").asText()),
                     change.path("locked").asBoolean(locked(parts[1])), change.path("archived").asBoolean(false));
             return threads.get(parts[1]);
+        }
+        if (method.equals("GET") && parts[0].equals("channels") && parts.length == 2 && channels.containsKey(parts[1])) {
+            return channels.get(parts[1]);
         }
         if (method.equals("GET") && path.endsWith("/threads/active")) {
             return listed(threads.values().stream().filter(t -> !t.at("/thread_metadata/archived").asBoolean()).toList());
@@ -228,6 +234,9 @@ final class FakeDiscord implements AutoCloseable {
         if (method.equals("POST") && parts[0].equals("channels") && parts.length == 3 && parts[2].equals("threads")) {
             JsonNode post = mapper.readTree(body);
             String id = thread(parts[1], BOT, post.get("name").asText());
+            if (post.hasNonNull("applied_tags")) {
+                threads.get(id).set("applied_tags", post.get("applied_tags"));
+            }
             ObjectNode first = message(id, BOT, "Funkbot", post.at("/message/content").asText()).put("id", id);
             post.at("/message/embeds").forEach(e -> first.withArray("embeds").add(((ObjectNode) e).put("type", "rich")));
             messages.computeIfAbsent(id, k -> new CopyOnWriteArrayList<>()).add(first);
@@ -244,7 +253,15 @@ final class FakeDiscord implements AutoCloseable {
             return mapper.createObjectNode().put("message", "Unknown Channel").put("code", 10003);
         }
         if (method.equals("PATCH") && parts[0].equals("channels") && parts.length == 2) {
-            channels.get(parts[1]).setAll((ObjectNode) mapper.readTree(body));
+            ObjectNode change = (ObjectNode) mapper.readTree(body);
+            if (change.has("available_tags")) {
+                tagLists.incrementAndGet();
+                change.get("available_tags").forEach(t -> ((ObjectNode) t).put("id", t.path("id").asText(id())));
+                channels.get(parts[1]).setAll(change);
+                dispatch("CHANNEL_UPDATE", channels.get(parts[1]));
+                return channels.get(parts[1]);
+            }
+            channels.get(parts[1]).setAll(change);
             return null;
         }
         if (parts[0].equals("channels") && parts.length == 4 && parts[2].equals("permissions")) {
@@ -468,6 +485,27 @@ final class FakeDiscord implements AutoCloseable {
         }
     }
 
+    /** So oft hat der Bot die Markierungen eines Forenkanals geschickt. */
+    final java.util.concurrent.atomic.AtomicInteger tagLists = new java.util.concurrent.atomic.AtomicInteger();
+
+    /** Jemand ändert die Markierungen eines Forenkanals. @param tags als JSON-Liste, neue ohne Kennung */
+    void setTags(String forum, String tags) throws IOException {
+        JsonNode list = mapper.readTree(tags);
+        list.forEach(t -> ((ObjectNode) t).put("id", t.path("id").asText(id())));
+        channels.get(forum).set("available_tags", list);
+        if (!offline) {
+            dispatch("CHANNEL_UPDATE", channels.get(forum));
+        }
+    }
+
+    /** Jemand markiert einen Beitrag. */
+    void mark(String thread, List<String> tags) throws IOException {
+        threads.get(thread).set("applied_tags", mapper.valueToTree(tags));
+        if (!offline) {
+            dispatch("THREAD_UPDATE", threads.get(thread));
+        }
+    }
+
     void removeThread(String id) throws IOException {
         JsonNode thread = threads.remove(id);
         messages.remove(id);
@@ -528,7 +566,7 @@ final class FakeDiscord implements AutoCloseable {
         event.set("authorizing_integration_owners", mapper.createObjectNode());
         event.set("entitlements", mapper.createArrayNode());
         event.set("guild", mapper.createObjectNode().put("id", GUILD));
-        event.set("channel", channels.get(channel));
+        event.set("channel", threads.containsKey(channel) ? threads.get(channel) : channels.get(channel));
         event.set("data", mapper.readTree(data));
         ObjectNode member = member(user);
         member.set("roles", mapper.valueToTree(memberRoles));

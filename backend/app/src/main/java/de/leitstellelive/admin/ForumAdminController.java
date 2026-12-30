@@ -8,6 +8,7 @@ import de.leitstellelive.forum.ForumAccess;
 import de.leitstellelive.forum.ForumBoards;
 import de.leitstellelive.forum.ForumBoards.Board;
 import de.leitstellelive.forum.ForumBoards.Draft;
+import de.leitstellelive.forum.ForumTags;
 import de.leitstellelive.site.Subsites;
 import de.leitstellelive.users.SessionUser;
 import java.util.List;
@@ -132,7 +133,8 @@ class ForumAdminController {
 
     /** Ohne die Zahlen, die sich ständig ändern. */
     private static Draft plain(Board board) {
-        return new Draft(board.name(), board.description(), board.teamOnly(), board.synced(), board.channel());
+        return new Draft(board.name(), board.description(), board.teamOnly(), board.synced(), board.channel(),
+                board.tags().stream().map(t -> new ForumTags.Draft(t.id(), t.name(), t.emoji(), t.team(), t.server())).toList(), board.tagRequired());
     }
 
     private static Target target(Board board) {

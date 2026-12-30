@@ -518,6 +518,8 @@ Sitzung (`adminVerifiedAt`, 12 Stunden) und wird beim WebSocket-Handshake übern
 `AdminDevices` merkt sich auf Wunsch den Browser: Im Cookie `LLDEVICE` (HttpOnly, SameSite=Strict, nur unter `/api/v1/admin`) steht ein Zufallswert, in `admin_devices` nur sein Hash,
 gebunden an Konto und `users.session_version`. `AdminGuard` erneuert damit eine abgelaufene Bestätigung.
 
+Die Markierungen eines Bereichs (`forum_tags`) sind die Tags seines Forenkanals. `ForumTags.merge` führt beide Listen zusammen: Steht `tags_stale`, hat das Team im Web etwas geändert, dann gilt das Web und auf Discord Neues kommt dazu, sonst gilt Discord. Verglichen wird immer mit einer frischen Antwort von Discord, denn der Zwischenspeicher der Bibliothek hinkt der eigenen Änderung kurz hinterher.
+
 Das Forum läuft unter eigener Adresse und bekommt eine eigene Sitzung. `SignIn.loginOnly` beschränkt sie auf `/api/v1/forum`, der `SessionCheckFilter` behandelt jeden anderen Aufruf wie ohne Anmeldung.
 
 Das Wiki hat keine eigenen Daten außer den Texten des Teams (`wiki_articles`). `WikiIndex` baut aus Inhalten, Preisen und Handbuch alle Einträge und hält sie eine Minute, `WikiPages` rechnet eine Seite beim Aufruf aus. Browser, Suchmaschinen (`WikiSite`) und Discord zeigen dasselbe Modell aus `Wiki`. Neue Websites neben dem Spiel stehen in `Subsites.KEYS` und in `SUBSITES` im Installer, ihre Seiten für Suchmaschinen baut `SubsitePages`, im Frontend teilen sie sich `src/site/`.

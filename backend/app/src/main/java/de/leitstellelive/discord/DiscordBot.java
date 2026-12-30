@@ -17,6 +17,7 @@ import net.dv8tion.jda.api.events.message.MessageDeleteEvent;
 import net.dv8tion.jda.api.events.message.MessageBulkDeleteEvent;
 import java.util.concurrent.ConcurrentHashMap;
 import de.leitstellelive.core.GameEvents.ModerationWaiting;
+import de.leitstellelive.forum.ForumClosing;
 import de.leitstellelive.moderation.ModerationNews;
 import de.leitstellelive.core.GameEvents.WorldChanged;
 import java.util.ArrayList;
@@ -111,6 +112,9 @@ import net.dv8tion.jda.api.entities.channel.concrete.ThreadChannel;
 import net.dv8tion.jda.api.entities.channel.middleman.StandardGuildMessageChannel;
 import net.dv8tion.jda.api.events.GenericEvent;
 import net.dv8tion.jda.api.events.channel.ChannelDeleteEvent;
+import net.dv8tion.jda.api.events.channel.forum.GenericForumTagEvent;
+import net.dv8tion.jda.api.events.channel.update.ChannelUpdateAppliedTagsEvent;
+import net.dv8tion.jda.api.events.channel.update.ChannelUpdateFlagsEvent;
 import net.dv8tion.jda.api.events.channel.update.ChannelUpdateLockedEvent;
 import net.dv8tion.jda.api.events.channel.update.ChannelUpdateNameEvent;
 import net.dv8tion.jda.api.events.guild.GuildJoinEvent;
@@ -229,6 +233,7 @@ public class DiscordBot extends ListenerAdapter {
     private final DiscordAlliances alliances;
     private final DiscordAllianceChat allianceChat;
     private final DiscordForum forum;
+    private final ForumClosing closing;
     private final DiscordWiki wiki;
     private final PressReader press;
     private final AtomicBoolean foruming = new AtomicBoolean();
@@ -288,7 +293,7 @@ public class DiscordBot extends ListenerAdapter {
 
     DiscordBot(DiscordSettings settings, DiscordTickets tickets, DiscordTicketHelp ticketHelp, DiscordLinks links, DiscordRanks ranks, DiscordMirror mirror,
                DiscordModeration moderation, DiscordBase base, DiscordRooms rooms, DiscordLevels levels, DiscordGames games,
-               DiscordGiveaways giveaways, DiscordPulse pulse, DiscordCreators creatorList, DiscordSites siteList, DiscordFeedback feedback, DiscordTicketBoard ticketBoard, DiscordQuestions questions, DiscordAway away, DiscordAlliances alliances, DiscordAllianceChat allianceChat, DiscordForum forum, DiscordWiki wiki, PressReader press, GameAddress address, ModerationNews moderationNews, AllianceAds ads, MilestoneService milestones, RewardService rewards, TikTokFeed tiktok, DiscordClips feeds, DiscordInstagram instagram, JdbcClient db, Presence presence,
+               DiscordGiveaways giveaways, DiscordPulse pulse, DiscordCreators creatorList, DiscordSites siteList, DiscordFeedback feedback, DiscordTicketBoard ticketBoard, DiscordQuestions questions, DiscordAway away, DiscordAlliances alliances, DiscordAllianceChat allianceChat, DiscordForum forum, ForumClosing closing, DiscordWiki wiki, PressReader press, GameAddress address, ModerationNews moderationNews, AllianceAds ads, MilestoneService milestones, RewardService rewards, TikTokFeed tiktok, DiscordClips feeds, DiscordInstagram instagram, JdbcClient db, Presence presence,
                ObjectMapper mapper, @Value("${app.discord-url}") String url,
                @Value("${app.discord-gateway}") String gateway, @Value("${app.version}") String version) {
         this.settings = settings;
@@ -315,6 +320,7 @@ public class DiscordBot extends ListenerAdapter {
         this.alliances = alliances;
         this.allianceChat = allianceChat;
         this.forum = forum;
+        this.closing = closing;
         this.address = address;
         this.moderationNews = moderationNews;
         this.ads = ads;
@@ -516,7 +522,7 @@ public class DiscordBot extends ListenerAdapter {
             }
             synchronized (building) {
                 jda = JDABuilder.createLight(config.token(), intents).setActivity(activity(config.options())).setRestConfig(new RestConfig().setBaseUrl(url + "/v10/"))
-                        .enableCache(CacheFlag.MEMBER_OVERRIDES, CacheFlag.VOICE_STATE).setMemberCachePolicy(MemberCachePolicy.VOICE).setEventPool(events).setEnableShutdownHook(false)
+                        .enableCache(CacheFlag.MEMBER_OVERRIDES, CacheFlag.VOICE_STATE, CacheFlag.FORUM_TAGS).setMemberCachePolicy(MemberCachePolicy.VOICE).setEventPool(events).setEnableShutdownHook(false)
                         .setSessionController(new ConcurrentSessionController() {
                             @Override
                             public String getGateway() {
@@ -666,11 +672,15 @@ public class DiscordBot extends ListenerAdapter {
 
     /** Für das, was die Bibliothek nicht anbietet. */
     private void patch(String path, Map<String, ?> body) {
+        call("PATCH", path, body);
+    }
+
+    private JsonNode call(String method, String path, Map<String, ?> body) {
         try {
             HttpResponse<String> answer = http.send(HttpRequest.newBuilder(URI.create(url + "/v10" + path)).timeout(Duration.ofSeconds(10))
                     .header("Authorization", "Bot " + settings.current().token()).header("Content-Type", "application/json")
                     .header("User-Agent", "DiscordBot (https://discord.com, 1.0)")
-                    .method("PATCH", HttpRequest.BodyPublishers.ofString(mapper.writeValueAsString(body))).build(),
+                    .method(method, body == null ? HttpRequest.BodyPublishers.noBody() : HttpRequest.BodyPublishers.ofString(mapper.writeValueAsString(body))).build(),
                     HttpResponse.BodyHandlers.ofString());
             if (answer.statusCode() / 100 != 2) {
                 if (mapper.readTree(answer.body()).path("code").asInt() == ErrorResponse.UNKNOWN_CHANNEL.getCode()) {
@@ -678,6 +688,7 @@ public class DiscordBot extends ListenerAdapter {
                 }
                 throw ApiException.conflict("Discord antwortet: " + mapper.readTree(answer.body()).path("message").asText("Fehler " + answer.statusCode()));
             }
+            return mapper.readTree(answer.body());
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw ApiException.conflict("Abgebrochen.");
@@ -738,6 +749,18 @@ public class DiscordBot extends ListenerAdapter {
         });
     }
 
+    private final DiscordForum.Wire wire = new DiscordForum.Wire() {
+        @Override
+        public JsonNode patch(long channel, Map<String, ?> body) {
+            return call("PATCH", "/channels/" + channel, body);
+        }
+
+        @Override
+        public JsonNode get(long channel) {
+            return call("GET", "/channels/" + channel, null);
+        }
+    };
+
     /** Forum auf der Website und auf Discord, in Portionen, damit Tickets und Rollen nicht warten müssen. */
     private void forum() {
         once(foruming, () -> {
@@ -747,7 +770,7 @@ public class DiscordBot extends ListenerAdapter {
                 return;
             }
             try {
-                if (guild().map(g -> forum.sync(g, app != null && app.content, (channel, body) -> patch("/channels/" + channel, body))).orElse(false)) {
+                if (guild().map(g -> forum.sync(g, app != null && app.content, wire)).orElse(false)) {
                     forum();
                 }
             } catch (RuntimeException e) {
@@ -950,6 +973,7 @@ public class DiscordBot extends ListenerAdapter {
                 Commands.slash("auszeichnungen", "Zeigt deine Auszeichnungen im Spiel und welche bald kommen"),
                 Commands.slash("verknuepfen", "Verknüpft Discord mit deinem Spielkonto")
                         .addOption(OptionType.STRING, "code", "Der Code aus dem Spiel", true),
+                Commands.slash("beitrag-fertig", "Team: fragt, ob dieser Forumsbeitrag geschlossen werden kann").setDefaultPermissions(MODERATORS),
                 Commands.slash("verwarnen", "Team: verwarnt ein Mitglied").setDefaultPermissions(MODERATORS)
                         .addOption(OptionType.USER, "mitglied", "Wen?", true).addOptions(reason()),
                 Commands.slash("verwarnungen", "Team: zeigt die Einträge zu einem Mitglied").setDefaultPermissions(MODERATORS)
@@ -1032,6 +1056,26 @@ public class DiscordBot extends ListenerAdapter {
     @Override
     public void onChannelUpdateLocked(ChannelUpdateLockedEvent event) {
         forum(event.getChannel());
+    }
+
+    @Override
+    public void onChannelUpdateAppliedTags(ChannelUpdateAppliedTagsEvent event) {
+        forum(event.getChannel());
+    }
+
+    @Override
+    public void onChannelUpdateFlags(ChannelUpdateFlagsEvent event) {
+        if (event.getChannel() instanceof ForumChannel channel && ours(channel.getGuild())) {
+            forum();
+        }
+    }
+
+    @Override
+    public void onGenericForumTag(GenericForumTagEvent event) {
+        if (event.getChannel() instanceof ForumChannel channel && ours(channel.getGuild())) {
+            forum.tagsChanged(channel.getIdLong());
+            forum();
+        }
     }
 
     private void forum(Channel changed) {
@@ -1251,6 +1295,9 @@ public class DiscordBot extends ListenerAdapter {
         } else if (id.startsWith("ask:yes:") || id.startsWith("ask:no:")) {
             boolean yes = id.startsWith("ask:yes:");
             answer(event, () -> questions.rate(event.getUser().getIdLong(), Long.parseLong(id.substring(yes ? 8 : 7)), yes));
+        } else if (id.equals(DiscordForum.CLOSE) || id.equals(DiscordForum.KEEP)) {
+            answer(event, () -> closing.answerOnDiscord(event.getChannel().getIdLong(), member.getIdLong(), account(member), member.getUser().getName(), tickets.isStaff(member),
+                    id.equals(DiscordForum.CLOSE)));
         } else if (id.startsWith("role:")) {
             answer(event, () -> toggle(event.getGuild(), member, options, id.substring("role:".length())));
         }
@@ -1434,6 +1481,11 @@ public class DiscordBot extends ListenerAdapter {
         event.replyChoices(choices).queue(null, e -> { });
     }
 
+    /** Verknüpftes Spielkonto, sonst {@code null}. */
+    private Long account(Member member) {
+        return links.ofMember(member.getIdLong()).map(DiscordLinks.Link::userId).orElse(null);
+    }
+
     /** Befehle rund um Konto und Moderation. */
     private boolean member(SlashCommandInteractionEvent event, Member member) {
         switch (event.getName()) {
@@ -1447,6 +1499,7 @@ public class DiscordBot extends ListenerAdapter {
             case "profil" -> show(event, links::profile);
             case "auszeichnungen" -> show(event, links::medals);
             case "verknuepfen" -> answer(event, () -> link(event, event.getOption("code").getAsString()));
+            case "beitrag-fertig" -> answer(event, () -> closing.askOnDiscord(event.getChannel().getIdLong(), account(member), member.getUser().getName()));
             case "verwarnen" -> answer(event, () -> moderation.warn(member, event.getOption("mitglied").getAsMember(),
                     event.getOption("grund").getAsString()));
             case "verwarnungen" -> answer(event, () -> moderation.history(member, event.getOption("mitglied").getAsUser()));

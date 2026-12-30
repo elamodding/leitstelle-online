@@ -695,8 +695,10 @@ export interface MessageCase {
 export interface PostCase { postId: number; topicId: number; title: string; board: string; subject: Subject | null; author: string | null; text: string; at: string; reporters: Reporter[] }
 
 /** Verwaltung des Forums, siehe ForumAdminController. */
-export interface ForumDraft { name: string; description: string; teamOnly: boolean; synced: boolean; channel: string }
-export interface ForumBoardAdmin { id: number; name: string; description: string; teamOnly: boolean; synced: boolean; channel: string | null; error: string | null; topics: number; posts: number; waiting: number }
+/** `server`: hat auf Discord ein eigenes Emoji des Servers. */
+export interface ForumTagDraft { id: number | null; name: string; emoji: string; team: boolean; server: boolean }
+export interface ForumDraft { name: string; description: string; teamOnly: boolean; synced: boolean; channel: string; tags: ForumTagDraft[]; tagRequired: boolean }
+export interface ForumBoardAdmin { id: number; name: string; description: string; teamOnly: boolean; synced: boolean; channel: string | null; error: string | null; topics: number; posts: number; waiting: number; tags: (ForumTagDraft & { id: number })[]; tagRequired: boolean }
 export interface SubsiteState {
   key: string; typed: string; shown: 'AUTO' | 'ON' | 'OFF'; url: string | null; reachable: boolean | null; problem: string | null; checkedAt: string | null; linked: boolean
 }
