@@ -2297,9 +2297,7 @@ class DiscordTest extends AdminFixtures {
         options.put("gameUrl", "https://spiel.example");
         ((ObjectNode) options.get("life").get("weeklyCode")).put("credits", 7_000);
         ok(owner.send("PUT", PATH + "/options", options, true));
-        // Wie auf einem Server, der vor dem Update eingerichtet wurde.
-        db.sql("DELETE FROM discord_objects WHERE key = 'channel:codes'").update();
-        discord.channels.remove(discord.channel("wochencode").get("id").asText());
+        assertThat(discord.channel("wochencode")).as("wie auf einem Server, der vor dem Update eingerichtet wurde").isNull();
         Client lena = player();
         minute();
         assertThat(offer(lena).has("code")).isFalse();
@@ -2370,6 +2368,7 @@ class DiscordTest extends AdminFixtures {
         connect();
         setup();
         life(l -> ((ObjectNode) l.get("weeklyCode")).put("on", true));
+        minute();
         minute();
         String first = shownCode(0);
         discord.mute = id("wochencode");
