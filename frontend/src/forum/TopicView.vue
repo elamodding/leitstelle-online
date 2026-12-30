@@ -69,11 +69,14 @@ const editing = ref(false)
 const title = ref('')
 const board = ref(0)
 const tags = ref<number[]>([])
+/** Markierungen beim Öffnen. Unverändert gehen sie nicht mit, sonst verschwänden welche, die inzwischen jemand vergeben hat. */
+const before = ref('')
 const boards = ref<Home['boards']>([])
 async function edit() {
   title.value = topic.value!.title
   board.value = topic.value!.boardId
   tags.value = topic.value!.tags.map((t) => t.id)
+  before.value = [...tags.value].sort().join()
   editing.value = !editing.value
   if (editing.value && me.value?.moderates) await attempt(async () => { boards.value = (await api<Home>('GET', '')).boards })
 }
@@ -83,8 +86,9 @@ const change = (body: TopicChange, done: string) => attempt(async () => {
   editing.value = false
 }, done)
 const moving = computed(() => !!me.value?.moderates && board.value !== topic.value?.boardId)
+const remarked = computed(() => [...tags.value].sort().join() !== before.value)
 /** Beim Umzug gelten die Markierungen des neuen Bereichs, der Server behält gleichnamige. */
-const save = () => change({ title: title.value, ...(moving.value ? { board: board.value } : { tags: tags.value }) }, 'Thema geändert.')
+const save = () => change({ title: title.value, ...(moving.value ? { board: board.value } : remarked.value ? { tags: tags.value } : {}) }, 'Thema geändert.')
 const askToClose = () => attempt(async () => {
   await api('PUT', `/topics/${props.id}/closing`)
   await reload()
@@ -136,7 +140,7 @@ async function remove() {
     </form>
 
     <section v-if="data.closing && mine" class="sheet done" aria-label="Frage des Teams">
-      <div><h2>Ist dein Thema erledigt?</h2><p>Das Team möchte es schließen. Dann schreibt hier niemand mehr, lesen kann man es weiterhin.</p></div>
+      <div><h2>Ist dein Thema erledigt?</h2><p>Das Team möchte es schließen. Dann schreiben Spieler hier nichts mehr, lesen kann man es weiterhin.</p></div>
       <div class="actions"><button class="btn btn-primary" @click="answer(true)">Ja, Thema schließen</button><button class="btn" @click="answer(false)">Noch offen</button></div>
     </section>
     <section v-else-if="data.closing" class="sheet done" aria-label="Frage an den Verfasser">

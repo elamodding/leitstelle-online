@@ -26,6 +26,11 @@ CREATE INDEX forum_topic_tags_tag_ix ON forum_topic_tags (tag_id);
 ALTER TABLE forum_boards ADD COLUMN tag_required boolean NOT NULL DEFAULT false;
 ALTER TABLE forum_boards ADD COLUMN tags_stale boolean NOT NULL DEFAULT false;
 
+-- marks_dirty: die Markierungen des Themas müssen noch nach Discord. marks_read: die Tags, die der Beitrag dort schon hatte, sind bekannt. Vorher darf sie nichts
+-- überschreiben.
+ALTER TABLE forum_topics ADD COLUMN marks_dirty boolean NOT NULL DEFAULT false;
+ALTER TABLE forum_topics ADD COLUMN marks_read boolean NOT NULL DEFAULT false;
+
 -- close_state: ASKED wartet auf den Verfasser, danach CLOSED, OPEN (noch nicht erledigt) oder WITHDRAWN. close_message ist die Nachricht mit den Knöpfen auf
 -- Discord, close_shown der Stand, den sie zeigt.
 ALTER TABLE forum_topics ADD COLUMN close_state text CHECK (close_state IN ('ASKED', 'CLOSED', 'OPEN', 'WITHDRAWN'));

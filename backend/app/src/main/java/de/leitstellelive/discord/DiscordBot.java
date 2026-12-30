@@ -114,6 +114,7 @@ import net.dv8tion.jda.api.events.GenericEvent;
 import net.dv8tion.jda.api.events.channel.ChannelDeleteEvent;
 import net.dv8tion.jda.api.events.channel.forum.GenericForumTagEvent;
 import net.dv8tion.jda.api.events.channel.update.ChannelUpdateAppliedTagsEvent;
+import net.dv8tion.jda.api.events.channel.update.ChannelUpdateArchivedEvent;
 import net.dv8tion.jda.api.events.channel.update.ChannelUpdateFlagsEvent;
 import net.dv8tion.jda.api.events.channel.update.ChannelUpdateLockedEvent;
 import net.dv8tion.jda.api.events.channel.update.ChannelUpdateNameEvent;
@@ -1060,6 +1061,12 @@ public class DiscordBot extends ListenerAdapter {
 
     @Override
     public void onChannelUpdateAppliedTags(ChannelUpdateAppliedTagsEvent event) {
+        forum(event.getChannel());
+    }
+
+    /** Mit dem Öffnen eines alten Beitrags kommen Änderungen, die niemand einzeln meldet. */
+    @Override
+    public void onChannelUpdateArchived(ChannelUpdateArchivedEvent event) {
         forum(event.getChannel());
     }
 

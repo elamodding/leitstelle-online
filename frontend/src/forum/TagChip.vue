@@ -16,5 +16,5 @@ a.chip:hover, button.chip:hover { border-color: var(--text-muted); color: #fff; 
 .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; border: 0; }
 button.chip, .filter .chip { min-height: 32px; padding: 4px 12px; cursor: pointer; font-size: 13px; }
 button.chip:disabled { opacity: .45; cursor: default; }
-@media (pointer: coarse) { button.chip, .filter .chip { min-height: 40px; } }
+@media (pointer: coarse) { button.chip, .filter .chip { min-height: 40px; } a .chip { min-height: 32px; padding: 4px 12px; } }
 </style>

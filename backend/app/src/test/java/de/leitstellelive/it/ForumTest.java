@@ -273,6 +273,15 @@ class ForumTest extends AdminFixtures {
         Map<String, Object> draft = new LinkedHashMap<>(Map.of("name", "Prüfmarken", "description", "", "teamOnly", false, "synced", false, "channel", "", "tagRequired", false));
         draft.put("tags", List.of(Map.of("name", "Frage", "emoji", "abc", "team", false, "server", false)));
         assertThat(change(owner, "PUT", MANAGE + "/boards/" + board, draft).status()).isEqualTo(400);
+        for (String wrong : List.of("€", "→", "①", "■", "7")) {
+            draft.put("tags", List.of(Map.of("name", "Frage", "emoji", wrong, "team", false, "server", false)));
+            assertThat(change(owner, "PUT", MANAGE + "/boards/" + board, draft).status()).as(wrong).isEqualTo(400);
+        }
+        // Inzwischen kam eine dazu, das alte Formular darf sie nicht löschen.
+        draft.put("tags", List.of());
+        draft.put("tagsBefore", List.of(Map.of("id", question, "name", "Frage", "emoji", "❓", "team", false, "server", false)));
+        assertThat(change(owner, "PUT", MANAGE + "/boards/" + board, draft).status()).isEqualTo(409);
+        draft.remove("tagsBefore");
         draft.put("tags", List.of(Map.of("name", "Frage", "emoji", "", "team", false, "server", false), Map.of("name", "frage", "emoji", "", "team", false, "server", false)));
         assertThat(change(owner, "PUT", MANAGE + "/boards/" + board, draft).status()).isEqualTo(400);
         // Gleichnamige bleiben beim Umzug erhalten.

@@ -91,6 +91,12 @@ public class ForumClosing {
     @Transactional
     public String askOnDiscord(long thread, Long by, String name) {
         Topic topic = topic(find(thread));
+        if ("ASKED".equals(topic.close)) {
+            // Die alte Nachricht verschwindet, sobald die neue steht.
+            db.sql("UPDATE forum_topics SET close_shown = NULL, discord_retry = NULL WHERE id = :id").param("id", topic.state.id()).update();
+            events.publishEvent(new ForumChanged());
+            return "Der Verfasser ist schon gefragt und hat noch nicht geantwortet. Die Frage kommt noch einmal ans Ende des Beitrags.";
+        }
         ask(topic, by);
         log.addDiscord(by, name, "Im Forum gefragt, ob das Thema fertig ist", topic.state.id(), topic.state.title());
         return "Die Frage geht an den Verfasser. Sobald er zustimmt, ist der Beitrag geschlossen. Lesen kann man ihn weiterhin.";
@@ -147,10 +153,14 @@ public class ForumClosing {
         if (state.userId() == null && topic.discordUser == null) {
             throw ApiException.conflict("Das Konto des Verfassers gibt es nicht mehr. Schließe das Thema selbst.");
         }
-        db.sql("UPDATE forum_topics SET close_state = 'ASKED', close_at = now(), close_asker = :by, close_message = NULL, close_shown = NULL, discord_retry = NULL, changed_at = now() "
+        if (state.userId() == null && !(access.options().discord() && db.sql("SELECT b.synced AND t.discord_thread IS NOT NULL FROM forum_topics t JOIN forum_boards b "
+                + "ON b.id = t.board_id WHERE t.id = :id").param("id", state.id()).query(Boolean.class).single())) {
+            throw ApiException.conflict("Der Verfasser schreibt nur auf Discord, und dieser Bereich wird gerade nicht abgeglichen. Schließe das Thema selbst.");
+        }
+        db.sql("UPDATE forum_topics SET close_state = 'ASKED', close_at = now(), close_asker = :by, close_shown = NULL, discord_retry = NULL, changed_at = now() "
                 + "WHERE id = :id").param("by", by, Types.BIGINT).param("id", state.id()).update();
         if (state.userId() != null) {
-            inbox.send(state.userId(), "Ist dein Thema im Forum erledigt?", "Das Team fragt, ob „" + state.title() + "“ geschlossen werden kann. Dann schreibt dort niemand mehr, "
+            inbox.send(state.userId(), "Ist dein Thema im Forum erledigt?", "Das Team fragt, ob „" + state.title() + "“ geschlossen werden kann. Dann schreiben Spieler dort nichts mehr, "
                     + "lesen kann man es weiterhin. Öffne das Thema und wähle „Thema schließen“ oder „Noch offen“." + link(state.id()));
         }
         events.publishEvent(new ForumChanged());

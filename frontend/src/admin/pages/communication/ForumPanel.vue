@@ -7,7 +7,7 @@ import EmptyNote from '../../components/EmptyNote.vue'
 import AddressBox from '../../components/AddressBox.vue'
 import ConfirmButton from '../../components/ConfirmButton.vue'
 import { useAdmin } from '../../store'
-import type { ForumBoardAdmin, ForumDraft, ForumState } from '../../types'
+import type { ForumBoardAdmin, ForumBody, ForumDraft, ForumState } from '../../types'
 import { useUnsaved } from '../../unsaved'
 
 const admin = useAdmin()
@@ -48,9 +48,14 @@ const TAGS = 20
 function moveTag(index: number, by: number) {
   form.tags.splice(index + by, 0, ...form.tags.splice(index, 1))
 }
+function changes(): ForumBody {
+  const { tags, tagRequired, ...rest } = form
+  const old = JSON.parse(original.value) as ForumDraft
+  return { ...rest, ...(JSON.stringify(tags) === JSON.stringify(old.tags) ? {} : { tags, tagsBefore: old.tags }), ...(tagRequired === old.tagRequired ? {} : { tagRequired }) }
+}
 async function saveBoard() {
   const id = edited.value?.id
-  if (await work('Bereich gespeichert', () => (id ? adminApi.saveForumBoard(id, { ...form }) : adminApi.addForumBoard({ ...form })))) edited.value = undefined
+  if (await work('Bereich gespeichert', () => (id ? adminApi.saveForumBoard(id, changes()) : adminApi.addForumBoard({ ...form })))) edited.value = undefined
 }
 function move(index: number, by: number) {
   const ids = state.value!.boards.map((b) => b.id)

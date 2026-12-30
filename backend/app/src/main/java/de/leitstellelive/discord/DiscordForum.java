@@ -485,17 +485,24 @@ public class DiscordForum {
                 ForumPostAction action = channel.createForumPost(topic.title, MessageCreateData.fromEmbeds(
                         embed(guild, topic.id, topic.post, topic.author, topic.gone ? "*Der erste Beitrag wurde gelöscht.*" : topic.text)));
                 List<Long> marks = tags.remotes(topic.id);
-                if (!marks.isEmpty()) {
-                    action = action.setTags(marks.stream().map(ForumTagSnowflake::fromId).toList());
-                } else if (channel.isTagRequired() && !channel.getAvailableTags().isEmpty()) {
-                    action = action.setTags(channel.getAvailableTags().get(0));
+                if (marks.isEmpty() && channel.isTagRequired()) {
+                    // Ein älteres Thema ohne Markierung nimmt Discord nur mit einer an. Sie gilt dann auch im Web.
+                    var some = channel.getAvailableTags().stream().min(Comparator.comparing(net.dv8tion.jda.api.entities.channel.forums.ForumTag::isModerated));
+                    if (some.isPresent()) {
+                        tags.join(topic.id, topic.board, List.of(some.get().getIdLong()));
+                        marks = tags.remotes(topic.id);
+                    }
+                }
+                List<Long> chosen = marks;
+                if (!chosen.isEmpty()) {
+                    action = action.setTags(chosen.stream().map(ForumTagSnowflake::fromId).toList());
                 }
                 ThreadChannel thread = action.complete().getThreadChannel();
                 // Was sich während der Übertragung geändert hat, bleibt vorgemerkt.
-                if (db.sql("UPDATE forum_topics t SET discord_thread = :thread, discord_read = :thread, dirty = t.closed OR t.title <> :title OR :marked FROM forum_boards b "
+                if (db.sql("UPDATE forum_topics t SET discord_thread = :thread, discord_read = :thread, dirty = t.closed OR t.title <> :title OR :marked, marks_dirty = :marked, marks_read = true FROM forum_boards b "
                                 + "WHERE t.id = :id AND t.board_id = :board AND t.discord_thread IS NULL AND b.id = t.board_id AND b.discord_channel = :channel")
                         .param("thread", thread.getIdLong()).param("title", topic.title)
-                        .param("marked", !marks.equals(tags.remotes(topic.id))).param("id", topic.id).param("board", topic.board).param("channel", id).update() == 0) {
+                        .param("marked", !chosen.equals(tags.remotes(topic.id))).param("id", topic.id).param("board", topic.board).param("channel", id).update() == 0) {
                     // Inzwischen umgezogen, dann entsteht es im neuen Kanal.
                     thread.delete().complete();
                     return;
@@ -551,26 +558,35 @@ public class DiscordForum {
 
     /** Titel, Sperre und Markierungen. */
     private boolean changes(Guild guild, Wire wire) {
-        record Change(long id, long board, long thread, String title, boolean closed) {
+        record Change(long id, long board, long thread, String title, boolean closed, boolean marked, boolean read) {
         }
         List<Change> changes = db.sql("SELECT t.* FROM forum_topics t" + SYNCED + "WHERE t.deleted_at IS NULL AND t.dirty AND t.discord_thread IS NOT NULL AND" + DUE
                 + "ORDER BY t.id LIMIT :limit").param("limit", BATCH)
-                .query((rs, i) -> new Change(rs.getLong("id"), rs.getLong("board_id"), rs.getLong("discord_thread"), rs.getString("title"), rs.getBoolean("closed"))).list();
+                .query((rs, i) -> new Change(rs.getLong("id"), rs.getLong("board_id"), rs.getLong("discord_thread"), rs.getString("title"), rs.getBoolean("closed"),
+                        rs.getBoolean("marks_dirty"), rs.getBoolean("marks_read"))).list();
         for (Change change : changes) {
             attempt(change.id, null, () -> {
-                List<Long> marks = tags.remotes(change.id);
                 Map<String, Object> body = new HashMap<>(Map.of("name", change.title, "locked", change.closed, "archived", false));
-                if (!marks.isEmpty() || !tags.required(change.board)) {
-                    body.put("applied_tags", marks.stream().map(String::valueOf).toList());
-                }
+                List<Long> marks;
                 try {
+                    if (change.marked && !change.read) {
+                        List<Long> there = new ArrayList<>();
+                        wire.get(change.thread).path("applied_tags").forEach(t -> there.add(t.asLong()));
+                        tags.join(change.id, change.board, there);
+                    }
+                    marks = tags.remotes(change.id);
+                    // Nur wenn sie im Web jemand geändert hat, sonst verschwänden Tags, die das Web noch nicht kennt.
+                    if (change.marked && (!marks.isEmpty() || !tags.required(change.board))) {
+                        body.put("applied_tags", marks.stream().map(String::valueOf).toList());
+                    }
                     wire.patch(change.thread, body);
                 } catch (UnknownChannel e) {
                     vanished(change.id, change.thread);
                     return;
                 }
                 if (marks.equals(tags.remotes(change.id))) {
-                    db.sql("UPDATE forum_topics SET dirty = false WHERE id = :id AND title = :title AND closed = :closed AND discord_thread = :thread").param("id", change.id)
+                    db.sql("UPDATE forum_topics SET dirty = false, marks_dirty = false WHERE id = :id AND title = :title AND closed = :closed AND marks_dirty = :marked "
+                            + "AND discord_thread = :thread").param("marked", change.marked).param("id", change.id)
                             .param("thread", change.thread).param("title", change.title).param("closed", change.closed).update();
                 }
             });
@@ -611,9 +627,16 @@ public class DiscordForum {
                     }
                 }
                 // Kam die Antwort schon währenddessen, zeigt der nächste Durchgang sie.
-                db.sql("UPDATE forum_topics SET close_shown = :state, close_message = :message WHERE id = :id AND discord_thread = :thread AND close_message IS NOT DISTINCT FROM :before")
+                boolean kept = db.sql("UPDATE forum_topics SET close_shown = :state, close_message = :message WHERE id = :id AND discord_thread = :thread AND close_message IS NOT DISTINCT FROM :before")
                         .param("state", asked.state).param("message", message, Types.BIGINT).param("id", asked.id).param("thread", asked.thread)
-                        .param("before", asked.message, Types.BIGINT).update();
+                        .param("before", asked.message, Types.BIGINT).update() > 0;
+                if (kept && open && asked.message != null) {
+                    // Noch einmal gefragt, dann stehen die Knöpfe nur unter der neuen Nachricht.
+                    ThreadChannel thread = open(guild, asked.channel, asked.thread, wire);
+                    if (thread != null) {
+                        ignoring(ErrorResponse.UNKNOWN_MESSAGE, () -> thread.deleteMessageById(asked.message).complete());
+                    }
+                }
             });
         }
         return list.size() == BATCH;
@@ -621,10 +644,10 @@ public class DiscordForum {
 
     private static String closing(String state) {
         return switch (state) {
-            case "ASKED" -> "Das Team hält diesen Beitrag für erledigt. Können wir ihn schließen? Dann schreibt hier niemand mehr, lesen kann man ihn weiterhin.\n\n"
+            case "ASKED" -> "Das Team hält diesen Beitrag für erledigt. Können wir ihn schließen? Dann schreiben Spieler hier nichts mehr, lesen kann man ihn weiterhin.\n\n"
                     + "Antworten kann, wer den Beitrag eröffnet hat, hier oder auf der Website.";
             case "CLOSED" -> "🔒 Dieser Beitrag ist geschlossen. Lesen kann man ihn weiterhin.";
-            case "OPEN" -> "Hier ist noch etwas offen, der Beitrag bleibt geöffnet.";
+            case "OPEN" -> "Hier ist noch etwas offen, der Beitrag ist geöffnet.";
             default -> "Das Team hat die Frage zurückgezogen, der Beitrag bleibt geöffnet.";
         };
     }
@@ -780,6 +803,7 @@ public class DiscordForum {
 
     void deleted(Collection<Long> messages) {
         messages.stream().filter(this::synced).forEach(writer::deletedOnDiscord);
+        messages.forEach(writer::questionDeleted);
     }
 
     /** Ob diese Nachricht zu einem Bereich gehört, der gerade abgeglichen wird. */

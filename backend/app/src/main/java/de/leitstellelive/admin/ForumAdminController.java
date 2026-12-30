@@ -134,7 +134,7 @@ class ForumAdminController {
     /** Ohne die Zahlen, die sich ständig ändern. */
     private static Draft plain(Board board) {
         return new Draft(board.name(), board.description(), board.teamOnly(), board.synced(), board.channel(),
-                board.tags().stream().map(t -> new ForumTags.Draft(t.id(), t.name(), t.emoji(), t.team(), t.server())).toList(), board.tagRequired());
+                board.tags().stream().map(t -> new ForumTags.Draft(t.id(), t.name(), t.emoji(), t.team(), t.server())).toList(), board.tagRequired(), null);
     }
 
     private static Target target(Board board) {

@@ -220,6 +220,9 @@ final class FakeDiscord implements AutoCloseable {
                     change.path("locked").asBoolean(locked(parts[1])), change.path("archived").asBoolean(false));
             return threads.get(parts[1]);
         }
+        if (method.equals("GET") && parts[0].equals("channels") && parts.length == 2 && threads.containsKey(parts[1])) {
+            return threads.get(parts[1]);
+        }
         if (method.equals("GET") && parts[0].equals("channels") && parts.length == 2 && channels.containsKey(parts[1])) {
             return channels.get(parts[1]);
         }

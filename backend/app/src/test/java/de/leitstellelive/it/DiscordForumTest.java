@@ -417,6 +417,17 @@ class DiscordForumTest extends AdminFixtures {
         discord.interact(2, MOD, List.of(), thread, command);
         eventually().until(() -> shown(thread).contains("forum:close"));
         idle();
+        // Noch einmal gefragt, steht die Frage nur einmal da. Löscht jemand sie, ist sie zurückgezogen.
+        String first = question(thread);
+        discord.interact(2, MOD, List.of(), thread, command);
+        eventually().until(() -> question(thread) != null && !question(thread).equals(first) && !discord.messages.get(thread).toString().contains(first));
+        idle();
+        discord.erase(thread, question(thread));
+        eventually().until(() -> closeState(id).equals("WITHDRAWN"));
+        idle();
+        discord.interact(2, MOD, List.of(), thread, command);
+        eventually().until(() -> shown(thread).contains("forum:close"));
+        idle();
         press(thread, LENA, "forum:close");
         eventually().until(() -> discord.locked(thread) && shown(thread).contains("Dieser Beitrag ist geschlossen"));
         assertThat(shown(thread)).contains("Meine Frage").doesNotContain("forum:close");
@@ -432,6 +443,37 @@ class DiscordForumTest extends AdminFixtures {
         eventually().until(() -> shown(second).contains("forum:close"));
         ok(client.post(FORUM + "/topics/" + own + "/closing", Map.of("close", true)));
         eventually().until(() -> discord.locked(second) && shown(second).contains("Dieser Beitrag ist geschlossen"));
+    }
+
+    /** Die Nachricht mit den Knöpfen. */
+    private String question(String thread) {
+        return discord.messages.get(thread).stream().filter(m -> m.toString().contains("forum:close")).map(m -> m.get("id").asText()).reduce((a, b) -> b).orElse(null);
+    }
+
+    /** Tags, die ein Beitrag schon hatte, gehen nicht verloren, auch wenn im Web vorher jemand etwas ändert. */
+    @Test
+    void tagsTheWebDoesNotKnowYetStay() throws Exception {
+        String channel = connect();
+        discord.setTags(channel, "[{\"id\": \"990000000000000011\", \"name\": \"Alt\", \"moderated\": false, \"emoji_id\": null, \"emoji_name\": null}, "
+                + "{\"id\": \"990000000000000012\", \"name\": \"Dazu\", \"moderated\": false, \"emoji_id\": null, \"emoji_name\": null}]");
+        String thread = discord.post(channel, LENA, "Von früher", "Text");
+        long id = byTitle("Von früher");
+        run();
+        // So sieht es nach dem Update aus: Das Web hat die Tags dieses Beitrags noch nie gelesen.
+        discord.offline = true;
+        discord.mark(thread, List.of("990000000000000011"));
+        discord.offline = false;
+        db.sql("UPDATE forum_topics SET marks_read = false WHERE id = :id").param("id", id).update();
+        ok(owner.send("PUT", FORUM + "/topics/" + id, Map.of("title", "Neuer Titel"), true));
+        eventually().until(() -> discord.threads.get(thread).get("name").asText().equals("Neuer Titel"));
+        idle();
+        assertThat(discord.threads.get(thread).get("applied_tags").toString()).contains("990000000000000011");
+        db.sql("DELETE FROM forum_topic_tags WHERE topic_id = :id").param("id", id).update();
+        db.sql("UPDATE forum_topics SET marks_read = false WHERE id = :id").param("id", id).update();
+        ok(owner.send("PUT", FORUM + "/topics/" + id, Map.of("tags", List.of(markId("Dazu"))), true));
+        eventually().until(() -> discord.threads.get(thread).get("applied_tags").size() == 2);
+        idle();
+        assertThat(names(id)).containsExactly("Alt", "Dazu");
     }
 
     private String closeState(long topic) {

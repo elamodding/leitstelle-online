@@ -698,6 +698,8 @@ export interface PostCase { postId: number; topicId: number; title: string; boar
 /** `server`: hat auf Discord ein eigenes Emoji des Servers. */
 export interface ForumTagDraft { id: number | null; name: string; emoji: string; team: boolean; server: boolean }
 export interface ForumDraft { name: string; description: string; teamOnly: boolean; synced: boolean; channel: string; tags: ForumTagDraft[]; tagRequired: boolean }
+/** `tags` fehlt, wenn sich daran nichts geändert hat. `tagsBefore`: was beim Öffnen da war, sonst ginge verloren, was inzwischen auf Discord dazukam. */
+export type ForumBody = Omit<ForumDraft, 'tags' | 'tagRequired'> & { tags?: ForumTagDraft[]; tagRequired?: boolean; tagsBefore?: ForumTagDraft[] }
 export interface ForumBoardAdmin { id: number; name: string; description: string; teamOnly: boolean; synced: boolean; channel: string | null; error: string | null; topics: number; posts: number; waiting: number; tags: (ForumTagDraft & { id: number })[]; tagRequired: boolean }
 export interface SubsiteState {
   key: string; typed: string; shown: 'AUTO' | 'ON' | 'OFF'; url: string | null; reachable: boolean | null; problem: string | null; checkedAt: string | null; linked: boolean

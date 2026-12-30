@@ -234,7 +234,8 @@ public class ForumWriter {
             throw ApiException.notFound("Diesen Bereich gibt es nicht mehr.");
         }
         db.sql("UPDATE forum_topics SET title = :title, pinned = :pinned, closed = :closed, dirty = dirty OR discord_thread IS NOT NULL AND (title <> :title "
-                        + "OR closed <> :closed OR :marked), changed_at = now(), close_state = CASE WHEN :closed AND close_state = 'ASKED' THEN 'CLOSED' ELSE close_state END WHERE id = :id").param("title", after.title).param("pinned", after.pinned)
+                        + "OR closed <> :closed OR :marked), marks_dirty = marks_dirty OR discord_thread IS NOT NULL AND :marked, changed_at = now(), "
+                        + "close_state = CASE WHEN :closed AND close_state = 'ASKED' THEN 'CLOSED' WHEN NOT :closed AND close_state = 'CLOSED' THEN 'OPEN' ELSE close_state END WHERE id = :id").param("title", after.title).param("pinned", after.pinned)
                 .param("closed", after.closed).param("marked", marked).param("id", id).update();
         if (after.board != before.board) {
             move(id, after.board);
@@ -382,6 +383,7 @@ public class ForumWriter {
                 .param("user", author.userId, Types.BIGINT).param("discord", author.discordId).param("name", author.name).param("title", filter.mask(head))
                 .param("closed", closed).param("thread", thread).param("at", Sql.ts(at)).query(Long.class).single();
         tags.fromDiscord(topic, board, marks);
+        read(lock(topic), marks);
         insert(topic, author.userId, author.discordId, author.name, filter.mask(text), true, thread, at);
         if (author.userId != null) {
             follow(author.userId, topic);
@@ -469,19 +471,38 @@ public class ForumWriter {
     /** Titel, Sperre oder Markierungen auf Discord geändert. Wartet dasselbe Thema noch auf eine Änderung von der Website, gilt die. */
     @Transactional
     public void threadChanged(long thread, String title, boolean closed, List<Long> marks) {
-        Optional<Long> found = db.sql("SELECT id FROM forum_topics WHERE discord_thread = :id AND deleted_at IS NULL AND NOT dirty FOR UPDATE").param("id", thread)
+        Optional<Long> found = db.sql("SELECT id FROM forum_topics WHERE discord_thread = :id AND deleted_at IS NULL FOR UPDATE").param("id", thread)
                 .query(Long.class).optional();
         if (found.isEmpty()) {
             return;
         }
         State now = lock(found.get());
-        if (tags.fromDiscord(now.id, now.board, marks)) {
-            changed(now.id);
+        if (!db.sql("SELECT marks_dirty FROM forum_topics WHERE id = :id").param("id", now.id).query(Boolean.class).single()) {
+            if (tags.fromDiscord(now.id, now.board, marks)) {
+                changed(now.id);
+            }
+            read(now, marks);
         }
-        if (db.sql("UPDATE forum_topics SET title = :title, closed = :closed, changed_at = now(), close_state = CASE WHEN :closed AND close_state = 'ASKED' THEN 'CLOSED' "
-                        + "ELSE close_state END WHERE id = :id AND (title <> :title OR closed <> :closed)").param("title", filter.mask(cut(title.strip(), TITLE)))
+        if (db.sql("UPDATE forum_topics SET title = :title, closed = :closed, changed_at = now(), close_state = CASE WHEN :closed AND close_state = 'ASKED' THEN 'CLOSED' WHEN NOT :closed AND close_state = 'CLOSED' THEN 'OPEN' "
+                        + "ELSE close_state END WHERE id = :id AND NOT dirty AND (title <> :title OR closed <> :closed)").param("title", filter.mask(cut(title.strip(), TITLE)))
                 .param("closed", closed).param("id", now.id).update() > 0 && closed) {
             // Eine offene Frage nach dem Schließen ist damit beantwortet.
+            events.publishEvent(new ForumChanged());
+        }
+    }
+
+    /** Kennt das Web alle Tags dieses Beitrags, darf es sie ab jetzt überschreiben. */
+    private void read(State topic, List<Long> marks) {
+        if (tags.known(topic.board, marks)) {
+            db.sql("UPDATE forum_topics SET marks_read = true WHERE id = :id AND NOT marks_read").param("id", topic.id).update();
+        }
+    }
+
+    /** Jemand hat auf Discord die Frage mit den Knöpfen gelöscht. Dann ist sie zurückgezogen. */
+    @Transactional
+    public void questionDeleted(long message) {
+        if (db.sql("UPDATE forum_topics SET close_shown = 'WITHDRAWN', close_state = 'WITHDRAWN', close_message = NULL, changed_at = now() "
+                + "WHERE close_message = :id AND close_state = 'ASKED' AND close_shown = 'ASKED'").param("id", message).update() > 0) {
             events.publishEvent(new ForumChanged());
         }
     }

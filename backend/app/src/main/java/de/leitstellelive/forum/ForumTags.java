@@ -30,6 +30,13 @@ public class ForumTags {
     public static final int NAME = 20;
     /** Genau ein Zeichen, wie man es sieht: Flaggen, Hautfarben und verbundene Emojis bestehen aus mehreren. */
     private static final Pattern SINGLE = Pattern.compile("\\X");
+    /** Womit ein Emoji unterhalb der eigentlichen Emoji-Blöcke beginnen kann. Pfeile, Währungen und Zahlen im Kreis sehen ähnlich aus, Discord lehnt sie ab. */
+    private static final Pattern OLD = Pattern.compile("[\u00A9\u00AE\u203C\u2049\u2122\u2139\u2194-\u2199\u21A9\u21AA\u231A\u231B\u2328\u23CF\u23E9-\u23F3\u23F8-\u23FA\u24C2"
+            + "\u25AA\u25AB\u25B6\u25C0\u25FB-\u25FE\u2600-\u2604\u260E\u2611\u2614\u2615\u2618\u261D\u2620\u2622\u2623\u2626\u262A\u262E\u262F\u2638-\u263A\u2640\u2642"
+            + "\u2648-\u2653\u265F\u2660\u2663\u2665\u2666\u2668\u267B\u267E\u267F\u2692-\u2697\u2699\u269B\u269C\u26A0\u26A1\u26A7\u26AA\u26AB\u26B0\u26B1\u26BD\u26BE"
+            + "\u26C4\u26C5\u26C8\u26CE\u26CF\u26D1\u26D3\u26D4\u26E9\u26EA\u26F0-\u26F5\u26F7-\u26FA\u26FD\u2702\u2705\u2708-\u270D\u270F\u2712\u2714\u2716\u271D\u2721\u2728"
+            + "\u2733\u2734\u2744\u2747\u274C\u274E\u2753-\u2755\u2757\u2763\u2764\u2795-\u2797\u27A1\u27B0\u27BF\u2934\u2935\u2B05-\u2B07\u2B1B\u2B1C\u2B50\u2B55\u3030\u303D"
+            + "\u3297\u3299].*");
 
     /**
      * @param team   vergibt nur das Team
@@ -95,7 +102,7 @@ public class ForumTags {
      *
      * @param wanted     {@code null} für keine
      * @param moderates  sonst bleiben die Markierungen des Teams, wie sie sind
-     * @param required   das Thema entsteht gerade, dann gilt die Pflicht des Bereichs
+     * @param required   das Thema entsteht gerade, dann gilt die Pflicht des Bereichs. Sonst darf nur ohne bleiben, was schon ohne war
      * @return ob sich etwas geändert hat
      */
     boolean set(long topic, long board, List<Long> wanted, boolean moderates, boolean required) {
@@ -114,7 +121,7 @@ public class ForumTags {
         if (after.size() > PER_TOPIC) {
             throw ApiException.badRequest("Mehr als " + PER_TOPIC + " Markierungen je Thema sind nicht möglich.");
         }
-        if (required && after.isEmpty() && known.values().stream().anyMatch(t -> moderates || !t.team)
+        if ((required || !before.isEmpty()) && after.isEmpty() && known.values().stream().anyMatch(t -> moderates || !t.team)
                 && db.sql("SELECT tag_required FROM forum_boards WHERE id = :id").param("id", board).query(Boolean.class).single()) {
             throw ApiException.badRequest("Wähle in diesem Bereich mindestens eine Markierung.");
         }
@@ -145,6 +152,29 @@ public class ForumTags {
         Set<Long> after = rows(board).stream().filter(r -> !r.gone && (r.remote == null ? before.contains(r.id) : remote.contains(r.remote))).map(Row::id)
                 .collect(Collectors.toCollection(LinkedHashSet::new));
         return replace(topic, before, after);
+    }
+
+    /** Ob das Web alle diese Tags eines Kanals schon kennt. */
+    boolean known(long board, List<Long> remote) {
+        return rows(board).stream().map(Row::remote).collect(Collectors.toSet()).containsAll(remote);
+    }
+
+    /**
+     * Der Beitrag hatte auf Discord schon Tags, bevor das Web sie kannte. Sie kommen zu denen dazu, die im Web gewählt sind.
+     *
+     * @throws IllegalStateException die Tags des Kanals sind noch nicht abgeglichen
+     */
+    @Transactional
+    public void join(long topic, long board, List<Long> remote) {
+        db.sql("SELECT id FROM forum_topics WHERE id = :id FOR UPDATE").param("id", topic).query(Long.class).single();
+        if (!known(board, remote)) {
+            throw new IllegalStateException("Die Markierungen des Kanals sind noch nicht abgeglichen.");
+        }
+        Set<Long> before = ofTopic(topic).stream().map(Tag::id).collect(Collectors.toSet());
+        Set<Long> after = new LinkedHashSet<>(before);
+        rows(board).stream().filter(r -> !r.gone && r.remote != null && remote.contains(r.remote) && after.size() < PER_TOPIC).forEach(r -> after.add(r.id));
+        replace(topic, before, after);
+        db.sql("UPDATE forum_topics SET marks_read = true, changed_at = now() WHERE id = :id").param("id", topic).update();
     }
 
     /** Die Markierungen eines Themas, die es auch auf Discord gibt, mit ihrer Kennung dort. */
@@ -189,13 +219,12 @@ public class ForumTags {
     /** Discord lehnt sonst die ganze Liste ab. */
     static boolean emoji(String text) {
         int first = text.codePointAt(0);
-        return text.length() <= 32 && SINGLE.matcher(text).matches() && !Character.isWhitespace(first)
-                && (text.indexOf('\u20E3') > 0 || first >= 0x203C && !Character.isLetter(first) && !Character.isIdeographic(first) || first == 0xA9 || first == 0xAE);
+        return text.length() <= 32 && SINGLE.matcher(text).matches() && (text.indexOf('\u20E3') > 0 || OLD.matcher(text).matches() || first >= 0x1F000 && first <= 0x1FAFF);
     }
 
-    /** @param drafts geprüft, in der gewünschten Reihenfolge */
+    /** @param drafts geprüft, in der gewünschten Reihenfolge @param seen was beim Bearbeiten zu sehen war, {@code null} prüft nur, ob es alle noch gibt */
     @Transactional
-    public void save(long board, List<Draft> drafts, boolean required) {
+    public void save(long board, List<Draft> drafts, List<Tag> seen, boolean required) {
         // Wie überall kommt das Thema zuerst, sonst warten zwei Änderungen aufeinander.
         db.sql("SELECT id FROM forum_topics WHERE board_id = :board ORDER BY id FOR UPDATE").param("board", board).query(Long.class).list();
         List<Row> rows = rows(board).stream().filter(r -> !r.gone).toList();
@@ -203,7 +232,7 @@ public class ForumTags {
         if (drafts != null) {
             Map<Long, Row> known = rows.stream().collect(Collectors.toMap(Row::id, Function.identity()));
             Set<Long> kept = drafts.stream().map(Draft::id).filter(Objects::nonNull).collect(Collectors.toSet());
-            if (!known.keySet().containsAll(kept)) {
+            if (!known.keySet().containsAll(kept) || seen != null && !seen.equals(ofBoard(board))) {
                 throw ApiException.conflict("Die Markierungen haben sich inzwischen geändert. Lade die Seite neu.");
             }
             List<Tag> before = ofBoard(board);
@@ -350,7 +379,7 @@ public class ForumTags {
 
     /** Die Themen mit dieser Markierung konnten sie auf Discord bisher nicht zeigen. */
     private void dirty(long tag) {
-        db.sql("UPDATE forum_topics SET dirty = true WHERE discord_thread IS NOT NULL AND deleted_at IS NULL AND id IN (SELECT topic_id FROM forum_topic_tags WHERE tag_id = :tag)")
+        db.sql("UPDATE forum_topics SET dirty = true, marks_dirty = true WHERE discord_thread IS NOT NULL AND deleted_at IS NULL AND id IN (SELECT topic_id FROM forum_topic_tags WHERE tag_id = :tag)")
                 .param("tag", tag).update();
     }
 

@@ -29,7 +29,7 @@ public class ForumBoards {
      * @param tags        Markierungen in ihrer Reihenfolge, {@code null} lässt sie, wie sie sind
      * @param tagRequired {@code null} lässt es, wie es ist
      */
-    public record Draft(String name, String description, boolean teamOnly, boolean synced, String channel, List<ForumTags.Draft> tags, Boolean tagRequired) {
+    public record Draft(String name, String description, boolean teamOnly, boolean synced, String channel, List<ForumTags.Draft> tags, Boolean tagRequired, List<ForumTags.Tag> tagsBefore) {
     }
 
     /** Was auf Discord fehlt. {@code b} ist der Bereich. Einen dort gelöschten ersten Beitrag kann der Bot nicht ersetzen, der zählt nicht. */
@@ -74,7 +74,7 @@ public class ForumBoards {
         if (!channel.matches("\\d{0,20}")) {
             throw ApiException.badRequest("Diesen Kanal gibt es nicht.");
         }
-        return new Draft(name, description, draft.teamOnly, draft.synced, channel, ForumTags.check(draft.tags), draft.tagRequired);
+        return new Draft(name, description, draft.teamOnly, draft.synced, channel, ForumTags.check(draft.tags), draft.tagRequired, draft.tagsBefore);
     }
 
     @Transactional
@@ -87,7 +87,7 @@ public class ForumBoards {
                         + "(SELECT coalesce(max(position), 0) + 1 FROM forum_boards)) RETURNING id").param("name", draft.name).param("description", draft.description)
                 .param("team", draft.teamOnly).param("synced", draft.synced).query(Long.class).single();
         assign(id, draft.channel);
-        tags.save(id, draft.tags, Boolean.TRUE.equals(draft.tagRequired));
+        tags.save(id, draft.tags, null, Boolean.TRUE.equals(draft.tagRequired));
         events.publishEvent(new ForumChanged());
         return get(id);
     }
@@ -96,6 +96,8 @@ public class ForumBoards {
     public Board save(long id, Draft entered) {
         Draft draft = check(entered);
         Board before = get(id);
+        // Wie überall kommen die Themen vor dem Bereich.
+        db.sql("SELECT id FROM forum_topics WHERE board_id = :board ORDER BY id FOR UPDATE").param("board", id).query(Long.class).list();
         db.sql("UPDATE forum_boards SET name = :name, description = :description, team_only = :team, synced = :synced, discord_error = NULL, "
                         + "discord_resumed = discord_resumed OR NOT synced AND :synced, discord_stale = discord_stale OR name <> :name OR description <> :description OR team_only <> :team WHERE id = :id")
                 .param("name", draft.name).param("description", draft.description).param("team", draft.teamOnly).param("synced", draft.synced).param("id", id).update();
@@ -103,7 +105,7 @@ public class ForumBoards {
             unlink(id);
             assign(id, draft.channel);
         }
-        tags.save(id, draft.tags, draft.tagRequired == null ? before.tagRequired : draft.tagRequired);
+        tags.save(id, draft.tags, draft.tagsBefore, draft.tagRequired == null ? before.tagRequired : draft.tagRequired);
         db.sql("UPDATE forum_topics SET discord_retry = NULL WHERE board_id = :id").param("id", id).update();
         events.publishEvent(new ForumChanged());
         return get(id);
