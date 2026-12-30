@@ -857,7 +857,7 @@ export const useGame = defineStore('game', () => {
     }
   }
 
-  /** Der gemeinsame Raum einer globalen Lage hat gerade geöffnet. Oben im Spiel steht dazu ein Hinweis, siehe StagingNotice. */
+  /** Der gemeinsame Raum einer globalen Lage hat gerade geöffnet oder ruft zum Sammeln auf, siehe StagingNotice und StagingCall. */
   function announceArea(area: StagingArea) {
     if (me.value?.social || me.value?.practice) return
     toast(`„${area.name}“ ist offen. Alarmiere jetzt Fahrzeuge dorthin.`, 'success')
@@ -941,10 +941,17 @@ export const useGame = defineStore('game', () => {
           break
         }
         if (comingAreas.value.delete(event.data.id)) triggerRef(comingAreas)
-        // Ein globaler Raum öffnet sich für alle, auch mitten im Spiel.
-        if (!event.data.userId && !stagingAreas.value.has(event.data.id)) announceArea(event.data)
+        // Ein globaler Raum öffnet sich für alle, auch mitten im Spiel. Zu einer geplanten Lage meldet sich `staging.announced`.
+        if (!event.data.userId && (!event.data.startsAt || event.data.missionIds.length) && !stagingAreas.value.has(event.data.id)) announceArea(event.data)
         stagingAreas.value.set(event.data.id, event.data)
         triggerRef(stagingAreas)
+        break
+      case 'staging.announced':
+        // Auch wenn der Raum schon lange offen ist.
+        if (comingAreas.value.delete(event.data.id)) triggerRef(comingAreas)
+        stagingAreas.value.set(event.data.id, event.data)
+        triggerRef(stagingAreas)
+        announceArea(event.data)
         break
       case 'containers.updated':
         containers.value = new Map(event.data.map((c) => [c.id, c]))

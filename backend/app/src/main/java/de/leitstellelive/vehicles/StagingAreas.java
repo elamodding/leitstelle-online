@@ -8,6 +8,7 @@ import java.sql.Types;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.IntStream;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
@@ -19,11 +20,12 @@ public class StagingAreas {
      * @param userId   Ersteller, {@code null} beim globalen Raum für alle
      * @param opensAt  ab dann nimmt er Fahrzeuge auf
      * @param startsAt Beginn der nächsten geplanten globalen Lage, für die er da ist, sonst {@code null}
+     * @param calls für diese geplanten Lagen ist schon zum Sammeln aufgerufen, die nächste zuerst
      * @param missionIds laufende globale Lagen, für die er da ist
      * @param keep     ein globaler, der auch ohne Lage stehen bleibt
      */
     public record Area(long id, Long userId, String name, String address, double lat, double lon, Instant opensAt, Instant startsAt,
-                       List<Long> missionIds, boolean keep) {
+                       List<Call> calls, List<Long> missionIds, boolean keep) {
 
         public boolean global() {
             return userId == null;
@@ -47,9 +49,21 @@ public class StagingAreas {
             SELECT s.id, s.user_id, s.name, s.address, ST_Y(s.geom::geometry) AS lat, ST_X(s.geom::geometry) AS lon, s.opens_at, s.keep,
                    (SELECT min(d.run_at) FROM staging_links l JOIN deployments d ON d.id = l.deployment_id
                     WHERE l.staging_id = s.id AND l.mission_id IS NULL) AS run_at,
+                   ARRAY(SELECT d.id FROM staging_links l JOIN deployments d ON d.id = l.deployment_id
+                    WHERE l.staging_id = s.id AND l.mission_id IS NULL AND l.announced_at IS NOT NULL ORDER BY d.run_at, d.id) AS calls,
+                   ARRAY(SELECT floor(extract(epoch FROM d.run_at) * 1000)::bigint FROM staging_links l JOIN deployments d ON d.id = l.deployment_id
+                    WHERE l.staging_id = s.id AND l.mission_id IS NULL AND l.announced_at IS NOT NULL ORDER BY d.run_at, d.id) AS call_starts,
                    ARRAY(SELECT l.mission_id FROM staging_links l WHERE l.staging_id = s.id AND l.mission_id IS NOT NULL ORDER BY l.id) AS missions
             FROM staging_areas s
             """;
+
+    /** Eine geplante Lage, für die sich schon alle sammeln. */
+    public record Call(long id, Instant startsAt) {
+    }
+
+    private static List<Call> calls(Long[] ids, Long[] starts) {
+        return IntStream.range(0, ids.length).mapToObj(i -> new Call(ids[i], Instant.ofEpochMilli(starts[i]))).toList();
+    }
 
     private final JdbcClient db;
 
@@ -124,6 +138,13 @@ public class StagingAreas {
                 .param("deployment", deploymentId, Types.BIGINT).param("mission", missionId, Types.BIGINT).update();
     }
 
+    /** Ruft für diese geplante Lage zum Sammeln auf. @return ihr Raum, leer, wenn sie abgesagt ist, schon läuft oder schon aufgerufen hat */
+    public Optional<Long> announce(long deploymentId) {
+        return db.sql("UPDATE staging_links SET announced_at = now() WHERE deployment_id = :id AND mission_id IS NULL AND announced_at IS NULL "
+                        + "AND EXISTS (SELECT 1 FROM deployments d WHERE d.id = :id AND d.state = 'PLANNED') RETURNING staging_id")
+                .param("id", deploymentId).query(Long.class).optional();
+    }
+
     /** Die geplante Lage hat begonnen. @return ihr Raum */
     public Optional<Long> attach(long deploymentId, long missionId) {
         return db.sql("UPDATE staging_links SET mission_id = :mission WHERE deployment_id = :id RETURNING staging_id").param("mission", missionId)
@@ -190,6 +211,6 @@ public class StagingAreas {
     private static Area map(ResultSet rs, int row) throws SQLException {
         return new Area(rs.getLong("id"), Sql.nullableLong(rs, "user_id"), rs.getString("name"), rs.getString("address"),
                 rs.getDouble("lat"), rs.getDouble("lon"), Sql.instant(rs, "opens_at"), Sql.instant(rs, "run_at"),
-                List.of((Long[]) rs.getArray("missions").getArray()), rs.getBoolean("keep"));
+                calls((Long[]) rs.getArray("calls").getArray(), (Long[]) rs.getArray("call_starts").getArray()), List.of((Long[]) rs.getArray("missions").getArray()), rs.getBoolean("keep"));
     }
 }

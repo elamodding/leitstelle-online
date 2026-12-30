@@ -180,7 +180,8 @@ sudo leitstelle-live update /root/leitstelle-live-installer-<version>.run
 
 Ablauf: Datenbank sichern, neue Version nach `releases/` kopieren, Symlink `current` umstellen,
 systemd-Units und Nginx-Einbindung erneuern, bei geändertem Routing-Format den Graphen neu berechnen
-(das Spiel steht währenddessen), Dienste neu starten, Gesundheitsprüfung.
+(das Spiel steht währenddessen), Dienste neu starten, Gesundheitsprüfung. Auf das Spiel wartet der Installer bis zu 10 Minuten,
+jede Prüfung versucht er mehrmals. Scheitert das Update, nennt die Meldung am Ende den Grund.
 
 Beim ersten Update auf 0.21.0 oder neuer lädt der Installer danach noch einmal die OSM-Daten und liest daraus Straßen und
 Hausnummern für die Adresssuche und die Krankenhäuser. Das Spiel läuft schon wieder, plane für Deutschland trotzdem

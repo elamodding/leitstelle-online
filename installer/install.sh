@@ -17,6 +17,9 @@ ETC=/etc/leitstelle-live
 DATA=/var/lib/leitstelle-live
 LOGS=/var/log/leitstelle-live
 IMPORT_LOG="$LOGS/import.log"
+# Woran das laufende Update scheitert, siehe reason.
+REASONS="$LOGS/update-grund"
+UPDATING=false
 TASKS=/var/lib/leitstelle-live-tasks
 ROUTING="$DATA/routing"
 ENV_FILE="$ETC/.env"
@@ -70,8 +73,10 @@ overall() {
 ok() { echo "  ${GREEN}✓${OFF} $*"; }
 info() { echo "  $*"; }
 warn() { echo "  ${YELLOW}! $*${OFF}"; WARNINGS+=("$*"); }
-die() { trap - ERR; echo "${RED}FEHLER: $*${OFF}" >&2; exit 1; }
+die() { trap - ERR; reason "$*"; echo "${RED}FEHLER: $*${OFF}" >&2; exit 1; }
 on_error() {
+  # Der eigentliche Grund steht dann schon da, zum Beispiel aus der Gesundheitsprüfung.
+  [[ -s $REASONS ]] || reason "Schritt „$2“ in Zeile $1."
   echo "${RED}FEHLER in Zeile $1: $2${OFF}" >&2
   echo "Vollständiges Protokoll: $LOGS/install.log. Nach der Behebung kannst du denselben Befehl erneut ausführen." >&2
 }
@@ -906,21 +911,59 @@ setup_maintenance_jobs() {
   ok "Tägliches Backup um 04:17 Uhr, 14 Tage Aufbewahrung in /var/backups/leitstelle-live"
 }
 
+# Bis zu 10 Minuten: Sind beim Neustart viele Spieler online, verbinden sich alle zugleich neu und holen Fahrten nach.
+# Stürzt das Spiel dabei immer wieder ab, etwa an einer Migration, steht das schon vorher fest.
 wait_for_health() {
-  local i began=$SECONDS
-  for ((i = 0; i < 90; i++)); do
-    if curl -fsS -m 5 -o /dev/null http://127.0.0.1:8080/api/health 2>/dev/null; then live_line ''; return 0; fi
+  local began=$SECONDS crashes before
+  before=$(systemctl show -p NRestarts --value leitstelle-live 2>/dev/null) || true
+  while ((SECONDS - began < 600)); do
+    if curl -fsS -m 20 -o /dev/null http://127.0.0.1:8080/api/health 2>/dev/null; then live_line ''; return 0; fi
+    crashes=$(systemctl show -p NRestarts --value leitstelle-live 2>/dev/null) || true
+    crashes=$((${crashes:-0} - ${before:-0}))
+    if ((crashes >= 4)); then
+      live_line ''
+      reason "Das Spiel ist beim Start ${crashes}-mal abgestürzt."
+      return 1
+    fi
     live_line "  Das Spiel startet, seit $(duration $((SECONDS - began)))"
     sleep 2
   done
   live_line ''
+  reason "Das Spiel war nach 10 Minuten nicht bereit: $(curl -sS -m 20 http://127.0.0.1:8080/api/health 2>&1 | tr -d '\n' | cut -c1-200)"
   return 1
+}
+
+# Merkt sich, woran das Update scheitert. Eine Datei, weil die Schritte in einer Subshell laufen.
+reason() { ! $UPDATING || echo "$*" >> "$REASONS"; }
+
+# Versucht eine Prüfung mehrmals. Kurz nach dem Start ist das Spiel oft noch ausgelastet, ein Aussetzer ist kein Fehlschlag.
+# Alle Prüfungen teilen sich die Zeit bis CHECK_UNTIL, jede läuft mindestens einmal.
+patiently() { # BEFEHL...
+  while true; do
+    if "$@"; then return 0; fi
+    ((SECONDS < CHECK_UNTIL)) || return 1
+    sleep 5
+  done
+}
+
+# Erst ganz laden, dann suchen: Hinter einer Pipe bräche grep -q den Abruf beim ersten Treffer ab.
+page_has() { # TEXT CURL-ARGUMENTE...
+  local text=$1 body
+  shift
+  body=$(curl -f "$@" 2>/dev/null) || return 1
+  [[ $body == *"$text"* ]]
+}
+
+socket_guarded() { # CURL-ARGUMENTE...
+  SOCKET_CODE=$(curl "$@" --http1.1 -o /dev/null -w '%{http_code}' -H 'Connection: Upgrade' -H 'Upgrade: websocket' \
+    -H 'Sec-WebSocket-Version: 13' -H 'Sec-WebSocket-Key: dGVzdHRlc3R0ZXN0dGVzdA==' 2>/dev/null) || true
+  [[ $SOCKET_CODE == 401 ]]
 }
 
 start_services() {
   step "Dienste starten"
   systemctl restart "${SERVICES[@]}"
-  info "Warte auf das Spiel-Backend (bis zu 3 Minuten) ..."
+  info "Warte auf das Spiel-Backend (meist unter 3, höchstens 10 Minuten) ..."
   if ! wait_for_health; then
     journalctl -u leitstelle-live -u leitstelle-live-routing -n 40 --no-pager || true
     return 1
@@ -931,7 +974,7 @@ start_services() {
 # Prüft den Weg, den auch Spieler nehmen: über Nginx.
 check_health() {
   step "Gesundheitsprüfung"
-  local url target code failed=false
+  local url target code problem failed=false SOCKET_CODE='' CHECK_UNTIL=$((SECONDS + 180))
   url=$(base_url)
   target=127.0.0.1
   local host=${url#*://} curl_opts=(-sS -m 15)
@@ -941,22 +984,19 @@ check_health() {
   else
     for code in 80 443; do curl_opts+=(--resolve "$host:$code:$target"); done
   fi
-  if curl "${curl_opts[@]}" -f "$url/api/health" | grep -q '"status":"ok"'; then ok "API über $url erreichbar"
-  else warn "Die API ist über Nginx nicht erreichbar."; failed=true; fi
-  if curl "${curl_opts[@]}" -f "$url/" | grep -q 'id="app"'; then ok "Frontend wird ausgeliefert"
-  else warn "Das Frontend wird nicht ausgeliefert."; failed=true; fi
+  if patiently page_has '"status":"ok"' "${curl_opts[@]}" "$url/api/health"; then ok "API über $url erreichbar"
+  else warn "Die API ist über Nginx nicht erreichbar."; reason "Die API ist über Nginx nicht erreichbar."; failed=true; fi
+  if patiently page_has 'id="app"' "${curl_opts[@]}" "$url/"; then ok "Frontend wird ausgeliefert"
+  else warn "Das Frontend wird nicht ausgeliefert."; reason "Das Frontend wird nicht ausgeliefert."; failed=true; fi
   # Ohne Anmeldung muss der WebSocket-Endpunkt mit 401 antworten.
-  code=$(curl "${curl_opts[@]}" --http1.1 -o /dev/null -w '%{http_code}' -H 'Connection: Upgrade' -H 'Upgrade: websocket' \
-    -H 'Sec-WebSocket-Version: 13' -H 'Sec-WebSocket-Key: dGVzdHRlc3R0ZXN0dGVzdA==' "$url/ws" || true)
-  if [[ $code == 401 ]]; then ok "WebSocket-Endpunkt erreichbar (verlangt Anmeldung)"
-  else warn "WebSocket-Endpunkt antwortet mit $code statt 401."; failed=true; fi
+  if patiently socket_guarded "${curl_opts[@]}" "$url/ws"; then ok "WebSocket-Endpunkt erreichbar (verlangt Anmeldung)"
+  else problem="WebSocket-Endpunkt antwortet mit ${SOCKET_CODE:-nichts} statt 401."; warn "$problem"; reason "$problem"; failed=true; fi
   if [[ $(sql -d "$DB" -c 'SELECT bool_and(success) FROM flyway_schema_history') == t ]]; then
     ok "Datenbank-Migrationen vollständig"
-  else warn "Nicht alle Datenbank-Migrationen waren erfolgreich."; failed=true; fi
+  else warn "Nicht alle Datenbank-Migrationen waren erfolgreich."; reason "Nicht alle Datenbank-Migrationen waren erfolgreich."; failed=true; fi
   if [[ $OSM_URL == "$GERMANY_URL" ]]; then
-    if curl -fsS -m 20 'http://127.0.0.1:8990/route?fromLat=52.5200&fromLon=13.4050&toLat=52.3906&toLon=13.0645' |
-      grep -q '"timeMs"'; then ok "Testroute Berlin → Potsdam berechnet"
-    else warn "Die Testroute Berlin → Potsdam ist fehlgeschlagen."; failed=true; fi
+    if patiently page_has '"timeMs"' -sS -m 30 'http://127.0.0.1:8990/route?fromLat=52.5200&fromLon=13.4050&toLat=52.3906&toLon=13.0645'; then ok "Testroute Berlin → Potsdam berechnet"
+    else warn "Die Testroute Berlin → Potsdam ist fehlgeschlagen."; reason "Die Testroute Berlin → Potsdam ist fehlgeschlagen."; failed=true; fi
   fi
   ! $failed
 }
@@ -1048,7 +1088,10 @@ run_update() {
   printf 'previous=%q\nold_rank=%q\nbackup=%q\n' "$previous" "$old_rank" "$backup" > "$UPDATE_STATE"
   # Bei Strg+C oder abgebrochener SSH-Verbindung endet nur der laufende Schritt, danach folgt das Rollback.
   trap : INT TERM HUP
+  rm -f "$REASONS"
+  UPDATING=true
   guarded apply_update
+  UPDATING=false
   trap '' INT TERM HUP
   if ((RESULT == 0)); then
     rm -f "$UPDATE_STATE"
@@ -1060,9 +1103,11 @@ run_update() {
     show_warnings
     return
   fi
-  local failed=$VERSION
+  local failed=$VERSION why
+  why=$(paste -sd' ' "$REASONS" 2> /dev/null | cut -c1-500 | iconv -c -f UTF-8 -t UTF-8) || true
+  rm -f "$REASONS"
   rollback "$previous" "$old_rank" "$backup"
-  die "Das Update auf $failed ist fehlgeschlagen. Version $VERSION läuft wieder. Details: $LOGS/install.log"
+  die "Das Update auf $failed ist fehlgeschlagen${why:+. Grund: ${why%.}}. Version $VERSION läuft wieder. Details: $LOGS/install.log"
 }
 
 # Ab hier gibt es kein Zurück mehr zur vorigen Version.

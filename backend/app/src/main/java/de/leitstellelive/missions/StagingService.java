@@ -5,6 +5,7 @@ import de.leitstellelive.content.Catalog;
 import de.leitstellelive.core.ApiException;
 import de.leitstellelive.core.GameEvents.MissionDeleted;
 import de.leitstellelive.core.GameEvents.MissionFinished;
+import de.leitstellelive.core.GameEvents.StagingAnnounced;
 import de.leitstellelive.core.GameEvents.StagingChanged;
 import de.leitstellelive.core.GameEvents.VehicleChanged;
 import de.leitstellelive.core.GameSettings;
@@ -68,6 +69,7 @@ public class StagingService {
     }
 
     private static final String OPEN_JOB = "staging.open";
+    private static final String ANNOUNCE_JOB = "staging.announce";
     private static final String CLOSE_JOB = "staging.close";
     private static final String ENGAGE_JOB = "staging.engage";
     static final String FOLLOW_JOB = "staging.follow";
@@ -360,6 +362,7 @@ public class StagingService {
     @Transactional(propagation = Propagation.MANDATORY)
     void prepare(long deploymentId, String name, Location place, Instant start) {
         areas.link(open(name, place, opening(start), false), deploymentId, null);
+        gather(deploymentId, start);
     }
 
     /** Die geplante Lage nutzt einen Raum, den es schon gibt. */
@@ -370,6 +373,18 @@ public class StagingService {
         Instant opens = opening(start);
         areas.openBy(id, opens);
         announce(id, opens);
+        gather(deploymentId, start);
+    }
+
+    /**
+     * Ruft alle zum Sammeln auf, wenn die Vorlaufzeit der Lage beginnt. Das hängt an der Lage und nicht am Raum: Einer, der
+     * schon offen steht, öffnet nicht noch einmal. Ohne Vorlaufzeit meldet sich die Lage selbst.
+     */
+    private void gather(long deploymentId, Instant start) {
+        Instant at = opening(start);
+        if (at.isBefore(start)) {
+            jobs.schedule(ANNOUNCE_JOB, deploymentId, at);
+        }
     }
 
     void requireGlobal(long id) {
@@ -559,6 +574,30 @@ public class StagingService {
         @Override
         public Instant run(long id) {
             events.publishEvent(new StagingChanged(null, id));
+            return null;
+        }
+    }
+
+    @Component
+    static class AnnounceHandler implements JobHandler {
+
+        private final StagingAreas areas;
+        private final ApplicationEventPublisher events;
+
+        AnnounceHandler(StagingAreas areas, ApplicationEventPublisher events) {
+            this.areas = areas;
+            this.events = events;
+        }
+
+        @Override
+        public String type() {
+            return ANNOUNCE_JOB;
+        }
+
+        /** Eine abgesagte Lage hat keinen Raum mehr, eine begonnene hat sich schon selbst gemeldet. */
+        @Override
+        public Instant run(long deploymentId) {
+            areas.announce(deploymentId).ifPresent(id -> events.publishEvent(new StagingAnnounced(id)));
             return null;
         }
     }

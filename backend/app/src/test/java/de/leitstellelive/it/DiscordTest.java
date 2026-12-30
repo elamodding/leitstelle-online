@@ -80,7 +80,7 @@ class DiscordTest extends AdminFixtures {
     private void clearAll() {
         // Eine offene globale Lage stünde auch in den Einsatzlisten anderer Tests.
         db.sql("UPDATE missions SET state = 'EXPIRED', finished_at = now() WHERE global AND state = 'OPEN'").update();
-        for (String table : List.of("moderation_news", "discord_alliance_members", "discord_alliances", "discord_settings", "discord_objects", "discord_tickets", "discord_posts",
+        for (String table : List.of("moderation_news", "team_applications", "discord_alliance_members", "discord_alliances", "discord_settings", "discord_objects", "discord_tickets", "discord_posts",
                 "discord_links", "discord_link_codes", "discord_game_tickets", "discord_incidents", "tickets", "discord_leftovers",
                 "discord_members", "discord_rooms", "discord_quiz", "discord_alarms", "discord_giveaways", "discord_questions", "discord_link_rewards", "weekly_codes", "external_logins", "email_bonus_subjects")) {
             db.sql("DELETE FROM " + table).update();
@@ -387,8 +387,9 @@ class DiscordTest extends AdminFixtures {
         }
     }
 
+    /** Auch wenn mehrere Lagen denselben Raum nutzen und er schon lange offen ist. */
     @Test
-    void theOpeningOfTheSharedAreaIsAnnouncedOnce() {
+    void everyPlannedGlobalMissionIsAnnouncedOnceWhenItsAreaOpens() {
         connect();
         setup();
         settings.set("global.stagingHours", 2);
@@ -398,19 +399,41 @@ class DiscordTest extends AdminFixtures {
         plan.put("at", java.time.Instant.now().plusSeconds(3 * 3600).toString());
         ok(owner.post(ADMIN + "/deployments", plan));
         round();
-        assertThat(posts("großschadenslagen").toString()).as("noch zu").doesNotContain("Bereitstellungsraum offen");
-        db.sql("UPDATE staging_areas SET opens_at = now() WHERE user_id IS NULL").update();
+        assertThat(opened()).as("noch zu").isEmpty();
+        db.sql("UPDATE staging_areas SET opens_at = now(), keep = true WHERE user_id IS NULL").update();
+        announceNow(1);
         round();
         round();
-        assertThat(posts("großschadenslagen").stream().filter(m -> m.toString().contains("Bereitstellungsraum offen"))).singleElement()
-                .satisfies(m -> assertThat(m.toString()).contains("beginnt <t:"));
-        // Bleibt der Raum nach der Lage stehen, öffnet er nicht noch einmal.
-        db.sql("UPDATE staging_areas SET keep = true WHERE user_id IS NULL").update();
+        assertThat(opened()).singleElement().satisfies(m -> assertThat(m.toString()).contains("beginnt <t:", "<@&"));
+
+        // Dieselbe Fläche für die nächste Lage: Sie steht schon offen, gemeldet wird trotzdem.
+        plan.remove("staging");
+        plan.put("stagingId", db.sql("SELECT id FROM staging_areas WHERE user_id IS NULL").query(Long.class).single());
+        plan.put("at", java.time.Instant.now().plusSeconds(5 * 3600).toString());
+        ok(owner.post(ADMIN + "/deployments", plan));
+        round();
+        assertThat(opened()).as("noch zu früh").hasSize(1);
+        announceNow(2);
+        round();
+        round();
+        assertThat(opened()).hasSize(2);
+
+        // Bleibt der Raum nach den Lagen stehen, öffnet er nicht noch einmal.
         db.sql("DELETE FROM staging_links").update();
         round();
-        assertThat(posts("großschadenslagen").stream().filter(m -> m.toString().contains("Bereitstellungsraum offen"))).hasSize(1);
+        assertThat(opened()).hasSize(2);
         db.sql("UPDATE deployments SET state = 'CANCELLED' WHERE state = 'PLANNED'").update();
         db.sql("DELETE FROM staging_areas WHERE user_id IS NULL").update();
+        settings.set("global.stagingHours", 12);
+    }
+
+    private List<?> opened() {
+        return posts("großschadenslagen").stream().filter(m -> m.toString().contains("Bereitstellungsraum offen")).toList();
+    }
+
+    private void announceNow(int expected) {
+        db.sql("UPDATE jobs SET run_at = now() WHERE type = 'staging.announce'").update();
+        eventually().until(() -> db.sql("SELECT count(*) FROM staging_links WHERE announced_at IS NOT NULL").query(Integer.class).single() == expected);
     }
 
     @Test

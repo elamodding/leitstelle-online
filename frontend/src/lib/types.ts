@@ -902,6 +902,8 @@ export interface StagingArea {
   opensAt: string
   /** Beginn der nächsten geplanten globalen Lage, für die er da ist. */
   startsAt?: string
+  /** Geplante Lagen, für die schon zum Sammeln aufgerufen ist. */
+  calls?: { id: number; startsAt: string }[]
   /** Laufende globale Lagen, für die er da ist. */
   missionIds: number[]
   /** Ein globaler, der auch ohne Lage stehen bleibt. */
@@ -2657,6 +2659,7 @@ export type LiveEvent =
   | { type: 'admin.notice'; at: string; data: { text: string } }
   | { type: 'inbox.updated'; at: string; data: { unread: number } }
   | { type: 'staging.updated'; at: string; data: StagingArea }
+  | { type: 'staging.announced'; at: string; data: StagingArea }
   | { type: 'staging.removed'; at: string; data: { id: number } }
   | { type: 'traffic.updated'; at: string; data: Obstacle[] }
   | { type: 'patrols.updated'; at: string; data: Patrols }

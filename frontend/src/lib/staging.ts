@@ -19,3 +19,11 @@ export function announcedAreas(areas: StagingArea[], now: number) {
     .map((area) => ({ area, startsAt: undefined, open: true, key: `${area.id}:lage${area.missionIds.at(-1)}` }))
   return [...coming, ...running]
 }
+
+/** Für diese Lage öffnet sich das Fenster mit dem Aufruf, einmal je Lage und Gerät. Wer später ins Spiel kommt, sieht es dann. */
+export function gathering(areas: StagingArea[], now: number, seen: number[]) {
+  return areas.filter((a) => a.userId === undefined && isOpen(a, now))
+    .flatMap((area) => (area.calls ?? []).map((call) => ({ area, ...call })))
+    .filter((c) => Date.parse(c.startsAt) > now && !seen.includes(c.id))
+    .sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt))[0]
+}

@@ -2,6 +2,13 @@
 
 Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 
+## 0.123.1
+
+- **Ankündigung globaler Lagen:** Der Bot meldet jede geplante Lage einmal im Kanal der Großschadenslagen, sobald ihre Vorlaufzeit beginnt („Bereitstellungsraum so viele Stunden vor Beginn offen“ in den Spieleinstellungen). Bisher meldete er nur das erste Öffnen eines Raums. Ein Raum, der dauerhaft steht und für mehrere Lagen dient, blieb deshalb stumm. Im Spiel öffnet sich dazu ein Fenster. Ohne Vorlaufzeit (0 Stunden) oder ohne Raum gibt es wie bisher nur die Meldung zum Beginn
+- **Schon geplante Lagen** werden nach dem Update ebenfalls angekündigt
+- **Updates zu Zeiten mit vielen Spielern:** Der Installer wartet bis zu 10 statt 3 Minuten auf das Spiel und wiederholt die Prüfungen danach bis zu 3 Minuten lang. Stürzt das Spiel beim Start viermal ab, bricht er sofort ab. Das gilt schon für das Update auf diese Version. Scheitert eins trotzdem, steht der Grund in der Meldung
+- **Migration V189** läuft automatisch
+
 ## 0.123.0
 
 - **Bewerbungen für das Team:** sind nach dem Update sofort möglich, ab 16 Jahren und mit 30 Tagen Wartezeit nach einer Entscheidung. Gesucht sind zu Beginn Support, Moderation, Inhalte, Grafik sowie Events und Community, „Technik“ ist vorbereitet, aber nicht offen. Alles ändert ihr unter „Bewerbungen“ → „Formular“

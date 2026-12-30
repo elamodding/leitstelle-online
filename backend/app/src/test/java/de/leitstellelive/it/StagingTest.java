@@ -7,6 +7,7 @@ import de.leitstellelive.routing.LatLon;
 import de.leitstellelive.users.Role;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -28,7 +29,7 @@ class StagingTest extends AdminFixtures {
     void reset() {
         db.sql("UPDATE missions SET state = 'EXPIRED', finished_at = now() WHERE global AND state = 'OPEN'").update();
         db.sql("DELETE FROM staging_areas WHERE user_id IS NULL").update();
-        db.sql("DELETE FROM jobs WHERE type IN ('staging.open', 'staging.close', 'deployment.start')").update();
+        db.sql("DELETE FROM jobs WHERE type IN ('staging.open', 'staging.close', 'staging.announce', 'deployment.start')").update();
         settings.set("staging.max", 3);
         settings.set("feature.staging", true);
         settings.set("global.stagingHours", 12);
@@ -391,6 +392,47 @@ class StagingTest extends AdminFixtures {
         assertThat(shown(client, area).get("startsAt").asText()).isNotEmpty();
         ok204(admin.send("DELETE", ADMIN + "/deployments/" + planned.body().get("id").asLong(), null, true));
         awaitGone(area);
+    }
+
+    /** Der Raum steht schon lange offen, zu jeder Lage braucht es trotzdem einen eigenen Aufruf. */
+    @Test
+    void everyPlannedMissionCallsForItselfEvenIfTheAreaIsAlreadyOpen() {
+        Client admin = admin(Role.ADMIN);
+        Client client = settled();
+        ok(admin.post(ADMIN + "/staging", Map.of("name", "Dauerhaft", "position", MUNICH)));
+        long area = db.sql("SELECT id FROM staging_areas WHERE user_id IS NULL").query(Long.class).single();
+        assertThat(shown(client, area).get("calls")).isEmpty();
+
+        Map<String, Object> later = global(Instant.now().plus(Duration.ofHours(20)), null);
+        later.put("stagingId", area);
+        Response planned = admin.post(ADMIN + "/deployments", later);
+        ok(planned);
+        assertThat(db.sql("SELECT run_at BETWEEN now() + interval '7 hours' AND now() + interval '9 hours' FROM jobs WHERE type = 'staging.announce'")
+                .query(Boolean.class).single()).as("zwölf Stunden vor dem Beginn").isTrue();
+        assertThat(shown(client, area).get("calls")).as("offen, aber noch zu früh").isEmpty();
+        db.sql("UPDATE jobs SET run_at = now() WHERE type = 'staging.announce'").update();
+        eventually().until(() -> shown(client, area).get("calls").size() == 1);
+
+        // Eine zweite, die früher beginnt, ruft selbst auf, und zwar sofort.
+        Map<String, Object> sooner = global(Instant.now().plus(Duration.ofHours(5)), null);
+        sooner.put("stagingId", area);
+        ok(admin.post(ADMIN + "/deployments", sooner));
+        eventually().until(() -> db.sql("SELECT count(*) FROM staging_links WHERE staging_id = :id AND announced_at IS NOT NULL").param("id", area)
+                .query(Integer.class).single() == 2);
+        JsonNode calls = shown(client, area).get("calls");
+        assertThat(calls).as("beide, die nächste zuerst").hasSize(2);
+        Instant next = Instant.parse(calls.get(0).get("startsAt").asText());
+        assertThat(next).isEqualTo(Instant.parse(shown(client, area).get("startsAt").asText()).truncatedTo(ChronoUnit.MILLIS))
+                .isBefore(calls.get(1).get("startsAt").asText());
+
+        // Eine abgesagte ruft niemanden mehr.
+        Map<String, Object> third = global(Instant.now().plus(Duration.ofHours(30)), null);
+        third.put("stagingId", area);
+        long cancelled = admin.post(ADMIN + "/deployments", third).body().get("id").asLong();
+        ok204(admin.send("DELETE", ADMIN + "/deployments/" + cancelled, null, true));
+        db.sql("UPDATE jobs SET run_at = now() WHERE type = 'staging.announce'").update();
+        eventually().until(() -> db.sql("SELECT count(*) FROM jobs WHERE type = 'staging.announce'").query(Integer.class).single() == 0);
+        db.sql("UPDATE deployments SET state = 'CANCELLED' WHERE state = 'PLANNED'").update();
     }
 
     @Test
