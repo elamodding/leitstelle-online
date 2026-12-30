@@ -2,6 +2,12 @@
 
 Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 
+## 0.120.0
+
+- **Geländestapler auf Tieflader:** Preis, Zugfahrzeuge und Ausbildung ändert ihr unter „Inhalte“. Der Umbau eines vorhandenen Staplers kostet den Unterschied zwischen den Preisen von Anhänger und Stapler
+- **Ruhigeres Protokoll:** Trennt ein Browser die Verbindung, etwa beim Neuladen, steht das nicht mehr als „Unerwarteter Fehler“ im Protokoll. Was dort jetzt noch so heißt, solltet ihr euch ansehen
+- **Migration V185** gibt dem neuen Anhänger seine Plätze am Ortsverband. Eigene Änderungen an den Erweiterungen bleiben
+
 ## 0.119.1
 
 - **Schutz vor Speichermangel:** Ein Spielstand enthält höchstens rund 60.000 Stützpunkte für eigene und ebenso viele für fremde Fahrzeuge, mindestens aber 40 je Fahrzeug. Vorher waren es bei Hunderten Fahrzeugen auf langen Strecken über 40 Megabyte je Abruf
