@@ -2,6 +2,7 @@ import { resumeSpeed } from '@/lib/tempo'
 import { defineStore } from 'pinia'
 import { computed, reactive, ref, shallowRef, triggerRef, watch } from 'vue'
 import { api, ApiError, viewedPlayer } from './lib/api'
+import { deckTab } from './lib/deck'
 import { isUnfinished } from './lib/construction'
 import { refittedType } from './lib/refit'
 import { treatingType } from './lib/treatment'
@@ -1211,6 +1212,8 @@ export const useGame = defineStore('game', () => {
   }
 
   async function logout() {
+    // Danach dürfte sich das Fenster beim Stream Deck nicht mehr abmelden.
+    if (has('streamDeck')) await api.hideDeck(deckTab).catch(() => undefined)
     await attempt(() => api.logout())
     stop()
     phase.value = 'login'

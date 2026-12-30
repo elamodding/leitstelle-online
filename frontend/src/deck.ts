@@ -63,7 +63,7 @@ export const useDeck = defineStore('deck', () => {
   // Meldet, was dieses Fenster zeigt. Ohne verbundenes Gerät braucht das niemand.
   const connected = computed(() => available.value && !!state.value?.devices.length)
   const missionId = computed(() => (game.dialog?.kind === 'mission' ? game.dialog.id : undefined))
-  const view = computed((): Omit<DeckView, 'active'> => ({
+  const view = computed((): Omit<DeckView, 'idle'> => ({
     // Solange der Notruf noch klingelt, gibt es im Einsatz nichts zu drücken.
     mission: missionDesk.value && missionId.value,
     keyword: missionId.value === undefined ? undefined : game.missions.get(missionId.value)?.keyword.slice(0, 200),
@@ -75,33 +75,36 @@ export const useDeck = defineStore('deck', () => {
     volume: volumes.master,
   }))
   let timer: ReturnType<typeof setTimeout> | undefined
-  let used = true
+  /** Zuletzt benutzt. Ein im Hintergrund geöffnetes Fenster kommt hinter allen anderen. */
+  let usedAt = document.hasFocus() ? Date.now() : Date.now() - 86_400_000
   async function report() {
     clearTimeout(timer)
     timer = undefined
     if (!connected.value) return
-    const active = used
-    used = false
-    await api.showDeck(deckTab, { ...view.value, active }).catch(() => (used ||= active))
+    if (document.hasFocus()) usedAt = Date.now()
+    await api.showDeck(deckTab, { ...view.value, idle: Math.max(0, Date.now() - usedAt) }).catch(() => undefined)
   }
   const soon = () => void (timer ??= setTimeout(() => void report(), GATHER_MS))
-  watch(() => connected.value && JSON.stringify(view.value), soon, { immediate: true })
+  // Nach einem Neustart kennt der Server das Fenster nicht mehr, deshalb auch bei jeder neuen Verbindung.
+  watch(() => connected.value && game.connected && JSON.stringify(view.value), soon, { immediate: true })
   const beat = setInterval(soon, BEAT_MS)
   const use = () => {
-    used = true
+    usedAt = Date.now()
     soon()
   }
   const leave = () => {
     if (connected.value) void api.hideDeck(deckTab).catch(() => undefined)
   }
   window.addEventListener('focus', use)
-  window.addEventListener('pageshow', use)
+  window.addEventListener('blur', use)
+  window.addEventListener('pageshow', soon)
   window.addEventListener('pagehide', leave)
   onScopeDispose(() => {
     clearInterval(beat)
     clearTimeout(timer)
     window.removeEventListener('focus', use)
-    window.removeEventListener('pageshow', use)
+    window.removeEventListener('blur', use)
+    window.removeEventListener('pageshow', soon)
     window.removeEventListener('pagehide', leave)
     leave()
   })
@@ -132,19 +135,34 @@ export const useDeck = defineStore('deck', () => {
     if (game.crewCall) game.dialog = { kind: 'crewCall' }
   }
 
+  /** Meldungen, die gerade beantwortet werden. Schnell noch einmal gedrückt geht es mit der nächsten weiter. */
+  const answering = new Set<number>()
   /** Der älteste offene Sprechwunsch. {@code nearest}: Transporte gehen gleich zum nächsten Ziel mit Platz, das die Fachabteilung hat. */
   async function answerRadio(nearest: boolean) {
-    const waiting = game.radio.filter((m) => m.status === 5 && !m.handled && game.isMine(m) && (!!m.request || (game.findVehicle(m.vehicleId)?.status ?? 0) !== 6))
-    const message = waiting.at(-1)
-    if (!message) return game.toast('Gerade gibt es keinen Sprechwunsch.')
-    if (message.request) return game.answerReport(message)
-    if (!nearest) return game.openTransport(message.vehicleId)
-    const options = await game.attempt(() => api.transportOptions(message.vehicleId))
-    const target = options?.destinations.find((d) => d.free > 0 && d.seconds !== undefined && d.seconds !== null && d.suitable)
-    if (!options) return
-    // Passt nichts, entscheidet der Spieler selbst.
-    if (!target) return game.openTransport(message.vehicleId)
-    if (await game.attempt(() => api.transport(message.vehicleId, target.buildingId).then(() => true))) game.toast(`${game.findVehicle(message.vehicleId)?.callsign ?? 'Fahrzeug'} fährt zu: ${target.name}`, 'success')
+    const waiting = game.radio.filter((m) => m.status === 5 && !m.handled && game.isMine(m) && !answering.has(m.id) && (!!m.request || (game.findVehicle(m.vehicleId)?.status ?? 0) !== 6)).reverse()
+    const oldest = waiting[0]
+    if (!oldest) return game.toast('Gerade gibt es keinen Sprechwunsch.')
+    if (!nearest && !oldest.request) return game.openTransport(oldest.vehicleId)
+    for (const message of waiting) {
+      if (answering.has(message.id)) continue
+      answering.add(message.id)
+      try {
+        if (message.request) return await game.answerReport(message)
+        if (await transportNearest(message.vehicleId)) return
+      } finally {
+        answering.delete(message.id)
+      }
+    }
+    // Passt nirgends etwas, entscheidet der Spieler selbst.
+    game.openTransport(oldest.vehicleId)
+  }
+  /** false, wenn kein Ziel passt. */
+  async function transportNearest(vehicleId: number) {
+    const options = await game.attempt(() => api.transportOptions(vehicleId))
+    const target = options?.destinations.find((d) => d.free > 0 && d.seconds !== undefined && d.seconds !== null && d.suitable && !d.far)
+    if (!target) return !options
+    if (await game.attempt(() => api.transport(vehicleId, target.buildingId).then(() => true))) game.toast(`${game.findVehicle(vehicleId)?.callsign ?? 'Fahrzeug'} fährt zu: ${target.name}`, 'success')
+    return true
   }
 
   const own = () => !game.me?.session
@@ -156,13 +174,13 @@ export const useDeck = defineStore('deck', () => {
     aao: { dialog: { kind: 'aao' } },
     staffing: { dialog: { kind: 'staffing' }, ready: () => game.buildings.size > 0 },
     centers: { dialog: { kind: 'centers' }, ready: () => [...game.buildings.values()].some((b) => b.control && b.userId === game.me?.id) },
-    clinics: { dialog: { kind: 'clinics' }, ready: () => clinics.available },
+    clinics: { dialog: { kind: 'clinics' }, ready: () => clinics.available && [...game.buildings.values()].some((b) => b.beds > 0) },
     bank: { dialog: { kind: 'bank' }, ready: () => bank.available },
     statistics: { dialog: { kind: 'statistics' } },
     quests: { dialog: { kind: 'quests' }, ready: () => quests.available },
     rewards: { dialog: { kind: 'rewards' }, ready: () => game.has('dailyRewards') || game.world.rewards.specials.length > 0 },
     boosters: { dialog: { kind: 'boosters' }, ready: () => game.world.rewards.boostersEnabled },
-    alliance: { dialog: { kind: 'alliance' } },
+    alliance: { dialog: { kind: 'alliance' }, ready: () => !game.me?.social },
     inbox: { dialog: { kind: 'inbox' } },
     friends: { dialog: { kind: 'friends' }, ready: () => friends.available },
     online: { dialog: { kind: 'statistics', tab: 'online' }, ready: () => game.has('onlineList') },

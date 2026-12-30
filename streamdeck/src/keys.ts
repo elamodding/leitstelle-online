@@ -136,10 +136,13 @@ export function faceOf(name: string, link: Link, settings: KeySettings): Face {
   return { label: key.label, icon: link.kind === 'new' || link.kind === 'ended' ? 'link' : key.icon, line, dim: link.kind !== 'new' && link.kind !== 'ended' }
 }
 
-/** Kann die Taste gerade etwas auslösen? Sonst zeigt das Gerät gleich ein Warndreieck. */
-export function pressable(press: Press | undefined, link: Link): press is Press {
+/**
+ * Kann die Taste gerade etwas auslösen? Sonst zeigt das Gerät gleich ein Warndreieck.
+ * {@code fresh}: Kurz nach einem Druck ist der Stand noch der alte, dann entscheidet das Spiel.
+ */
+export function pressable(press: Press | undefined, link: Link, fresh = false): press is Press {
   if (!press || link.kind !== 'ready' || !link.state.browser) return false
-  return !/^mission\.(suitable|preset|alarm|alarmNext|share|recall|show)$/.test(press.action) || !!link.state.view?.mission
+  return fresh || !/^mission\.(suitable|preset|alarm|alarmNext|share|recall|show)$/.test(press.action) || !!link.state.view?.mission
 }
 
 export interface DialFace {

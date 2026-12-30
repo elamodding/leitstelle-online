@@ -37,7 +37,7 @@ class DeckController {
     record Overview(boolean available, List<DeckDevices.Device> devices) {
     }
 
-    record ShowRequest(boolean active, @Min(value = 1, message = INVALID) Long mission, @Size(max = 200, message = INVALID) String keyword,
+    record ShowRequest(@Min(value = 0, message = INVALID) @Max(value = 31_536_000_000L, message = INVALID) long idle, @Min(value = 1, message = INVALID) Long mission, @Size(max = 200, message = INVALID) String keyword,
                        @Min(value = 0, message = INVALID) int selected, @Min(value = 0, message = INVALID) int missing, @Min(value = 0, message = INVALID) int open,
                        @Min(value = 0, message = INVALID) int lacking, boolean muted, @Min(value = 0, message = INVALID) @Max(value = 200, message = INVALID) int volume) {
     }
@@ -83,7 +83,7 @@ class DeckController {
     @PutMapping("/api/v1/me/deck/view/{tab}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void show(@AuthenticationPrincipal SessionUser user, @PathVariable @Pattern(regexp = TAB, message = INVALID) String tab, @Valid @RequestBody ShowRequest body) {
-        desk.show(user.id(), tab, body.active, new DeckDesk.View(body.mission, body.keyword, body.selected, body.missing, body.open, body.lacking, body.muted, body.volume));
+        desk.show(user.id(), tab, Duration.ofMillis(body.idle), new DeckDesk.View(body.mission, body.keyword, body.selected, body.missing, body.open, body.lacking, body.muted, body.volume));
     }
 
     @DeleteMapping("/api/v1/me/deck/view/{tab}")

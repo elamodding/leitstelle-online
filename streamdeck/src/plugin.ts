@@ -51,7 +51,7 @@ setInterval(() => {
 }, BLINK_MS)
 
 async function send(press: Press | undefined, action: KeyAction<KeySettings> | DialAction<KeySettings>) {
-  if (!pressable(press, game.link)) return action.showAlert()
+  if (!pressable(press, game.link, game.fresh)) return action.showAlert()
   try {
     await game.press(press)
   } catch (error) {

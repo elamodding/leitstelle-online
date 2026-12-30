@@ -62,6 +62,7 @@ test('drückt nur, was gerade geht', () => {
   const inside = ready({ view: { ...state.view!, mission: 4 } })
   assert.equal(pressable(KEYS.alarm!.press({}), ready()), false)
   assert.equal(pressable(KEYS.alarm!.press({}), inside), true)
+  assert.equal(pressable(KEYS.alarm!.press({}), ready(), true), true)
   assert.equal(pressable(KEYS.preset!.press({}), inside), false)
   assert.equal(pressable(KEYS.missions!.press({}), ready()), true)
   assert.equal(pressable(KEYS.missions!.press({}), ready({ browser: false })), false)

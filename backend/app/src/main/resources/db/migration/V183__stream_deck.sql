@@ -2,6 +2,7 @@
 CREATE TABLE deck_codes (
     user_id    bigint      PRIMARY KEY REFERENCES users ON DELETE CASCADE,
     code       text        NOT NULL UNIQUE,
+    session_version integer NOT NULL,
     expires_at timestamptz NOT NULL
 );
 CREATE TABLE deck_devices (

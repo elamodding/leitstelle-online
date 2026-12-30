@@ -91,6 +91,7 @@ function drawFields() {
   }))
 }
 
+let asked = false
 function showError(text) {
   $('fehler').textContent = text
   $('fehler').hidden = !text
@@ -105,7 +106,12 @@ function showLink(state) {
   if (document.activeElement !== $('adresse')) $('adresse').value = state.address
   $('stand').textContent = state.link === 'offline' ? `Verbunden als ${state.player}. Gerade keine Verbindung: ${state.text}.` : `Verbunden als ${state.player}.`
   if (state.link === 'ended') showError('Die Verbindung gilt nicht mehr. Das passiert, wenn du sie im Spiel trennst oder dein Passwort änderst. Hol dir einen neuen Code.')
-  if (paired && !options && FIELDS[kind]?.some((f) => f.list)) ask({ type: 'options' })
+  if (paired && !options && !asked && FIELDS[kind]?.some((f) => f.list)) {
+    asked = true
+    ask({ type: 'options' })
+    // Kam nichts an, fragt die nächste Meldung noch einmal.
+    setTimeout(() => (asked = false), 10_000)
+  }
 }
 
 function receive(message) {
@@ -118,6 +124,7 @@ function receive(message) {
   if (payload.type === 'state') showLink(payload)
   if (payload.type === 'options') {
     options = payload
+    showError('')
     drawFields()
   }
   if (payload.type === 'error') showError(payload.text)

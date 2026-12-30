@@ -143,7 +143,7 @@ Passwort: mindestens 10 Zeichen, höchstens 72 Bytes. Im Wartungsmodus gesperrt.
 | `GET /api/v1/me/deck` | Stream Deck: `available`, `devices` (`id`, `name`, `createdAt`, `lastUsedAt`) |
 | `POST /api/v1/me/deck/code` | neuer Code zum Verbinden: `code` (acht Zeichen), `expiresAt` (zehn Minuten). Der vorige gilt dann nicht mehr. Schon zehn Geräte oder abgeschaltet: 409 |
 | `DELETE /api/v1/me/deck/{id}` | Gerät trennen, Antwort wie `GET`. Fremdes oder unbekanntes: 404 |
-| `PUT /api/v1/me/deck/view/{tab}` | meldet, was ein Browserfenster zeigt: `active` (gerade benutzt), `mission`, `keyword`, `selected`, `missing`, `open`, `lacking`, `muted`, `volume`. `tab` ist eine zufällige Kennung. Ohne Meldung gilt das Fenster nach 150 Sekunden als geschlossen, `DELETE` meldet es sofort ab |
+| `PUT /api/v1/me/deck/view/{tab}` | meldet, was ein Browserfenster zeigt: `idle` (seit so vielen Millisekunden unbenutzt, das kleinste gewinnt), `mission`, `keyword`, `selected`, `missing`, `open`, `lacking`, `muted`, `volume`. `tab` ist eine zufällige Kennung. Ohne Meldung gilt das Fenster nach 150 Sekunden als geschlossen, `DELETE` meldet es sofort ab |
 | `POST /api/v1/creator/redeem` | `{ "code" }` nachtragen, Antwort: die Belohnung. Nicht in den letzten 24 Stunden gefragt, eigener Code oder schon einer eingegeben: 409 |
 | `GET /api/v1/newsletter` | `active`, `verified` (Adresse bestätigt), `available` (Mailversand eingerichtet), `reward` (Credits fürs erste Aktivieren), `keepHours`, `loss` und `lossUntil` (so viel kostet das Abbestellen bis dahin) |
 | `PUT /api/v1/newsletter` | `{ "active" }`, Antwort `{ "newsletter", "credits" }`, `credits` negativ, wenn sie zurückgehen. Aktivieren ohne bestätigte Adresse oder Mailversand: 409 |
@@ -254,7 +254,7 @@ Für das Plugin in [`streamdeck/`](../streamdeck). Diese Wege kennen keine Sitzu
 | Anfrage | Beschreibung |
 | --- | --- |
 | `POST /api/v1/deck/pair` | ohne Schlüssel: `{ "code", "name" }` tauscht den Code aus dem Spiel gegen `{ "key", "player" }`. Der Schlüssel erscheint nur hier, gespeichert ist sein SHA-256. Falscher, abgelaufener oder benutzter Code: 400. Höchstens zehn Versuche je Netz in zehn Minuten |
-| `GET /api/v1/deck/state?vehicles=1,2` | Stand für die Tasten: `player`, `credits`, `browser` (Spiel irgendwo geöffnet), `view` (was das zuletzt benutzte Fenster zeigt), `calls`, `crewCall`, `requests` (Sprechwünsche), `mail`, `fms` (Organisation → Status → Anzahl), `vehicles` (nur die angefragten eigenen, höchstens 64) |
+| `GET /api/v1/deck/state?vehicles=1,2` | Stand für die Tasten: `player`, `credits`, `browser` (Spiel irgendwo geöffnet), `view` (was das zuletzt benutzte Fenster zeigt), `calls` (Notrufe, die noch niemand angenommen hat), `crewCall`, `requests` (Sprechwünsche), `mail`, `fms` (Organisation → Status → Anzahl), `vehicles` (nur die angefragten eigenen, höchstens 64) |
 | `GET /api/v1/deck/options` | zur Auswahl beim Einrichten: `presets` (AAO-Vorlagen), `vehicles` |
 | `POST /api/v1/deck/press` | `{ "action", "value" }`: geht als [`deck.command`](websocket.md) an das zuletzt benutzte Fenster. Kein Fenster offen: 409. Die Aktionen stehen in `frontend/src/deck.ts` |
 | `DELETE /api/v1/deck/device` | das Gerät meldet sich selbst ab |

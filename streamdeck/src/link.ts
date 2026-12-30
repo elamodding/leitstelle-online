@@ -41,6 +41,7 @@ export class GameLink {
   private failures = 0
   /** Antworten einer früheren Verbindung zählen nicht mehr. */
   private round = 0
+  private pressedAt = 0
   private busy = false
   private again = false
   private readonly wanted: () => { visible: boolean; vehicles: string[] }
@@ -53,6 +54,9 @@ export class GameLink {
 
   get player() {
     return this.account.player
+  }
+  get fresh() {
+    return Date.now() - this.pressedAt < 4000
   }
   get address() {
     return this.account.address ?? HOME
@@ -127,7 +131,8 @@ export class GameLink {
   async press(press: Press) {
     await this.request<void>('POST', '/api/v1/deck/press', press)
     // Das Spiel braucht einen Moment, dann meldet es den neuen Stand.
-    setTimeout(() => this.wake(), 500)
+    this.pressedAt = Date.now()
+    for (const delay of [500, 1200]) setTimeout(() => this.wake(), delay)
   }
 
   private async request<T>(method: string, path: string, body?: object, account = this.account): Promise<T> {

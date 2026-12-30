@@ -19,7 +19,8 @@ export interface DeckCode {
 }
 /** Was dieses Fenster gerade zeigt. Daraus zeichnet das Plugin seine Tasten. */
 export interface DeckView {
-  active: boolean
+  /** So viele Millisekunden ist das Fenster schon unbenutzt. */
+  idle: number
   mission?: number
   keyword?: string
   selected: number

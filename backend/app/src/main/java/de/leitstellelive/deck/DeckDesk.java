@@ -73,13 +73,12 @@ class DeckDesk {
         this.events = events;
     }
 
-    /** @param active Der Spieler benutzt gerade dieses Fenster. Mit mehreren offenen führt nur das zuletzt benutzte die Tasten aus. */
-    void show(long userId, String tab, boolean active, View view) {
+    /** @param idle so lange ist das Fenster schon unbenutzt. Mit mehreren offenen führt nur das zuletzt benutzte die Tasten aus. */
+    void show(long userId, String tab, Duration idle, View view) {
         Instant now = Instant.now();
         tabs.compute(userId, (id, open) -> {
             Map<String, Tab> next = open == null ? new ConcurrentHashMap<>() : open;
-            Tab before = next.get(tab);
-            next.put(tab, new Tab(view, now, active || before == null ? now : before.activeAt));
+            next.put(tab, new Tab(view, now, now.minus(idle)));
             while (next.size() > MAX_TABS) {
                 next.entrySet().stream().min(Comparator.comparing(e -> e.getValue().at)).ifPresent(e -> next.remove(e.getKey()));
             }
@@ -109,26 +108,31 @@ class DeckDesk {
         }));
     }
 
+    /** Wer eine Lagemeldung ankündigt, zeigt wie im Spiel Status 5. */
+    private static final String STATUS = "CASE WHEN v.status = 4 AND EXISTS (SELECT 1 FROM radio_messages r WHERE r.user_id = v.user_id AND r.vehicle_id = v.id "
+            + "AND r.status = 5 AND NOT r.handled AND r.request IS NOT NULL) THEN 5 ELSE v.status END";
+
     State state(long userId, Collection<Long> wanted) {
         View view = current(userId).map(e -> e.getValue().view).orElse(null);
         Map<String, Map<Integer, Integer>> fms = new TreeMap<>();
-        db.sql("SELECT type_id, status, count(*) FROM vehicles WHERE user_id = :user GROUP BY type_id, status").param("user", userId)
+        db.sql("SELECT v.type_id, " + STATUS + ", count(*) FROM vehicles v WHERE v.user_id = :user GROUP BY 1, 2").param("user", userId)
                 .query((rs, i) -> fms.computeIfAbsent(catalog.vehicleType(rs.getLong(1)).org(), o -> new TreeMap<>()).merge(rs.getInt(2), rs.getInt(3), Integer::sum)).list();
+        // Vorher holen: Innerhalb der Abfrage bräuchte jede eine zweite Verbindung zur Datenbank.
+        long mail = inbox.unread(userId);
+        List<Key> vehicles = keys(userId, wanted);
         return db.sql("SELECT coalesce(u.session_name, u.name), u.credits, "
-                        + "(SELECT count(*) FROM missions m WHERE m.user_id = u.id AND m.state = 'OPEN' AND m.call_state = 'RINGING'), "
+                        + "(SELECT count(*) FROM missions m WHERE m.user_id = u.id AND m.state = 'OPEN' AND m.call_state = 'RINGING' AND (m.call_json ->> 'answered')::boolean IS FALSE), "
                         + "EXISTS (SELECT 1 FROM crew_calls c WHERE c.user_id = u.id AND c.state = 'RINGING' AND c.expires_at > now()), "
                         + "(SELECT count(*) FROM radio_messages r JOIN vehicles v ON v.id = r.vehicle_id WHERE r.user_id = u.id AND r.status = 5 AND NOT r.handled "
                         + "AND (r.request IS NOT NULL OR v.status <> 6)) FROM users u WHERE u.id = :user").param("user", userId)
-                .query((rs, i) -> new State(rs.getString(1), rs.getLong(2), view != null, view, rs.getInt(3), rs.getBoolean(4), rs.getInt(5), inbox.unread(userId), fms, keys(userId, wanted))).single();
+                .query((rs, i) -> new State(rs.getString(1), rs.getLong(2), view != null, view, rs.getInt(3), rs.getBoolean(4), rs.getInt(5), mail, fms, vehicles)).single();
     }
 
-    /** Wer eine Lagemeldung ankündigt, zeigt wie im Spiel Status 5. */
     private List<Key> keys(long userId, Collection<Long> wanted) {
         if (wanted.isEmpty()) {
             return List.of();
         }
-        return db.sql("SELECT v.id, v.callsign, v.type_id, CASE WHEN v.status = 4 AND EXISTS (SELECT 1 FROM radio_messages r WHERE r.user_id = v.user_id AND r.vehicle_id = v.id "
-                        + "AND r.status = 5 AND NOT r.handled AND r.request IS NOT NULL) THEN 5 ELSE v.status END FROM vehicles v WHERE v.user_id = :user AND v.id IN (:ids)")
+        return db.sql("SELECT v.id, v.callsign, v.type_id, " + STATUS + " FROM vehicles v WHERE v.user_id = :user AND v.id IN (:ids)")
                 .param("user", userId).param("ids", wanted).query((rs, i) -> {
                     var type = catalog.vehicleType(rs.getLong(3));
                     return new Key(rs.getLong(1), rs.getString(2), type.shortName(), type.org(), rs.getInt(4));

@@ -74,14 +74,14 @@ class DeckTest extends IntegrationTest {
         return deck("GET", "/api/v1/deck/state", null, key).status();
     }
 
-    private static Map<String, Object> view(boolean active, Long mission) {
-        Map<String, Object> view = new HashMap<>(Map.of("active", active, "selected", 2, "missing", 1, "open", 5, "lacking", 3, "muted", false, "volume", 80));
+    private static Map<String, Object> view(long idle, Long mission) {
+        Map<String, Object> view = new HashMap<>(Map.of("idle", idle, "selected", 2, "missing", 1, "open", 5, "lacking", 3, "muted", false, "volume", 80));
         view.put("mission", mission);
         return view;
     }
 
-    private void show(Client player, String tab, boolean active, Long mission) {
-        assertThat(player.send("PUT", "/api/v1/me/deck/view/" + tab, view(active, mission), true).status()).isEqualTo(204);
+    private void show(Client player, String tab, long idle, Long mission) {
+        assertThat(player.send("PUT", "/api/v1/me/deck/view/" + tab, view(idle, mission), true).status()).isEqualTo(204);
     }
 
     @Test
@@ -119,6 +119,9 @@ class DeckTest extends IntegrationTest {
         assertThat(pair(first).status()).isEqualTo(400);
         db.sql("UPDATE deck_codes SET expires_at = now() - interval '1 second' WHERE user_id = :id").param("id", player.id).update();
         assertThat(pair(second).status()).isEqualTo(400);
+        String third = code(player);
+        db.sql("UPDATE users SET session_version = session_version + 1 WHERE id = :id").param("id", player.id).update();
+        assertThat(pair(third).status()).isEqualTo(400);
         assertThat(deck("POST", "/api/v1/deck/pair", Map.of("code", second, "name", "<b>"), null).status()).isEqualTo(400);
     }
 
@@ -189,12 +192,12 @@ class DeckTest extends IntegrationTest {
         Map<String, String> press = Map.of("action", "mission.preset", "value", "7");
         assertThat(deck("POST", "/api/v1/deck/press", press, key).status()).isEqualTo(409);
 
-        show(player, TAB, true, 4L);
-        show(player, "fedcba9876543210", true, null);
-        show(player, TAB, false, 9L);
+        show(player, "fedcba9876543210", 0, null);
+        // Ein im Hintergrund geöffnetes Fenster übernimmt die Tasten nicht, auch wenn es sich später meldet.
+        show(player, TAB, 60_000, 9L);
         assertThat(ok(deck("GET", "/api/v1/deck/state", null, key)).at("/view/mission").isMissingNode() || ok(deck("GET", "/api/v1/deck/state", null, key)).at("/view/mission").isNull()).isTrue();
         assertThat(deck("POST", "/api/v1/deck/press", press, key).status()).isEqualTo(204);
-        show(player, TAB, true, 9L);
+        show(player, TAB, 0, 9L);
         assertThat(ok(deck("GET", "/api/v1/deck/state", null, key)).at("/view/mission").asLong()).isEqualTo(9);
         assertThat(deck("POST", "/api/v1/deck/press", Map.of("action", "call.answer"), key).status()).isEqualTo(204);
         assertThat(Pressed.SEEN).extracting(e -> e.tab() + " " + e.action() + " " + e.value()).containsExactly("fedcba9876543210 mission.preset 7", TAB + " call.answer null");

@@ -82,17 +82,17 @@ public class DeckDevices {
             text.append(LETTERS.charAt(random.nextInt(LETTERS.length())));
         }
         Instant until = Sql.now().plus(VALID);
-        db.sql("INSERT INTO deck_codes (user_id, code, expires_at) VALUES (:user, :code, :until) "
-                        + "ON CONFLICT (user_id) DO UPDATE SET code = excluded.code, expires_at = excluded.expires_at")
+        db.sql("INSERT INTO deck_codes (user_id, code, session_version, expires_at) SELECT id, :code, session_version, :until FROM users WHERE id = :user "
+                        + "ON CONFLICT (user_id) DO UPDATE SET code = excluded.code, session_version = excluded.session_version, expires_at = excluded.expires_at")
                 .param("user", userId).param("code", text.toString()).param("until", Sql.ts(until)).update();
         return new Code(text.toString(), until);
     }
 
-    /** Tauscht den Code gegen einen Schlüssel. */
+    /** Tauscht den Code gegen einen Schlüssel. Ein neues Passwort beendet auch einen offenen Code. */
     @Transactional
     public Paired pair(String entered, String name) {
         requireOpen();
-        long user = db.sql("DELETE FROM deck_codes WHERE code = :code AND expires_at > now() RETURNING user_id")
+        long user = db.sql("DELETE FROM deck_codes c USING users u WHERE u.id = c.user_id AND u.session_version = c.session_version AND c.code = :code AND c.expires_at > now() RETURNING c.user_id")
                 .param("code", entered.toUpperCase(Locale.ROOT).replaceAll("[^A-Z0-9]", "")).query(Long.class).optional()
                 .orElseThrow(() -> ApiException.badRequest("Dieser Code gilt nicht oder nicht mehr. Hol dir im Spiel einen neuen."));
         byte[] bytes = new byte[32];
