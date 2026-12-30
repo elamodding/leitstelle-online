@@ -691,6 +691,7 @@ Antwort: Gebäude. Keine Spezialisierung oder nicht gebaut: 400.
 | `GET /api/v1/equipment/{id}/resale`, `GET /api/v1/vehicles/{id}/resale` | `{ "price": 50000, "paid": 100000, "boughtAt": "…" }`, was es beim Verkauf gibt |
 | `DELETE /api/v1/equipment/{id}?price=` | verkauft sie. Weicht `price` vom aktuellen Betrag ab: 409 |
 | `DELETE /api/v1/vehicles/{id}?price=` | verkauft ein Fahrzeug, das auf der Wache steht. Besatzung und Ausrüstung bleiben dort. Danach kommt `state.reset` |
+| `POST /api/v1/vehicles/{id}/trailer?price=` | stellt ein Fahrzeug, das auf der Wache steht, auf seinen Tieflader (Anhänger mit `capabilities.carries`). `price` ist der Preisunterschied, sonst 409. Antwortet mit der Wache, danach kommt `state.reset` |
 | `POST /api/v1/buildings/{id}/personnel` | `{ "count": 5, "trainings": ["agt"] }`, nur für Social-Media-Accounts |
 | `POST /api/v1/personnel/trainings` | `{ "training": "agt", "ids": [1, 2] }`, nur für Social-Media-Accounts, antwortet mit `count` |
 

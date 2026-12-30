@@ -107,6 +107,75 @@ class EquipmentTest extends StaffFixtures {
                 .hasSize(6).doesNotContainAnyElementsOf(fire.extensions().stream().map(Catalog.Extension::key).toList());
     }
 
+    /** Der Geländestapler fährt höchstens 30 km/h. Auf dem Tieflader zieht ihn der Lkw, bezahlt wird nur der Unterschied. */
+    @Test
+    void aForkliftMovesOntoALowLoader() {
+        Client player = rich();
+        long station = building(player, "thw-ortsverband", "Ortsverband");
+        built(station, "trupp-verbrauchsgueter");
+        bought(player, station, "gkw");
+        long truck = bought(player, station, "mlw-4-logvg");
+        long forklift = bought(player, station, "stapler-logvg");
+        String path = "/api/v1/vehicles/" + forklift + "/trailer?price=";
+        long cost = priceOf("thw-anh-stapler") - value("SELECT -sum(amount)::bigint FROM transactions WHERE ref_type = 'vehicle' AND ref_id = :id", forklift, Long.class);
+        assertThat(cost).isPositive();
+
+        assertThat(rich().post(path + cost, Map.of()).status()).isEqualTo(404);
+        assertThat(player.post(path + (cost - 1), Map.of()).status()).as("anderer Preis").isEqualTo(409);
+        assertThat(player.post("/api/v1/vehicles/" + truck + "/trailer?price=0", Map.of()).status()).as("passt auf keinen Tieflader").isEqualTo(400);
+        db.sql("UPDATE vehicles SET status = 3 WHERE id = :id").param("id", forklift).update();
+        assertThat(player.post(path + cost, Map.of()).status()).as("unterwegs").isEqualTo(409);
+        db.sql("UPDATE vehicles SET status = 2 WHERE id = :id").param("id", forklift).update();
+
+        long before = credits(player);
+        Response response = player.post(path + cost, Map.of());
+        assertThat(response.status()).as("%s", response.body()).isEqualTo(200);
+        assertThat(credits(player)).isEqualTo(before - cost);
+        assertThat(value("SELECT count(*) FROM vehicles WHERE id = :id", forklift, Long.class)).isZero();
+        JsonNode trailer = response.body().get("equipment").get(0);
+        assertThat(trailer.get("vehicleId").asLong()).as("hängt gleich am Lkw").isEqualTo(truck);
+        assertThat(price(player, "/api/v1/equipment/" + trailer.get("id").asLong())).as("der Kauf des Staplers zählt mit").isEqualTo(priceOf("thw-anh-stapler") / 2);
+        assertThat(value("SELECT count(*) FROM transactions WHERE ref_type = 'vehicle' AND ref_id = :id", forklift, Long.class)).isZero();
+    }
+
+    /** Ohne passenden Lkw steht der Tieflader auf seinem Platz und wartet. Wer den Stapler gefahren hat, steigt später in den Lkw. */
+    @Test
+    void theDriverOfTheForkliftJoinsTheTruck() {
+        Client player = rich();
+        long station = building(player, "thw-ortsverband", "Ortsverband");
+        db.sql("UPDATE buildings SET volunteer = false WHERE id = :id").param("id", station).update();
+        built(station, "trupp-verbrauchsgueter");
+        bought(player, station, "gkw");
+        long truck = bought(player, station, "mlw-4-logvg");
+        long forklift = bought(player, station, "stapler-logvg");
+        staff(station, 12);
+        long driver = value("SELECT max(id) FROM personnel WHERE building_id = :id", station, Long.class);
+        train(List.of(driver), "gabelstapler");
+        assertThat(assign(player, forklift, List.of(driver)).status()).isLessThan(300);
+        long cost = priceOf("thw-anh-stapler") - priceOf(forklift);
+        Response response = player.post("/api/v1/vehicles/" + forklift + "/trailer?price=" + cost, Map.of());
+        assertThat(response.status()).as("%s", response.body()).isEqualTo(200);
+        assertThat(value("SELECT vehicle_id FROM personnel WHERE id = :id", driver, Long.class)).isEqualTo(truck);
+        long trailer = response.body().get("equipment").get(0).get("id").asLong();
+        assertThat(value("SELECT coalesce(bought_in, 0) FROM equipment WHERE id = :id", trailer, Long.class)).as("zählt beim Abriss").isEqualTo(station);
+
+        // Vom Fahrzeugmarkt: Der Verkäufer hat das Geld schon, beim Abriss gibt es dafür nichts.
+        built(station, "trupp-verbrauchsgueter", "thw-anhaenger-stellplatz-1");
+        long traded = bought(player, station, "stapler-logvg");
+        db.sql("UPDATE vehicles SET bought_in = NULL WHERE id = :id").param("id", traded).update();
+        response = player.post("/api/v1/vehicles/" + traded + "/trailer?price=" + cost, Map.of());
+        assertThat(response.status()).as("%s", response.body()).isEqualTo(200);
+        assertThat(value("SELECT count(*) FROM equipment WHERE building_id = :id AND bought_in IS NULL", station, Long.class)).isEqualTo(1);
+    }
+
+    private long priceOf(String equipment) {
+        return catalog.equipmentTypes().stream().filter(t -> t.key().equals(equipment)).findFirst().orElseThrow().cost();
+    }
+
+    private long priceOf(long vehicle) {
+        return value("SELECT t.cost FROM vehicles v JOIN vehicle_types t ON t.id = v.type_id WHERE v.id = :id", vehicle, Long.class);
+    }
+
     @Test
     void vehiclesAndEquipmentCanBeSold() {
         Client player = rich();

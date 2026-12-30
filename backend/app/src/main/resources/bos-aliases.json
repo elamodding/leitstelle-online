@@ -137,6 +137,7 @@
   "thw-anh-ash": ["Anh ASH", "Anh Wechselbrücke ASH", "Wechselbrücke ASH"],
   "thw-anh-wb-egs": ["Anh Wechselbrücke EGS", "Wechselbrücke EGS"],
   "thw-anh-tieflader": ["Tieflader", "Anh Tieflader", "Anh Tiefl"],
+  "thw-anh-stapler": ["Anh Tieflader mit Geländestapler", "Tieflader mit Geländestapler", "Tieflader mit Stapler", "Stapler auf Tieflader", "Anh Stapler"],
   "thw-anh-rus": ["Boot RuS", "RuS"],
   "thw-anh-nea-300": ["NEA 300", "NEA 300 kVA", "Anh NEA 300"],
   "thw-anh-vla": ["Verkehrsleitanhänger", "VLA", "Verkehrssicherungsanhänger"],

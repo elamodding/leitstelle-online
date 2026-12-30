@@ -20,6 +20,7 @@ import de.leitstellelive.vehicles.VehicleRepository.Vehicle;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 import org.springframework.context.ApplicationEventPublisher;
@@ -156,6 +157,22 @@ public class EquipmentService {
                 .filter(e -> catalog.equipmentType(e.typeId()).kind() == EquipmentKind.TRAILER)
                 .filter(e -> problem(building, catalog.equipmentType(e.typeId()), vehicle) == null)
                 .findFirst().ifPresent(e -> setVehicle(e.id(), vehicle.id()));
+    }
+
+    /** Anhänger, auf dem dieses Fahrzeug künftig gezogen wird, statt selbst zu fahren. */
+    Optional<EquipmentType> trailerFor(String vehicleKey) {
+        return catalog.equipmentTypes().stream().filter(EquipmentType::active)
+                .filter(t -> t.kind() == EquipmentKind.TRAILER && t.capabilities().path("carries").asText().equals(vehicleKey)).findFirst();
+    }
+
+    /** Stellt den Anhänger zu einem Fahrzeug hin, das gerade daraufgestellt wurde. @return seine Nummer und das Zugfahrzeug, falls eines frei ist */
+    @Transactional(propagation = Propagation.MANDATORY)
+    Placed place(long userId, long buildingId, EquipmentType type) {
+        long id = add(userId, buildingId, type);
+        return new Placed(id, item(buildings.find(buildingId).orElseThrow(), id).vehicleId());
+    }
+
+    record Placed(long id, Long vehicleId) {
     }
 
     private boolean coupled(long equipmentId) {

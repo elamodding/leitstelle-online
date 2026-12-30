@@ -91,6 +91,12 @@ class VehicleController {
         vehicles.sell(user.id(), id, price);
     }
 
+    /** Stellt ein langsames Fahrzeug auf einen Tieflader, den künftig ein Lkw zieht. */
+    @PostMapping("/api/v1/vehicles/{id}/trailer")
+    Building loadOnTrailer(@AuthenticationPrincipal SessionUser user, @PathVariable long id, @RequestParam long price) {
+        return vehicles.loadOnTrailer(user.id(), id, price);
+    }
+
     @GetMapping("/api/v1/vehicles/{id}/missions")
     List<VehicleService.MissionEntry> history(@AuthenticationPrincipal SessionUser user, @PathVariable long id) {
         return vehicles.history(user.id(), id);

@@ -572,22 +572,7 @@ public class VehicleService implements JobHandler, ApplicationRunner {
      */
     @Transactional
     public void sell(long userId, long vehicleId, long price) {
-        Vehicle known = vehicles.find(vehicleId).filter(v -> v.userId() == userId)
-                .orElseThrow(() -> ApiException.notFound("Fahrzeug nicht gefunden."));
-        buildings.lock(known.buildingId());
-        Vehicle vehicle = vehicles.lock(vehicleId).filter(v -> v.buildingId() == known.buildingId())
-                .orElseThrow(() -> ApiException.conflict("Das Fahrzeug steht nicht mehr auf dieser Wache."));
-        if (!vehicle.atStation()) {
-            throw ApiException.conflict("Verkaufen geht nur, wenn das Fahrzeug auf der Wache steht.");
-        }
-        requireNotLent(vehicleId);
-        if (vehicle.refitUntil() != null) {
-            throw ApiException.conflict("Das Fahrzeug wird gerade umgerüstet. Warte, bis es fertig ist, oder brich die Umrüstung ab.");
-        }
-        if (vehicles.countsElsewhere(vehicleId)) {
-            throw ApiException.conflict("Das Fahrzeug hat jemanden aus einem laufenden Einsatz abtransportiert und zählt dort noch mit. "
-                    + "Verkaufe es, wenn der Einsatz beendet ist.");
-        }
+        Vehicle vehicle = lockToGiveAway(userId, vehicleId, "Verkaufen", "Verkaufe es");
         Resale.Offer offer = offer(vehicle);
         db.sql("DELETE FROM vehicles WHERE id = :id").param("id", vehicleId).update();
         equipment.coupleAgain(vehicle.buildingId());
@@ -600,6 +585,65 @@ public class VehicleService implements JobHandler, ApplicationRunner {
             events.publishEvent(new PurchaseRefunded(userId, 0, List.of(offer.boughtAt())));
         }
         events.publishEvent(new StateReset(userId));
+    }
+
+    /** Sperrt Gebäude und Fahrzeug, wenn es gleich verschwinden darf. */
+    private Vehicle lockToGiveAway(long userId, long vehicleId, String what, String doIt) {
+        Vehicle known = vehicles.find(vehicleId).filter(v -> v.userId() == userId)
+                .orElseThrow(() -> ApiException.notFound("Fahrzeug nicht gefunden."));
+        buildings.lock(known.buildingId());
+        Vehicle vehicle = vehicles.lock(vehicleId).filter(v -> v.buildingId() == known.buildingId())
+                .orElseThrow(() -> ApiException.conflict("Das Fahrzeug steht nicht mehr auf dieser Wache."));
+        if (!vehicle.atStation()) {
+            throw ApiException.conflict(what + " geht nur, wenn das Fahrzeug auf der Wache steht.");
+        }
+        requireNotLent(vehicleId);
+        if (vehicle.refitUntil() != null) {
+            throw ApiException.conflict("Das Fahrzeug wird gerade umgerüstet. Warte, bis es fertig ist, oder brich die Umrüstung ab.");
+        }
+        if (vehicles.countsElsewhere(vehicleId)) {
+            throw ApiException.conflict("Das Fahrzeug hat jemanden aus einem laufenden Einsatz abtransportiert und zählt dort noch mit. "
+                    + doIt + ", wenn der Einsatz beendet ist.");
+        }
+        return vehicle;
+    }
+
+    /**
+     * Stellt ein langsames Fahrzeug auf einen Tieflader. Danach ist es ein Anhänger derselben Wache, den ein Lkw zieht. Bezahlt wird nur der
+     * Unterschied zum Preis des Anhängers, das bisher Bezahlte zählt beim Verkauf weiter.
+     *
+     * @param price Betrag, den der Spieler gesehen und bestätigt hat
+     */
+    @Transactional
+    public Building loadOnTrailer(long userId, long vehicleId, long price) {
+        Vehicle vehicle = lockToGiveAway(userId, vehicleId, "Verladen", "Verlade es");
+        VehicleType type = catalog.vehicleType(vehicle.typeId());
+        Catalog.EquipmentType trailer = equipment.trailerFor(type.key())
+                .orElseThrow(() -> ApiException.badRequest("Für dieses Fahrzeug gibt es keinen Tieflader."));
+        long cost = Math.max(0, prices.vehicle(trailer.cost()) - prices.vehicle(type.cost()));
+        if (price != cost) {
+            throw ApiException.conflict("Der Preis hat sich geändert. Bitte sieh ihn dir noch einmal an.");
+        }
+        Long boughtIn = db.sql("SELECT bought_in FROM vehicles WHERE id = :id").param("id", vehicleId).query((rs, i) -> rs.getObject(1, Long.class)).list().get(0);
+        db.sql("DELETE FROM vehicles WHERE id = :id").param("id", vehicleId).update();
+        EquipmentService.Placed placed = equipment.place(userId, vehicle.buildingId(), trailer);
+        // Sonst gäbe es beim Abriss der Wache Geld für ein Fahrzeug zurück, das gar nicht hier gekauft wurde.
+        db.sql("UPDATE equipment SET bought_in = :building WHERE id = :id").param("building", boughtIn, java.sql.Types.BIGINT).param("id", placed.id()).update();
+        // Was vor einem Verkauf an ein Mitglied bezahlt wurde, zählt nicht mehr, siehe Resale.
+        db.sql("UPDATE transactions SET ref_type = 'equipment', ref_id = :new WHERE user_id = :user AND ref_type = 'vehicle' AND ref_id = :old "
+                        + "AND id > coalesce((SELECT max(id) FROM transactions WHERE user_id = :user AND ref_type = 'trade' AND ref_id = :old), 0)")
+                .param("new", placed.id()).param("user", userId).param("old", vehicleId).update();
+        if (placed.vehicleId() != null) {
+            // Wer den Stapler gefahren hat, steigt in den Lkw, damit vor Ort jemand mit der Ausbildung dabei ist.
+            personnel.crewNew(placed.vehicleId());
+        }
+        personnel.crewWaiting(vehicle.buildingId());
+        if (cost > 0) {
+            economy.book(userId, -cost, "Tieflader für " + vehicle.callsign(), "equipment", placed.id());
+        }
+        buildings.requireFirstVehicleAffordable(userId);
+        events.publishEvent(new StateReset(userId));
+        return buildings.find(vehicle.buildingId()).orElseThrow();
     }
 
     /** Löscht ein Fahrzeug auf seiner Wache, die Besatzung bleibt dort (Admin-Bereich). */

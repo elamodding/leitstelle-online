@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.120.0
+
+Der Geländestapler des THW muss nicht mehr selbst zum Einsatz fahren: Ein Lkw bringt ihn auf dem Tieflader hin.
+
+Stand 2026-12-30.
+
+### Für Spieler
+
+- **Neuer Anhänger „Geländestapler auf Tieflader“:** Selbst fährt der Geländestapler höchstens 30 km/h und ist zu weiter entfernten Einsätzen lange unterwegs. Auf dem Tieflader kommt er so schnell an wie der Lkw, der ihn zieht. Der Anhänger kostet 33.000 Credits und zählt am Einsatz genauso als Geländestapler
+- **Diese Fahrzeuge ziehen ihn:** der Lkw 9 Lkr Log-MW, der MLW 4 Log-VG, der Lkw 7 Lbw Log-V und der Lkw K 9. Im Lkw muss jemand mit der Ausbildung „Geländestapler“ sitzen. Jeder Lkw zieht nur einen Anhänger
+- **Deinen Stapler behältst du:** Hast du schon einen, öffne ihn und wähle „Auf einen Tieflader stellen“. Du zahlst nur den Unterschied von 12.000 Credits. Der Anhänger übernimmt den Platz aus der THW-Erweiterung oder steht auf einem Anhänger-Stellplatz. Er wird gleich an einen freien passenden Lkw gehängt, und beim Verkauf zählt auch, was du damals für den Stapler bezahlt hast. Funkrufname, eigenes Bild, Presslufthorn und Umrüstungen fallen dabei weg, und zurück geht es nicht
+- **Wo du ihn bekommst:** auf Ortsverbänden mit der Erweiterung „Trupp Logistik-Verbrauchsgüterversorgung“ oder „Fachgruppe Logistik-Materialwirtschaft“. Dort teilt er sich den Platz mit dem Geländestapler. Für beide zusammen brauchst du einen weiteren Platz: einen freien Stellplatz für den Stapler oder einen Anhänger-Stellplatz für den Tieflader
+- **Der bisherige Geländestapler bleibt im Spiel:** Du kannst ihn weiter kaufen, für Einsätze in der Nähe reicht er aus
+- **„Echte Wache übernehmen“** erkennt „Tieflader mit Geländestapler“ in deiner Fahrzeugliste
+
 ## 0.119.1
 
 Der Server hält jetzt auch dann durch, wenn sehr viele Fahrzeuge unterwegs sind und viele von euch gleichzeitig ins Spiel kommen.

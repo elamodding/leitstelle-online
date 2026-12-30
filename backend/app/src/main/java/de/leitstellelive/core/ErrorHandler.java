@@ -11,6 +11,7 @@ import org.springframework.web.ErrorResponse;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.context.request.async.AsyncRequestNotUsableException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 /** Einheitliches Fehlerformat: {@code {"message": "..."}}. Interne Details bleiben im Log. */
@@ -40,6 +41,12 @@ class ErrorHandler {
     ResponseEntity<Map<String, String>> transientError(TransientDataAccessException e) {
         log.warn("Vorübergehender Datenbankfehler", e);
         return body(503, "Der Server ist gerade ausgelastet. Bitte versuche es erneut.");
+    }
+
+    /** Der Browser hat die Verbindung schon getrennt, etwa beim Neuladen der Seite. Es gibt niemanden mehr, dem man antworten könnte. */
+    @ExceptionHandler(AsyncRequestNotUsableException.class)
+    void gone(AsyncRequestNotUsableException e) {
+        log.debug("Verbindung vom Browser getrennt: {}", e.getMessage());
     }
 
     @ExceptionHandler(Exception.class)

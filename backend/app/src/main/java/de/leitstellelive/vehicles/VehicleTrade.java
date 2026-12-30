@@ -380,7 +380,7 @@ public class VehicleTrade {
 
     private void requireWeek(long userId, String who) {
         long max = settings.getLong("trade.perWeek");
-        long count = db.sql("SELECT count(*) FROM transactions WHERE user_id = :user AND created_at > now() - interval '7 days' AND (ref_type = 'trade' OR ref_type = 'vehicle' AND reason LIKE 'Fahrzeug von %')")
+        long count = db.sql("SELECT count(*) FROM transactions WHERE user_id = :user AND created_at > now() - interval '7 days' AND (ref_type = 'trade' OR ref_type IN ('vehicle', 'equipment') AND reason LIKE 'Fahrzeug von %')")
                 .param("user", userId).query(Long.class).single();
         if (count >= max) {
             throw ApiException.conflict(who + " in den letzten 7 Tagen schon " + max + " Fahrzeuge gehandelt. Mehr geht erst später wieder.");

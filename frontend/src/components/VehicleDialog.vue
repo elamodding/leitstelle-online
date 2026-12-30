@@ -21,6 +21,7 @@ import EquipmentSection from './EquipmentSection.vue'
 import FmsBadge from './FmsBadge.vue'
 import PackPicture from './PackPicture.vue'
 import RefitSection from './RefitSection.vue'
+import LowLoaderSection from './LowLoaderSection.vue'
 import ResaleSection from './ResaleSection.vue'
 import TradeSection from './TradeSection.vue'
 import { useMarket } from '@/lists'
@@ -299,6 +300,8 @@ const STATES: Record<VehicleMission['state'], string> = { OPEN: 'läuft', DONE: 
       <button class="btn" :disabled="busy || !home" @click="fill">Automatisch auffüllen</button>
     </div>
     </template>
+
+    <LowLoaderSection v-if="!viewedPlayer && !market.loanOf(vehicle.id)" :vehicle="vehicle" :home="home" @loaded="emit('close')" />
 
     <h3>Letzte Einsätze</h3>
     <table v-if="history?.length" class="table">

@@ -401,6 +401,8 @@ export interface Capabilities {
   waterBonus?: number
   /** Ladefläche für Rollcontainer. */
   load?: number
+  /** Anhänger: Schlüssel des Fahrzeugs, das auf ihm steht. Wer es schon hat, kann es umbauen. */
+  carries?: string
   /** So viele Patienten oder Gefangene versorgt das Fahrzeug gleichzeitig. */
   persons?: number
   /** Plätze neben der Drohne. Gesetzt heißt: Der Spieler rückt wahlweise ohne sie und mit voller Besatzung aus. */
