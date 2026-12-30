@@ -13,6 +13,7 @@ import de.leitstellelive.milestones.MilestoneService;
 import de.leitstellelive.users.Role;
 import java.net.URI;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import org.awaitility.core.ConditionFactory;
@@ -46,6 +47,8 @@ class DiscordTest extends AdminFixtures {
     DiscordLinks links;
     @Autowired
     DiscordBot bot;
+    @Autowired
+    de.leitstellelive.discord.DiscordAway reminder;
     @Autowired
     MilestoneService milestones;
     @Autowired
@@ -1762,6 +1765,124 @@ class DiscordTest extends AdminFixtures {
         assertThat(posts("moderation").toString()).contains("Teammitglied").doesNotContain(colleague.name);
         round();
         assertThat(posts("moderation")).hasSize(2);
+    }
+
+    /** Je Pause eine Nachricht, bis der Spieler sie abschaltet. */
+    @Test
+    void whoStaysAwayIsRemindedOncePerBreak() throws Exception {
+        connect();
+        setup();
+        ObjectNode options = state().get("options").deepCopy();
+        options.put("gameUrl", "https://spiel.example");
+        ok(owner.send("PUT", PATH + "/options", options, true));
+        Client client = linked(LENA);
+        JsonNode account = client.get("/api/v1/discord").body();
+        assertThat(account.get("awayDays").asInt()).isEqualTo(5);
+        assertThat(account.get("away").asBoolean()).isTrue();
+
+        assertThat(reminders()).as("gerade noch gespielt").isEmpty();
+        away(client, 4);
+        assertThat(reminders()).as("vier Tage").isEmpty();
+        away(client, 6);
+        assertThat(state("away").get("waiting").asInt()).isEqualTo(1);
+        List<Call> first = reminders();
+        assertThat(first).hasSize(1);
+        assertThat(first.get(0).body()).contains("Zurück in die Leitstelle", "https://spiel.example", "away:off").doesNotContain("{name}", "{tage}");
+        assertThat(reminders()).as("je Pause nur eine").hasSize(1);
+        assertThat(state("away").get("reminded").asInt()).isEqualTo(1);
+        assertThat(state("away").get("back").asInt()).isZero();
+
+        // Gespielt und wieder weg: Dann kommt eine andere.
+        db.sql("UPDATE discord_links SET away_sent_at = now() - interval '20 days'").update();
+        away(client, 7);
+        assertThat(state("away").get("back").asInt()).isEqualTo(1);
+        List<Call> second = reminders();
+        assertThat(second).hasSize(2);
+        assertThat(second.get(1).body()).isNotEqualTo(first.get(0).body());
+
+        discord.calls.clear();
+        discord.clickPrivately(LENA, second.get(1).path().split("/")[2], "away:off");
+        expectReply("erinnere dich nicht mehr");
+        assertThat(client.get("/api/v1/discord").body().get("away").asBoolean()).isFalse();
+        assertThat(state("away").get("off").asInt()).isEqualTo(1);
+        db.sql("UPDATE discord_links SET away_sent_at = NULL").update();
+        assertThat(reminders()).as("abgeschaltet").isEmpty();
+
+        assertThat(client.send("PUT", "/api/v1/discord/away", Map.of("on", true), true).body().get("away").asBoolean()).isTrue();
+        life(l -> ((ObjectNode) l.get("away")).put("on", false));
+        assertThat(client.get("/api/v1/discord").body().get("awayDays").asInt()).isZero();
+        assertThat(reminders()).as("vom Team abgeschaltet").isEmpty();
+        life(l -> ((ObjectNode) l.get("away")).put("on", true));
+        db.sql("UPDATE users SET banned_until = now() + interval '1 day' WHERE id = :id").param("id", client.id).update();
+        assertThat(reminders()).as("gesperrt").isEmpty();
+        db.sql("UPDATE users SET banned_until = NULL WHERE id = :id").param("id", client.id).update();
+        assertThat(reminders()).hasSize(1);
+    }
+
+    @Test
+    void aRefusedReminderBelongsToThatPlayerOrComesLater() throws Exception {
+        connect();
+        setup();
+        Client client = linked(LENA);
+        away(client, 6);
+        settings.set("system.maintenance", true);
+        try {
+            assertThat(reminders()).as("Wartung").isEmpty();
+        } finally {
+            settings.set("system.maintenance", false);
+        }
+
+        // Discord hält den Bot gerade für einen Werber: Der Spieler bleibt an der Reihe.
+        discord.refuseReminder = 20026;
+        assertThat(reminders()).hasSize(1);
+        assertThat(state("away").get("waiting").asInt()).isEqualTo(1);
+        assertThat(state("away").get("closed").asInt()).isZero();
+        assertThat(reminders()).as("eine Stunde Ruhe").hasSize(1);
+        ReflectionTestUtils.setField(reminder, "next", Instant.MIN);
+
+        // Kein gemeinsamer Server mehr: Das hält die anderen nicht auf.
+        discord.refuseReminder = 50278;
+        assertThat(reminders()).hasSize(2);
+        assertThat(state("away").get("waiting").asInt()).isZero();
+        assertThat(state("away").get("closed").asInt()).isEqualTo(1);
+        assertThat(ReflectionTestUtils.getField(reminder, "next")).isEqualTo(Instant.MIN);
+
+        discord.refuseReminder = 0;
+        db.sql("UPDATE discord_links SET away_sent_at = NULL").update();
+        assertThat(reminders()).hasSize(3);
+        assertThat(state("away").get("reminded").asInt()).isEqualTo(1);
+    }
+
+    @Test
+    void theTeamTriesTheReminderOnItself() throws Exception {
+        connect();
+        setup();
+        assertThat(owner.post(PATH + "/away/test", null).status()).as("nicht verknüpft").isEqualTo(409);
+        db.sql("INSERT INTO discord_links (user_id, discord_id, discord_name) VALUES (:user, :id, 'Lena')").param("user", owner.id).param("id", Long.parseLong(LENA)).update();
+        discord.calls.clear();
+        ok(owner.post(PATH + "/away/test", null));
+        assertThat(discord.calls).filteredOn(c -> c.body() != null && c.body().contains("away:off")).hasSize(1);
+        assertThat(state("away").get("reminded").asInt()).as("die Probe zählt nicht").isZero();
+
+        ObjectNode options = state().get("options").deepCopy();
+        ((ObjectNode) options.get("life").get("away")).set("texts", mapper.valueToTree(List.of("Nur eine Überschrift")));
+        assertThat(owner.send("PUT", PATH + "/options", options, true).status()).isEqualTo(400);
+    }
+
+    private JsonNode state(String part) {
+        Response response = owner.get(PATH + "/" + part);
+        ok(response);
+        return response.body();
+    }
+
+    private void away(Client client, int days) {
+        db.sql("UPDATE users SET last_seen = now() - make_interval(days => :days) WHERE id = :id").param("days", days).param("id", client.id).update();
+    }
+
+    /** Sieht nach, wer erinnert werden muss, unabhängig von der Uhrzeit. @return alle Erinnerungen seit dem letzten Leeren */
+    private List<Call> reminders() {
+        ReflectionTestUtils.invokeMethod(reminder, "remind", ReflectionTestUtils.getField(bot, "jda"));
+        return discord.calls.stream().filter(c -> c.method().equals("POST") && c.path().endsWith("/messages") && c.body().contains("away:off")).toList();
     }
 
     /** Einmal in sieben Tagen, und nur ohne Verknüpfung. */

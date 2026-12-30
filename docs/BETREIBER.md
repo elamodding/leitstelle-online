@@ -2,6 +2,14 @@
 
 Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 
+## 0.117.0
+
+- **Erinnerung nach Pause:** Der Bot schreibt allen verknüpften Spielern nach 5 Tagen ohne Spiel eine Direktnachricht. Das ist nach dem Update sofort eingeschaltet. Tage, Texte und Schalter stehen im Admin-Bereich bei Discord unter „Erinnerung nach Pause“
+- **Nach dem Update** bekommen auch alle eine Nachricht, die schon länger weg sind. Der Bot verschickt höchstens zwei in der Minute und nur von 10 bis 20 Uhr, damit Discord ihn nicht für Werbung hält. Lehnt Discord etwas ab, wartet er eine Stunde
+- **Nicht angeschrieben** werden gesperrte Spieler, Social-Media-Accounts und alle, die die Erinnerung abgeschaltet haben
+- **Datenschutzerklärung:** Der Abschnitt zu Discord nennt die Erinnerung, solange sie eingeschaltet ist
+- **Migration V182** läuft automatisch
+
 ## 0.116.0
 
 - **Neu in den Spieldaten:** Motorrettungsboot auf Anhänger (Funktion „MRB“, zählt auch als Rettungsboot), vier Einsätze dafür und drei Betreuungseinsätze für die Feuerwehr

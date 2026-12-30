@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.117.0
+
+Warst du länger nicht im Dienst, meldet sich deine Leitstelle jetzt auf Discord bei dir.
+
+Stand 2026-12-30.
+
+### Für Spieler
+
+- **Deine Leitstelle ruft dich zurück:** Hast du dein Konto mit Discord verknüpft und 5 Tage nicht gespielt, schickt dir der Bot eine Direktnachricht. Darin melden sich zum Beispiel deine Disponenten, die ohne dich nicht weiterwissen, oder der Löschzug, der endlich wieder ausrücken will. Es gibt zwölf verschiedene Nachrichten, und beim nächsten Mal kommt eine andere
+- **Nur einmal je Pause:** Du bekommst eine Nachricht, danach ist Ruhe. Erst wenn du wieder gespielt hast und dann erneut 5 Tage weg warst, meldet sich der Bot noch einmal. Er schreibt nur zwischen 10 und 20 Uhr
+- **Mit einem Klick zurück:** Unter der Nachricht führt ein Knopf direkt ins Spiel
+- **Abschalten geht immer:** entweder mit dem Knopf „Nicht mehr erinnern“ unter der Nachricht oder im Spiel in den Einstellungen unter „Konto“ beim Abschnitt „Discord“. Dort schaltest du die Erinnerung auch wieder ein
+- **Voraussetzung:** Du musst Direktnachrichten vom Server erlauben, sonst kommt der Bot nicht durch
+
+### Für das Team
+
+- **Neue Seite „Erinnerung nach Pause“** im Admin-Bereich bei Discord: an- und ausschalten, Zahl der Tage ändern, eigene Texte schreiben und eine Probe an dich selbst schicken. Dazu siehst du, wie viele Spieler eine Nachricht bekommen haben und wie viele danach zurückgekommen sind
+
 ## 0.116.0
 
 „Echte Wache übernehmen“ erkennt mehr Fahrzeuge des Katastrophenschutzes, und mit dem Motorrettungsboot kommt ein neues Boot aufs Wasser.

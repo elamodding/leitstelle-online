@@ -286,6 +286,24 @@
     "polls": true,
     "creators": true,
     "questions": { "on": true, "perHour": 10, "perDay": 400, "hours": 24, "notes": [] },
-    "sites": { "on": true, "more": [] }
+    "sites": { "on": true, "more": [] },
+    "away": {
+      "on": true,
+      "days": 5,
+      "texts": [
+        "📞 Leitstelle an {name}, bitte melden! | Seit {tage} Tagen ist dein Platz leer, und deine Disponenten wissen nicht mehr weiter. Einer hat gerade die Drehleiter zu einem verstopften Abfluss geschickt. **Bitte übernimm!**",
+        "☕ Der Kaffee ist kalt, die Telefone sind heiß | {name}, deine Schicht hat vor {tage} Tagen aufgehört, die Notrufe nicht. Deine Leute halten die Stellung, aber sie schauen immer öfter zur Tür.",
+        "📟 Alarm für dich, {name} | **Stichwort:** Leitstelle unbesetzt\n**Lage:** Disponenten ratlos, Fahrzeuge putzblank, niemand gibt Einsätze frei\n**Seit:** {tage} Tagen\n\nBitte ausrücken, Sonderrechte sind frei.",
+        "🚒 Dein Löschzug wartet auf dich | Nach {tage} Tagen Bereitschaft ist jeder Schlauch gerollt und jedes Fahrzeug dreimal gewaschen. Die Mannschaft möchte endlich wieder raus. Du musst nur den Knopf drücken, {name}.",
+        "🎧 „Ist da noch jemand?“ | Am Funk ist es still geworden. Deine Fahrzeuge melden sich brav im Status 2, aber seit {tage} Tagen antwortet niemand. {name}, sagst du ihnen, dass du noch da bist?",
+        "🗺️ Wer hat hier das Sagen? | Seit {tage} Tagen versuchen deine Disponenten, die Karte richtig herum zu halten. Bisher steht sie auf dem Kopf. {name}, sie brauchen dich dringend zurück am Einsatzleittisch.",
+        "🚑 Verdacht auf Leitstellenmangel | **Patient:** {name}\n**Befund:** seit {tage} Tagen kein Einsatz\n**Behandlung:** einmal einloggen, zwei Einsätze abarbeiten, danach Besserung\n\nGute Genesung wünscht dein Rettungsdienst.",
+        "📋 Übergabeprotokoll | {name}, die Schicht läuft jetzt {tage} Tage ohne Ablösung. Offen sind: deine Rückkehr, der Schreibtischstuhl, der wieder jemanden braucht, und die Frage, wer die letzten Kekse gegessen hat.",
+        "🚓 Vermisstenmeldung | Gesucht wird {name}, zuletzt vor {tage} Tagen in der eigenen Leitstelle gesehen. Hinweise nimmt jeder Disponent entgegen. Am liebsten wäre ihnen, du kommst selbst vorbei.",
+        "🔔 Der Gong will auch mal wieder | {tage} Tage ohne dich sind lang, {name}. Auf der Wache wird schon um die Fernbedienung gestritten. Ein ordentlicher Einsatz würde allen guttun.",
+        "🆘 Mayday aus der Leitstelle | Drei Disponenten, vier Telefone und keiner, der entscheidet. So geht das jetzt seit {tage} Tagen. {name}, übernimmst du wieder die Leitung?",
+        "🧯 Kleiner Schwelbrand im Dienstplan | Dort steht seit {tage} Tagen nur ein Name mit Fragezeichen: deiner, {name}. Komm kurz vorbei, bevor daraus ein Vollbrand wird."
+      ]
+    }
   }
 }

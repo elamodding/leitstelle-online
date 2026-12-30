@@ -7,7 +7,7 @@ import { formatClock, formatNumber } from '@/lib/format'
 /** Verknüpft das Spielkonto mit Discord. Ohne eingerichteten Bot erscheint hier nichts. */
 const game = useGame()
 let waiting = false
-const { account, code, busy, request, login, unlink } = useDiscordLink((now, before) => {
+const { account, code, busy, request, login, unlink, remind } = useDiscordLink((now, before) => {
   if (!now.name || !waiting) return
   game.toast(linkedText(now, before), 'success')
   waiting = false
@@ -34,6 +34,10 @@ async function release() {
     <h3>Discord</h3>
     <template v-if="account.name">
       <p>Verknüpft mit <strong>{{ account.name }}</strong>. Deine Tickets erscheinen auch auf unserem Discord-Server.</p>
+      <label v-if="account.awayDays" class="remind">
+        <input type="checkbox" :checked="account.away" :disabled="busy" @change="remind(($event.target as HTMLInputElement).checked)" />
+        <span>Schreib mir auf Discord, wenn ich {{ account.awayDays }} Tage nicht gespielt habe</span>
+      </label>
       <p v-if="account.required" class="muted">Ohne Verknüpfung kannst du nicht spielen. Löse sie nur, wenn du ein anderes Discord-Konto verknüpfen willst.</p>
       <div class="buttons">
         <a v-if="account.invite" class="btn btn-small" :href="account.invite" target="_blank" rel="noopener noreferrer">Discord öffnen</a>
@@ -60,6 +64,7 @@ async function release() {
 <style scoped>
 .discord { display: grid; gap: 8px; border-top: 1px solid var(--line, #333); margin: 0 16px; padding: 14px 0 16px; }
 .discord h3, .discord p { margin: 0; }
+.remind { display: flex; align-items: flex-start; gap: 8px; cursor: pointer; }
 .gift { font-weight: 600; color: var(--credits, #7ddc8a); }
 a.btn { text-decoration: none; color: inherit; }
 .buttons { display: flex; flex-wrap: wrap; gap: 8px; }

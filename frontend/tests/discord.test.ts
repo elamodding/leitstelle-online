@@ -38,7 +38,7 @@ describe('Verknüpfen über Discord', () => {
     expect(discordResult('')).toBeUndefined()
   })
   it('nennt die Belohnung nur, wenn es sie gerade gab', () => {
-    const state = (reward: number, name?: string) => ({ available: true, required: false, login: true, invite: '', reward, alliance: '', name })
+    const state = (reward: number, name?: string) => ({ available: true, required: false, login: true, invite: '', reward, alliance: '', name, awayDays: 5, away: true })
     expect(linkedText(state(0, 'lena'), state(15_000))).toBe('Mit Discord verknüpft: lena. Du bekommst 15.000 Credits.')
     expect(linkedText(state(0, 'lena'), state(0))).toBe('Mit Discord verknüpft: lena')
     expect(linkedText(state(15_000, 'lena'), state(15_000))).toBe('Mit Discord verknüpft: lena')

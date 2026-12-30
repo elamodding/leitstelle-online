@@ -183,12 +183,13 @@ class PrivacyText {
         if (on.discord) {
             DiscordSettings.Link link = discord.options().link();
             part(text, "Discord", """
-                    Wir betreiben einen Server bei Discord und verbinden ihn mit dem Spiel. Verknüpfst du dein Konto, speichern wir deine Kennung und deinen Namen bei Discord, bis du die Verknüpfung löst oder dein Konto gelöscht wird. %s Hast du für das Verknüpfen Credits bekommen, behalten wir die Kennung auch danach, damit es sie nicht mehrfach gibt. Auf unserem Server speichert der Bot je Mitglied Kennung, Name, Punkte, Zahl der Nachrichten und Minuten im Gespräch, aber keine Inhalte. Das bleibt gespeichert, bis du uns um die Löschung bittest. Antworten im Quiz löschen wir nach 30 Tagen, Tickets ohne Spielkonto 90 Tage nach dem Schließen, Eingriffe der Moderation nach 180 Tagen.
+                    Wir betreiben einen Server bei Discord und verbinden ihn mit dem Spiel. Verknüpfst du dein Konto, speichern wir deine Kennung und deinen Namen bei Discord, bis du die Verknüpfung löst oder dein Konto gelöscht wird. %s Hast du für das Verknüpfen Credits bekommen, behalten wir die Kennung auch danach, damit es sie nicht mehrfach gibt. Auf unserem Server speichert der Bot je Mitglied Kennung, Name, Punkte, Zahl der Nachrichten und Minuten im Gespräch, aber keine Inhalte. Das bleibt gespeichert, bis du uns um die Löschung bittest.%s Antworten im Quiz löschen wir nach 30 Tagen, Tickets ohne Spielkonto 90 Tage nach dem Schließen, Eingriffe der Moderation nach 180 Tagen.
 
                     Aus dem Spiel gehen unter anderem Spielernamen, Namen und Nachrichten der Verbünde, neue Registrierungen und Tickets an unseren Server bei Discord, je nachdem, was eingeschaltet ist. Das kann auch dich betreffen, wenn du Discord selbst nicht nutzt. E-Mail- und IP-Adressen geben wir nie weiter.
 
                     Rechtsgrundlage ist Art. 6 Abs. 1 Buchst. b DSGVO, wenn du dein Konto verknüpfst, sonst Art. 6 Abs. 1 Buchst. f DSGVO. Unser berechtigtes Interesse ist der Austausch in der Gemeinschaft. Für alles, was du auf Discord selbst tust, gilt die Datenschutzerklärung von Discord: https://discord.com/privacy""".formatted(!link.on() ? "Neue Verknüpfungen sind zurzeit abgeschaltet."
-                    : link.required() ? "Zum Spielen ist die Verknüpfung zurzeit nötig. Ohne sie kommst du nicht ins Spiel, solange die Verbindung zu Discord besteht." : "Die Verknüpfung ist freiwillig."));
+                    : link.required() ? "Zum Spielen ist die Verknüpfung zurzeit nötig. Ohne sie kommst du nicht ins Spiel, solange die Verbindung zu Discord besteht." : "Die Verknüpfung ist freiwillig.",
+                    discord.options().life().away().on() ? " Hast du dein Konto verknüpft und länger nicht gespielt, erinnert dich der Bot je Pause einmal mit einer Direktnachricht. Wir speichern dafür, wann er dir zuletzt geschrieben hat. Du kannst das jederzeit mit dem Knopf unter der Nachricht oder im Spiel in den Einstellungen abschalten." : ""));
         }
         if (on.forum) {
             boolean guests = settings.getBoolean("forum.guests");

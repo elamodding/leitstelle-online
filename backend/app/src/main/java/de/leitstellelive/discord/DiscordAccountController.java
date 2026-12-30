@@ -19,6 +19,8 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -37,8 +39,13 @@ class DiscordAccountController {
      * @param reward    Credits, die das Verknüpfen diesem Konto noch bringt
      * @param alliance  Link in den Bereich des eigenen Verbunds, leer ohne
      * @param name      Name des verknüpften Discord-Kontos, {@code null} ohne
+     * @param awayDays  nach so vielen Tagen ohne Spiel erinnert der Bot, 0 = nie
+     * @param away      der Spieler will daran erinnert werden
      */
-    record State(boolean available, boolean required, boolean login, String invite, long reward, String alliance, String name) {
+    record State(boolean available, boolean required, boolean login, String invite, long reward, String alliance, String name, int awayDays, boolean away) {
+    }
+
+    record AwayRequest(boolean on) {
     }
 
     record Page(String url) {
@@ -53,16 +60,18 @@ class DiscordAccountController {
     private final RateLimiter limiter;
     private final DiscordGate gate;
     private final DiscordLogin login;
+    private final DiscordAway away;
     private final ExternalAuthController external;
 
     DiscordAccountController(DiscordBot bot, DiscordSettings settings, DiscordLinks links, RateLimiter limiter,
-                             DiscordGate gate, DiscordLogin login, ExternalAuthController external) {
+                             DiscordGate gate, DiscordLogin login, DiscordAway away, ExternalAuthController external) {
         this.bot = bot;
         this.settings = settings;
         this.links = links;
         this.limiter = limiter;
         this.gate = gate;
         this.login = login;
+        this.away = away;
         this.external = external;
     }
 
@@ -71,7 +80,7 @@ class DiscordAccountController {
         boolean online = bot.online();
         boolean available = online && settings.options().link().on();
         return new State(available, gate.active(), available && login.ready(), online ? settings.invite() : "", links.open(user.id()), bot.allianceUrl(user.id()),
-                links.ofUser(user.id()).map(DiscordLinks.Link::discordName).orElse(null));
+                links.ofUser(user.id()).map(DiscordLinks.Link::discordName).orElse(null), away.days(), away.wanted(user.id()));
     }
 
     record Reminder(boolean ask) {
@@ -82,6 +91,13 @@ class DiscordAccountController {
     Reminder remind(@AuthenticationPrincipal SessionUser user) {
         State state = state(user);
         return new Reminder(state.available && !state.required && state.name == null && links.remind(user.id()));
+    }
+
+    /** Erinnerung per Direktnachricht nach einer Pause an- oder abschalten. */
+    @PutMapping("/away")
+    State away(@AuthenticationPrincipal SessionUser user, @RequestBody AwayRequest body) {
+        away.choose(user.id(), body.on);
+        return state(user);
     }
 
     /** Neuer Code, den der Spieler auf Discord eingibt. */

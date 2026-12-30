@@ -2767,6 +2767,10 @@ export interface DiscordAccount {
   alliance: string
   /** Name des verknüpften Discord-Kontos. */
   name?: string
+  /** Nach so vielen Tagen ohne Spiel erinnert der Bot per Direktnachricht, 0 = nie. */
+  awayDays: number
+  /** Der Spieler will daran erinnert werden. */
+  away: boolean
 }
 
 export interface DiscordCode { code: string; expiresAt: string }

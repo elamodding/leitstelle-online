@@ -54,6 +54,8 @@ final class FakeDiscord implements AutoCloseable {
     final Map<String, ObjectNode> channels = new ConcurrentHashMap<>();
     final Map<String, ObjectNode> roles = new ConcurrentHashMap<>();
     final Map<String, List<ObjectNode>> messages = new ConcurrentHashMap<>();
+    /** Mit diesem Fehler lehnt Discord Erinnerungen ab, 0 = nimmt sie an. */
+    volatile int refuseReminder;
     /** Änderungen am Server und an Mitgliedern. */
     final ObjectNode guildChanges = mapper.createObjectNode();
     final Map<String, ObjectNode> memberChanges = new ConcurrentHashMap<>();
@@ -300,6 +302,9 @@ final class FakeDiscord implements AutoCloseable {
                     + "\"archive_timestamp\": \"2026-12-24T12:00:00+00:00\", \"create_timestamp\": \"2026-12-24T12:00:00+00:00\"}}");
         }
         if (parts[0].equals("channels") && parts.length > 2 && parts[2].equals("messages")) {
+            if (refuseReminder != 0 && method.equals("POST") && body.contains("away:off")) {
+                return mapper.createObjectNode().put("message", "abgelehnt").put("code", refuseReminder);
+            }
             List<ObjectNode> list = messages.computeIfAbsent(parts[1], k -> new CopyOnWriteArrayList<>());
             if (method.equals("GET")) {
                 if (parts.length == 4) {
@@ -531,6 +536,19 @@ final class FakeDiscord implements AutoCloseable {
         if (type == 3) {
             event.set("message", message(channel, BOT, "Funkbot", ""));
         }
+        dispatch("INTERACTION_CREATE", event);
+    }
+
+    /** Klick auf einen Knopf in einer Direktnachricht, dort gibt es weder Server noch Mitglied. */
+    void clickPrivately(String user, String channel, String button) throws IOException {
+        ObjectNode event = mapper.createObjectNode().put("version", 1).put("id", id()).put("token", "t" + id())
+                .put("application_id", BOT).put("type", 3).put("channel_id", channel).put("locale", "de").put("app_permissions", "0").put("context", 1);
+        event.set("authorizing_integration_owners", mapper.createObjectNode());
+        event.set("entitlements", mapper.createArrayNode());
+        event.set("channel", mapper.createObjectNode().put("id", channel).put("type", 1));
+        event.set("user", mapper.readTree(user(user, "Lena", false).toString()));
+        event.set("data", mapper.createObjectNode().put("custom_id", button).put("component_type", 2).put("id", 1));
+        event.set("message", message(channel, BOT, "Funkbot", ""));
         dispatch("INTERACTION_CREATE", event);
     }
 

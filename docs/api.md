@@ -134,6 +134,7 @@ Passwort: mindestens 10 Zeichen, höchstens 72 Bytes. Im Wartungsmodus gesperrt.
 | `GET /api/v1/creator` | eigene Creator-Codes: `code`, `active`, `registrations`, `welcome` und `steps` (`count`, `reward`, `reachedAt`). Belohnungen sind `{ "credits", "points", "boosters" }` |
 | `POST /api/v1/creator/ask` | `{ "ask" }`: ob das Spiel jetzt nach einem Code fragt. Zählt mit, nur für vor Version 0.45.0 Registrierte |
 | `DELETE /api/v1/creator/ask` | nicht mehr fragen |
+| `PUT /api/v1/discord/away` | `{ "on" }`: Erinnerung per Direktnachricht nach einer Pause an- oder abschalten. Antwort wie `GET /api/v1/discord`, darin `awayDays` (nach so vielen Tagen, 0 = nie) und `away` |
 | `POST /api/v1/discord/reminder` | `{ "ask" }`: ob das Spiel jetzt an das Verknüpfen mit Discord erinnert. Merkt sich den Zeitpunkt |
 | `GET /api/v1/me/device-data` | technische Daten der eigenen Geräte: `available` (das Team fragt danach und die Datenschutzerklärung ist veröffentlicht), `allowed` (fehlt ohne Antwort), `personal` (bei der Antwort war bekannt, dass das Team die Geräte beim Konto sieht), `devices` (`id`, `device`, `seenAt`) |
 | `POST /api/v1/me/device-data/question` | `{ "ask" }`: ob das Spiel jetzt nach der Erlaubnis fragt. Merkt sich den Zeitpunkt. Nach einer Antwort nie wieder, außer sie bezog sich noch auf den früheren Text (`personal` ist `false`), sonst frühestens nach 14 Tagen |
@@ -2630,6 +2631,8 @@ Nur der Owner. Die Aufträge (`POST /server/…`) verhalten sich wie die unter [
 | `GET /discord/tiktok` | `checkedAt`, `error`, `hint` (warum niemand benachrichtigt würde), `videos` (`id`, `title`, `link`, `createdAt`, `posted`), `channels` |
 | `POST /discord/tiktok/check` | sofort nach neuen Videos sehen, Antwort wie `GET`. Meldungen aus oder Bot nicht verbunden: 409 |
 | `POST /discord/tiktok/posts` | `{ "link" }`: dieses Video melden, auch ein älteres. Kein TikTok-Link: 400, kein Kanal: 409, Antwort wie `GET` |
+| `GET /discord/away` | Erinnerung nach einer Pause: `waiting`, `reminded`, `back`, `closed` (kam nicht an, etwa keine Direktnachrichten erlaubt oder Discord verlassen), `off` (abgeschaltet) |
+| `POST /discord/away/test` | Erinnerung zur Probe an das eigene Discord-Konto. Nicht verknüpft oder von Discord abgelehnt: 409 |
 | `GET /discord/instagram` | `account` (fehlt ohne Verbindung), `expiresAt` (bis dahin gilt der Schlüssel), `checkedAt`, `error`, `hint`, `posts` (`id`, `title`, `link`, `createdAt`, `posted`), `channels` |
 | `PUT /discord/instagram/token` | `{ "token" }`: prüft den Zugangsschlüssel bei Instagram und speichert ihn. Falsche Form: 400, von Instagram abgelehnt: 409. Er wird nie zurückgegeben, Antwort wie `GET` |
 | `DELETE /discord/instagram/token` | trennen und Schlüssel löschen, Antwort wie `GET` |
