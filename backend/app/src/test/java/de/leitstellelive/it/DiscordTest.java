@@ -80,7 +80,7 @@ class DiscordTest extends AdminFixtures {
     private void clearAll() {
         // Eine offene globale Lage stünde auch in den Einsatzlisten anderer Tests.
         db.sql("UPDATE missions SET state = 'EXPIRED', finished_at = now() WHERE global AND state = 'OPEN'").update();
-        for (String table : List.of("moderation_news", "discord_alliance_members", "discord_alliances", "discord_settings", "discord_objects", "discord_tickets", "discord_posts",
+        for (String table : List.of("moderation_news", "team_applications", "discord_alliance_members", "discord_alliances", "discord_settings", "discord_objects", "discord_tickets", "discord_posts",
                 "discord_links", "discord_link_codes", "discord_game_tickets", "discord_incidents", "tickets", "discord_leftovers",
                 "discord_members", "discord_rooms", "discord_quiz", "discord_alarms", "discord_giveaways", "discord_questions", "discord_link_rewards", "weekly_codes", "external_logins", "email_bonus_subjects")) {
             db.sql("DELETE FROM " + table).update();

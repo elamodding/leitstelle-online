@@ -7,6 +7,7 @@ import de.leitstellelive.routing.LatLon;
 import de.leitstellelive.users.Role;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -420,7 +421,9 @@ class StagingTest extends AdminFixtures {
                 .query(Integer.class).single() == 2);
         JsonNode calls = shown(client, area).get("calls");
         assertThat(calls).as("beide, die nächste zuerst").hasSize(2);
-        assertThat(calls.get(0).get("startsAt").asText()).isEqualTo(shown(client, area).get("startsAt").asText()).isLessThan(calls.get(1).get("startsAt").asText());
+        Instant next = Instant.parse(calls.get(0).get("startsAt").asText());
+        assertThat(next).isEqualTo(Instant.parse(shown(client, area).get("startsAt").asText()).truncatedTo(ChronoUnit.MILLIS))
+                .isBefore(calls.get(1).get("startsAt").asText());
 
         // Eine abgesagte ruft niemanden mehr.
         Map<String, Object> third = global(Instant.now().plus(Duration.ofHours(30)), null);
