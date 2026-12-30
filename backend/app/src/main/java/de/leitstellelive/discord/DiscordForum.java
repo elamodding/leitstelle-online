@@ -571,7 +571,10 @@ public class DiscordForum {
                 try {
                     if (change.marked && !change.read) {
                         List<Long> there = new ArrayList<>();
-                        wire.get(change.thread).path("applied_tags").forEach(t -> there.add(t.asLong()));
+                        JsonNode post = wire.get(change.thread);
+                        post.path("applied_tags").forEach(t -> there.add(t.asLong()));
+                        // Ein gelöschter Tag kann noch am Beitrag hängen.
+                        there.retainAll(remotes(wire.get(post.get("parent_id").asLong())).stream().map(ForumTags.Remote::id).toList());
                         tags.join(change.id, change.board, there);
                     }
                     marks = tags.remotes(change.id);

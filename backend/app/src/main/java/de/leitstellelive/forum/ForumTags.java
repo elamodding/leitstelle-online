@@ -222,9 +222,9 @@ public class ForumTags {
         return text.length() <= 32 && SINGLE.matcher(text).matches() && (text.indexOf('\u20E3') > 0 || OLD.matcher(text).matches() || first >= 0x1F000 && first <= 0x1FAFF);
     }
 
-    /** @param drafts geprüft, in der gewünschten Reihenfolge @param seen was beim Bearbeiten zu sehen war, {@code null} prüft nur, ob es alle noch gibt */
+    /** @param drafts geprüft, in der gewünschten Reihenfolge */
     @Transactional
-    public void save(long board, List<Draft> drafts, List<Tag> seen, boolean required) {
+    public void save(long board, List<Draft> drafts, boolean required) {
         // Wie überall kommt das Thema zuerst, sonst warten zwei Änderungen aufeinander.
         db.sql("SELECT id FROM forum_topics WHERE board_id = :board ORDER BY id FOR UPDATE").param("board", board).query(Long.class).list();
         List<Row> rows = rows(board).stream().filter(r -> !r.gone).toList();
@@ -232,7 +232,7 @@ public class ForumTags {
         if (drafts != null) {
             Map<Long, Row> known = rows.stream().collect(Collectors.toMap(Row::id, Function.identity()));
             Set<Long> kept = drafts.stream().map(Draft::id).filter(Objects::nonNull).collect(Collectors.toSet());
-            if (!known.keySet().containsAll(kept) || seen != null && !seen.equals(ofBoard(board))) {
+            if (!known.keySet().containsAll(kept)) {
                 throw ApiException.conflict("Die Markierungen haben sich inzwischen geändert. Lade die Seite neu.");
             }
             List<Tag> before = ofBoard(board);
@@ -381,6 +381,11 @@ public class ForumTags {
     private void dirty(long tag) {
         db.sql("UPDATE forum_topics SET dirty = true, marks_dirty = true WHERE discord_thread IS NOT NULL AND deleted_at IS NULL AND id IN (SELECT topic_id FROM forum_topic_tags WHERE tag_id = :tag)")
                 .param("tag", tag).update();
+    }
+
+    /** Ob die Markierungen des Bereichs noch so sind, wie sie jemand beim Bearbeiten vor sich hatte. */
+    boolean still(long board, List<Tag> seen) {
+        return seen.equals(ofBoard(board));
     }
 
     /** Der Kanal auf Discord ist ein anderer oder weg. @param board {@code null} für alle */

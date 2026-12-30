@@ -235,7 +235,7 @@ public class ForumWriter {
         }
         db.sql("UPDATE forum_topics SET title = :title, pinned = :pinned, closed = :closed, dirty = dirty OR discord_thread IS NOT NULL AND (title <> :title "
                         + "OR closed <> :closed OR :marked), marks_dirty = marks_dirty OR discord_thread IS NOT NULL AND :marked, changed_at = now(), "
-                        + "close_state = CASE WHEN :closed AND close_state = 'ASKED' THEN 'CLOSED' WHEN NOT :closed AND close_state = 'CLOSED' THEN 'OPEN' ELSE close_state END WHERE id = :id").param("title", after.title).param("pinned", after.pinned)
+                        + "close_state = CASE WHEN :closed AND (close_state = 'ASKED' OR close_message IS NOT NULL) THEN 'CLOSED' WHEN NOT :closed AND close_state = 'CLOSED' THEN 'OPEN' ELSE close_state END WHERE id = :id").param("title", after.title).param("pinned", after.pinned)
                 .param("closed", after.closed).param("marked", marked).param("id", id).update();
         if (after.board != before.board) {
             move(id, after.board);
@@ -483,7 +483,7 @@ public class ForumWriter {
             }
             read(now, marks);
         }
-        if (db.sql("UPDATE forum_topics SET title = :title, closed = :closed, changed_at = now(), close_state = CASE WHEN :closed AND close_state = 'ASKED' THEN 'CLOSED' WHEN NOT :closed AND close_state = 'CLOSED' THEN 'OPEN' "
+        if (db.sql("UPDATE forum_topics SET title = :title, closed = :closed, changed_at = now(), close_state = CASE WHEN :closed AND (close_state = 'ASKED' OR close_message IS NOT NULL) THEN 'CLOSED' WHEN NOT :closed AND close_state = 'CLOSED' THEN 'OPEN' "
                         + "ELSE close_state END WHERE id = :id AND NOT dirty AND (title <> :title OR closed <> :closed)").param("title", filter.mask(cut(title.strip(), TITLE)))
                 .param("closed", closed).param("id", now.id).update() > 0 && closed) {
             // Eine offene Frage nach dem Schließen ist damit beantwortet.

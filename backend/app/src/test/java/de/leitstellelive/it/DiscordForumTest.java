@@ -435,6 +435,10 @@ class DiscordForumTest extends AdminFixtures {
         assertThat(topic(client, id).get("topic").get("closed").asBoolean()).isTrue();
         assertThat(topic(client, id).toString()).contains("Meine Frage").doesNotContain("Dieser Beitrag ist geschlossen");
         assertThat(client.post(FORUM + "/topics/" + id + "/posts", Map.of("text", "Noch was")).status()).isEqualTo(409);
+        ok(owner.send("PUT", FORUM + "/topics/" + id, Map.of("closed", false), true));
+        eventually().until(() -> !discord.locked(thread) && shown(thread).contains("der Beitrag ist geöffnet"));
+        ok(owner.send("PUT", FORUM + "/topics/" + id, Map.of("closed", true), true));
+        eventually().until(() -> discord.locked(thread) && shown(thread).contains("Dieser Beitrag ist geschlossen"));
 
         // Im Web gefragt und beantwortet, zeigt es auch Discord.
         long own = open(client, "Aus dem Web", "Anfang");
