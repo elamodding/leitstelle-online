@@ -1167,6 +1167,8 @@ export interface DiscordOptions {
     polls: boolean
     sites: { on: boolean; more: string[] }
     creators: boolean
+    /** Direktnachricht nach so vielen Tagen Pause. Texte als „Überschrift | Text“. */
+    away: { on: boolean; days: number; texts: string[] }
     /** Kanal, in dem die KI Fragen beantwortet, dazu eigene Hinweise des Teams. */
     questions: { on: boolean; perHour: number; perDay: number; hours: number; notes: string[] }
   }
@@ -1200,6 +1202,9 @@ export interface DiscordGiveaway {
   entries: number
   won: string[]
 }
+
+/** Was die Erinnerungen nach einer Pause bewirken. */
+export interface DiscordAway { waiting: number; reminded: number; back: number; closed: number; off: number }
 
 /** Meldungen über Neues aus einem sozialen Netzwerk. */
 export interface DiscordClips { on: boolean; channel: string; ping: string; text: string; minutes: number }

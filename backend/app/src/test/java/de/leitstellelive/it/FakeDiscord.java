@@ -534,6 +534,19 @@ final class FakeDiscord implements AutoCloseable {
         dispatch("INTERACTION_CREATE", event);
     }
 
+    /** Klick auf einen Knopf in einer Direktnachricht, dort gibt es weder Server noch Mitglied. */
+    void clickPrivately(String user, String channel, String button) throws IOException {
+        ObjectNode event = mapper.createObjectNode().put("version", 1).put("id", id()).put("token", "t" + id())
+                .put("application_id", BOT).put("type", 3).put("channel_id", channel).put("locale", "de").put("app_permissions", "0").put("context", 1);
+        event.set("authorizing_integration_owners", mapper.createObjectNode());
+        event.set("entitlements", mapper.createArrayNode());
+        event.set("channel", mapper.createObjectNode().put("id", channel).put("type", 1));
+        event.set("user", mapper.readTree(user(user, "Lena", false).toString()));
+        event.set("data", mapper.createObjectNode().put("custom_id", button).put("component_type", 2).put("id", 1));
+        event.set("message", message(channel, BOT, "Funkbot", ""));
+        dispatch("INTERACTION_CREATE", event);
+    }
+
     private void accept() {
         while (!gateway.isClosed()) {
             try {

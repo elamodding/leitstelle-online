@@ -85,5 +85,12 @@ export function useDiscordLink(changed: (now: DiscordAccount, before?: DiscordAc
     return now
   }
 
-  return { account, code, busy, request, login, unlink }
+  async function remind(on: boolean) {
+    busy.value = true
+    const now = await game.attempt(() => api.discordAway(on))
+    busy.value = false
+    if (now) account.value = now
+  }
+
+  return { account, code, busy, request, login, unlink, remind }
 }

@@ -225,6 +225,7 @@ public class DiscordBot extends ListenerAdapter {
     private final DiscordFeedback feedback;
     private final DiscordTicketBoard ticketBoard;
     private final DiscordQuestions questions;
+    private final DiscordAway away;
     private final DiscordAlliances alliances;
     private final DiscordAllianceChat allianceChat;
     private final DiscordForum forum;
@@ -287,7 +288,7 @@ public class DiscordBot extends ListenerAdapter {
 
     DiscordBot(DiscordSettings settings, DiscordTickets tickets, DiscordTicketHelp ticketHelp, DiscordLinks links, DiscordRanks ranks, DiscordMirror mirror,
                DiscordModeration moderation, DiscordBase base, DiscordRooms rooms, DiscordLevels levels, DiscordGames games,
-               DiscordGiveaways giveaways, DiscordPulse pulse, DiscordCreators creatorList, DiscordSites siteList, DiscordFeedback feedback, DiscordTicketBoard ticketBoard, DiscordQuestions questions, DiscordAlliances alliances, DiscordAllianceChat allianceChat, DiscordForum forum, DiscordWiki wiki, PressReader press, GameAddress address, ModerationNews moderationNews, AllianceAds ads, MilestoneService milestones, RewardService rewards, TikTokFeed tiktok, DiscordClips feeds, DiscordInstagram instagram, JdbcClient db, Presence presence,
+               DiscordGiveaways giveaways, DiscordPulse pulse, DiscordCreators creatorList, DiscordSites siteList, DiscordFeedback feedback, DiscordTicketBoard ticketBoard, DiscordQuestions questions, DiscordAway away, DiscordAlliances alliances, DiscordAllianceChat allianceChat, DiscordForum forum, DiscordWiki wiki, PressReader press, GameAddress address, ModerationNews moderationNews, AllianceAds ads, MilestoneService milestones, RewardService rewards, TikTokFeed tiktok, DiscordClips feeds, DiscordInstagram instagram, JdbcClient db, Presence presence,
                ObjectMapper mapper, @Value("${app.discord-url}") String url,
                @Value("${app.discord-gateway}") String gateway, @Value("${app.version}") String version) {
         this.settings = settings;
@@ -310,6 +311,7 @@ public class DiscordBot extends ListenerAdapter {
         this.feedback = feedback;
         this.ticketBoard = ticketBoard;
         this.questions = questions;
+        this.away = away;
         this.alliances = alliances;
         this.allianceChat = allianceChat;
         this.forum = forum;
@@ -401,6 +403,11 @@ public class DiscordBot extends ListenerAdapter {
         JDA now = connected().getJDA();
         now.openPrivateChannelById(discordId).complete().sendMessageEmbeds(DiscordEmbeds.of(now.getSelfUser(), settings.options().rgb())
                 .setTitle(title).setDescription(text).build()).setAllowedMentions(java.util.Set.of()).complete();
+    }
+
+    /** Erinnerung zur Probe an das eigene Discord-Konto. */
+    public void awayTest(long userId) {
+        away.test(connected().getJDA(), userId);
     }
 
     /** Kennung der Anwendung, zu der der Bot gehört, {@code null}, solange sie nicht bekannt ist. */
@@ -1184,6 +1191,11 @@ public class DiscordBot extends ListenerAdapter {
 
     @Override
     public void onButtonInteraction(ButtonInteractionEvent event) {
+        // Steht in einer Direktnachricht, dort gibt es weder Server noch Mitglied.
+        if (event.getComponentId().equals(DiscordAway.OFF)) {
+            answer(event, () -> away.stop(event.getUser().getIdLong()));
+            return;
+        }
         Member member = event.getMember();
         if (!ours(event.getGuild()) || member == null) {
             return;
@@ -1556,7 +1568,7 @@ public class DiscordBot extends ListenerAdapter {
 
     /** Was den Server lebendig hält. Scheitert eines, läuft der Rest trotzdem. */
     private void life(Guild guild) {
-        for (Consumer<Guild> part : List.<Consumer<Guild>>of(rooms::sweep, levels::voices, games::tick, giveaways::tick, pulse::counters, creatorList::tick, siteList::tick, feedback::tick, ticketBoard::tick, questions::tick, this::week)) {
+        for (Consumer<Guild> part : List.<Consumer<Guild>>of(rooms::sweep, levels::voices, games::tick, giveaways::tick, pulse::counters, creatorList::tick, siteList::tick, feedback::tick, ticketBoard::tick, questions::tick, away::tick, this::week)) {
             try {
                 part.accept(guild);
             } catch (RuntimeException e) {

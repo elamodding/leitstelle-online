@@ -23,9 +23,10 @@ import java.util.stream.Stream;
  * @param creators    Kanal mit allen Creator-Codes und kurzen Zahlen
  * @param questions   Kanal, in dem eine KI Fragen zum Spiel beantwortet
  * @param sites       Kanal mit allen Links zum Spiel
+ * @param away        Erinnerung an Verknüpfte, die länger nicht gespielt haben, siehe {@link DiscordAway}
  */
 public record DiscordLife(Rooms rooms, Levels levels, Quiz quiz, Alarm alarm, boolean suggestions, boolean counters, boolean weekly,
-                          boolean polls, boolean creators, Questions questions, Sites sites) {
+                          boolean polls, boolean creators, Questions questions, Sites sites, Away away) {
 
     /**
      * Eigene Sprachkanäle.
@@ -138,6 +139,28 @@ public record DiscordLife(Rooms rooms, Levels levels, Quiz quiz, Alarm alarm, bo
         }
     }
 
+    /**
+     * @param days  nach so vielen Tagen ohne Spiel kommt die Nachricht
+     * @param texts je Zeile {@code Überschrift | Text}, Platzhalter {@code {name}} und {@code {tage}}
+     */
+    public record Away(boolean on, int days, List<String> texts) {
+
+        List<Call> calls() {
+            return texts.stream().map(Call::of).toList();
+        }
+    }
+
+    record Call(String title, String text) {
+
+        static Call of(String line) {
+            String[] parts = line.split("\\|", 2);
+            if (parts.length < 2 || parts[0].isBlank() || parts[1].isBlank() || parts[0].strip().length() > 150 || parts[1].strip().length() > 1500) {
+                throw ApiException.badRequest("Eine Erinnerung sieht so aus: Überschrift | Text. Die Überschrift hat höchstens 150 Zeichen, der Text 1500. Es stört: " + DiscordTickets.cut(line, 80));
+            }
+            return new Call(parts[0].strip(), parts[1].strip());
+        }
+    }
+
     static final String LEVEL_ROLE = "xp:";
 
     static void check(DiscordLife l) {
@@ -145,7 +168,7 @@ public record DiscordLife(Rooms rooms, Levels levels, Quiz quiz, Alarm alarm, bo
         require(between(l.rooms.size, 0, 99) && between(l.rooms.max, 1, 50), "Eigene Sprachkanäle haben 0 bis 99 Plätze, höchstens 50 zur selben Zeit.");
         require(between(l.levels.message, 0, 100) && between(l.levels.pause, 0, 3600) && between(l.levels.voice, 0, 100)
                 && between(l.levels.credits, 0, 1_000_000), "Eine Zahl für die Stufen liegt außerhalb des Erlaubten.");
-        require(Stream.of(l.levels.roles, l.quiz.questions, l.alarm.texts, l.questions.notes, l.sites.more).flatMap(List::stream).noneMatch(Objects::isNull), "Es fehlen Angaben.");
+        require(Stream.of(l.levels.roles, l.quiz.questions, l.alarm.texts, l.questions.notes, l.sites.more, l.away.texts).flatMap(List::stream).noneMatch(Objects::isNull), "Es fehlen Angaben.");
         require(l.levels.roles.size() <= 20, "Mehr als 20 Rollen für Stufen sind nicht möglich.");
         Set<Integer> levels = new HashSet<>();
         Set<String> names = new HashSet<>();
@@ -163,6 +186,9 @@ public record DiscordLife(Rooms rooms, Levels levels, Quiz quiz, Alarm alarm, bo
         require(between(l.questions.perHour, 1, 100) && between(l.questions.perDay, 1, 10_000) && between(l.questions.hours, 0, 720), "Eine Zahl für den Fragen-Kanal liegt außerhalb des Erlaubten.");
         require(l.sites.more.size() <= 10, "Mehr als 10 eigene Links sind nicht möglich.");
         require(l.sites.links().stream().mapToInt(s -> s.label.length() + s.url.length() + s.hint.length()).sum() <= 2500, "Eure eigenen Links sind zusammen zu lang. Kürzt Adressen oder Beschreibungen.");
+        require(between(l.away.days, 2, 365), "Die Erinnerung kommt nach 2 bis 365 Tagen.");
+        require(l.away.texts.size() <= 100 && (!l.away.on || !l.away.texts.isEmpty()), "Für die Erinnerung braucht es 1 bis 100 Texte.");
+        l.away.calls();
         require(l.questions.notes.size() <= 200 && l.questions.notes.stream().allMatch(n -> !n.isBlank() && n.length() <= 800),
                 "Für den Fragen-Kanal sind höchstens 200 Hinweise mit je höchstens 800 Zeichen möglich.");
     }

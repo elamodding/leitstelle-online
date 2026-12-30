@@ -240,6 +240,7 @@ export const api = {
   discord: () => request<DiscordAccount>('GET', '/api/v1/discord'),
   discordCode: () => request<DiscordCode>('POST', '/api/v1/discord/code'),
   discordLogin: () => request<{ url: string }>('POST', '/api/v1/discord/login'),
+  discordAway: (on: boolean) => request<DiscordAccount>('PUT', '/api/v1/discord/away', { on }),
   discordUnlink: () => request<DiscordAccount>('DELETE', '/api/v1/discord'),
   tickets: () => request<Ticket[]>('GET', '/api/v1/tickets'),
   ticket: (id: number) => request<TicketThread>('GET', `/api/v1/tickets/${id}`),
