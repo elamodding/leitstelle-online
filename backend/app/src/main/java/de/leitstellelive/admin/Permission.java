@@ -20,6 +20,7 @@ public enum Permission {
     BOOSTERS("Booster vergeben und besondere Belohnungen planen"),
     CREATORS("Creator-Codes anlegen und ihre Belohnungen festlegen"),
     MODERATION("Meldungen bearbeiten, verwarnen, stummschalten, bis 30 Tage sperren"),
+    APPLICATIONS("Bewerbungen für das Team lesen, entscheiden und das Formular einstellen"),
     COMMUNICATION("Ankündigungen, Neuigkeiten und Rundnachrichten"),
     TICKETS("Tickets bearbeiten"),
     SECURITY("Auffälligkeiten, Anmeldungen und IP-Sperren"),

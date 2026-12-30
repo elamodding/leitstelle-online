@@ -85,6 +85,14 @@ public final class GameEvents {
     public record ModerationWaiting(long newsId) {
     }
 
+    /** Jemand hat sich für das Team beworben. */
+    public record ApplicationReceived(long applicationId) {
+    }
+
+    /** Die eigene Bewerbung für das Team hat einen neuen Stand oder ist gelöscht. */
+    public record ApplicationChanged(long userId) {
+    }
+
     /** Eine globale Schule ist neu, geändert oder abgerissen, oder jemand hat sich an- oder abgemeldet. */
     public record GlobalSchoolChanged(long schoolId) {
     }

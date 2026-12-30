@@ -205,6 +205,10 @@ public class UserService {
     public void setRole(long id, Role role) {
         db.sql("UPDATE users SET role = :role, session_version = session_version + 1 WHERE id = :id")
                 .param("role", role.name()).param("id", id).update();
+        if (role != Role.PLAYER) {
+            // Eine offene Bewerbung hat sich damit erledigt.
+            db.sql("DELETE FROM team_applications WHERE user_id = :id AND decided_at IS NULL").param("id", id).update();
+        }
     }
 
     /** Neues Passwort durch das Team, beendet alle Sitzungen. */

@@ -1687,6 +1687,16 @@ Alle ohne Anfragekörper. Abholen antwortet mit `{ "credits", "boosters", "rewar
 
 Die neuesten 30 veröffentlichten Artikel: `[{ "id", "title", "text", "author", "publishedAt", "updatedAt" }]`.
 
+## Bewerbungen für das Team
+
+| Aufruf | Wirkung |
+|---|---|
+| `GET /api/v1/team-applications` | `{ "open", "intro", "minAge", "posts", "questions", "blocked", "own", "keepDays" }`. `posts` enthält nur gesuchte Posten, `blocked` den Grund, warum es gerade nicht geht. `own` sind die eigenen Bewerbungen mit `state` und `reply` |
+| `POST /api/v1/team-applications` | `{ "post", "answers": { "<Schlüssel der Frage>": "..." }, "oldEnough" }`, je Antwort höchstens 2000 Zeichen. Fehlende Angaben: 400. Schon eine offen, noch in der Wartezeit, abgeschaltet oder schon im Team: 409 |
+| `DELETE /api/v1/team-applications/{id}` | offene eigene Bewerbung zurückziehen und löschen, sonst 409 |
+
+Die Funktion `teamApplications` in `world.features` sagt, ob der Spieler den Punkt sieht. Der Link `/?bewerben` öffnet das Formular direkt.
+
 ## Tickets
 
 Anfragen an das Team. Interne Notizen bekommt der Spieler nicht zu sehen, die Namen der Teammitglieder nur im Ticketkanal auf Discord.
@@ -2152,7 +2162,7 @@ Prüfreihenfolge:
 
 Rechte: `DASHBOARD`, `STATISTICS`, `LIVE_VIEW`, `LIVE_CONTROL`, `PLAYERS_VIEW`, `PLAYERS_EDIT`, `PLAYERS_MONEY`,
 `PLAYERS_ACCOUNT`, `PLAYERS_LOGIN`, `PLAYERS_DELETE`, `BULK`, `ALLIANCES`, `CONTENT`, `ECONOMY`, `EVENTS`, `BOOSTERS`, `CREATORS`,
-`MODERATION`, `COMMUNICATION`, `TICKETS`, `SECURITY`, `SYSTEM`, `AUDIT`. In den Tabellen heißt „A oder B“:
+`MODERATION`, `COMMUNICATION`, `TICKETS`, `APPLICATIONS`, `SECURITY`, `SYSTEM`, `AUDIT`. In den Tabellen heißt „A oder B“:
 eines genügt. Änderungen stehen im Audit-Log.
 
 Wo ein Konto geändert wird, gilt zusätzlich: Wer nicht Owner ist, darf Konten gleichen oder höheren Ranges
@@ -2554,6 +2564,18 @@ Recht `COMMUNICATION`.
 - Nachricht: `{ "title", "text", "allianceId", "level", "names" }`, `title` höchstens 100, `text` höchstens
   4000 Zeichen, `names` höchstens 200 Spielernamen. Ohne Einschränkung an alle Konten. Unbekannte Namen: 400,
   niemand betroffen: 409.
+
+### Bewerbungen
+
+Recht `APPLICATIONS`. Posten, Antworten und Notizen stehen nicht im Audit-Log. Die eigene Bewerbung und die von Leuten mit gleichem oder höherem Rang fehlen in der Liste, ändern lassen sie sich auch nicht (403), außer für den Owner. `lastSeen`, `discord` und `warnings` fehlen ohne `PLAYERS_VIEW`.
+
+| Aufruf | Wirkung |
+|---|---|
+| `GET /api/v1/admin/applications` | `{ "form", "applications", "keepDays" }`. Bewerbung: `id`, `userId`, `name`, `role`, `post`, `answers` (`question`, `answer`), `state` (`NEW`, `REVIEW`, `ACCEPTED`, `REJECTED`), `note`, `reply`, `createdAt`, `decidedAt`, `decidedBy`, `registeredAt`, `lastSeen`, `rankPoints`, `discord`, `warnings` |
+| `PUT /api/v1/admin/applications/form` | `{ "open", "intro", "minAge", "waitDays" (0 bis 180), "posts": [{ "key", "name", "text", "open" }], "questions": [{ "key", "text", "hint", "required" }] }`, höchstens 20 Posten und 1 bis 15 Fragen |
+| `PUT /api/v1/admin/applications/{id}` | `{ "review" }`: in Arbeit nehmen oder zurücksetzen. `{ "note", "noteSeen" }`: Notiz speichern, `noteSeen` ist die Notiz vor der Änderung. Steht dort inzwischen eine andere: 409 |
+| `POST /api/v1/admin/applications/{id}/decision` | `{ "accept", "reply" }`: entscheiden, die Nachricht geht ins Postfach. Schon entschieden: 409. Der Teamrang ändert sich nicht |
+| `DELETE /api/v1/admin/applications/{id}` | löschen |
 
 ### Tickets
 

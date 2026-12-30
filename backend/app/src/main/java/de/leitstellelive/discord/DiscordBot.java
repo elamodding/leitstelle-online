@@ -13,9 +13,11 @@ import de.leitstellelive.core.GameEvents.MissionShared;
 import de.leitstellelive.core.GameEvents.MissionWithdrawn;
 import de.leitstellelive.core.GameEvents.SchoolsChanged;
 import de.leitstellelive.core.GameEvents.TreasuryChanged;
+import de.leitstellelive.team.TeamApplications;
 import net.dv8tion.jda.api.events.message.MessageDeleteEvent;
 import net.dv8tion.jda.api.events.message.MessageBulkDeleteEvent;
 import java.util.concurrent.ConcurrentHashMap;
+import de.leitstellelive.core.GameEvents.ApplicationReceived;
 import de.leitstellelive.core.GameEvents.ModerationWaiting;
 import de.leitstellelive.forum.ForumClosing;
 import de.leitstellelive.moderation.ModerationNews;
@@ -242,6 +244,7 @@ public class DiscordBot extends ListenerAdapter {
     private final AtomicBoolean foruming = new AtomicBoolean();
     private final GameAddress address;
     private final ModerationNews moderationNews;
+    private final TeamApplications applications;
     private final AllianceAds ads;
     private final MilestoneService milestones;
     private final RewardService rewards;
@@ -296,7 +299,7 @@ public class DiscordBot extends ListenerAdapter {
 
     DiscordBot(DiscordSettings settings, DiscordTickets tickets, DiscordTicketHelp ticketHelp, DiscordLinks links, DiscordRanks ranks, DiscordMirror mirror,
                DiscordModeration moderation, DiscordBase base, DiscordRooms rooms, DiscordLevels levels, DiscordGames games,
-               DiscordGiveaways giveaways, DiscordPulse pulse, DiscordCreators creatorList, DiscordSites siteList, WeeklyCodes codes, DiscordFeedback feedback, DiscordTicketBoard ticketBoard, DiscordQuestions questions, DiscordAway away, DiscordAlliances alliances, DiscordAllianceChat allianceChat, DiscordForum forum, ForumClosing closing, DiscordWiki wiki, PressReader press, GameAddress address, ModerationNews moderationNews, AllianceAds ads, MilestoneService milestones, RewardService rewards, TikTokFeed tiktok, DiscordClips feeds, DiscordInstagram instagram, JdbcClient db, Presence presence,
+               DiscordGiveaways giveaways, DiscordPulse pulse, DiscordCreators creatorList, DiscordSites siteList, WeeklyCodes codes, DiscordFeedback feedback, DiscordTicketBoard ticketBoard, DiscordQuestions questions, DiscordAway away, DiscordAlliances alliances, DiscordAllianceChat allianceChat, DiscordForum forum, ForumClosing closing, DiscordWiki wiki, PressReader press, GameAddress address, ModerationNews moderationNews, TeamApplications applications, AllianceAds ads, MilestoneService milestones, RewardService rewards, TikTokFeed tiktok, DiscordClips feeds, DiscordInstagram instagram, JdbcClient db, Presence presence,
                ObjectMapper mapper, @Value("${app.discord-url}") String url,
                @Value("${app.discord-gateway}") String gateway, @Value("${app.version}") String version) {
         this.settings = settings;
@@ -327,6 +330,7 @@ public class DiscordBot extends ListenerAdapter {
         this.closing = closing;
         this.address = address;
         this.moderationNews = moderationNews;
+        this.applications = applications;
         this.ads = ads;
         this.milestones = milestones;
         this.rewards = rewards;
@@ -2138,6 +2142,15 @@ public class DiscordBot extends ListenerAdapter {
 
     @TransactionalEventListener
     void waiting(ModerationWaiting event) {
+        tellTeam();
+    }
+
+    @TransactionalEventListener
+    void applied(ApplicationReceived event) {
+        tellTeam();
+    }
+
+    private void tellTeam() {
         if (online()) {
             worker.execute(() -> guild().ifPresent(g -> post(settings.options().moderation(), g, DiscordSetup.MOD_LOG, this::waiting)));
         }
@@ -2153,6 +2166,10 @@ public class DiscordBot extends ListenerAdapter {
             Button button = address.known().map(url -> Button.link(url.replaceAll("/+$", "") + "/admin/moderation", "Zur Moderation")).orElse(null);
             feeds.remember("moderation", String.valueOf(item.id()), () -> send(channel, "🛡️ " + item.kind().title, text, "staff:mod", button));
         });
+        // Wer sich bewirbt, steht nur im Admin-Bereich. Den Kanal liest das ganze Team, und von hier löscht das Spiel nichts mehr.
+        applications.unposted().forEach(a -> feeds.remember("application", String.valueOf(a.id()), () -> send(channel, "📝 Neue Bewerbung für das Team",
+                "Posten: **" + MarkdownSanitizer.escape(a.post()) + "**\n\n🕒 " + stamp(a.at()), null,
+                address.known().map(url -> Button.link(url.replaceAll("/+$", "") + "/admin/bewerbungen", "Zu den Bewerbungen")).orElse(null))));
     }
 
     private void signups(StandardGuildMessageChannel channel, Config config) {

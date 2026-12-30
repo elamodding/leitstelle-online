@@ -69,8 +69,9 @@ dann aktuellen Datensatz.
 | `me.updated` | persönlich | Profil (z. B. nach Änderung der Spielgeschwindigkeit oder der Einstellungen) |
 | `mission.deleted` | persönlich | `{ "id": 21 }`; vom Team gelöscht |
 | `state.reset` | persönlich | `{}`; Snapshot neu laden (Gebäude verlegt oder gelöscht, Fahrzeug gelöscht) |
-| `moderation.waiting` | persönlich, nur Team mit dem Recht `MODERATION` | `{ "text": "Grafikpack gemeldet: …" }`; Neues zum Prüfen |
+| `moderation.waiting` | persönlich, nur Team mit dem Recht `MODERATION`, bei Bewerbungen `APPLICATIONS` | `{ "text": "Grafikpack gemeldet: …" }`; Neues zum Prüfen |
 | `admin.notice` | persönlich | `{ "text": "..." }`; Banner des Teams |
+| `application.changed` | persönlich | `{}`; die eigene [Bewerbung für das Team](api.md#bewerbungen-für-das-team) hat einen neuen Stand, `GET /api/v1/team-applications` neu laden |
 | `inbox.updated` | persönlich | `{ "unread": 2 }`; Nachricht neu, gelesen oder gelöscht |
 | `staging.updated` | persönlich, beim globalen alle | ein [Bereitstellungsraum](api.md#bereitstellungsräume), neu, angekündigt, umbenannt oder eben geöffnet |
 | `staging.removed` | persönlich, beim globalen alle | `{ "id" }`: aufgelöst |

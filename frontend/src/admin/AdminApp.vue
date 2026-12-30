@@ -44,6 +44,7 @@ const VIEWS: Record<PageKey, Component> = {
   moderation: defineAsyncComponent(() => import('./pages/ModerationPage.vue')),
   kommunikation: defineAsyncComponent(() => import('./pages/CommunicationPage.vue')),
   tickets: defineAsyncComponent(() => import('./pages/TicketsPage.vue')),
+  bewerbungen: defineAsyncComponent(() => import('./pages/ApplicationsPage.vue')),
   sicherheit: defineAsyncComponent(() => import('./pages/SecurityPage.vue')),
   system: defineAsyncComponent(() => import('./pages/SystemPage.vue')),
   server: defineAsyncComponent(() => import('./pages/ServerPage.vue')),

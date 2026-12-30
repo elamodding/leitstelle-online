@@ -1,4 +1,4 @@
-import type { PopupQuestion, TicketCategory, TicketPriority, TicketState } from '@/lib/types'
+import type { ApplicationAnswer, ApplicationPost, ApplicationQuestion, ApplicationState, PopupQuestion, TicketCategory, TicketPriority, TicketState } from '@/lib/types'
 import type { DonationPage } from '@/donation/types'
 import type { PageKey } from './pages'
 /** Datentypen der Admin-API. Gegenstück: die Java-Records im Paket `admin`. */
@@ -36,7 +36,7 @@ export interface RankOverview {
 export type Permission =
   | 'DASHBOARD' | 'STATISTICS' | 'LIVE_VIEW' | 'LIVE_CONTROL' | 'PLAYERS_VIEW' | 'PLAYERS_EDIT' | 'PLAYERS_MONEY' | 'PLAYERS_ACCOUNT'
   | 'PLAYERS_LOGIN' | 'PLAYERS_DELETE' | 'BULK' | 'ALLIANCES' | 'CONTENT' | 'AUDIT'
-  | 'ECONOMY' | 'EVENTS' | 'BOOSTERS' | 'CREATORS' | 'MODERATION' | 'COMMUNICATION' | 'TICKETS' | 'SECURITY' | 'SYSTEM'
+  | 'APPLICATIONS' | 'ECONOMY' | 'EVENTS' | 'BOOSTERS' | 'CREATORS' | 'MODERATION' | 'COMMUNICATION' | 'TICKETS' | 'SECURITY' | 'SYSTEM'
 
 export interface AdminSession {
   id: number
@@ -1361,6 +1361,37 @@ export interface UploadedSound {
 }
 
 /** Was in der Moderation wartet, `fresh` ist seit der letzten Frage neu. */
+export interface ApplicationForm {
+  open: boolean
+  intro: string
+  minAge: number
+  waitDays: number
+  posts: ApplicationPost[]
+  questions: ApplicationQuestion[]
+}
+export interface TeamApplication {
+  id: number
+  userId: number
+  name: string
+  role: Role
+  post: string
+  answers: ApplicationAnswer[]
+  state: ApplicationState
+  /** Nur für das Team. */
+  note: string
+  reply: string
+  createdAt: string
+  decidedAt?: string
+  decidedBy?: string
+  registeredAt: string
+  lastSeen?: string
+  rankPoints: number
+  discord?: string
+  /** Fehlt wie `discord` und `lastSeen` ohne das Recht, Spieler anzusehen. */
+  warnings?: number
+}
+export interface ApplicationOverview { form: ApplicationForm; applications: TeamApplication[]; keepDays: number }
+
 export interface ModerationWaiting {
   open: number
   latest: number

@@ -62,7 +62,9 @@ const hasRewards = computed(() => (own.value && (game.world.events.length > 0 ||
 /** Ungelesene Post und Freundschaftsanfragen. */
 const contacts = computed(() => (own.value ? game.inboxUnread : 0) + friends.incoming)
 const hasContacts = computed(() => own.value || friends.available || (game.has('onlineList') && !viewedPlayer))
-const hasSites = computed(() => !!(subsites.value.forum || subsites.value.wiki || subsites.value.news || subsites.value.donation))
+/** Wer schon im Team ist, muss sich nicht bewerben. */
+const applying = computed(() => own.value && !staff.value && game.has('teamApplications') && !viewedPlayer)
+const hasSites = computed(() => applying.value || !!(subsites.value.forum || subsites.value.wiki || subsites.value.news || subsites.value.donation))
 
 /** Aufgeklapptes Menü, immer nur eines. */
 type Group = 'planning' | 'stations' | 'rewards' | 'community' | 'help' | 'settings'
@@ -176,6 +178,7 @@ onBeforeUnmount(() => document.removeEventListener('click', outside))
       <a v-if="subsites.wiki" class="item" :href="subsites.wiki" target="_blank" rel="noopener" title="Das Wiki in einem neuen Tab öffnen"><UiIcon name="rules" :size="20" /><span>Wiki</span></a>
       <a v-if="subsites.forum" class="item" :href="subsites.forum" target="_blank" rel="noopener" title="Das Forum in einem neuen Tab öffnen"><UiIcon name="chat" :size="20" /><span>Forum</span></a>
       <a v-if="subsites.news" class="item" :href="subsites.news" target="_blank" rel="noopener" title="Die News-Seite in einem neuen Tab öffnen"><UiIcon name="bell" :size="20" /><span>News</span></a>
+      <button v-if="applying" class="item" title="Bewirb dich fürs Team und verfolge deine Bewerbung" @click="game.dialog = { kind: 'application' }"><UiIcon name="shield" :size="20" /><span>Ins Team</span></button>
       <a v-if="subsites.donation" class="item" :href="subsites.donation" target="_blank" rel="noopener" title="Leitstelle-Live freiwillig unterstützen, öffnet einen neuen Tab"><UiIcon name="coins" :size="20" /><span>Spenden</span></a>
     </NavGroup>
     <button v-else

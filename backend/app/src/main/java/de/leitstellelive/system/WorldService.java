@@ -17,6 +17,7 @@ import de.leitstellelive.rewards.RewardService;
 import de.leitstellelive.staff.GlobalSchools;
 import de.leitstellelive.speech.SpeechService;
 import de.leitstellelive.support.TicketService;
+import de.leitstellelive.team.TeamApplications;
 import de.leitstellelive.tutorial.PracticeSites;
 import de.leitstellelive.vehicles.CallsignService;
 import java.time.Instant;
@@ -84,10 +85,12 @@ public class WorldService {
     private final SpeechService speech;
     private final WindowVideo video;
     private final ObjectProvider<DiscordOffers> discord;
+    private final TeamApplications applications;
 
     WorldService(GameSettings settings, Prices prices, CallsignService callsigns, SharedMissions shared,
                  EventService events, NewsService news, PopupService popups, TicketService tickets, AiRater ai, RankService ranks,
-                 RewardService rewards, PracticeSites practice, CreatorService creators, GlobalSchools schools, UpdateNotice update, HolidayCalendar holidays, SpeechService speech, WindowVideo video, ObjectProvider<DiscordOffers> discord) {
+                 RewardService rewards, PracticeSites practice, CreatorService creators, GlobalSchools schools, UpdateNotice update, HolidayCalendar holidays, SpeechService speech, WindowVideo video, ObjectProvider<DiscordOffers> discord, TeamApplications applications) {
+        this.applications = applications;
         this.discord = discord;
         this.video = video;
         this.speech = speech;
@@ -230,6 +233,7 @@ public class WorldService {
         features.put("ticketAi", ai.active() && settings.getBoolean("feature.ticketAi"));
         features.put("realVoices", speech.active());
         features.put("practice", practice.available());
+        features.put("teamApplications", applications.shown(userId));
         return new World(limits, features, settings.getStrings("texts.reports"),
                 callsigns.schemes().stream().map(s -> new SchemeName(s.key(), s.name())).toList(),
                 shared.majorTemplates(), events.of(userId), news.banners(userId), popups.open(userId),

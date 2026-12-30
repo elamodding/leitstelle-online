@@ -36,7 +36,7 @@ public class HardReset implements ApplicationRunner {
         ALLIANCES("Verbände mit Kassen, Gebäuden und Chat", MISSIONS),
         CREDITS("Kontostände, zurück auf das Startkapital"),
         CHATS("Chats und Postfächer"),
-        SUPPORT("Tickets, Meldungen, Verwarnungen, Neuigkeiten, Ankündigungen und Pop-ups"),
+        SUPPORT("Tickets, Bewerbungen, Meldungen, Verwarnungen, Neuigkeiten, Ankündigungen und Pop-ups"),
         FORUM("Themen und Beiträge im Forum, die Bereiche bleiben"),
         WIKI("Texte des Teams im Wiki"),
         GRAPHICS("Grafikpacks, Bilder, Videos, Gestaltung der Wachen, Soundpacks und eigene Einsätze der Spieler"),
@@ -131,7 +131,7 @@ public class HardReset implements ApplicationRunner {
                 case ALLIANCES -> clear("boosters WHERE alliance_id IS NOT NULL", "chat_messages WHERE alliance_id IS NOT NULL", "alliance_requests", "alliance_events", "alliances");
                 case CREDITS -> credits(startCredits);
                 case CHATS -> clear("chat_reports", "chat_messages", "inbox_messages");
-                case SUPPORT -> clear("tickets", "ticket_images", "profile_reports", "warnings", "announcements", "popups", "news",
+                case SUPPORT -> clear("team_applications", "tickets", "ticket_images", "profile_reports", "warnings", "announcements", "popups", "news",
                         "newsletters WHERE source LIKE 'news:%'");
                 case WIKI -> clear("wiki_articles");
                 // Der Bot fände seine Themen auf Discord sonst wieder und holte sie zurück. So legt er neue Kanäle an.

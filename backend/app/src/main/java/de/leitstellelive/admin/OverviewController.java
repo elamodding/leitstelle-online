@@ -7,6 +7,7 @@ import de.leitstellelive.missions.OwnMissions;
 import de.leitstellelive.realtime.Presence;
 import de.leitstellelive.sounds.SoundGallery;
 import de.leitstellelive.support.TicketService;
+import de.leitstellelive.team.TeamApplications;
 import de.leitstellelive.users.Role;
 import de.leitstellelive.users.SessionUser;
 import java.time.Instant;
@@ -71,9 +72,11 @@ class OverviewController {
     private final SoundGallery sounds;
     private final Presence presence;
     private final GameSettings settings;
+    private final TeamApplications applications;
 
     OverviewController(JdbcClient db, AdminAccess access, ModerationService moderation, GalleryService gallery, OwnMissions ownMissions,
-                       SoundGallery sounds, Presence presence, GameSettings settings) {
+                       SoundGallery sounds, Presence presence, GameSettings settings, TeamApplications applications) {
+        this.applications = applications;
         this.db = db;
         this.access = access;
         this.moderation = moderation;
@@ -105,6 +108,9 @@ class OverviewController {
             add(result, "graphics", "moderation", "grafiken", "Grafikpacks zu prüfen", gallery.countOpen(below), Level.WARN);
             add(result, "sounds", "moderation", "toene", "Soundpacks zu prüfen", sounds.countOpen(below), Level.WARN);
             add(result, "ownMissions", "moderation", "einsaetze", "eigene Einsätze zu prüfen", ownMissions.countOpen(below), Level.WARN);
+        }
+        if (rights.contains(Permission.APPLICATIONS)) {
+            add(result, "applications", "bewerbungen", null, "neue Bewerbungen für das Team", applications.countNew(), Level.WARN);
         }
         if (rights.contains(Permission.TICKETS)) {
             db.sql("""

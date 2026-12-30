@@ -2,6 +2,15 @@
 
 Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 
+## 0.123.0
+
+- **Bewerbungen für das Team:** sind nach dem Update sofort möglich, ab 16 Jahren und mit 30 Tagen Wartezeit nach einer Entscheidung. Gesucht sind zu Beginn Support, Moderation, Inhalte, Grafik sowie Events und Community, „Technik“ ist vorbereitet, aber nicht offen. Alles ändert ihr unter „Bewerbungen“ → „Formular“
+- **Wer sie liest:** das neue Recht „Bewerbungen“ haben zu Beginn Owner, Co-Owner, Admin-Leitung, Admin und die Leitungen von Moderation, Support, Community und Inhalten. Ändern unter „Team und Rechte“
+- **Teamrang:** Eine Zusage vergibt keinen Rang, das macht nur der Owner, auch direkt in der angenommenen Bewerbung
+- **Link für Discord:** Hängt an die Adresse des Spiels `/?bewerben` an, dann öffnet sich gleich das Formular
+- **Datenschutz:** Die eingebaute Datenschutzerklärung nennt die Bewerbungen. Habt ihr einen eigenen Text eingetragen, ergänzt ihn. Bewerbungen löscht das Spiel 180 Tage nach der Entscheidung, unentschiedene 180 Tage nach dem Absenden. Im Audit-Log bleibt nur, wer wann entschieden hat
+- **Migration V188** läuft automatisch
+
 ## 0.122.0
 
 - **Wochencode auf Discord:** Kurz nach dem Update legt der Bot im Bereich „Mitmachen“ den Kanal „wochencode“ an und stellt den ersten Code hinein. Danach kommt freitags um 18 Uhr ein neuer, frühestens drei Tage nach dem letzten. Er bringt 10.000 Credits und benachrichtigt die Rolle für Events. Alles ändert ihr unter „Server und KI“ → „Discord“ → „Wochencode“

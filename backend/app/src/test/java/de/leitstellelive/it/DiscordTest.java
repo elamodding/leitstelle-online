@@ -1771,6 +1771,18 @@ class DiscordTest extends AdminFixtures {
         assertThat(posts("moderation")).hasSize(2);
     }
 
+    @Test
+    void theTeamHearsAboutApplicationsWithoutNames() {
+        connect();
+        setup();
+        Client player = player();
+        ok(player.post("/api/v1/team-applications", Map.of("post", "support", "oldEnough", true, "answers", Map.of("vorstellung", "Vertraulich", "grund", "Vertraulich", "zeit", "Vertraulich"))));
+        eventually().untilAsserted(() -> assertThat(posts("moderation")).singleElement().satisfies(m ->
+                assertThat(m.toString()).contains("Neue Bewerbung für das Team", "Support").doesNotContain("Vertraulich").doesNotContain(player.name)));
+        round();
+        assertThat(posts("moderation")).as("nur einmal").hasSize(1);
+    }
+
     /** Je Pause eine Nachricht, bis der Spieler sie abschaltet. */
     @Test
     void whoStaysAwayIsRemindedOncePerBreak() throws Exception {

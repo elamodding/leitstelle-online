@@ -2,7 +2,7 @@ import type { Follow } from './courses'
 import type { MissionContent } from '@/admin/types'
 import type { DeckCode, DeckState, DeckView } from './deck'
 import type { DeviceReport, DeviceState } from './device'
-import type { Watch, PopupAnswer, RealStationGroup, OwnVideos,
+import type { ApplicationView, Watch, PopupAnswer, RealStationGroup, OwnVideos,
   AllianceFunds, BoosterKind, GoalKind, ProjectKind,
 } from './types'
 import type { OwnMissionChoices, OwnMissionEntry, OwnMissionOverview, OwnMissionPay,
@@ -230,6 +230,9 @@ export const api = {
   claimSpecial: (id: number) => request<RewardClaim>('POST', `/api/v1/rewards/specials/${id}/claim`),
   useBooster: (id: number) => request<Rewards>('POST', `/api/v1/boosters/${id}/use`),
   claimReward: (id: number) => request<PlayerEvent[]>('POST', `/api/v1/events/${id}/claim`),
+  applications: () => request<ApplicationView>('GET', '/api/v1/team-applications'),
+  apply: (post: string, answers: Record<string, string>, oldEnough: boolean) => request<ApplicationView>('POST', '/api/v1/team-applications', { post, answers, oldEnough }),
+  withdrawApplication: (id: number) => request<ApplicationView>('DELETE', `/api/v1/team-applications/${id}`),
   news: () => request<Article[]>('GET', '/api/v1/news'),
   answerPopup: (id: number, answer: PopupAnswer) => request<void>('POST', `/api/v1/news/popups/${id}/answer`, answer),
   readPopup: (id: number) => request<void>('POST', `/api/v1/news/popups/${id}/read`),

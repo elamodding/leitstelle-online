@@ -97,6 +97,7 @@ Die Ränge mit vielen Rechten im Einzelnen:
 | Meldungen bearbeiten, verwarnen, stummschalten, bis 30 Tage sperren | ja | ja | | |
 | Ankündigungen, Neuigkeiten und Rundnachrichten | ja | | | |
 | Tickets bearbeiten | ja | ja | | ja |
+| Bewerbungen lesen und entscheiden, auch die Leitungen von Moderation, Support, Community und Inhalten | ja | | | |
 | Auffälligkeiten, Anmeldungen und IP-Sperren | ja | | | |
 | Wartung, Spieleinstellungen, Warteschlange und Backups | | | | |
 | Audit-Log ansehen | ja | | | |
@@ -131,6 +132,7 @@ Nach dem Wiedereinschalten sehen Spieler die Schilder im Verbund, sobald sie neu
 | Moderation | Meldungen bearbeiten | gemeldete Nachrichten und Profile, Wortfilter |
 | Kommunikation | Ankündigungen | Banner, Pop-ups, Neuigkeiten, Nachrichten an viele |
 | Tickets | Tickets | Anfragen der Spieler |
+| Bewerbungen | Bewerbungen | Wer ins Team möchte, Formular mit Posten und Fragen |
 | Sicherheit | Auffälligkeiten | Auffälligkeiten, Adressen, Anmeldungen, IP-Sperren |
 | System | Wartung | Wartung, Warteschlange, Backups, Spieleinstellungen |
 | Server und KI | nur Owner | KI, Discord-Bot, E-Mail, Anmeldung, Dienste, Auslastung, Updates, Domain, Speicher, Straßendaten, Protokolle |
@@ -990,6 +992,25 @@ Zuständige und Etikett. „Reihenfolge“ sortiert nach Dringlichkeit, letzter 
 **Von selbst:** Antwortet ein Spieler auf eine Rückfrage nicht, erinnert ihn das Spiel nach 3 Tagen und schließt das Ticket nach 7. Bilder werden 180 Tage nach dem Erledigen gelöscht. Wartet ein Spieler 24 Stunden auf das Team,
 erinnert der Bot einmal im Kanal „ticket-protokoll“. Alles stellst du unter „System“ → „Spieleinstellungen“ → „Tickets“ ein. Die Bewertung schaltest du unter „Funktionen“ ab.
 
+## Bewerbungen
+
+Spieler bewerben sich im Spiel unter „Hilfe“ → „Ins Team“ (linke Leiste, auch im Hilfefenster). Mit dem Zusatz `/?bewerben` an der Adresse des Spiels kommen sie direkt zum Formular.
+
+**Eingegangen:** Offene Bewerbungen stehen oben, entschiedene darunter. Kommt eine neue, sieht das Team mit dem Recht „Bewerbungen“ einen Hinweis, die Übersicht führt sie unter „Zu erledigen“, und der Bot meldet sie ohne Namen im Protokollkanal
+der Moderation. In der Bewerbung stehen die Antworten, daneben Angaben zum Konto: seit wann dabei, zuletzt da, Rang, Verwarnungen, Discord. Verwarnungen, Discord und die letzte Anmeldung sieht nur, wer auch das Recht „Spieler ansehen“ hat.
+Die Meldung auf Discord kommt, solange der Bot auch sonst Neues aus der Moderation meldet.
+
+Über die eigene Bewerbung und die von Leuten mit gleichem oder höherem Rang liest und entscheidet nur der Owner. Bekommt jemand mit offener Bewerbung einen Teamrang, ist sie erledigt und wird gelöscht.
+
+- **Als „Wird geprüft“ markieren:** Der Spieler sieht den Stand in seinem Fenster
+- **Notiz fürs Team:** sieht der Spieler nicht. Hat sie jemand anderes geändert, während du schreibst, warnt dich die Seite, bevor etwas verloren geht
+- **Annehmen oder Ablehnen:** Der Spieler bekommt eine Nachricht ins Postfach, auf Wunsch mit deinem Text. Danach steht die Entscheidung fest
+- **Teamrang:** Annehmen allein vergibt keinen Rang. Der Owner kann ihn gleich in der angenommenen Bewerbung vergeben oder wie bisher unter „Team und Rechte“
+- **Löschen:** Der Spieler erfährt nichts davon und kann sich gleich wieder bewerben. Von selbst verschwinden Bewerbungen 180 Tage nach der Entscheidung, ohne Entscheidung 180 Tage nach dem Absenden
+
+**Formular:** Bewerbungen an- und abschalten, Text darüber, Mindestalter (0 = keins), Tage bis zur nächsten Bewerbung (höchstens 180), Posten und Fragen. Spieler sehen nur Posten mit dem Haken „gesucht“. Das Alter bestätigen sie mit einem Haken, das Spiel speichert es nicht.
+Schon eingegangene Bewerbungen behalten die Fragen, wie sie beim Absenden waren.
+
 ## Sicherheit
 
 | Reiter | Inhalt |
@@ -1440,6 +1461,12 @@ eine Version, die nicht startet, nicht endlos neu versucht.
 
 - Der Server ruft Name und Beiträge des verbundenen Accounts ab. Daten von Spielern gehen dabei nicht hinaus
 - Gespeichert werden der Zugangsschlüssel, Name und Nummer des Accounts und die Kennungen gemeldeter Beiträge. „Trennen“ löscht den Schlüssel
+
+### Bewerbungen für das Team
+
+- Gespeichert: Posten, Fragen mit Antworten, Stand, Notiz des Teams, Nachricht an den Spieler und wer entschieden hat
+- Lesen kann sie nur, wer das Recht „Bewerbungen“ hat. Auf Discord und im Audit-Log stehen keine Antworten. Das Audit-Log hält fest, wer wann bearbeitet und entschieden hat, ohne Posten und Notiz
+- Löschung 180 Tage nach der Entscheidung, ohne Entscheidung 180 Tage nach dem Absenden, beim Zurückziehen sofort, sonst mit dem Konto
 
 ### Discord-Tickets
 
