@@ -118,8 +118,12 @@ class DiscordTest extends AdminFixtures {
     }
 
     private void setup() {
+        ObjectNode options = state().get("options").deepCopy();
         // Sonst bekämen auch die Verbünde aller anderen Tests einen Bereich.
-        alliances(o -> o.put("atOnce", false));
+        ((ObjectNode) options.get("alliances")).put("atOnce", false);
+        // Sonst postet der Minutentakt des Bots irgendwann mitten im Test einen Code.
+        ((ObjectNode) options.get("life").get("weeklyCode")).put("on", false);
+        ok(owner.send("PUT", PATH + "/options", options, true));
         build("EXTEND");
         assertThat(state().get("bot").get("progress").toString()).endsWith("\"Fertig.\"]");
         // Die Rollen für Ränge kommen danach in Portionen, die für den niedrigsten zuletzt.
@@ -2291,10 +2295,8 @@ class DiscordTest extends AdminFixtures {
         setup();
         ObjectNode options = state().get("options").deepCopy();
         options.put("gameUrl", "https://spiel.example");
-        // Erst aus: Der Bot hat auch hier seinen eigenen Minutentakt, sonst stünde manchmal schon ein Code da.
-        ((ObjectNode) options.get("life").get("weeklyCode")).put("credits", 7_000).put("on", false);
+        ((ObjectNode) options.get("life").get("weeklyCode")).put("credits", 7_000);
         ok(owner.send("PUT", PATH + "/options", options, true));
-        db.sql("DELETE FROM weekly_codes").update();
         // Wie auf einem Server, der vor dem Update eingerichtet wurde.
         db.sql("DELETE FROM discord_objects WHERE key = 'channel:codes'").update();
         discord.channels.remove(discord.channel("wochencode").get("id").asText());
@@ -2367,6 +2369,7 @@ class DiscordTest extends AdminFixtures {
     void aCodeCountsOnlyOnceItIsOnDiscord() throws Exception {
         connect();
         setup();
+        life(l -> ((ObjectNode) l.get("weeklyCode")).put("on", true));
         minute();
         String first = shownCode(0);
         discord.mute = id("wochencode");
