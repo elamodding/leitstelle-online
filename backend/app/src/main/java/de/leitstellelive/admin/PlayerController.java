@@ -167,7 +167,18 @@ public class PlayerController {
     /** Technische Daten seiner Geräte, soweit er das erlaubt hat. */
     @GetMapping("/{id}/devices")
     @Requires(PLAYERS_VIEW)
-    DeviceData.State devices(@PathVariable long id) {
+    DeviceData.TeamState devices(@PathVariable long id) {
+        return devices.forTeam(id);
+    }
+
+    /** Fragt noch einmal, ob das Spiel sie speichern darf: sofort, wenn er spielt, sonst beim nächsten Besuch. */
+    @PostMapping("/{id}/devices/question")
+    @Requires(PLAYERS_ACCOUNT)
+    @Transactional
+    public DeviceData.TeamState askForDevices(@AuthenticationPrincipal SessionUser admin, @PathVariable long id) {
+        Account account = players.account(id);
+        devices.request(id);
+        audit.log(admin, "Frage nach technischen Daten gesendet", target(account), null);
         return devices.forTeam(id);
     }
 

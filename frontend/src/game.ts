@@ -155,7 +155,8 @@ export type Dialog =
   /** Erinnerung an das Verknüpfen mit Discord. */
   | { kind: 'discordAsk' }
   /** Frage, ob das Spiel technische Daten der Geräte speichern darf. */
-  | { kind: 'deviceAsk' }
+  /** `team`: Das Team fragt noch einmal. */
+  | { kind: 'deviceAsk'; team?: boolean }
   /** Häufigkeit neuer Einsätze. */
   | { kind: 'tempo' }
   /** Kleines Laufspiel für die Zeit ohne Einsätze. */
@@ -245,6 +246,8 @@ export const useGame = defineStore('game', () => {
   const inboxUnread = ref(0)
   /** Zählt hoch, sobald sich an der eigenen Bewerbung für das Team etwas ändert. */
   const applicationVersion = ref(0)
+  /** Das Team hat vielleicht nach technischen Daten gefragt: gerade eben oder während die Verbindung weg war. */
+  const deviceQuestion = ref(false)
   /** Veröffentlichung der zuletzt gelesenen Neuigkeit. */
   const newsSeen = ref(localStorage.getItem('newsSeen') ?? '')
   const newsUnread = computed(() => (world.value.newsAt ?? '') > newsSeen.value)
@@ -611,6 +614,7 @@ export const useGame = defineStore('game', () => {
       connected: () => {
         connected.value = true
         pending ??= []
+        deviceQuestion.value = true
         // Der Server registriert das Abonnement asynchron. Kurz warten, damit keine Änderung verloren geht.
         setTimeout(() => void loadSnapshot(), 200)
         checkVersion().catch(() => undefined)
@@ -926,6 +930,9 @@ export const useGame = defineStore('game', () => {
       case 'application.changed':
         applicationVersion.value++
         void loadWorld()
+        break
+      case 'device.question':
+        deviceQuestion.value = true
         break
       case 'world.changed':
         // Nach einer Meldung an alle fragen nicht alle im selben Augenblick.
@@ -1564,7 +1571,7 @@ export const useGame = defineStore('game', () => {
     funds, beginPractice, endPractice, placing, focus, mapCenter, selectedVehicleId, sound, now, maxMissions, stationLimit, vehiclesOf, vehicleType, equipmentType, typeOf, peopleAt, usedSlots, takenSlots, freeStorage, buildingType,
     serverNow, toast, attempt, expectLive, start, logout, setTempo, togglePause, toggleSound, loadSounds, focusOn, locate,
     setTutorial, saveSettings, changeSettings, unsaved, openTransport, closeTransport, answerReport, canListen, listen, ambience, toggleAmbience, closeAfterAlarm, toggleCloseAfterAlarm, openPatient, closePatient, closeShop, closeVehicle, apply, vehicleRoles, schoolsVersion, trainings, aao, limits,
-    alliance, allianceRequests, majorTemplates, chat, inboxUnread, applicationVersion, promotion, reward, cheer, simple, notice, comrades, memberBuildings, comradeVehicles, looks, designs, loadDesigns, findVehicle, vehiclesAt, shownMissions, can, canBuild, isMine, mayAnswer, memberName,
+    alliance, allianceRequests, majorTemplates, chat, inboxUnread, applicationVersion, deviceQuestion, promotion, reward, cheer, simple, notice, comrades, memberBuildings, comradeVehicles, looks, designs, loadDesigns, findVehicle, vehiclesAt, shownMissions, can, canBuild, isMine, mayAnswer, memberName,
     outdated, checkVersion, chatSound, toggleChatSound, requestSound, toggleRequestSound, voice, toggleVoice, phoneVoice, togglePhoneVoice, readyToTalk, pickUp, followCall, hearCaller, hearCrew, toggleAllianceRadio, world, has, buildingPrice, extensionPrice, removeVehicle, removeBuilding, levelPrice, buildSeconds, vehiclePrice, newsUnread,
     setRewards, setDiscord, loadWorld, reportOf, statusOf, markNewsRead, ticketChange, deckCommand, deckVersion, mapZoom, banners, hideBanner, popup, closePopup, answerPopup, runningEvents, notes, noteOf, writeNote, ignored, ignorePlayer, shownChat, darkMap, deepMap, hills, largeVehicles, layerMenu, patrols, traffic,
   }

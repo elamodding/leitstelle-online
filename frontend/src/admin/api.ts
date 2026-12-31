@@ -1,5 +1,5 @@
 import { request, requestFile, upload } from '@/lib/api'
-import type { DeviceState } from '@/lib/device'
+import type { TeamDeviceState } from '@/lib/device'
 import type { OwnMissionEntry, OwnVideos, AllianceBoard, EarnedMedal, ForumPost, HolidayKey, Medal, AllianceAd, AllianceEvents, AllianceFunds, AllianceImageKind, AllianceProfile as OwnProfile, RankDraft as AllianceRankDraft, Article, Booster, Building, CreatorPlan, DutyHours, GalleryEntry, SoundGalleryEntry, GameEvent, GlobalSchool, Gift, PersonKind, ProjectKind, Ticket, TicketImage, TicketState, SpecialReward, StagingArea, TicketThread, Transaction, RefitKind, Vehicle } from '@/lib/types'
 import type { InsightChoices, Report } from './insights'
 import type {
@@ -71,7 +71,8 @@ export const adminApi = {
   playerTransactions: (id: number, filter: { q?: string; sign?: number; before?: number }) =>
     get<Transaction[]>(`/players/${id}/transactions${query(filter)}`),
   playerBalance: (id: number) => get<PlayerBalance>(`/players/${id}/balance`),
-  playerDevices: (id: number) => get<DeviceState>(`/players/${id}/devices`),
+  playerDevices: (id: number) => get<TeamDeviceState>(`/players/${id}/devices`),
+  askForDevices: (id: number) => post<TeamDeviceState>(`/players/${id}/devices/question`),
   playerTickets: (id: number) => get<Ticket[]>(`/tickets/players/${id}`),
   money: (id: number, body: { mode: 'ADD' | 'SUBTRACT' | 'SET'; amount: number; reason: string }) =>
     post<Account>(`/players/${id}/money`, body),

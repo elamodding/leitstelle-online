@@ -1,6 +1,7 @@
 package de.leitstellelive.devices;
 
 import de.leitstellelive.core.ApiException;
+import de.leitstellelive.core.GameEvents.DeviceQuestionRequested;
 import de.leitstellelive.core.GameSettings;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -8,6 +9,7 @@ import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.UUID;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
@@ -46,12 +48,27 @@ public class DeviceData {
     public record State(boolean available, Boolean allowed, boolean personal, List<Stored> devices) {
     }
 
+    /**
+     * Was das Team auf der Seite eines Spielers sieht.
+     *
+     * @param requestedAt das Team hat noch einmal gefragt, und der Spieler hat die Frage noch nicht gesehen
+     * @param askedAt     zuletzt gezeigt und seitdem nicht beantwortet, sonst {@code null}
+     */
+    public record TeamState(boolean available, Boolean allowed, boolean personal, List<Stored> devices, Instant requestedAt, Instant askedAt, Instant answeredAt) {
+    }
+
+    /** @param team die Frage kommt vom Team und nicht vom Spiel */
+    record Question(boolean ask, boolean team) {
+    }
+
     private final JdbcClient db;
     private final GameSettings settings;
+    private final ApplicationEventPublisher events;
 
-    DeviceData(JdbcClient db, GameSettings settings) {
+    DeviceData(JdbcClient db, GameSettings settings, ApplicationEventPublisher events) {
         this.db = db;
         this.settings = settings;
+        this.events = events;
     }
 
     /** Zustimmen kann nur, wer nachlesen kann, worum es geht. Vorher fragt das Spiel nicht und nimmt nichts an. */
@@ -76,9 +93,26 @@ public class DeviceData {
     }
 
     /** Für das Team. Geräte zeigt sie nur, wenn der Spieler davon weiß. */
-    public State forTeam(long userId) {
+    public TeamState forTeam(long userId) {
         State state = of(userId);
-        return state.personal ? state : new State(state.available, state.allowed, false, List.of());
+        record Times(Instant requestedAt, Instant askedAt, Instant answeredAt) {
+        }
+        Times times = db.sql("SELECT requested_at, CASE WHEN answered_at IS NULL OR asked_at > answered_at THEN asked_at END AS asked_at, answered_at FROM device_consents WHERE user_id = :user")
+                .param("user", userId).query(Times.class).optional().orElse(new Times(null, null, null));
+        return new TeamState(state.available, state.allowed, state.personal, state.personal ? state.devices : List.of(), times.requestedAt, times.askedAt, times.answeredAt);
+    }
+
+    /** Das Team fragt noch einmal, auch nach einem Nein. Bis zu einer neuen Antwort gilt die alte. */
+    @Transactional
+    public void request(long userId) {
+        if (!available()) {
+            throw ApiException.conflict("Technische Daten werden gerade nicht erhoben.");
+        }
+        if (db.sql("INSERT INTO device_consents (user_id, asked_at, requested_at) VALUES (:user, NULL, now()) ON CONFLICT (user_id) DO UPDATE SET requested_at = now() "
+                + "WHERE device_consents.requested_at IS NULL AND (device_consents.allowed IS NOT TRUE OR NOT device_consents.personal)").param("user", userId).update() == 0) {
+            throw ApiException.conflict("Der Spieler hat schon zugestimmt oder die Frage noch nicht gesehen.");
+        }
+        events.publishEvent(new DeviceQuestionRequested(userId));
     }
 
     private static Stored stored(ResultSet rs, int row) throws SQLException {
@@ -87,11 +121,31 @@ public class DeviceData {
                 rs.getObject("fps", Integer.class)), rs.getObject("seen_at", OffsetDateTime.class).toInstant());
     }
 
-    /** Merkt sich, dass jetzt gefragt wird. @return ob das Spiel fragen soll. Wer geantwortet hat, wird nicht wieder gefragt, außer es kam etwas Neues dazu */
-    boolean ask(long userId) {
-        return available() && db.sql("INSERT INTO device_consents (user_id) VALUES (:user) ON CONFLICT (user_id) DO UPDATE SET asked_at = now() "
+    /**
+     * Merkt sich, dass jetzt gefragt wird. Die Frage des Teams bleibt offen, bis der Spieler sie wirklich sieht ({@link #shown}).
+     *
+     * @param onlyTeam nur nach einer Frage des Teams sehen, das Spiel fragt nicht von sich aus
+     * @return ob das Spiel fragen soll. Wer geantwortet hat, wird nicht wieder gefragt, außer es kam etwas Neues dazu oder das Team fragt noch einmal
+     */
+    @Transactional
+    public Question ask(long userId, boolean onlyTeam) {
+        if (!available()) {
+            return new Question(false, false);
+        }
+        if (db.sql("SELECT EXISTS (SELECT 1 FROM device_consents WHERE user_id = :user AND requested_at IS NOT NULL)").param("user", userId).query(Boolean.class).single()) {
+            return new Question(true, true);
+        }
+        if (onlyTeam) {
+            return new Question(false, false);
+        }
+        return new Question(db.sql("INSERT INTO device_consents (user_id) VALUES (:user) ON CONFLICT (user_id) DO UPDATE SET asked_at = now() "
                         + "WHERE (device_consents.allowed IS NULL OR NOT device_consents.personal) AND device_consents.asked_at < now() - make_interval(days => " + ASK_AGAIN_DAYS + ")")
-                .param("user", userId).update() > 0;
+                .param("user", userId).update() > 0, false);
+    }
+
+    /** Der Spieler hat die Frage des Teams jetzt vor sich. */
+    public void shown(long userId) {
+        db.sql("UPDATE device_consents SET asked_at = now(), requested_at = NULL WHERE user_id = :user AND requested_at IS NOT NULL").param("user", userId).update();
     }
 
     /**
@@ -106,7 +160,7 @@ public class DeviceData {
         }
         db.sql("INSERT INTO device_consents (user_id, allowed, personal, asked_at, answered_at) "
                 + "VALUES (:user, :allowed, :personal, now() - CASE WHEN :personal THEN interval '0' ELSE interval '365 days' END, now()) "
-                + "ON CONFLICT (user_id) DO UPDATE SET allowed = excluded.allowed, personal = excluded.personal, asked_at = excluded.asked_at, answered_at = now()")
+                + "ON CONFLICT (user_id) DO UPDATE SET allowed = excluded.allowed, personal = excluded.personal, asked_at = excluded.asked_at, answered_at = now(), requested_at = NULL")
                 .param("user", userId).param("allowed", allowed).param("personal", !allowed || informed).update();
         if (!allowed) {
             db.sql("DELETE FROM device_reports WHERE user_id = :user").param("user", userId).update();

@@ -1,16 +1,27 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { useGame } from '@/game'
+import { api } from '@/lib/api'
 import { allowDevice, loadDevices } from '@/lib/device'
 import BaseDialog from './BaseDialog.vue'
 import LegalLinks from './LegalLinks.vue'
 
 /** Fragt einmal, ob das Spiel technische Daten speichern darf. Beide Antworten sind gleich leicht zu geben. */
+const props = defineProps<{ team?: boolean }>()
 const emit = defineEmits<{ close: [] }>()
 const game = useGame()
 const busy = ref(false)
 const again = ref(false)
+/** Erst wenn der Spieler die Seite wirklich vor sich hat, gilt die Frage des Teams als gesehen. */
+function seen() {
+  if (!props.team || document.hidden) return
+  document.removeEventListener('visibilitychange', seen)
+  api.deviceAskShown().catch(() => undefined)
+}
+document.addEventListener('visibilitychange', seen)
+onBeforeUnmount(() => document.removeEventListener('visibilitychange', seen))
 onMounted(async () => {
+  seen()
   const state = await loadDevices(game.me!.id).catch(() => undefined)
   again.value = !!state?.allowed && !state.personal
 })
@@ -27,6 +38,7 @@ async function answer(allowed: boolean) {
 <template>
   <BaseDialog title="Dürfen wir technische Daten deiner Geräte speichern?" @close="emit('close')">
     <div class="ask">
+      <p v-if="team">Diese Frage kommt von unserem Team, zum Beispiel weil das Spiel bei dir ruckelt. Du darfst Nein sagen.</p>
       <p v-if="again" class="again">Du hast das schon einmal erlaubt. Neu ist, dass unser Team die Daten auch bei deinem Konto sieht. Deshalb fragen wir noch einmal. Bis du antwortest, zählen deine Geräte nur in den Statistiken mit.</p>
       <p>Das Spiel soll überall flüssig laufen, auch auf älteren Geräten. Dafür müssen wir wissen, womit ihr spielt und wo es ruckelt.</p>
       <div class="lists">
