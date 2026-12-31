@@ -31,9 +31,6 @@ class DeviceController {
     /** Kurzer Text ohne Steuerzeichen. */
     private static final String NAME = "\\P{Cntrl}{1,80}";
 
-    record Question(boolean ask) {
-    }
-
     record Answer(@NotNull(message = "Es fehlt die Antwort.") Boolean allowed, boolean personal) {
     }
 
@@ -62,8 +59,8 @@ class DeviceController {
 
     /** Ob das Spiel jetzt fragt. Merkt sich den Zeitpunkt. */
     @PostMapping("/question")
-    Question ask(@AuthenticationPrincipal SessionUser user) {
-        return new Question(devices.ask(user.id()));
+    DeviceData.Question ask(@AuthenticationPrincipal SessionUser user) {
+        return devices.ask(user.id());
     }
 
     /** {@code personal}: Der gezeigte Text sagt, dass das Team die Geräte beim Konto sieht. Erlauben, ablehnen oder die Erlaubnis zurücknehmen. Dann sind auch alle gespeicherten Geräte weg. */

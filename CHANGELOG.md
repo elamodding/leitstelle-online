@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.124.0
+
+Ruckelt das Spiel bei dir, kann dich das Team jetzt noch einmal nach den technischen Daten deiner Geräte fragen.
+
+Stand 2026-12-31.
+
+### Für Spieler
+
+- **Neue Frage vom Team:** Hast du die Frage nach den technischen Daten deiner Geräte abgelehnt oder weggeklickt, kann das Team sie dir noch einmal stellen, zum Beispiel wenn du ein Ruckeln gemeldet hast. Im Fenster steht dann, dass sie vom Team kommt. Du darfst wieder ablehnen und hast dadurch keine Nachteile. Bis du antwortest, bleibt alles, wie du es zuletzt entschieden hast
+
+### Für das Team
+
+- **Frage erneut senden:** Auf der Seite eines Spielers gibt es im Reiter „Technische Daten“ den Knopf „Frage erneut senden“. Ist der Spieler gerade im Spiel, sieht er die Frage sofort, sonst beim nächsten Besuch. Darunter siehst du, ob sie noch unterwegs ist oder wann er sie zuletzt gesehen hat
+
 ## 0.123.2
 
 Den Wochencode von Discord lösen jetzt nur noch Spieler ein, die ihr Spielkonto mit Discord verknüpft haben.

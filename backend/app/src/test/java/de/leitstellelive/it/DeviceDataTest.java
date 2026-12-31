@@ -97,6 +97,41 @@ class DeviceDataTest extends AdminFixtures {
         assertThat(asks(player())).isFalse();
     }
 
+    /** Das Team fragt einen einzelnen Spieler noch einmal, auch nach einem Nein. */
+    @Test
+    void theTeamAsksASinglePlayerAgain() {
+        Client player = player();
+        Client admin = admin(Role.OWNER);
+        String path = "/api/v1/admin/players/" + player.id + "/devices";
+        assertThat(player.post(path + "/question", null).status()).isEqualTo(404);
+        // Noch nie gefragt: Danach fragt das Spiel nicht noch ein zweites Mal von sich aus.
+        assertThat(admin.post(path + "/question", null).body().hasNonNull("requestedAt")).isTrue();
+        assertThat(admin.get(path).body().hasNonNull("askedAt")).isFalse();
+        assertThat(admin.post(path + "/question", null).status()).as("schon unterwegs").isEqualTo(409);
+        JsonNode question = player.send("POST", PATH + "/question", null, true).body();
+        assertThat(question.get("ask").asBoolean() && question.get("team").asBoolean()).isTrue();
+        assertThat(asks(player)).isFalse();
+        JsonNode seen = admin.get(path).body();
+        assertThat(seen.hasNonNull("requestedAt")).isFalse();
+        assertThat(seen.hasNonNull("askedAt")).isTrue();
+
+        ok(answer(player, false));
+        assertThat(admin.get(path).body().hasNonNull("askedAt")).isFalse();
+        ok(admin.post(path + "/question", null));
+        assertThat(admin.get(path).body().get("allowed").asBoolean()).as("bis dahin gilt das Nein").isFalse();
+        assertThat(asks(player)).isTrue();
+        assertThat(report(player, UUID.randomUUID(), device("Testkarte", 60)).status()).isEqualTo(409);
+        ok(admin.post(path + "/question", null));
+        ok(answer(player, true));
+        assertThat(asks(player)).as("von sich aus geantwortet, die Frage ist erledigt").isFalse();
+        assertThat(admin.post(path + "/question", null).status()).as("schon zugestimmt").isEqualTo(409);
+
+        ok(answer(player, false));
+        settings.set("feature.deviceData", false);
+        assertThat(admin.post(path + "/question", null).status()).as("abgeschaltet").isEqualTo(409);
+        assertThat(value("SELECT count(*) FROM admin_audit_log WHERE action = 'Frage nach technischen Daten gesendet' AND target_id = CAST(:id AS text)", player.id, Integer.class)).isEqualTo(3);
+    }
+
     @Test
     void nobodyIsAskedBeforeThePrivacyPolicyIsPublished() {
         settings.set("legal.privacyOpen", false);

@@ -190,18 +190,28 @@ watch([() => setup.value || game.me?.settings.tutorial || game.me?.practice || g
 }, { immediate: true })
 
 /** Höchstens eine Frage je Öffnen der Seite: nach technischen Daten, einem Creator-Code oder Discord. Ob und wie oft, zählt der Server. */
-const question = ref<'deviceAsk' | 'creatorAsk' | 'discordAsk'>()
-async function nextQuestion() {
-  if (game.has('deviceData') && (await api.askDevice().catch(() => undefined))?.ask) return 'deviceAsk'
-  if (game.config?.creatorCodes && (await api.askCreator().catch(() => undefined))?.ask) return 'creatorAsk'
-  return (await api.askDiscord().catch(() => undefined))?.ask ? 'discordAsk' : undefined
+const question = ref<{ kind: 'deviceAsk'; team: boolean } | { kind: 'creatorAsk' | 'discordAsk' }>()
+async function askDevice() {
+  const reply = game.has('deviceData') ? await api.askDevice().catch(() => undefined) : undefined
+  return reply?.ask ? { kind: 'deviceAsk' as const, team: reply.team } : undefined
 }
-watch([() => setup.value || game.me?.settings.tutorial || game.me?.practice || game.me?.session || game.placing || game.dialog || invited.value, () => game.me], async ([occupied, me]) => {
+async function nextQuestion() {
+  const device = await askDevice()
+  if (device) return device
+  if (game.config?.creatorCodes && (await api.askCreator().catch(() => undefined))?.ask) return { kind: 'creatorAsk' as const }
+  return (await api.askDiscord().catch(() => undefined))?.ask ? { kind: 'discordAsk' as const } : undefined
+}
+watch([() => setup.value || game.me?.settings.tutorial || game.me?.practice || game.me?.session || game.placing || game.dialog || invited.value, () => game.me, () => game.deviceQuestion], async ([occupied, me]) => {
   if (occupied || !me || viewedPlayer || secondRole) return
   if (!question.value && firstLook()) question.value = await nextQuestion()
+  // Fragt das Team mitten im Spiel, zählt das nicht als Frage des Spiels.
+  else if (!question.value && game.deviceQuestion) {
+    game.deviceQuestion = false
+    question.value = await askDevice()
+  }
   // Hat sich inzwischen ein anderes Fenster geöffnet, wartet die Frage, bis es zu ist.
   if (!question.value || game.dialog || game.placing) return
-  game.dialog = { kind: question.value }
+  game.dialog = question.value
   question.value = undefined
 }, { immediate: true })
 
@@ -375,7 +385,7 @@ const badges = computed<Partial<Record<string, number>>>(() => ({
     <CreatorDialog v-else-if="game.dialog?.kind === 'creator'" @close="game.dialog = null" />
     <SocialDialog v-else-if="game.dialog?.kind === 'social'" @close="game.dialog = null" />
     <DiscordAsk v-else-if="game.dialog?.kind === 'discordAsk'" @close="game.dialog = null" />
-    <DeviceAsk v-else-if="game.dialog?.kind === 'deviceAsk'" @close="game.dialog = null" />
+    <DeviceAsk v-else-if="game.dialog?.kind === 'deviceAsk'" :team="game.dialog.team" @close="game.dialog = null" />
     <CreatorAsk v-else-if="game.dialog?.kind === 'creatorAsk'" @close="game.dialog = null" />
     <MissionBoardDialog v-else-if="game.dialog?.kind === 'missionBoard'" :id="game.dialog.id" :key="game.dialog.id" @close="game.dialog?.kind === 'missionBoard' && (game.dialog = null)" />
     <PlansDialog v-else-if="game.dialog?.kind === 'plans'" :start="game.dialog.id" @close="game.dialog?.kind === 'plans' && (game.dialog = null)" />

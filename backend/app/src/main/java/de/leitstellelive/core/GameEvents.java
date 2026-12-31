@@ -97,6 +97,10 @@ public final class GameEvents {
     public record DiscordLinkChanged(long userId) {
     }
 
+    /** Das Team fragt diesen Spieler noch einmal nach technischen Daten. */
+    public record DeviceQuestionRequested(long userId) {
+    }
+
     /** Eine globale Schule ist neu, geändert oder abgerissen, oder jemand hat sich an- oder abgemeldet. */
     public record GlobalSchoolChanged(long schoolId) {
     }

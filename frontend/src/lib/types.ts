@@ -2678,7 +2678,7 @@ export type LiveEvent =
   | { type: 'friends.changed'; at: string; data: { request?: string } }
   | { type: 'medals.earned'; at: string; data: { names: string[]; credits: number } }
   | { type: 'ticket.updated'; at: string; data: { id: number; unread: number } }
-  | { type: 'state.reset' | 'catalog.changed' | 'world.changed' | 'application.changed'; at: string; data: Record<string, never> }
+  | { type: 'state.reset' | 'catalog.changed' | 'world.changed' | 'application.changed' | 'device.question'; at: string; data: Record<string, never> }
 
 export interface Coverage {
   zoom: number

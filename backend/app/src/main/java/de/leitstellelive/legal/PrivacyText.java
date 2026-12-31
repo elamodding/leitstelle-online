@@ -147,7 +147,7 @@ class PrivacyText {
                 Rechtsgrundlage ist Art. 6 Abs. 1 Buchst. f DSGVO. Unser berechtigtes Interesse ist ein faires und sicheres Spiel.""");
         if (on.devices) {
             part(text, "Technische Daten deiner Geräte", """
-                    Wir fragen dich im Spiel, ob wir technische Daten deiner Geräte speichern dürfen. Damit sehen wir, auf welchen Geräten das Spiel ruckelt, und können es dort schneller machen. Das ist freiwillig. Lehnst du ab, spielst du ohne Nachteile weiter, und wir speichern nichts davon.
+                    Wir fragen dich im Spiel, ob wir technische Daten deiner Geräte speichern dürfen. Damit sehen wir, auf welchen Geräten das Spiel ruckelt, und können es dort schneller machen. Das ist freiwillig. Lehnst du ab, spielst du ohne Nachteile weiter, und wir speichern nichts davon. Ruckelt das Spiel bei dir, kann dich unser Team später noch einmal fragen. Auch dann darfst du ablehnen.
 
                     Erlaubst du es, liest das Spiel auf jedem Gerät, auf dem du dich anmeldest, was der Browser verrät: Art des Geräts, Betriebssystem, Browser und seine Version, Name der Grafikkarte, Zahl der Prozessorkerne, ungefährer Arbeitsspeicher, Größe und Anzeigefaktor des Bildschirms. Dazu kommen die eingestellte Grafik, die gemessenen Bilder je Sekunde und wann du zuletzt auf dem Gerät gespielt hast. Damit ein Gerät nicht mehrfach zählt, legt das Spiel eine zufällige Nummer im Speicher deines Browsers ab und speichert sie auch bei uns.
 

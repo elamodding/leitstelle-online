@@ -25,6 +25,14 @@ export interface DeviceState {
   personal: boolean
   devices: StoredDevice[]
 }
+/** Dazu, was das Team über die Frage weiß. */
+export interface TeamDeviceState extends DeviceState {
+  /** Das Team hat noch einmal gefragt, der Spieler hat es noch nicht gesehen. */
+  requestedAt?: string
+  /** Zuletzt gezeigt und seitdem nicht beantwortet. */
+  askedAt?: string
+  answeredAt?: string
+}
 
 export const KIND_NAMES: Record<DeviceReport['kind'], string> = { COMPUTER: 'Computer', TABLET: 'Tablet', PHONE: 'Handy' }
 

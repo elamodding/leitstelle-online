@@ -2,6 +2,14 @@
 
 Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 
+## 0.124.0
+
+- **Frage nach technischen Daten erneut senden:** Auf der Seite eines Spielers im Reiter „Technische Daten“ steht der Knopf „Frage erneut senden“. Er geht bei Spielern, die abgelehnt, nicht geantwortet oder nur dem früheren Text zugestimmt haben. Spielt jemand gerade, erscheint die Frage sofort, sonst beim nächsten Besuch
+- **Stand der Frage:** Im Reiter steht, ob der Spieler sie schon gesehen und wann er zuletzt geantwortet hat. Bis zu einer neuen Antwort gilt die alte, ein Nein bleibt also ein Nein
+- **Recht:** Nötig ist dasselbe Recht wie für Nachrichten an Spieler. Jede gesendete Frage steht im Protokoll
+- **Datenschutzerklärung:** Der Abschnitt zu den technischen Daten sagt jetzt auch, dass das Team einzelne Spieler noch einmal fragen kann
+- **Migration V191** läuft automatisch
+
 ## 0.123.2
 
 - **Wochencode nur mit Verknüpfung:** Nach dem Update nimmt das Spiel Wochencodes nur noch von Konten an, die mit Discord verknüpft sind, auch den laufenden. Den Haken „Nur mit verknüpftem Discord-Konto einlösen“ setzt das Update für euch. Ihr findet ihn unter „Server und KI“ → „Discord“ → „Wochencode“
