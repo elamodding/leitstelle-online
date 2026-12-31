@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.134.0
+
+Die Karte läuft am PC deutlich flüssiger, beim Verschieben, beim Zoomen und auch dann, wenn du gar nichts anfasst.
+
+Stand 2026-12-31.
+
+### Für Spieler
+
+- **Warum die Karte geruckelt hat:** Über der Karte lagen mehrere große Flächen, zum Beispiel die abgedunkelte Umgebung rund um Deutschland, die Fahrtrouten und das Silvester-Feuerwerk. Dazu war jedes Stück der Karte eine eigene Ebene. Dein Browser musste das alles in jedem Bild neu übereinanderlegen, auch wenn auf den Flächen nichts zu sehen war. Deshalb half es auch nicht, die Grafik auf „Minimal“ zu stellen
+- **Was jetzt anders ist:** Leere Flächen verschwinden ganz, und alle Kartenstücke teilen sich eine Ebene. In unserem Test mit 190 fahrenden Fahrzeugen auf einem breiten Bildschirm kamen beim Verschieben mehr als doppelt so viele Bilder pro Sekunde heraus wie vorher. Wie viel es bei dir ausmacht, hängt von deinem Gerät ab
+- **Dunkle Karte:** Sie war besonders langsam, weil der Browser ihre Farben ständig neu umgerechnet hat. Das passiert jetzt nur noch einmal je Kartenstück
+- **Feuerwerk, Schnee und andere Feiertagseffekte:** Solange du die Karte bewegst, machen sie kurz Pause. Danach geht es von selbst weiter. Ganz abschalten kannst du sie wie bisher in den Einstellungen
+- **Keine hellen Linien mehr:** Zwischen den Kartenstücken waren manchmal feine helle Linien zu sehen. Die sind weg
+- **Wenn es bei dir weiter ruckelt:** Starte unter „Einstellungen“ → „Karte und Grafik“ noch einmal „Ruckeln messen“ und schick uns das Ergebnis mit einem Ticket
+
+### Für das Team
+
+- **Viele verschiedene Einsätze auf einmal:** Im Live-Leitstand gibt es unter „Einsatz erstellen“ die neue Art „Zufällig gemischt“. Damit bekommt jeder ausgewählte Spieler auf einen Schlag bis zu 200 Einsätze, und zwar verschiedene. Es kommen nur solche, die bei ihm gerade auch von selbst entstehen könnten, also passend zu seinen Wachen, seinen Fahrzeugen und dem Wetter
+- **Mehrere Spieler auswählen:** Als Empfänger gibt es neu „Mehrere ausgewählte Spieler“. Du suchst sie nacheinander heraus und schickst allen gleichzeitig Einsätze, zufällige oder eine bestimmte Vorlage
+- **Arbeitsspeicher auf der Übersicht:** Die Anzeige zählte Zwischenspeicher mit, den der Server jederzeit freigeben kann. So sah er fast voll aus, obwohl viel frei war. Jetzt steht dort derselbe Wert wie unter „Server und KI“ → „Auslastung“
+
 ## 0.133.0
 
 Unter „Ebenen“ blendest du jetzt alle Arten echter Wachen auf der Karte ein, auch die Luftrettung.

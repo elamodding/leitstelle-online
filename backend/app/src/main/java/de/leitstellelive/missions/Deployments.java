@@ -20,11 +20,15 @@ import de.leitstellelive.vehicles.StagingAreas;
 import java.sql.Types;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Random;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -41,7 +45,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 @Service
 public class Deployments {
 
-    public enum Audience { PLAYER, ALLIANCE, REGION, ALL, GLOBAL }
+    public enum Audience { PLAYER, PLAYERS, ALLIANCE, REGION, ALL, GLOBAL }
 
     /** Ort: ein Punkt, zufällig in einem Vieleck oder nahe einer Wache des Empfängers. */
     public enum Place { POINT, AREA, STATION }
@@ -62,10 +66,12 @@ public class Deployments {
      * @param scale      Umfang einer globalen Großschadenslage (nur GLOBAL), 0 = passend zu den aktiven Spielern
      * @param staging    hier entsteht ein neuer Bereitstellungsraum für alle (nur GLOBAL)
      * @param stagingId  stattdessen dieser vorhandene globale (nur GLOBAL), ohne beides gibt es keinen
+     * @param audienceIds die ausgewählten Spieler (nur PLAYERS)
+     * @param random     statt Vorlage oder {@code custom}: je Empfänger zufällige, möglichst verschiedene Einsätze, die bei ihm entstehen können
      */
     public record Request(Audience audience, Long audienceId, List<LatLon> region, Place place, LatLon point,
                           List<LatLon> area, String template, JsonNode custom, int count, long bonus, String special,
-                          String notice, boolean asCall, boolean activeOnly, int scale, Instant at, LatLon staging, Long stagingId) {
+                          String notice, boolean asCall, boolean activeOnly, int scale, Instant at, LatLon staging, Long stagingId, List<Long> audienceIds, boolean random) {
     }
 
     /** @param items erwartete Einsätze, bei geplanten steht die Zahl erst beim Start fest */
@@ -85,6 +91,9 @@ public class Deployments {
     /** Hinweis zu einer globalen Lage: alle, die gerade im Spiel sind. */
     private static final String PRESENT = "SELECT id FROM users WHERE last_seen >= :since AND session_owner_id IS NULL ORDER BY id";
     private static final int AREA_ATTEMPTS = 25;
+    /** So viele verschiedene zufällige Einsätze werden probiert, bis einer einen passenden Ort hat. */
+    private static final int RANDOM_ATTEMPTS = 5;
+    private static final String RANDOM_TITLE = "Zufällige Einsätze";
 
     private final JdbcClient db;
     private final Json json;
@@ -126,7 +135,7 @@ public class Deployments {
 
     /** Prüft die Angaben. Fragt den Routing-Dienst und gehört deshalb vor die Transaktion. */
     public void check(Request r) {
-        if (r.asCall && (r.template == null || template(r).call() == null)) {
+        if (r.asCall && !r.random && (r.template == null || template(r).call() == null)) {
             throw ApiException.badRequest("Als Notruf gehen nur Vorlagen mit einem Meldebild.");
         }
         if (r.asCall && !settings.getBoolean("feature.emergencyCalls")) {
@@ -140,8 +149,12 @@ public class Deployments {
                 throw ApiException.badRequest("Ein getarnter Einsatz kommt ohne Hinweis, sonst wüssten die Spieler Bescheid.");
             }
         }
-        template(r);
         boolean major = r.audience == Audience.ALLIANCE || r.audience == Audience.GLOBAL;
+        if (!r.random) {
+            template(r);
+        } else if (major) {
+            throw ApiException.badRequest("Zufällige Einsätze gehen nur an Spieler, eine Großlage braucht eine Vorlage.");
+        }
         if (r.asCall && major) {
             throw ApiException.badRequest("Eine Großlage kann nicht als Notruf eingehen.");
         }
@@ -198,7 +211,7 @@ public class Deployments {
         Instant at = r.at == null ? Sql.now() : r.at;
         long id = db.sql("INSERT INTO deployments (created_by, title, request_json, run_at) "
                         + "VALUES (:admin, :title, :request::jsonb, :at) RETURNING id")
-                .param("admin", adminId).param("title", template(r).keyword()).param("request", json.write(r))
+                .param("admin", adminId).param("title", r.random ? RANDOM_TITLE : template(r).keyword()).param("request", json.write(r))
                 .param("at", Sql.ts(at)).query(Long.class).single();
         jobs.schedule(START_JOB, id, at);
         if (area != null) {
@@ -261,6 +274,12 @@ public class Deployments {
     private List<Long> recipients(Request r) {
         return switch (r.audience) {
             case PLAYER -> ids("SELECT id FROM users u WHERE id = :id" + stationFilter(r), Map.of("id", target(r)));
+            case PLAYERS -> {
+                if (r.audienceIds == null || r.audienceIds.isEmpty()) {
+                    throw ApiException.badRequest("Wähle mindestens einen Spieler.");
+                }
+                yield ids("SELECT id FROM users u WHERE session_owner_id IS NULL AND id IN (:ids)" + stationFilter(r) + " ORDER BY id", Map.of("ids", r.audienceIds));
+            }
             case ALLIANCE -> ids("SELECT id FROM alliances WHERE id = :id", Map.of("id", target(r)));
             case REGION -> ids("SELECT u.id FROM users u WHERE u.session_owner_id IS NULL AND EXISTS (SELECT 1 FROM buildings b "
                     + "WHERE b.user_id = u.id AND ST_Covers(ST_GeomFromGeoJSON(:region), b.geom::geometry))"
@@ -362,6 +381,10 @@ public class Deployments {
         }
         Request r = json.read(db.sql("SELECT request_json FROM deployments WHERE id = :id")
                 .param("id", item.deploymentId).query(String.class).single(), Request.class);
+        if (r.random) {
+            createRandom(item, r);
+            return;
+        }
         MissionTemplate template;
         try {
             template = template(r);
@@ -369,13 +392,48 @@ public class Deployments {
             fail(item, e.getMessage());
             return;
         }
-        Location location = locate(r, item, template).orElse(null);
+        Location location = locate(r, item, template, true).orElse(null);
         if (location == null) {
             fail(item, "Es wurde kein passender Ort gefunden.");
             return;
         }
+        create(item, r, template, location);
+    }
+
+    /**
+     * Jeder Eintrag nimmt aus derselben gemischten Liste einen anderen Einsatz, deshalb wiederholt sich keiner, solange es genug gibt.
+     * Findet sich dafür kein Ort, etwa kein See in der Nähe, kommen die dran, die kein anderer Eintrag nimmt.
+     */
+    private void createRandom(Item item, Request r) {
+        List<MissionTemplate> possible = new ArrayList<>(generator.spawnable(item.userId));
+        if (possible.isEmpty()) {
+            fail(item, "Mit seinen Wachen und Fahrzeugen kann beim Spieler gerade kein Einsatz entstehen.");
+            return;
+        }
+        Collections.shuffle(possible, new Random(31 * item.deploymentId + item.userId));
+        int rank = db.sql("SELECT count(*) FROM deployment_items WHERE deployment_id = :deployment AND user_id = :user AND id < :id")
+                .param("deployment", item.deploymentId).param("user", item.userId).param("id", item.id).query(Integer.class).single();
+        List<MissionTemplate> choice = IntStream.iterate(rank % possible.size(), i -> i < possible.size(), i -> i + r.count)
+                .limit(RANDOM_ATTEMPTS).mapToObj(possible::get).toList();
+        MissionTemplate template = null;
+        Location location = null;
+        // Zuletzt genügt eine Adresse in der Nähe.
+        for (boolean anywhere : new boolean[] {false, true}) {
+            for (int i = 0; i < choice.size() && location == null; i++) {
+                template = choice.get(i);
+                location = locate(r, item, template, anywhere).orElse(null);
+            }
+        }
+        if (location == null) {
+            fail(item, "Es wurde kein passender Ort gefunden.");
+            return;
+        }
+        create(item, r, template, location);
+    }
+
+    private void create(Item item, Request r, MissionTemplate template, Location location) {
         boolean global = r.audience == Audience.GLOBAL;
-        List<MissionTemplate> options = r.asCall && item.allianceId == null && !global && generator.takesCalls(item.userId)
+        List<MissionTemplate> options = r.asCall && template.call() != null && item.allianceId == null && !global && generator.takesCalls(item.userId)
                 ? callOptions(template, item.userId) : List.of();
         try {
             create(item, r, template, location, options);
@@ -437,7 +495,8 @@ public class Deployments {
         });
     }
 
-    private Optional<Location> locate(Request r, Item item, MissionTemplate template) {
+    /** @param anywhere nahe einer Wache notfalls an einer Adresse statt an einem Ort, der zur Vorlage passt */
+    private Optional<Location> locate(Request r, Item item, MissionTemplate template, boolean anywhere) {
         ThreadLocalRandom random = ThreadLocalRandom.current();
         return switch (r.place) {
             case POINT -> locations.at(r.point);
@@ -449,11 +508,13 @@ public class Deployments {
                 List<Building> all = own.get(true).isEmpty() ? own.get(false) : own.get(true);
                 List<Building> suited = generator.fitting(template, all);
                 // Was das Team ausdrücklich verlangt, entsteht auch bei spezialisierten Wachen.
-                List<Building> stations = suited.isEmpty() ? all : suited;
+                List<Building> near = suited.isEmpty() ? all : suited;
+                List<Building> matching = generator.inSuitableWeather(template, near);
+                List<Building> stations = matching.isEmpty() ? near : matching;
                 yield stations.isEmpty() ? Optional.empty()
                         : locations.find(stations.get(random.nextInt(stations.size())).position(),
                         settings.getDouble("missions.radiusMeters"), 0,
-                        template.locationTypes(), true);
+                        template.locationTypes(), anywhere);
             }
         };
     }

@@ -67,7 +67,10 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/v1/admin")
 public class LiveController {
 
-    /** @param custom frei definierter Einsatz, statt {@code template}, Felder wie in den Vorlagen */
+    /**
+     * @param custom frei definierter Einsatz, statt {@code template}, Felder wie in den Vorlagen
+     * @param random statt beidem zufällige, möglichst verschiedene Einsätze, die beim jeweiligen Spieler entstehen können
+     */
     record DeployRequest(@NotNull(message = "Die Empfänger fehlen.") Audience audience, Long audienceId,
                          @Size(max = 200, message = "Das Gebiet hat zu viele Punkte.") List<@NotNull LatLon> region,
                          @NotNull(message = "Der Ort fehlt.") Place place, LatLon point,
@@ -84,7 +87,8 @@ public class LiveController {
                          boolean asCall, boolean activeOnly,
                          @Min(value = 0, message = "Der Umfang liegt zwischen 1 und 50.")
                          @Max(value = GlobalMissions.MAX_SCALE, message = "Der Umfang liegt zwischen 1 und 50.") int scale,
-                         Instant at, LatLon staging, Long stagingId) {
+                         Instant at, LatLon staging, Long stagingId,
+                         @Size(max = 200, message = "Wähle höchstens 200 Spieler.") List<@NotNull Long> audienceIds, boolean random) {
     }
 
     record RequirementsRequest(@NotNull(message = "Die Anforderungen fehlen.") ArrayNode requirements) {
@@ -201,19 +205,19 @@ public class LiveController {
         if (body.at != null && body.at.isAfter(Instant.now().plus(Duration.ofDays(90)))) {
             throw ApiException.badRequest("Plane höchstens 90 Tage im Voraus.");
         }
-        JsonNode custom = body.template == null && body.custom instanceof ObjectNode n ? complete(n) : null;
+        JsonNode custom = !body.random && body.template == null && body.custom instanceof ObjectNode n ? complete(n) : null;
         if (custom != null) {
             content.checkMission(custom);
         }
         var request = new Deployments.Request(body.audience, body.audienceId, body.region, body.place, body.point,
-                body.area, body.template, custom, body.count, body.bonus, body.special, body.notice, body.asCall, body.activeOnly,
-                body.scale, body.at, body.staging, body.stagingId);
+                body.area, body.random ? null : body.template, custom, body.count, body.bonus, body.special, body.notice, body.asCall, body.activeOnly,
+                body.scale, body.at, body.staging, body.stagingId, body.audienceIds, body.random);
         deployments.check(request);
         LocationFinder.Location area = deployments.area(request);
         return tx.execute(status -> {
             long id = deployments.create(admin.id(), request, area);
             audit.log(admin, body.at == null ? "Live-Einsatz erzeugt" : "Live-Einsatz geplant",
-                    new Target("deployment", id, body.template == null ? custom.path("keyword").asText()
+                    new Target("deployment", id, body.random ? "Zufällige Einsätze" : body.template == null ? custom.path("keyword").asText()
                             : body.template), body);
             return Map.of("id", id, "recipients", (long) deployments.countRecipients(request));
         });

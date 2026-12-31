@@ -67,9 +67,15 @@ public class ServerUsage {
         double cpu = os.getCpuLoad();
         long total = os.getTotalMemorySize();
         MemoryUsage heap = ManagementFactory.getMemoryMXBean().getHeapMemoryUsage();
-        return new Sample(Sql.now(), cpu < 0 ? null : cpu * 100, total - available(os.getFreeMemorySize()), total, heap.getUsed(), heap.getMax(),
+        return new Sample(Sql.now(), cpu < 0 ? null : cpu * 100, memoryUsed(), total, heap.getUsed(), heap.getMax(),
                 DISK.getTotalSpace() - DISK.getUsableSpace(), DISK.getTotalSpace(),
                 db.sql("SELECT pg_database_size(current_database())").query(Long.class).single());
+    }
+
+    /** Wirklich belegter Arbeitsspeicher des ganzen Servers. */
+    public static long memoryUsed() {
+        var os = (OperatingSystemMXBean) ManagementFactory.getOperatingSystemMXBean();
+        return os.getTotalMemorySize() - available(os.getFreeMemorySize());
     }
 
     /** Java zählt den Zwischenspeicher für Dateien als belegt, der Kern kennt den wirklich verfügbaren Speicher. */

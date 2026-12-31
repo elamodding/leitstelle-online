@@ -227,10 +227,14 @@ export interface DeployRequest {
   /** Als Notruf, den der Spieler erst abfragen muss. */
   asCall: boolean
   /** GLOBAL: ein einziger Einsatz, an dem alle gemeinsam arbeiten. */
-  audience: 'PLAYER' | 'ALLIANCE' | 'REGION' | 'ALL' | 'GLOBAL'
+  audience: 'PLAYER' | 'PLAYERS' | 'ALLIANCE' | 'REGION' | 'ALL' | 'GLOBAL'
   /** Nur bei GLOBAL: die Vorlage mal so viel, 0 = passend zu den aktiven Spielern. */
   scale: number
   audienceId?: number
+  /** Nur bei PLAYERS. */
+  audienceIds?: number[]
+  /** Statt Vorlage: zufällige, verschiedene Einsätze, die beim jeweiligen Spieler entstehen können. */
+  random?: boolean
   region?: Position[]
   place: 'POINT' | 'AREA' | 'STATION'
   point?: Position

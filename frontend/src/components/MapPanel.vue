@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import L from 'leaflet'
 import '@/lib/flatMarkers'
+import '@/lib/lightLayers'
 import { nudge } from '@/lib/smoothZoom'
 import 'leaflet.markercluster'
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, useTemplateRef, watch } from 'vue'
@@ -31,6 +32,7 @@ import { relative } from '@/lib/space'
 import { driveAt, isEmergency, poseAt, type Drive } from '@/lib/route'
 import { hornSample, type Sample } from '@/lib/sound'
 import { HORN_ZOOM, hornOf, hornVolume, sound, type Horn } from '@/lib/siren'
+import { watchMapBusy } from '@/lib/mapBusy'
 import { groundTiles } from '@/lib/tiles'
 import { pull, type Tow } from '@/lib/trailer'
 import type { Building, BuildingType, ClinicTrip, Coverage, Mission, Muster, Org, Vehicle } from '@/lib/types'
@@ -207,12 +209,13 @@ onMounted(async () => {
     else name.remove()
   })
   map.on('mouseout', () => name.remove())
-  // Nach dem Verschieben kann überall etwas ins Bild gerückt sein. Die Punkte rücken sofort mit, auch wenn die Karte nur selten zeichnet.
+  // Nach dem Verschieben kann überall etwas ins Bild gerückt sein.
   map.on('move zoomend resize', () => {
-    if (following) return
-    moved = true
-    if (crowded) fresh = true
+    if (!following) moved = true
   })
+  // Beim Zoomen ändert sich der Abstand der Punkte, auch mitten in der Bewegung.
+  map.on('zoom zoomend resize', () => (fresh = true))
+  watchMapBusy(map)
   // Wer die Karte selbst verschiebt, will nicht mehr mitfahren.
   map.on('dragstart', () => (followed.value = undefined))
   map.on('zoom zoomend', scaleVehicles)
@@ -700,16 +703,21 @@ let dots: ReturnType<typeof dotLayer> | undefined
 /** Gerade sind mehr Fahrzeuge im Bild, als dieses Gerät einzeln zeichnen kann. */
 let crowded = false
 let moved = true
+const SWEEP_MS = 120
+let lastSweep = -SWEEP_MS
 let following = false
 /** Wer nicht zu sehen ist, wird nur so oft nachgerechnet. */
 const REST_MS = 600
 let lastError = ''
 
+/** Punkte sieht man nur von weiter weg, dort rückt ein Fahrzeug zwischen zwei Bildern kaum einen Bildpunkt weiter. */
+const DOTS_MS = 60
+
 /** Das nächste Bild ist schon bestellt, bevor etwas schiefgehen kann. Sonst stünden nach einem Fehler alle Fahrzeuge für immer. */
 function animate(time: number) {
   frame = requestAnimationFrame(animate)
   // Neue Fahrzeuge bekommen Platz und Blaulicht sofort, nicht erst mit dem nächsten gedrosselten Bild.
-  if (!isDue(time - lastFrame, frameGap.value, fresh)) return
+  if (!isDue(time - lastFrame, crowded ? Math.max(DOTS_MS, frameGap.value) : frameGap.value, fresh)) return
   fresh = false
   try {
     draw(time)
@@ -768,10 +776,16 @@ function draw(time: number) {
   if (visible.vehicles || visible.memberVehicles) {
     const now = game.serverNow()
     const seen: Seen[] = []
+    // Beim Verschieben wandert alles mit der Karte. Ob dabei jemand neu ins Bild kommt, reicht ein paar Mal je Sekunde.
+    const sweep = moved && time - lastSweep > SWEEP_MS
+    if (sweep) {
+      moved = false
+      lastSweep = time
+    }
     for (const [id, marker] of vehicleMarkers) {
       const vehicle = game.findVehicle(id)
       if (!vehicle || !visible[vehicleLayer(id)]) continue
-      if (!marker.shown && !moved && id !== followed.value && time < (marker.rest ?? 0)) continue
+      if (!marker.shown && !sweep && id !== followed.value && time < (marker.rest ?? 0)) continue
       const place = tryPlace(marker, vehicle, now)
       if (place) seen.push(place)
       else {
@@ -779,7 +793,6 @@ function draw(time: number) {
         marker.rest = time + REST_MS
       }
     }
-    moved = false
     crowded = !scene && isCrowded(seen.length, crowd.value, crowded)
     const spots: Dot[] = []
     for (const { id, marker, vehicle, drive, elapsed, loadingMs } of seen) {
@@ -1377,7 +1390,8 @@ watch(visible, () => {
 .canvas { height: 100%; }
 /* Nur die Kacheln werden umgekehrt. Wachen, Fahrzeuge und Einsätze behalten ihre Farben. */
 .dark .canvas { background: #1d1d1f; }
-.dark .canvas :deep(.leaflet-tile-pane) { filter: invert(1) hue-rotate(180deg) brightness(0.85) contrast(0.88) saturate(0.55); }
+/* An jeder Kachel statt an der ganzen Ebene: So rechnet die Grafikkarte jede nur einmal um und nicht alle in jedem Bild. */
+.dark .canvas :deep(.leaflet-tile-pane .leaflet-tile) { filter: invert(1) hue-rotate(180deg) brightness(0.85) contrast(0.88) saturate(0.55); }
 .canvas.on-dot { cursor: pointer; }
 .placing .canvas, .placing .ground :deep(canvas) { cursor: crosshair; }
 /* 3D-Karte: Der Boden liegt darunter, von der flachen Karte bleiben Zeichen, Hinweise und Knöpfe. */
