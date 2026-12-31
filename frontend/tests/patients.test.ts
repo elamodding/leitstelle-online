@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { openDecisions, personStatus, usable } from '@/lib/persons'
+import { ageText, openDecisions, personStatus, usable } from '@/lib/persons'
 import type { Person, TransportDestination } from '@/lib/types'
 
 const person = (extra: Partial<Person> = {}): Person => ({
@@ -27,5 +27,9 @@ describe('Entscheidungen zu einem Patienten', () => {
   it('kennt nur Ziele mit freiem Platz und Straßenverbindung', () => {
     const d = { buildingId: 1, name: 'K', suitable: true, free: 1, capacity: 1, seconds: 5, credits: 1, far: false, owner: 'OWN' } as TransportDestination
     expect([usable(d), usable({ ...d, free: 0 }), usable({ ...d, seconds: undefined })]).toEqual([true, false, false])
+  })
+  it('nennt bei Kindern und Jugendlichen das Alter mit dem Wort davor', () => {
+    expect([ageText(0), ageText(1), ageText(13), ageText(14), ageText(18), ageText(), ageText(null as unknown as undefined)])
+      .toEqual(['Baby', 'Kind, 1 Jahr', 'Kind, 13 Jahre', 'Jugendlich, 14 Jahre', '18 Jahre', '', ''])
   })
 })

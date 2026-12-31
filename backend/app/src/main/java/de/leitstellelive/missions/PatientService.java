@@ -101,7 +101,7 @@ public class PatientService {
         Vehicle own = known && p.state() == State.TREATING ? vehicles.find(p.vehicleId()).filter(v -> v.userId() == userId).orElse(null) : null;
         boolean leaves = own != null && p.needsTransport();
         return new PatientFile(p.visible(conditions), condition == null ? null : condition.findings(),
-                condition == null ? null : conditions.vitals(condition, p.id()),
+                condition == null ? null : conditions.vitals(condition, p.id(), p.age()),
                 condition == null ? List.of() : conditions.choices(condition, p.id()),
                 condition == null || p.measures() == null ? List.of() : condition.right(),
                 condition == null || p.course() == null ? null : condition.course(),

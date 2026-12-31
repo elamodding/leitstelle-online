@@ -15,6 +15,7 @@ import de.leitstellelive.jobs.JobService;
 import de.leitstellelive.missions.MissionRepository.Mission;
 import de.leitstellelive.missions.MissionRepository.State;
 import de.leitstellelive.missions.PersonRepository.Kind;
+import de.leitstellelive.missions.PersonRepository.Person;
 import de.leitstellelive.radio.RadioService;
 import de.leitstellelive.routing.LatLon;
 import de.leitstellelive.speech.Speaker;
@@ -23,6 +24,7 @@ import de.leitstellelive.vehicles.VehicleRepository;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
@@ -174,7 +176,8 @@ public class EmergencyCalls {
     void open(long missionId, MissionTemplate template, List<MissionTemplate> options, String address,
               Escalation escalation, LongUnaryOperator reward) {
         CallScript script = template.call();
-        long injured = persons.ofMission(missionId).stream().filter(p -> p.kind() == Kind.PATIENT).count();
+        List<Person> patients = persons.ofMission(missionId).stream().filter(p -> p.kind() == Kind.PATIENT).toList();
+        long injured = patients.size();
         Map<Question, String> answers = new EnumMap<>(Question.class);
         answers.put(Question.LOCATION, settings.text("texts.call.location", "ort", address));
         answers.put(Question.WHAT, script.what());
@@ -188,7 +191,9 @@ public class EmergencyCalls {
         if (injured == 0) {
             PatientDetails.QUESTIONS.forEach(q -> answers.put(q, settings.text("texts.call.nobody")));
         } else {
-            answers.putAll(details.answers(template.key(), injured));
+            // Bei mehreren beschreibt der Anrufer den, dem es am schlechtesten geht.
+            Integer age = patients.stream().min(Comparator.comparing(Person::severity).thenComparing(Person::id)).map(Person::age).orElse(null);
+            answers.putAll(details.answers(template.key(), injured, age));
         }
         missions.setCall(missionId, CallState.RINGING, new Call(template.key(), script.opening(), answers, List.of(),
                 options.stream().map(t -> new Option(t.key(), t.keyword(), t.org(),

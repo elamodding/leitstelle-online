@@ -535,7 +535,7 @@ public class TransportService {
         Duration stay = stay(person);
         PatientConditions.Condition condition = conditions.find(person.condition());
         Instant leaves = (person.kind() == Kind.PRISONER ? Optional.<Instant>empty() : clinics.admit(target.id(), personId, person.name(), person.condition(),
-                condition == null ? null : condition.name(), condition == null ? null : person.severity(), person.department(), stay, !mission.unpaid())).orElse(now.plus(stay));
+                condition == null ? null : condition.name(), condition == null ? null : person.severity(), person.department(), person.age(), stay, !mission.unpaid())).orElse(now.plus(stay));
         persons.leavesAt(personId, leaves);
         jobs.schedule(LEAVE_JOB, personId, leaves);
         buildings.changed(target);

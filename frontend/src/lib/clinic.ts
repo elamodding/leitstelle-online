@@ -11,6 +11,7 @@ export const STATIONS: Record<Exclude<Station, 'WARD'>, [string, string]> = {
   INTENSIVE: ['Intensivplatz', 'Intensivplätze'],
   STROKE: ['Platz in der Stroke Unit', 'Plätze in der Stroke Unit'],
   DELIVERY: ['Kreißsaal', 'Kreißsäle'],
+  THERAPY: ['Therapieraum', 'Therapieräume'],
 }
 
 /** Was eine Erweiterung zum Klinikbetrieb beiträgt, als kurze Schilder. */

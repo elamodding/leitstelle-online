@@ -4,6 +4,7 @@ import { useGame } from '@/game'
 import { api } from '@/lib/api'
 import { lastDays, ratingText, roomStates, type RoomState } from '@/lib/clinic'
 import { formatDuration, formatNumber } from '@/lib/format'
+import { ageText } from '@/lib/persons'
 import type { ClinicDetail } from '@/lib/types'
 import { useClinics } from '@/lists'
 import BarChart from './BarChart.vue'
@@ -110,7 +111,7 @@ const showLeft = ref(false)
       <section v-if="data.incoming.length">
         <h3>Unterwegs hierher</h3>
         <ul class="list">
-          <li v-for="p in data.incoming" :key="p.id" class="row"><SeverityTag :person="p" /><span class="who"><strong>{{ p.name }}</strong><small>{{ [p.vehicle, p.department].filter(Boolean).join(' · ') }}</small></span><span>{{ p.arriveAt ? `noch ${until(p.arriveAt)}` : 'wird übergeben' }}</span></li>
+          <li v-for="p in data.incoming" :key="p.id" class="row"><SeverityTag :person="p" /><span class="who"><strong>{{ p.name }}</strong><small>{{ [ageText(p.age), p.vehicle, p.department].filter(Boolean).join(' · ') }}</small></span><span>{{ p.arriveAt ? `noch ${until(p.arriveAt)}` : 'wird übergeben' }}</span></li>
         </ul>
       </section>
       <section v-if="overview.trips.length">

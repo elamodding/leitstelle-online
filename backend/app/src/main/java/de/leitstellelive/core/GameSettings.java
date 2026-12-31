@@ -102,6 +102,11 @@ public class GameSettings {
         return pick(getStrings("texts.firstNames")) + " " + pick(getStrings("texts.lastNames"));
     }
 
+    /** Kinder heißen heute anders als ihre Großeltern. */
+    public String randomChildName() {
+        return pick(getStrings("texts.childFirstNames")) + " " + pick(getStrings("texts.lastNames"));
+    }
+
     private static String pick(List<String> list) {
         return list.get(ThreadLocalRandom.current().nextInt(list.size()));
     }

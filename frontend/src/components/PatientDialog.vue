@@ -3,7 +3,7 @@ import { computed, ref, watch } from 'vue'
 import { useGame } from '@/game'
 import { api, viewedPlayer } from '@/lib/api'
 import { formatDuration, formatNumber } from '@/lib/format'
-import { DOCTOR, SEVERITY_TEXT, isAtScene, personStatus, treatmentProgress } from '@/lib/persons'
+import { ageText, DOCTOR, SEVERITY_TEXT, isAtScene, personStatus, treatmentProgress } from '@/lib/persons'
 import type { CareCourse, PatientFile, TransportDestination } from '@/lib/types'
 import BaseDialog from './BaseDialog.vue'
 import DestinationTable from './DestinationTable.vue'
@@ -74,7 +74,7 @@ const announce = (d?: TransportDestination) => act(() => api.patientDestination(
       <header class="head" :class="person.severity && `s${person.severity}`">
         <div class="who">
           <strong>{{ person.name }}</strong>
-          <span>{{ person.condition ?? (!patient ? 'Festgenommen' : person.assessed ? (['KTW', 'ITW'].includes(person.role) ? 'Geplanter Transport' : 'In Behandlung') : 'Noch nicht gesichtet') }}</span>
+          <span><template v-if="person.age !== undefined">{{ ageText(person.age) }} · </template>{{ person.condition ?? (!patient ? 'Festgenommen' : person.assessed ? (['KTW', 'ITW'].includes(person.role) ? 'Geplanter Transport' : 'In Behandlung') : 'Noch nicht gesichtet') }}</span>
         </div>
         <span v-if="person.severity" class="grade"><SeverityTag :person="person" /> {{ SEVERITY_TEXT[person.severity] }}</span>
         <span v-if="person.score" class="score" :class="person.score > 0 ? 'good' : 'bad'">Vergütung {{ person.score > 0 ? '+' : '−' }}{{ Math.abs(person.score) }} %</span>

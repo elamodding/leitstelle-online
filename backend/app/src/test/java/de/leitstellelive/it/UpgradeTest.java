@@ -104,9 +104,9 @@ class UpgradeTest extends StaffFixtures {
                 .param("table", schema + "." + table).query(Long.class).single();
     }
 
-    /** Die Erweiterungen aus V118 hängt jede Aktualisierung hinten an, hier geht es um die davor. */
+    /** Die Erweiterungen aus V118 und V198 hängt jede Aktualisierung hinten an, hier geht es um die davor. */
     private static final String NOT_CLINIC = " AND e ->> 'key' NOT IN ('zentrale-notaufnahme', 'op-trakt', 'radiologie', 'zentrallabor', 'herzkatheterlabor', "
-            + "'stroke-unit', 'kreisssaal', 'ambulanzzentrum', 'verlegungsdienst')";
+            + "'stroke-unit', 'kreisssaal', 'ambulanzzentrum', 'verlegungsdienst', 'psychiatrie', 'psychiatrie-station', 'tagesklinik')";
 
     /** V15 überschreibt ein bearbeitetes Krankenhaus nicht, ergänzt aber die neuen Abteilungen. */
     @Test
@@ -488,6 +488,38 @@ class UpgradeTest extends StaffFixtures {
                             + "\"mtw-infrastruktur\"]");
         } finally {
             db.sql("DROP SCHEMA IF EXISTS " + schema + " CASCADE").update();
+        }
+    }
+
+    /** V198 ergänzt Psychiatrie und Kinderstation nur, wo ihre Voraussetzung steht, und lässt Geändertes stehen. */
+    @Test
+    void migrationAddsPsychiatryAndChildrensWards() {
+        String schema = "upgrade_" + uniqueName();
+        var source = new DriverManagerDataSource(url + "?currentSchema=" + schema + ",public", username, password);
+        try {
+            Flyway.configure().dataSource(source).schemas(schema).target("197").load().migrate();
+            JdbcClient old = JdbcClient.create(source);
+            copyFromPublic(old, schema, "building_types");
+            copyFromPublic(old, schema, "mission_templates");
+            old.sql("UPDATE building_types SET extensions_json = '[{\"key\": \"eigene\"}, {\"key\": \"psychiatrie\", \"cost\": 7}]' WHERE key = 'krankenhaus'").update();
+            old.sql("UPDATE building_types SET extensions_json = '[{\"key\": \"eigen\", \"bays\": [{\"count\": 3, \"types\": [\"anh-jugend\"]}]}]' WHERE key = 'feuerwache'").update();
+            old.sql("UPDATE building_types SET properties_json = jsonb_set(properties_json #- '{clinic,stations,THERAPY}', '{departments}', '[\"Chirurgie\"]') "
+                    + "WHERE key = 'bundeswehrkrankenhaus'").update();
+            old.sql("UPDATE mission_templates SET patients_json = jsonb_set(patients_json, '{departments}', '[\"Neurologie\"]'), "
+                    + "unlock_json = '{\"buildings\": {\"rettungswache\": 1}}' WHERE key = 'rd64-kt-psychiatrie'").update();
+
+            Flyway.configure().dataSource(source).schemas(schema).load().migrate();
+
+            assertThat(old.sql("SELECT string_agg(e ->> 'key' || coalesce(e ->> 'cost', ''), ' ' ORDER BY o) FROM building_types, "
+                    + "jsonb_array_elements(extensions_json) WITH ORDINALITY AS x (e, o) WHERE key = 'krankenhaus'").query(String.class).single())
+                    .as("ohne Pädiatrie weder Kinderstation noch Kinder- und Jugendpsychiatrie").isEqualTo("eigene psychiatrie7 psychiatrie-station90000 tagesklinik80000");
+            assertThat(old.sql("SELECT extensions_json::text FROM building_types WHERE key = 'feuerwache'").query(String.class).single()).contains("\"count\": 3", "[\"anh-jugend\", \"anh-al-18\", \"anh-co2\", \"anh-sww-500\", \"anh-tsa\"]");
+            assertThat(old.sql("SELECT (properties_json -> 'departments')::text || (properties_json #>> '{clinic,stations,THERAPY}') FROM building_types "
+                    + "WHERE key = 'bundeswehrkrankenhaus'").query(String.class).single()).isEqualTo("[\"Chirurgie\", \"Psychiatrie\"]3");
+            assertThat(old.sql("SELECT (patients_json -> 'departments')::text || (unlock_json::jsonb -> 'extensions')::text FROM mission_templates "
+                    + "WHERE key = 'rd64-kt-psychiatrie'").query(String.class).single()).isEqualTo("[\"Psychiatrie\"][\"psychiatrie\"]");
+        } finally {
+            JdbcClient.create(source).sql("DROP SCHEMA IF EXISTS " + schema + " CASCADE").update();
         }
     }
 

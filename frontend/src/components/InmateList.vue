@@ -3,6 +3,7 @@ import { ref, watch } from 'vue'
 import { useGame } from '@/game'
 import { api, viewedPlayer } from '@/lib/api'
 import { formatDuration } from '@/lib/format'
+import { ageText } from '@/lib/persons'
 import type { Building, Inmate } from '@/lib/types'
 import SeverityTag from './SeverityTag.vue'
 
@@ -26,7 +27,7 @@ const left = (inmate: Inmate) => Math.max(0, Math.round((new Date(inmate.leavesA
   <ul v-if="list?.length" class="inmates">
     <li v-for="p in list" :key="p.id">
       <SeverityTag :person="p" />
-      <span class="who"><strong>{{ p.name }}</strong><small v-if="p.condition || p.department" class="muted">{{ [p.condition, p.department].filter(Boolean).join(' · ') }}</small></span>
+      <span class="who"><strong>{{ p.name }}</strong><small v-if="p.age !== undefined || p.condition || p.department" class="muted">{{ [ageText(p.age), p.condition, p.department].filter(Boolean).join(' · ') }}</small></span>
       <span class="muted">{{ !p.arrived ? 'unterwegs' : p.leavesAt ? `frei in ${formatDuration(left(p))}` : 'belegt' }}</span>
     </li>
   </ul>

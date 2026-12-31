@@ -45,10 +45,11 @@ public class ClinicService {
      * @param person   Patient eines Einsatzes, solange es den Einsatz gibt
      * @param suitable passende Fachabteilung vorhanden
      * @param paid     {@code false} nach Testeinsätzen und Übungen
+     * @param age      {@code null} bei Einträgen aus älteren Versionen
      */
     record Case(long id, long buildingId, Long person, String name, String diagnosis, String condition, int severity, String department,
                 Origin origin, boolean transferred, State state, boolean suitable, Instant arrivedAt, Instant endsAt, Instant transferDue,
-                List<Step> steps, long waited, long credits, boolean paid) {
+                List<Step> steps, long waited, long credits, boolean paid, Integer age) {
     }
 
     /** Was ein Gebäude mit allen Erweiterungen zum Klinikbetrieb beiträgt. */
@@ -87,7 +88,7 @@ public class ClinicService {
      * @return wann der Patient voraussichtlich geht, leer ohne Klinikbetrieb
      */
     @Transactional(propagation = Propagation.MANDATORY)
-    public Optional<Instant> admit(long buildingId, long personId, String name, String condition, String diagnosis, Integer severity, String department, Duration bedTime, boolean paid) {
+    public Optional<Instant> admit(long buildingId, long personId, String name, String condition, String diagnosis, Integer severity, String department, Integer age, Duration bedTime, boolean paid) {
         if (!settings.getBoolean(FEATURE)) {
             return Optional.empty();
         }
@@ -95,7 +96,7 @@ public class ClinicService {
         if (clinic == null || clinic.beds() == 0) {
             return Optional.empty();
         }
-        Instant leaves = enter(clinic, personId, name, diagnosis == null ? "Krankentransport" : diagnosis, condition, severity == null ? 2 : severity, department,
+        Instant leaves = enter(clinic, personId, name, diagnosis == null ? "Krankentransport" : diagnosis, condition, severity == null ? 2 : severity, department, age,
                 Origin.RESCUE, bedTime);
         if (!paid) {
             db.sql("UPDATE clinic_cases SET paid = false WHERE person_id = :id").param("id", personId).update();
@@ -104,16 +105,16 @@ public class ClinicService {
     }
 
     /** Nur mit gesperrtem Gebäude. */
-    Instant enter(Building clinic, Long person, String name, String diagnosis, String condition, int severity, String department, Origin origin, Duration time) {
+    Instant enter(Building clinic, Long person, String name, String diagnosis, String condition, int severity, String department, Integer age, Origin origin, Duration time) {
         Instant now = Sql.now();
         List<Step> steps = cases.steps(condition, diagnosis, seconds(clinic, time));
         boolean suitable = isSuitable(clinic, department);
         db.sql("INSERT INTO clinics (building_id) VALUES (:id) ON CONFLICT DO NOTHING").param("id", clinic.id()).update();
         long id = db.sql("""
-                        INSERT INTO clinic_cases (building_id, person_id, name, diagnosis, condition_key, severity, department, origin, suitable, arrived_at, ends_at, steps_json)
-                        VALUES (:building, :person, :name, :diagnosis, :condition, :severity, :department, :origin, :suitable, :now, :now, :steps) RETURNING id""")
+                        INSERT INTO clinic_cases (building_id, person_id, name, diagnosis, condition_key, severity, department, age, origin, suitable, arrived_at, ends_at, steps_json)
+                        VALUES (:building, :person, :name, :diagnosis, :condition, :severity, :department, :age, :origin, :suitable, :now, :now, :steps) RETURNING id""")
                 .param("building", clinic.id()).param("person", person, Types.BIGINT).param("name", name).param("diagnosis", diagnosis)
-                .param("condition", condition, Types.VARCHAR).param("severity", severity).param("department", department, Types.VARCHAR)
+                .param("condition", condition, Types.VARCHAR).param("severity", severity).param("department", department, Types.VARCHAR).param("age", age, Types.INTEGER)
                 .param("origin", origin.name()).param("suitable", suitable).param("now", Sql.ts(now)).param("steps", json.write(steps)).query(Long.class).single();
         count(clinic.id(), origin == Origin.RESCUE ? "rescue" : "walk_ins", 1);
         Case planned = replan(clinic, now).get(id);
@@ -140,7 +141,7 @@ public class ClinicService {
             db.sql("UPDATE clinic_cases SET steps_json = :steps, ends_at = :ends, waited = :waited WHERE id = :id").param("steps", json.write(steps))
                     .param("ends", Sql.ts(ends)).param("waited", waited).param("id", c.id).update();
             return new Case(c.id, c.buildingId, c.person, c.name, c.diagnosis, c.condition, c.severity, c.department, c.origin, c.transferred, c.state,
-                    c.suitable, c.arrivedAt, ends, c.transferDue, steps, waited, c.credits, c.paid);
+                    c.suitable, c.arrivedAt, ends, c.transferDue, steps, waited, c.credits, c.paid, c.age);
         }).collect(Collectors.toMap(Case::id, Function.identity()));
     }
 
@@ -191,6 +192,7 @@ public class ClinicService {
         return new Case(rs.getLong("id"), rs.getLong("building_id"), Sql.nullableLong(rs, "person_id"), rs.getString("name"), rs.getString("diagnosis"),
                 rs.getString("condition_key"), rs.getInt("severity"), rs.getString("department"), Origin.valueOf(rs.getString("origin")), rs.getBoolean("transferred"),
                 State.valueOf(rs.getString("state")), rs.getBoolean("suitable"), Sql.instant(rs, "arrived_at"), Sql.instant(rs, "ends_at"),
-                Sql.instant(rs, "transfer_due"), json.read(rs.getString("steps_json"), STEPS), rs.getLong("waited"), rs.getLong("credits"), rs.getBoolean("paid"));
+                Sql.instant(rs, "transfer_due"), json.read(rs.getString("steps_json"), STEPS), rs.getLong("waited"), rs.getLong("credits"), rs.getBoolean("paid"),
+                rs.getObject("age", Integer.class));
     }
 }

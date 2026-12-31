@@ -8,6 +8,7 @@ import de.leitstellelive.clinics.ClinicPlan.Step;
 import de.leitstellelive.clinics.ClinicService.Case;
 import de.leitstellelive.clinics.ClinicService.Origin;
 import de.leitstellelive.clinics.ClinicService.State;
+import de.leitstellelive.content.Age;
 import de.leitstellelive.content.Catalog.Station;
 import de.leitstellelive.content.Catalog;
 import de.leitstellelive.core.GameSettings;
@@ -241,7 +242,8 @@ public class ClinicOperations {
         ClinicCases.WalkIn w = cases.draw(clinic.departments());
         String department = w.departments().stream().filter(clinic.departments()::contains).findFirst().orElse(w.departments().get(0));
         Duration time = Duration.ofSeconds(settings.getLong("clinic.walkInMinutes") * 60 * (w.severity() == 1 ? 3 : w.severity() == 2 ? 2 : 1) / 2);
-        clinics.enter(clinic, null, settings.randomName(), w.name(), null, w.severity(), department, Origin.WALK_IN, time);
+        int age = Age.draw(department, false, w.minAge(), w.maxAge());
+        clinics.enter(clinic, null, age < Age.ADULT ? settings.randomChildName() : settings.randomName(), w.name(), null, w.severity(), department, age, Origin.WALK_IN, time);
     }
 
     /** Große Kliniken mit gutem Ruf sind gefragter, nachts ist es ruhiger. */

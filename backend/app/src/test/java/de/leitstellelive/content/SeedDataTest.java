@@ -262,6 +262,23 @@ class SeedDataTest {
         }));
     }
 
+    /** Zu jeder Fachabteilung für Kinder gibt es Krankheitsbilder, und kein Alter schließt sich selbst aus. */
+    @Test
+    void agesOfConditionsAndCasesArePlausible() throws IOException {
+        List<JsonNode> all = new java.util.ArrayList<>();
+        read("seed/patient-conditions.json").get("conditions").forEach(all::add);
+        read("seed/clinic-cases.json").get("walkIns").forEach(all::add);
+        for (JsonNode c : all) {
+            int from = c.path("minAge").asInt(0);
+            int to = c.path("maxAge").asInt(120);
+            assertThat(from).as(c.get("name").asText()).isBetween(0, to);
+            // Nur für Kinder gedacht ist etwas bloß, wenn auch eine Abteilung für Kinder dabei ist.
+            boolean all18 = stream(c.get("departments")).allMatch(d -> Age.forChildren(d.asText()));
+            boolean some = stream(c.get("departments")).anyMatch(d -> Age.forChildren(d.asText()));
+            assertThat(all18 ? from < Age.ADULT : some || to >= Age.ADULT).as(c.get("name").asText() + " von " + from + " bis " + to).isTrue();
+        }
+    }
+
     /** Ohne eigenen Weg behandelt die Klinik jeden gleich, und ohne Diagnose kommt in eine Fachabteilung niemand von selbst. */
     @Test
     void everyConditionHasAPathThroughTheClinic() throws IOException {

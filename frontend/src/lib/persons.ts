@@ -13,6 +13,10 @@ export const openDecisions = (person: Person): number =>
   person.state !== 'TREATING' ? 0
     : [person.condition && !person.measures, person.condition && person.needsTransport && !person.course, person.needsTransport && !person.targetId].filter(Boolean).length
 
+/** Alter für die Anzeige, bei Kindern und Jugendlichen mit dem Wort davor. */
+export const ageText = (age?: number) => (age === undefined || age === null ? ''
+  : age < 1 ? 'Baby' : `${age < 14 ? 'Kind, ' : age < 18 ? 'Jugendlich, ' : ''}${age} ${age === 1 ? 'Jahr' : 'Jahre'}`)
+
 export const isAtScene = (person: Person) => AT_SCENE.has(person.state)
 export const personsAtScene = (mission: Mission, kind?: PersonKind) =>
   mission.persons.filter((p) => isAtScene(p) && (!kind || p.kind === kind))

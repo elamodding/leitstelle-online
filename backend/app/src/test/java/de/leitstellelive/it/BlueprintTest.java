@@ -282,6 +282,13 @@ class BlueprintTest extends IntegrationTest {
         expected.put("Florian Dresden 02/68-07 - AB-Schaummittel", "ab-schaummittel");
         expected.put("FwA-S-Boote 2 - Schlauchboote", "anh-rtb-1");
         expected.put("FwA-MKS", "anh-mks");
+        expected.put("Anhängeleiter (AL18)", "anh-al-18");
+        expected.put("AL 16/4", "anh-al-18");
+        expected.put("FwA Co2", "anh-co2");
+        expected.put("FWA STA", "anh-schlauch");
+        expected.put("FwA TSA", "anh-tsa");
+        expected.put("FWA SWW500", "anh-sww-500");
+        expected.put("FwA-SWW 500", "anh-sww-500");
         expected.put("Florian Marbach 11/48-01 - KTLF", "ktlf");
         expected.put("Florian Marbach 44/1 - TSF-L", "tsf-l");
         expected.put("Florian Marbach 44/2 - Tragkraftspritzenfahrzeug Logistik", "tsf-l");

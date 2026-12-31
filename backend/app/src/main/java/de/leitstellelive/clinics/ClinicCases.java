@@ -21,7 +21,8 @@ class ClinicCases {
     record Part(Station station, int share, String text) {
     }
 
-    record WalkIn(String name, int severity, List<String> departments, int weight, List<Part> steps) {
+    /** @param minAge jüngstes Alter, {@code null} = nach der Fachabteilung, ebenso {@code maxAge} */
+    record WalkIn(String name, int severity, List<String> departments, int weight, Integer minAge, Integer maxAge, List<Part> steps) {
     }
 
     /** @param paths je Krankheitsbild aus {@code patient-conditions.json} */

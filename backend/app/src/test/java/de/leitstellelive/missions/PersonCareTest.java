@@ -35,7 +35,7 @@ class PersonCareTest {
     private final Catalog catalog = mock(Catalog.class);
     private final VehicleRepository vehicles = mock(VehicleRepository.class);
     private final BuildingService buildings = mock(BuildingService.class);
-    private final PersonCare care = new PersonCare(null, null, vehicles, buildings, catalog, null, null, null, null, null,
+    private final PersonCare care = new PersonCare(null, null, vehicles, buildings, catalog, null, null, null, null, null, null,
             new Json(MAPPER), null);
 
     @Test
@@ -205,6 +205,18 @@ class PersonCareTest {
         return new PersonGroup(min, 2, probability, role, null, 0, 0, 10);
     }
 
+    @Test
+    void childrenAreNotAmongTheInjuredAtWorkOrOnDuty() {
+        assertThat(PersonCare.mayInvolveChildren(at("fire", "ROAD", "INDUSTRY"))).isTrue();
+        assertThat(PersonCare.mayInvolveChildren(at("fire"))).isTrue();
+        assertThat(PersonCare.mayInvolveChildren(at("fire", "INDUSTRY", "CONSTRUCTION"))).isFalse();
+        assertThat(PersonCare.mayInvolveChildren(at("police", "ROAD"))).isFalse();
+    }
+
+    private static MissionTemplate at(String org, String... places) {
+        return new MissionTemplate(1, "t", "T", "T", org, "[]", 1, 1, null, List.of(places), 1, List.of(), List.of(), null, null, null);
+    }
+
     private static MissionTemplate template(PersonGroup patients, PersonGroup prisoners) {
         return new MissionTemplate(1, "t", "T", "T", "ems", "[]", 1, 1, null, List.of(), 1, List.of(), List.of(),
                 patients, prisoners, null);
@@ -212,7 +224,7 @@ class PersonCareTest {
 
     private static Person person(String role, boolean doctor) {
         return new Person(1, 1, 1, Kind.PATIENT, "n", null, doctor, false, role, State.WAITING, 10, 10, null, null,
-                null, null, 3, false, null, null, 0, false, 0, null, null, false, null, false);
+                null, null, 3, false, null, null, 0, false, 0, null, null, false, null, false, null);
     }
 
     private static JsonNode json(String text) throws Exception {
