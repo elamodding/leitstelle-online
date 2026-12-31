@@ -41,8 +41,9 @@ public class PopupService {
      * Was ein Spieler davon sieht.
      *
      * @param round steigt, wenn das Team sie allen noch einmal zeigt
+     * @param wish  Gruß zum Jahreswechsel
      */
-    public record Shown(long id, int round, String title, String text, Level level, String button, String link, Question question) {
+    public record Shown(long id, int round, String title, String text, Level level, String button, String link, Question question, boolean wish) {
     }
 
     private static final String SELECT = "SELECT n.*, a.name AS alliance, (SELECT count(*) FROM users u WHERE u.session_owner_id IS NULL AND " + NewsService.MEANT + ") AS reach, "
@@ -69,7 +70,7 @@ public class PopupService {
         return db.sql("SELECT n.* FROM popups n JOIN users u ON u.id = :user WHERE n.start_at <= now() AND n.end_at > now() "
                         + "AND NOT EXISTS (SELECT 1 FROM popup_reads r WHERE r.popup_id = n.id AND r.user_id = u.id) AND " + NewsService.MEANT + " ORDER BY n.start_at, n.id")
                 .param("user", userId).query((rs, i) -> new Shown(rs.getLong("id"), rs.getInt("round"), rs.getString("title"), rs.getString("text"),
-                        Level.valueOf(rs.getString("level")), rs.getString("button"), rs.getString("link"), Question.of(rs))).list();
+                        Level.valueOf(rs.getString("level")), rs.getString("button"), rs.getString("link"), Question.of(rs), rs.getObject("new_year") != null)).list();
     }
 
     /** Nur wer sie auch gezeigt bekommt, zählt als Leser. */

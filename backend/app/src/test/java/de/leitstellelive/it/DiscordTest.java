@@ -1831,10 +1831,11 @@ class DiscordTest extends AdminFixtures {
         setup();
         Client player = player();
         ok(player.post("/api/v1/team-applications", Map.of("post", "support", "oldEnough", true, "answers", Map.of("vorstellung", "Vertraulich", "grund", "Vertraulich", "zeit", "Vertraulich"))));
-        eventually().untilAsserted(() -> assertThat(posts("bewerbungen")).singleElement().satisfies(m ->
-                assertThat(m.toString()).contains("Neue Bewerbung für das Team", "Support").doesNotContain("Vertraulich").doesNotContain(player.name)));
+        // Der Begrüßungstext des Kanals kann schon dastehen.
+        eventually().untilAsserted(() -> assertThat(posts("bewerbungen")).filteredOn(m -> m.toString().contains("Neue Bewerbung für das Team")).singleElement().satisfies(m ->
+                assertThat(m.toString()).contains("Support").doesNotContain("Vertraulich").doesNotContain(player.name)));
         round();
-        assertThat(posts("bewerbungen")).as("nur einmal").hasSize(1);
+        assertThat(posts("bewerbungen")).as("nur einmal").filteredOn(m -> m.toString().contains("Neue Bewerbung für das Team")).hasSize(1);
         assertThat(posts("moderation")).isEmpty();
     }
 
@@ -2447,6 +2448,25 @@ class DiscordTest extends AdminFixtures {
         java.util.regex.Matcher found = java.util.regex.Pattern.compile("[A-Z]+-[A-Z2-9]{5}").matcher(posts("wochencode").get(index).toString());
         assertThat(found.find()).isTrue();
         return found.group();
+    }
+
+    @Test
+    void theNewYearGreetingAlsoStandsOnDiscord() {
+        connect();
+        setup();
+        String add = "INSERT INTO popups (title, text, level, audience, start_at, end_at, new_year) VALUES ('Frohes neues Jahr 2090!', 'Danke, dass ihr dabei seid!', 'INFO', 'ALL', "
+                + "now() + interval '1 hour', now() + interval '2 days', 2090)";
+        try {
+            db.sql(add).update();
+            minute();
+            assertThat(posts("ankündigungen")).as("noch nicht Mitternacht").isEmpty();
+            db.sql("UPDATE popups SET start_at = now() WHERE new_year = 2090").update();
+            minute();
+            minute();
+            assertThat(posts("ankündigungen")).singleElement().satisfies(m -> assertThat(m.toString()).contains("Frohes neues Jahr 2090!", "Danke, dass ihr dabei seid!"));
+        } finally {
+            db.sql("DELETE FROM popups WHERE new_year = 2090").update();
+        }
     }
 
     @Test

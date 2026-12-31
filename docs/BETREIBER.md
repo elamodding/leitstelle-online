@@ -2,6 +2,11 @@
 
 Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 
+## 0.129.0
+
+- **Neujahrsgruß:** Kommt am 1. Januar um 0:00 Uhr deutscher Zeit als Pop-up und auf Discord. Das Update muss vorher installiert sein. War der Server um Mitternacht aus, holt er den Gruß bis zum 3. Januar nach
+- **Migration V195** läuft automatisch
+
 ## 0.128.0
 
 - **Wenn ein Spieler Ruckeln meldet:** Lass ihn unter „Einstellungen“ → „Karte und Grafik“ auf „Ruckeln messen“ drücken und das Ergebnis als Ticket schicken. Wie ihr die Werte lest, steht im Admin-Handbuch bei den Tickets

@@ -24,7 +24,7 @@ async function submit() {
 <template>
   <BaseDialog :title="popup.title" @close="emit('close')">
     <template #title>
-      <div class="head" :class="{ warning: popup.level === 'WARNING' }"><small>{{ popup.level === 'WARNING' ? 'Wichtig, vom Team' : popup.question ? 'Das Team möchte deine Meinung wissen' : 'Nachricht vom Team' }}</small><h2>{{ popup.title }}</h2></div>
+      <div class="head" :class="{ warning: popup.level === 'WARNING' }"><small>{{ popup.level === 'WARNING' ? 'Wichtig, vom Team' : popup.question ? 'Das Team möchte deine Meinung wissen' : popup.wish ? 'Ein Gruß von deinem Team' : 'Nachricht vom Team' }}</small><h2>{{ popup.title }}</h2></div>
     </template>
     <div class="text"><FormattedText :text="popup.text" /></div>
     <FeedbackQuestion v-if="popup.question" v-model="answer" :question="popup.question" />
@@ -35,7 +35,7 @@ async function submit() {
         <button class="btn" @click="emit('close')">Nicht antworten</button>
         <button class="btn btn-primary" :disabled="busy || !ready" @click="submit">Antwort senden</button>
       </template>
-      <button v-else class="btn" :class="{ 'btn-primary': !popup.link }" @click="emit('close')">Verstanden</button>
+      <button v-else class="btn" :class="{ 'btn-primary': !popup.link }" @click="emit('close')">{{ popup.wish ? 'Danke, euch auch!' : 'Verstanden' }}</button>
     </template>
   </BaseDialog>
 </template>

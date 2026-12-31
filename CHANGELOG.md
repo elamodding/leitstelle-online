@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.129.0
+
+Zum Jahreswechsel meldet sich das Team bei allen Spielern.
+
+Stand 2026-12-31.
+
+### Für Spieler
+
+- **Frohes neues Jahr vom Team:** Am 1. Januar um Punkt 0:00 Uhr öffnet sich im Spiel ein Fenster, in dem euch das Team ein frohes neues Jahr wünscht. Schläfst du schon oder bist unterwegs, siehst du es beim nächsten Anmelden, bis einschließlich 3. Januar. Auch auf unserem Discord steht der Gruß pünktlich um Mitternacht bei den Ankündigungen
+
+### Für das Team
+
+- **Neujahrsgruß jedes Jahr von selbst:** Ihr müsst nichts dafür tun. Der Text steht ab dem 25. Dezember unter „Kommunikation“ bei den Pop-ups, dort könnt ihr ihn ändern oder löschen. Im Spiel und auf Discord steht immer derselbe. Ganz abschalten lässt sich der Gruß unter „System“ bei den Funktionen
+
 ## 0.128.0
 
 Das Spiel braucht auf vollen Karten weniger Leistung, und wenn es trotzdem ruckelt, misst es selbst, woran das liegt.
