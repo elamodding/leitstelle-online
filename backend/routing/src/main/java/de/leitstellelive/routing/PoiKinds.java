@@ -2,8 +2,10 @@ package de.leitstellelive.routing;
 
 import com.graphhopper.reader.ReaderElement;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 /**
  * Ordnet Schulen, Tankstellen, Bahnhöfe, Wälder und andere echte Orte aus OpenStreetMap den Arten zu, die Einsatzvorlagen
@@ -24,7 +26,9 @@ final class PoiKinds {
      */
     private static final Set<String> NAMED = Set.of("SCHOOL", "KINDERGARTEN", "UNIVERSITY", "HOSPITAL_SITE", "STATION", "SUBWAY", "AIRPORT",
             "FOREST", "MOOR", "PARK", "CHURCH", "STADIUM", "SWIMMING", "MOTORWAY", "MUSEUM", "SQUARE", "FIRE_STATION", "LOCK",
-            "POLICE_STATION", "RESCUE_STATION", "THW_SITE", "WATER_RESCUE", "MOUNTAIN_RESCUE");
+            "POLICE_STATION", "RESCUE_STATION", "THW_SITE", "WATER_RESCUE", "MOUNTAIN_RESCUE", "DOCTOR_STATION", "AIR_RESCUE", "SEA_RESCUE",
+            "AID_SITE", "CONTROL_CENTRE", "FIRE_TECH", "FEDERAL_POLICE", "WATER_POLICE", "RIOT_POLICE", "POLICE_AIR", "CUSTOMS",
+            "ROAD_CHECK", "CRISIS_CARE");
 
     private static final Map<String, String> AMENITIES = Map.ofEntries(Map.entry("school", "SCHOOL"), Map.entry("kindergarten", "KINDERGARTEN"),
             Map.entry("childcare", "KINDERGARTEN"), Map.entry("university", "UNIVERSITY"), Map.entry("college", "UNIVERSITY"),
@@ -41,6 +45,31 @@ final class PoiKinds {
     /** Nur zum Einblenden auf der Karte, Einsätze entstehen dort nicht. */
     private static final Map<String, String> RESCUE = Map.of("ambulance_station", "RESCUE_STATION", "water_rescue", "WATER_RESCUE", "water_rescue_station", "WATER_RESCUE",
             "mountain_rescue", "MOUNTAIN_RESCUE", "disaster_response", "THW_SITE");
+    /**
+     * Viele Dienststellen haben kein eigenes Merkmal, nur Name oder Betreiber verraten sie. Die Reihenfolge zählt:
+     * „DRK-Wasserwacht“ ist Wasserrettung, „Bundespolizei-Fliegerstaffel“ eine Hubschrauberstaffel.
+     */
+    private static final List<Map.Entry<String, Pattern>> SERVICES = List.of(
+            service("AIR_RESCUE", "luftrettung|rettungshubschrauber|intensivtransporthubschrauber|^christoph \\d+"),
+            service("SEA_RESCUE", "\\bdgzrs\\b|rettung schiffbrüchiger|seenotrett"),
+            service("POLICE_AIR", "polizei.*(hubschrauber|flieger)staffel|(hubschrauber|flieger)staffel.*polizei"),
+            service("CONTROL_CENTRE", "\\b(integrierte|kooperative|gemeinsame)\\b.*(?<!verkehrs)leitstelle|\\b(rettungs|feuerwehr|feuerwehreinsatz|rettungsdienst|regional|kreis)leitstelle|leitstelle (für )?(feuerwehr|feuerschutz|rettungsdienst)"),
+            service("FIRE_TECH", "feuerwehrtechnische[sn]? zentrum|feuerwehrtechnische zentrale"),
+            service("WATER_RESCUE", "\\bdlrg\\b|lebens-?rettungs-?gesellschaft|wasserwacht|wasserrettung"),
+            service("MOUNTAIN_RESCUE", "\\bbergwacht|bergrettung"),
+            service("CUSTOMS", "\\b(haupt)?zoll(amt|fahndung|kriminal|kommissariat|verwaltung|direktion|dienststelle)|generalzolldirektion"),
+            service("EOD_SITE", "kampfmittel(räum|beseitig|bergung)"),
+            service("ROAD_CHECK", "bundesamt für (logistik und mobilität|güterverkehr)|\\bbalm\\b"),
+            service("CRISIS_CARE", "notfallseelsorge|krisenintervention"),
+            service("AID_SITE", "(rotes kreuz|\\bdrk\\b|\\bbrk\\b|malteser|johanniter|arbeiter-samariter|\\basb\\b).*(bereitschaft|katastrophenschutz|ortsver(ein|band)|kreisverband|einsatzeinheit|einsatzzug|sanitätszug|\\bseg\\b)"
+                    + "|(bereitschaft|katastrophenschutz|ortsver(ein|band)|kreisverband|einsatzeinheit|einsatzzug|sanitätszug|\\bseg\\b).*(rotes kreuz|\\bdrk\\b|\\bbrk\\b|malteser|johanniter|arbeiter-samariter|\\basb\\b)"));
+    private static final List<Map.Entry<String, Pattern>> POLICE = List.of(
+            service("POLICE_AIR", "hubschrauber|flieger(staffel|gruppe)"),
+            service("FEDERAL_POLICE", "bundespolizei|bundesbereitschaftspolizei"),
+            service("WATER_POLICE", "wasserschutz"),
+            service("RIOT_POLICE", "bereitschaftspolizei|einsatzhundertschaft"));
+    private static final Pattern TOWING = Pattern.compile("abschlepp|pannenhilfe|bergungsdienst", Pattern.CASE_INSENSITIVE);
+    private static final Pattern FORMER = Pattern.compile("\\b(alte[rs]?|ehemalige[rs]?|früheres?)\\b", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
     private static final Map<String, String> SHOPS = Map.of("supermarket", "SUPERMARKET", "mall", "MALL", "department_store", "MALL",
             "car_repair", "WORKSHOP", "car", "WORKSHOP");
     private static final Map<String, String> TOURISM = Map.of("hotel", "HOTEL", "hostel", "HOTEL", "guest_house", "HOTEL", "motel", "HOTEL",
@@ -64,6 +93,10 @@ final class PoiKinds {
     }
 
     private PoiKinds() {
+    }
+
+    private static Map.Entry<String, Pattern> service(String kind, String words) {
+        return Map.entry(kind, Pattern.compile(words, Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE));
     }
 
     static boolean isLine(String kind) {
@@ -99,7 +132,11 @@ final class PoiKinds {
         if (!e.getTag("military", "").isEmpty() || e.getTag("landuse", "").equals("military")) {
             return MILITARY.get(e.getTag("military", ""));
         }
-        String kind = AMENITIES.get(e.getTag("amenity", ""));
+        String kind = service(e);
+        if (kind != null) {
+            return kind;
+        }
+        kind = AMENITIES.get(e.getTag("amenity", ""));
         if (kind != null) {
             // Einzelne Altglascontainer sind kein Recyclinghof.
             return kind.equals("RECYCLING") && !"centre".equals(e.getTag("recycling_type", "")) ? null : kind;
@@ -121,6 +158,9 @@ final class PoiKinds {
         if (amenity.equals("parking")) {
             return Set.of("underground", "multi-storey").contains(e.getTag("parking", "")) ? "GARAGE"
                     : "private".equals(e.getTag("access", "")) || "street_side".equals(e.getTag("parking", "")) ? null : "PARKING";
+        }
+        if (TOWING.matcher(e.getTag("name", "")).find() && !Set.of("no", "vacant").contains(e.getTag("shop", "")) && (!e.getTag("shop", "").isEmpty() || !e.getTag("office", "").isEmpty() || !e.getTag("craft", "").isEmpty())) {
+            return "TOWING";
         }
         String shop = e.getTag("shop", "");
         if (!shop.isEmpty() && !Set.of("no", "vacant").contains(shop)) {
@@ -170,6 +210,69 @@ final class PoiKinds {
             return "SQUARE";
         }
         return LANDUSE.get(e.getTag("landuse", ""));
+    }
+
+    /** Dienststellen, die sich nur einblenden lassen. Feuerwehrhäuser bleiben Feuerwehrhäuser, an ihnen entstehen Einsätze. */
+    private static String service(ReaderElement e) {
+        String amenity = e.getTag("amenity", "");
+        String emergency = e.getTag("emergency", "");
+        String name = e.getTag("name", "");
+        String who = name + " " + e.getTag("operator", "");
+        // Dort entstehen Einsätze, und militärische Orte bleiben ungenannt.
+        if (Set.of("fire_station", "hospital").contains(amenity) || e.getTag("barrier", "").equals("border_control") || who.contains("Bundeswehr")) {
+            return null;
+        }
+        if (amenity.equals("police")) {
+            return first(POLICE, who);
+        }
+        if (emergency.equals("air_rescue_service")) {
+            return "AIR_RESCUE";
+        }
+        if (amenity.equals("lifeboat_station") || Set.of("marine_rescue", "lifeboat_station").contains(emergency)) {
+            return "SEA_RESCUE";
+        }
+        if (emergency.equals("control_centre")) {
+            return "CONTROL_CENTRE";
+        }
+        if (emergency.equals("ambulance_station")) {
+            String text = name.toLowerCase(Locale.ROOT);
+            return "AIR_RESCUE".equals(first(SERVICES, who)) ? "AIR_RESCUE" : text.contains("notarzt") && !text.contains("rettungswache") ? "DOCTOR_STATION" : null;
+        }
+        if (emergency.startsWith("water_rescue")) {
+            return "SEA_RESCUE".equals(first(SERVICES, who)) ? "SEA_RESCUE" : null;
+        }
+        if (emergency.equals("mountain_rescue") || who.isBlank() && !e.getTag("government", "").equals("customs")) {
+            return null;
+        }
+        boolean base = amenity.equals("emergency_service") || emergency.equals("disaster_response");
+        if (!base && !isSite(e, amenity) || FORMER.matcher(name).find()) {
+            return null;
+        }
+        if (e.getTag("government", "").equals("customs")) {
+            return "CUSTOMS";
+        }
+        // Betreiber mit so einem Namen haben auch Wohnhäuser, bei einem bloßen Gebäude zählt nur sein eigener Name.
+        String kind = first(SERVICES, base || e.getTag("building", "").isEmpty() || !e.getTag("office", "").isEmpty() ? who : name);
+        // Auch Pflegedienste und Kleiderläden gehören zu einem Kreisverband.
+        return !base && "AID_SITE".equals(kind) ? first(SERVICES, name) : kind;
+    }
+
+    /** Behörden, Vereinsheime, Gebäude und Landeplätze, aber keine Straßen, Haltestellen, Parkplätze oder Museen mit so einem Namen. */
+    private static boolean isSite(ReaderElement e, String amenity) {
+        if (!Set.of("", "social_centre").contains(amenity) || e.getTag("office", "").equals("company")) {
+            return false;
+        }
+        for (String other : List.of("highway", "railway", "public_transport", "tourism", "shop", "historic", "route")) {
+            if (!e.getTag(other, "").isEmpty()) {
+                return false;
+            }
+        }
+        return !e.getTag("office", "").isEmpty() || !e.getTag("club", "").isEmpty() || !e.getTag("government", "").isEmpty()
+                || !e.getTag("building", "").isEmpty() || Set.of("helipad", "heliport").contains(e.getTag("aeroway", ""));
+    }
+
+    private static String first(List<Map.Entry<String, Pattern>> kinds, String who) {
+        return kinds.stream().filter(k -> k.getValue().matcher(who).find()).map(Map.Entry::getKey).findFirst().orElse(null);
     }
 
     /** Ortsverbände sind uneinheitlich eingetragen, meist als Behörde oder Rettungsorganisation mit THW im Namen. */

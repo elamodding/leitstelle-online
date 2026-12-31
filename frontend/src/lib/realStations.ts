@@ -4,20 +4,58 @@ import L from 'leaflet'
 import { onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { api } from './api'
 import { buildingIcon, orgIcon } from './icons'
-import type { RealStationGroup } from './types'
+import type { Org, RealStationGroup } from './types'
 
-export const REAL_STATIONS: { key: RealStationGroup; name: string; one: string; color: string; iconZoom?: number }[] = [
-  { key: 'fire', name: 'Feuerwachen', one: 'Feuerwache', color: '--org-fire' },
-  { key: 'ems', name: 'Rettungswachen', one: 'Rettungswache', color: '--org-ems' },
-  { key: 'police', name: 'Polizeiwachen', one: 'Polizeiwache', color: '--org-police' },
-  { key: 'thw', name: 'THW', one: 'THW', color: '--org-thw' },
-  { key: 'water', name: 'Wasserrettung', one: 'Wasserrettung', color: '--org-water' },
-  { key: 'mountain', name: 'Bergrettung', one: 'Bergrettung', color: '--org-mountain' },
-  { key: 'hospital', name: 'Krankenhäuser', one: 'Krankenhaus', color: '--org-ems' },
-  { key: 'academy', name: 'Schulen für Einsatzkräfte', one: 'Schule für Einsatzkräfte', color: '--real-academy' },
-  // In einer Großstadt gibt es Hunderte davon.
-  { key: 'school', name: 'Alle übrigen Schulen', one: 'Schule', color: '--real-school', iconZoom: 14 },
+interface Kind {
+  key: RealStationGroup
+  name: string
+  one: string
+  color: string
+  /** Zeichen eines Gebäudes, sonst das der Organisation. */
+  icon?: string
+  org: Org
+  iconZoom?: number
+}
+/** Alle Arten von Wachen, die es im Spiel gibt, nach Bereichen wie im Fenster „Ebenen“. */
+export const REAL_GROUPS: { name: string; kinds: Kind[] }[] = [
+  { name: 'Feuerwehr', kinds: [
+    { key: 'fire', name: 'Feuerwachen', one: 'Feuerwache', color: '--org-fire', org: 'fire' },
+    { key: 'ftz', name: 'Feuerwehrtechnische Zentren', one: 'Feuerwehrtechnisches Zentrum', color: '--org-fire', icon: 'station-ftz', org: 'fire' },
+  ] },
+  { name: 'Rettungsdienst', kinds: [
+    { key: 'ems', name: 'Rettungswachen', one: 'Rettungswache', color: '--org-ems', org: 'ems' },
+    { key: 'doctor', name: 'Notarztstandorte', one: 'Notarztstandort', color: '--org-ems', icon: 'station-doctor', org: 'ems' },
+    { key: 'air', name: 'Luftrettung', one: 'Luftrettung', color: '--org-ems', icon: 'station-air', org: 'ems' },
+    { key: 'aid', name: 'Ortsverbände Rettungsdienst', one: 'Ortsverband Rettungsdienst', color: '--org-ems', icon: 'station-seg', org: 'ems' },
+    { key: 'care', name: 'Notfallseelsorge', one: 'Notfallseelsorge', color: '--org-ems', icon: 'station-care', org: 'ems' },
+    { key: 'hospital', name: 'Krankenhäuser', one: 'Krankenhaus', color: '--org-ems', icon: 'hospital', org: 'ems' },
+    { key: 'control', name: 'Leitstellen', one: 'Leitstelle', color: '--real-control', icon: 'control', org: 'ems' },
+  ] },
+  { name: 'Polizei und Zoll', kinds: [
+    { key: 'police', name: 'Landespolizei', one: 'Polizeiwache', color: '--org-police', org: 'police' },
+    { key: 'riot', name: 'Bereitschaftspolizei', one: 'Bereitschaftspolizei', color: '--org-police', icon: 'station-riot', org: 'police' },
+    { key: 'police-air', name: 'Polizeihubschrauber', one: 'Polizeihubschrauberstaffel', color: '--org-police', icon: 'station-air', org: 'police' },
+    { key: 'police-water', name: 'Wasserschutzpolizei', one: 'Wasserschutzpolizei', color: '--org-police', org: 'water' },
+    { key: 'federal-police', name: 'Bundespolizei', one: 'Bundespolizei', color: '--org-federal-police', org: 'federal-police' },
+    { key: 'customs', name: 'Zoll', one: 'Zoll', color: '--org-customs', org: 'customs' },
+    { key: 'balm', name: 'BALM', one: 'BALM', color: '--org-customs', icon: 'station-balm', org: 'customs' },
+  ] },
+  { name: 'THW und weitere', kinds: [
+    { key: 'thw', name: 'THW', one: 'THW', color: '--org-thw', org: 'thw' },
+    { key: 'water', name: 'Wasserrettung', one: 'Wasserrettung', color: '--org-water', org: 'water' },
+    { key: 'mountain', name: 'Bergrettung', one: 'Bergrettung', color: '--org-mountain', org: 'mountain' },
+    { key: 'sea', name: 'Seenotrettung', one: 'Seenotrettung', color: '--org-sea', org: 'sea' },
+    { key: 'bundeswehr', name: 'Bundeswehr', one: 'Bundeswehr', color: '--org-bundeswehr', org: 'bundeswehr' },
+    { key: 'eod', name: 'Kampfmittelräumdienst', one: 'Kampfmittelräumdienst', color: '--org-eod', org: 'eod' },
+    { key: 'towing', name: 'Abschleppdienste', one: 'Abschleppdienst', color: '--org-towing', org: 'towing' },
+  ] },
+  { name: 'Schulen', kinds: [
+    { key: 'academy', name: 'Schulen für Einsatzkräfte', one: 'Schule für Einsatzkräfte', color: '--real-academy', icon: 'school', org: 'fire' },
+    // In einer Großstadt gibt es Hunderte davon.
+    { key: 'school', name: 'Alle übrigen Schulen', one: 'Schule', color: '--real-school', icon: 'school', org: 'fire', iconZoom: 14 },
+  ] },
 ]
+export const REAL_STATIONS = REAL_GROUPS.flatMap((g) => g.kinds)
 export type RealStation = [lat: number, lon: number, name: string]
 
 const STORED = 'realStations'
@@ -150,9 +188,9 @@ export function useRealStations(map: () => L.Map | undefined, pick: (at: { lat: 
     if (!shownNear.length) return
     const view = on.getBounds().pad(0.3)
     drawn = { bounds: view, zoom: on.getZoom(), tilted: tilted() }
-    for (const { key, one, color } of shownNear) {
+    for (const { key, one, color, icon, org } of shownNear) {
       for (const [lat, lon, name] of within(known.get(key)!, view.getSouth(), view.getWest(), view.getNorth(), view.getEast())) {
-        const symbol = key === 'hospital' ? buildingIcon('hospital', 'ems') : key === 'academy' || key === 'school' ? buildingIcon('school', 'fire') : orgIcon(key)
+        const symbol = icon ? buildingIcon(icon, org) : orgIcon(org)
         const text = document.createElement('span')
         text.textContent = name || one
         const marker = L.marker([lat, lon], {
@@ -189,5 +227,10 @@ export function useRealStations(map: () => L.Map | undefined, pick: (at: { lat: 
     refresh()
   })
 
-  return { shown, failed, missing, start }
+  /** Alle Wachen auf einmal, die vielen gewöhnlichen Schulen schaltet jeder selbst zu. */
+  function showAll(on: boolean) {
+    for (const { key } of REAL_STATIONS) if (!on || key !== 'school') shown[key] = on
+  }
+
+  return { shown, failed, missing, start, showAll }
 }

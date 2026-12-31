@@ -218,7 +218,7 @@ final class TerrainScan {
 
     private boolean fits(String kind, ReaderNode node, int max) {
         long cell = (Math.round(node.getLat() * 100) + 9_000) * 100_000L + Math.round(node.getLon() * 66) + 12_000;
-        return perCell.addTo(cell * 100 + kinds.computeIfAbsent(kind, k -> kinds.size()), 1) <= max;
+        return perCell.addTo(cell * 1000 + kinds.computeIfAbsent(kind, k -> kinds.size()), 1) <= max;
     }
 
     long written() {

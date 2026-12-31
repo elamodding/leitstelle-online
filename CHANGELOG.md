@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.133.0
+
+Unter „Ebenen“ blendest du jetzt alle Arten echter Wachen auf der Karte ein, auch die Luftrettung.
+
+Stand 2026-12-31.
+
+### Für Spieler
+
+- **Alle echten Wachen auf der Karte:** Bisher konntest du unter „Ebenen“ nur Feuerwachen, Rettungswachen, Polizei, THW, Wasserrettung, Bergrettung und Krankenhäuser einblenden. Neu dabei sind Luftrettung, Notarztstandorte, Ortsverbände des Rettungsdienstes, Notfallseelsorge, Leitstellen, Feuerwehrtechnische Zentren, Bereitschaftspolizei, Polizeihubschrauber, Wasserschutzpolizei, Bundespolizei, Zoll, BALM, Seenotrettung, Bundeswehr, Kampfmittelräumdienst und Abschleppdienste
+- **Nach Bereichen sortiert:** Die Liste ist in Feuerwehr, Rettungsdienst, Polizei und Zoll, THW und weitere sowie Schulen gegliedert. Mit „Alle Wachen“ blendest du alles auf einmal ein, mit „Keine“ wieder aus. Die gewöhnlichen Schulen schaltest du einzeln zu, weil es davon sehr viele gibt
+- **Bauen am echten Ort:** Wie bisher setzt ein Klick auf ein Zeichen den Bauplatz genau dorthin, wenn du gerade ein Gebäude baust. So steht deine Luftrettungsstation da, wo es sie wirklich gibt
+- **Woher die Orte kommen:** Sie stammen aus OpenStreetMap. Was dort fehlt oder ungenau eingetragen ist, fehlt auch im Spiel. Das Notfallmanagement der Bahn hat dort keine eigenen Standorte. Direkt nach dem Update liest der Server die Orte neu ein, so lange können die neuen Arten noch leer sein und Bundespolizei oder Wasserschutzpolizei noch unter „Landespolizei“ stehen
+
 ## 0.132.0
 
 Die Karte läuft am PC leichter, Messungen kommen sicher im Ticket an, und das THW bekommt eine Hubarbeitsbühne.

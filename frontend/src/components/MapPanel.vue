@@ -12,7 +12,7 @@ import { useLayout } from '@/layout'
 import { useClinics, useSites } from '@/lists'
 import { api } from '@/lib/api'
 import { BORDER_KINDS, useBorders } from '@/lib/borders'
-import { REAL_STATIONS, useRealStations } from '@/lib/realStations'
+import { REAL_GROUPS, REAL_STATIONS, useRealStations } from '@/lib/realStations'
 import { bandOf, cornerOf, COVERAGE_COLORS, MAX_COVERAGE_MINUTES, TILE, tilesOf } from '@/lib/coverage'
 import { formatDuration, formatKm, formatNumber } from '@/lib/format'
 import { LOADED, loadingAt, type Loading } from '@/lib/container'
@@ -87,7 +87,7 @@ const coverage = reactive({ shown: false, minutes: Math.min(MAX_COVERAGE_MINUTES
 const { shown: borders, failed: bordersFailed, missing: bordersMissing, start: startBorders } = useBorders(() => map, computed(() => game.darkMap))
 
 /** Beim Bauen setzt ein Klick auf eine echte Wache den Bauplatz genau dorthin. */
-const { shown: realStations, failed: realStationsFailed, missing: realStationsMissing, start: startRealStations } = useRealStations(() => map, (at) => {
+const { shown: realStations, failed: realStationsFailed, missing: realStationsMissing, start: startRealStations, showAll: showRealStations } = useRealStations(() => map, (at) => {
   if (!game.placing || practicing.value) return false
   choose(L.latLng(at.lat, at.lon))
   return true
@@ -1329,7 +1329,14 @@ watch(visible, () => {
         </fieldset>
         <fieldset class="borders">
           <legend>Echte Wachen und Schulen</legend>
-          <label v-for="kind in REAL_STATIONS" :key="kind.key"><input v-model="realStations[kind.key]" type="checkbox" /> <i class="dot" :style="{ background: `var(${kind.color})` }" />{{ kind.name }}</label>
+          <div class="all">
+            <button type="button" class="btn btn-small" :disabled="REAL_STATIONS.every((k) => k.key === 'school' || realStations[k.key])" @click="showRealStations(true)">Alle Wachen</button>
+            <button type="button" class="btn btn-small" :disabled="!REAL_STATIONS.some((k) => realStations[k.key])" @click="showRealStations(false)">Keine</button>
+          </div>
+          <div v-for="group in REAL_GROUPS" :key="group.name" role="group" :aria-label="group.name">
+            <strong>{{ group.name }}</strong>
+            <label v-for="kind in group.kinds" :key="kind.key"><input v-model="realStations[kind.key]" type="checkbox" /> <i class="dot" :style="{ background: `var(${kind.color})` }" />{{ kind.name }}</label>
+          </div>
           <p v-if="realStationsFailed" class="muted">Die echten Orte ließen sich nicht laden.</p>
           <p v-else-if="realStationsMissing.some((kind) => realStations[kind])" class="muted">Einen Teil davon liest der Server gerade noch ein, oder es ist keiner eingetragen.</p>
         </fieldset>
@@ -1386,6 +1393,8 @@ watch(visible, () => {
 .borders { margin: 4px 0; padding: 4px 0; border: 0; border-block: 1px solid var(--line); }
 .borders legend { float: left; width: 100%; padding: 0; font: 700 14px/1.6 var(--font-head); }
 .borders label { display: block; }
+.borders strong { display: block; margin-top: 6px; font: 600 13px/1.4 var(--font-head); color: var(--text-muted); }
+.borders .all { display: flex; clear: both; gap: 6px; padding: 2px 0; }
 .borders .dot { display: inline-block; width: 9px; height: 9px; margin-right: 5px; border-radius: 50%; }
 .borders p { max-width: 240px; margin: 2px 0; font-size: 13px; }
 .canvas :deep(.border-label span) { position: absolute; translate: -50% -50%; color: #3c3c40; font: 600 13px/1.1 var(--font-head); text-align: center; white-space: nowrap; text-shadow: 0 0 3px #fff, 0 0 3px #fff, 0 0 5px #fff; }
