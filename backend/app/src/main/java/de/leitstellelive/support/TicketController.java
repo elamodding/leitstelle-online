@@ -44,7 +44,7 @@ class TicketController {
                          @Size(max = 100, message = "Der Betreff darf höchstens 100 Zeichen haben.") String subject,
                          @NotBlank(message = "Beschreibe dein Anliegen.") @Size(max = 4000, message = TOO_LONG) String text,
                          List<@NotNull(message = "Ungültiges Bild.") UUID> images,
-                         @Size(max = 12, message = "Zu viele Angaben zum Gerät.") Map<@Size(max = 40, message = "Ungültige Angabe zum Gerät.") String,
+                         @Size(max = 30, message = "Zu viele Angaben zum Gerät.") Map<@Size(max = 40, message = "Ungültige Angabe zum Gerät.") String,
                                  @NotNull(message = "Ungültige Angabe zum Gerät.") @Size(max = 200, message = "Ungültige Angabe zum Gerät.") String> tech) {
     }
 

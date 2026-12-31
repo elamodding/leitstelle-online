@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
 vi.stubGlobal('localStorage', { getItem: () => null })
-const { firstGuess, recommend, speedOf } = await import('@/lib/quality')
+const { firstGuess, raised, recommend, speedOf } = await import('@/lib/quality')
 const at = (fps: number) => ({ fps, capped: false })
 
 describe('Empfehlung für die Grafik', () => {
@@ -28,5 +28,14 @@ describe('Empfehlung für die Grafik', () => {
     expect(Math.round(busy.fps)).toBe(30)
     expect(busy.capped).toBe(false)
     expect(recommend(busy, 'high')).toBe('medium')
+  })
+  it('geht Stufe für Stufe wieder hinauf, aber nicht gleich nach einem Ruckeln', () => {
+    const now = 1e12
+    expect(raised(at(78), 'minimal', 'high', 0, now)).toBe('low')
+    expect(raised(at(60), 'medium', 'high', now - 1, now)).toBe('high')
+    expect(raised(at(60), 'medium', 'high', now + 1, now)).toBeUndefined()
+    expect(raised(at(45), 'low', 'high', 0, now)).toBeUndefined()
+    expect(raised(at(60), 'medium', 'medium', 0, now)).toBeUndefined()
+    expect(raised(at(60), 'high', 'high', 0, now)).toBeUndefined()
   })
 })

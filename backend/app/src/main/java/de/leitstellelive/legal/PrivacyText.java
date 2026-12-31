@@ -167,7 +167,7 @@ class PrivacyText {
         long images = settings.getLong("tickets.imageDays");
         part(text, "Chat, Tickets und eigene Inhalte", """
                 - **Chat:** Nachrichten löschen wir nach 30 Tagen. Gemeldete bleiben, bis die Meldung bearbeitet ist, und danach noch 30 Tage. Das Team kann Nachrichten lesen, wenn es Meldungen bearbeitet
-                - **Tickets:** Wir speichern, was du uns schreibst, solange dein Konto besteht. Auf deinen Wunsch gehen Angaben zu deinem Gerät mit, etwa Browser, Fenstergröße, Sprache und Zeitzone. %s
+                - **Tickets:** Wir speichern, was du uns schreibst, solange dein Konto besteht. Auf deinen Wunsch gehen Angaben zu deinem Gerät mit, etwa Browser, Fenstergröße, Sprache und Zeitzone, und, wenn du ein Ruckeln gemessen hast, das Ergebnis und wie viele Fahrzeuge, Wachen und Einsätze du hast. %s
                 - **Bewerbungen für das Team:** Bewirbst du dich, speichern wir den Posten, deine Antworten und unsere Notizen dazu. Lesen können das nur Teammitglieder, die über Bewerbungen entscheiden. Solange wir nicht entschieden haben, ziehst du sie im Spiel zurück, dann ist sie sofort gelöscht. Sonst löschen wir sie %d Tage nach der Entscheidung, ohne Entscheidung ebenso lange nach dem Absenden, spätestens mit deinem Konto. Im Protokoll des Teams bleibt nur, dass und wie wir entschieden haben, ohne Posten und Antworten
                 - **Eigene Inhalte:** Hochgeladene Bilder, Töne und Videos, selbst gebaute Einsätze und Notizen speichern wir, bis du sie oder dein Konto löschst. Was du für andere freigibst, können andere sehen und benutzen
                 - **Umfragen:** Beantwortest du eine Frage im Spiel, speichern wir die Antwort mit deinem Konto, damit wir nachfragen können%s

@@ -1040,7 +1040,10 @@ Zuständige und Etikett. „Reihenfolge“ sortiert nach Dringlichkeit, letzter 
 - **Wer ist noch da:** Oben steht, wer das Ticket gerade offen hat und wer schreibt
 - **Dringlichkeit und Etiketten:** sieht der Spieler nicht. Vorschläge für Etiketten stehen unter „Texte und Symbole“, jedes andere Wort geht auch
 - **Sammelticket:** Trag die Nummer eines anderen Tickets ein, dann hängt dieses daran. Im Sammelticket stehen alle zugehörigen. Deine Antwort geht mit einem Haken an alle, Bilder und Notizen nicht. „Alle zusammen erledigen“ schließt sie
-- **Gerät des Spielers:** Version, Browser, Fenster, Grafikstufe, Sprache und Zeitzone, wenn der Spieler sie mitgeschickt hat
+- **Gerät des Spielers:** Version, Browser, Fenster, Grafikstufe, Sprache und Zeitzone, wenn der Spieler sie mitgeschickt hat. Bei der Grafikstufe steht, ob er sie selbst gewählt hat. Hat er das Ruckeln gemessen, stehen dort auch diese Werte:
+  - **Spiel blockiert:** Ab etwa 5 % rechnet das Spiel selbst zu lange. Bei wenigen, aber langen Aussetzern reicht auch weniger. „Rechnet am längsten“ nennt die Stellen für die Entwicklung
+  - **Viele Aussetzer, aber kaum blockiert:** Dann liegt es meist am Browser oder am PC, zum Beispiel an Erweiterungen, abgeschalteter Grafikbeschleunigung oder anderen Programmen
+  - **Antwort des Servers:** Über 400 ms ist langsam, dann hilft oft Kabel statt WLAN
 - **Verlauf:** jede Änderung mit Name und Zeit
 - **Bewertung:** Sterne und Kommentar des Spielers nach dem Erledigen
 

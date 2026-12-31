@@ -2,6 +2,8 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useGame } from '@/game'
 import { formatClock, formatDateTime, formatDuration } from '@/lib/format'
+import { adviceOn, lagTest, startLagTest } from '@/lib/lagTest'
+import { viewedPlayer } from '@/lib/api'
 import { pageZoom, tooSmall } from '@/lib/pageZoom'
 import { advice, dismissAdvice, lowered, nameOf, setQuality, takeAdvice, watchSpeed } from '@/lib/quality'
 import UiIcon from './UiIcon.vue'
@@ -37,6 +39,18 @@ function keepSmall() {
 onMounted(() => { measure(); window.addEventListener('resize', measure) })
 onBeforeUnmount(() => window.removeEventListener('resize', measure))
 onBeforeUnmount(watchSpeed())
+
+/** Eine alte Messung soll an keinem späteren Ticket hängen, auch nicht nach dem Abmelden. */
+function forgetLag() {
+  lagTest.shown = false
+  lagTest.report = undefined
+}
+onBeforeUnmount(() => { forgetLag(); lagTest.draft = undefined })
+function reportLag() {
+  lagTest.shown = false
+  lagTest.writing = true
+  game.dialog = { kind: 'help', tab: 'tickets' }
+}
 </script>
 
 <template>
@@ -55,6 +69,18 @@ onBeforeUnmount(watchSpeed())
     <span class="text"><strong>Damit das Spiel flüssiger läuft, zeigt es jetzt die Grafik „{{ nameOf(lowered) }}“.</strong> Am Spiel selbst ändert sich nichts. Du findest die Auswahl unter „Einstellungen“.</span>
     <button class="btn btn-small" @click="setQuality('high')">Lieber volle Grafik</button>
     <button class="btn btn-small" aria-label="Hinweis schließen" @click="lowered = undefined"><UiIcon name="close" /></button>
+  </p>
+  <!-- Der Countdown ändert sich jede Sekunde, Vorleseprogramme nennen ihn deshalb nicht. -->
+  <p v-if="lagTest.left" class="bar" role="status">
+    <span class="text"><strong>Das Spiel misst gerade.</strong> Mach einfach weiter, am besten das, was sonst ruckelt.</span>
+    <span class="countdown" aria-hidden="true">noch {{ lagTest.left }} s</span>
+  </p>
+  <p v-else-if="lagTest.shown" class="bar" role="status">
+    <span v-if="lagTest.report" class="text"><strong>{{ lagTest.report.fps }} Bilder je Sekunde, {{ lagTest.report.jerks }} Aussetzer.</strong> {{ adviceOn(lagTest.report) }}</span>
+    <span v-else class="text">Die Messung hat nicht geklappt. Lass das Spiel dabei im Vordergrund.</span>
+    <button v-if="lagTest.report && game.has('tickets') && !viewedPlayer" class="btn btn-small" @click="reportLag">An das Team schicken</button>
+    <button class="btn btn-small" @click="startLagTest">Noch einmal messen</button>
+    <button class="btn btn-small" aria-label="Hinweis schließen" @click="forgetLag"><UiIcon name="close" /></button>
   </p>
   <p v-if="game.updating && !game.connected" class="bar" role="status">
     <strong>Das Update läuft gerade</strong>
