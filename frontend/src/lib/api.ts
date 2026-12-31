@@ -260,7 +260,8 @@ export const api = {
   ticket: (id: number) => request<TicketThread>('GET', `/api/v1/tickets/${id}`),
   createTicket: (category: TicketCategory, subject: string, text: string, images: string[], tech?: Record<string, string>) =>
     request<TicketThread>('POST', '/api/v1/tickets', { category, subject, text, images, tech }),
-  answerTicket: (id: number, text: string, images: string[]) => request<TicketThread>('POST', `/api/v1/tickets/${id}/messages`, { text, images }),
+  answerTicket: (id: number, text: string, images: string[], tech?: Record<string, string>) =>
+    request<TicketThread>('POST', `/api/v1/tickets/${id}/messages`, { text, images, tech }),
   uploadTicketImage: (image: Blob) => upload<TicketImage>('/api/v1/tickets/images', image),
   closeTicket: (id: number) => request<TicketThread>('POST', `/api/v1/tickets/${id}/close`),
   reopenTicket: (id: number) => request<TicketThread>('POST', `/api/v1/tickets/${id}/reopen`),

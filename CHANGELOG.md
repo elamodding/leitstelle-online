@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.132.0
+
+Die Karte läuft am PC leichter, Messungen kommen sicher im Ticket an, und das THW bekommt eine Hubarbeitsbühne.
+
+Stand 2026-12-31.
+
+### Für Spieler
+
+- **Karte am PC:** Bisher lag jedes Zeichen auf der Karte, also jede Wache und jeder Einsatz, auf einer eigenen Ebene. Die Grafikkarte musste sie in jedem Bild alle übereinanderlegen, auch wenn sich gar nichts bewegte. Jetzt teilen sich alle ruhenden Zeichen eine Ebene, und auch Landesgrenze, Fahrtrouten und Kreise werden sparsamer gezeichnet. Auf Bildschirmen mit mehr als 110 Hz berechnet das Spiel Fahrzeuge nicht mehr öfter, als man sieht. Ruckelt es bei dir weiterhin, miss bitte noch einmal und schick uns das Ergebnis
+- **Messung mitschicken:** Das Ergebnis von „Ruckeln messen“ hing bisher nur an neuen Tickets der Art „Fehler“ und ging verloren, sobald du den Hinweis geschlossen hast. Jetzt bleibt es eine Stunde lang erhalten und geht mit jedem Ticket mit. Auch bei einer Antwort in einem Ticket, das du schon geschrieben hast, kannst du es mitschicken oder gleich dort messen. Was genau verschickt wird, siehst du vorher, und mit einem Haken schaltest du es ab
+- **Flugfeldlöschfahrzeug und Rettungstreppe ohne Wartezeit:** Die Erweiterung „Flughafenfeuerwehr“ ging bisher nur auf jeder zehnten Feuerwache. Diese Grenze ist weg. Du kannst sie auf jeder Feuerwache bauen, auch auf deiner ersten, und danach FLF und Rettungstreppe kaufen
+- **Neu beim THW, Hubarbeitsbühne auf Anhänger:** Von ihrem Korb aus arbeitet dein Trupp sicher in der Höhe, wo eine Leiter nicht reicht. Du kaufst sie im Ortsverband für 38.000 Credits, eine Erweiterung brauchst du dafür nicht. Ziehen können sie GKW, MzGW und MLW 5
+- **Vier neue Einsätze für die Hubarbeitsbühne:** lose Dachbleche an einer Halle, lockere Fassadenplatten an einem Bürohaus, eine abgebrochene Baumkrone über einem Spielplatz und ein beschädigtes Hochregal
+- **Echte Wache übernehmen:** Das Spiel versteht jetzt mehr Schreibweisen von THW-Anhängern, zum Beispiel „BrG Bagger“, „Anh SEA 85“, „Anh ÖGA-Boot“, „Anhänger Logistik 1,3 t“, „Anhänger 1,8 t“, „Anhänger BDF“, „Anhänger Drucklufterzeuger“, „Anhänger Plane/Spriegel“ und „Anhänger Lichtmast“. Gibt es den genauen Anhänger im Spiel nicht, schlägt es den ähnlichsten vor. Du kannst ihn vor dem Kauf ändern
+
 ## 0.131.0
 
 Du kannst Personal jetzt von einer Wache auf eine andere verlegen.

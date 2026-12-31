@@ -24,7 +24,7 @@ import org.springframework.stereotype.Component;
 
 /**
  * Rollen für die Ränge der Spieler und des Teams. Namen und Farben kommen aus dem Spiel, Rechte haben diese Rollen nie: Was das Team auf
- * Discord darf, regeln allein Leitung, Moderation und Support.
+ * Discord darf, regeln allein Leitung, Moderation und Support. „Support“ kommt bei passendem Teamrang von selbst, siehe {@link DiscordLinks}.
  */
 @Component
 class DiscordRanks {

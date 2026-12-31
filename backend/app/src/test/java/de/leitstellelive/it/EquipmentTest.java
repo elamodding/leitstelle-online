@@ -101,8 +101,8 @@ class EquipmentTest extends StaffFixtures {
         // Ein Stellplatz allein schaltet keine Fachgruppe frei.
         assertThat(equip(player, station, "thw-anh-nea-200").status()).isEqualTo(409);
         var type = catalog.buildingTypes().stream().filter(t -> t.key().equals("thw-ortsverband")).findFirst().orElseThrow();
-        assertThat(catalog.equipmentTypes().stream().filter(e -> List.of("thw-anh-ov", "thw-anh-egs", "thw-anh-lima").contains(e.key())))
-                .hasSize(3).noneMatch(type::needsBay);
+        assertThat(catalog.equipmentTypes().stream().filter(e -> List.of("thw-anh-ov", "thw-anh-egs", "thw-anh-lima", "thw-anh-hab").contains(e.key())))
+                .hasSize(4).noneMatch(type::needsBay);
         // Kein Schlüssel wie bei der Feuerwache, sonst kämen an den Ortsverband Einsätze für Anhänger der Feuerwehr.
         var fire = catalog.buildingTypes().stream().filter(t -> t.key().equals("feuerwache")).findFirst().orElseThrow();
         assertThat(type.extensions().stream().map(Catalog.Extension::key).filter(k -> k.contains("anhaenger")))

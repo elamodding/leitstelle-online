@@ -11,7 +11,7 @@ export const QUALITIES: { key: Quality; name: string; text: string }[] = [
 export const nameOf = (quality: Quality) => QUALITIES.find((q) => q.key === quality)!.name
 
 /** Mindestens so viel Zeit liegt zwischen zwei Bildern der Karte. Etwas weniger als rechnerisch, sonst fiele bei 60 Hz jedes zweite Bild zusätzlich aus. */
-const GAP_MS: Record<Quality, number> = { high: 0, medium: 28, low: 78, minimal: 240 }
+const GAP_MS: Record<Quality, number> = { high: 9, medium: 28, low: 78, minimal: 240 }
 /** Sind mehr Fahrzeuge im Bild, zeichnet die Karte sie als Punkte auf eine einzige Fläche. Einzelne Bilder kosten jedes für sich Zeit. */
 const CROWD: Record<Quality, number> = { high: 250, medium: 80, low: 30, minimal: 0 }
 
@@ -35,6 +35,11 @@ export const chosenQuality = ref<Quality>(known(stored(STORE)) ?? determined())
 export const testing = ref(false)
 export const quality = computed<Quality>(() => (testing.value ? 'high' : chosenQuality.value))
 export const frameGap = computed(() => GAP_MS[quality.value])
+/**
+ * Zeichnet die Karte jetzt? Neues wartet nicht auf das nächste gedrosselte Bild. Mehr als rund 110 Bilder je Sekunde zeichnet sie aber
+ * nie: Ein Bildschirm mit 240 Hz bekäme sonst dreimal so viel Arbeit, ohne dass jemand einen Unterschied sieht.
+ */
+export const isDue = (passed: number, gap: number, fresh: boolean) => passed >= (fresh ? GAP_MS.high : gap)
 /** Schnee, Feuerwerk und Ähnliches kosten auf der ganzen Seite in jedem Bild Zeit. */
 export const showsFalling = computed(() => quality.value === 'high')
 /** Schwaches Gerät: keine Animationen, seltener neu zeichnen. */

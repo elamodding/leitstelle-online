@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { evaluate, lagData, type LongFrame } from '../src/lib/lagTest'
+import { evaluate, isFresh, lagData, type LongFrame } from '../src/lib/lagTest'
 
 const steady = (ms: number, n: number) => Array.from({ length: n }, () => ms)
 const frame = (blockingDuration: number, name = 'draw'): LongFrame => ({ duration: blockingDuration + 50, blockingDuration, scripts: [{ duration: blockingDuration, invoker: 'TimerHandler:setInterval', sourceFunctionName: name, sourceURL: 'https://spiel.example/assets/index-a1.js?token=geheim' }] })
@@ -34,6 +34,9 @@ describe('Ruckeln messen', () => {
   })
   it('zählt gescheiterte Anfragen als Problem der Verbindung', () => {
     expect(evaluate({ gaps: steady(16.7, 1190), frames: [], pings: [], lost: 7 }).causes).toEqual(['network'])
+  })
+  it('gilt eine Stunde lang', () => {
+    expect([isFresh({}), isFresh({ at: 1 }, 3_500_000), isFresh({ at: 1 }, 3_700_000)]).toEqual([false, true, false])
   })
   it('passt in ein Ticket', () => {
     const data = lagData(evaluate({ gaps: steady(200, 100), frames: [frame(100, 'a'.repeat(200)), frame(90, 'b'.repeat(200)), frame(80, 'c'.repeat(200))], click: 300, pings: [900] }))

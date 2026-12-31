@@ -521,6 +521,7 @@ class SettingsService implements KnowledgeSource {
             system("Forum", "forum.editHours", "So viele Stunden lassen sich eigene Beiträge ändern, 0 = immer", Kind.INTEGER, 0, 8_760),
             system("Funktionen", "feature.practice", "Übungsstadt für neue Spieler, die Bauplätze stehen unter „Texte“", Kind.BOOLEAN, 0, 1),
             system("Funktionen", "feature.staffTags", "Teamränge neben den Namen von Teammitgliedern zeigen", Kind.BOOLEAN, 0, 1),
+            system("Funktionen", "discord.staffAccess", "Discord: Wer im Spiel Tickets lesen darf und sein Konto verknüpft hat, bekommt die Rolle „Support“ und sieht Tickets und Teambereich", Kind.BOOLEAN, 0, 1),
             system("Funktionen", "feature.tickets", "Neue Tickets", Kind.BOOLEAN, 0, 1),
             system("Funktionen", "feature.ticketAi", "KI antwortet in Tickets, bis das Team übernimmt", Kind.BOOLEAN, 0, 1),
             system("Funktionen", "feature.ticketRating", "Spieler bewerten erledigte Tickets", Kind.BOOLEAN, 0, 1),

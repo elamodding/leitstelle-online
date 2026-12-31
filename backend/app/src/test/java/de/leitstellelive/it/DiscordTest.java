@@ -1200,9 +1200,55 @@ class DiscordTest extends AdminFixtures {
         assertThat(audits(ticket)).containsSubsequence("Ticket beantwortet", "Ticket geändert", "Ticket geändert");
 
         // Eine neue Antwort im Spiel öffnet Ticket und Kanal wieder.
-        ok(client.post("/api/v1/tickets/" + ticket + "/messages", Map.of("text", "Doch nicht")));
+        ok(client.post("/api/v1/tickets/" + ticket + "/messages", Map.of("text", "Doch nicht", "tech", Map.of("Messung: Aussetzer", "201 in 20 s", "Browser", "Chrome"))));
         eventually().until(() -> gameChannel() != null
                 && discord.messages.getOrDefault(gameChannel().get("id").asText(), List.of()).toString().contains("Doch nicht"));
+        assertThat(discord.messages.get(gameChannel().get("id").asText()).toString()).contains("Gerät und Messung", "**Messung: Aussetzer:** 201 in 20 s");
+
+        // Liest ein anderer Spieler mit, verschwinden die Angaben zum Gerät aus dem Kanal.
+        Client friend = linked(LENA);
+        db.sql("INSERT INTO ticket_players (ticket_id, user_id) VALUES (:ticket, :user)").param("ticket", ticket).param("user", friend.id).update();
+        ok(client.post("/api/v1/tickets/" + ticket + "/messages", Map.of("text", "Noch einmal", "tech", Map.of("Browser", "Firefox"))));
+        eventually().untilAsserted(() -> assertThat(discord.messages.get(gameChannel().get("id").asText()).toString())
+                .contains("Noch einmal", "Doch nicht").doesNotContain("Gerät und Messung", "Firefox"));
+    }
+
+    @Test
+    void whoReadsTicketsInTheGameSeesThemOnDiscordToo() throws Exception {
+        connect();
+        setup();
+        Client member = linked(LENA);
+        Client byHand = linked(MOD);
+        discord.memberRoles.computeIfAbsent(MOD, id -> new java.util.concurrent.CopyOnWriteArrayList<>()).add(roleId("Support"));
+        role(member, "TRIAL_SUPPORT");
+        role(byHand, "TRIAL_SUPPORT");
+        reconnect();
+        eventually().untilAsserted(() -> assertThat(discord.memberRoles.get(LENA)).contains(roleId("Support"), roleId("TEAM")));
+
+        // Mit dem Teamrang geht auch der Zugang. Was jemand von Hand vergeben hat, bleibt.
+        role(member, "PLAYER");
+        role(byHand, "PLAYER");
+        reconnect();
+        eventually().untilAsserted(() -> assertThat(discord.memberRoles.get(LENA)).doesNotContain(roleId("Support")));
+        assertThat(discord.memberRoles.get(MOD)).contains(roleId("Support"));
+
+        role(member, "TRIAL_SUPPORT");
+        reconnect();
+        eventually().untilAsserted(() -> assertThat(discord.memberRoles.get(LENA)).contains(roleId("Support")));
+        // Nach dem Neuverknüpfen weiß der Bot noch, dass die Rolle von ihm stammt.
+        links.link(member.id, Long.parseLong(LENA), "lena");
+        role(member, "PLAYER");
+        reconnect();
+        eventually().untilAsserted(() -> assertThat(discord.memberRoles.get(LENA)).doesNotContain(roleId("Support")));
+        role(member, "TRIAL_SUPPORT");
+        reconnect();
+        eventually().untilAsserted(() -> assertThat(discord.memberRoles.get(LENA)).contains(roleId("Support")));
+        ok(member.send("DELETE", "/api/v1/discord", null, true));
+        eventually().untilAsserted(() -> assertThat(discord.memberRoles.get(LENA)).containsExactlyInAnyOrderElementsOf(everyone()));
+    }
+
+    private void role(Client client, String role) {
+        db.sql("UPDATE users SET role = :role WHERE id = :id").param("role", role).param("id", client.id).update();
     }
 
     @Test

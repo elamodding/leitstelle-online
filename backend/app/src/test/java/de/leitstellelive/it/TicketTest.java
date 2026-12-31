@@ -100,6 +100,11 @@ class TicketTest extends AdminFixtures {
         long id = created.body().at("/ticket/id").asLong();
         assertThat(created.body().at("/messages/0/images/0/width").asInt()).isEqualTo(60);
         assertThat(created.body().at("/tech/Browser").asText()).isEqualTo("Testbrowser");
+        Response again = player.post(GAME + "/" + id + "/messages", Map.of("text", "Neu gemessen", "tech", Map.of("Messung", "60")));
+        ok(again);
+        assertThat(again.body().get("tech").toString()).isEqualTo("{\"Messung\":\"60\"}");
+        assertThat(db.sql("SELECT tech_json ->> 'Messung 1' || (SELECT tech_json ->> 'Messung' FROM ticket_messages WHERE ticket_id = :id ORDER BY id DESC LIMIT 1) "
+                + "FROM ticket_messages WHERE ticket_id = :id ORDER BY id LIMIT 1").param("id", id).query(String.class).single()).isEqualTo("3860");
         HttpResponse<byte[]> loaded = load(support, TEAM + "/images/" + image);
         assertThat(loaded.statusCode()).isEqualTo(200);
         assertThat(loaded.headers().firstValue("Content-Type").orElse("")).startsWith("image/");

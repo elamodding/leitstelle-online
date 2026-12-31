@@ -40,12 +40,8 @@ onMounted(() => { measure(); window.addEventListener('resize', measure) })
 onBeforeUnmount(() => window.removeEventListener('resize', measure))
 onBeforeUnmount(watchSpeed())
 
-/** Eine alte Messung soll an keinem späteren Ticket hängen, auch nicht nach dem Abmelden. */
-function forgetLag() {
-  lagTest.shown = false
-  lagTest.report = undefined
-}
-onBeforeUnmount(() => { forgetLag(); lagTest.draft = undefined })
+// Nach dem Abmelden hängt die Messung an keinem Ticket eines anderen Kontos.
+onBeforeUnmount(() => Object.assign(lagTest, { shown: false, report: undefined, draft: undefined, reply: undefined }))
 function reportLag() {
   lagTest.shown = false
   lagTest.writing = true
@@ -76,11 +72,11 @@ function reportLag() {
     <span class="countdown" aria-hidden="true">noch {{ lagTest.left }} s</span>
   </p>
   <p v-else-if="lagTest.shown" class="bar" role="status">
-    <span v-if="lagTest.report" class="text"><strong>{{ lagTest.report.fps }} Bilder je Sekunde, {{ lagTest.report.jerks }} Aussetzer.</strong> {{ adviceOn(lagTest.report) }}</span>
+    <span v-if="lagTest.report" class="text"><strong>{{ lagTest.report.fps }} Bilder je Sekunde, {{ lagTest.report.jerks }} Aussetzer.</strong> {{ adviceOn(lagTest.report) }} Du kannst sie eine Stunde lang mit jedem Ticket und jeder Antwort mitschicken.</span>
     <span v-else class="text">Die Messung hat nicht geklappt. Lass das Spiel dabei im Vordergrund.</span>
     <button v-if="lagTest.report && game.has('tickets') && !viewedPlayer" class="btn btn-small" @click="reportLag">An das Team schicken</button>
     <button class="btn btn-small" @click="startLagTest">Noch einmal messen</button>
-    <button class="btn btn-small" aria-label="Hinweis schließen" @click="forgetLag"><UiIcon name="close" /></button>
+    <button class="btn btn-small" aria-label="Hinweis schließen" @click="lagTest.shown = false"><UiIcon name="close" /></button>
   </p>
   <p v-if="game.updating && !game.connected" class="bar" role="status">
     <strong>Das Update läuft gerade</strong>
