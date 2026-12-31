@@ -728,11 +728,12 @@ class DiscordTest extends AdminFixtures {
         setup();
         assertThat(discord.channel("willkommen").get("name").asText()).isEqualTo("👋┃willkommen");
         assertThat(discord.role("Feuerwehr").toString()).contains("🚒 Feuerwehr", String.valueOf(0xE53935));
-        // Tagesquiz, Fragen-Kanal und Ticket-Übersicht können schon dazwischen erscheinen, sie haben keinen Banner.
-        discord.messages.values().stream().flatMap(List::stream).filter(m -> !m.toString().contains("Tagesquiz") && !m.toString().contains("Frag die KI")
-                && !m.toString().contains("Offene Tickets")).forEach(m -> {
-            assertThat(m.get("content").asText()).isEmpty();
-            assertThat(m.get("embeds")).hasSize(2);
+        // Nur diese Kanäle haben einen Banner. In anderen postet der Bot im Minutentakt dazwischen, dort ohne Bild.
+        List<String> designed = List.of("willkommen", "regeln", "rollen", "konto-verknüpfen", "ticket-eröffnen");
+        assertThat(designed).allSatisfy(name -> {
+            JsonNode message = posts(name).get(0);
+            assertThat(message.get("content").asText()).isEmpty();
+            assertThat(message.get("embeds")).hasSize(2);
         });
         JsonNode welcome = posts("willkommen").get(0).get("embeds").get(1);
         assertThat(welcome.get("title").asText()).isEqualTo("🚨 Willkommen in der Leitstelle!");
@@ -741,7 +742,8 @@ class DiscordTest extends AdminFixtures {
         // Ein früherer Text ohne Embed wird ersetzt.
         discord.calls.clear();
         setup();
-        assertThat(discord.calls).filteredOn(c -> c.method().equals("PATCH") && c.path().contains("/messages/")).isNotEmpty().allSatisfy(c -> {
+        assertThat(discord.calls).filteredOn(c -> c.method().equals("PATCH") && designed.stream()
+                .anyMatch(name -> c.path().contains(discord.channel(name).get("id").asText() + "/messages/"))).isNotEmpty().allSatisfy(c -> {
             assertThat(c.body()).contains("\"content\":\"\"", "attachment://");
         });
     }
