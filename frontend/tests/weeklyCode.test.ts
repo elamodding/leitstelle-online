@@ -6,7 +6,7 @@ const DAY = 24 * 3_600_000
 const NOW = 100 * DAY
 const offer = (open: boolean, redeemed?: boolean, id = 4): DiscordOffer => ({
   open, reward: open ? 15_000 : 0, invite: '',
-  code: redeemed === undefined ? undefined : { id, credits: 10_000, redeemed, nextAt: '2027-01-08T17:00:00Z', linkedOnly: false },
+  code: redeemed === undefined ? undefined : { id, credits: 10_000, redeemed, nextAt: '2027-01-08T17:00:00Z', locked: false },
 })
 
 describe('Wochencode', () => {
@@ -32,10 +32,14 @@ describe('Wochencode', () => {
     expect(offerFor(undefined, offer(true), false)).toBeUndefined()
   })
   it('hebt den Code auf, bis das Konto verknüpft ist', () => {
-    const only = (open: boolean) => ({ ...offer(open, false), code: { ...offer(open, false).code!, linkedOnly: true } })
+    const only = (locked: boolean, open = locked) => ({ ...offer(open, false), code: { ...offer(open, false).code!, locked } })
     expect(needsLink(only(true))).toBe(true)
     expect(needsLink(only(false))).toBe(false)
     expect(needsLink(offer(true, false))).toBe(false)
+    // Der Bot ist aus: gesperrt bleibt gesperrt, und das Spiel wirbt nicht damit.
+    expect(needsLink(only(true, false))).toBe(true)
+    expect(hintFor(only(true, false), {}, NOW)).toBeUndefined()
+    expect(discordCredits(only(true, false))).toBe(0)
     const kept = new Map<string, string>()
     vi.stubGlobal('sessionStorage', { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => kept.set(k, v), removeItem: (k: string) => kept.delete(k) })
     vi.stubGlobal('location', { search: '' })
@@ -43,6 +47,7 @@ describe('Wochencode', () => {
     expect(takeBrought(only(false))).toBe('')
     keepCode(' MELDER-AB3CD ')
     expect(takeBrought(only(true))).toBe('')
+    expect(takeBrought(only(true, false))).toBe('')
     expect(takeBrought(undefined)).toBe('')
     expect(takeBrought(only(false))).toBe('MELDER-AB3CD')
     expect(takeBrought(only(false))).toBe('')

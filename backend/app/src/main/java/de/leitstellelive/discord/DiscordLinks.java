@@ -7,6 +7,7 @@ import de.leitstellelive.medals.MedalPlan;
 import de.leitstellelive.medals.MedalService;
 import de.leitstellelive.statistics.StatisticsService;
 import de.leitstellelive.ranks.RankService;
+import de.leitstellelive.core.GameEvents.DiscordLinkChanged;
 import de.leitstellelive.core.GameSettings;
 import de.leitstellelive.users.RateLimiter;
 import java.security.SecureRandom;
@@ -32,6 +33,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -78,10 +80,11 @@ public class DiscordLinks {
     private final EconomyService economy;
     private final MedalService medals;
     private final TransactionTemplate tx;
+    private final ApplicationEventPublisher events;
     private final SecureRandom random = new SecureRandom();
 
     DiscordLinks(JdbcClient db, DiscordSettings settings, DiscordRanks ranks, DiscordBase base, GameSettings game, RateLimiter limiter,
-                 StatisticsService statistics, EconomyService economy, MedalService medals, TransactionTemplate tx) {
+                 StatisticsService statistics, EconomyService economy, MedalService medals, TransactionTemplate tx, ApplicationEventPublisher events) {
         this.db = db;
         this.settings = settings;
         this.ranks = ranks;
@@ -92,6 +95,7 @@ public class DiscordLinks {
         this.economy = economy;
         this.medals = medals;
         this.tx = tx;
+        this.events = events;
     }
 
     public List<Link> list(int limit) {
@@ -137,7 +141,11 @@ public class DiscordLinks {
     }
 
     public boolean unlink(long userId) {
-        return db.sql("DELETE FROM discord_links WHERE user_id = :id").param("id", userId).update() > 0;
+        boolean gone = db.sql("DELETE FROM discord_links WHERE user_id = :id").param("id", userId).update() > 0;
+        if (gone) {
+            events.publishEvent(new DiscordLinkChanged(userId));
+        }
+        return gone;
     }
 
     void forgetCodes() {
@@ -183,8 +191,9 @@ public class DiscordLinks {
      */
     @Transactional
     public long link(long userId, long discordId, String discordName) {
-        db.sql("DELETE FROM discord_links WHERE discord_id = :discord OR user_id = :user").param("discord", discordId)
-                .param("user", userId).update();
+        db.sql("DELETE FROM discord_links WHERE discord_id = :discord OR user_id = :user RETURNING user_id").param("discord", discordId)
+                .param("user", userId).query(Long.class).list().stream().filter(id -> id != userId).forEach(id -> events.publishEvent(new DiscordLinkChanged(id)));
+        events.publishEvent(new DiscordLinkChanged(userId));
         db.sql("INSERT INTO discord_links (user_id, discord_id, discord_name) VALUES (:user, :discord, :name)")
                 .param("user", userId).param("discord", discordId).param("name", discordName).update();
         db.sql("DELETE FROM discord_link_codes WHERE user_id = :user").param("user", userId).update();

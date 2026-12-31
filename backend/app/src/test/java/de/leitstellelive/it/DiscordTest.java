@@ -2377,6 +2377,11 @@ class DiscordTest extends AdminFixtures {
         assertThat(posts("wochencode").get(2).toString()).doesNotContain("Nur mit Verknüpfung");
         life(l -> ((ObjectNode) l.get("weeklyCode")).put("linkedOnly", true));
         String third = shownCode(2);
+        assertThat(offer(lena).get("code").get("locked").asBoolean()).isTrue();
+        discord.mute = id("wochencode");
+        minute();
+        discord.mute = "";
+        assertThat(posts("wochencode").get(2).toString()).as("abgelehnt, er versucht es wieder").doesNotContain("Nur mit Verknüpfung");
         minute();
         assertThat(posts("wochencode")).as("die Nachricht zum laufenden Code wird geändert, nicht neu gesendet").hasSize(3);
         assertThat(posts("wochencode").get(2).toString()).contains("Nur mit Verknüpfung", "7.000 Credits", third, "wochencode=");
@@ -2414,12 +2419,14 @@ class DiscordTest extends AdminFixtures {
         assertThat(owner.post(PATH + "/codes", null).status()).isEqualTo(409);
         // Ab Werk nimmt das Spiel ihn nur von verknüpften Konten an.
         Client stranger = player();
-        assertThat(offer(stranger).get("code").get("linkedOnly").asBoolean()).isTrue();
+        assertThat(offer(stranger).get("code").get("locked").asBoolean()).isTrue();
         Response refused = stranger.post("/api/v1/discord/weekly-code", Map.of("code", first));
         assertThat(refused.status()).isEqualTo(409);
         assertThat(refused.body().get("message").asText()).contains("Verknüpfe zuerst");
         assertThat(offer(stranger).get("code").get("redeemed").asBoolean()).isFalse();
-        ok(linked(LENA).post("/api/v1/discord/weekly-code", Map.of("code", first)));
+        Client lena = linked(LENA);
+        assertThat(offer(lena).get("code").get("locked").asBoolean()).isFalse();
+        ok(lena.post("/api/v1/discord/weekly-code", Map.of("code", first)));
         discord.mute = "";
         ok(owner.post(PATH + "/codes", null));
         assertThat(posts("wochencode")).hasSize(2);

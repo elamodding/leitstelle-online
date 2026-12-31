@@ -28,8 +28,9 @@ export const offerFor = (me: Profile | null | undefined, offer: DiscordOffer | u
   viewed || !me || me.settings.tutorial || me.practice || me.session ? undefined : offer
 
 /** Den Code nimmt das Spiel nur von verknüpften Konten an, und dieses ist es noch nicht. */
-export const needsLink = (offer?: DiscordOffer) => !!offer?.code?.linkedOnly && offer.open
-export const codeOpen = (offer?: DiscordOffer) => !!offer?.code && !offer.code.redeemed
+export const needsLink = (offer?: DiscordOffer) => !!offer?.code?.locked
+/** Ein Code wartet. Lässt sich gerade kein Konto verknüpfen, wirbt das Spiel nicht mit einem gesperrten. */
+export const codeOpen = (offer?: DiscordOffer) => !!offer?.code && !offer.code.redeemed && (offer.open || !offer.code.locked)
 /** Credits, die Discord dem Spieler gerade noch bringt. */
 export const discordCredits = (offer?: DiscordOffer) => (offer?.open ? offer.reward : 0) + (codeOpen(offer) ? offer!.code!.credits : 0)
 

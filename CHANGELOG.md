@@ -9,7 +9,8 @@ Stand 2026-12-31.
 ### Für Spieler
 
 - **Wochencode nur mit Verknüpfung:** Damit das Spiel den Code annimmt, muss dein Spielkonto mit Discord verknüpft sein. Das gilt auch für den Code, der gerade läuft. Hast du ihn schon eingelöst, behältst du deine Credits
-- **Direkt verknüpfen:** Bist du noch nicht verknüpft, steht unter „Belohnungen“ → „Boni“ beim Wochencode statt des Eingabefelds der Knopf „Mit Discord verknüpfen“. Kommst du über den Knopf unter der Nachricht auf Discord, merkt sich das Spiel den Code und trägt ihn nach dem Verknüpfen für dich ein
+- **Direkt verknüpfen:** Bist du noch nicht verknüpft, steht unter „Belohnungen“ → „Boni“ beim Wochencode statt des Eingabefelds der Knopf „Mit Discord verknüpfen“. Kommst du über den Knopf unter der Nachricht auf Discord, merkt sich das Spiel den Code und trägt ihn nach dem Verknüpfen für dich ein, solange du das Spiel im selben Tab offen lässt
+- **Sofort bereit:** Gibst du den Code zum Verknüpfen auf Discord ein, während das Spiel offen ist, kannst du den Wochencode gleich danach einlösen, ohne neu zu laden
 
 ### Für das Team
 

@@ -16,11 +16,8 @@ const typed = ref(props.brought ?? '')
 const busy = ref(false)
 const error = ref('')
 const blocked = computed(() => needsLink(offer.value))
-
-function link() {
-  keepCode(typed.value)
-  game.dialog = { kind: 'discordAsk' }
-}
+// Auch wer das Fenster schließt und sich in den Einstellungen verknüpft, findet den Code danach eingetragen.
+if (blocked.value) keepCode(typed.value)
 
 async function redeem() {
   busy.value = true
@@ -48,7 +45,8 @@ async function redeem() {
       <p>Jede Woche steht im Kanal „wochencode“ ein neuer Code, den es nirgendwo sonst gibt. Er gilt, bis der nächste kommt, {{ next }}.</p>
       <template v-if="blocked">
         <p><strong>Nur mit Verknüpfung:</strong> Einlösen kannst du ihn, sobald dein Spielkonto mit Discord verknüpft ist.</p>
-        <div v-if="!asking"><button class="btn btn-primary" :disabled="!!viewedPlayer" @click="link">Mit Discord verknüpfen</button></div>
+        <p v-if="!offer?.open" class="muted">Zurzeit lässt sich kein Konto verknüpfen. Versuche es später noch einmal.</p>
+        <div v-else-if="!asking"><button class="btn btn-primary" :disabled="!!viewedPlayer" @click="game.dialog = { kind: 'discordAsk' }">Mit Discord verknüpfen</button></div>
       </template>
       <form v-else @submit.prevent="redeem">
         <input v-model="typed" class="input" aria-label="Wochencode" placeholder="Code von Discord" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="40" required />
