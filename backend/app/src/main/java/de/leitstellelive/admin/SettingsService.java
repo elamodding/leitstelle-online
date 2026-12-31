@@ -521,6 +521,7 @@ class SettingsService implements KnowledgeSource {
             system("Funktionen", "feature.tickets", "Neue Tickets", Kind.BOOLEAN, 0, 1),
             system("Funktionen", "feature.ticketAi", "KI antwortet in Tickets, bis das Team übernimmt", Kind.BOOLEAN, 0, 1),
             system("Funktionen", "feature.ticketRating", "Spieler bewerten erledigte Tickets", Kind.BOOLEAN, 0, 1),
+            system("Aufräumen", "archive.months", "Nach so vielen Monaten werden beendete Einsätze und alte Buchungen gelöscht, 0 = nie, sonst mindestens 3. Laufbahn, Auszeichnungen und Preise ändern sich dadurch nicht", Kind.INTEGER, 0, 120),
             system("Tickets", "tickets.maxOpen", "So viele offene Tickets darf ein Spieler gleichzeitig haben", Kind.INTEGER, 1, 50),
             system("Tickets", "tickets.images", "So viele Bilder passen an eine Nachricht, 0 = keine", Kind.INTEGER, 0, 10),
             system("Tickets", "tickets.imageMb", "So groß darf ein Bild sein, in Megabyte", Kind.INTEGER, 1, 5),

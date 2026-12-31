@@ -28,6 +28,7 @@
   "signups": true,
   "feedback": true,
   "moderation": true,
+  "team": true,
   "roles": [
     "🚒 Feuerwehr #E53935",
     "🚑 Rettungsdienst #FB8C00",

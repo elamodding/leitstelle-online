@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.126.0
+
+Beendete Einsätze und alte Buchungen werden nach 12 Monaten gelöscht, und das Team bekommt auf Discord einen eigenen Bereich.
+
+Stand 2026-12-31.
+
+### Für Spieler
+
+- **Alte Daten werden gelöscht:** Beendete Einsätze und alte Buchungen löscht das Spiel nach 12 Monaten von selbst. Aus dem Verlauf verschwinden sie dann. Deine Credits, deine Laufbahn, deine Auszeichnungen und die Zahlen deines Verbunds bleiben aber, wie sie sind. Auch beim Verkaufen und Abreißen bekommst du genauso viel zurück wie vorher. In der Datenschutzerklärung steht es ebenfalls
+
+### Für das Team
+
+- **Teamzentrale auf Discord:** Ein neuer Bereich mit fünf Kanälen, den nur das Team sieht. Er kommt nach dem Update von selbst dazu
+- **Team-Übersicht:** Eine Nachricht zeigt, wie viele Spieler online sind, welche Tickets offen sind, was in der Moderation wartet, wie viele Bewerbungen neu sind, welche Aufgaben offen sind und wer gerade fehlt. Sie aktualisiert sich jede Minute
+- **Aufgaben:** Mit „Neue Aufgabe“ legst du an, was zu tun ist, auf Wunsch mit Termin. Wer sich kümmert, drückt „Übernehmen“ und am Ende „Erledigt“. Am Tag des Termins erinnert der Bot ab 9 Uhr
+- **Abwesenheiten:** Mit „Abwesend melden“ trägst du ein, wann du nicht da bist. Ist die Zeit um, verschwindet der Eintrag. Bist du früher zurück, drückst du „Ich bin wieder da“
+- **Ankündigungen:** Mit „Neue Ankündigung“ schreibst du dem ganzen Team, der Bot erwähnt dabei alle Teamrollen
+- **Bewerbungen:** Neue Bewerbungen meldet der Bot jetzt in einem eigenen Kanal statt zwischen den Meldungen der Moderation, weiter ohne Namen
+- **Statistik:** Beim Zeitraum von 730 Tagen fehlen Einsätze und Buchungen, die schon gelöscht sind. Bei den Zahlen steht das dabei, in den Diagrammen sind diese Monate leer. Den Vergleich mit dem Jahr davor gibt es bei diesen Zahlen nicht mehr
+
 ## 0.125.0
 
 Drei neue Fahrzeuge für deine Rettungswache: Kommandowagen, Sichtereinsatzfahrzeug und Wünschewagen.

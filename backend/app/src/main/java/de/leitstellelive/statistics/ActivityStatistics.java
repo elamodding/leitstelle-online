@@ -120,16 +120,21 @@ public class ActivityStatistics {
 
     private Career career(long userId) {
         Map<String, Object> all = Map.of("user", userId, "since", Sql.ts(Instant.EPOCH), "until", Sql.ts(Sql.now().plusSeconds(1)));
-        String byDay = "WITH days AS (SELECT (m.finished_at AT TIME ZONE 'Europe/Berlin')::date AS day, count(*) AS n FROM missions m WHERE " + DONE
-                + "GROUP BY 1) ";
+        String byDay = "WITH live AS (SELECT (m.finished_at AT TIME ZONE 'Europe/Berlin')::date AS day, count(*) AS n FROM missions m WHERE " + DONE
+                + "GROUP BY 1), days AS (SELECT day, sum(n) AS n FROM (SELECT day, n FROM live UNION ALL SELECT day, done FROM archived_days WHERE user_id = :user) b GROUP BY day) ";
         Day best = db.sql(byDay + "SELECT day, n, (SELECT coalesce(sum(t.amount), 0) FROM transactions t WHERE " + EARNED
                         + "AND t.created_at >= day::timestamp AT TIME ZONE 'Europe/Berlin' AND t.created_at < (day + 1)::timestamp AT TIME ZONE 'Europe/Berlin') "
+                        + "+ coalesce((SELECT a.credits FROM archived_income a WHERE a.user_id = :user AND a.day = days.day), 0) "
                         + "FROM days ORDER BY n DESC, day DESC LIMIT 1")
                 .param("user", userId).query((rs, i) -> new Day(rs.getObject(1, LocalDate.class), rs.getLong(2), rs.getLong(3))).optional().orElse(null);
         // Aufeinanderfolgende Tage haben denselben Abstand zu ihrer laufenden Nummer.
         int streak = db.sql(byDay + "SELECT coalesce(max(n), 0) FROM (SELECT count(*) AS n FROM (SELECT day - (row_number() OVER (ORDER BY day))::int AS run "
                 + "FROM days) x GROUP BY run) y").param("user", userId).query(Integer.class).single();
-        Totals totals = totals(all);
+        Totals kept = totals(all);
+        // Von gelöschten Einsätzen und Buchungen stehen nur noch die Summen da, siehe Archive.
+        Totals totals = db.sql("SELECT (SELECT coalesce(sum(done), 0) FROM archived_days WHERE user_id = :user), coalesce((SELECT expired FROM archived_players WHERE user_id = :user), 0), "
+                        + "(SELECT coalesce(sum(credits), 0) FROM archived_income WHERE user_id = :user)").param("user", userId)
+                .query((rs, i) -> new Totals(kept.finished() + rs.getLong(1), kept.expired() + rs.getLong(2), kept.credits() + rs.getLong(3))).single();
         return db.sql("""
                         SELECT u.created_at, (SELECT count(*) FROM buildings WHERE user_id = u.id), (SELECT count(*) FROM vehicles WHERE user_id = u.id),
                                (SELECT count(*) FROM personnel WHERE user_id = u.id) FROM users u WHERE u.id = :user""")

@@ -17,6 +17,7 @@ import java.sql.SQLException;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -24,6 +25,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.UnaryOperator;
+import java.util.regex.Pattern;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
 /**
@@ -34,16 +36,21 @@ final class Sheet {
 
     /** Einsätze {@code m}, die zählen: keine von Social-Media-Konten, keine Proben und Übungen. */
     static final String COUNTED = "NOT EXISTS (SELECT 1 FROM users s WHERE s.id = m.user_id AND s.social) AND coalesce(m.special, '') NOT IN ('TEST', 'EXERCISE')";
+    /** Was {@link de.leitstellelive.system.Archive} löscht, samt den Zeilen, die daran hängen. */
+    private static final Pattern ARCHIVED = Pattern.compile("\\b(missions|mission_vehicles|mission_persons|mission_reports|mission_tasks|transactions|alliance_transactions)\\b");
     private static final String[] WEEKDAYS = {"Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"};
 
     private final JdbcClient db;
     private final Period period;
+    private final Instant limit;
     private final List<Figure> figures = new ArrayList<>();
     private final List<Chart> charts = new ArrayList<>();
     private final List<Table> tables = new ArrayList<>();
 
-    Sheet(JdbcClient db, Period period) {
+    /** @param limit was davor lag, ist an Einsätzen und Buchungen gelöscht, siehe Archive, {@code null}: nichts */
+    Sheet(JdbcClient db, Period period, Instant limit) {
         this.db = db;
+        this.limit = limit;
         this.period = period;
     }
 
@@ -85,8 +92,14 @@ final class Sheet {
 
     /** Kennzahl des Zeitraums, verglichen mit dem gleich langen davor. */
     Sheet figure(String label, Unit unit, Trend trend, String sql) {
-        figures.add(new Figure(label, value(sql, period), value(sql, period.before()), unit, trend, null));
+        // Fehlt vom Zeitraum davor schon ein Teil, wäre der Vergleich falsch.
+        figures.add(new Figure(label, value(sql, period), gone(sql, period.before()) ? null : value(sql, period.before()), unit, trend, gone(sql, period) ? "ältere sind gelöscht" : null));
         return this;
+    }
+
+    /** Zählt die Abfrage Einsätze oder Buchungen, von denen in diesem Zeitraum schon welche gelöscht sind? */
+    private boolean gone(String sql, Period p) {
+        return limit != null && p.since().isBefore(limit.minus(1, ChronoUnit.DAYS)) && ARCHIVED.matcher(sql).find();
     }
 
     Sheet figure(String label, String sql) {

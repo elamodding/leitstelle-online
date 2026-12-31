@@ -107,6 +107,7 @@ public class DiscordSettings {
      * @param events  Beginn und Ende von Events melden
      * @param globals Beginn und Ergebnis globaler Großschadenslagen melden
      * @param moderation Neues in der Moderation im Teamkanal melden
+     * @param team    eigener Bereich für das Team, siehe {@link DiscordStaffRoom}
      * @param ads     Verbünde dürfen aus ihrer Kasse Werbung schalten
      * @param roles   Rollen, die sich jeder selbst geben kann, siehe {@link Pick}
      * @param layout  freie Kanäle, siehe {@link DiscordLayout}
@@ -116,7 +117,7 @@ public class DiscordSettings {
      * @param roleNames Namen und Farben der festen Rollen, geschrieben wie {@code roles}, siehe {@link DiscordSetup#OWN_ROLES}
      * @param rights  Rechte für {@code everyone} und die Rollen des Teams, siehe {@link DiscordRights}
      */
-    public record Options(boolean tickets, int maxOpen, List<Topic> topics, boolean news, boolean releases, boolean events, boolean globals, boolean ads, boolean signups, boolean feedback, boolean moderation,
+    public record Options(boolean tickets, int maxOpen, List<Topic> topics, boolean news, boolean releases, boolean events, boolean globals, boolean ads, boolean signups, boolean feedback, boolean moderation, boolean team,
                           List<String> roles, String layout, String welcome, String rules, String roleText,
                           String ticketIntro, String ticketReply, String color, boolean images, String categoryStyle,
                           Map<String, String> roleNames, Map<String, List<String>> rights, Look look, Link link, Join join, Guard guard,
@@ -471,6 +472,9 @@ public class DiscordSettings {
         db.sql("DELETE FROM discord_objects WHERE guild_id = :guild").param("guild", guild).update();
         db.sql("UPDATE discord_tickets SET closed_at = now(), closed_by = 'Server neu aufgebaut' WHERE guild_id = :guild "
                 + "AND closed_at IS NULL").param("guild", guild).update();
+        // Offene Aufgaben und Abwesenheiten schreibt der Bot in die neuen Kanäle.
+        db.sql("UPDATE discord_tasks SET channel_id = NULL, message_id = NULL WHERE guild_id = :guild").param("guild", guild).update();
+        db.sql("UPDATE discord_absences SET channel_id = NULL, message_id = NULL WHERE guild_id = :guild").param("guild", guild).update();
         // Kanäle zu Tickets aus dem Spiel legt der nächste Abgleich neu an.
         db.sql("UPDATE discord_game_tickets SET channel_id = NULL, owner_id = NULL, hidden = false WHERE guild_id = :guild")
                 .param("guild", guild).update();

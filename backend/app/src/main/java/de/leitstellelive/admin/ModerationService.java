@@ -80,7 +80,7 @@ public class ModerationService {
     }
 
     /** Zahl der offenen Fälle, die {@code viewer} sieht. */
-    long countOpen(Role viewer) {
+    public long countOpen(Role viewer) {
         return db.sql("SELECT (SELECT count(DISTINCT r.message_id) FROM chat_reports r "
                         + "JOIN chat_messages c ON c.id = r.message_id JOIN users u ON u.id = c.user_id "
                         + "WHERE r.resolved_at IS NULL AND u.role IN (:below)) "

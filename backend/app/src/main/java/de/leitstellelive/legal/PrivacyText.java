@@ -10,6 +10,7 @@ import de.leitstellelive.legal.LegalPages.Imprint;
 import de.leitstellelive.mail.Mailer;
 import de.leitstellelive.recruiting.AiSettings;
 import de.leitstellelive.speech.SpeechSettings;
+import de.leitstellelive.system.Archive;
 import de.leitstellelive.team.TeamApplications;
 import de.leitstellelive.users.IdentityProvider;
 import de.leitstellelive.users.LoginSettings;
@@ -239,7 +240,9 @@ class PrivacyText {
             part(text, "Daten außerhalb der EU", "Bei diesen Anbietern können Daten in die USA oder andere Länder außerhalb der EU gelangen: " + abroad + ". Grundlage dafür ist der Angemessenheitsbeschluss der EU-Kommission für die USA, "
                     + "soweit der Anbieter danach zertifiziert ist, sonst sind es die Standardvertragsklauseln der EU.");
         }
-        part(text, "Wie lange wir Daten behalten", """
+        long months = settings.getLong("archive.months");
+        part(text, "Wie lange wir Daten behalten", (months <= 0 ? "" : "Beendete Einsätze und alte Buchungen löschen wir nach " + Archive.months(months) + " Monaten. Danach bleiben nur Zahlen für deine Statistik und deine Auszeichnungen, "
+                + "zum Beispiel wie viele Einsätze du an einem Tag abgeschlossen hast. Was ein Gebäude, ein Fahrzeug oder eine Ausrüstung gekostet hat, bleibt gespeichert, solange es sie gibt.\n\n") + """
                 Dein Konto und alles, was dazugehört, bleibt gespeichert, bis du es löschen lässt. Schreib uns dafür ein Ticket im Spiel oder eine E-Mail. Danach sind die Daten nur noch in den Sicherungen, bis auch diese ablaufen. Andere Fristen und was nach dem Löschen bleibt, stehen oben beim jeweiligen Punkt.
 
                 Müssen wir etwas nach dem Gesetz länger aufbewahren, löschen wir es nach Ablauf dieser Frist.""");

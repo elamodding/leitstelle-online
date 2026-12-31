@@ -405,6 +405,10 @@ final class DiscordSetup {
 
     /** Nur für das Team. Einen gleichnamigen Kanal übernimmt der Bot hier nie, er könnte offen sein. */
     private void teamOnly() {
+        if (options.team()) {
+            Category staffRoom = category(DiscordStaffRoom.AREA, DiscordStaffRoom.AREA_NAME, Access.TEAM, false);
+            DiscordStaffRoom.PLACES.forEach(p -> channel(p.key(), staffRoom, p.name(), p.topic(), Access.TEAM, false));
+        }
         if (options.tickets() || options.link().mirror()) {
             category(TICKETS, "🎫 Tickets", Access.TEAM, false);
         }

@@ -1124,6 +1124,8 @@ export interface DiscordOptions {
   /** Antworten auf Fragen in Pop-ups im Kanal „feedback“ melden, den nur das Team sieht. */
   feedback: boolean
   moderation: boolean
+  /** Eigener Bereich „Teamzentrale“ mit Übersicht, Aufgaben und Abwesenheiten. */
+  team: boolean
   roles: string[]
   layout: string
   welcome: string

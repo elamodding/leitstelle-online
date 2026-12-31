@@ -322,6 +322,7 @@
   "map.west": 5.8,
   "map.east": 15.1,
   "system.maintenanceAt": null,
+  "archive.months": 12,
   "feature.chat": true,
   "feature.dailyRewards": true,
   "feature.onlineList": true,

@@ -80,7 +80,7 @@ class DiscordTest extends AdminFixtures {
     private void clearAll() {
         // Eine offene globale Lage stünde auch in den Einsatzlisten anderer Tests.
         db.sql("UPDATE missions SET state = 'EXPIRED', finished_at = now() WHERE global AND state = 'OPEN'").update();
-        for (String table : List.of("moderation_news", "team_applications", "discord_alliance_members", "discord_alliances", "discord_settings", "discord_objects", "discord_tickets", "discord_posts",
+        for (String table : List.of("discord_tasks", "discord_absences", "moderation_news", "team_applications", "discord_alliance_members", "discord_alliances", "discord_settings", "discord_objects", "discord_tickets", "discord_posts",
                 "discord_links", "discord_link_codes", "discord_game_tickets", "discord_incidents", "tickets", "discord_leftovers",
                 "discord_members", "discord_rooms", "discord_quiz", "discord_alarms", "discord_giveaways", "discord_questions", "discord_link_rewards", "weekly_codes", "external_logins", "email_bonus_subjects")) {
             db.sql("DELETE FROM " + table).update();
@@ -1563,7 +1563,7 @@ class DiscordTest extends AdminFixtures {
         assertThat(discord.channel("off-topic").get("topic").asText()).isEqualTo("Pause");
         assertThat(progress).contains("Bereiche sortiert", "Kanäle sortiert", "Sprachkanäle sortiert");
         assertThat(places(4)).startsWith("Auf einen Blick", "Leitstelle", "Neuigkeiten", "Mitmachen", "Gemeinschaft")
-                .endsWith("Funkkreise", "Eigene Funkkreise", "Team", "Tickets", "Protokolle");
+                .endsWith("Funkkreise", "Eigene Funkkreise", "Team", "Teamzentrale", "Tickets", "Protokolle");
         assertThat(places(2)).startsWith("spiel.example.org", "Im Spiel", "Einsätze", "Mitglieder");
         assertThat(places(0)).startsWith("willkommen", "regeln", "alle-links", "rollen", "konto-verknüpfen", "ticket-eröffnen", "frag-die-ki", "ankündigungen", "updates");
         assertThat(discord.channel("ankündigungen").get("id").asText()).as("umgezogen, nicht neu").isEqualTo(news);
@@ -1800,10 +1800,105 @@ class DiscordTest extends AdminFixtures {
         setup();
         Client player = player();
         ok(player.post("/api/v1/team-applications", Map.of("post", "support", "oldEnough", true, "answers", Map.of("vorstellung", "Vertraulich", "grund", "Vertraulich", "zeit", "Vertraulich"))));
-        eventually().untilAsserted(() -> assertThat(posts("moderation")).singleElement().satisfies(m ->
+        eventually().untilAsserted(() -> assertThat(posts("bewerbungen")).singleElement().satisfies(m ->
                 assertThat(m.toString()).contains("Neue Bewerbung für das Team", "Support").doesNotContain("Vertraulich").doesNotContain(player.name)));
         round();
-        assertThat(posts("moderation")).as("nur einmal").hasSize(1);
+        assertThat(posts("bewerbungen")).as("nur einmal").hasSize(1);
+        assertThat(posts("moderation")).isEmpty();
+    }
+
+    private void submit(String user, List<String> roles, String form, String... fields) throws Exception {
+        StringBuilder parts = new StringBuilder();
+        for (int i = 0; i < fields.length; i += 2) {
+            parts.append(i == 0 ? "" : ",").append("{\"type\": 18, \"id\": ").append(i + 1).append(", \"component\": {\"type\": 4, \"id\": ").append(i + 2)
+                    .append(", \"custom_id\": \"").append(fields[i]).append("\", \"value\": \"").append(fields[i + 1]).append("\"}}");
+        }
+        discord.interact(5, user, roles, id("team-übersicht"), "{\"custom_id\": \"" + form + "\", \"components\": [" + parts + "]}");
+    }
+
+    @Test
+    void theTeamHasItsOwnRooms() throws Exception {
+        connect();
+        setup();
+        for (String room : List.of("team-übersicht", "team-ankündigungen", "aufgaben", "bewerbungen", "abwesenheiten")) {
+            assertThat(hidden(discord.channel(room))).as(room).isTrue();
+        }
+        minute();
+        assertThat(posts("team-übersicht")).singleElement().satisfies(m -> assertThat(m.toString()).contains("Team-Übersicht", "Nichts offen", "Alle da", "staff:task:new"));
+        List<String> mod = List.of(roleId("Moderation"));
+        discord.calls.clear();
+        click(LENA, List.of(), id("team-übersicht"), "staff:task:new");
+        expectReply("Das kann nur das Team.");
+        submit(LENA, List.of(), "staff:task:adding", "title", "Unbefugt", "text", "", "due", "");
+        expectReply("Das kann nur das Team.");
+        click(MOD, mod, id("team-übersicht"), "staff:task:new");
+        expectReply("staff:task:adding");
+
+        submit(MOD, mod, "staff:task:adding", "title", "Regeln prüfen", "text", "Bitte bald", "due", "31.02.");
+        expectReply("gibt es nicht");
+        submit(MOD, mod, "staff:task:adding", "title", "Regeln prüfen", "text", "Bitte bald", "due", "heute");
+        expectReply("Die Aufgabe steht in");
+        long task = db.sql("SELECT id FROM discord_tasks").query(Long.class).single();
+        assertThat(posts("aufgaben")).hasSize(2).last().satisfies(m -> assertThat(m.toString()).contains("Regeln prüfen", "Bitte bald", "noch niemand", "staff:task:take:" + task));
+        assertThat(posts("team-übersicht").toString()).contains("Regeln prüfen", "frei");
+
+        click(MOD, mod, id("aufgaben"), "staff:task:take:" + task);
+        expectReply("jetzt deine");
+        click(MOD, mod, id("aufgaben"), "staff:task:take:" + task);
+        expectReply("Darum kümmert sich schon");
+        minute();
+        minute();
+        assertThat(posts("aufgaben").stream().filter(m -> m.toString().contains("Heute fällig"))).as("ab 9 Uhr, nur einmal")
+                .hasSize(java.time.LocalTime.now(java.time.ZoneId.of("Europe/Berlin")).getHour() < 9 ? 0 : 1);
+        click(MOD, mod, id("aufgaben"), "staff:task:done:" + task);
+        expectReply("Erledigt");
+        assertThat(posts("team-übersicht").toString()).contains("Nichts offen").doesNotContain("Regeln prüfen");
+        click(MOD, mod, id("aufgaben"), "staff:task:open:" + task);
+        expectReply("wieder offen");
+        discord.erase(id("aufgaben"), db.sql("SELECT message_id::text FROM discord_tasks").query(String.class).single());
+        eventually().until(() -> db.sql("SELECT count(*) FROM discord_tasks").query(Long.class).single() == 0);
+
+        submit(MOD, mod, "staff:away:adding", "from", "morgen", "until", "heute", "reason", "");
+        expectReply("liegt vor dem Anfang");
+        submit(MOD, mod, "staff:away:adding", "from", "heute", "until", "übermorgen", "reason", "Urlaub");
+        expectReply("Eingetragen bis");
+        assertThat(posts("abwesenheiten")).hasSize(2).last().satisfies(m -> assertThat(m.toString()).contains("Urlaub"));
+        assertThat(posts("team-übersicht").toString()).contains("🌴").doesNotContain("Alle da");
+        // Neu angelegter Kanal: Der Bot schreibt die Einträge dort noch einmal.
+        submit(MOD, mod, "staff:task:adding", "title", "Zieht um", "text", "", "due", "");
+        expectReply("Die Aufgabe steht in");
+        db.sql("UPDATE discord_tasks SET channel_id = 1").update();
+        minute();
+        assertThat(posts("aufgaben").stream().filter(m -> m.toString().contains("Zieht um"))).hasSize(2);
+        click(MOD, mod, id("abwesenheiten"), "staff:away:back");
+        expectReply("wieder da");
+        assertThat(posts("abwesenheiten")).hasSize(1);
+        assertThat(posts("team-übersicht").toString()).contains("Alle da");
+
+        submit(MOD, mod, "staff:news:adding", "title", "Treffen", "text", "Sonntag um 20 Uhr");
+        expectReply("Deine Ankündigung steht in");
+        assertThat(posts("team-ankündigungen")).last().satisfies(m -> assertThat(m.toString()).contains("Treffen", "Sonntag um 20 Uhr", "<@&" + roleId("Moderation") + ">", "<@&" + roleId("Leitung") + ">"));
+    }
+
+    @Test
+    void theTeamRoomsAppearOnServersSetUpEarlier() {
+        connect();
+        ObjectNode options = state().get("options").deepCopy();
+        options.put("team", false);
+        ok(owner.send("PUT", PATH + "/options", options, true));
+        setup();
+        minute();
+        assertThat(discord.channel("aufgaben")).isNull();
+        options = state().get("options").deepCopy();
+        options.put("team", true);
+        ok(owner.send("PUT", PATH + "/options", options, true));
+        minute();
+        assertThat(hidden(discord.channel("Teamzentrale"))).isTrue();
+        assertThat(hidden(discord.channel("aufgaben"))).isTrue();
+        assertThat(discord.channel("aufgaben").get("permission_overwrites").toString()).contains(roleId("Support"));
+        int channels = discord.channels.size();
+        minute();
+        assertThat(discord.channels).hasSize(channels);
     }
 
     /** Je Pause eine Nachricht, bis der Spieler sie abschaltet. */

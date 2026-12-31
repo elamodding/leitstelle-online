@@ -1,6 +1,8 @@
 package de.leitstellelive.insights;
 
 import de.leitstellelive.core.ApiException;
+import de.leitstellelive.core.GameSettings;
+import de.leitstellelive.system.Archive;
 import jakarta.annotation.PreDestroy;
 import java.sql.SQLException;
 import java.util.List;
@@ -68,6 +70,7 @@ public class Insights {
     private static final String CANCELLED = "57014";
 
     private final JdbcClient db;
+    private final GameSettings settings;
     private final TransactionTemplate reading;
     private final Map<Key, Kept> kept = new ConcurrentHashMap<>();
     private final Map<Key, Future<Report>> running = new ConcurrentHashMap<>();
@@ -78,7 +81,8 @@ public class Insights {
         return thread;
     });
 
-    Insights(JdbcClient db, PlatformTransactionManager transactions) {
+    Insights(JdbcClient db, PlatformTransactionManager transactions, GameSettings settings) {
+        this.settings = settings;
         this.db = db;
         reading = new TransactionTemplate(transactions);
         reading.setReadOnly(true);
@@ -126,7 +130,7 @@ public class Insights {
         long start = System.currentTimeMillis();
         Report report = reading.execute(status -> {
             db.sql("SET LOCAL statement_timeout = '60s'").update();
-            Sheet sheet = new Sheet(db, Period.last(key.days));
+            Sheet sheet = new Sheet(db, Period.last(key.days), Archive.limit(settings));
             key.topic.fill.accept(sheet);
             return sheet.report();
         });
