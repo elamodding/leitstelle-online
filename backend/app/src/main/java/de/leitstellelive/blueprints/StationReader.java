@@ -187,10 +187,17 @@ class StationReader {
     private static final Pattern PART = Pattern.compile("[,;](?![^()]*\\))");
     private static final Pattern AND_MORE = Pattern.compile("[(,;]?\\s*(u\\. ?a\\. ?m?\\.?|u\\. ?v\\. ?m\\.?|usw\\.?|etc\\.?|und (vieles )?(weitere|mehr)[ns]?|\\.{2,}|…)\\)?\\s*$", Pattern.CASE_INSENSITIVE);
 
+    /** Sagen allein wenig: In „Kommandowagen LNA“ oder „NEF (KdoW)“ entscheidet das andere Wort. */
+    private static final Map<String, Set<String>> GENERAL_WORDS = Map.of("kdow-rd", Set.of("kdow", "kommandowagen"), "sef", Set.of("sichter"));
+
     /** @param sure eigener Name des Typs oder eine eindeutige andere Schreibweise */
     private record Alias(List<String> tokens, String key, boolean sure) {
         int length() {
             return tokens.stream().mapToInt(String::length).sum();
+        }
+
+        boolean general() {
+            return tokens.size() == 1 && GENERAL_WORDS.getOrDefault(key, Set.of()).contains(tokens.get(0));
         }
     }
 
@@ -569,14 +576,15 @@ class StationReader {
         return null;
     }
 
-    /** Bezeichnungen für alles, was es in diesem Gebäude mit allen Ausbauten gibt, die längsten zuerst. */
+    /** Bezeichnungen für alles, was es in diesem Gebäude mit allen Ausbauten gibt, die längsten zuerst und allgemeine Wörter ganz am Ende. */
     private List<Alias> aliases(BuildingType type) {
         Map<List<String>, Alias> found = new HashMap<>();
         catalog.vehicleTypes().stream().filter(v -> v.active() && v.allowedBuildings().contains(type.key()))
                 .forEach(v -> add(found, v.key(), v.shortName(), v.name()));
         catalog.equipmentTypes().stream().filter(e -> e.active() && e.allowedBuildings().contains(type.key()))
                 .forEach(e -> add(found, e.key(), e.shortName(), e.name()));
-        return found.values().stream().sorted(Comparator.comparingInt(Alias::length).reversed().thenComparing(Alias::key)).toList();
+        return found.values().stream().sorted(Comparator.comparing(Alias::general)
+                .thenComparing(Comparator.comparingInt(Alias::length).reversed()).thenComparing(Alias::key)).toList();
     }
 
     private void add(Map<List<String>, Alias> found, String key, String shortName, String name) {
@@ -591,7 +599,9 @@ class StationReader {
         for (String other : others.getOrDefault(key, List.of())) {
             List<String> tokens = tokens(other);
             // Ein einzelnes Kürzel wie „LF“ kann vieles sein. „MZF“ meint in einem Gebäude des Rettungsdienstes aber genau das „MZF SAN“.
-            put(found, new Alias(tokens, key, tokens.size() > 1 || other.length() > 6 || shortName.equals(other + " SAN")), false);
+            boolean sure = tokens.size() > 1 || other.length() > 6 || shortName.equals(other + " SAN");
+            Alias alias = new Alias(tokens, key, sure);
+            put(found, alias.general() ? new Alias(tokens, key, false) : alias, false);
         }
     }
 
