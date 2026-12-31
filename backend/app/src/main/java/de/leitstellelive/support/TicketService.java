@@ -249,7 +249,7 @@ public class TicketService {
                         + "RETURNING id")
                 .param("user", userId).param("subject", subject.trim()).param("category", category.name())
                 .param("tech", tech == null || tech.isEmpty() ? null : json.write(tech), Types.VARCHAR).query(Long.class).single();
-        add(id, userId, Kind.PLAYER, text, pictures);
+        add(id, userId, Kind.PLAYER, text, pictures, tech);
         events.publishEvent(new TicketChanged(userId, id));
         return id;
     }
@@ -266,14 +266,19 @@ public class TicketService {
 
     /** Eine Antwort des Spielers öffnet ein erledigtes Ticket wieder und beendet das Warten auf ihn. */
     @Transactional
-    public void reply(long userId, long id, String text, List<UUID> pictures) {
+    public void reply(long userId, long id, String text, List<UUID> pictures, Map<String, String> tech) {
         if (joined(userId, id).userId == userId) {
             lock(id);
             if (require(id).state == State.DONE) {
                 room(userId);
             }
         }
-        add(id, userId, Kind.PLAYER, text, pictures);
+        // Es geht um das Gerät, zu dem das Ticket gehört, nicht um das eines hinzugefügten Spielers.
+        boolean measured = tech != null && !tech.isEmpty() && require(id).userId == userId;
+        add(id, userId, Kind.PLAYER, text, pictures, measured ? tech : null);
+        if (measured) {
+            db.sql("UPDATE tickets SET tech_json = CAST(:tech AS jsonb) WHERE id = :id").param("tech", json.write(tech)).param("id", id).update();
+        }
         answered(id, name(userId));
         spread(id, userId);
     }
@@ -775,12 +780,17 @@ public class TicketService {
     }
 
     private void add(long ticketId, long authorId, Kind kind, String text, List<UUID> pictures) {
+        add(ticketId, authorId, kind, text, pictures, null);
+    }
+
+    private void add(long ticketId, long authorId, Kind kind, String text, List<UUID> pictures, Map<String, String> tech) {
         if (text.isBlank() && pictures.isEmpty()) {
             throw ApiException.badRequest("Schreib etwas oder häng ein Bild an.");
         }
         lock(ticketId);
-        long id = db.sql("INSERT INTO ticket_messages (ticket_id, author_id, author, kind, text) "
-                        + "VALUES (:ticket, :author, (SELECT name FROM users WHERE id = :author), :kind, :text) RETURNING id")
+        long id = db.sql("INSERT INTO ticket_messages (ticket_id, author_id, author, kind, text, tech_json) "
+                        + "VALUES (:ticket, :author, (SELECT name FROM users WHERE id = :author), :kind, :text, CAST(:tech AS jsonb)) RETURNING id")
+                .param("tech", tech == null || tech.isEmpty() ? null : json.write(tech), Types.VARCHAR)
                 .param("ticket", ticketId).param("author", authorId).param("kind", kind.name())
                 .param("text", text.trim()).query(Long.class).single();
         if (!pictures.isEmpty()) {

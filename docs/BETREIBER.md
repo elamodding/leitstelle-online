@@ -2,6 +2,14 @@
 
 Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 
+## 0.132.0
+
+- **Discord-Zugang fürs Team:** Wer im Spiel Tickets lesen darf und sein Discord-Konto verknüpft hat, bekommt auf Discord von selbst die Rolle „Support“. Damit sind Tickets und Teambereich zu sehen. Die Rolle kommt wenige Minuten nach dem Update oder nach der Beförderung und geht wieder, wenn das Recht oder die Verknüpfung wegfällt. Rollen, die ihr von Hand vergeben habt, fasst der Bot nicht an. „Moderation“ und „Leitung“ vergebt ihr weiter selbst
+- **Wenn jemand trotzdem nichts sieht:** Prüfe, ob das Konto verknüpft ist, ob der Teamrang das Recht „Tickets lesen“ hat und ob auf Discord die Rolle des Bots über „Support“ steht. Abschalten lässt sich das unter „System“ → „Funktionen“
+- **Messung im Ticket:** Gerät und Messung stehen jetzt auch auf Discord unter der Nachricht, mit der sie kamen, solange nur der Spieler selbst und das Team mitlesen. Sind weitere Spieler am Ticket, entfernt der Bot die Angaben aus dem Kanal. Am Ticket im Admin-Bereich steht der neueste Stand
+- **Flughafenfeuerwehr:** Die Grenze „nur in jedem 10. Gebäude“ entfernt das Update auch aus eurem bestehenden Spiel. Wollt ihr sie zurück, steht sie im Inhalte-Editor bei der Erweiterung
+- **Migration V197** läuft automatisch
+
 ## 0.131.0
 
 - **Personal verlegen:** Die Bearbeitungsgebühr je Person stellst du unter „Wirtschaft“ → „Kosten“ ein (Vorgabe 150 Credits). Abschalten lässt sich die Funktion unter „System“ → „Funktionen“

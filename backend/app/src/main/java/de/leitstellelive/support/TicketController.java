@@ -48,8 +48,13 @@ class TicketController {
                                  @NotNull(message = "Ungültige Angabe zum Gerät.") @Size(max = 200, message = "Ungültige Angabe zum Gerät.") String> tech) {
     }
 
-    /** @param text darf fehlen, wenn ein Bild dabei ist */
-    record ReplyRequest(@Size(max = 4000, message = TOO_LONG) String text, List<@NotNull(message = "Ungültiges Bild.") UUID> images) {
+    /**
+     * @param text darf fehlen, wenn ein Bild dabei ist
+     * @param tech wie beim Anlegen, zum Beispiel eine neue Messung
+     */
+    record ReplyRequest(@Size(max = 4000, message = TOO_LONG) String text, List<@NotNull(message = "Ungültiges Bild.") UUID> images,
+                        @Size(max = 30, message = "Zu viele Angaben zum Gerät.") Map<@Size(max = 40, message = "Ungültige Angabe zum Gerät.") String,
+                                @NotNull(message = "Ungültige Angabe zum Gerät.") @Size(max = 200, message = "Ungültige Angabe zum Gerät.") String> tech) {
     }
 
     record PlayerRequest(@NotBlank(message = "Der Name fehlt.") @Size(max = 50, message = "Diesen Spieler gibt es nicht.") String name) {
@@ -89,7 +94,7 @@ class TicketController {
     TicketService.Thread reply(@AuthenticationPrincipal SessionUser user, @PathVariable long id,
                                @Valid @RequestBody ReplyRequest body) {
         limit(user);
-        tickets.reply(user.id(), id, body.text == null ? "" : body.text, body.images == null ? List.of() : body.images);
+        tickets.reply(user.id(), id, body.text == null ? "" : body.text, body.images == null ? List.of() : body.images, body.tech);
         return tickets.open(user.id(), id);
     }
 

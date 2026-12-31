@@ -39,6 +39,7 @@ import net.dv8tion.jda.api.components.textinput.TextInputStyle;
 import net.dv8tion.jda.api.entities.Guild;
 import net.dv8tion.jda.api.entities.Member;
 import net.dv8tion.jda.api.entities.Message;
+import net.dv8tion.jda.api.entities.MessageEmbed;
 import net.dv8tion.jda.api.entities.PermissionOverride;
 import net.dv8tion.jda.api.entities.channel.concrete.Category;
 import net.dv8tion.jda.api.entities.channel.concrete.TextChannel;
@@ -65,13 +66,20 @@ class DiscordMirror {
     private record Row(long ticketId, Long channelId, long lastMessage, Long ownerId) {
     }
 
-    private record Post(long id, Kind kind, String author, String text, Instant createdAt, boolean fromDiscord) {
+    /** @param tech Gerät und Messung, leer ohne Angaben */
+    private record Post(long id, Kind kind, String author, String text, Instant createdAt, boolean fromDiscord, String tech) {
+        private Post withoutTech() {
+            return new Post(id, kind, author, text, createdAt, fromDiscord, null);
+        }
     }
 
     private static final Logger LOG = LoggerFactory.getLogger(DiscordMirror.class);
     private static final Map<TicketService.Category, String> TOPICS = Map.of(TicketService.Category.QUESTION, "Frage",
             TicketService.Category.BUG, "Fehler", TicketService.Category.ACCOUNT, "Konto", TicketService.Category.PLAYER, "Spieler melden",
             TicketService.Category.IDEA, "Idee");
+    /** Mit der Nachricht darüber höchstens 6.000 Zeichen, mehr nimmt Discord nicht an. */
+    private static final int TECH_TEXT = 1_500;
+    private static final String TECH_TITLE = "🖥️ Gerät und Messung";
     private static final String PREFIX = "🎮┃spiel-";
     /** Mehr Kanäle erlaubt Discord in einem Bereich nicht. */
     private static final int MAX_CHANNELS = 50;
@@ -262,7 +270,7 @@ class DiscordMirror {
         if (shown == 0) {
             // Ein neuer Kanal zeigt den ganzen Verlauf.
             introduce(target, ticket);
-            news = news.stream().map(p -> new Post(p.id, p.kind, p.author, p.text, p.createdAt, false)).toList();
+            news = news.stream().map(p -> new Post(p.id, p.kind, p.author, p.text, p.createdAt, false, p.tech)).toList();
         }
         List<Long> guests = db.sql("SELECT discord_id FROM discord_ticket_guests WHERE ticket_id = :id").param("id", id).query(Long.class).list();
         List<Long> wanted = db.sql(WANTED.replace("t.id", ":id")).param("id", id).query(Long.class).list();
@@ -280,6 +288,9 @@ class DiscordMirror {
                     () -> db.sql("UPDATE discord_game_tickets SET owner_id = :owner WHERE ticket_id = :id")
                             .param("owner", owner, java.sql.Types.BIGINT).param("id", id).update());
         }
+        if (!guests.containsAll(wanted)) {
+            hideTech(target);
+        }
         for (long guest : wanted) {
             if (!guests.contains(guest)) {
                 admit(target, null, guest, "🔗 Du wurdest im Spiel zu diesem Ticket hinzugefügt. Hier kannst du mitlesen und antworten.",
@@ -288,8 +299,16 @@ class DiscordMirror {
             }
         }
         for (Post post : news) {
-            forward(target, id, post);
+            forward(target, id, wanted.isEmpty() ? post : post.withoutTech());
         }
+    }
+
+    /** Angaben zum Gerät gehen nur den Eröffner und das Team etwas an. Bevor ein anderer Spieler mitliest, verschwinden sie aus dem Kanal. */
+    private void hideTech(TextChannel channel) {
+        long self = channel.getJDA().getSelfUser().getIdLong();
+        channel.getIterableHistory().stream().filter(m -> m.getAuthor().getIdLong() == self
+                        && m.getEmbeds().stream().anyMatch(e -> TECH_TITLE.equals(e.getTitle()))).toList()
+                .forEach(m -> m.editMessageEmbeds(m.getEmbeds().stream().filter(e -> !TECH_TITLE.equals(e.getTitle())).toList()).complete());
     }
 
     private void forward(TextChannel channel, long ticket, Post post) {
@@ -310,9 +329,10 @@ class DiscordMirror {
     }
 
     private List<Post> posts(long ticket, long after) {
-        return db.sql("SELECT * FROM ticket_messages WHERE ticket_id = :id AND id > :after AND kind <> 'NOTE' ORDER BY id")
+        return db.sql("SELECT *, (SELECT string_agg('**' || key || ':** ' || value, E'\\n' ORDER BY key LIKE 'Messung%' DESC, key) FROM jsonb_each_text(tech_json)) "
+                        + "AS tech FROM ticket_messages WHERE ticket_id = :id AND id > :after AND kind <> 'NOTE' ORDER BY id")
                 .param("id", ticket).param("after", after).query((rs, i) -> new Post(rs.getLong("id"), Kind.valueOf(rs.getString("kind")),
-                        rs.getString("author"), rs.getString("text"), Sql.instant(rs, "created_at"), rs.getObject("discord_message") != null))
+                        rs.getString("author"), rs.getString("text"), Sql.instant(rs, "created_at"), rs.getObject("discord_message") != null, rs.getString("tech")))
                 .list();
     }
 
@@ -370,9 +390,14 @@ class DiscordMirror {
     /** @param elsewhere die Bilder fehlen hier */
     private void post(TextChannel channel, Post post, boolean team, boolean ai, List<FileUpload> files, boolean elsewhere) {
         String text = elsewhere ? DiscordTickets.cut(post.text, MAX_TEXT - 60) + "\n\n📎 Die Bilder dazu stehen im Spiel beim Ticket." : DiscordTickets.cut(post.text, MAX_TEXT);
-        channel.sendMessageEmbeds(new EmbedBuilder().setColor(team ? DiscordEmbeds.GOOD : settings.options().rgb())
+        List<MessageEmbed> embeds = new ArrayList<>();
+        embeds.add(new EmbedBuilder().setColor(team ? DiscordEmbeds.GOOD : settings.options().rgb())
                 .setAuthor(DiscordTickets.cut(team ? "🎧 " + post.author + " · Team" : ai ? "🤖 KI-Hilfe" : post.kind == Kind.SYSTEM ? "ℹ️ Hinweis" : "🎮 " + post.author, 250))
-                .setDescription(text.isBlank() ? null : text.strip()).setFooter(ai ? DiscordTicketHelp.FOOTER : null).setTimestamp(post.createdAt).build())
+                .setDescription(text.isBlank() ? null : text.strip()).setFooter(ai ? DiscordTicketHelp.FOOTER : null).setTimestamp(post.createdAt).build());
+        if (post.tech != null) {
+            embeds.add(new EmbedBuilder().setColor(settings.options().rgb()).setTitle(TECH_TITLE).setDescription(DiscordTickets.cut(post.tech, TECH_TEXT)).build());
+        }
+        channel.sendMessageEmbeds(embeds)
                 .addFiles(files).setAllowedMentions(Set.of()).complete();
     }
 

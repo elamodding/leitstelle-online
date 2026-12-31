@@ -1,5 +1,6 @@
 import { reactive } from 'vue'
 import { api } from './api'
+import type { TicketImage } from './types'
 
 /** Sucht 20 Sekunden lang, woran ein Ruckeln liegt, während der Spieler ganz normal weiterspielt. */
 export const TEST_S = 20
@@ -101,7 +102,11 @@ export function lagData(r: LagReport): Record<string, string> {
 }
 
 /** Für Hinweis, Einstellungen und Ticket derselbe Stand. */
-export const lagTest = reactive<{ left: number; report?: LagReport; failed: boolean; shown: boolean; writing: boolean; /** Angefangenes Ticket, das auf die Messung wartet. */ draft?: Record<string, unknown> }>({ left: 0, failed: false, shown: false, writing: false })
+export const lagTest = reactive<{ left: number; report?: LagReport; failed: boolean; shown: boolean; writing: boolean; /** Angefangenes Ticket, das auf die Messung wartet. */ draft?: Record<string, unknown>; /** Angefangene Antwort in einem Ticket, die auf die Messung wartet. */ reply?: { ticket: number; text: string; images: TicketImage[] }; /** Zeitpunkt der Messung. */ at?: number }>({ left: 0, failed: false, shown: false, writing: false })
+
+const KEEP_MS = 3_600_000
+/** So lange lässt sich eine Messung noch verschicken, auch wenn der Hinweis schon geschlossen ist. */
+export const isFresh = ({ at }: { at?: number }, now = Date.now()) => at !== undefined && now - at < KEEP_MS
 
 function observe(type: string, seen: (entries: PerformanceEntry[]) => void, options = {}): (() => void) | undefined {
   if (typeof PerformanceObserver === 'undefined' || !PerformanceObserver.supportedEntryTypes?.includes(type)) return undefined
@@ -160,5 +165,5 @@ export async function startLagTest() {
   document.removeEventListener('visibilitychange', hide)
   lagTest.left = 0
   lagTest.failed = hidden || !sample.gaps.length
-  if (!lagTest.failed) lagTest.report = evaluate({ ...sample, lost, frames: stopFrames && frames })
+  if (!lagTest.failed) Object.assign(lagTest, { report: evaluate({ ...sample, lost, frames: stopFrames && frames }), at: Date.now() })
 }

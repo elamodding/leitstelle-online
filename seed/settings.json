@@ -394,6 +394,7 @@
   "feature.allianceAds": true,
   "feature.allianceFunds": true,
   "feature.staffTags": true,
+  "discord.staffAccess": true,
   "feature.tickets": true,
   "feature.ticketAi": true,
   "feature.ticketRating": true,

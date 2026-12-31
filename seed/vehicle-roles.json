@@ -217,6 +217,7 @@
   {"key": "RUS", "label": "Boot Rettung und Sicherung", "labelPlural": "Boote Rettung und Sicherung"},
   {"key": "NEA300", "label": "Netzersatzanlage 300 kVA", "labelPlural": "Netzersatzanlagen 300 kVA"},
   {"key": "VLA", "label": "Verkehrsleitanhänger", "labelPlural": "Verkehrsleitanhänger"},
+  {"key": "THWHAB", "label": "Hubarbeitsbühne des THW", "labelPlural": "Hubarbeitsbühnen des THW"},
   {"key": "TRAMHILFE", "label": "Unfallhilfe Straßenbahn", "labelPlural": "Einheiten Unfallhilfe Straßenbahn"},
   {"key": "BRANDERZ", "label": "Gerätewagen Brandschutzerziehung", "labelPlural": "Gerätewagen Brandschutzerziehung"},
   {"key": "MELDER", "label": "Meldekrad", "labelPlural": "Meldekräder"},

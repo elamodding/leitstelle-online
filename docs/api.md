@@ -1721,7 +1721,7 @@ Anfragen an das Team. Interne Notizen bekommt der Spieler nicht zu sehen, die Na
 | `GET /api/v1/tickets` | die 50 zuletzt geänderten Tickets, eigene und solche, zu denen der Spieler hinzugefügt wurde |
 | `GET /api/v1/tickets/{id}` | `{ "ticket", "messages", "players", "ai" }`, `ai` sagt, ob die KI auf die nächste Nachricht antwortet; eine neue Antwort gilt damit als gelesen |
 | `POST /api/v1/tickets` | `{ "category": "BUG", "subject": "...", "text": "...", "images": [ ], "tech": { } }`, Antwort wie oben. `tech`: freiwillige Angaben zum Gerät |
-| `POST /api/v1/tickets/{id}/messages` | `{ "text": "...", "images": [ ] }`, eins von beiden genügt; öffnet ein erledigtes oder wartendes Ticket wieder. Solange niemand vom Team übernommen hat, antwortet die KI als Nachricht mit `kind` `AI` |
+| `POST /api/v1/tickets/{id}/messages` | `{ "text": "...", "images": [ ], "tech": { } }`, Text oder Bild genügt; `tech` wie beim Anlegen, zählt nur vom Ersteller und ersetzt die bisherigen Angaben am Ticket; öffnet ein erledigtes oder wartendes Ticket wieder. Solange niemand vom Team übernommen hat, antwortet die KI als Nachricht mit `kind` `AI` |
 | `POST /api/v1/tickets/images` | Bild als PNG oder JPEG im Rumpf, Antwort `{ "id", "width", "height" }`. Die Nummer kommt in `images` der nächsten Nachricht, ohne Nachricht verfällt das Bild |
 | `GET /api/v1/tickets/images/{id}` | das Bild, nur für Beteiligte, sonst 404 |
 | `POST /api/v1/tickets/{id}/close`, `POST /api/v1/tickets/{id}/reopen` | schließen und wieder öffnen, nur wer das Ticket eröffnet hat (403) |
@@ -2769,6 +2769,7 @@ Lesen mit `SYSTEM`, ändern je nach Aufruf mit `SYSTEM_SETTINGS`, `SYSTEM_MAINTE
 | `economy.newsletterCredits` / `newsletter.keepHours` | 0 bis 1.000.000.000 / 0 bis 8760, 0 = keine Belohnung / keine Frist |
 | `creator.asks` | 0 bis 20, 0 = nie fragen |
 | `discord.reminderDays` | 0 bis 365, 0 = nie erinnern |
+| `discord.staffAccess` | 0 oder 1, Rolle „Support“ auf Discord für alle, die im Spiel Tickets lesen dürfen |
 | `newsletter.updates`, `newsletter.events`, `newsletter.news` | `true`, `false` |
 | `newsletter.updateHours` / `newsletter.perMinute` | 0 bis 720 / 1 bis 200 |
 | `game.freeStations` / `game.maxSpeed` | 0 bis 10 / 1 bis 10 |

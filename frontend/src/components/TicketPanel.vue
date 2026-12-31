@@ -3,7 +3,7 @@ import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useGame } from '@/game'
 import { api } from '@/lib/api'
 import { formatDateTime } from '@/lib/format'
-import { lagData, lagTest, startLagTest, TEST_S } from '@/lib/lagTest'
+import { isFresh, lagData, lagTest, startLagTest, TEST_S } from '@/lib/lagTest'
 import { automatic, nameOf, quality } from '@/lib/quality'
 import { CATEGORY_LABEL, playerState, techData } from '@/lib/tickets'
 import type { Ticket, TicketCategory, TicketImage, TicketThread } from '@/lib/types'
@@ -43,17 +43,27 @@ const tech = computed(() => ({
     Umfang: `${game.vehicles.size} Fahrzeuge, ${game.buildings.size} Wachen, ${game.missions.size} Einsätze, ${game.comrades.size} Fahrzeuge im Verbund`,
   }),
 }))
-/** Nach der Messung geht es gleich mit dem Ticket weiter. */
-if (lagTest.writing || lagTest.draft) {
+/** Eine Messung geht mit jeder Art von Ticket mit und auch mit einer Antwort. Zu einem Ruckeln am Abend passt die vom Mittag nicht mehr. */
+if (!isFresh(lagTest)) lagTest.report = undefined
+const answerTech = ref(true)
+/** Nach der Messung geht es gleich mit dem Ticket oder der Antwort weiter. */
+const resumed = lagTest.reply
+if (resumed) {
+  Object.assign(lagTest, { reply: undefined, writing: false })
+  void open(resumed.ticket).then(() => {
+    if (thread.value?.ticket.id !== resumed.ticket) return
+    answer.value = resumed.text
+    answerImages.value = resumed.images
+  })
+} else if (lagTest.writing || lagTest.draft) {
   writing.value = true
   Object.assign(form, lagTest.draft, { category: 'BUG' })
   form.subject ||= 'Das Spiel ruckelt'
   Object.assign(lagTest, { writing: false, draft: undefined })
 }
-// Zu einem anderen Fehler am Abend passt die Messung vom Mittag nicht mehr.
-onBeforeUnmount(() => { if (!lagTest.shown) lagTest.report = undefined })
 function measureFirst() {
-  lagTest.draft = { ...form }
+  if (thread.value) lagTest.reply = { ticket: thread.value.ticket.id, text: answer.value, images: answerImages.value }
+  else lagTest.draft = { ...form }
   game.dialog = null
   void startLagTest()
 }
@@ -68,6 +78,8 @@ watch(() => thread.value?.ticket.id, () => {
   answer.value = ''
   answerImages.value = []
 })
+/** Bei Fehlern immer, sonst nur mit einer Messung. */
+const asksTech = computed(() => form.category === 'BUG' || !!lagTest.report)
 const complete = computed(() => form.subject.trim() !== '' && form.text.trim() !== '')
 
 async function load() {
@@ -91,7 +103,7 @@ async function create() {
   if (!complete.value || busy.value || formInput.value?.loading) return
   busy.value = true
   const result = await game.attempt(() => api.createTicket(form.category, form.subject.trim(), description.value, form.images.map((i) => i.id),
-    form.category === 'BUG' && form.withTech ? tech.value : undefined))
+    asksTech.value && form.withTech ? tech.value : undefined))
   busy.value = false
   if (!result) return
   thread.value = result
@@ -105,12 +117,14 @@ async function send() {
   const id = thread.value?.ticket.id
   if (id === undefined || !(answer.value.trim() || answerImages.value.length) || busy.value || answerInput.value?.loading) return
   busy.value = true
-  const result = await game.attempt(() => api.answerTicket(id, answer.value.trim(), answerImages.value.map((i) => i.id)))
+  const result = await game.attempt(() => api.answerTicket(id, answer.value.trim(), answerImages.value.map((i) => i.id),
+    own.value && lagTest.report && answerTech.value ? tech.value : undefined))
   busy.value = false
   if (!result) return
   thread.value = result
   answer.value = ''
   answerImages.value = []
+  if (own.value && answerTech.value) Object.assign(lagTest, { report: undefined, shown: false })
   await load()
 }
 
@@ -207,6 +221,13 @@ async function remove(player: number) {
       <label>Antwort <textarea v-model="answer" class="input" rows="3" maxlength="4000" @paste="answerInput?.paste($event)" /></label>
       <PictureInput ref="answerInput" v-model="answerImages" :max="game.limits.ticketImages" :root="IMAGES" :upload="upload" />
       <p v-if="thread.ticket.state === 'DONE'" class="muted">Das Ticket ist erledigt. Mit einer Antwort öffnest du es wieder.</p>
+      <template v-if="own">
+        <label v-if="lagTest.report" class="check"><input v-model="answerTech" type="checkbox" /> Messung und Angaben zu meinem Gerät mitschicken</label>
+        <details v-if="lagTest.report && answerTech"><summary>Was wird mitgeschickt?</summary>
+          <dl><template v-for="(value, key) in tech" :key="key"><dt>{{ key }}</dt><dd>{{ value }}</dd></template></dl>
+        </details>
+        <p v-if="!lagTest.report" class="muted small">Ruckelt das Spiel? <button type="button" class="btn btn-small" :disabled="!!answerInput?.loading" @click="measureFirst">{{ TEST_S }} Sekunden messen und mitschicken</button></p>
+      </template>
       <button class="btn btn-primary" :disabled="busy || !!answerInput?.loading || !(answer.trim() || answerImages.length)">Antworten</button>
     </form>
   </div>
@@ -223,7 +244,7 @@ async function remove(player: number) {
     </template>
     <PictureInput ref="formInput" v-model="form.images" :max="game.limits.ticketImages" :root="IMAGES" :upload="upload" />
     <p v-if="form.category === 'BUG' && !lagTest.report" class="muted small">Ruckelt das Spiel? <button type="button" class="btn btn-small" :disabled="!!formInput?.loading" @click="measureFirst">Erst {{ TEST_S }} Sekunden messen</button></p>
-    <div v-if="form.category === 'BUG'" class="players">
+    <div v-if="asksTech" class="players">
       <label class="check"><input v-model="form.withTech" type="checkbox" /> Angaben zu meinem Gerät mitschicken, damit das Team den Fehler schneller findet</label>
       <details v-if="form.withTech"><summary>Was wird mitgeschickt?</summary>
         <dl><template v-for="(value, key) in tech" :key="key"><dt>{{ key }}</dt><dd>{{ value }}</dd></template></dl>

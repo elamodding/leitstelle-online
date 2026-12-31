@@ -242,6 +242,33 @@ class BlueprintTest extends IntegrationTest {
         assertThat(reading.get("lines")).hasSize(6);
     }
 
+    /** So schreiben Ortsverbände ihre Anhänger, ohne die Bezeichnung aus dem Spiel. */
+    @Test
+    void readsTheTrailersOfReliefStationsInTheirOwnWords() {
+        JsonNode reading = read("""
+                THW OV Musterstadt
+                Heros Musterstadt 42/71 - BrG Bagger
+                Anh HAB (Hubarbeitsbühne)
+                Anh SEA 85
+                Anh ÖGA-Boot
+                Anhänger Logistik 1,3 t
+                Anhänger 1,8 t
+                Anhänger BDF
+                Anhänger Drucklufterzeuger
+                Anhänger Plane/Spriegel
+                Anhänger Lichtmast
+                """);
+        assertThat(reading.get("type").asText()).isEqualTo("thw-ortsverband");
+        assertThat(reading.get("lines").findValuesAsText("key")).containsExactly("thw-anh-kettenbagger", "thw-anh-hab", "thw-anh-nea-50", "thw-anh-rus", "thw-anh-ov",
+                "thw-anh-ov", "thw-anh-wb-egs", "thw-anh-dle", "thw-anh-ov", "thw-anh-lima");
+        assertThat(reading.get("lines")).hasSize(10);
+        assertThat(reading.get("lines").findValuesAsText("sure")).containsOnly("true");
+        JsonNode draft = ok(player.post("/api/v1/blueprints/draft", Map.of("type", "thw-ortsverband", "volunteer", false, "lat", BERLIN.lat(), "lon", BERLIN.lon(), "items",
+                List.of(item("thw-anh-kettenbagger", 1), item("thw-anh-hab", 1), item("thw-anh-nea-50", 1), item("thw-anh-rus", 1), item("thw-anh-ov", 5), item("thw-anh-wb-egs", 1),
+                        item("thw-anh-dle", 2), item("thw-anh-lima", 1), item("mzgw", 2), item("gkw", 1), item("lkw-k9", 1), item("mtw-ov", 1), item("mlw-5", 4)))));
+        assertThat(draft.get("dropped")).as("%s", draft.get("dropped")).isEmpty();
+    }
+
     /** Listen echter Feuerwehren, die Spieler als unbekannt gemeldet haben. */
     @Test
     void readsTheFireVehiclesThatPlayersReportedAsMissing() {

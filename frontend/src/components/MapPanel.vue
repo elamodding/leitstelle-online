@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import L from 'leaflet'
+import '@/lib/flatMarkers'
 import { nudge } from '@/lib/smoothZoom'
 import 'leaflet.markercluster'
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, useTemplateRef, watch } from 'vue'
@@ -22,7 +23,7 @@ import { isMajor, PHASE_LABEL, phaseOf, type MissionPhase } from '@/lib/mission'
 import { isStill } from '@/lib/motion'
 import { ORGS } from '@/lib/orgs'
 import { dotLayer, isCrowded, type Dot } from '@/lib/dots'
-import { crowd, frameGap, isLean, quality } from '@/lib/quality'
+import { crowd, frameGap, isDue, isLean, quality } from '@/lib/quality'
 import { MAX_ZOOM, partsOf, poseRig, RIDE_ZOOM, type Rig, rigOf, vehicleScaleAt } from '@/lib/rig'
 import { secondRole } from '@/lib/second'
 import type { Scene } from '@/lib/scene'
@@ -176,6 +177,8 @@ onMounted(async () => {
     maxBounds: GERMANY.pad(0.25),
     maxBoundsViscosity: 0.9,
     attributionControl: true,
+    // Als SVG läge über der ganzen Karte eine einzige riesige Fläche, die der Browser bei jeder Änderung komplett neu zeichnet.
+    preferCanvas: true,
   }).fitBounds(GERMANY)
   tiles = groundTiles().addTo(map)
   map.attributionControl.setPrefix('Leaflet')
@@ -269,6 +272,8 @@ async function drawMask() {
   if (!container.value) return
   L.polygon([outer, ...holes], {
     stroke: true, color: '#e3121b', weight: 1, fillColor: '#000', fillOpacity: 0.6, interactive: false,
+    // Auf eigener Fläche unter allem anderen: Die Landesgrenze hat Tausende Punkte und ändert sich nie.
+    renderer: L.canvas({ padding: 0.3, pane: 'borders' }),
   }).addTo(map)
 }
 
@@ -704,7 +709,7 @@ let lastError = ''
 function animate(time: number) {
   frame = requestAnimationFrame(animate)
   // Neue Fahrzeuge bekommen Platz und Blaulicht sofort, nicht erst mit dem nächsten gedrosselten Bild.
-  if (!fresh && time - lastFrame < frameGap.value) return
+  if (!isDue(time - lastFrame, frameGap.value, fresh)) return
   fresh = false
   try {
     draw(time)

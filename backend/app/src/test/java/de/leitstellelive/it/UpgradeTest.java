@@ -491,6 +491,35 @@ class UpgradeTest extends StaffFixtures {
         }
     }
 
+    /** V197 gibt die Flughafenfeuerwehr auf jeder Wache frei und hängt vorhandene Angaben zum Gerät an die erste Nachricht des Tickets. */
+    @Test
+    void migrationFreesTheAirportBrigadeAndMovesMeasurements() {
+        String schema = "upgrade_" + uniqueName();
+        var source = new DriverManagerDataSource(url + "?currentSchema=" + schema + ",public", username, password);
+        try {
+            Flyway.configure().dataSource(source).schemas(schema).target("196").load().migrate();
+            JdbcClient old = JdbcClient.create(source);
+            copyFromPublic(old, schema, "building_types");
+            old.sql("UPDATE building_types SET extensions_json = '[{\"key\": \"eigene\", \"perBuildings\": 4}, {\"key\": \"flughafenfeuerwehr\", \"cost\": 7, \"perBuildings\": 10}]' "
+                    + "WHERE key = 'feuerwache'").update();
+            old.sql("INSERT INTO users (name, password_hash) VALUES ('Ticket', 'x')").update();
+            old.sql("INSERT INTO tickets (user_id, subject, category, tech_json) SELECT id, 'x', 'BUG', '{\"Browser\": \"Test\"}' FROM users").update();
+            old.sql("INSERT INTO ticket_messages (ticket_id, author, kind, text) SELECT t.id, 'x', 'PLAYER', m FROM tickets t, unnest(ARRAY['eins', 'zwei']) m").update();
+            old.sql("INSERT INTO discord_links (user_id, discord_id, discord_name) SELECT id, 77, 'x' FROM users").update();
+
+            Flyway.configure().dataSource(source).schemas(schema).load().migrate();
+
+            assertThat(old.sql("SELECT extensions_json::text FROM building_types WHERE key = 'feuerwache'").query(String.class).single())
+                    .contains("\"perBuildings\": 4", "\"cost\": 7").doesNotContain("\"perBuildings\": 10");
+            assertThat(old.sql("SELECT count(tech_json) || max(tech_json ->> 'Browser') FROM ticket_messages").query(String.class).single()).isEqualTo("1Test");
+            old.sql("UPDATE discord_links SET support = true").update();
+            old.sql("DELETE FROM discord_links").update();
+            assertThat(old.sql("SELECT support FROM discord_leftovers WHERE kind = 'MEMBER' AND discord_id = 77").query(Boolean.class).single()).isTrue();
+        } finally {
+            JdbcClient.create(source).sql("DROP SCHEMA IF EXISTS " + schema + " CASCADE").update();
+        }
+    }
+
     /** V196 bietet die Tieflader für Bagger an und stellt laufende Baupläne um, eigene Erweiterungen des Teams bleiben. */
     @Test
     void migrationPutsExcavatorsOnLowLoaders() {
