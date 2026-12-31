@@ -64,15 +64,45 @@ export function setQuality(value: Quality) {
 export function setAutomatic() {
   localStorage.removeItem(STORE)
   localStorage.removeItem(AUTO)
+  localStorage.removeItem(RETRY_AT)
+  localStorage.removeItem(RETRY_DAYS)
   automatic.value = true
   chosenQuality.value = determined()
   advice.value = undefined
   lowered.value = undefined
 }
 function lower(value: Quality) {
+  // Auf dieser Stufe hat es geruckelt. Nach jedem Mal wartet das Spiel länger, bis es sie wieder versucht.
+  const days = Math.min(RETRY_MAX_DAYS, Number(localStorage.getItem(RETRY_DAYS)) * 2 || 1)
+  localStorage.setItem(RETRY_DAYS, String(days))
+  localStorage.setItem(RETRY_AT, String(Date.now() + days * DAY_MS))
   localStorage.setItem(AUTO, value)
   chosenQuality.value = value
   lowered.value = value
+}
+
+const RETRY_AT = 'qualityRetryAt'
+const RETRY_DAYS = 'qualityRetryDays'
+const RETRY_MAX_DAYS = 16
+const DAY_MS = 24 * 3_600_000
+/** Wer vor dieser Regel heruntergestuft wurde, wartet auch erst einen Tag. */
+function retryAt(): number {
+  if (!localStorage.getItem(RETRY_AT) && localStorage.getItem(AUTO)) localStorage.setItem(RETRY_AT, String(Date.now() + DAY_MS))
+  return Number(localStorage.getItem(RETRY_AT))
+}
+/** Ab so vielen Bildern hat das Gerät Luft nach oben. */
+const EASY = 50
+/**
+ * Die nächste Stufe hinauf, wenn alles flüssig läuft. Ein Ruckeln kann auch von einem Update oder einem anderen Programm kommen,
+ * dann soll das Spiel nicht für immer auf der kleinen Stufe bleiben.
+ *
+ * @param top    höher geht es auf diesem Gerät nicht
+ * @param retry  vorher versucht es das Spiel nicht
+ */
+export function raised({ fps }: Speed, at: Quality, top: Quality, retry: number, now: number): Quality | undefined {
+  const step = QUALITIES.findIndex((q) => q.key === at)
+  if (fps < EASY || step <= QUALITIES.findIndex((q) => q.key === top) || now < retry) return undefined
+  return QUALITIES[step - 1]!.key
 }
 /** Auch das zweite Fenster stellt sofort um. */
 if (typeof window !== 'undefined') {
@@ -171,13 +201,16 @@ const SOON_MS = 12_000
 const POOR_SAMPLES = 3
 /** Wer die Grafik dem Spiel überlässt, soll nicht minutenlang warten. */
 const POOR_AUTOMATIC = 2
+/** Hinauf geht es erst, wenn es eine Weile flüssig läuft. */
+const EASY_SAMPLES = 3
 /** Beobachtet das Spiel nebenbei. Gibt eine Funktion zum Aufhören zurück. */
 export function watchSpeed(): () => void {
   let poor = 0
+  let easy = 0
   let timer = setTimeout(look, SOON_MS)
   let over = false
   async function look() {
-    if ((automatic.value || localStorage.getItem(QUIET) !== 'off') && !advice.value && !testing.value && quality.value !== 'minimal') {
+    if ((automatic.value || localStorage.getItem(QUIET) !== 'off') && !advice.value && !testing.value && (automatic.value || quality.value !== 'minimal')) {
       const at = quality.value
       const speed = await measure(SAMPLE_MS)
       if (over) return
@@ -188,6 +221,14 @@ export function watchSpeed(): () => void {
           if (automatic.value) lower(better)
           else advice.value = better
           poor = 0
+        }
+        const higher = automatic.value ? raised(speed, at, guess(), retryAt(), Date.now()) : undefined
+        easy = higher ? easy + 1 : 0
+        if (higher && easy >= EASY_SAMPLES) {
+          localStorage.setItem(AUTO, higher)
+          chosenQuality.value = higher
+          lowered.value = undefined
+          easy = 0
         }
       }
     }

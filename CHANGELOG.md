@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.128.0
+
+Das Spiel braucht auf vollen Karten weniger Leistung, und wenn es trotzdem ruckelt, misst es selbst, woran das liegt.
+
+Stand 2026-12-31.
+
+### Für Spieler
+
+- **Ruckeln messen:** Unter „Einstellungen“ → „Karte und Grafik“ gibt es bei der Grafik den Knopf „Ruckeln messen“. Du spielst 20 Sekunden ganz normal weiter, am besten machst du genau das, was sonst ruckelt. Danach steht oben, wie viele Bilder je Sekunde du hattest, wie oft es gestockt hat und ob es eher am Spiel, an deinem Browser oder an der Verbindung liegt. Am genauesten geht das mit Chrome, Edge oder Opera, andere Browser verraten nicht, ob gerade das Spiel rechnet
+- **Messung an das Team schicken:** Mit „An das Team schicken“ öffnet sich ein Ticket, in dem die Messung schon steht. Vor dem Absenden siehst du genau, was mitgeht. Ohne deinen Klick wird nichts übertragen. Meldest du einen Fehler über „Hilfe“ → „Tickets“, kannst du von dort aus ebenfalls erst messen, dein angefangener Text bleibt dabei stehen
+- **Automatische Grafik geht wieder hinauf:** Bisher blieb „Automatisch“ nach einem Ruckeln für immer auf der kleineren Stufe. Läuft es jetzt länger flüssig, geht es Stufe für Stufe wieder hinauf, nach einem Ruckeln frühestens am nächsten Tag und nach jedem weiteren später. Hast du die Stufe selbst gewählt, bleibt sie, wie sie ist
+- **Lange Einsatzliste läuft leichter:** Einsätze, die du gerade nicht siehst, zeichnet und bewegt der Browser nicht mehr mit. Das entlastet vor allem Spieler mit vielen offenen Einsätzen
+- **Karte läuft leichter:** Stauschilder außerhalb deines Ausschnitts rechnet die Karte beim Verschieben und Zoomen nicht mehr mit
+
+### Für das Team
+
+- **Messwerte im Ticket:** Unter „Gerät des Spielers“ steht jetzt, ob die Grafikstufe automatisch oder selbst gewählt ist. Hat der Spieler gemessen, stehen dort auch Bilder je Sekunde, Aussetzer, Antwortzeit des Servers, die Stellen im Spiel, die am längsten rechnen, und wie viele Fahrzeuge, Wachen und Einsätze er hat
+
 ## 0.127.0
 
 Die Rechte im Team lassen sich viel genauer vergeben, und Teamkonten kann der Owner jetzt direkt löschen.

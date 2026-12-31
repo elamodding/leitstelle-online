@@ -2,6 +2,12 @@
 
 Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 
+## 0.128.0
+
+- **Wenn ein Spieler Ruckeln meldet:** Lass ihn unter „Einstellungen“ → „Karte und Grafik“ auf „Ruckeln messen“ drücken und das Ergebnis als Ticket schicken. Wie ihr die Werte lest, steht im Admin-Handbuch bei den Tickets
+- **Datenschutzerklärung:** Der Punkt „Tickets“ nennt jetzt auch das Ergebnis der Messung. Gemessen wird nur im Browser, gespeichert wird es erst mit dem Ticket
+- Eine Datenbankmigration gibt es nicht
+
 ## 0.127.0
 
 - **Rechte aufgeteilt:** Aus 24 Rechten werden 62, geordnet nach Bereichen. Jeder Rang bekommt beim Update alles, was in seinen bisherigen Rechten steckte. Schau danach einmal unter „Team und Rechte“ durch, welcher Rang nur ansehen soll

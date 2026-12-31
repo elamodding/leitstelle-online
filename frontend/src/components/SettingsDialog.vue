@@ -117,7 +117,7 @@ async function renumber(all: boolean) {
             <SettingSwitch v-if="game.has('map3d')" :on="game.deepMap" label="3D-Karte" hint="Mit Gebäuden, Bergen und Tälern. Braucht mehr Leistung als die normale Karte." @change="game.deepMap = $event" />
             <SettingSwitch :on="game.largeVehicles" label="Größere Fahrzeuge" hint="So triffst du sie leichter. Dafür wirken sie langsamer, als sie fahren." @change="game.largeVehicles = $event" />
           </section>
-          <QualityFields />
+          <QualityFields @close="emit('close')" />
           <section>
             <h4>Bewegung und Deko</h4>
             <SettingSwitch :on="motion" label="Animationen" :hint="isLean ? 'Mit der sparsamen Grafik sind sie immer aus.' : undefined" @change="changeMotion" />

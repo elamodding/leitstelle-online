@@ -1,11 +1,18 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { startLagTest, TEST_S } from '@/lib/lagTest'
 import { motionOn } from '@/lib/motion'
 import { automatic, chosenQuality, nameOf, QUALITIES, setAutomatic, setQuality, testDevice, testing } from '@/lib/quality'
 
+const emit = defineEmits<{ close: [] }>()
 /** Grafik je Gerät, mit einer Messung, die sagt, was dafür passt. */
 const result = ref<Awaited<ReturnType<typeof testDevice>>>()
 const failed = ref(false)
+/** Gemessen wird beim Spielen, dafür geht das Fenster zu. */
+function searchLag() {
+  emit('close')
+  void startLagTest()
+}
 async function test() {
   failed.value = false
   result.value = await testDevice()
@@ -22,7 +29,7 @@ const verdict = computed(() => {
     <legend>Grafik</legend>
     <label class="choice" :class="{ on: automatic }">
       <input type="radio" name="quality" :checked="automatic" @change="setAutomatic" />
-      <span>Automatisch<small class="muted">Das Spiel wählt nach deinem Gerät und schaltet herunter, sobald es ruckelt.<template v-if="automatic"> Gerade: „{{ nameOf(chosenQuality) }}“.</template></small></span>
+      <span>Automatisch<small class="muted">Das Spiel wählt nach deinem Gerät und schaltet herunter, sobald es ruckelt. Läuft es länger flüssig, geht es wieder hinauf.<template v-if="automatic"> Gerade: „{{ nameOf(chosenQuality) }}“.</template></small></span>
     </label>
     <label v-for="q in QUALITIES" :key="q.key" class="choice" :class="{ on: !automatic && chosenQuality === q.key }">
       <input type="radio" name="quality" :checked="!automatic && chosenQuality === q.key" @change="setQuality(q.key)" />
@@ -33,6 +40,10 @@ const verdict = computed(() => {
       <button v-if="result && result.quality !== chosenQuality" type="button" class="btn btn-small btn-primary" @click="setQuality(result.quality)">Empfehlung übernehmen</button>
     </div>
     <p role="status" class="muted">{{ testing ? 'Einen Moment, bitte nichts anklicken.' : failed ? 'Das hat nicht geklappt. Lass das Spiel dabei im Vordergrund.' : verdict ?? 'Ruckelt das Spiel, hilft eine kleinere Stufe. Am Spiel selbst ändert sich nichts.' }}</p>
+    <div class="test lag">
+      <button type="button" class="btn btn-small" @click="searchLag">Ruckeln messen</button>
+      <span class="muted">Ruckelt es trotzdem? Spiel {{ TEST_S }} Sekunden weiter, danach sagt dir das Spiel, woran es liegt.</span>
+    </div>
   </fieldset>
 </template>
 
@@ -45,5 +56,7 @@ legend { padding: 0 6px; font-weight: 600; }
 .choice small { display: block; }
 .best { margin-left: 4px; color: #6fcf7c; font-size: 13px; }
 .test { display: flex; flex-wrap: wrap; gap: 6px; }
+.lag { align-items: center; padding-top: 8px; border-top: 1px solid var(--line); }
+.lag span { flex: 1 1 220px; }
 p { margin: 0; }
 </style>

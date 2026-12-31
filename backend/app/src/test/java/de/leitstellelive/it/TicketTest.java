@@ -90,9 +90,12 @@ class TicketTest extends AdminFixtures {
         assertThat(load(player, path).statusCode()).isEqualTo(200);
         assertThat(load(stranger, path).statusCode()).as("noch nicht abgeschickt").isEqualTo(404);
         assertThat(stranger.post(GAME, Map.of("category", "BUG", "subject", "x", "text", "y", "images", List.of(image))).status()).as("fremdes Bild").isEqualTo(400);
+        // So viele Angaben kommen zusammen, wenn der Spieler auch das Ruckeln gemessen hat.
+        Map<String, String> tech = new java.util.HashMap<>(Map.of("Browser", "Testbrowser"));
+        for (int i = 1; i < 20; i++) tech.put("Messung " + i, "38");
 
         Response created = player.post(GAME, Map.of("category", "BUG", "subject", "Mit Bild", "text", "Siehe Bild", "images", List.of(image),
-                "tech", Map.of("Browser", "Testbrowser")));
+                "tech", tech));
         ok(created);
         long id = created.body().at("/ticket/id").asLong();
         assertThat(created.body().at("/messages/0/images/0/width").asInt()).isEqualTo(60);

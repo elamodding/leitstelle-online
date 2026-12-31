@@ -216,6 +216,7 @@ onMounted(async () => {
   map.on('moveend', () => {
     const { lat, lng } = map.getCenter()
     game.mapCenter = { lat, lon: lng }
+    placeSigns()
   })
   scaleVehicles()
   observer = new ResizeObserver(() => map.invalidateSize())
@@ -663,11 +664,18 @@ watch(followed, (id) => {
 
 watch(() => game.largeVehicles, scaleVehicles)
 
+/** Beim Zoomen in Stufen: Mit jeder Änderung rechnet der Browser alle Zeichen der Karte neu. */
+const stepped = (scale: number) => (Math.round(scale * 20) / 20).toFixed(2)
+function setScale(name: string, scale: number) {
+  const style = container.value?.style
+  const value = stepped(scale)
+  if (style && style.getPropertyValue(name) !== value) style.setProperty(name, value)
+}
 function scaleVehicles() {
-  vehicleScale = vehicleScaleAt(map.getZoom(), game.largeVehicles)
-  container.value?.style.setProperty('--vehicle-scale', String(vehicleScale))
+  vehicleScale = Number(stepped(vehicleScaleAt(map.getZoom(), game.largeVehicles)))
+  setScale('--vehicle-scale', vehicleScale)
   // Von weit weg stehen Staus aus ganz Deutschland dicht beieinander.
-  container.value?.style.setProperty('--sign-scale', String(Math.min(1, Math.max(0.45, 0.45 + (map.getZoom() - 6) * 0.14))))
+  setScale('--sign-scale', Math.min(1, Math.max(0.45, 0.45 + (map.getZoom() - 6) * 0.14)))
 }
 
 function drawRoute() {
@@ -1097,8 +1105,18 @@ watch([() => sites.data, () => game.buildingTypes], () => map && syncSites())
 
 /** In der Übungsstadt baut man nur auf den vorgegebenen Plätzen. */
 /* Staus und Sperrungen */
+let signs: L.Marker[] = []
+/** Die Schilder aus ganz Deutschland rückten sonst bei jeder Bewegung der Karte mit. */
+function placeSigns() {
+  const near = map.getBounds().pad(0.5)
+  for (const sign of signs) {
+    if (deep.value || near.contains(sign.getLatLng())) layers.traffic.addLayer(sign)
+    else layers.traffic.removeLayer(sign)
+  }
+}
 const showTraffic = () => {
   layers.traffic.clearLayers()
+  signs = []
   for (const o of game.traffic) {
     const jam = o.kind === 'JAM'
     const position: [number, number] = [o.lat, o.lon]
@@ -1106,7 +1124,7 @@ const showTraffic = () => {
     const sign = jam
       ? '<svg viewBox="0 0 24 24" width="24" height="24"><path d="M12 2 23 21H1z" fill="#fff" stroke="#E3121B" stroke-width="2.4" stroke-linejoin="round"/><path d="M7.5 17.5h3M11 13.5h3M13.5 17.5h3" stroke="#1b1b1d" stroke-width="2.6"/></svg>'
       : '<svg viewBox="0 0 24 24" width="24" height="24"><circle cx="12" cy="12" r="9.5" fill="#fff" stroke="#E3121B" stroke-width="4.5"/></svg>'
-    layers.traffic.addLayer(L.marker(position, { icon: L.divIcon({ className: 'traffic-sign', html: sign, iconSize: [24, 24] }), alt: jam ? 'Stau' : 'Sperrung' })
+    signs.push(L.marker(position, { icon: L.divIcon({ className: 'traffic-sign', html: sign, iconSize: [24, 24] }), alt: jam ? 'Stau' : 'Sperrung' })
       .bindTooltip(() => {
         const text = document.createElement('span')
         const minutes = Math.max(1, Math.ceil((new Date(o.endsAt).getTime() - game.now) / 60_000))
@@ -1115,8 +1133,10 @@ const showTraffic = () => {
         return text
       }))
   }
+  placeSigns()
 }
 watch(() => game.traffic, showTraffic)
+watch(deep, () => map && placeSigns(), { flush: 'sync' })
 watch(() => clinics.trips, syncAmbulances)
 
 /* Strecke für Streifenfahrten: gesetzte Punkte und der Weg dazwischen */

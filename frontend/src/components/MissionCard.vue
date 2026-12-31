@@ -96,7 +96,8 @@ const interrupted = computed(() => progress.value > 0 && progress.value < 1 && !
 </template>
 
 <style scoped>
-.card { display: grid; gap: 8px; padding: 11px 12px 12px; border-bottom: 1px solid var(--line); }
+/* Was gerade nicht zu sehen ist, zeichnet und bewegt der Browser nicht. */
+.card { content-visibility: auto; contain-intrinsic-size: auto 190px; display: grid; gap: 8px; padding: 11px 12px 12px; border-bottom: 1px solid var(--line); }
 .card:hover { background: var(--surface-2); }
 /* Hell statt farbig, denn die Farben sagen schon, wie es um den Einsatz steht. */
 .foreign, .given { box-shadow: inset 4px 0 0 var(--shared); padding-left: 16px; }

@@ -3,7 +3,8 @@ import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useGame } from '@/game'
 import { api } from '@/lib/api'
 import { formatDateTime } from '@/lib/format'
-import { nameOf, quality } from '@/lib/quality'
+import { lagData, lagTest, startLagTest, TEST_S } from '@/lib/lagTest'
+import { automatic, nameOf, quality } from '@/lib/quality'
 import { CATEGORY_LABEL, playerState, techData } from '@/lib/tickets'
 import type { Ticket, TicketCategory, TicketImage, TicketThread } from '@/lib/types'
 import PictureInput from './PictureInput.vue'
@@ -35,7 +36,27 @@ const waiting = computed(() => {
   return thread.value?.ai === true && last?.kind === 'PLAYER' && now.value - Date.parse(last.createdAt) < 60_000
 })
 const form = reactive({ category: 'QUESTION' as TicketCategory, subject: '', text: '', steps: '', expected: '', images: [] as TicketImage[], withTech: true })
-const tech = computed(() => techData(game.config?.version, nameOf(quality.value)))
+const tech = computed(() => ({
+  ...techData(game.config?.version, `${nameOf(quality.value)}, ${automatic.value ? 'automatisch' : 'selbst gewählt'}`),
+  ...(lagTest.report && {
+    ...lagData(lagTest.report),
+    Umfang: `${game.vehicles.size} Fahrzeuge, ${game.buildings.size} Wachen, ${game.missions.size} Einsätze, ${game.comrades.size} Fahrzeuge im Verbund`,
+  }),
+}))
+/** Nach der Messung geht es gleich mit dem Ticket weiter. */
+if (lagTest.writing || lagTest.draft) {
+  writing.value = true
+  Object.assign(form, lagTest.draft, { category: 'BUG' })
+  form.subject ||= 'Das Spiel ruckelt'
+  Object.assign(lagTest, { writing: false, draft: undefined })
+}
+// Zu einem anderen Fehler am Abend passt die Messung vom Mittag nicht mehr.
+onBeforeUnmount(() => { if (!lagTest.shown) lagTest.report = undefined })
+function measureFirst() {
+  lagTest.draft = { ...form }
+  game.dialog = null
+  void startLagTest()
+}
 /** Bei Fehlern fragt das Formular genauer nach, im Ticket steht alles untereinander. */
 const description = computed(() => form.category !== 'BUG' ? form.text.trim() : [form.text.trim(), form.steps.trim() && `So kam es dazu:\n${form.steps.trim()}`,
   form.expected.trim() && `Das hätte ich erwartet:\n${form.expected.trim()}`].filter(Boolean).join('\n\n'))
@@ -76,6 +97,7 @@ async function create() {
   thread.value = result
   writing.value = false
   Object.assign(form, { subject: '', text: '', steps: '', expected: '', images: [] })
+  Object.assign(lagTest, { report: undefined, shown: false })
   await load()
 }
 
@@ -200,6 +222,7 @@ async function remove(player: number) {
       <label>Was hättest du erwartet? <textarea v-model="form.expected" class="input" rows="2" maxlength="600" /></label>
     </template>
     <PictureInput ref="formInput" v-model="form.images" :max="game.limits.ticketImages" :root="IMAGES" :upload="upload" />
+    <p v-if="form.category === 'BUG' && !lagTest.report" class="muted small">Ruckelt das Spiel? <button type="button" class="btn btn-small" :disabled="!!formInput?.loading" @click="measureFirst">Erst {{ TEST_S }} Sekunden messen</button></p>
     <div v-if="form.category === 'BUG'" class="players">
       <label class="check"><input v-model="form.withTech" type="checkbox" /> Angaben zu meinem Gerät mitschicken, damit das Team den Fehler schneller findet</label>
       <details v-if="form.withTech"><summary>Was wird mitgeschickt?</summary>
