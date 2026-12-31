@@ -14,7 +14,7 @@ Stand 2026-12-31.
 - **Nur zum Ansehen:** Fehlt dir das Recht zum Ändern, siehst du die Seite trotzdem. Knöpfe und Felder sind dann gesperrt oder ausgeblendet, und ein Hinweis nennt den Grund
 - **Es bleibt, wie es war:** Jeder Rang behält beim Update alles, was er bisher durfte. Weniger darf er erst, wenn der Owner das einstellt
 - **Teamkonten löschen:** Der Owner findet unter „Team und Rechte“ bei jedem Mitglied den Knopf „Konto löschen“. Das Konto ist danach mit allen Gebäuden und Fahrzeugen endgültig weg. Soll jemand nur aus dem Team und weiterspielen, wählst du beim Rang „Spieler (aus dem Team)“
-- **Instagram auch mit neuen Apps verbinden:** Meta gibt neuen Apps andere Zugangsschlüssel als früher, sie entstehen über „Unified login“. Das Spiel nimmt jetzt beide Arten an. Ein Schlüssel der neuen Art läuft meist nie ab, das steht dann auch auf der Seite. Die Anleitung unter „Server und KI“ → „Discord“ → „Instagram“ erklärt beide Wege
+- **Instagram auch mit neuen Apps verbinden:** Meta gibt neuen Apps andere Zugangsschlüssel als früher, sie entstehen über „Unified login“. Das Spiel nimmt jetzt beide Arten an. Ein Schlüssel der neuen Art läuft meist nie ab. Die Anleitung unter „Server und KI“ → „Discord“ → „Instagram“ erklärt beide Wege
 
 ## 0.126.0
 

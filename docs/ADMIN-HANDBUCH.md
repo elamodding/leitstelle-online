@@ -1376,12 +1376,11 @@ Instagram gibt Beiträge nur mit einem Zugangsschlüssel des eigenen Accounts he
    genügt nicht
 3. Klicke bei diesem Anwendungsfall auf „Anpassen“ und öffne links „API setup with Unified login“. Ältere Apps haben dort stattdessen
    „API setup with Instagram login“, beides geht
-4. Erzeuge den Schlüssel:
-   - **Unified login:** „Neue Konfiguration erstellen“, dann „Mit Vorlage erstellen“. Der Schlüssel läuft damit nie ab. Darunter den
-     Zugriffstoken erzeugen und dabei nur dein Instagram-Konto auswählen
+4. Trag den Account unter „App-Rollen“ als Instagram-Tester ein, nimm die Einladung in Instagram an und erzeuge dann den Schlüssel:
+   - **Unified login:** „Neue Konfiguration erstellen“, dann „Mit Vorlage erstellen“. Der Schlüssel läuft damit nie ab. Darunter
+     „Zugriffstokens generieren“ öffnen, dein Instagram-Konto hinzufügen und den Schlüssel erzeugen. Die Konfigurations-ID ist nicht der Schlüssel
    - **Instagram login:** unter „Generate access tokens“ deinen Account hinzufügen, die Anfrage in Instagram bestätigen und auf „Generate token“
-     klicken. Die Berechtigung `instagram_business_basic` genügt. Meldet Meta eine fehlende Rolle, trag den Account zuerst unter „App-Rollen“ als
-     Instagram-Tester ein und nimm die Einladung in Instagram an
+     klicken. Die Berechtigung `instagram_business_basic` genügt.
 
    Eine Prüfung durch Meta ist für den eigenen Account nicht nötig, die App darf unveröffentlicht bleiben
 5. Füge den Schlüssel unter „Server und KI“ → „Discord“ → „Instagram“ ein und klicke auf „Prüfen und verbinden“
