@@ -50,6 +50,9 @@ Das Fahrzeug braucht Personal auf der Wache, manche brauchen Ausbildungen. Auf e
 ## Wie bekomme ich Personal? Personalwerbung, Werbeaktion | Personal | Wie bekomme ich Personal?
 Öffne die Wache und starte unter „Personal“ eine Werbeaktion. Sie läuft 12, 24 oder 36 Stunden, ein Schritt dauert {campaigns.stepHours} Stunden und kostet {campaigns.costPerDay} Credits je Stärke. Bei ehrenamtlichen Wachen schreibst du einen eigenen Text, der bewertet wird, oder lässt die Aktion für {campaigns.planCostPerDay} Credits je Schritt und Stärke planen. Der Booster „Personalgewinnung“ halbiert die Zeit und verdoppelt die Zahl der Leute.
 
+## Personal verlegen, auf eine andere Wache versetzen, verschieben, Bearbeitungsgebühr | Personal | Wie verlege ich Personal auf eine andere Wache?
+Öffne die Wache, wähle unter „Personal“ die Leute aus und drücke auf „Personal verlegen“. Wähle die neue Wache und ein Fahrzeug, das sie hinbringt. Beide Wachen müssen zur selben Organisation gehören, und auf der neuen muss Platz sein. Eine weitere Person fährt und kommt mit dem Fahrzeug zurück, so lange ist es nicht alarmierbar. Das kostet {staff.moveFee} Credits Bearbeitungsgebühr je Person. Das Grundpersonal muss auf der alten Wache bleiben.
+
 ## Wie bilde ich Personal aus? Lehrgang, Schule, Ausbildung | Personal | Wie bilde ich Personal aus?
 Lehrgänge gibt es in den Schulen: Feuerwehrschule, Rettungsdienstschule, Polizeischule, Katastrophenschutzschule (THW) und weitere. Baue eine eigene, nutze die deines Verbunds oder eine Globale Schule unter „Wachen“, „Schulen“. Wähle Lehrgang und Leute, ein Fahrzeug bringt sie hin und wieder zurück. Ein Lehrgang dauert höchstens 12 Stunden. Alle offenen Lehrgänge des Verbunds stehen im Verbandsmenü unter „Lehrgänge“.
 

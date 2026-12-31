@@ -2,6 +2,11 @@
 
 Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 
+## 0.131.0
+
+- **Personal verlegen:** Die Bearbeitungsgebühr je Person stellst du unter „Wirtschaft“ → „Kosten“ ein (Vorgabe 150 Credits). Abschalten lässt sich die Funktion unter „System“ → „Funktionen“
+- Eine Datenbankmigration gibt es nicht
+
 ## 0.130.0
 
 - **Bagger und Stapler auf Tieflader:** Der Server stellt Kettenbagger, Schreitbagger und Geländestapler der Spieler nach dem Update von selbst um, jedes, sobald es auf seiner Wache steht. Alle fünf Minuten schaut er nach

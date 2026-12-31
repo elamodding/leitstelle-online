@@ -559,7 +559,7 @@ public class VehicleService implements JobHandler, ApplicationRunner {
     }
 
     /** Geliehenes gehört einem anderen Spieler. Verkaufen, verlegen und umbauen darf es nur er. */
-    void requireNotLent(long vehicleId) {
+    public void requireNotLent(long vehicleId) {
         if (db.sql("SELECT EXISTS (SELECT 1 FROM vehicle_loans WHERE vehicle_id = :id)").param("id", vehicleId).query(Boolean.class).single()) {
             throw ApiException.conflict("Dieses Fahrzeug ist nur geliehen.");
         }

@@ -38,6 +38,14 @@ class PersonnelController {
                           Set<@NotNull(message = "Ungültige Person.") Long> ids) {
     }
 
+    /** @param fee Gebühr, die der Spieler gesehen und bestätigt hat */
+    record MoveRequest(@NotEmpty(message = "Bitte wähle mindestens eine Person aus.")
+                       @Size(max = 200, message = "Das sind zu viele Personen auf einmal.")
+                       Set<@NotNull(message = "Ungültige Person.") Long> ids,
+                       @NotNull(message = "Das Fahrzeug fehlt.") Long vehicleId,
+                       @NotNull(message = "Die Wache fehlt.") Long targetId, @Min(0) long fee) {
+    }
+
     record GrantRequest(@Min(value = 1, message = "Bitte gib mindestens eine Person an.")
                         @Max(value = 200, message = "Das sind zu viele Personen auf einmal.") int count,
                         @NotNull(message = "Die Ausbildungen fehlen.") @Size(max = 100, message = "Das sind zu viele Ausbildungen.")
@@ -93,15 +101,17 @@ class PersonnelController {
     private final PersonnelService personnel;
     private final CourseService courses;
     private final ShiftService shifts;
+    private final StaffMoves moves;
     private final StandbyLeaders standby;
     private final VehicleService vehicles;
 
-    PersonnelController(PersonnelService personnel, CourseService courses, ShiftService shifts, VehicleService vehicles, StandbyLeaders standby) {
+    PersonnelController(PersonnelService personnel, CourseService courses, ShiftService shifts, VehicleService vehicles, StandbyLeaders standby, StaffMoves moves) {
         this.standby = standby;
         this.vehicles = vehicles;
         this.personnel = personnel;
         this.courses = courses;
         this.shifts = shifts;
+        this.moves = moves;
     }
 
     @GetMapping("/personnel")
@@ -114,6 +124,12 @@ class PersonnelController {
     void dismiss(@AuthenticationPrincipal SessionUser user, @PathVariable long id,
                  @Valid @RequestBody DismissRequest body) {
         personnel.dismiss(user.id(), id, body.ids);
+    }
+
+    @PostMapping("/buildings/{id}/personnel/move")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void move(@AuthenticationPrincipal SessionUser user, @PathVariable long id, @Valid @RequestBody MoveRequest body) {
+        moves.start(user.id(), id, body.targetId, body.vehicleId, body.ids, body.fee);
     }
 
     /** Nur für Social-Media-Accounts. */

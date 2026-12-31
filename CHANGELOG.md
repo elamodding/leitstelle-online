@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.131.0
+
+Du kannst Personal jetzt von einer Wache auf eine andere verlegen.
+
+Stand 2026-12-31.
+
+### Für Spieler
+
+- **Personal verlegen:** Hat eine Wache zu viele Leute und eine andere zu wenige, musst du niemanden mehr entlassen und neu anwerben. Öffne die Wache, wähle unter „Personal“ die Leute aus und drücke auf „Personal verlegen“. Dann suchst du die neue Wache und ein Fahrzeug aus, das sie hinbringt. Ausbildungen und Erfahrung nehmen alle mit
+- **Das Fahrzeug fährt wirklich hin:** Du siehst es auf der Karte. Eine weitere Person sitzt am Steuer, setzt die anderen an der neuen Wache ab und fährt wieder zurück. Mitfahren kann also eine Person weniger, als das Fahrzeug Plätze hat. Bis es zurück ist, steht es auf Status 6 und lässt sich nicht alarmieren
+- **Bearbeitungsgebühr:** Ein bisschen Papierkram gehört dazu. Das Verlegen kostet 150 Credits je Person, den Betrag siehst du vor der Abfahrt
+- **Das ist zu beachten:** Beide Wachen gehören zur selben Organisation, die neue ist fertig gebaut und hat Platz für die Leute. Auf der alten Wache bleibt mindestens das Grundpersonal mit seinen Ausbildungen. Wer gerade im Einsatz oder in einem Lehrgang ist, kann nicht wechseln. Sind die Leute angekommen, besetzen sie auf einer hauptamtlichen Wache gleich Fahrzeuge, denen jemand fehlt. Wechselt jemand von einer ehrenamtlichen auf eine hauptamtliche Wache, bekommt er dort Gehalt
+
 ## 0.130.0
 
 Bagger und Stapler des THW fahren nicht mehr selbst zum Einsatz, ein Lkw bringt sie auf dem Tieflader hin.

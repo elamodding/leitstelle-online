@@ -123,10 +123,25 @@ public class PersonnelRepository {
                 .param("vehicle", vehicleId).param("ids", ids).update();
     }
 
+    /** Fährt zu einer anderen Wache mit und gehört ab sofort dorthin, eingeteilt ist es dort noch nirgends. */
+    void transfer(Collection<Long> ids, long buildingId, long vehicleId) {
+        db.sql("UPDATE personnel SET building_id = :building, vehicle_id = NULL, trip_vehicle_id = :vehicle WHERE id IN (:ids)")
+                .param("building", buildingId).param("vehicle", vehicleId).param("ids", ids).update();
+    }
+
+    /** Wer zu dieser Wache gehört, steigt aus. */
+    void alightAt(long vehicleId, long buildingId) {
+        db.sql("UPDATE personnel SET trip_vehicle_id = NULL WHERE trip_vehicle_id = :vehicle AND building_id = :building")
+                .param("vehicle", vehicleId).param("building", buildingId).update();
+    }
+
+    List<Member> aboard(long vehicleId) {
+        return db.sql(SELECT + "WHERE p.trip_vehicle_id = :id ORDER BY p.id").param("id", vehicleId).query(this::map).list();
+    }
+
     /** Alle steigen aus. @return wer mitgefahren ist */
     List<Member> alight(long vehicleId) {
-        List<Member> aboard = db.sql(SELECT + "WHERE p.trip_vehicle_id = :id ORDER BY p.id").param("id", vehicleId)
-                .query(this::map).list();
+        List<Member> aboard = aboard(vehicleId);
         db.sql("UPDATE personnel SET trip_vehicle_id = NULL WHERE trip_vehicle_id = :id").param("id", vehicleId).update();
         return aboard;
     }

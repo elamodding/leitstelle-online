@@ -615,6 +615,10 @@ public class BuildingService {
                 .query(Boolean.class).single()) {
             throw ApiException.conflict("Hier wird gerade ein Fahrzeug umgerüstet. Warte, bis es fertig ist, oder brich die Umrüstung ab.");
         }
+        if (db.sql("SELECT EXISTS (SELECT 1 FROM personnel p JOIN vehicles v ON v.id = p.trip_vehicle_id WHERE p.building_id = :id AND v.building_id <> :id)").param("id", id)
+                .query(Boolean.class).single()) {
+            throw ApiException.conflict("Hierher ist gerade Personal von einer anderen Wache unterwegs. Warte, bis es angekommen ist.");
+        }
         if (db.sql("SELECT EXISTS (SELECT 1 FROM mission_persons WHERE building_id = :id "
                 + "AND state IN ('TRANSPORT', 'HANDOVER'))").param("id", id).query(Boolean.class).single()) {
             throw ApiException.conflict("Es sind noch Transporte dorthin unterwegs.");

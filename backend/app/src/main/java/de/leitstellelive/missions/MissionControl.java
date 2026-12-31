@@ -209,7 +209,8 @@ public class MissionControl {
     @Transactional
     public void reset(long vehicleId) {
         // Auf der Schulfahrt gilt wie beim Ende des Lehrgangs: erst die Wache, dann das Fahrzeug.
-        vehicles.find(vehicleId).filter(Vehicle::schoolTrip).ifPresent(v -> buildings.lock(v.buildingId()));
+        vehicles.find(vehicleId).filter(Vehicle::schoolTrip).ifPresent(v ->
+                Stream.of(v.buildingId(), v.movingTo()).filter(Objects::nonNull).sorted().forEach(buildings::lock));
         Detached detached = detach(vehicleId);
         Vehicle vehicle = detached.vehicle;
         service.dropNext(vehicle);

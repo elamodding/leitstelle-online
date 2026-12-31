@@ -406,6 +406,9 @@ export const api = {
   personnel: () => request<Member[]>('GET', '/api/v1/personnel'),
   dismiss: (buildingId: number, ids: number[]) =>
     request<void>('POST', `/api/v1/buildings/${buildingId}/personnel/dismiss`, { ids }),
+  /** `fee` ist die angezeigte Gebühr, hat sie sich geändert, lehnt der Server ab. */
+  moveStaff: (buildingId: number, move: { ids: number[]; vehicleId: number; targetId: number; fee: number }) =>
+    request<void>('POST', `/api/v1/buildings/${buildingId}/personnel/move`, move),
   /** Ohne Antwort, wenn die Schule einem anderen Mitglied gehört. */
   startCourse: (schoolId: number, course: { training: string; ids: number[]; vehicleIds: number[]; waitMinutes: number; shared: boolean; fee?: number } & Follow) =>
     request<Building | undefined>('POST', `/api/v1/buildings/${schoolId}/courses`, course),

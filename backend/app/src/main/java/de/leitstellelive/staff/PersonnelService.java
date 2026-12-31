@@ -29,6 +29,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.context.ApplicationEventPublisher;
@@ -215,13 +216,18 @@ public class PersonnelService implements ApplicationRunner {
             refreshVolunteers(building.id());
             buildings.changed(building);
         } else if (joined > 0) {
-            vehicles.ofBuilding(building.id()).stream().filter(v -> v.atStation() && !v.outOfService()
-                            && (v.status() == 6 && !v.offDuty() && v.refitUntil() == null || v.crew() < catalog.vehicleType(v.typeId(), v.drone()).minCrew()
-                            || !catalog.vehicleType(v.typeId(), v.drone()).canRespond(v.crew(), v.trainings())))
-                    .forEach(v -> crewNew(v.id()));
+            fillGaps(building.id());
             buildings.changed(building);
         }
         return joined;
+    }
+
+    /** Besetzt mit freien Leuten die Fahrzeuge einer hauptamtlichen Wache, denen jemand fehlt. */
+    private void fillGaps(long buildingId) {
+        vehicles.ofBuilding(buildingId).stream().filter(v -> v.atStation() && !v.outOfService()
+                        && (v.status() == 6 && !v.offDuty() && v.refitUntil() == null || v.crew() < catalog.vehicleType(v.typeId(), v.drone()).minCrew()
+                        || !catalog.vehicleType(v.typeId(), v.drone()).canRespond(v.crew(), v.trainings())))
+                .forEach(v -> crewNew(v.id()));
     }
 
     /** Personal für Videos und Bilder: Social-Media-Accounts holen es sich selbst auf eine eigene Wache. */
@@ -315,17 +321,27 @@ public class PersonnelService implements ApplicationRunner {
         Building building = lockOwn(userId, buildingId);
         List<Member> members = members(buildingId, ids);
         if (members.stream().anyMatch(Member::isAway)) {
-            throw ApiException.conflict("Teilnehmer eines Lehrgangs kannst du nicht entlassen.");
+            throw ApiException.conflict("Wer in einem Lehrgang oder unterwegs ist, den kannst du nicht entlassen.");
         }
+        requireRest(building, members);
+        List<Vehicle> affected = lockAtStation(members, Set.of());
+        personnel.delete(ids);
+        affected.forEach(v -> refresh(v.id()));
+        refreshVolunteers(buildingId);
+        events.publishEvent(new BuildingChanged(userId, buildingId));
+    }
+
+    /** Bleibt ohne diese Personen genug Personal auf der Wache? */
+    void requireRest(Building building, List<Member> members) {
         List<Staff> basic = catalog.buildingType(building.typeId()).capacity().staff();
         int minimum = basic.stream().mapToInt(Staff::count).sum();
         if (building.personnel() - members.size() < minimum) {
             throw ApiException.conflict("Mindestens " + minimum + " Personen müssen auf dieser Wache bleiben.");
         }
-        List<Catalog.TrainingNeed> starters = vehicles.ofBuilding(buildingId).stream()
+        List<Catalog.TrainingNeed> starters = vehicles.ofBuilding(building.id()).stream()
                 .map(v -> catalog.vehicleType(v.typeId())).filter(VehicleType::isStarter)
                 .flatMap(t -> t.requiredTrainings().stream()).toList();
-        Map<String, Integer> present = countTrainings(personnel.ofBuilding(buildingId));
+        Map<String, Integer> present = countTrainings(personnel.ofBuilding(building.id()));
         countTrainings(members).forEach((key, leaving) -> {
             int needed = Math.max(
                     basic.stream().filter(s -> s.trainings().contains(key)).mapToInt(Staff::count).sum(),
@@ -335,11 +351,6 @@ public class PersonnelService implements ApplicationRunner {
                         + catalog.trainingName(key) + ".");
             }
         });
-        List<Vehicle> affected = lockAtStation(members, Set.of());
-        personnel.delete(ids);
-        affected.forEach(v -> refresh(v.id()));
-        refreshVolunteers(buildingId);
-        events.publishEvent(new BuildingChanged(userId, buildingId));
     }
 
     /** Legt die Besatzung fest. Wer nicht in {@code ids} steht, gehört danach nicht mehr zum Fahrzeug. */
@@ -632,7 +643,10 @@ public class PersonnelService implements ApplicationRunner {
     /** Zurück vom Lehrgang: Fahrzeug und Mitfahrer sind wieder auf der Wache. */
     @Transactional
     public void backFromSchool(long vehicleId) {
-        buildings.lock(vehicles.find(vehicleId).orElseThrow().buildingId());
+        Vehicle known = vehicles.find(vehicleId).orElseThrow();
+        // Bricht das Team eine Fahrt mit Personal für eine andere Wache ab, ist es trotzdem dort.
+        Set<Long> others = known.movingTo() == null ? Set.of() : Set.of(known.movingTo());
+        Stream.concat(Stream.of(known.buildingId()), others.stream()).sorted().forEach(buildings::lock);
         Vehicle vehicle = vehicles.lock(vehicleId).orElseThrow();
         if (!vehicle.schoolTrip()) {
             return;
@@ -648,6 +662,17 @@ public class PersonnelService implements ApplicationRunner {
         crewWaiting(vehicle.buildingId());
         events.publishEvent(new VehicleChanged(vehicle.userId(), vehicleId));
         events.publishEvent(new BuildingChanged(vehicle.userId(), vehicle.buildingId()));
+        others.forEach(id -> joined(vehicle.userId(), id));
+    }
+
+    /** Auf dieser Wache ist jemand dazugekommen. Sie ist schon gesperrt. */
+    void joined(long userId, long buildingId) {
+        if (volunteers.isVolunteer(buildingId)) {
+            refreshVolunteers(buildingId);
+        } else {
+            fillGaps(buildingId);
+        }
+        events.publishEvent(new BuildingChanged(userId, buildingId));
     }
 
     /** Sperrt die Fahrzeuge dieser Personen und die übrigen genannten in fester Reihenfolge und verlangt, dass sie auf der Wache stehen. */
