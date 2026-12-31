@@ -348,6 +348,9 @@ final class FakeDiscord implements AutoCloseable {
                 list.removeIf(m -> gone.contains(m.get("id").asText()));
                 return null;
             }
+            if (method.equals("PATCH") && parts[1].equals(mute)) {
+                return mapper.createObjectNode().put("message", "Missing Permissions").put("code", 50013);
+            }
             if (method.equals("PATCH")) {
                 JsonNode change = body.startsWith("{") ? mapper.readTree(body) : mapper.createObjectNode();
                 list.stream().filter(m -> m.get("id").asText().equals(parts[3]) && change.has("components")).forEach(m -> m.set("components", change.get("components")));

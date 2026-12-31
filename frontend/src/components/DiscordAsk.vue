@@ -57,7 +57,7 @@ const GAINS = ['Deine Rolle passt sich deinem Rang an', 'Gewinnspiele, Quiz und 
           <button class="btn btn-quiet" @click="emit('close')">Später</button>
         </div>
         <p class="muted">Du musst zuerst auf unserem Server sein. Verknüpfen geht auch jederzeit in den Einstellungen.</p>
-        <WeeklyCode v-if="weekly && !weekly.redeemed" class="weekly" />
+        <WeeklyCode v-if="weekly && !weekly.redeemed" asking class="weekly" />
       </div>
     </div>
   </BaseDialog>

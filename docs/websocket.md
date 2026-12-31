@@ -97,7 +97,7 @@ dann aktuellen Datensatz.
 | `deck.command` | persönlich | `{ "tab", "action", "value" }`: Tastendruck am [Stream Deck](api.md#stream-deck). Nur das Fenster mit dieser Kennung führt ihn aus |
 | `maintenance` | `/topic/global` | `{ "enabled": true }` |
 | `catalog.changed` | `/topic/global` | `{}`; Inhalte geändert, Snapshot neu laden |
-| `world.changed` | `/topic/global` | `{}`; [`GET /api/v1/world`](api.md#get-apiv1world) neu laden |
+| `world.changed` | `/topic/global`, nach dem Verknüpfen mit Discord oder dem Lösen persönlich | `{}`; [`GET /api/v1/world`](api.md#get-apiv1world) neu laden |
 
 `world.changed` folgt auf geänderte Spieleinstellungen, Ränge, Textlisten, Ankündigungen, Neuigkeiten, Events, besondere
 Belohnungen und Wartungspläne, auf Booster für alle Spieler, auf einen neuen Wochencode auf Discord, auch wenn ein Event oder eine Ankündigung zeitgesteuert beginnt oder endet. Der Inhalt hängt vom

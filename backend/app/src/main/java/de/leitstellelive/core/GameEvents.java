@@ -93,6 +93,10 @@ public final class GameEvents {
     public record ApplicationChanged(long userId) {
     }
 
+    /** Das Spielkonto ist jetzt mit Discord verknüpft oder nicht mehr. */
+    public record DiscordLinkChanged(long userId) {
+    }
+
     /** Eine globale Schule ist neu, geändert oder abgerissen, oder jemand hat sich an- oder abgemeldet. */
     public record GlobalSchoolChanged(long schoolId) {
     }

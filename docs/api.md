@@ -586,7 +586,7 @@ Der Teil `world` des Snapshots allein, zum Nachladen nach [`world.changed`](webs
 | `majorTemplates` | startbare [Großlagen](#großlagen) (auch ohne Verbund gefüllt) |
 | `events` | laufende [Events](#events) und beendete mit noch abholbarer Belohnung |
 | `rewards` | [Belohnungen und Booster](#belohnungen-und-booster) des Spielers |
-| `discord` | was Discord dem Spieler gerade bringt, fehlt ohne etwas: `open` (kann sein Konto verknüpfen und hat es noch nicht), `reward` (Credits dafür), `invite` (Link zum Server), `code` mit `id`, `credits`, `redeemed`, `nextAt` und `linkedOnly`. Den Wochencode selbst nennt die API nicht |
+| `discord` | was Discord dem Spieler gerade bringt, fehlt ohne etwas: `open` (kann sein Konto verknüpfen und hat es noch nicht), `reward` (Credits dafür), `invite` (Link zum Server), `code` mit `id`, `credits`, `redeemed`, `nextAt` und `locked` (dieser Spieler muss dafür erst sein Konto verknüpfen, auch wenn das mit `open` = `false` gerade nicht geht). Den Wochencode selbst nennt die API nicht |
 | `banners` | laufende Ankündigungen für diesen Spieler, Warnungen zuerst; `level` `INFO` oder `WARNING` |
 | `maintenanceAt` | geplanter Beginn einer Wartung, sonst fehlt das Feld |
 | `newsAt` | letzte Veröffentlichung einer [Neuigkeit](#neuigkeiten) |

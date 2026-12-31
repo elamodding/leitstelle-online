@@ -2,6 +2,13 @@
 
 Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 
+## 0.123.2
+
+- **Wochencode nur mit Verknüpfung:** Nach dem Update nimmt das Spiel Wochencodes nur noch von Konten an, die mit Discord verknüpft sind, auch den laufenden. Den Haken „Nur mit verknüpftem Discord-Konto einlösen“ setzt das Update für euch. Ihr findet ihn unter „Server und KI“ → „Discord“ → „Wochencode“
+- **Nachricht auf Discord:** Der Bot ergänzt den Hinweis in der Nachricht zum laufenden Code, ohne noch einmal jemanden zu benachrichtigen
+- **Schon eingelöste Codes** bleiben gültig, niemand verliert Credits
+- **Migration V190** läuft automatisch
+
 ## 0.123.1
 
 - **Ankündigung globaler Lagen:** Der Bot meldet jede geplante Lage einmal im Kanal der Großschadenslagen, sobald ihre Vorlaufzeit beginnt („Bereitstellungsraum so viele Stunden vor Beginn offen“ in den Spieleinstellungen). Bisher meldete er nur das erste Öffnen eines Raums. Ein Raum, der dauerhaft steht und für mehrere Lagen dient, blieb deshalb stumm. Im Spiel öffnet sich dazu ein Fenster. Ohne Vorlaufzeit (0 Stunden) oder ohne Raum gibt es wie bisher nur die Meldung zum Beginn

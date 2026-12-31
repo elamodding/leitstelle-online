@@ -2809,7 +2809,7 @@ export interface DiscordOffer {
   /** Link zum Server, leer ohne. */
   invite: string
   /** Der geltende Wochencode. Wie er lautet, steht nur auf Discord. */
-  code?: { id: number; credits: number; redeemed: boolean; nextAt: string; linkedOnly: boolean }
+  code?: { id: number; credits: number; redeemed: boolean; nextAt: string; /** Erst nach dem Verknüpfen einlösbar */ locked: boolean }
 }
 
 export interface DiscordCode { code: string; expiresAt: string }

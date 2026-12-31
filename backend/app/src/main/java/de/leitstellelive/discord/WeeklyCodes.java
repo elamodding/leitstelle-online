@@ -24,7 +24,10 @@ import net.dv8tion.jda.api.components.actionrow.ActionRow;
 import net.dv8tion.jda.api.components.buttons.Button;
 import net.dv8tion.jda.api.entities.Guild;
 import net.dv8tion.jda.api.entities.Message;
+import net.dv8tion.jda.api.entities.MessageEmbed;
 import net.dv8tion.jda.api.entities.channel.middleman.StandardGuildMessageChannel;
+import net.dv8tion.jda.api.exceptions.ErrorResponseException;
+import net.dv8tion.jda.api.requests.ErrorResponse;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
@@ -44,11 +47,11 @@ public class WeeklyCodes {
     /**
      * Der geltende Code, wie ihn ein Spieler sieht. Den Code selbst verrät das Spiel nicht.
      *
-     * @param redeemed   der Spieler hat ihn schon eingelöst
-     * @param nextAt     dann kommt voraussichtlich der nächste
-     * @param linkedOnly einlösen kann ihn nur, wer sein Konto verknüpft hat
+     * @param redeemed der Spieler hat ihn schon eingelöst
+     * @param nextAt   dann kommt voraussichtlich der nächste
+     * @param locked   dieser Spieler muss dafür erst sein Konto verknüpfen
      */
-    public record Offer(long id, long credits, boolean redeemed, Instant nextAt, boolean linkedOnly) {
+    public record Offer(long id, long credits, boolean redeemed, Instant nextAt, boolean locked) {
     }
 
     /** @param postedAt fehlt, solange der Code noch nicht auf Discord steht */
@@ -63,7 +66,8 @@ public class WeeklyCodes {
     public record State(Instant nextAt, String hint, List<Entry> codes) {
     }
 
-    private record Code(long id, String code, long credits, Instant createdAt, Long channelId, Long messageId) {
+    /** @param linkedOnly steht so in der Nachricht auf Discord */
+    private record Code(long id, String code, long credits, Instant createdAt, Long channelId, Long messageId, boolean linkedOnly) {
     }
 
     static final String NAME = "🔑┃wochencode";
@@ -116,6 +120,7 @@ public class WeeklyCodes {
             Optional<Code> current = current();
             // Ohne den Kanal, in dem er stand, könnte ihn niemand mehr nachlesen. Dann kommt gleich ein neuer.
             if (current.isPresent() && guild.getGuildChannelById(current.get().channelId) != null && Instant.now().isBefore(next(current.get().createdAt, rules))) {
+                refresh(guild, current.get(), rules);
                 return;
             }
             StandardGuildMessageChannel channel = channel(guild);
@@ -172,12 +177,11 @@ public class WeeklyCodes {
         Code code = db.sql("SELECT * FROM weekly_codes WHERE message_id IS NULL ORDER BY id DESC LIMIT 1").query(Code.class).optional().orElseGet(this::create);
         Instant now = Instant.now();
         Message message = channel.sendMessage(clips.mention(channel.getGuild(), rules.ping()))
-                .addEmbeds(DiscordEmbeds.of(channel.getJDA().getSelfUser(), settings.options().rgb()).setTitle("🎁 Der neue Wochencode ist da!")
-                        .setDescription(text(code.code, rules, now)).build())
+                .addEmbeds(announcement(channel.getGuild(), text(code.code, rules.credits(), rules, now)))
                 .addComponents(buttons(code.code).stream().map(b -> ActionRow.of(b)).toList())
                 .setAllowedMentions(Set.of(Message.MentionType.ROLE, Message.MentionType.EVERYONE, Message.MentionType.HERE)).complete();
-        db.sql("UPDATE weekly_codes SET credits = :credits, created_at = now(), channel_id = :channel, message_id = :message WHERE id = :id")
-                .param("credits", rules.credits()).param("channel", channel.getIdLong()).param("message", message.getIdLong()).param("id", code.id).update();
+        db.sql("UPDATE weekly_codes SET credits = :credits, linked_only = :linked, created_at = now(), channel_id = :channel, message_id = :message WHERE id = :id")
+                .param("credits", rules.credits()).param("linked", rules.linkedOnly()).param("channel", channel.getIdLong()).param("message", message.getIdLong()).param("id", code.id).update();
         // Alle Spieler sehen gleich den Hinweis, dass ein neuer Code bereitliegt.
         events.publishEvent(new WorldChanged());
         before.ifPresent(old -> expire(channel.getGuild(), old));
@@ -197,13 +201,14 @@ public class WeeklyCodes {
         }
     }
 
-    private String text(String code, WeeklyCode rules, Instant now) {
+    private String text(String code, long credits, WeeklyCode rules, Instant posted) {
         long bonus = game.getLong(DiscordLinks.REWARD);
         return "**Exklusiv für euch:** Diesen Code gibt es nur hier auf unserem Discord, nirgendwo sonst.\n\n# `" + code + "`\n\n"
-                + "💰 **" + number(rules.credits()) + " Credits** auf dein Konto, einmal je Spieler\n"
+                + "💰 **" + number(credits) + " Credits** auf dein Konto, einmal je Spieler\n"
                 + "⌨️ Im Spiel oben auf den Hinweis klicken oder unter „Belohnungen“ → „Boni“ eingeben\n"
-                + "⏰ Gilt, bis hier der nächste Code steht, voraussichtlich <t:" + next(now, rules).getEpochSecond() + ":F>"
-                + (rules.linkedOnly() ? "\n🔗 Dafür muss dein Spielkonto mit Discord verknüpft sein" : "")
+                + "⏰ Gilt, bis hier der nächste Code steht, voraussichtlich <t:" + next(posted, rules).getEpochSecond() + ":F>"
+                + (rules.linkedOnly() ? "\n🔗 **Nur mit Verknüpfung:** Dein Spielkonto muss mit Discord verknüpft sein"
+                        + (links.on() ? ". Hol dir dazu im Spiel unter „Einstellungen“ → „Konto“ einen Code und gib ihn hier mit `/verknuepfen` ein" : "") : "")
                 + (bonus > 0 && links.on() ? "\n\nNoch nicht verknüpft? Dafür gibt es einmalig **" + number(bonus) + " Credits** obendrauf." : "");
     }
 
@@ -211,6 +216,28 @@ public class WeeklyCodes {
         List<Button> buttons = new ArrayList<>();
         address.url().ifPresent(url -> buttons.add(Button.link(url.replaceFirst("/+$", "") + "/?wochencode=" + code, "Im Spiel einlösen")));
         return buttons;
+    }
+
+    /** Gilt die Pflicht zum Verknüpfen seit Kurzem oder nicht mehr, steht das auch in der Nachricht, die schon auf Discord ist. */
+    private void refresh(Guild guild, Code code, WeeklyCode rules) {
+        StandardGuildMessageChannel channel = guild.getChannelById(StandardGuildMessageChannel.class, code.channelId);
+        if (code.linkedOnly == rules.linkedOnly() || channel == null) {
+            return;
+        }
+        try {
+            channel.editMessageEmbedsById(code.messageId, announcement(guild, text(code.code, code.credits, rules, code.createdAt))).complete();
+        } catch (ErrorResponseException e) {
+            if (e.getErrorResponse() != ErrorResponse.UNKNOWN_MESSAGE) {
+                LOG.warn("Wochencode nicht geändert, der Bot versucht es gleich noch einmal: {}", e.getMessage());
+                return;
+            }
+            // Gelöscht: Da ist nichts mehr zu ändern.
+        }
+        db.sql("UPDATE weekly_codes SET linked_only = :linked WHERE id = :id").param("linked", rules.linkedOnly()).param("id", code.id).update();
+    }
+
+    private MessageEmbed announcement(Guild guild, String text) {
+        return DiscordEmbeds.of(guild.getSelfMember().getUser(), settings.options().rgb()).setTitle("🎁 Der neue Wochencode ist da!").setDescription(text).build();
     }
 
     private void expire(Guild guild, Code old) {
@@ -244,7 +271,7 @@ public class WeeklyCodes {
 
     /** Was der Spieler zurzeit einlösen kann, {@code null} ohne gültigen Code. */
     Offer offer(WeeklyCode rules, long userId) {
-        return !rules.on() ? null : current().map(c -> new Offer(c.id, c.credits, used(c.id, userId), next(c.createdAt, rules), rules.linkedOnly())).orElse(null);
+        return !rules.on() ? null : current().map(c -> new Offer(c.id, c.credits, used(c.id, userId), next(c.createdAt, rules), rules.linkedOnly() && links.ofUser(userId).isEmpty())).orElse(null);
     }
 
     private boolean used(long codeId, long userId) {
@@ -275,7 +302,7 @@ public class WeeklyCodes {
             throw old ? ApiException.conflict("Dieser Code ist abgelaufen. Der neue steht schon auf unserem Discord.")
                     : ApiException.badRequest("Diesen Code gibt es nicht. Schau noch einmal auf Discord im Kanal „wochencode“ nach.");
         }
-        String member = rules.linkedOnly() ? links.ofUser(userId).map(DiscordLinks.Link::discordId).orElse(null) : null;
+        String member = links.ofUser(userId).map(DiscordLinks.Link::discordId).orElse(null);
         if (rules.linkedOnly() && member == null) {
             throw ApiException.conflict("Verknüpfe zuerst dein Spielkonto mit Discord, dann kannst du den Code einlösen.");
         }

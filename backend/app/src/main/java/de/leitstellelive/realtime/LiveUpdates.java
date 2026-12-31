@@ -78,6 +78,7 @@ import de.leitstellelive.admin.AdminAccess;
 import de.leitstellelive.admin.Permission;
 import de.leitstellelive.core.GameEvents.ApplicationChanged;
 import de.leitstellelive.core.GameEvents.ApplicationReceived;
+import de.leitstellelive.core.GameEvents.DiscordLinkChanged;
 import de.leitstellelive.core.GameEvents.ModerationWaiting;
 import de.leitstellelive.moderation.ModerationNews;
 import de.leitstellelive.users.InboxService;
@@ -636,6 +637,12 @@ class LiveUpdates {
     @TransactionalEventListener(fallbackExecution = true)
     void on(WorldChanged e) {
         messaging.convertAndSend("/topic/global", new Envelope("world.changed", Sql.now(), Map.of()));
+    }
+
+    /** Das Verknüpfen kann auf Discord geschehen, während das Spiel offen ist. */
+    @TransactionalEventListener(fallbackExecution = true)
+    void on(DiscordLinkChanged e) {
+        send(e.userId(), "world.changed", Map.of());
     }
 
     @TransactionalEventListener(fallbackExecution = true)
