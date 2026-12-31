@@ -110,7 +110,11 @@ class DeviceDataTest extends AdminFixtures {
         assertThat(admin.post(path + "/question", null).status()).as("schon unterwegs").isEqualTo(409);
         JsonNode question = player.send("POST", PATH + "/question", null, true).body();
         assertThat(question.get("ask").asBoolean() && question.get("team").asBoolean()).isTrue();
+        assertThat(admin.get(path).body().hasNonNull("requestedAt")).as("noch nicht gezeigt").isTrue();
+        assertThat(asks(player)).as("bleibt offen, bis das Fenster da war").isTrue();
+        ok(player.post(PATH + "/question/shown", null));
         assertThat(asks(player)).isFalse();
+        assertThat(player.post(PATH + "/question?team=true", null).body().get("ask").asBoolean()).isFalse();
         JsonNode seen = admin.get(path).body();
         assertThat(seen.hasNonNull("requestedAt")).isFalse();
         assertThat(seen.hasNonNull("askedAt")).isTrue();
@@ -119,7 +123,8 @@ class DeviceDataTest extends AdminFixtures {
         assertThat(admin.get(path).body().hasNonNull("askedAt")).isFalse();
         ok(admin.post(path + "/question", null));
         assertThat(admin.get(path).body().get("allowed").asBoolean()).as("bis dahin gilt das Nein").isFalse();
-        assertThat(asks(player)).isTrue();
+        assertThat(player.post(PATH + "/question?team=true", null).body().get("ask").asBoolean()).isTrue();
+        ok(player.post(PATH + "/question/shown", null));
         assertThat(report(player, UUID.randomUUID(), device("Testkarte", 60)).status()).isEqualTo(409);
         ok(admin.post(path + "/question", null));
         ok(answer(player, true));

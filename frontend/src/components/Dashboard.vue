@@ -191,8 +191,8 @@ watch([() => setup.value || game.me?.settings.tutorial || game.me?.practice || g
 
 /** Höchstens eine Frage je Öffnen der Seite: nach technischen Daten, einem Creator-Code oder Discord. Ob und wie oft, zählt der Server. */
 const question = ref<{ kind: 'deviceAsk'; team: boolean } | { kind: 'creatorAsk' | 'discordAsk' }>()
-async function askDevice() {
-  const reply = game.has('deviceData') ? await api.askDevice().catch(() => undefined) : undefined
+async function askDevice(onlyTeam = false) {
+  const reply = game.has('deviceData') ? await api.askDevice(onlyTeam).catch(() => undefined) : undefined
   return reply?.ask ? { kind: 'deviceAsk' as const, team: reply.team } : undefined
 }
 async function nextQuestion() {
@@ -201,14 +201,23 @@ async function nextQuestion() {
   if (game.config?.creatorCodes && (await api.askCreator().catch(() => undefined))?.ask) return { kind: 'creatorAsk' as const }
   return (await api.askDiscord().catch(() => undefined))?.ask ? { kind: 'discordAsk' as const } : undefined
 }
+/** Fragt nacheinander, damit keine Antwort eine andere verdrängt. */
+let asking = false
+async function findQuestion() {
+  if (asking) return
+  asking = true
+  while (!question.value) {
+    if (firstLook()) question.value = await nextQuestion()
+    else if (game.deviceQuestion) {
+      game.deviceQuestion = false
+      question.value = await askDevice(true)
+    } else break
+  }
+  asking = false
+}
 watch([() => setup.value || game.me?.settings.tutorial || game.me?.practice || game.me?.session || game.placing || game.dialog || invited.value, () => game.me, () => game.deviceQuestion], async ([occupied, me]) => {
   if (occupied || !me || viewedPlayer || secondRole) return
-  if (!question.value && firstLook()) question.value = await nextQuestion()
-  // Fragt das Team mitten im Spiel, zählt das nicht als Frage des Spiels.
-  else if (!question.value && game.deviceQuestion) {
-    game.deviceQuestion = false
-    question.value = await askDevice()
-  }
+  await findQuestion()
   // Hat sich inzwischen ein anderes Fenster geöffnet, wartet die Frage, bis es zu ist.
   if (!question.value || game.dialog || game.placing) return
   game.dialog = question.value

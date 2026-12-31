@@ -246,7 +246,7 @@ export const useGame = defineStore('game', () => {
   const inboxUnread = ref(0)
   /** Zählt hoch, sobald sich an der eigenen Bewerbung für das Team etwas ändert. */
   const applicationVersion = ref(0)
-  /** Das Team hat gerade nach technischen Daten gefragt. */
+  /** Das Team hat vielleicht nach technischen Daten gefragt: gerade eben oder während die Verbindung weg war. */
   const deviceQuestion = ref(false)
   /** Veröffentlichung der zuletzt gelesenen Neuigkeit. */
   const newsSeen = ref(localStorage.getItem('newsSeen') ?? '')
@@ -614,6 +614,7 @@ export const useGame = defineStore('game', () => {
       connected: () => {
         connected.value = true
         pending ??= []
+        deviceQuestion.value = true
         // Der Server registriert das Abonnement asynchron. Kurz warten, damit keine Änderung verloren geht.
         setTimeout(() => void loadSnapshot(), 200)
         checkVersion().catch(() => undefined)

@@ -41,12 +41,12 @@ async function ask() {
   <EmptyNote v-else-if="state.allowed" icon="fullscreen" title="Noch kein Gerät gemeldet">Der Spieler hat zugestimmt. Die Daten kommen, wenn er das nächste Mal spielt.</EmptyNote>
   <EmptyNote v-else icon="fullscreen" title="Der Spieler hat noch nicht geantwortet">Das Spiel fragt ihn beim Spielen, nach 14 Tagen ohne Antwort noch einmal.</EmptyNote>
   <section v-if="askable" class="box again">
-    <h2>Noch einmal fragen</h2>
+    <h2>Spieler fragen</h2>
     <p v-if="state!.requestedAt">Die Frage ist seit {{ formatDateTime(state!.requestedAt) }} Uhr unterwegs. Der Spieler hat sie noch nicht gesehen.</p>
     <template v-else>
       <p v-if="state!.askedAt">Zuletzt gesehen am {{ formatDateTime(state!.askedAt) }} Uhr, seitdem ohne neue Antwort.</p>
-      <p class="muted">Spielt er gerade, erscheint die Frage sofort oder sobald kein anderes Fenster offen ist. Sonst sieht er sie beim nächsten Besuch. Er darf wieder ablehnen, bis dahin gilt seine bisherige Antwort.</p>
-      <ConfirmButton v-if="admin.can('PLAYERS_ACCOUNT')" title="Frage senden" :text="state!.allowed === false ? 'Der Spieler hat schon einmal abgelehnt. Trotzdem noch einmal fragen, ob das Spiel technische Daten seiner Geräte speichern darf?' : 'Den Spieler noch einmal fragen, ob das Spiel technische Daten seiner Geräte speichern darf?'" :disabled="busy" @confirm="ask">Frage erneut senden</ConfirmButton>
+      <p class="muted">Spielt er gerade, erscheint die Frage sofort oder sobald kein anderes Fenster offen ist. Sonst sieht er sie beim nächsten Besuch. Er darf ablehnen. Bis er antwortet, ändert sich nichts.</p>
+      <ConfirmButton v-if="admin.can('PLAYERS_ACCOUNT')" title="Frage senden" :text="state!.allowed === false ? 'Der Spieler hat schon einmal abgelehnt. Trotzdem noch einmal fragen, ob das Spiel technische Daten seiner Geräte speichern darf?' : 'Den Spieler fragen, ob das Spiel technische Daten seiner Geräte speichern darf?'" :disabled="busy" @confirm="ask">Frage erneut senden</ConfirmButton>
       <p v-else class="muted">Zum Senden fehlt dir ein Recht, dasselbe wie für Nachrichten an Spieler.</p>
     </template>
   </section>

@@ -121,18 +121,31 @@ public class DeviceData {
                 rs.getObject("fps", Integer.class)), rs.getObject("seen_at", OffsetDateTime.class).toInstant());
     }
 
-    /** Merkt sich, dass jetzt gefragt wird. @return ob das Spiel fragen soll. Wer geantwortet hat, wird nicht wieder gefragt, außer es kam etwas Neues dazu oder das Team fragt noch einmal */
+    /**
+     * Merkt sich, dass jetzt gefragt wird. Die Frage des Teams bleibt offen, bis der Spieler sie wirklich sieht ({@link #shown}).
+     *
+     * @param onlyTeam nur nach einer Frage des Teams sehen, das Spiel fragt nicht von sich aus
+     * @return ob das Spiel fragen soll. Wer geantwortet hat, wird nicht wieder gefragt, außer es kam etwas Neues dazu oder das Team fragt noch einmal
+     */
     @Transactional
-    public Question ask(long userId) {
+    public Question ask(long userId, boolean onlyTeam) {
         if (!available()) {
             return new Question(false, false);
         }
-        if (db.sql("UPDATE device_consents SET asked_at = now(), requested_at = NULL WHERE user_id = :user AND requested_at IS NOT NULL").param("user", userId).update() > 0) {
+        if (db.sql("SELECT EXISTS (SELECT 1 FROM device_consents WHERE user_id = :user AND requested_at IS NOT NULL)").param("user", userId).query(Boolean.class).single()) {
             return new Question(true, true);
+        }
+        if (onlyTeam) {
+            return new Question(false, false);
         }
         return new Question(db.sql("INSERT INTO device_consents (user_id) VALUES (:user) ON CONFLICT (user_id) DO UPDATE SET asked_at = now() "
                         + "WHERE (device_consents.allowed IS NULL OR NOT device_consents.personal) AND device_consents.asked_at < now() - make_interval(days => " + ASK_AGAIN_DAYS + ")")
                 .param("user", userId).update() > 0, false);
+    }
+
+    /** Der Spieler hat die Frage des Teams jetzt vor sich. */
+    public void shown(long userId) {
+        db.sql("UPDATE device_consents SET asked_at = now(), requested_at = NULL WHERE user_id = :user AND requested_at IS NOT NULL").param("user", userId).update();
     }
 
     /**

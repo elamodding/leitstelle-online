@@ -72,7 +72,7 @@ dann aktuellen Datensatz.
 | `moderation.waiting` | persönlich, nur Team mit dem Recht `MODERATION`, bei Bewerbungen `APPLICATIONS` | `{ "text": "Grafikpack gemeldet: …" }`; Neues zum Prüfen |
 | `admin.notice` | persönlich | `{ "text": "..." }`; Banner des Teams |
 | `application.changed` | persönlich | `{}`; die eigene [Bewerbung für das Team](api.md#bewerbungen-für-das-team) hat einen neuen Stand, `GET /api/v1/team-applications` neu laden |
-| `device.question` | persönlich | `{}`; das Team fragt noch einmal nach technischen Daten, `POST /api/v1/me/device-data/question` aufrufen, sobald kein Fenster offen ist |
+| `device.question` | persönlich | `{}`; das Team fragt noch einmal nach technischen Daten, `POST /api/v1/me/device-data/question?team=true` aufrufen, sobald kein Fenster offen ist, ebenso nach jedem Verbinden |
 | `inbox.updated` | persönlich | `{ "unread": 2 }`; Nachricht neu, gelesen oder gelöscht |
 | `staging.updated` | persönlich, beim globalen alle | ein [Bereitstellungsraum](api.md#bereitstellungsräume), neu, angekündigt, umbenannt oder eben geöffnet |
 | `staging.announced` | alle | der [Bereitstellungsraum](api.md#bereitstellungsräume): Ab jetzt sammeln sich alle für die nächste geplante globale Lage, einmal je Lage, auch wenn der Raum schon offen war |

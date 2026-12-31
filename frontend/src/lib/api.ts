@@ -192,7 +192,9 @@ export const api = {
   creatorOffer: (code: string) => request<{ code: string; creator: string; reward: CreatorReward }>('GET', `/api/v1/auth/creator?code=${encodeURIComponent(code)}`),
   creatorCodes: () => request<CreatorCode[]>('GET', '/api/v1/creator'),
   deviceData: () => request<DeviceState>('GET', '/api/v1/me/device-data'),
-  askDevice: () => request<{ ask: boolean; team: boolean }>('POST', '/api/v1/me/device-data/question'),
+  /** `team`: nur nach einer Frage des Teams sehen. */
+  askDevice: (team = false) => request<{ ask: boolean; team: boolean }>('POST', `/api/v1/me/device-data/question${team ? '?team=true' : ''}`),
+  deviceAskShown: () => request<void>('POST', '/api/v1/me/device-data/question/shown'),
   /** Mit `false` löscht der Server auch alles, was schon gespeichert ist. */
   allowDeviceData: (allowed: boolean) => request<DeviceState>('PUT', '/api/v1/me/device-data', { allowed, personal: true }),
   reportDevice: (id: string, report: DeviceReport) => request<void>('PUT', `/api/v1/me/device-data/${id}`, report),

@@ -19,6 +19,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -57,10 +58,17 @@ class DeviceController {
         return devices.of(user.id());
     }
 
-    /** Ob das Spiel jetzt fragt. Merkt sich den Zeitpunkt. */
+    /** Ob das Spiel jetzt fragt. Merkt sich den Zeitpunkt. {@code team}: nur nach einer Frage des Teams sehen. */
     @PostMapping("/question")
-    DeviceData.Question ask(@AuthenticationPrincipal SessionUser user) {
-        return devices.ask(user.id());
+    DeviceData.Question ask(@AuthenticationPrincipal SessionUser user, @RequestParam(defaultValue = "false") boolean team) {
+        return devices.ask(user.id(), team);
+    }
+
+    /** Das Fenster mit der Frage des Teams ist offen. */
+    @PostMapping("/question/shown")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void shown(@AuthenticationPrincipal SessionUser user) {
+        devices.shown(user.id());
     }
 
     /** {@code personal}: Der gezeigte Text sagt, dass das Team die Geräte beim Konto sieht. Erlauben, ablehnen oder die Erlaubnis zurücknehmen. Dann sind auch alle gespeicherten Geräte weg. */
