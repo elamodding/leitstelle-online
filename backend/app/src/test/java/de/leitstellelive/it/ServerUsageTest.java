@@ -1,6 +1,7 @@
 package de.leitstellelive.it;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.within;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import de.leitstellelive.system.ServerUsage;
@@ -37,6 +38,9 @@ class ServerUsageTest extends AdminFixtures {
         assertThat(day.get("samples").size()).isBetween(286, 290);
         assertThat(day.get("samples").get(0).get("memory").asLong()).isEqualTo(2000);
         assertThat(day.get("now").get("memoryTotal").asLong()).isGreaterThan(day.get("now").get("memory").asLong()).isPositive();
+        // Die Übersicht zählt den Zwischenspeicher des Systems genauso wenig mit wie „Auslastung“.
+        assertThat(owner.get(ADMIN + "/dashboard").body().at("/system/memoryUsed").asLong())
+                .isCloseTo(day.get("now").get("memory").asLong(), within(1L << 30));
         assertThat(day.get("tables")).hasSize(8);
         assertThat(owner.get(PATH + "/usage?days=7").body().get("samples").size()).isLessThan(310);
         assertThat(owner.get(PATH + "/usage?days=91").status()).isEqualTo(400);

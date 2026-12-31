@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, reactive, ref, watch } from 'vue'
+import { computed, nextTick, reactive, ref, watch } from 'vue'
 import { useGame } from '@/game'
 import { formatDateTime, formatNumber } from '@/lib/format'
 import { adminApi } from '../api'
@@ -19,8 +19,9 @@ const game = useGame()
 const form = reactive({
   audience: 'PLAYER' as DeployRequest['audience'],
   target: undefined as Named | undefined,
+  players: [] as Named[],
   place: 'POINT' as DeployRequest['place'],
-  source: 'template' as 'template' | 'custom',
+  source: 'template' as 'template' | 'random' | 'custom',
   template: '',
   count: 1,
   scale: 0,
@@ -41,6 +42,14 @@ const custom = ref<MissionContent>({
   keyword: '', org: 'fire', description: '', requirements: [], durationSeconds: 300, credits: 1000,
 })
 const busy = ref(false)
+/** Jeder gesuchte Spieler wandert sofort in die Auswahl. */
+const wanted = ref<Named>()
+watch(wanted, (player) => {
+  if (!player) return
+  if (!form.players.some((p) => p.id === player.id)) form.players.push(player)
+  // Erst wenn das Suchfeld die Auswahl kennt, merkt es, dass es sich leeren soll.
+  void nextTick(() => (wanted.value = undefined))
+})
 
 const isAlliance = computed(() => form.audience === 'ALLIANCE')
 const isGlobal = computed(() => form.audience === 'GLOBAL')
@@ -64,6 +73,8 @@ function localTime(ms: number) {
 }
 /** Von jetzt an gerechnet, läuft beim Ausfüllen mit. */
 const automatic = computed(() => new Date(game.now + stagingHours.value * 3_600_000))
+/** Zufällig gewählt wird nur für Spieler, eine Großlage braucht eine Vorlage. */
+const isRandom = computed(() => form.source === 'random' && !isMajor.value)
 const isBroad = computed(() => form.audience === 'REGION' || form.audience === 'ALL')
 /** Ein gemeinsamer Einsatz wird zur Großlage, andere Empfänger bekommen normale Einsätze. */
 const templates = computed(() => admin.choices?.templates.filter((t) => t.major === isMajor.value) ?? [])
@@ -75,7 +86,7 @@ const hidden = computed(() => form.disguised && !isGlobal.value)
 watch(() => form.disguised, (now) => { if (now) form.asCall = true })
 
 /** Nur Vorlagen mit Meldebild lassen sich als Notruf senden, eine Großlage nie. */
-const canCall = computed(() => form.source === 'template' && !isMajor.value && !!chosen.value?.call)
+const canCall = computed(() => !isMajor.value && (isRandom.value || form.source === 'template' && !!chosen.value?.call))
 
 watch(templates, (list) => {
   if (!list.some((t) => t.key === form.template)) form.template = list[0]?.key ?? ''
@@ -83,7 +94,14 @@ watch(templates, (list) => {
 watch(() => form.audience, () => {
   form.target = undefined
   if (isMajor.value && form.place === 'STATION') form.place = 'POINT'
+  if (isMajor.value && form.source === 'random') form.source = 'template'
   if (isGlobal.value && !stagingHours.value) form.begin = 'now'
+})
+// Zufällige Einsätze liegen am besten dort, wo sie auch von selbst entstünden.
+watch(isRandom, (random) => {
+  if (!random) return
+  form.place = 'STATION'
+  if (form.count === 1) form.count = 5
 })
 watch(own, (value) => {
   if (value) form.at ||= localTime(isGlobal.value ? automatic.value.getTime() : game.now + 3_600_000)
@@ -99,6 +117,7 @@ function placeShape(): Drawing | undefined {
 
 const problem = computed(() => {
   if ((form.audience === 'PLAYER' || isAlliance.value) && !form.target) return 'Empfänger fehlt'
+  if (form.audience === 'PLAYERS' && !form.players.length) return 'Empfänger fehlen'
   if (form.audience === 'REGION' && props.shapes.region.length < 3) return 'Region braucht drei Punkte'
   if (form.place === 'POINT' && !props.shapes.point) return 'Ort auf der Karte fehlt'
   if (form.place === 'AREA' && props.shapes.area.length < 3) return 'Gebiet braucht drei Punkte'
@@ -115,6 +134,8 @@ async function send() {
   const result = await admin.attempt(() => adminApi.deploy({
     audience: form.audience,
     audienceId: form.target?.id,
+    audienceIds: form.audience === 'PLAYERS' ? form.players.map((p) => p.id) : undefined,
+    random: isRandom.value,
     region: form.audience === 'REGION' ? props.shapes.region : undefined,
     place: form.place,
     point: form.place === 'POINT' ? props.shapes.point : undefined,
@@ -146,6 +167,7 @@ async function send() {
       <label class="field">Empfänger
         <select v-model="form.audience" class="input">
           <option value="PLAYER">Ein Spieler</option>
+          <option value="PLAYERS">Mehrere ausgewählte Spieler</option>
           <option value="ALLIANCE">Ein Verbund (Großlage)</option>
           <option value="REGION">Spieler in einer Region</option>
           <option value="ALL">Alle Spieler, jeder für sich</option>
@@ -153,6 +175,15 @@ async function send() {
         </select>
       </label>
       <TargetSearch v-if="form.audience === 'PLAYER'" key="players" v-model="form.target" kind="players" label="Spieler" />
+      <div v-else-if="form.audience === 'PLAYERS'" class="picker">
+        <TargetSearch v-model="wanted" kind="players" label="Spieler hinzufügen" />
+        <ul v-if="form.players.length" class="chosen" aria-label="Ausgewählte Spieler">
+          <li v-for="player in form.players" :key="player.id" class="tag">
+            {{ player.name }}
+            <button type="button" :aria-label="`${player.name} entfernen`" @click="form.players = form.players.filter((p) => p.id !== player.id)">×</button>
+          </li>
+        </ul>
+      </div>
       <TargetSearch v-else-if="isAlliance" key="alliances" v-model="form.target" kind="alliances" label="Verbund" />
       <label v-if="isGlobal" class="field">Umfang <input v-model.number="form.scale" class="input" type="number" min="0" max="50" required />
         <small>0 = passend zu den aktiven Spielern, gerade {{ admin.choices?.globalScale ?? 1 }}. Anforderungen, Patienten und Credits der Vorlage gelten mal diesem Wert.</small></label>
@@ -171,7 +202,7 @@ async function send() {
           <option value="STATION" :disabled="isMajor">Nahe einer Wache des Spielers</option>
         </select>
       </label>
-      <label v-if="!isGlobal" class="field">Anzahl{{ isBroad ? ' je Spieler' : '' }} <input v-model.number="form.count" class="input" type="number" min="1" max="200" required /></label>
+      <label v-if="!isGlobal" class="field">Anzahl{{ isBroad || form.audience === 'PLAYERS' ? ' je Spieler' : '' }} <input v-model.number="form.count" class="input" type="number" min="1" max="200" required /></label>
     </div>
     <div v-if="form.place === 'POINT'" class="actions">
       <button type="button" class="btn btn-small" :aria-pressed="drawing === 'point'" @click="drawing = 'point'">{{ shapes.point ? 'Punkt ändern' : 'Punkt setzen' }}</button>
@@ -200,9 +231,11 @@ async function send() {
 
     <div class="actions" role="group" aria-label="Art des Einsatzes">
       <label class="check"><input v-model="form.source" type="radio" value="template" /> Vorlage</label>
+      <label v-if="!isMajor" class="check"><input v-model="form.source" type="radio" value="random" /> Zufällig gemischt</label>
       <label class="check"><input v-model="form.source" type="radio" value="custom" /> Frei definiert</label>
     </div>
     <TemplatePicker v-if="form.source === 'template'" v-model="form.template" :templates="templates" label="Vorlage" />
+    <p v-else-if="form.source === 'random'" class="muted">Jeder Spieler bekommt verschiedene Einsätze auf einmal, und nur solche, die bei seinen Wachen, Fahrzeugen und dem Wetter gerade auch von selbst entstehen könnten. Erst wenn es davon weniger gibt als bestellt, wiederholt sich einer.</p>
     <MissionForm v-else v-model="custom" single :major="isMajor" />
 
     <div class="fields">
@@ -213,7 +246,7 @@ async function send() {
         <small v-if="hidden">Kein Schild „Admin-Einsatz“, kein Hinweis, und eine Sonderbelohnung steckt einfach in der Vergütung. {{ isAlliance ? 'Für den Verbund sieht es aus, als hätte seine Leitung die Großlage gestartet. ' : '' }}Hier im Leitstand steht „Getarnt“, und im Protokoll bleibt, wer ihn erstellt hat.</small>
       </div>
       <label v-if="!hidden" class="field full">Hinweis als Banner mit Ton (optional) <input v-model="form.notice" class="input" maxlength="200" /></label>
-      <label v-if="canCall" class="check"><input v-model="form.asCall" type="checkbox" /> Als Notruf, den der Spieler erst abfragen muss</label>
+      <label v-if="canCall" class="check"><input v-model="form.asCall" type="checkbox" /> Als Notruf, den der Spieler erst abfragen muss{{ isRandom ? ' (wo es ein Meldebild gibt)' : '' }}</label>
       <label v-if="isGlobal" class="field">Beginn
         <select v-model="form.begin" class="input">
           <option v-if="stagingHours" value="auto">Automatisch in {{ stagingHours }} Stunden</option>
@@ -232,3 +265,9 @@ async function send() {
     </div>
   </form>
 </template>
+
+<style scoped>
+.picker { display: grid; gap: 8px; align-content: start; }
+.chosen { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.chosen button { padding: 0 4px; background: none; border: 0; color: inherit; font-size: 1.1em; cursor: pointer; }
+</style>

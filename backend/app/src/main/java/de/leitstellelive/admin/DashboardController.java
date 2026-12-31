@@ -9,6 +9,7 @@ import de.leitstellelive.core.Sql;
 import de.leitstellelive.jobs.JobService;
 import de.leitstellelive.realtime.Presence;
 import de.leitstellelive.routing.RoutingClient;
+import de.leitstellelive.system.ServerUsage;
 import de.leitstellelive.users.SessionUser;
 import java.lang.management.ManagementFactory;
 import java.time.Duration;
@@ -128,7 +129,7 @@ class DashboardController {
         Long routingMs = routing.health().isPresent() ? (System.nanoTime() - start) / 1_000_000 : null;
         RequestStats.Numbers numbers = requests.last15Minutes();
         return new SystemState(version, Instant.ofEpochMilli(ManagementFactory.getRuntimeMXBean().getStartTime()),
-                Math.max(0, os.getCpuLoad()), os.getTotalMemorySize() - os.getFreeMemorySize(),
+                Math.max(0, os.getCpuLoad()), ServerUsage.memoryUsed(),
                 os.getTotalMemorySize(), heap.getUsed(), heap.getMax(), pool.getHikariPoolMXBean() == null ? 0
                 : pool.getHikariPoolMXBean().getActiveConnections(), pool.getMaximumPoolSize(),
                 presence.connectionCount(), jobs.overdue(Instant.now().minusSeconds(5)), routingMs,

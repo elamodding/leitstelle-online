@@ -3,7 +3,9 @@ package de.leitstellelive.it;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import de.leitstellelive.content.Catalog.MissionTemplate;
 import de.leitstellelive.missions.Deployments;
+import de.leitstellelive.missions.MissionGenerator;
 import de.leitstellelive.routing.LatLon;
 import de.leitstellelive.routing.RoutingClient;
 import de.leitstellelive.users.Role;
@@ -24,6 +26,9 @@ class AdminLiveTest extends AdminFixtures {
 
     @Autowired
     Deployments deployments;
+
+    @Autowired
+    MissionGenerator generator;
 
     private Map<String, Object> request(String audience, Long id) {
         Map<String, Object> request = new HashMap<>(Map.of("audience", audience, "place", "POINT", "point", SCENE,
@@ -51,7 +56,10 @@ class AdminLiveTest extends AdminFixtures {
 
     private void awaitDone(Client admin, long id, int count) {
         // Langsamer nachsehen, sonst greift die Anfragebegrenzung.
-        eventually().pollInterval(Duration.ofMillis(250)).untilAsserted(() -> assertThat(overview(admin, id).get("done").asInt()).isEqualTo(count));
+        eventually().pollInterval(Duration.ofMillis(250)).untilAsserted(() -> {
+            JsonNode state = overview(admin, id);
+            assertThat(state.get("done").asInt()).as("%s", state).isEqualTo(count);
+        });
     }
 
     @Test
@@ -159,6 +167,46 @@ class AdminLiveTest extends AdminFixtures {
         ok(delete(admin, ADMIN + "/deployments/" + id));
         assertThat(delete(admin, ADMIN + "/deployments/" + id).status()).isEqualTo(409);
         assertThat(overview(admin, id).get("state").asText()).isEqualTo("CANCELLED");
+    }
+
+    @Test
+    void randomMissionsAreAllDifferentAndFitEachPlayer() {
+        Client admin = admin(Role.ADMIN);
+        routing.snaps = p -> Optional.of(new RoutingClient.SnappedPoint(p.lat(), p.lon(), "Testweg", 5));
+        Client first = settled();
+        Client second = settled();
+        for (Client player : List.of(first, second)) {
+            vehicle(player, home(player));
+        }
+        Map<String, Object> request = request("PLAYERS", null);
+        request.remove("template");
+        request.put("random", true);
+        request.put("place", "STATION");
+        request.put("count", 4);
+        assertThat(admin.post(ADMIN + "/deployments", request).status()).as("ohne Spieler").isEqualTo(400);
+        request.put("audienceIds", List.of(first.id, second.id));
+        awaitDone(admin, deploy(admin, request), 8);
+        for (Client player : List.of(first, second)) {
+            List<String> keys = db.sql("SELECT t.key FROM missions m JOIN mission_templates t ON t.id = m.template_id WHERE m.user_id = :id")
+                    .param("id", player.id).query(String.class).list();
+            assertThat(keys).hasSize(4).doesNotHaveDuplicates();
+            assertThat(generator.possible(player.id)).extracting(MissionTemplate::key).containsAll(keys);
+        }
+    }
+
+    @Test
+    void randomMissionsNeedAPlayerWhoCanGetSome() {
+        Client admin = admin(Role.ADMIN);
+        Client player = settled();
+        Map<String, Object> request = request("PLAYER", player.id);
+        request.remove("template");
+        request.put("random", true);
+        request.put("place", "STATION");
+        long id = deploy(admin, request);
+        eventually().pollInterval(Duration.ofMillis(250)).untilAsserted(() -> assertThat(overview(admin, id).get("failed").asInt()).isEqualTo(1));
+        assertThat(overview(admin, id).get("error").asText()).contains("kein Einsatz entstehen");
+        request.put("audience", "GLOBAL");
+        assertThat(admin.post(ADMIN + "/deployments", request).status()).as("keine Großlage").isEqualTo(400);
     }
 
     @Test

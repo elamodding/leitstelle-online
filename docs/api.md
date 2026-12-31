@@ -2266,15 +2266,17 @@ Anfrage für `POST /deployments`:
 
 | Feld | Bedeutung |
 |---|---|
-| `audience` | `PLAYER`, `ALLIANCE` (Großlage), `REGION` (Spieler mit Gebäude in `region`), `ALL` (Spieler mit Fahrzeug), `GLOBAL` (ein Einsatz für alle gemeinsam, `count` 1). Läuft schon eine globale Lage: 409 |
+| `audience` | `PLAYER`, `PLAYERS` (die in `audienceIds`), `ALLIANCE` (Großlage), `REGION` (Spieler mit Gebäude in `region`), `ALL` (Spieler mit Fahrzeug), `GLOBAL` (ein Einsatz für alle gemeinsam, `count` 1). Läuft schon eine globale Lage: 409 |
 | `scale` | nur `GLOBAL`: Umfang 1 bis 50, 0 = passend zu den aktiven Spielern. Patienten gibt es höchstens 100 |
 | `audienceId` | Spieler oder Verbund bei `PLAYER` und `ALLIANCE` |
+| `audienceIds` | nur `PLAYERS`: 1 bis 200 Spieler |
+| `random` | `true` statt `template` und `custom`: jeder Spieler bekommt `count` zufällige, möglichst verschiedene Einsätze, die bei ihm gerade entstehen können. Nicht bei `ALLIANCE` und `GLOBAL` |
 | `place` | `POINT` (mit `point`), `AREA` (mit `area`), `STATION` (nahe einer Wache, nicht bei `ALLIANCE` und `GLOBAL`) |
 | `template` oder `custom` | Vorlagenschlüssel oder freier Einsatz mit den Feldern einer Vorlage |
 | `count`, `bonus` | 1 bis 200 Einsätze je Empfänger; Zuschlag in Credits, 0 bis 10.000.000 |
 | `special` | `ADMIN` oder `EVENT` |
 | `notice` | Banner, höchstens 200 Zeichen, optional |
-| `asCall` | als [Notruf](#notruf); nur mit `template`, das ein Meldebild hat, nicht bei `ALLIANCE` und `GLOBAL`. 409, wenn die Notrufabfrage abgeschaltet ist. Spieler, die sie für sich abgeschaltet haben, bekommen einen gewöhnlichen Einsatz |
+| `asCall` | als [Notruf](#notruf); nur mit `template`, das ein Meldebild hat, oder mit `random` (Einsätze ohne Meldebild kommen dann gewöhnlich), nicht bei `ALLIANCE` und `GLOBAL`. 409, wenn die Notrufabfrage abgeschaltet ist. Spieler, die sie für sich abgeschaltet haben, bekommen einen gewöhnlichen Einsatz |
 | `activeOnly` | nur zuletzt aktive Spieler (`REGION`, `ALL`) |
 | `at` | Startzeit, höchstens 90 Tage im Voraus, sonst sofort |
 | `staging` | nur `GLOBAL`: Ort eines neuen Bereitstellungsraums für alle. Er öffnet `global.stagingHours` (12) Stunden vor `at`, bei weniger Zeit sofort |

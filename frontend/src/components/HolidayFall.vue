@@ -1,13 +1,18 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, useTemplateRef, watch } from 'vue'
+import { mapBusy } from '@/lib/mapBusy'
 import { LOOKS } from '@/lib/holidays'
 import { burst, createFlake, fall, flakeCount, glow, launch, rise, type Flake, type Rocket, type Spark } from '@/lib/season'
 import type { HolidayKey } from '@/lib/types'
 
-/** Schnee, Feuerwerk, Blüten und Ähnliches über der ganzen Seite. Es fängt keine Klicks ab und ruht, wenn die Seite nicht zu sehen ist. */
+/**
+ * Schnee, Feuerwerk, Blüten und Ähnliches über der ganzen Seite. Es fängt keine Klicks ab und ruht, wenn die Seite nicht zu sehen ist
+ * oder jemand die Karte bewegt: Sonst legte der Browser in jedem Bild eine zweite Fläche so groß wie das Fenster darüber.
+ */
 const { holiday } = defineProps<{ holiday: HolidayKey }>()
 const canvas = useTemplateRef<HTMLCanvasElement>('canvas')
 const FRAME = 1000 / 30
+const MOST_PIXELS = 1_300_000
 /** Umrisse für eine Größe von 1, die Mitte liegt bei 0. */
 const SHAPES = {
   hearts: new Path2D('M0 1.500C-2.800-.2-1.800-2 0-.7 1.800-2 2.800-.2 0 1.500z'),
@@ -26,8 +31,8 @@ let [width, height] = [0, 0]
 function resize() {
   const el = canvas.value
   if (!el) return
-  // Doppelte Auflösung reicht, mehr kostet auf Tablets nur Leistung.
-  const scale = Math.min(2, window.devicePixelRatio || 1);
+  // Doppelte Auflösung reicht, mehr kostet auf Tablets nur Leistung. Auf großen Bildschirmen genügen etwas weniger Bildpunkte.
+  const scale = Math.min(2, window.devicePixelRatio || 1, Math.sqrt(MOST_PIXELS / (window.innerWidth * window.innerHeight)));
   [width, height] = [window.innerWidth, window.innerHeight]
   el.width = width * scale
   el.height = height * scale
@@ -113,7 +118,11 @@ function draw(time: number) {
   const seconds = Math.min(0.1, (time - last) / 1000)
   last = time
   const context = canvas.value?.getContext('2d')
-  if (!context) return
+  if (!context || !canvas.value) return
+  // Zwischen zwei Raketen ist nichts zu sehen, dann bleibt die Fläche ganz weg.
+  const empty = mapBusy.value || (LOOKS[holiday].falling === 'fireworks' && !rockets.length && !sparks.length)
+  canvas.value.style.display = empty ? 'none' : ''
+  if (mapBusy.value) return
   context.clearRect(0, 0, width, height)
   const { falling, colors } = LOOKS[holiday]
   if (falling === 'snow') snow(context, seconds)

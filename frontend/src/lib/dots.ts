@@ -20,6 +20,8 @@ export function nearestDot(spots: { id: number; x: number; y: number }[], x: num
 const PANE = 'dots'
 const SIZE = 4.5
 const FOREIGN = 3.5
+/** So viel ragt die Fläche an jeder Seite über das Bild. Beim Verschieben sind die Punkte dort schon da. */
+const MARGIN = 0.12
 /** Zeichnet beliebig viele Fahrzeuge auf eine einzige Fläche. Hunderte einzelner Bilder schafft ein schwaches Gerät nicht. */
 export function dotLayer(map: L.Map) {
   const pane = map.createPane(PANE)
@@ -31,6 +33,8 @@ export function dotLayer(map: L.Map) {
   pane.append(canvas)
   let spots: { id: number; x: number; y: number }[] = []
   let drawn = false
+  // Auch leer legte der Browser sie sonst in jedem Bild über die Karte.
+  canvas.style.display = 'none'
   // Beim Zoomen verschiebt Leaflet alles, bis das nächste Bild kommt.
   const hide = () => (canvas.style.visibility = 'hidden')
   map.on('zoomstart', hide)
@@ -40,12 +44,17 @@ export function dotLayer(map: L.Map) {
     drawn = false
     spots = []
     canvas.width = canvas.height = 0
+    canvas.style.display = 'none'
   }
   return {
     clear,
     /** @param sharp feiner Bildschirm voll ausnutzen, @param lit blinkendes Blaulicht gerade an */
     draw(dots: Dot[], sharp: boolean, lit: boolean) {
-      const { x: width, y: height } = map.getSize()
+      const size = map.getSize()
+      const left = Math.round(size.x * MARGIN)
+      const top = Math.round(size.y * MARGIN)
+      const width = size.x + 2 * left
+      const height = size.y + 2 * top
       const ratio = sharp ? Math.min(2, window.devicePixelRatio || 1) : 1
       if (canvas.width !== Math.round(width * ratio) || canvas.height !== Math.round(height * ratio)) {
         canvas.width = Math.round(width * ratio)
@@ -53,9 +62,10 @@ export function dotLayer(map: L.Map) {
         canvas.style.width = `${width}px`
         canvas.style.height = `${height}px`
       }
-      const origin = map.containerPointToLayerPoint([0, 0])
+      const origin = map.containerPointToLayerPoint([-left, -top])
       canvas.style.transform = `translate(${origin.x}px, ${origin.y}px)`
       canvas.style.visibility = ''
+      canvas.style.display = ''
       const context = canvas.getContext('2d')
       if (!context) return
       drawn = true
@@ -63,9 +73,11 @@ export function dotLayer(map: L.Map) {
       context.clearRect(0, 0, width, height)
       spots = []
       for (const dot of dots) {
-        const { x, y } = map.latLngToContainerPoint([dot.lat, dot.lon])
+        const point = map.latLngToLayerPoint([dot.lat, dot.lon])
+        const x = point.x - origin.x
+        const y = point.y - origin.y
         if (x < -9 || y < -9 || x > width + 9 || y > height + 9) continue
-        if (dot.id !== undefined) spots.push({ id: dot.id, x, y })
+        if (dot.id !== undefined) spots.push({ id: dot.id, x: point.x, y: point.y })
         context.beginPath()
         context.arc(x, y, dot.own ? SIZE : FOREIGN, 0, 2 * Math.PI)
         context.fillStyle = dot.color
@@ -75,8 +87,13 @@ export function dotLayer(map: L.Map) {
         context.strokeStyle = dot.blue && lit ? '#2f8fff' : '#fff'
         context.stroke()
       }
+      // Steht alles auf den Wachen, ist die Fläche leer und bleibt aus dem Bild.
+      if (!dots.length) canvas.style.display = 'none'
     },
     /** Das Fahrzeug an dieser Stelle des Kartenausschnitts. */
-    at: (point: { x: number; y: number }, reach: number) => nearestDot(spots, point.x, point.y, reach),
+    at: (point: L.Point, reach: number) => {
+      const { x, y } = map.containerPointToLayerPoint(point)
+      return nearestDot(spots, x, y, reach)
+    },
   }
 }

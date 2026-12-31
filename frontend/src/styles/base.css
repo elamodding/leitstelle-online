@@ -181,10 +181,13 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
 @keyframes marker-new { from { opacity: 0; transform: translateY(-16px); } }
 .leaflet-container { background: var(--surface-1); font: inherit; }
 /* Bei krummem Browser-Zoom oder Windows-Skalierung blieben zwischen den Kacheln Linien stehen. Sie überlappen deshalb ein wenig,
-   und ohne das Aufaddieren der Farben, das Leaflet vorgibt, sieht man die Überlappung nicht. */
-.leaflet-container img.leaflet-tile { width: 257px !important; height: 257px !important; mix-blend-mode: normal; }
+   und ohne das Aufaddieren der Farben, das Leaflet vorgibt, sieht man die Überlappung nicht. Es kostete außerdem in jedem Bild
+   einen eigenen Durchgang je Kachel. Die genauere Auswahl ist nötig, weil Leaflets eigene Regeln im fertigen Spiel später geladen werden. */
+.leaflet-container .leaflet-tile-pane img.leaflet-tile { width: 257px !important; height: 257px !important; mix-blend-mode: normal; }
+/* Beim Zoomen vergrößert die Grafikkarte die fertige Kachelfläche. Ohne diesen Hinweis malte der Browser sie in jedem Bild neu. */
+.leaflet-tile-container { will-change: transform; }
 /* Stark verkleinert ist ein Bildpunkt breiter als ein CSS-Pixel. */
-@media (max-resolution: 0.95dppx) { .leaflet-container img.leaflet-tile { width: 260px !important; height: 260px !important; } }
+@media (max-resolution: 0.95dppx) { .leaflet-container .leaflet-tile-pane img.leaflet-tile { width: 260px !important; height: 260px !important; } }
 .marker-pin {
   position: relative;
   display: grid;

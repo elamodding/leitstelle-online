@@ -2,6 +2,13 @@
 
 Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 
+## 0.134.0
+
+- **Zufällig gemischte Einsätze:** Es gilt das Recht „Einsätze erstellen“ im Live-Leitstand, jeder Auftrag steht im Audit-Log. Höchstens 200 Einsätze je Spieler und 2000 je Auftrag. Die Anleitung steht im [Admin-Handbuch](ADMIN-HANDBUCH.md) unter „Viele verschiedene Einsätze auf einmal“
+- **Wer leer ausgeht:** Spieler ganz ohne Wache zählen gar nicht erst zu den Empfängern. Hat jemand eine Wache, aber keine passenden Fahrzeuge, steht unter „Erstellte Einsätze“ „ohne Ergebnis“ mit einem Grund
+- **Arbeitsspeicher:** Die Übersicht zeigt jetzt den wirklich belegten Speicher des Servers, ohne den Zwischenspeicher von Linux
+- Eine Datenbankmigration gibt es nicht
+
 ## 0.133.0
 
 - **Neue Arten echter Wachen:** Dafür liest der Server beim Update die Kartendaten einmal neu ein, so wie bei früheren neuen Ortsarten. Das dauert länger als ein gewöhnliches Update und lädt die Deutschlandkarte noch einmal herunter. Klappt das nicht, läuft das Spiel mit den bisherigen Orten weiter, und das nächste Update versucht es erneut

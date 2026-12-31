@@ -337,6 +337,20 @@ public class MissionGenerator implements JobHandler {
         return Stream.concat(catalog.missionTemplates().stream(), ownTemplates.of(userId).stream()).filter(t -> isPossible(t, usable, fleet)).toList();
     }
 
+    /** Vorlagen, die gerade wirklich entstehen könnten: Fuhrpark, eine passende eigene Wache und das Wetter dort stimmen. */
+    List<MissionTemplate> spawnable(long userId) {
+        List<Station> stations = stations(generating(userId));
+        Instant now = Sql.now();
+        return possible(userId).stream().filter(t -> weight(t) > 0
+                && near(t, stations).stream().anyMatch(b -> weather.suits(t, b.position(), now))).toList();
+    }
+
+    /** Die Gebäude, an denen das Wetter gerade zur Vorlage passt. */
+    List<Building> inSuitableWeather(MissionTemplate template, List<Building> candidates) {
+        Instant now = Sql.now();
+        return candidates.stream().filter(b -> weather.suits(template, b.position(), now)).toList();
+    }
+
     /** Eigene Gebäude und die des Verbunds mit allem, wofür sie zählen. */
     List<StationProfile> usable(long userId) {
         return profiles(buildings.usableBy(userId));

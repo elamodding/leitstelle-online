@@ -285,10 +285,21 @@ Regeln:
 - Empfänger werden erst zum Startzeitpunkt bestimmt
 - Admin-Einsätze und Events zählen nicht zur Höchstzahl gleichzeitiger Einsätze
 - „Alle Spieler“ meint alle mit mindestens einem Fahrzeug
-- Geprüft wird nicht, ob der Fuhrpark der Empfänger die Anforderungen erfüllen kann
+- Bei „Vorlage“ und „Frei definiert“ wird nicht geprüft, ob der Fuhrpark der Empfänger die Anforderungen erfüllen kann
 
 Reiter „Erstellte Einsätze“: Zustand (geplant, gestartet, abgesagt, fehlgeschlagen), Fortschritt und
 Fehlschläge. Geplante Aufträge lassen sich absagen, gestartete nicht.
+
+### Viele verschiedene Einsätze auf einmal
+
+1. Reiter „Einsatz erstellen“, Empfänger „Ein Spieler“, „Mehrere ausgewählte Spieler“, „Spieler in einer Region“ oder „Alle Spieler, jeder für sich“
+2. Bei „Mehrere ausgewählte Spieler“ jeden Namen suchen und anklicken, er landet in der Auswahl (höchstens 200)
+3. Statt „Vorlage“ die Art „Zufällig gemischt“ wählen. Als Ort stellt sich „Nahe einer Wache des Spielers“ ein
+4. Anzahl je Spieler eintragen und senden
+
+Jeder Spieler bekommt nur Einsätze, die bei ihm gerade auch von selbst entstehen könnten: passend zu seinen Wachen, seinem Fuhrpark und dem
+Wetter. Kein Einsatz wiederholt sich, solange es genug verschiedene für ihn gibt. Spieler ganz ohne Wache zählen nicht zu
+den Empfängern. Wer eine Wache hat, aber keine passenden Fahrzeuge, bekommt keinen, das steht dann unter „Erstellte Einsätze“. Sonderbelohnung, Tarnen, Hinweis, Notruf und Startzeit gehen wie sonst.
 
 ### Großlage bei Verbünden
 

@@ -8,7 +8,7 @@ import type { Deployment } from '../types'
 
 const REFRESH_MS = 5000
 const STATE = { PLANNED: 'geplant', STARTED: 'gestartet', CANCELLED: 'abgesagt', FAILED: 'fehlgeschlagen' }
-const AUDIENCE = { PLAYER: 'Spieler', ALLIANCE: 'Verbund', REGION: 'Region', ALL: 'alle Spieler', GLOBAL: 'alle Spieler gemeinsam' }
+const AUDIENCE = { PLAYER: 'Spieler', PLAYERS: 'ausgewählte Spieler', ALLIANCE: 'Verbund', REGION: 'Region', ALL: 'alle Spieler', GLOBAL: 'alle Spieler gemeinsam' }
 
 const admin = useAdmin()
 const list = ref<Deployment[]>()
@@ -36,7 +36,7 @@ async function cancel(id: number) {
         <strong>{{ item.title }}</strong>
         <span class="tag" :class="{ 'tag-bad': item.state === 'FAILED', 'tag-good': item.state === 'STARTED' }">{{ STATE[item.state] }}</span>
       </header>
-      <p class="muted">{{ formatDateTime(item.runAt) }}, {{ item.createdBy ?? 'gelöschtes Konto' }}, an {{ AUDIENCE[item.request.audience] }}{{ item.target ? ` ${item.target}` : '' }}</p>
+      <p class="muted">{{ formatDateTime(item.runAt) }}, {{ item.createdBy ?? 'gelöschtes Konto' }}, an {{ AUDIENCE[item.request.audience] }}{{ item.target ? ` ${item.target}` : item.request.audienceIds ? ` (${item.request.audienceIds.length})` : '' }}</p>
       <p v-if="item.items">{{ item.done }} von {{ item.items }} erzeugt<template v-if="item.failed">, {{ item.failed }} ohne Ergebnis</template></p>
       <p v-if="item.error" class="amount-out">{{ item.error }}</p>
       <ConfirmButton v-if="item.state === 'PLANNED' && admin.can('LIVE_CREATE')" small title="Absagen" text="Diesen geplanten Einsatz absagen?" @confirm="cancel(item.id)">Absagen</ConfirmButton>
