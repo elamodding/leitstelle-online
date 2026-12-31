@@ -861,7 +861,7 @@ als eigene Route, etwas dahinter und bis zum Aufholen schneller. Browser und Ser
 ## Echte Wachen auf der Karte
 
 `PoiKinds` im Routing-Modul erkennt Wachen, Ortsverbände und Krankenhäuser an ihren OpenStreetMap-Angaben und legt sie als eigene Arten in `pois` ab. `geo/RealStationController` gibt sie je Art aus, der Browser
-zeichnet sie weit weg als Punkte auf Kacheln und ab Zoom 11 als Zeichen (`lib/realStations.ts`). Einsätze entstehen an Polizei-, Rettungs- und THW-Standorten dadurch nicht. Schulen für Einsatzkräfte haben in OpenStreetMap kein eigenes Merkmal, der Controller erkennt sie am Namen.
+zeichnet sie weit weg als Punkte auf Kacheln und ab Zoom 11 als Zeichen (`lib/realStations.ts`). Einsätze entstehen an Polizei-, Rettungs- und THW-Standorten dadurch nicht. Schulen für Einsatzkräfte haben in OpenStreetMap kein eigenes Merkmal, der Controller erkennt sie am Namen. Luftrettung, Zoll, Bundespolizei und die übrigen Dienststellen ordnet `PoiKinds.service` nach Merkmal, Name oder Betreiber zu.
 
 ## Lehrgänge aus der Wachenübersicht
 

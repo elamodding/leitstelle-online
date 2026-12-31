@@ -2035,7 +2035,7 @@ Grenzen kommen nur einmal. Vor dem ersten Einlesen enthält die Antwort nur die 
 
 ## Echte Wachen und Schulen
 
-`GET /api/v1/real-stations/{art}` mit `fire`, `ems`, `police`, `thw`, `water`, `mountain`, `hospital`, `academy` (Schulen für Einsatzkräfte, am Namen erkannt) oder `school` (alle übrigen) liefert eine Liste aus `[lat, lon, name]`. Der Name kann leer sein. Leer ist die Liste, solange die
+`GET /api/v1/real-stations/{art}` mit `fire`, `ftz`, `ems`, `doctor` (Notarzt), `air`, `aid` (Ortsverband Rettungsdienst), `care` (Notfallseelsorge), `hospital`, `control`, `police`, `riot`, `police-air`, `police-water`, `federal-police`, `customs`, `balm`, `thw`, `water`, `mountain`, `sea`, `bundeswehr`, `eod`, `towing`, `academy` (Schulen für Einsatzkräfte, am Namen erkannt) oder `school` (alle übrigen) liefert eine Liste aus `[lat, lon, name]`. Der Name kann leer sein. Leer ist die Liste, solange die
 Ortsdaten noch eingelesen werden.
 
 ## Bank

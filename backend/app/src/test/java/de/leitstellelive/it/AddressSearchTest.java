@@ -91,6 +91,24 @@ class AddressSearchTest extends IntegrationTest {
     }
 
     @Test
+    void everyKindOfStationCanBeShown() {
+        List.of("AIR_RESCUE|Christoph 99", "FIRE_TECH|", "FIRE_STATION|FTZ Musterkreis", "FIRE_STATION|Feuerwehr Muster", "BARRACKS|", "SEA_RESCUE|Seenotretter").forEach(p -> db.sql(
+                "INSERT INTO pois (kind, name, geom) VALUES (:kind, :name, ST_SetSRID(ST_MakePoint(11.6, 50.35), 4326)::geography)")
+                .param("kind", p.split("\\|")[0]).param("name", p.substring(p.indexOf('|') + 1)).update());
+        try {
+            assertThat(names("air")).containsExactly("Christoph 99");
+            assertThat(names("ftz")).containsExactlyInAnyOrder("", "FTZ Musterkreis");
+            assertThat(names("bundeswehr")).containsExactly("");
+            assertThat(names("sea")).containsExactly("Seenotretter");
+            for (String group : List.of("doctor", "aid", "care", "control", "riot", "police-air", "police-water", "federal-police", "customs", "balm", "eod", "towing")) {
+                assertThat(player.get("/api/v1/real-stations/" + group).status()).as(group).isEqualTo(200);
+            }
+        } finally {
+            db.sql("DELETE FROM pois WHERE ST_X(geom::geometry) = 11.6").update();
+        }
+    }
+
+    @Test
     void schoolsForRescuersAreApartFromTheOthers() {
         List.of("SCHOOL|Goetheschule", "SCHOOL|", "SCHOOL|Grundschule am Zollstock", "SCHOOL|Landesfeuerwehrschule", "FIRE_STATION|Freiwillige Feuerwehr Schulenburg",
                 "UNIVERSITY|Hochschule der Polizei", "UNIVERSITY|Universität", "FIRE_STATION|Feuerwehr- und Rettungsdienstakademie").forEach(p -> db.sql(

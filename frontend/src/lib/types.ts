@@ -2948,7 +2948,8 @@ export interface Friend {
 }
 
 /** Arten echter Wachen aus OpenStreetMap. */
-export type RealStationGroup = 'fire' | 'ems' | 'police' | 'thw' | 'water' | 'mountain' | 'hospital' | 'academy' | 'school'
+export type RealStationGroup = 'fire' | 'ftz' | 'ems' | 'doctor' | 'air' | 'aid' | 'care' | 'control' | 'hospital' | 'police' | 'riot' | 'police-air' | 'police-water'
+  | 'federal-police' | 'customs' | 'balm' | 'thw' | 'eod' | 'water' | 'mountain' | 'sea' | 'bundeswehr' | 'towing' | 'academy' | 'school'
 
 export type BorderKind = 'STATE' | 'DISTRICT' | 'CITY' | 'SEAT' | 'TOWN'
 

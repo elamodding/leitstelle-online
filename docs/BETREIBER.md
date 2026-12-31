@@ -2,6 +2,11 @@
 
 Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 
+## 0.133.0
+
+- **Neue Arten echter Wachen:** Dafür liest der Server beim Update die Kartendaten einmal neu ein, so wie bei früheren neuen Ortsarten. Das dauert länger als ein gewöhnliches Update und lädt die Deutschlandkarte noch einmal herunter. Klappt das nicht, läuft das Spiel mit den bisherigen Orten weiter, und das nächste Update versucht es erneut
+- **Woran die Wachen erkannt werden:** an ihren Angaben in OpenStreetMap, sonst am Namen oder Betreiber. Kasernen, Kampfmittelräumdienste und Abschleppdienste erscheinen ohne Namen
+
 ## 0.132.0
 
 - **Discord-Zugang fürs Team:** Wer im Spiel Tickets lesen darf und sein Discord-Konto verknüpft hat, bekommt auf Discord von selbst die Rolle „Support“. Damit sind Tickets und Teambereich zu sehen. Die Rolle kommt wenige Minuten nach dem Update oder nach der Beförderung und geht wieder, wenn das Recht oder die Verknüpfung wegfällt. Rollen, die ihr von Hand vergeben habt, fasst der Bot nicht an. „Moderation“ und „Leitung“ vergebt ihr weiter selbst
