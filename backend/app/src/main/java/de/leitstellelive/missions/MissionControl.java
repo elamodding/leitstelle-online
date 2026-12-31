@@ -47,8 +47,8 @@ public class MissionControl {
     public record Detail(MissionView mission, boolean disguised, JsonNode requirements, String escalatesTo, List<Vehicle> vehicles) {
     }
 
-    /** @param department nur bei Patienten */
-    public record NewPersons(Kind kind, int count, String department, boolean needsDoctor, boolean needsTransport) {
+    /** @param department nur bei Patienten, ebenso {@code child} */
+    public record NewPersons(Kind kind, int count, String department, boolean child, boolean needsDoctor, boolean needsTransport) {
     }
 
     private static final int TREATMENT_MS = 60_000;
@@ -131,11 +131,11 @@ public class MissionControl {
         for (int i = 0; i < add.count(); i++) {
             if (patients) {
                 care.addPatient(mission.userId(), missionId, "", mission.keyword() + ' ' + mission.description(),
-                        add.department() == null ? List.of() : List.of(add.department()), add.needsDoctor(), transport, "RTW",
+                        add.department() == null ? List.of() : List.of(add.department()), add.child(), null, false, add.needsDoctor(), transport, "RTW",
                         TREATMENT_MS, true);
             } else {
                 persons.insert(mission.userId(), missionId, Kind.PRISONER, settings.randomName(), null, false, true, "FUSTW",
-                        TREATMENT_MS, null, 3);
+                        TREATMENT_MS, null, 3, null);
             }
         }
         changed(missionId, patients ? "Weitere Verletzte gemeldet: " + add.count() + "."

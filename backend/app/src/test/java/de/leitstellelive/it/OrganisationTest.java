@@ -244,6 +244,23 @@ class OrganisationTest extends StaffFixtures {
         assertThat(generator.fitting(water, stations)).extracting(Building::position).containsExactly(LAKE);
     }
 
+    /** Das Krankenhaus hat keine Stellplätze, deshalb entstehen seine Einsätze bei der Rettungswache und nicht irgendwo. */
+    @Test
+    void missionsForTheHospitalStartAtTheAmbulanceStation() {
+        Client player = experienced(1);
+        building(player, "rettungswache", "Rettungswache");
+        building(player, "feuerwache", "Feuerwache");
+        long hospital = building(player, "krankenhaus", "Klinik");
+        long garage = building(player, "krankenhaus", "Klinik mit Rettungswache");
+        db.sql("UPDATE buildings SET extensions_json = '[\"rettungswache\"]' WHERE id = :id").param("id", garage).update();
+        db.sql("UPDATE buildings SET extensions_json = '[\"psychiatrie\"]' WHERE id = :id").param("id", hospital).update();
+        for (String key : List.of("rd135-entzug", "rd64-kt-psychiatrie")) {
+            var template = catalog.missionTemplates().stream().filter(t -> t.key().equals(key)).findFirst().orElseThrow();
+            assertThat(generator.fitting(template, buildings.ofUser(player.id))).as(key).extracting(Building::name)
+                    .containsExactlyInAnyOrder("Rettungswache", "Klinik mit Rettungswache");
+        }
+    }
+
     @Test
     void shoresCutOffByTheSimplifiedBorderStillCount() {
         LatLon insideTheLake = new LatLon(47.90, 11.30);

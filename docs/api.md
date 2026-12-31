@@ -523,6 +523,7 @@ Arbeit ist fertig, der Einsatz wartet auf den Abtransport.
   Patienten. `state`: `WAITING`, `TREATING`, `READY` (an der Einsatzstelle), `TRANSPORT`, `HANDOVER`,
   `ADMITTED` (belegt Bett oder Zelle), `DONE`. `remainingMs` ist die offene Versorgungszeit; während
   `TREATING` gilt `treatedUntil`. `vehicleId` und `buildingId` fehlen, solange nicht zugeordnet.
+  `age` ist das Alter in Jahren, es fehlt bei Gefangenen und Patienten aus älteren Versionen.
   `condition` (Krankheitsbild) und `severity` (1 rot, 2 gelb, 3 grün) fehlen, bis Rettungsdienst vor Ort ist (`assessed`), ebenso `department`. Die ersten beiden fehlen immer bei
   Gefangenen und Krankentransporten. `worsensAt`: Beginnt bis dahin keine Versorgung, verschlechtert sich der Zustand. Entscheidungen
   des Spielers stehen in `measures`, `course`, `urgent` und `targetId`, siehe [Patientenakte](#patientenakte). `score` ist der Zu- oder
@@ -1302,7 +1303,7 @@ Die ersten drei darf nur, wessen Fahrzeug die Person gerade versorgt (sonst 403)
 fremde Einsätze: 404.
 
 `GET /api/v1/buildings/{id}/persons` nennt, wer in einem eigenen oder Verbundsgebäude liegt oder dorthin unterwegs ist:
-`[ { "id": 8, "kind": "PATIENT", "name": "Anna Becker", "department": "Chirurgie", "condition": "Unterarmbruch", "severity": 3, "score": 10,
+`[ { "id": 8, "kind": "PATIENT", "name": "Anna Becker", "department": "Chirurgie", "condition": "Unterarmbruch", "severity": 3, "score": 10, "age": 8,
 "arrived": true, "leavesAt": "2026-01-10T12:20:00Z" } ]`
 
 ### Lagemeldungen
@@ -2249,7 +2250,7 @@ zählt die Spieler je Rang.
 | `GET /missions/{id}` | `LIVE_VIEW` | `{ "mission", "requirements", "escalatesTo", "vehicles" }` |
 | `PUT /missions/{id}/requirements` | `LIVE_CONTROL` | `{ "requirements": [ ] }` im Format der Vorlagen |
 | `POST /missions/{id}/escalate` | `LIVE_CONTROL` | `{ "template": "schluessel" }`, sofort |
-| `POST /missions/{id}/persons` | `LIVE_CONTROL` | `{ "kind": "PATIENT", "count": 2, "department": "Chirurgie", "needsDoctor": false, "needsTransport": true }`; 1 bis 20. Ohne Bett bzw. Zelle beim Empfänger: 409 |
+| `POST /missions/{id}/persons` | `LIVE_CONTROL` | `{ "kind": "PATIENT", "count": 2, "department": "Chirurgie", "child": false, "needsDoctor": false, "needsTransport": true }`; 1 bis 20. `child` macht aus Patienten Kinder. Ohne Bett bzw. Zelle beim Empfänger: 409 |
 | `POST /missions/{id}/finish` | `LIVE_FINISH` | `{ "reward": true }` |
 | `DELETE /missions/{id}` | `LIVE_FINISH` | spurlos löschen; laufende Transporte: 409 |
 | `POST /vehicles/{id}/recall` | `LIVE_VEHICLES` oder `PLAYERS_EDIT` | Rückfahrt zur Wache |
@@ -2785,6 +2786,7 @@ Lesen mit `SYSTEM`, ändern je nach Aufruf mit `SYSTEM_SETTINGS`, `SYSTEM_MAINTE
 | `transport.bedMinutes`, `transport.cellMinutes` | 1 bis 10.000 |
 | `transport.escort` | Wahrheitswert |
 | `patients.worsenMinutes`, `patients.farMinutes` | 1 bis 1440 |
+| `patients.childShare` | 0 bis 100 |
 | `radio.ai` / `radio.aiHours` / `radio.aiShare` / `radio.aiKeep` | Schalter / 1 bis 168 / 0 bis 100 / 5 bis 200 |
 | `alliance.maxMembers` | 2 bis 500 |
 | `alliance.ownerShare` | 0 bis 1 |
@@ -2845,7 +2847,7 @@ Lesen mit `CONTENT`, ändern je nach Aufruf mit `CONTENT_EDIT`, `CONTENT_TEXTS`,
 | `texts.crew.arrival`, `.missing` | 250 | `{kräfte}`, auch `{rufname}` und `{ort}` | nein |
 | `texts.crew.right`, `.vague`, `.wrong` | 200 | | nein |
 | `tutorial.sites` | 100 | Zeile „Name; Breite; Länge“ | nein |
-| `texts.firstNames`, `texts.lastNames` | 30 | | nein |
+| `texts.firstNames`, `texts.childFirstNames`, `texts.lastNames` | 30 | | nein |
 
 - Funkrufnamen: je Organisation genau ein Muster mit höchstens 80 Zeichen und dem Platzhalter `{nr}` oder `{ov}`. Mit `{ov}` sind die Namen
   über alle Spieler eindeutig, es ist die Nummer des Standorts am Ort samt Schrägstrich, beim ersten leer. Weitere:

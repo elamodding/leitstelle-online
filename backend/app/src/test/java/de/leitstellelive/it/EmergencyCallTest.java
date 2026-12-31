@@ -211,7 +211,7 @@ class EmergencyCallTest extends AllianceFixtures {
         long mission = call(player, TRUTH);
         assertThat(control.detail(mission).mission().keyword()).isEqualTo(template(TRUTH).keyword());
         assertThat(control.detail(mission).mission().call().state().name()).isEqualTo("RINGING");
-        control.addPersons(mission, new NewPersons(Kind.PATIENT, 1, "Chirurgie", false, false));
+        control.addPersons(mission, new NewPersons(Kind.PATIENT, 1, "Chirurgie", false, false, false));
         JsonNode view = missionView(player, mission);
         assertThat(view.has("call")).isFalse();
         assertThat(view.get("persons")).hasSize(1);

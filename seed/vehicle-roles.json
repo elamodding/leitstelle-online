@@ -230,5 +230,8 @@
   {"key": "WASSERLOG", "label": "Logistikanhänger Wassergefahren", "labelPlural": "Logistikanhänger Wassergefahren"},
   {"key": "KOMM", "label": "Abrollbehälter Kommunikation", "labelPlural": "Abrollbehälter Kommunikation"},
   {"key": "JUGEND", "label": "Anhänger Jugendfeuerwehr", "labelPlural": "Anhänger Jugendfeuerwehr"},
-  {"key": "TRAGPUMPE", "label": "Rollcontainer Tragkraftspritze", "labelPlural": "Rollcontainer Tragkraftspritze"}
+  {"key": "TRAGPUMPE", "label": "Rollcontainer Tragkraftspritze", "labelPlural": "Rollcontainer Tragkraftspritze"},
+  {"key": "ANHLEITER", "label": "Anhängeleiter", "labelPlural": "Anhängeleitern"},
+  {"key": "SWW", "label": "Anhänger mit Schaum-Wasserwerfer", "labelPlural": "Anhänger mit Schaum-Wasserwerfer"},
+  {"key": "TSA", "label": "Tragkraftspritzenanhänger", "labelPlural": "Tragkraftspritzenanhänger"}
 ]

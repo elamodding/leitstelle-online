@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue'
 import { timeline, whereabouts } from '@/lib/clinic'
 import { formatClock, formatDuration, formatNumber } from '@/lib/format'
+import { ageText } from '@/lib/persons'
 import type { ClinicPatient } from '@/lib/types'
 import SeverityTag from './SeverityTag.vue'
 
@@ -24,7 +25,7 @@ const from = computed(() => (props.patient.transferred ? 'verlegt aus einer ande
   <li :class="{ waiting: place.waiting && !left }">
     <button type="button" :aria-expanded="open" @click="open = !open">
       <SeverityTag :person="patient" />
-      <span class="who"><strong>{{ patient.name }}</strong><small>{{ patient.diagnosis }}</small></span>
+      <span class="who"><strong>{{ patient.name }}</strong><small>{{ [ageText(patient.age), patient.diagnosis].filter(Boolean).join(' · ') }}</small></span>
       <span class="status">{{ status }}<small v-if="!left">fertig in {{ formatDuration(seconds(patient.endsAt)) }}</small><small v-else-if="patient.credits">+{{ formatNumber(patient.credits) }} Credits</small></span>
     </button>
     <div class="line" aria-hidden="true">

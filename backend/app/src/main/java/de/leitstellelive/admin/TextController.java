@@ -110,6 +110,7 @@ public class TextController {
             new Definition("texts.ranks.eod", "Dienstgrade Kampfmittelräumdienst, der niedrigste zuerst", null, 60, false),
             new Definition("texts.ranks.towing", "Dienstgrade Abschleppdienst, der niedrigste zuerst", null, 60, false),
             new Definition("texts.firstNames", "Vornamen für Personal und Patienten", null, 30, false),
+            new Definition("texts.childFirstNames", "Vornamen für Kinder als Patienten", null, 30, false),
             new Definition(PracticeSites.KEY, "Übungsstadt: Bauplätze, je Zeile „Name; Breite; Länge“", null, 100, false),
             new Definition("texts.lastNames", "Nachnamen für Personal und Patienten", null, 30, false));
 

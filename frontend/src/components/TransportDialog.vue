@@ -3,7 +3,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useGame } from '@/game'
 import { api } from '@/lib/api'
 import { formatNumber } from '@/lib/format'
-import { usable } from '@/lib/persons'
+import { ageText, usable } from '@/lib/persons'
 import type { TransportDestination, TransportOptions } from '@/lib/types'
 import BaseDialog from './BaseDialog.vue'
 import DestinationTable from './DestinationTable.vue'
@@ -64,7 +64,7 @@ async function answer(action: () => Promise<void>) {
           <strong>{{ options.persons.length }} {{ patient ? 'Patienten' : 'Gefangene' }}</strong><template v-if="wanted">, benötigt wird {{ wanted }}</template>.
           Wer am Ziel keinen Platz findet, bleibt an der Einsatzstelle.
         </template>
-        <template v-else><SeverityTag :person="options.person" /> <strong>{{ options.person.name }}</strong><template v-if="options.person.condition">, {{ options.person.condition }}</template><template v-if="wanted">, benötigt wird {{ wanted }}</template>.</template>
+        <template v-else><SeverityTag :person="options.person" /> <strong>{{ options.person.name }}</strong><template v-if="options.person.age !== undefined"> ({{ ageText(options.person.age) }})</template><template v-if="options.person.condition">, {{ options.person.condition }}</template><template v-if="wanted">, benötigt wird {{ wanted }}</template>.</template>
       </p>
       <p v-if="options?.escort" class="person">Wegen der schweren Verletzungen begleitet <strong>{{ options.escort }}</strong> den Transport und ist nach der Übergabe wieder frei.</p>
       <p v-if="failed && !options" class="empty">Die Ziele konnten nicht geladen werden. <button class="btn btn-small" @click="load">Erneut versuchen</button></p>

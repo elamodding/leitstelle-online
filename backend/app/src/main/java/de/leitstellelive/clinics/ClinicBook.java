@@ -59,11 +59,11 @@ class ClinicBook {
     }
 
     record Patient(long id, String name, String diagnosis, int severity, String department, Origin origin, boolean transferred, boolean suitable, Instant arrivedAt,
-                   Instant endsAt, long waited, long credits, List<View> steps) {
+                   Instant endsAt, long waited, long credits, List<View> steps, Integer age) {
     }
 
     /** @param vehicle Rufname des Rettungsmittels */
-    record Incoming(long id, String name, Integer severity, String department, String vehicle, Instant arriveAt) {
+    record Incoming(long id, String name, Integer severity, String department, String vehicle, Instant arriveAt, Integer age) {
     }
 
     record Day(LocalDate day, int rescue, int walkIns, int transfersIn, int transfersOut, int discharged, int operations, int births, long waited, long credits) {
@@ -161,7 +161,7 @@ class ClinicBook {
 
     private static Patient patient(Case c) {
         return new Patient(c.id(), c.name(), c.diagnosis(), c.severity(), c.department(), c.origin(), c.transferred(), c.suitable(), c.arrivedAt(), c.endsAt(), c.waited(), c.credits(),
-                c.steps().stream().map(s -> new View(s.station().label(), s.substituted() ? s.room().label() : null, s.text(), s.start(), s.end())).toList());
+                c.steps().stream().map(s -> new View(s.station().label(), s.substituted() ? s.room().label() : null, s.text(), s.start(), s.end())).toList(), c.age());
     }
 
     private List<Trip> trips(List<Long> ids) {
@@ -181,10 +181,10 @@ class ClinicBook {
 
     private List<Incoming> incoming(long buildingId) {
         return db.sql("""
-                        SELECT p.id, p.name, p.severity, p.department, v.callsign AS vehicle, v.arrive_at FROM mission_persons p LEFT JOIN vehicles v ON v.id = p.vehicle_id
+                        SELECT p.id, p.name, p.age, p.severity, p.department, v.callsign AS vehicle, v.arrive_at FROM mission_persons p LEFT JOIN vehicles v ON v.id = p.vehicle_id
                         WHERE p.building_id = :id AND p.state IN ('TRANSPORT', 'HANDOVER') ORDER BY v.arrive_at NULLS FIRST, p.id""").param("id", buildingId)
                 .query((rs, i) -> new Incoming(rs.getLong("id"), rs.getString("name"), rs.getObject("severity", Integer.class), rs.getString("department"), rs.getString("vehicle"),
-                        Sql.instant(rs, "arrive_at"))).list();
+                        Sql.instant(rs, "arrive_at"), rs.getObject("age", Integer.class))).list();
     }
 
     private List<Day> days(long buildingId) {

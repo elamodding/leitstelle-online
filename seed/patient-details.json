@@ -147,6 +147,14 @@
       ]
     }
   },
+  "baby": [
+    "Noch kein Jahr alt.",
+    "Ein paar Monate erst, ein Baby."
+  ],
+  "severalWithBaby": [
+    "Ganz gemischt. Am schlechtesten geht es einem Baby.",
+    "Verschieden, am schwersten betroffen ist ein Säugling."
+  ],
   "severalAges": [
     "Ganz gemischt. Am schlechtesten geht es jemandem um die {alter}.",
     "Verschieden, die am schwersten betroffene Person ist etwa {alter}."
@@ -231,6 +239,206 @@
     "maxAge": 75
   },
   "templates": {
+    "aba-ebike-motor": {
+      "profile": "awake",
+      "minAge": 66,
+      "maxAge": 84
+    },
+    "abb-ueberschlag-feld": {
+      "profile": "awake",
+      "minAge": 18,
+      "maxAge": 28
+    },
+    "abb-gartenmauer": {
+      "profile": "awake",
+      "minAge": 65,
+      "maxAge": 85
+    },
+    "brg64-bikepark-sprung": {
+      "profile": "awake",
+      "minAge": 20,
+      "maxAge": 23
+    },
+    "bpa-verwirrte-seniorin": {
+      "profile": "awake",
+      "minAge": 81,
+      "maxAge": 88
+    },
+    "bpa-strommast-kletterer": {
+      "profile": "awake",
+      "minAge": 18,
+      "maxAge": 28
+    },
+    "bpa-person-zug-gestreift": {
+      "profile": "awake",
+      "minAge": 18,
+      "maxAge": 28
+    },
+    "bpb-fl-zusammenbruch-kontrolle": {
+      "profile": "awake",
+      "minAge": 65,
+      "maxAge": 84
+    },
+    "bpb-bp-vermisste-suchkette": {
+      "profile": "unseen",
+      "minAge": 70,
+      "maxAge": 88
+    },
+    "bpb-see-badegast-grenze": {
+      "profile": "awake",
+      "minAge": 18,
+      "maxAge": 28
+    },
+    "bwb-sturmboot-hof": {
+      "profile": "awake",
+      "minAge": 70,
+      "maxAge": 88
+    },
+    "bwb-suche-pilzsammlerin": {
+      "profile": "unseen",
+      "minAge": 74,
+      "maxAge": 76
+    },
+    "kma-bombe-bahnhofsvorplatz": {
+      "profile": "awake",
+      "minAge": 65,
+      "maxAge": 84
+    },
+    "kma-rathaus-briefpaket-granate": {
+      "profile": "awake",
+      "minAge": 68,
+      "maxAge": 86
+    },
+    "kma-raeumung-sturz": {
+      "profile": "awake",
+      "minAge": 81,
+      "maxAge": 90
+    },
+    "kmb-flohmarkt-huelsen": {
+      "profile": "awake",
+      "minAge": 65,
+      "maxAge": 84
+    },
+    "kmb-altersheim-andenken": {
+      "profile": "awake",
+      "minAge": 75,
+      "maxAge": 92
+    },
+    "kmb-praxis-patient": {
+      "profile": "awake",
+      "minAge": 68,
+      "maxAge": 86
+    },
+    "pol64-phub-vermisst-moor": {
+      "profile": "unseen",
+      "minAge": 70,
+      "maxAge": 86
+    },
+    "rd64-psnv-erfolglose-wiederbelebung": {
+      "profile": "awake",
+      "minAge": 70,
+      "maxAge": 88
+    },
+    "rd64-kt-augenklinik": {
+      "profile": "awake",
+      "minAge": 70,
+      "maxAge": 88
+    },
+    "rd64-brustdruck-garten": {
+      "profile": "awake",
+      "minAge": 64,
+      "maxAge": 66
+    },
+    "rd64-disco-bewusstlos": {
+      "profile": "dazed",
+      "minAge": 18,
+      "maxAge": 26
+    },
+    "rd64-kirche-kollaps": {
+      "profile": "awake",
+      "minAge": 68,
+      "maxAge": 86
+    },
+    "rd64-escooter-bordstein": {
+      "profile": "awake",
+      "minAge": 18,
+      "maxAge": 28
+    },
+    "see64-insel-herzinfarkt-nacht": {
+      "profile": "awake",
+      "minAge": 67,
+      "maxAge": 69
+    },
+    "see64-insel-bruch-senior": {
+      "profile": "awake",
+      "minAge": 70,
+      "maxAge": 88
+    },
+    "thw64-brennholz-stapel": {
+      "profile": "awake",
+      "minAge": 66,
+      "maxAge": 82
+    },
+    "was64-baggersee-kopfsprung": {
+      "profile": "awake",
+      "minAge": 18,
+      "maxAge": 25
+    },
+    "was64-epilepsie-becken": {
+      "profile": "dazed",
+      "minAge": 18,
+      "maxAge": 28
+    },
+    "zoa-hitze-kontrollstelle": {
+      "profile": "awake",
+      "minAge": 66,
+      "maxAge": 82
+    },
+    "zoa-kuehlraum-personenschaden": {
+      "profile": "awake",
+      "minAge": 18,
+      "maxAge": 28
+    },
+    "zob-fks-kosmetik": {
+      "profile": "awake",
+      "minAge": 18,
+      "maxAge": 27
+    },
+    "rd65-kt-hausarzt": {
+      "profile": "awake",
+      "minAge": 81,
+      "maxAge": 81
+    },
+    "gl-vermisstensuche-kinder": {
+      "profile": "unseen",
+      "minAge": 7,
+      "maxAge": 12
+    },
+    "rd64-psnv-vermisst": {
+      "profile": "unseen",
+      "minAge": 45,
+      "maxAge": 65
+    },
+    "abb-pflegeheim-garten": {
+      "profile": "awake",
+      "minAge": 35,
+      "maxAge": 65
+    },
+    "bwb-strom-pflegeheim": {
+      "profile": "awake",
+      "minAge": 76,
+      "maxAge": 92
+    },
+    "kma-pflegeheim-evakuierung": {
+      "profile": "awake",
+      "minAge": 76,
+      "maxAge": 92
+    },
+    "fw64-altstadt-dachbrand-presse": {
+      "profile": "awake",
+      "minAge": 70,
+      "maxAge": 86
+    },
     "b3-keller": {
       "profile": "smoke",
       "minAge": 25,
@@ -1097,6 +1305,581 @@
       "profile": "awake",
       "minAge": 30,
       "maxAge": 62
+    },
+    "rd135-krise-wohnung": {
+      "profile": "awake",
+      "minAge": 22,
+      "maxAge": 64,
+      "illness": {
+        "minAge": 22,
+        "maxAge": 64,
+        "history": "Vor zwei Jahren ging es ihr schon einmal so.",
+        "medication": "Zurzeit nimmt sie nichts."
+      }
+    },
+    "rd135-stimmen-bahnhof": {
+      "profile": "awake",
+      "minAge": 19,
+      "maxAge": 38,
+      "illness": {
+        "minAge": 19,
+        "maxAge": 38,
+        "history": "Das weiß ich leider nicht.",
+        "medication": "Er hat eine leere Tablettenschachtel in der Hand."
+      }
+    },
+    "rd135-manie-moebelhaus": {
+      "profile": "awake",
+      "minAge": 28,
+      "maxAge": 60,
+      "illness": {
+        "minAge": 28,
+        "maxAge": 60,
+        "history": "Ja, solche Phasen hatte er schon.",
+        "medication": "Seine Tabletten hat er vor zwei Wochen abgesetzt."
+      }
+    },
+    "rd135-entzug": {
+      "profile": "dazed",
+      "minAge": 38,
+      "maxAge": 68,
+      "illness": {
+        "minAge": 38,
+        "maxAge": 68,
+        "history": "Er trinkt seit vielen Jahren.",
+        "medication": "Etwas gegen hohen Blutdruck."
+      }
+    },
+    "rd135-demenz-nachthemd": {
+      "profile": "awake",
+      "minAge": 76,
+      "maxAge": 92,
+      "illness": {
+        "minAge": 76,
+        "maxAge": 92,
+        "history": "An seinem Arm ist ein Band mit dem Namen eines Pflegeheims.",
+        "medication": "Das weiß ich leider nicht."
+      }
+    },
+    "rd135-lokfuehrer": {
+      "profile": "awake",
+      "minAge": 26,
+      "maxAge": 62
+    },
+    "rd135-zeugin": {
+      "profile": "awake",
+      "minAge": 19,
+      "maxAge": 70
+    },
+    "rd135-buero-krise": {
+      "profile": "awake",
+      "minAge": 25,
+      "maxAge": 60,
+      "illness": {
+        "minAge": 25,
+        "maxAge": 60,
+        "history": "Er war in letzter Zeit oft krank.",
+        "medication": "Davon weiß ich nichts."
+      }
+    },
+    "rd135-kt-tagesklinik": {
+      "profile": "awake",
+      "minAge": 20,
+      "maxAge": 70
+    },
+    "rd135-pruefung": {
+      "profile": "awake",
+      "minAge": 14,
+      "maxAge": 17,
+      "illness": {
+        "minAge": 14,
+        "maxAge": 17,
+        "history": "Vor Prüfungen ist sie immer sehr aufgeregt.",
+        "medication": "Nein, keine."
+      }
+    },
+    "rd135-jugend-zimmer": {
+      "profile": "awake",
+      "minAge": 12,
+      "maxAge": 17,
+      "illness": {
+        "minAge": 12,
+        "maxAge": 17,
+        "history": "Er ist schon länger sehr still.",
+        "medication": "Nein, keine."
+      }
+    },
+    "rd135-trampolin": {
+      "profile": "awake",
+      "minAge": 5,
+      "maxAge": 11,
+      "illness": {
+        "minAge": 5,
+        "maxAge": 11,
+        "history": "Nein, sie ist gesund.",
+        "medication": "Nein, keine."
+      }
+    },
+    "rd135-spuelmittel": {
+      "profile": "child",
+      "minAge": 2,
+      "maxAge": 2
+    },
+    "rd135-brechdurchfall": {
+      "profile": "child",
+      "minAge": 1,
+      "maxAge": 3
+    },
+    "rd135-klettergarten": {
+      "profile": "awake",
+      "minAge": 8,
+      "maxAge": 13,
+      "illness": {
+        "minAge": 8,
+        "maxAge": 13,
+        "history": "Nein, kerngesund.",
+        "medication": "Nein, keine."
+      }
+    },
+    "rd135-perle": {
+      "profile": "awake",
+      "minAge": 3,
+      "maxAge": 6,
+      "illness": {
+        "minAge": 3,
+        "maxAge": 6,
+        "history": "Nein, kerngesund.",
+        "medication": "Nein, keine."
+      }
+    },
+    "rd135-einkaufswagen": {
+      "profile": "child",
+      "minAge": 2,
+      "maxAge": 4
+    },
+    "rd135-skatepark": {
+      "profile": "awake",
+      "minAge": 11,
+      "maxAge": 15,
+      "illness": {
+        "minAge": 11,
+        "maxAge": 15,
+        "history": "Nein, er ist fit.",
+        "medication": "Nein, keine."
+      }
+    },
+    "rd135-zuckerkind": {
+      "profile": "dazed",
+      "minAge": 7,
+      "maxAge": 10,
+      "illness": {
+        "minAge": 7,
+        "maxAge": 10,
+        "history": "Diabetes, seit zwei Jahren.",
+        "medication": "Insulin über eine Pumpe."
+      }
+    },
+    "rd135-hopfburg": {
+      "profile": "awake",
+      "minAge": 4,
+      "maxAge": 10,
+      "illness": {
+        "minAge": 4,
+        "maxAge": 10,
+        "history": "Davon weiß ich nichts.",
+        "medication": "Das weiß ich leider nicht."
+      }
+    },
+    "aba-kind-im-auto": {
+      "profile": "child",
+      "minAge": 1,
+      "maxAge": 1
+    },
+    "aba-unterkuehlung-warten": {
+      "profile": "child",
+      "minAge": 0,
+      "maxAge": 0
+    },
+    "bpb-fs-vermisste-kind": {
+      "profile": "unseen",
+      "minAge": 4,
+      "maxAge": 8
+    },
+    "bwb-feld-suchkette": {
+      "profile": "unseen",
+      "minAge": 7,
+      "maxAge": 7
+    },
+    "bwb-insel-notfall": {
+      "profile": "awake",
+      "minAge": 4,
+      "maxAge": 4
+    },
+    "pol64-str-kind-allein": {
+      "profile": "awake",
+      "minAge": 3,
+      "maxAge": 6
+    },
+    "rd64-kind-krupp": {
+      "profile": "dyspnea",
+      "minAge": 2,
+      "maxAge": 2
+    },
+    "rd64-kind-tabletten": {
+      "profile": "child",
+      "minAge": 3,
+      "maxAge": 3
+    },
+    "rd64-kind-nuss": {
+      "profile": "dyspnea",
+      "minAge": 4,
+      "maxAge": 4,
+      "illness": {
+        "minAge": 4,
+        "maxAge": 4,
+        "history": "Eine Nussallergie.",
+        "medication": "Einen Notfallstift, der ist abgelaufen."
+      }
+    },
+    "rd64-kind-teich": {
+      "profile": "child",
+      "minAge": 2,
+      "maxAge": 2
+    },
+    "rd64-baby-atempause": {
+      "profile": "child",
+      "minAge": 0,
+      "maxAge": 0
+    },
+    "rd64-baby-geburtshaus": {
+      "profile": "child",
+      "minAge": 0,
+      "maxAge": 0
+    },
+    "rd64-baby-verlegung": {
+      "profile": "child",
+      "minAge": 0,
+      "maxAge": 0
+    },
+    "rd64-baby-wickeltisch": {
+      "profile": "child",
+      "minAge": 0,
+      "maxAge": 0
+    },
+    "rd64-baby-bronchiolitis": {
+      "profile": "child",
+      "minAge": 0,
+      "maxAge": 0
+    },
+    "rd64-psnv-badesee": {
+      "profile": "awake",
+      "minAge": 13,
+      "maxAge": 17
+    },
+    "rd64-bt-zeltlager-unwetter": {
+      "profile": "awake",
+      "minAge": 8,
+      "maxAge": 15
+    },
+    "rd64-bt-veranstaltung-abbruch": {
+      "profile": "awake",
+      "minAge": 14,
+      "maxAge": 17
+    },
+    "rd64-bt-gasgeruch-schule": {
+      "profile": "awake",
+      "minAge": 6,
+      "maxAge": 12
+    },
+    "rd64-kt-gips": {
+      "profile": "awake",
+      "minAge": 3,
+      "maxAge": 8
+    },
+    "was64-parkteich-kind": {
+      "profile": "child",
+      "minAge": 2,
+      "maxAge": 2
+    },
+    "was64-eis-kinder-zwei": {
+      "profile": "awake",
+      "minAge": 7,
+      "maxAge": 12
+    },
+    "zoa-kind-allein-wartebereich": {
+      "profile": "child",
+      "minAge": 0,
+      "maxAge": 0
+    },
+    "kmb-junge-mitgebracht": {
+      "profile": "awake",
+      "minAge": 9,
+      "maxAge": 13
+    },
+    "kma-bombe-schulhof": {
+      "profile": "awake",
+      "minAge": 7,
+      "maxAge": 12
+    },
+    "rd125-sichter-schulbus": {
+      "profile": "child",
+      "minAge": 7,
+      "maxAge": 15
+    },
+    "rd125-sichter-reizgas": {
+      "profile": "smoke",
+      "minAge": 10,
+      "maxAge": 17
+    },
+    "rd-kita-uebelkeit": {
+      "profile": "child",
+      "minAge": 3,
+      "maxAge": 6
+    },
+    "gl-schulbus-winter": {
+      "profile": "child",
+      "minAge": 6,
+      "maxAge": 15
+    },
+    "fw-rtb-insel": {
+      "profile": "awake",
+      "minAge": 12,
+      "maxAge": 17
+    },
+    "brg64-kind-bachbett": {
+      "profile": "child",
+      "minAge": 7,
+      "maxAge": 7
+    },
+    "bpa-stromschlag-kesselwagen": {
+      "profile": "awake",
+      "minAge": 14,
+      "maxAge": 17
+    },
+    "bpa-kind-spalt": {
+      "profile": "child",
+      "minAge": 4,
+      "maxAge": 9
+    },
+    "bpa-pyro-fanzug": {
+      "profile": "smoke",
+      "minAge": 7,
+      "maxAge": 15,
+      "others": {
+        "minAge": 16,
+        "maxAge": 60
+      }
+    },
+    "seg-boot-badestelle": {
+      "profile": "child",
+      "minAge": 7,
+      "maxAge": 14,
+      "others": {
+        "minAge": 16,
+        "maxAge": 70
+      }
+    },
+    "bwb-kreuzfahrt-kind": {
+      "profile": "child",
+      "minAge": 6,
+      "maxAge": 6
+    },
+    "bwb-watt-eingeschlossen": {
+      "profile": "child",
+      "minAge": 4,
+      "maxAge": 8,
+      "others": {
+        "minAge": 28,
+        "maxAge": 45
+      }
+    },
+    "fw64-gleistunnel-kinder": {
+      "profile": "awake",
+      "minAge": 14,
+      "maxAge": 15
+    },
+    "fw64-schulbus-unfall-betreuung": {
+      "profile": "child",
+      "minAge": 6,
+      "maxAge": 10
+    },
+    "kma-lagerfeuer-verpuffung": {
+      "profile": "child",
+      "minAge": 9,
+      "maxAge": 15
+    },
+    "kma-kinder-zerlegen-fund": {
+      "profile": "awake",
+      "minAge": 13,
+      "maxAge": 16
+    },
+    "kmb-kinder-spielplatz": {
+      "profile": "child",
+      "minAge": 4,
+      "maxAge": 9
+    },
+    "kmb-badesee-kind": {
+      "profile": "awake",
+      "minAge": 7,
+      "maxAge": 11
+    },
+    "kmb-phosphor-absuche": {
+      "profile": "child",
+      "minAge": 4,
+      "maxAge": 10
+    },
+    "kmb-camping-feuerschale": {
+      "profile": "awake",
+      "minAge": 14,
+      "maxAge": 17
+    },
+    "pol64-str-klettern-kran": {
+      "profile": "awake",
+      "minAge": 15,
+      "maxAge": 17
+    },
+    "rd64-kind-knopfzelle": {
+      "profile": "child",
+      "minAge": 1,
+      "maxAge": 1
+    },
+    "rd64-kind-klettergeruest": {
+      "profile": "child",
+      "minAge": 6,
+      "maxAge": 6
+    },
+    "rd64-kind-lenker": {
+      "profile": "awake",
+      "minAge": 10,
+      "maxAge": 10
+    },
+    "rd64-kind-rutsche": {
+      "profile": "child",
+      "minAge": 7,
+      "maxAge": 7
+    },
+    "rd64-baby-sturzgeburt": {
+      "profile": "awake",
+      "minAge": 20,
+      "maxAge": 41,
+      "others": {
+        "minAge": 0,
+        "maxAge": 0
+      }
+    },
+    "rd64-baby-fruehgeburt": {
+      "profile": "awake",
+      "minAge": 20,
+      "maxAge": 41,
+      "others": {
+        "minAge": 0,
+        "maxAge": 0
+      }
+    },
+    "rd64-psnv-schule-lehrer": {
+      "profile": "awake",
+      "minAge": 12,
+      "maxAge": 17
+    },
+    "rd64-mofa-feldweg": {
+      "profile": "awake",
+      "minAge": 16,
+      "maxAge": 16
+    },
+    "rd64-eisbahn-sturz": {
+      "profile": "dazed",
+      "minAge": 13,
+      "maxAge": 17
+    },
+    "see64-insel-kind-blinddarm": {
+      "profile": "child",
+      "minAge": 7,
+      "maxAge": 7
+    },
+    "see64-wasserhose-boote": {
+      "profile": "child",
+      "minAge": 8,
+      "maxAge": 14
+    },
+    "see64-jolle-durchgekentert": {
+      "profile": "unseen",
+      "minAge": 10,
+      "maxAge": 16
+    },
+    "thw64-turnhalle-trennwand": {
+      "profile": "awake",
+      "minAge": 7,
+      "maxAge": 14
+    },
+    "thw64-skaterampe": {
+      "profile": "awake",
+      "minAge": 13,
+      "maxAge": 15
+    },
+    "thw64-hund-ruine-kinder": {
+      "profile": "unseen",
+      "minAge": 9,
+      "maxAge": 11
+    },
+    "was64-freibad-sprungturm": {
+      "profile": "awake",
+      "minAge": 16,
+      "maxAge": 16
+    },
+    "was64-badeinsel-kind": {
+      "profile": "unseen",
+      "minAge": 11,
+      "maxAge": 11
+    },
+    "was64-wehr-rechen-ast": {
+      "profile": "awake",
+      "minAge": 16,
+      "maxAge": 19
+    },
+    "zob-pak-laden-nem": {
+      "profile": "dazed",
+      "minAge": 16,
+      "maxAge": 16
+    },
+    "brg115-liftschluss": {
+      "profile": "awake",
+      "minAge": 14,
+      "maxAge": 17
+    },
+    "bpb-fs-senior-moor": {
+      "profile": "unseen",
+      "minAge": 84,
+      "maxAge": 84
+    },
+    "bwb-suche-senior-moor": {
+      "profile": "unseen",
+      "minAge": 82,
+      "maxAge": 82
+    },
+    "bwb-vermisst-waerme": {
+      "profile": "unseen",
+      "minAge": 25,
+      "maxAge": 25
+    },
+    "was64-freibad-bahnen": {
+      "profile": "arrest",
+      "minAge": 57,
+      "maxAge": 63
+    },
+    "srtw-pflegeheim": {
+      "profile": "dazed",
+      "minAge": 68,
+      "maxAge": 68
+    },
+    "rd65-kt-praxis": {
+      "profile": "awake",
+      "minAge": 58,
+      "maxAge": 58
+    },
+    "rd64-sauna-kreislauf": {
+      "profile": "dazed",
+      "minAge": 66,
+      "maxAge": 73
     }
   }
 }

@@ -23,7 +23,7 @@ const detail = ref<MissionDetail>()
 /** Arbeitskopie der Anforderungen, solange sie bearbeitet werden. */
 const editing = ref<Requirement[]>()
 const template = ref('')
-const persons = reactive({ kind: 'PATIENT' as PersonKind, count: 1, department: admin.departments[0] ?? '', needsDoctor: false, needsTransport: true })
+const persons = reactive({ kind: 'PATIENT' as PersonKind, count: 1, department: admin.departments[0] ?? '', child: false, needsDoctor: false, needsTransport: true })
 let timer: ReturnType<typeof setTimeout> | undefined
 let closed = false
 
@@ -122,6 +122,7 @@ async function remove() {
           <template v-if="persons.kind === 'PATIENT'">
             <label class="field">Fachabteilung <select v-model="persons.department" class="input"><option v-for="d in admin.departments" :key="d">{{ d }}</option></select></label>
             <div class="field">
+              <label class="check"><input v-model="persons.child" type="checkbox" /> Kinder</label>
               <label class="check"><input v-model="persons.needsDoctor" type="checkbox" /> Notarzt nötig</label>
               <label v-if="!mission.global" class="check"><input v-model="persons.needsTransport" type="checkbox" /> Transport nötig</label>
             </div>

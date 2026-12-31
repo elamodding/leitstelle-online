@@ -2,6 +2,14 @@
 
 Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 
+## 0.135.0
+
+- **Psychiatrie und Kinderstation:** Das Update ergänzt die neuen Erweiterungen in eurem bestehenden Krankenhaus. Eigene Erweiterungen mit demselben Schlüssel bleiben, wie sie sind. Ohne die Erweiterung Pädiatrie kommen Kinderstation und Kinder- und Jugendpsychiatrie nicht dazu
+- **Anteil der Kinder:** `patients.childShare`, Vorgabe 12 Prozent der weiteren Verletzten. Mit 0 gibt es Kinder nur bei Einsätzen, die für sie gemacht sind. Auf Baustellen, in Betrieben, bei der Polizei und bei der Bundeswehr kommen keine Kinder zufällig dazu
+- **Ältere Patienten:** Wer vor dem Update verletzt wurde, hat kein Alter, die Anzeige lässt es weg
+- **Neue Anhänger der Feuerwache:** AL 18, FwA CO2, FwA SWW 500 und FwA TSA stehen auf allen Anhänger-Stellplätzen, auf denen auch der Anhänger der Jugendfeuerwehr erlaubt ist. Der Anhänger für Schläuche heißt „Schlauchtransportanhänger (STA)“, außer ihr habt ihn umbenannt
+- **Migration V198** läuft automatisch
+
 ## 0.134.0
 
 - **Zufällig gemischte Einsätze:** Es gilt das Recht „Einsätze erstellen“ im Live-Leitstand, jeder Auftrag steht im Audit-Log. Höchstens 200 Einsätze je Spieler und 2000 je Auftrag. Die Anleitung steht im [Admin-Handbuch](ADMIN-HANDBUCH.md) unter „Viele verschiedene Einsätze auf einmal“

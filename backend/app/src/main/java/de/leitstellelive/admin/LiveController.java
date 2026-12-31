@@ -100,7 +100,7 @@ public class LiveController {
     record PersonsRequest(@NotNull(message = "Bitte wähle Patienten oder Gefangene.") Kind kind,
                           @Min(value = 1, message = "Bitte wähle 1 bis 20 Personen.")
                           @Max(value = 20, message = "Bitte wähle 1 bis 20 Personen.") int count,
-                          String department, boolean needsDoctor, boolean needsTransport) {
+                          String department, boolean child, boolean needsDoctor, boolean needsTransport) {
     }
 
     record FinishRequest(boolean reward) {
@@ -283,7 +283,7 @@ public class LiveController {
         if (body.kind == Kind.PATIENT && !known) {
             throw ApiException.badRequest("Wähle eine Fachrichtung.");
         }
-        control.addPersons(id, new NewPersons(body.kind, body.count, body.department, body.needsDoctor,
+        control.addPersons(id, new NewPersons(body.kind, body.count, body.department, body.child, body.needsDoctor,
                 body.needsTransport));
         audit.log(admin, body.kind == Kind.PATIENT ? "Patienten hinzugefügt" : "Gefangene hinzugefügt",
                 target(before), body);

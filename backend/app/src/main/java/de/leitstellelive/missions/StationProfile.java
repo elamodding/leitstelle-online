@@ -44,8 +44,16 @@ record StationProfile(Set<String> types, Set<String> extensions) {
 
     /** Verlangt eine Vorlage eine Erweiterung, zählt nur die. Sonst muss der Gebäudetyp passen. */
     boolean suits(JsonNode unlock) {
-        return unlock.path("extensions").isEmpty() ? types.stream().anyMatch(t -> unlock.path("buildings").has(t) || isOneOf(unlock, t))
-                : hasExtension(unlock);
+        return unlock.path("extensions").isEmpty() ? isNamed(unlock) : hasExtension(unlock);
+    }
+
+    /** Nennt die Vorlage diesen Gebäudetyp? */
+    boolean isNamed(JsonNode unlock) {
+        return types.stream().anyMatch(t -> isNamed(unlock, t));
+    }
+
+    static boolean isNamed(JsonNode unlock, String type) {
+        return unlock.path("buildings").has(type) || isOneOf(unlock, type);
     }
 
     /** Von diesen Gebäuden genügt eines, zum Beispiel Ortsverband oder Feuerwache. */

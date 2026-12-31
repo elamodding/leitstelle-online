@@ -285,6 +285,11 @@
                       "type": "integer",
                       "minimum": 0,
                       "maximum": 100
+                    },
+                    "THERAPY": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 100
                     }
                   }
                 },
@@ -538,6 +543,11 @@
                     "maximum": 100
                   },
                   "DELIVERY": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 100
+                  },
+                  "THERAPY": {
                     "type": "integer",
                     "minimum": 0,
                     "maximum": 100

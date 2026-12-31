@@ -338,7 +338,7 @@ Einsatz in der Liste oder auf der Karte öffnen:
 |---|---|
 | Anforderungen ändern | ersetzt die Anforderungen, Eintrag im Einsatzverlauf |
 | Eskalieren zu | sofortiger Wechsel auf die gewählte Vorlage, auch während der Abarbeitung. Danach keine weitere Eskalation von selbst |
-| Personen hinzufügen | 1 bis 20 Patienten oder Gefangene. Transport setzt Betten bzw. Zellen beim Empfänger voraus |
+| Personen hinzufügen | 1 bis 20 Patienten oder Gefangene. Mit „Kinder“ sind die Patienten unter 18. Transport setzt Betten bzw. Zellen beim Empfänger voraus |
 | Mit Belohnung beenden | volle Vergütung, Personen werden entlassen |
 | Ohne Belohnung beenden | Abbruch |
 | Löschen | Einsatz verschwindet ohne Hinweis, Fahrzeuge rücken ein. Nicht bei laufenden Transporten |

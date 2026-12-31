@@ -5,6 +5,7 @@ import static de.leitstellelive.core.Sql.ts;
 import de.leitstellelive.core.Sql;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Types;
 import java.time.Instant;
 import java.util.HashMap;
 import java.util.List;
@@ -35,6 +36,7 @@ public class PersonRepository {
      * @param detained    festgenommen und verletzt, eine Streife begleitet den Transport
      * @param postId      liegt auf dem Behandlungsplatz dieses Fahrzeugs
      * @param postPaid    die Übergabe an einem Behandlungsplatz ist schon vergütet
+     * @param age         in Jahren, {@code null} bei Gefangenen und Einträgen aus älteren Versionen
      * @param targetId    vorab angemeldetes Ziel
      */
     public record Person(long id, long userId, long missionId, Kind kind, String name, String department,
@@ -42,7 +44,7 @@ public class PersonRepository {
                          long remainingMs, Instant treatedUntil, Long vehicleId, Long buildingId, String condition,
                          Integer severity, boolean assessed, String measures, PatientConditions.Course course, int score,
                          boolean urgent, int worsened, Instant worsensAt, Long targetId, boolean detained,
-                         Long postId, boolean postPaid) {
+                         Long postId, boolean postPaid, Integer age) {
 
         /** Vor der Sichtung weiß niemand, was der Person fehlt. */
         Person visible(PatientConditions conditions) {
@@ -50,7 +52,7 @@ public class PersonRepository {
             // Auch die Fachabteilung ließe auf das Krankheitsbild schließen.
             return new Person(id, userId, missionId, kind, name, assessed || c == null ? department : null, needsDoctor, needsTransport, role, state,
                     treatmentMs, remainingMs, treatedUntil, vehicleId, buildingId, assessed && c != null ? c.name() : null,
-                    assessed && c != null ? severity : null, assessed, measures, course, score, urgent, worsened, worsensAt, targetId, detained, postId, postPaid);
+                    assessed && c != null ? severity : null, assessed, measures, course, score, urgent, worsened, worsensAt, targetId, detained, postId, postPaid, age);
         }
 
         /** Ein Notarzt ist nur bis zum Ende der Versorgung nötig. */
@@ -62,7 +64,7 @@ public class PersonRepository {
     private static final String SELECT = """
             SELECT id, user_id, mission_id, kind, name, department, needs_doctor, needs_transport, role, state,
                    treatment_ms, remaining_ms, treated_until, vehicle_id, building_id, condition_key, severity, assessed,
-                   measures, course, score, urgent, worsened, worsens_at, target_building_id, detained, post_id, post_paid FROM mission_persons
+                   measures, course, score, urgent, worsened, worsens_at, target_building_id, detained, post_id, post_paid, age FROM mission_persons
             """;
     private static final String AT_SCENE = " AND state IN ('WAITING', 'TREATING', 'READY') ";
 
@@ -73,15 +75,16 @@ public class PersonRepository {
     }
 
     void insert(long userId, long missionId, Kind kind, String name, String department, boolean needsDoctor,
-                boolean needsTransport, String role, long treatmentMs, String condition, int severity) {
+                boolean needsTransport, String role, long treatmentMs, String condition, int severity, Integer age) {
         db.sql("""
                         INSERT INTO mission_persons (user_id, mission_id, kind, name, department, needs_doctor,
-                            needs_transport, role, treatment_ms, remaining_ms, condition_key, severity)
+                            needs_transport, role, treatment_ms, remaining_ms, condition_key, severity, age)
                         VALUES (:user, :mission, :kind, :name, :department, :doctor, :transport, :role, :ms, :ms,
-                            :condition, :severity)""")
+                            :condition, :severity, :age)""")
                 .param("user", userId).param("mission", missionId).param("kind", kind.name()).param("name", name)
                 .param("department", department).param("doctor", needsDoctor).param("transport", needsTransport)
-                .param("role", role).param("ms", treatmentMs).param("condition", condition).param("severity", severity).update();
+                .param("role", role).param("ms", treatmentMs).param("condition", condition).param("severity", severity)
+                .param("age", age, Types.INTEGER).update();
     }
 
     /** Ein Teil der Patienten, die ins Krankenhaus müssen, ist festgenommen. */
@@ -185,20 +188,21 @@ public class PersonRepository {
 
     /** @param arrived noch unterwegs, solange {@code false} @param leavesAt dann wird das Bett frei */
     record Inmate(long id, Kind kind, String name, String department, String condition, Integer severity, int score,
-                  boolean arrived, Instant leavesAt) {
+                  boolean arrived, Instant leavesAt, Integer age) {
     }
 
     /** Wer in diesem Gebäude ein Bett oder eine Zelle belegt. */
     List<Inmate> inBuilding(long buildingId, PatientConditions conditions) {
-        return db.sql("SELECT id, kind, name, department, condition_key, severity, score, state, "
+        return db.sql("SELECT id, kind, name, department, condition_key, severity, score, state, age, "
                         + "coalesce((SELECT c.ends_at FROM clinic_cases c WHERE c.person_id = p.id AND c.state <> 'LEFT'), leaves_at) AS leaves_at "
                         + "FROM mission_persons p WHERE building_id = :building AND state IN ('TRANSPORT', 'HANDOVER', 'ADMITTED') "
-                        + "ORDER BY 9 NULLS LAST, id")
+                        + "ORDER BY 10 NULLS LAST, id")
                 .param("building", buildingId).query((rs, i) -> {
                     PatientConditions.Condition c = conditions.find(rs.getString("condition_key"));
                     return new Inmate(rs.getLong("id"), Kind.valueOf(rs.getString("kind")), rs.getString("name"),
                             rs.getString("department"), c == null ? null : c.name(), c == null ? null : rs.getInt("severity"),
-                            rs.getInt("score"), State.valueOf(rs.getString("state")) == State.ADMITTED, Sql.instant(rs, "leaves_at"));
+                            rs.getInt("score"), State.valueOf(rs.getString("state")) == State.ADMITTED, Sql.instant(rs, "leaves_at"),
+                            rs.getObject("age", Integer.class));
                 }).list();
     }
 
@@ -306,6 +310,6 @@ public class PersonRepository {
                 rs.getString("course") == null ? null : PatientConditions.Course.valueOf(rs.getString("course")),
                 rs.getInt("score"), rs.getBoolean("urgent"), rs.getInt("worsened"), Sql.instant(rs, "worsens_at"),
                 Sql.nullableLong(rs, "target_building_id"), rs.getBoolean("detained"),
-                Sql.nullableLong(rs, "post_id"), rs.getBoolean("post_paid"));
+                Sql.nullableLong(rs, "post_id"), rs.getBoolean("post_paid"), rs.getObject("age", Integer.class));
     }
 }

@@ -84,6 +84,8 @@ class SettingsService implements KnowledgeSource {
                     "Minuten bis zur Verschlechterung bei Rot. Bei Gelb doppelt, bei Grün dreimal so lang", Kind.INTEGER, 1, 1440),
             new Definition(Page.SYSTEM, "Patienten", "patients.farMinutes",
                     "Ab dieser Fahrzeit in Minuten gilt das Krankenhaus bei Rot als zu weit entfernt", Kind.INTEGER, 1, 1440),
+            new Definition(Page.SYSTEM, "Patienten", "patients.childShare",
+                    "So viel Prozent der weiteren Verletzten bei Unfällen und Bränden sind Kinder. Einsätze für die Kinderklinik haben immer Kinder", Kind.INTEGER, 0, 100),
             new Definition(Page.SYSTEM, "Behandlungsplatz", "treatment.setupMinutes", "Aufbau in Minuten", Kind.INTEGER, 0, 240),
             new Definition(Page.SYSTEM, "Behandlungsplatz", "treatment.minPatients",
                     "Außer bei Großschadenslagen erst ab so vielen Patienten erlaubt", Kind.INTEGER, 1, 100),

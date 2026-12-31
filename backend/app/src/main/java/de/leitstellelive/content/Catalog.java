@@ -237,7 +237,8 @@ public class Catalog {
     /** Bereiche einer Klinik. Auf der Normalstation (WARD) ist immer Platz, sie hat keine eigene Zahl. */
     public enum Station {
         EMERGENCY("Notaufnahme"), SHOCK("Schockraum"), IMAGING("Bildgebung"), THEATRE("Operationssaal"), CATH("Herzkatheterlabor"),
-        INTENSIVE("Intensivstation"), STROKE("Stroke Unit"), DELIVERY("Kreißsaal"), WARD("Normalstation");
+        INTENSIVE("Intensivstation"), STROKE("Stroke Unit"), DELIVERY("Kreißsaal"),
+        THERAPY("Therapieraum"), WARD("Normalstation");
 
         private final String label;
 

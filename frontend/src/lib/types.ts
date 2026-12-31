@@ -231,7 +231,7 @@ export interface BuildingExtension {
 }
 
 /** Bereiche einer Klinik. Auf der Normalstation (WARD) ist immer Platz. */
-export type Station = 'EMERGENCY' | 'SHOCK' | 'IMAGING' | 'THEATRE' | 'CATH' | 'INTENSIVE' | 'STROKE' | 'DELIVERY' | 'WARD'
+export type Station = 'EMERGENCY' | 'SHOCK' | 'IMAGING' | 'THEATRE' | 'CATH' | 'INTENSIVE' | 'STROKE' | 'DELIVERY' | 'THERAPY' | 'WARD'
 
 /** Beitrag eines Gebäudes oder einer Erweiterung zum Klinikbetrieb. */
 export interface ClinicPart {
@@ -288,6 +288,8 @@ export interface ClinicStep {
 export interface ClinicPatient {
   id: number
   name: string
+  /** In Jahren, fehlt bei Gefangenen und älteren Einträgen. */
+  age?: number
   diagnosis: string
   severity: Severity
   department?: string
@@ -310,7 +312,7 @@ export interface ClinicDetail {
   walkIns: number
   /** `places` fehlt, wo immer Platz ist. */
   rooms: { station: Station; label: string; places?: number }[]
-  incoming: { id: number; name: string; severity?: Severity; department?: string; vehicle?: string; arriveAt?: string }[]
+  incoming: { id: number; name: string; age?: number; severity?: Severity; department?: string; vehicle?: string; arriveAt?: string }[]
   patients: ClinicPatient[]
   discharged: ClinicPatient[]
   days: { day: string; rescue: number; walkIns: number; transfersIn: number; transfersOut: number; discharged: number; operations: number; births: number; waited: number; credits: number }[]
@@ -988,6 +990,8 @@ export interface Person {
   id: number
   kind: PersonKind
   name: string
+  /** In Jahren, fehlt bei Gefangenen und älteren Einträgen. */
+  age?: number
   department?: string
   needsDoctor: boolean
   /** Festgenommen: Eine Streife fährt mit ins Krankenhaus. */
@@ -1046,6 +1050,8 @@ export interface Inmate {
   id: number
   kind: PersonKind
   name: string
+  /** In Jahren, fehlt bei Gefangenen und älteren Einträgen. */
+  age?: number
   department?: string
   condition?: string
   severity?: Severity

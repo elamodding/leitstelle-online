@@ -7,6 +7,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import de.leitstellelive.buildings.BuildingService.Building;
 import de.leitstellelive.buildings.BuildingService;
+import de.leitstellelive.content.Age;
 import de.leitstellelive.content.Catalog.MissionTemplate;
 import de.leitstellelive.content.Catalog.PersonGroup;
 import de.leitstellelive.content.Catalog;
@@ -50,6 +51,9 @@ class PersonCare {
     private static final Set<String> TRANSFERS = Set.of("KTW", "ITW");
     /** Bei ihnen kann ein Patient zugleich festgenommen sein. */
     private static final Set<String> POLICE_ORGS = Set.of("police", "federal-police", "customs");
+    private static final Set<String> NO_CHILDREN = Set.of("police", "federal-police", "customs", "bundeswehr", "eod");
+    private static final Set<String> WORKPLACES = Set.of("INDUSTRY", "CONSTRUCTION", "WAREHOUSE", "WORKSHOP", "OFFICE", "GARAGE", "QUARRY", "RECYCLING", "HARBOUR", "SUBSTATION",
+            "WATERWORKS", "TOWNHALL", "BARRACKS", "TRAINING_AREA", "MILITARY_AIRFIELD", "NURSING_HOME", "UNIVERSITY", "TUNNEL");
     private static final int MAX_WORSENED = 2;
     static final List<String> SEVERITIES = List.of("rot", "gelb", "grün");
     static final String PRISONER_ROLE = "FUSTW";
@@ -62,13 +66,14 @@ class PersonCare {
     private final GameSettings settings;
     private final RadioService radio;
     private final PatientConditions conditions;
+    private final PatientDetails details;
     private final UserService users;
     private final JobService jobs;
     private final Json json;
     private final ApplicationEventPublisher events;
 
     PersonCare(PersonRepository persons, MissionRepository missions, VehicleRepository vehicles, BuildingService buildings, Catalog catalog,
-               GameSettings settings, RadioService radio, PatientConditions conditions, UserService users,
+               GameSettings settings, RadioService radio, PatientConditions conditions, PatientDetails details, UserService users,
                JobService jobs, Json json,
                ApplicationEventPublisher events) {
         this.persons = persons;
@@ -79,6 +84,7 @@ class PersonCare {
         this.settings = settings;
         this.radio = radio;
         this.conditions = conditions;
+        this.details = details;
         this.users = users;
         this.jobs = jobs;
         this.json = json;
@@ -155,10 +161,17 @@ class PersonCare {
             // Wer absichert, bleibt dort und versorgt vor Ort.
             boolean guard = template.procedure() == Catalog.Procedure.GUARD;
             ThreadLocalRandom random = ThreadLocalRandom.current();
+            boolean childrenHere = mayInvolveChildren(template);
+            // Nur das eigene Krankenhaus zählt: Gäste in der Kinderklinik eines anderen soll niemand deswegen haben müssen.
+            boolean childrensWard = places.stream().anyMatch(b -> (major != null || b.userId() == userId && b.allianceId() == null) && b.departments().contains(Age.PAEDIATRICS));
             for (int i = count(patients) - count(existing, Kind.PATIENT); i > 0; i--) {
-                addPatient(userId, missionId, template.key(), describe(template), patients.departments(),
+                boolean further = i > 1;
+                Integer age = age(template, further, patients.departments());
+                boolean child = age != null ? age < Age.ADULT : further && childrenHere && (childrensWard || conditions.affectChildren(patients.departments()))
+                        && random.nextDouble() * 100 < settings.getLong("patients.childShare");
+                addPatient(userId, missionId, template.key(), describe(template), patients.departments(), child, age, childrensWard,
                         roles.contains(DOCTOR) && random.nextDouble() < patients.doctorProbability(),
-                        hospital && !guard && random.nextDouble() < patients.transportProbability(), role, treatment(patients, tempo), i > 1);
+                        hospital && !guard && random.nextDouble() < patients.transportProbability(), role, treatment(patients, tempo), further);
             }
         }
         if (POLICE_ORGS.contains(template.org()) && template.prisoners().max() > 0) {
@@ -169,24 +182,48 @@ class PersonCare {
         if (roles.contains(role) && hasCells(places)) {
             for (int i = count(prisoners) - count(existing, Kind.PRISONER); i > 0; i--) {
                 persons.insert(userId, missionId, Kind.PRISONER, settings.randomName(), null, false, true, role,
-                        treatment(prisoners, tempo), null, 3);
+                        treatment(prisoners, tempo), null, 3, null);
             }
         }
+    }
+
+    /** Alter nach dem Meldebild, {@code null} = es passt jedes. Wo nur Kinder behandelt werden, ist niemand erwachsen. */
+    private Integer age(MissionTemplate template, boolean further, List<String> departments) {
+        boolean onlyChildren = !departments.isEmpty() && departments.stream().allMatch(Age::forChildren);
+        return details.ages(template.key(), further).filter(a -> !onlyChildren || a.minAge() < Age.ADULT)
+                .map(a -> ThreadLocalRandom.current().nextInt(a.minAge(), (onlyChildren ? Math.min(a.maxAge(), Age.ADULT - 1) : a.maxAge()) + 1)).orElse(null);
     }
 
     /**
      * Krankheitsbild und Fachabteilung gehören zusammen. Wer einen Notarzt braucht, ist mindestens gelb eingestuft. Bei
      * Krankentransporten ist die Diagnose längst gestellt.
+     *
+     * @param age           {@code null} = richtet sich nach Krankheitsbild und Fachabteilung
+     * @param childrensWard Kinder kommen in die Pädiatrie, auch wenn die Vorlage eine andere Fachabteilung nennt
      */
-    void addPatient(long userId, long missionId, String template, String text, List<String> departments, boolean doctor,
-                    boolean transport, String role, long treatmentMs, boolean further) {
-        PatientConditions.Condition condition = TRANSFERS.contains(role) ? null : conditions.draw(template, text, departments, further);
-        List<String> fitting = condition == null ? departments
-                : departments.stream().filter(condition.departments()::contains).toList();
+    void addPatient(long userId, long missionId, String template, String text, List<String> departments, boolean child, Integer age, boolean childrensWard,
+                    boolean doctor, boolean transport, String role, long treatmentMs, boolean further) {
+        boolean toWard = child && childrensWard && !departments.contains(Age.YOUTH_PSYCHIATRY);
+        List<String> drawn = toWard && !departments.contains(Age.PAEDIATRICS) && !conditions.affectChildren(departments) ? List.of(Age.PAEDIATRICS) : departments;
+        PatientConditions.Condition condition = TRANSFERS.contains(role) ? null : conditions.draw(template, text, drawn, further, child, age);
         int severity = condition == null ? 3 : doctor ? Math.min(2, condition.severity()) : condition.severity();
-        persons.insert(userId, missionId, Kind.PATIENT, settings.randomName(),
-                fitting.isEmpty() ? null : fitting.get(ThreadLocalRandom.current().nextInt(fitting.size())),
-                doctor, transport, role, treatmentMs, condition == null ? null : condition.key(), severity);
+        String department = toWard ? Age.PAEDIATRICS : department(departments, condition, age);
+        int years = age != null ? age : Age.draw(department, child, condition == null ? null : condition.minAge(), condition == null ? null : condition.maxAge());
+        persons.insert(userId, missionId, Kind.PATIENT, years < Age.ADULT ? settings.randomChildName() : settings.randomName(), department,
+                doctor, transport, role, treatmentMs, condition == null ? null : condition.key(), severity, years);
+    }
+
+    /** Eine Fachabteilung, die das Krankheitsbild behandelt. Erwachsene kommen nicht zu den Kindern. */
+    private static String department(List<String> departments, PatientConditions.Condition condition, Integer age) {
+        List<String> open = departments.stream().filter(d -> age == null || age < Age.ADULT || !Age.forChildren(d)).toList();
+        List<String> treating = condition == null ? open : open.stream().filter(condition.departments()::contains).toList();
+        List<String> choice = treating.isEmpty() ? open : treating;
+        return choice.isEmpty() ? null : choice.get(ThreadLocalRandom.current().nextInt(choice.size()));
+    }
+
+    /** Auf Baustellen, in Kasernen und bei Polizeilagen sind keine Kinder unter den Verletzten, außer die Vorlage nennt die Kinderklinik. */
+    static boolean mayInvolveChildren(MissionTemplate template) {
+        return !NO_CHILDREN.contains(template.org()) && (template.locationTypes().isEmpty() || !WORKPLACES.containsAll(template.locationTypes()));
     }
 
     private static String describe(MissionTemplate template) {

@@ -34,6 +34,7 @@ import java.util.function.Predicate;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
+import java.util.stream.StreamSupport;
 import org.springframework.context.event.EventListener;
 import org.springframework.jdbc.core.RowCallbackHandler;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -406,7 +407,7 @@ public class MissionGenerator implements JobHandler {
 
     /** Wachen, die die Vorlage verlangt. Verlangt sie nur andere Gebäude, passen alle ohne Spezialisierung. */
     private List<Building> near(MissionTemplate template, List<Station> stations) {
-        List<Station> near = stations.stream().filter(s -> s.profile.suits(template.unlock())).toList();
+        List<Station> near = stations.stream().filter(s -> suits(s, template)).toList();
         // Einsätze am Ufer oder im Gebirge entstehen bei der Wache, die dort liegen muss, nicht bei der Rettungswache.
         Set<String> special = catalog.buildingTypes().stream().filter(t -> t.capacity().terrain() != null
                         && template.locationTypes().contains(t.capacity().terrain())).map(BuildingType::key)
@@ -417,9 +418,23 @@ public class MissionGenerator implements JobHandler {
         return result.stream().map(Station::building).toList();
     }
 
-    private static boolean fits(MissionTemplate template, List<Station> stations) {
+    private boolean fits(MissionTemplate template, List<Station> stations) {
         return template.unlock().path("buildings").isEmpty() && template.unlock().path("anyBuildings").isEmpty() && template.unlock().path("extensions").isEmpty()
-                || stations.stream().anyMatch(s -> s.profile.suits(template.unlock()));
+                || stations.stream().anyMatch(s -> suits(s, template));
+    }
+
+    /**
+     * Steht die verlangte Erweiterung an einem Gebäude ohne Stellplätze wie dem Krankenhaus, entsteht der Einsatz bei
+     * der Wache, die die Vorlage außerdem nennt.
+     */
+    private boolean suits(Station station, MissionTemplate template) {
+        JsonNode unlock = template.unlock();
+        List<String> extensions = StreamSupport.stream(unlock.path("extensions").spliterator(), false).map(JsonNode::asText).toList();
+        List<BuildingType> garages = catalog.buildingTypes().stream().filter(t -> t.baseSlots() > 0).toList();
+        boolean elsewhere = !extensions.isEmpty() && garages.stream().noneMatch(t -> t.extensions().stream().anyMatch(e -> extensions.contains(e.key())))
+                && garages.stream().anyMatch(t -> StationProfile.isNamed(unlock, t.key()));
+        return elsewhere ? station.profile.isNamed(unlock) && station.building.slots() > 0
+                : station.profile.suits(unlock);
     }
 
     /**

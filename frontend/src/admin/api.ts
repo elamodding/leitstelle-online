@@ -60,7 +60,7 @@ export const adminApi = {
   mission: (id: number) => get<MissionDetail>(`/missions/${id}`),
   setRequirements: (id: number, requirements: Requirement[]) => put(`/missions/${id}/requirements`, { requirements }),
   escalate: (id: number, template: string) => post(`/missions/${id}/escalate`, { template }),
-  addPersons: (id: number, body: { kind: PersonKind; count: number; department?: string; needsDoctor: boolean; needsTransport: boolean }) =>
+  addPersons: (id: number, body: { kind: PersonKind; count: number; department?: string; child: boolean; needsDoctor: boolean; needsTransport: boolean }) =>
     post(`/missions/${id}/persons`, body),
   finishMission: (id: number, reward: boolean) => post(`/missions/${id}/finish`, { reward }),
   deleteMission: (id: number) => remove(`/missions/${id}`),

@@ -1,5 +1,33 @@
 # Changelog
 
+## 0.135.0
+
+Dein Krankenhaus bekommt eine Psychiatrie, Patienten können jetzt auch Kinder und Jugendliche sein, und die Feuerwehr bekommt vier neue Anhänger.
+
+Stand 2026-12-31.
+
+### Für Spieler
+
+- **Psychiatrie im Krankenhaus:** Unter „Ausbau“ baust du im Krankenhaus die neue Fachabteilung Psychiatrie mit 4 Betten und 2 Therapieräumen. Für ihre Patienten gibt es 50 Prozent Aufschlag. Danach kannst du eine Station mit 6 weiteren Betten und eine Tagesklinik anbauen. Die Tagesklinik bringt 3 Therapieräume und mehr Patienten, die von selbst kommen. Das Bundeswehrkrankenhaus behandelt solche Patienten von Anfang an, für die neuen Einsätze brauchst du aber die Psychiatrie in einem Krankenhaus
+- **Neue Einsätze dazu:** Sobald die Psychiatrie in deinem Krankenhaus fertig ist, wirst du zu Menschen in seelischen Krisen gerufen, zum Beispiel bei einer Psychose, im Alkoholentzug oder wenn jemand mit Demenz verwirrt an der Haltestelle sitzt. Es reicht, wenn jemand in deinem Verbund eine Psychiatrie hat. Ohne Psychiatrie bekommst du diese Einsätze nicht. Das gilt jetzt auch für die Krankenfahrt „Ruhige Fahrt zur stationären Aufnahme“, die es bisher ohne passende Klinik gab
+- **In Ruhe zuhören und reden:** Diese Maßnahme steht neu beim Behandeln zur Auswahl. In einer Krise hilft sie oft mehr als jedes Medikament
+- **Kinder und Jugendliche als Patienten:** Jeder neue Patient hat jetzt ein Alter. Es steht neben dem Namen, am Einsatz, beim Transport und in der Klinik. Bei Kindereinsätzen sind es wirklich Kinder, und auch unter mehreren Verletzten bei Unfällen und Bränden ist manchmal ein Kind. Puls und Blutdruck passen zum Alter, und der Anrufer nennt am Telefon das richtige Alter
+- **Neue Kindereinsätze:** zum Beispiel eine Perle in der Nase, ein Sturz aus dem Einkaufswagen, eine umgewehte Hüpfburg oder eine Unterzuckerung beim Schulausflug. Du bekommst sie, wenn du die Fachabteilung Pädiatrie gebaut hast
+- **Kinderstation und Kinderintensivstation:** Zur Pädiatrie kannst du eine Kinderstation mit 8 Betten und eine Kinderintensivstation mit 2 Betten anbauen. Hast du keine Pädiatrie, versorgt dein Krankenhaus verletzte Kinder aus Unfällen ohne Abzug mit
+- **Kinder- und Jugendpsychiatrie:** Hast du Psychiatrie und Pädiatrie, kannst du auch diese Fachabteilung bauen. Sie bringt eigene Einsätze mit Jugendlichen
+- **Mehr Leben in der Klinik:** Auch Patienten, die von selbst kommen, haben ein Alter, und es gibt 13 neue Anlässe, vom gebrochenen Arm bis zur Schulangst
+- **Anhängeleiter AL 18 für die Feuerwache:** Diese Leiter fährt auf einem Anhänger mit und wird am Einsatzort von Hand aufgestellt. Sie kommt dorthin, wo eine Drehleiter nicht durchpasst, zum Beispiel in enge Hinterhöfe. Du kaufst sie auf einem Anhänger-Stellplatz deiner Feuerwache, ziehen kann sie fast jedes Löschfahrzeug. Dazu gibt es vier neue Einsätze. Eine Drehleiter ersetzt sie nicht
+- **Anhänger Kohlendioxid (FwA CO2):** Er bringt 240 Kilogramm Kohlendioxid in acht Flaschen mit. Das Gas löscht dort, wo Wasser gefährlich wäre oder alles zerstören würde, zum Beispiel in Schaltanlagen, Druckmaschinen und Serverräumen. Er zählt als Fahrzeug mit Sonderlöschmitteln und hilft damit auch bei den bisherigen Einsätzen, die Kohlendioxid verlangen. Dazu gibt es drei neue Einsätze
+- **Anhänger Schaum-Wasserwerfer (FwA SWW 500):** Ein großer Werfer auf Rädern mit 500 Litern Schaummittel. Er löscht aus sicherer Entfernung, wenn es für die Mannschaft zu heiß wird. Vier neue Einsätze warten auf ihn: ein brennendes Strohlager, ein Schrotthaufen, Heizöl unter einem Tank und Palettenstapel neben einer Halle
+- **Tragkraftspritzenanhänger (FwA TSA):** Eine tragbare Pumpe mit 1.000 Litern in der Minute, die auch kleine Wehren gut gebrauchen können. Die Mannschaft stellt sie an einen Bach oder Teich, wenn es keinen Hydranten gibt oder der Weg für Löschfahrzeuge zu schmal ist. Dazu gibt es vier neue Einsätze, vom brennenden Gartenhaus bis zum überlaufenden Fischteich
+- **Schlauchtransportanhänger heißt jetzt auch so:** Den bisherigen „Anhänger Schlauchtransport“ findest du nun unter seinem üblichen Kürzel FwA STA. An deinen vorhandenen Anhängern ändert sich sonst nichts
+- **Echte Wache übernehmen:** Das Spiel erkennt jetzt „Anhängeleiter“, „AL 18“, „AL 16/4“, „FwA CO2“, „FwA STA“, „FwA SWW 500“ und „FwA TSA“ in deiner Fahrzeugliste. Danke für die Meldungen
+
+### Für das Team
+
+- **Kinder hinzufügen:** Im Live-Leitstand hat „Personen hinzufügen“ einen neuen Haken „Kinder“
+- **Einstellen, wie oft Kinder dabei sind:** Der Anteil unter weiteren Verletzten steht in den Einstellungen bei „Patienten“, die Vornamen der Kinder bei den Texten
+
 ## 0.134.0
 
 Die Karte läuft am PC deutlich flüssiger, beim Verschieben, beim Zoomen und auch dann, wenn du gar nichts anfasst.

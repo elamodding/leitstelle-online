@@ -5,7 +5,7 @@ import NumberField from './NumberField.vue'
 /** Beitrag zum Klinikbetrieb. Ohne Angaben fehlt der ganze Abschnitt im Eintrag. */
 const LABELS: Record<Exclude<Station, 'WARD'>, string> = {
   EMERGENCY: 'Plätze Notaufnahme', SHOCK: 'Schockräume', IMAGING: 'Plätze Bildgebung', THEATRE: 'OP-Säle', CATH: 'Herzkatheterlabore', INTENSIVE: 'Intensivplätze',
-  STROKE: 'Plätze Stroke Unit', DELIVERY: 'Kreißsäle',
+  STROKE: 'Plätze Stroke Unit', DELIVERY: 'Kreißsäle', THERAPY: 'Therapieräume',
 }
 const model = defineModel<ClinicPart | undefined>()
 

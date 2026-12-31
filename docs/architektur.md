@@ -1080,6 +1080,8 @@ Spieleinstellungen für Personen, Transport, Personal und Verbünde:
 | `crewCalls.share`, `.pauseMinutes`, `.maxTurns`, `.bonus` | 0.25, 20, 4, 250 | Einzelruf: Wahrscheinlichkeit, Mindestabstand, Antworten, Credits |
 | `radio.controlShare` | 0.5 | Anteil der Lagemeldungen an das Leitstellengebäude |
 | `texts.firstNames`, `texts.lastNames` | Namenslisten | Namen der Patienten, Gefangenen und des Personals |
+| `texts.childFirstNames` | Namensliste | Vornamen für Patienten unter 18 |
+| `patients.childShare` | 12 | So viel Prozent der weiteren Verletzten bei Unfällen und Bränden sind Kinder |
 | `alliance.foundingCost` | 25000 | Kosten der Gründung |
 | `alliance.maxMembers` | 50 | Höchstzahl der Mitglieder |
 | `alliance.ownerShare` | 0.5 | fester Anteil des Besitzers an freigegebenen Einsätzen |

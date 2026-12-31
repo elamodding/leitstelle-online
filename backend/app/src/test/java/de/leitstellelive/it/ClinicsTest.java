@@ -45,6 +45,26 @@ class ClinicsTest extends AdminFixtures {
     }
 
     @Test
+    void childrenAndPsychiatricPatientsAreTreated() {
+        Client player = rich();
+        long hospital = building(player, "krankenhaus", "Klinik");
+        db.sql("UPDATE buildings SET extensions_json = '[\"paediatrie\", \"psychiatrie\", \"kinder-jugendpsychiatrie\"]' WHERE id = :id").param("id", hospital).update();
+        long child = deliver(player, hospital, "Pädiatrie");
+        long adult = deliver(player, hospital, "Psychiatrie");
+        long teen = deliver(player, hospital, "Kinder- und Jugendpsychiatrie");
+        String age = "SELECT age FROM mission_persons WHERE mission_id = :id";
+        assertThat(value(age, child, Integer.class)).isBetween(0, 15);
+        assertThat(value(age, adult, Integer.class)).isBetween(18, 95);
+        assertThat(value(age, teen, Integer.class)).isBetween(12, 17);
+        JsonNode detail = detail(player, hospital);
+        assertThat(detail.get("rooms").toString()).contains("THERAPY");
+        assertThat(detail.get("patients")).hasSize(3).allSatisfy(p -> {
+            assertThat(p.get("suitable").asBoolean()).isTrue();
+            assertThat(p.hasNonNull("age")).isTrue();
+        });
+    }
+
+    @Test
     void theBedStaysTakenUntilTheClinicIsDone() {
         Client player = rich();
         long hospital = building(player, "krankenhaus", "Klinik");
