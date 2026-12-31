@@ -97,6 +97,7 @@ class ContentController {
     }
 
     @PutMapping("/{key}")
+    @Requires(Permission.CONTENT_EDIT)
     void save(@AuthenticationPrincipal SessionUser admin, @PathVariable String kind, @PathVariable String key,
               @Valid @RequestBody SaveRequest body) {
         if (!key.equals(body.data.path("key").asText())) {
@@ -111,6 +112,7 @@ class ContentController {
 
     /** Neue Einträge werden Entwürfe, vorhandene behalten ihren Zustand. */
     @PostMapping("/import")
+    @Requires(Permission.CONTENT_EDIT)
     Map<String, Integer> importAll(@AuthenticationPrincipal SessionUser admin, @PathVariable String kind,
                                    @Valid @RequestBody ImportRequest body) {
         Kind k = Kind.of(kind);
@@ -121,6 +123,7 @@ class ContentController {
     }
 
     @PostMapping("/bulk")
+    @Requires(Permission.CONTENT_EDIT)
     Map<String, Integer> bulk(@AuthenticationPrincipal SessionUser admin, @PathVariable String kind,
                               @Valid @RequestBody BulkRequest body) {
         Kind k = Kind.of(kind);
@@ -166,6 +169,7 @@ class ContentController {
     }
 
     @DeleteMapping("/{key}")
+    @Requires(Permission.CONTENT_EDIT)
     void delete(@AuthenticationPrincipal SessionUser admin, @PathVariable String kind, @PathVariable String key) {
         Kind k = Kind.of(kind);
         content.delete(k, key, () -> audit.log(admin, "Entwurf gelöscht", target(k, key), null));

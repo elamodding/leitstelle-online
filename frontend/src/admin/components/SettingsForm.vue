@@ -2,15 +2,16 @@
 import { computed, nextTick, ref, watch } from 'vue'
 import { formatNumber } from '@/lib/format'
 import { useAdmin } from '../store'
-import type { Setting, SettingValues } from '../types'
+import type { Permission, Setting, SettingValues } from '../types'
 import { useUnsaved } from '../unsaved'
 import SaveBar from './SaveBar.vue'
+import RightBox from './RightBox.vue'
 
 /**
  * Formular für Spieleinstellungen: links die Gruppen, rechts die gewählte. Suche und „nur geänderte“ gehen über alle Gruppen.
  * Gespeichert werden nur geänderte Werte. `focus` ist der Schlüssel einer Einstellung, zu der gesprungen wird.
  */
-const props = defineProps<{ settings: Setting[]; save: (values: SettingValues) => Promise<Setting[]>; focus?: string }>()
+const props = defineProps<{ right: Permission; settings: Setting[]; save: (values: SettingValues) => Promise<Setting[]>; focus?: string }>()
 const emit = defineEmits<{ saved: [settings: Setting[]] }>()
 const admin = useAdmin()
 const draft = ref<SettingValues>({})
@@ -98,6 +99,7 @@ async function submit() {
         </select>
       </label>
       <div class="groups">
+        <RightBox :right="right">
         <fieldset v-for="g in shownGroups" :key="g.name" class="box">
           <legend>{{ g.name }}</legend>
           <div v-for="item in g.items" :id="`setting-${item.key}`" :key="item.key" class="row" :class="{ edited: item.key in draft, target: item.key === focus }">
@@ -118,6 +120,7 @@ async function submit() {
             </span>
           </div>
         </fieldset>
+        </RightBox>
         <p v-if="!shownGroups.length" class="empty">{{ adjusted && !words.length ? 'Alles steht auf dem Standard.' : 'Keine passende Einstellung.' }}</p>
       </div>
     </div>

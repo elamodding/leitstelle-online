@@ -120,7 +120,7 @@ function pick(event: Event, change: (value: string) => Parameters<typeof bulk>[0
       <select v-model="filter.assignee" class="input" aria-label="Zuständig"><option value="">Alle Zuständigen</option><option :value="0">Niemand</option><option v-for="person in options?.staff" :key="person.id" :value="person.id">{{ person.name }}</option></select>
       <select v-model="filter.label" class="input" aria-label="Etikett"><option value="">Alle Etiketten</option><option v-for="name in options?.labels" :key="name">{{ name }}</option></select>
     </form>
-    <div v-if="selected.length" class="box" role="region" aria-label="Ausgewählte Tickets ändern">
+    <div v-if="selected.length && admin.can('TICKETS_ANSWER')" class="box" role="region" aria-label="Ausgewählte Tickets ändern">
       <div class="actions">
         <strong>{{ selected.length === 1 ? '1 Ticket' : `${selected.length} Tickets` }} ausgewählt</strong>
         <select class="input" aria-label="Status setzen" :disabled="busy" @change="pick($event, (v) => ({ state: v as TicketState }))"><option value="">Status setzen</option><option v-for="(name, key) in TICKET_STATE_LABEL" :key="key" :value="key">{{ name }}</option></select>
@@ -140,7 +140,8 @@ function pick(event: Event, change: (value: string) => Parameters<typeof bulk>[0
       </div>
       <datalist id="ticket-labels"><option v-for="name in options?.labels" :key="name" :value="name" /></datalist>
     </div>
-    <TicketTable v-if="tickets?.length" v-model:selected="selected" :tickets="tickets" />
+    <TicketTable v-if="tickets?.length && admin.can('TICKETS_ANSWER')" v-model:selected="selected" :tickets="tickets" />
+    <TicketTable v-else-if="tickets?.length" :tickets="tickets" />
     <EmptyNote v-if="tickets && !tickets.length" icon="help" title="Keine Tickets gefunden" />
     <PageTurner v-if="tickets" :page="page" :size="PAGE" :shown="tickets.length" @turn="turn" />
     <TemplatesDialog v-if="templates && options" :templates="options.templates" @change="options.templates = $event" @close="templates = false" />

@@ -49,6 +49,7 @@ class RankController {
     }
 
     @PutMapping
+    @Requires(Permission.RANKS_EDIT)
     @Transactional
     public Overview save(@AuthenticationPrincipal SessionUser admin, @Valid @RequestBody RanksRequest body) {
         List<Rank> before = ranks.all();
@@ -58,6 +59,7 @@ class RankController {
     }
 
     @PostMapping("/restore")
+    @Requires(Permission.RANKS_EDIT)
     @Transactional
     public Overview restore(@AuthenticationPrincipal SessionUser admin) {
         List<Rank> before = ranks.all();

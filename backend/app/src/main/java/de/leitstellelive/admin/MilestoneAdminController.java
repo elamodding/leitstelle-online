@@ -88,6 +88,7 @@ public class MilestoneAdminController {
     }
 
     @PutMapping
+    @Requires(Permission.BOOSTERS_EDIT)
     @Transactional
     public Overview save(@AuthenticationPrincipal SessionUser admin, @Valid @RequestBody PlanRequest body) {
         Plan before = milestones.plan();
@@ -99,6 +100,7 @@ public class MilestoneAdminController {
 
     /** Zurück zu den Stufen und Texten des Spiels. */
     @DeleteMapping
+    @Requires(Permission.BOOSTERS_EDIT)
     @Transactional
     public Overview restore(@AuthenticationPrincipal SessionUser admin) {
         Plan before = milestones.plan();

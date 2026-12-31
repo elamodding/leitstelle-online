@@ -25,7 +25,7 @@ export const GROUPS: { key: string; label: string; pages: Page[] }[] = [
     key: 'ueberblick', label: 'Überblick', pages: [
       { key: 'dashboard', label: 'Übersicht', about: 'Was gerade ansteht, wie es dem Spiel geht und wer online ist.', icon: 'target', permission: 'DASHBOARD', words: 'dashboard startseite systemzustand zu erledigen termine online' },
       { key: 'statistik', label: 'Statistiken', about: 'Alle Zahlen des Spiels nach Themen, mit Vergleich zum Zeitraum davor.', icon: 'chart', permission: 'STATISTICS', words: 'zahlen diagramme auswertung verlauf csv export' },
-      { key: 'live', label: 'Live-Leitstand', about: 'Alle laufenden Einsätze auf der Karte. Hier erstellst du auch eigene Lagen.', icon: 'map', permission: 'LIVE_VIEW', words: 'karte einsätze erstellen großlage global bereitstellungsraum' },
+      { key: 'live', label: 'Live-Leitstand', about: 'Alle laufenden Einsätze auf der Karte. Mit dem passenden Recht erstellst du hier auch eigene Lagen.', icon: 'map', permission: 'LIVE_VIEW', words: 'karte einsätze erstellen großlage global bereitstellungsraum' },
     ],
   },
   {

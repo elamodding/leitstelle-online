@@ -50,6 +50,9 @@ const NEW = -1
 const NONE = 0
 /** So lange vorher öffnet der Raum, damit sich alle sammeln können. */
 const stagingHours = computed(() => admin.choices?.globalStagingHours ?? 0)
+/** Ohne das Recht für Bereitstellungsräume beginnt eine globale Lage ohne eigenen Raum. */
+const canStage = computed(() => admin.can('LIVE_STAGING'))
+if (!canStage.value) form.room = NONE
 const newRoom = computed(() => isGlobal.value && form.room === NEW)
 /** Der gewählte Raum kann sich inzwischen aufgelöst haben. */
 const roomGone = computed(() => isGlobal.value && form.room > NONE && !props.areas.some((a) => a.area.id === form.room))
@@ -181,12 +184,13 @@ async function send() {
 
     <div v-if="isGlobal" class="field">
       <label class="field">Bereitstellungsraum für alle Spieler
-        <select v-model="form.room" class="input">
+        <select v-model="form.room" class="input" :disabled="!canStage">
           <option :value="NEW">Neuen Raum einrichten</option>
           <option v-for="{ area, vehicles } in areas" :key="area.id" :value="area.id">Vorhandener: {{ area.name }} ({{ vehicles.length }} Fahrzeuge)</option>
           <option :value="NONE">Ohne Bereitstellungsraum</option>
         </select>
       </label>
+      <small v-if="!canStage">Einen Raum einrichten darf nur, wer „Bereitstellungsräume verwalten“ hat.</small>
       <div v-if="newRoom" class="actions">
         <button type="button" class="btn btn-small" :aria-pressed="drawing === 'staging'" @click="drawing = 'staging'">{{ shapes.staging ? 'Ort ändern' : 'Ort setzen' }}</button>
         <span class="muted">{{ shapes.staging ? `${shapes.staging.lat.toFixed(4)}, ${shapes.staging.lon.toFixed(4)}` : 'Klicke auf die Karte, am besten in der Nähe des Einsatzortes' }}</span>

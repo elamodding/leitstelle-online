@@ -46,23 +46,23 @@ async function drop(kind: 'dates' | 'polls' | 'topics' | 'posts', item: number) 
       <h3 v-if="data.dates.length">Termine</h3>
       <div v-for="d in data.dates" :key="d.id" class="line">
         <div><b>{{ d.title }}</b> <span class="muted">{{ formatDateTime(d.startsAt) }}, von {{ d.author ?? 'gelöschtem Konto' }}, {{ d.yes.length }} Zusagen</span><p v-if="d.text">{{ d.text }}</p></div>
-        <ConfirmButton small title="Termin löschen" text="Der Termin verschwindet im Spiel und auf Discord." @confirm="drop('dates', d.id)">Löschen</ConfirmButton>
+        <ConfirmButton v-if="admin.can('ALLIANCES_EDIT')" small title="Termin löschen" text="Der Termin verschwindet im Spiel und auf Discord." @confirm="drop('dates', d.id)">Löschen</ConfirmButton>
       </div>
       <h3 v-if="data.polls.length">Umfragen</h3>
       <div v-for="p in data.polls" :key="p.id" class="line">
         <div><b>{{ p.question }}</b> <span class="muted">von {{ p.author ?? 'gelöschtem Konto' }}, {{ p.open ? 'läuft' : 'beendet' }}</span><p>{{ p.options.map((o) => `${o.text} (${o.votes})`).join(' · ') }}</p></div>
-        <ConfirmButton small title="Umfrage löschen" text="Die Umfrage verschwindet mit allen Stimmen." @confirm="drop('polls', p.id)">Löschen</ConfirmButton>
+        <ConfirmButton v-if="admin.can('ALLIANCES_EDIT')" small title="Umfrage löschen" text="Die Umfrage verschwindet mit allen Stimmen." @confirm="drop('polls', p.id)">Löschen</ConfirmButton>
       </div>
       <h3 v-if="data.topics.length">Forum</h3>
       <template v-for="t in data.topics" :key="t.id">
         <div class="line">
           <div><button type="button" class="link" :aria-expanded="topic?.id === t.id" @click="open(t)"><b>{{ t.title }}</b></button> <span class="muted">von {{ t.author ?? 'gelöschtem Konto' }}, {{ t.posts }} Beiträge, zuletzt {{ formatDateTime(t.postedAt) }}</span></div>
-          <ConfirmButton small title="Thema löschen" text="Das Thema verschwindet mit allen Beiträgen." @confirm="drop('topics', t.id)">Löschen</ConfirmButton>
+          <ConfirmButton v-if="admin.can('ALLIANCES_EDIT')" small title="Thema löschen" text="Das Thema verschwindet mit allen Beiträgen." @confirm="drop('topics', t.id)">Löschen</ConfirmButton>
         </div>
         <template v-if="topic?.id === t.id">
           <div v-for="p in posts" :key="p.id" class="line post">
             <div><b>{{ p.author ?? 'Gelöschtes Konto' }}</b> <span class="muted">{{ formatDateTime(p.createdAt) }}</span><FormattedText :text="p.text" /></div>
-            <ConfirmButton small title="Beitrag löschen" text="Der Beitrag verschwindet aus dem Forum." @confirm="drop('posts', p.id)">Löschen</ConfirmButton>
+            <ConfirmButton v-if="admin.can('ALLIANCES_EDIT')" small title="Beitrag löschen" text="Der Beitrag verschwindet aus dem Forum." @confirm="drop('posts', p.id)">Löschen</ConfirmButton>
           </div>
         </template>
       </template>

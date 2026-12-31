@@ -13,6 +13,7 @@ import type { AllianceDetail, Named } from '../../types'
 const props = defineProps<{ alliance: AllianceDetail }>()
 const emit = defineEmits<{ changed: [] }>()
 const admin = useAdmin()
+const editable = computed(() => admin.can('ALLIANCES_MEMBERS'))
 const added = ref<Named>()
 /** Die Leitung wird nur über den eigenen Knopf übertragen. */
 const assignable = computed(() => props.alliance.ranks.filter((r) => r.kind !== 'LEADER'))
@@ -43,7 +44,7 @@ async function add() {
 <template>
   <div class="box">
     <h2>Mitglieder ({{ alliance.members.length }})</h2>
-    <form class="actions" @submit.prevent="add">
+    <form v-if="editable" class="actions" @submit.prevent="add">
       <TargetSearch v-model="added" kind="players" label="Spieler aufnehmen" />
       <button class="btn" :disabled="!added">Hinzufügen</button>
       <span class="muted">Wer schon in einem anderen Verbund ist, wechselt.</span>
@@ -60,7 +61,7 @@ async function add() {
             </td>
             <td>
               <select
-                v-if="member.rank.kind !== 'LEADER'" class="input rank" :value="member.rank.id"
+                v-if="editable && member.rank.kind !== 'LEADER'" class="input rank" :value="member.rank.id"
                 :aria-label="`Rang von ${member.name}`" @change="setRank($event, member.id, member.rank.id)"
               >
                 <option v-for="rank in assignable" :key="rank.id" :value="rank.id">{{ rank.name }}</option>
@@ -70,7 +71,7 @@ async function add() {
             <td>{{ formatDate(member.joinedAt) }}</td>
             <td>{{ member.lastSeen ? formatDateTime(member.lastSeen) : '–' }}</td>
             <td>
-              <div v-if="member.rank.kind !== 'LEADER'" class="actions">
+              <div v-if="editable && member.rank.kind !== 'LEADER'" class="actions">
                 <ConfirmButton
                   small title="Leitung übertragen" :text="`${member.name} übernimmt die Leitung. Die bisherige Leitung bekommt den Rang „${alliance.ranks[1]?.name}“.`"
                   @confirm="change('Leitung übertragen.', () => adminApi.setRank(member.id, alliance.ranks[0]!.id))"

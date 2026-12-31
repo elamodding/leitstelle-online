@@ -9,6 +9,7 @@ import ConfirmButton from '../components/ConfirmButton.vue'
 import HelpNote from '../components/HelpNote.vue'
 import PageTitle from '../components/PageTitle.vue'
 import TabBar from '../components/TabBar.vue'
+import RightBox from '../components/RightBox.vue'
 import { trackProblem } from '../quests'
 import { useAdmin } from '../store'
 import { useTab } from '../tabs'
@@ -66,6 +67,7 @@ const problem = computed(() => {
     <HelpNote>Aus diesen Listen bekommt jeder Spieler seine eigene Auswahl: neue um Mitternacht, montags und am Monatsersten. Was jemand nicht schaffen kann, wird nicht ausgewählt, zum Beispiel Rettungsdienst ohne eigenes Rettungsfahrzeug. Änderungen gelten ab dem nächsten Zeitraum, laufende Missionen bleiben, wie sie sind.</HelpNote>
     <TabBar :tabs="tabs" :tab="tab" :counts="counts" soft @open="open($event as typeof tab)" />
     <form v-if="plan" @submit.prevent="send('Missionen gespeichert', () => adminApi.saveQuests(plan!))">
+      <RightBox right="BOOSTERS_EDIT">
       <section :key="t.key" class="box">
         <p v-if="stat(t.period)" class="muted">Zurzeit: {{ formatNumber(stat(t.period)!.players) }} Spieler, {{ formatNumber(stat(t.period)!.done) }} von {{ formatNumber(stat(t.period)!.quests) }} Missionen geschafft, {{ formatNumber(stat(t.period)!.claimed) }} abgeholt</p>
         <TrackFields v-model="plan[t.key]" :metrics="metrics" :max="MAX_QUESTS" :min="1" />
@@ -73,6 +75,7 @@ const problem = computed(() => {
       <SaveBar :changed="unsaved" :busy="busy" :problem="problem" @discard="show(data)">
         <ConfirmButton title="Zurücksetzen" text="Alle Missionen, Anzahlen und Belohnungen des Spiels wiederherstellen?" :disabled="busy" @confirm="send('Missionen zurückgesetzt', adminApi.resetQuests)">Auf Vorgabe zurücksetzen</ConfirmButton>
       </SaveBar>
+      </RightBox>
     </form>
   </section>
 </template>

@@ -5,6 +5,7 @@ import { formatNumber } from '@/lib/format'
 import { adminApi } from '../../api'
 import EmptyNote from '../../components/EmptyNote.vue'
 import ConfirmButton from '../../components/ConfirmButton.vue'
+import RightBox from '../../components/RightBox.vue'
 import { formatStamp } from '../../dates'
 import { useAdmin } from '../../store'
 import type { NewsletterAdmin } from '../../types'
@@ -68,7 +69,7 @@ async function stop(id: number) {
       </dl>
       <p class="muted">Neue Versionen, der Beginn von Events und besonderen Belohnungen sowie Neuigkeiten gehen von selbst hinaus, Neuigkeiten fünf Minuten nach dem Veröffentlichen. Was davon verschickt wird, wie schnell und wie viele Credits es für das Abonnieren gibt, stellst du unter „System“ in den Einstellungen bei „Newsletter“ und „Start“ ein.</p>
     </section>
-    <form class="box" @submit.prevent="asking = true">
+    <form v-if="admin.can('COMMUNICATION_NEWSLETTER')" class="box" @submit.prevent="asking = true">
       <h2>Eigener Newsletter</h2>
       <div class="fields">
         <label class="field full">Betreff <input v-model="form.subject" class="input" maxlength="120" required /></label>
@@ -81,10 +82,12 @@ async function stop(id: number) {
       </div>
     </form>
     <form class="box" @submit.prevent="saveImprint">
+      <RightBox right="COMMUNICATION_NEWSLETTER">
       <h2>Angaben zum Betreiber</h2>
       <p class="muted">Stehen unter jedem Newsletter, zum Beispiel Name, Anschrift und eine Adresse für Rückfragen. Lässt du das Feld leer und hast das Impressum veröffentlicht, steht dort der Link dazu.</p>
       <textarea v-model="imprint" class="input" rows="4" maxlength="1000" aria-label="Angaben zum Betreiber" />
       <div class="actions"><button class="btn">Speichern</button></div>
+      </RightBox>
     </form>
     <h2>Verlauf</h2>
     <div v-if="state.overview.issues.length" class="scroll">
@@ -97,7 +100,7 @@ async function stop(id: number) {
             <td>{{ issue.author ?? 'automatisch' }}</td>
             <td class="num">{{ formatNumber(issue.sent) }} / {{ formatNumber(issue.total) }}</td>
             <td class="num">{{ formatNumber(issue.open) }}</td><td class="num">{{ formatNumber(issue.failed) }}</td>
-            <td><ConfirmButton v-if="issue.open" small title="Anhalten" text="Wer diesen Newsletter noch nicht hat, bekommt ihn dann nicht mehr." @confirm="stop(issue.id)">Anhalten</ConfirmButton></td>
+            <td><ConfirmButton v-if="issue.open && admin.can('COMMUNICATION_NEWSLETTER')" small title="Anhalten" text="Wer diesen Newsletter noch nicht hat, bekommt ihn dann nicht mehr." @confirm="stop(issue.id)">Anhalten</ConfirmButton></td>
           </tr>
         </tbody>
       </table>

@@ -110,6 +110,7 @@ public class CreatorAdminController {
 
     /** Vorlage für neue Codes. Vorhandene behalten ihre Belohnungen. */
     @PutMapping("/plan")
+    @Requires(Permission.CREATORS_EDIT)
     @Transactional
     public Plan savePlan(@AuthenticationPrincipal SessionUser admin, @Valid @RequestBody PlanRequest body) {
         Plan before = creators.plan();
@@ -120,6 +121,7 @@ public class CreatorAdminController {
 
     /** Mit Nummer 0 entsteht ein neuer Code. */
     @PutMapping("/{id}")
+    @Requires(Permission.CREATORS_EDIT)
     @Transactional
     public Code save(@AuthenticationPrincipal SessionUser admin, @PathVariable long id, @Valid @RequestBody CodeRequest body) {
         Code before = id == 0 ? null : code(id);
@@ -140,6 +142,7 @@ public class CreatorAdminController {
 
     /** Nur der Schalter, damit niemand nebenbei Änderungen eines anderen zurücknimmt. */
     @PutMapping("/{id}/active")
+    @Requires(Permission.CREATORS_EDIT)
     @Transactional
     public Code activate(@AuthenticationPrincipal SessionUser admin, @PathVariable long id, @Valid @RequestBody ActiveRequest body) {
         Code before = code(id);
@@ -150,6 +153,7 @@ public class CreatorAdminController {
     }
 
     @DeleteMapping("/{id}")
+    @Requires(Permission.CREATORS_EDIT)
     @Transactional
     public void delete(@AuthenticationPrincipal SessionUser admin, @PathVariable long id) {
         Code code = code(id);
@@ -165,6 +169,7 @@ public class CreatorAdminController {
 
     /** Eine Registrierung nicht mehr mitzählen, zum Beispiel ein Zweitkonto. */
     @DeleteMapping("/{id}/players/{userId}")
+    @Requires(Permission.CREATORS_EDIT)
     @Transactional
     public void discount(@AuthenticationPrincipal SessionUser admin, @PathVariable long id, @PathVariable long userId) {
         Code code = code(id);

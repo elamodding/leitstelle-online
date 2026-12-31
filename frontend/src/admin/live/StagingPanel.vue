@@ -51,7 +51,7 @@ const summary = ({ vehicles }: GlobalArea) => {
 
 <template>
   <div>
-    <form v-if="admin.can('LIVE_CONTROL')" class="form new" @submit.prevent="create">
+    <form v-if="admin.can('LIVE_STAGING')" class="form new" @submit.prevent="create">
       <h2>Bereitstellungsraum einrichten</h2>
       <p class="muted">Er ist sofort für alle Spieler offen und bleibt, bis du ihn auflöst. Beim Erstellen einer globalen Lage oder in einer laufenden kannst du ihn auswählen.</p>
       <label class="field">Name <input v-model="name" class="input" maxlength="60" required /></label>
@@ -82,7 +82,7 @@ const summary = ({ vehicles }: GlobalArea) => {
       </form>
       <div v-else class="actions">
         <button class="btn btn-small" @click="emit('focus', item.area)">Auf der Karte zeigen</button>
-        <template v-if="admin.can('LIVE_CONTROL')">
+        <template v-if="admin.can('LIVE_STAGING')">
           <button class="btn btn-small" @click="start(item)">Ändern</button>
           <ConfirmButton small title="Auflösen" text="Diesen Bereitstellungsraum auflösen? Alle Fahrzeuge fahren zu ihren Wachen zurück." @confirm="dissolve(item.area.id)">Auflösen</ConfirmButton>
         </template>

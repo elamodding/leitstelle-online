@@ -123,6 +123,7 @@ public class BoosterAdminController {
     }
 
     @PostMapping
+    @Requires(Permission.BOOSTERS_GIVE)
     @Transactional
     public Granted grant(@AuthenticationPrincipal SessionUser admin, @Valid @RequestBody GrantRequest body) {
         if (body.userId != null && body.allianceId != null) {
@@ -154,6 +155,7 @@ public class BoosterAdminController {
 
     /** Nimmt ihn aus dem Bestand oder beendet ihn sofort. */
     @DeleteMapping("/{id}")
+    @Requires(Permission.BOOSTERS_GIVE)
     @Transactional
     public void withdraw(@AuthenticationPrincipal SessionUser admin, @PathVariable long id) {
         Booster booster = boosters.withdraw(id);
@@ -163,6 +165,7 @@ public class BoosterAdminController {
 
     /** Mit Nummer 0 entsteht eine neue besondere Belohnung. */
     @PutMapping("/specials/{id}")
+    @Requires(Permission.BOOSTERS_EDIT)
     @Transactional
     public Special save(@AuthenticationPrincipal SessionUser admin, @PathVariable long id, @Valid @RequestBody SpecialRequest body) {
         if (!body.endAt.isAfter(body.startAt) || body.endAt.isAfter(body.startAt.plus(MAX_LENGTH))) {
@@ -181,6 +184,7 @@ public class BoosterAdminController {
     }
 
     @DeleteMapping("/specials/{id}")
+    @Requires(Permission.BOOSTERS_EDIT)
     @Transactional
     public void delete(@AuthenticationPrincipal SessionUser admin, @PathVariable long id) {
         Special special = special(id);

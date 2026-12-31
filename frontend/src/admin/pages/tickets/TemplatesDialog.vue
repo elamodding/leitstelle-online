@@ -46,12 +46,12 @@ const save = () => run(() => adminApi.saveTicketTemplate(draft.id, { title: draf
       </div>
     </form>
     <div v-else class="form">
-      <button v-if="admin.can('CONTENT')" type="button" class="btn btn-primary add" @click="edit()">Neue Vorlage</button>
-      <p v-else class="muted">Ändern kann sie, wer das Recht „Spielinhalte“ hat.</p>
+      <button v-if="admin.can('TICKETS_TEMPLATES')" type="button" class="btn btn-primary add" @click="edit()">Neue Vorlage</button>
+      <p v-else class="muted">Ändern kann sie, wer das Recht „Antwortvorlagen ändern“ hat.</p>
       <article v-for="template in templates" :key="template.id" class="box">
         <div class="actions"><strong>{{ template.title }}</strong><span v-if="template.category" class="tag">{{ CATEGORY_LABEL[template.category] }}</span></div>
         <p class="text">{{ template.text }}</p>
-        <div v-if="admin.can('CONTENT')" class="actions">
+        <div v-if="admin.can('TICKETS_TEMPLATES')" class="actions">
           <button type="button" class="btn btn-small" @click="edit(template)">Ändern</button>
           <ConfirmButton small title="Vorlage löschen" :text="`„${template.title}“ löschen?`" :disabled="busy" @confirm="run(() => adminApi.deleteTicketTemplate(template.id))">Löschen</ConfirmButton>
         </div>

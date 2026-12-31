@@ -41,17 +41,17 @@ async function change(text: string, action: () => Promise<EarnedMedal[]>) {
 <template>
   <section class="box">
     <h2>Auszeichnungen</h2>
-    <form class="actions" @submit.prevent="change('Auszeichnung verliehen', () => adminApi.giveMedal(id, chosen))">
+    <form v-if="admin.can('BOOSTERS_GIVE')" class="actions" @submit.prevent="change('Auszeichnung verliehen', () => adminApi.giveMedal(id, chosen))">
       <input v-model="search" class="input" type="search" placeholder="Suchen" aria-label="Auszeichnungen durchsuchen" />
       <select v-model="chosen" class="input" aria-label="Auszeichnung"><option value="" disabled>{{ free.length ? 'Auszeichnung wählen' : 'Keine gefunden' }}</option><option v-for="m in free" :key="m.key" :value="m.key">{{ m.name }}</option></select>
       <button class="btn btn-primary" :disabled="busy || !chosen">Verleihen</button>
     </form>
-    <p class="muted">Der Spieler bekommt sofort eine Meldung und die Credits der Auszeichnung.</p>
+    <p v-if="admin.can('BOOSTERS_GIVE')" class="muted">Der Spieler bekommt sofort eine Meldung und die Credits der Auszeichnung.</p>
     <ul v-if="earned?.length">
       <li v-for="m in earned" :key="m.medal.key">
         <MedalBadge :medal="m.medal" :size="44" />
         <div><strong>{{ m.medal.name }}</strong><br /><span class="muted">{{ formatDate(m.earnedAt) }}</span></div>
-        <ConfirmButton small title="Zurücknehmen" text="Die Auszeichnung verschwindet aus dem Profil. Die Credits bleiben dem Spieler. Hat er das Ziel erreicht, verleiht das Spiel sie von selbst wieder." :disabled="busy" @confirm="change('Auszeichnung zurückgenommen', () => adminApi.takeMedal(id, m.medal.key))">Zurücknehmen</ConfirmButton>
+        <ConfirmButton v-if="admin.can('BOOSTERS_GIVE')" small title="Zurücknehmen" text="Die Auszeichnung verschwindet aus dem Profil. Die Credits bleiben dem Spieler. Hat er das Ziel erreicht, verleiht das Spiel sie von selbst wieder." :disabled="busy" @confirm="change('Auszeichnung zurückgenommen', () => adminApi.takeMedal(id, m.medal.key))">Zurücknehmen</ConfirmButton>
       </li>
     </ul>
     <p v-else class="muted">{{ earned ? 'Noch keine.' : 'Wird geladen.' }}</p>

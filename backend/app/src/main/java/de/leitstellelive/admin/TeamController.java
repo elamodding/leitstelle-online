@@ -38,7 +38,8 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/v1/admin")
 class TeamController {
 
-    record PermissionInfo(Permission key, String label) {
+    /** @param needs Recht zum Ansehen, ohne das dieses nichts nützt, {@code null} ohne */
+    record PermissionInfo(Permission key, String area, Permission needs, String label, String hint) {
     }
 
     /** @param devices gemerkte Geräte, auf denen der Admin-Bereich ohne Code aufgeht */
@@ -91,7 +92,7 @@ class TeamController {
     @Requires
     Team team() {
         Map<Long, Integer> remembered = devices.counts();
-        return new Team(Arrays.stream(Permission.values()).map(p -> new PermissionInfo(p, p.label())).toList(),
+        return new Team(Arrays.stream(Permission.values()).map(p -> new PermissionInfo(p, p.area().label(), p.needs(), p.label(), p.hint())).toList(),
                 access.all(), db.sql("SELECT id, name, role, totp_secret IS NOT NULL, last_seen FROM users "
                         + "WHERE role <> 'PLAYER' ORDER BY lower(name)")
                 .query((rs, i) -> new StaffMember(rs.getLong(1), rs.getString(2), Role.valueOf(rs.getString(3)),
@@ -134,7 +135,7 @@ class TeamController {
                             @Valid @RequestBody PermissionsRequest body) {
         Set<Permission> before = access.permissions(role);
         access.setPermissions(role, body.permissions);
-        audit.log(admin, "Rechte geändert", new Target("role", role, role.name()), null, before, body.permissions);
+        audit.log(admin, "Rechte geändert", new Target("role", role, role.name()), null, before, access.permissions(role));
     }
 
     @PutMapping("/players/{id}/role")

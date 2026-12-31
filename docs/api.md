@@ -989,7 +989,7 @@ Schulen des Teams stehen in `world.globalSchools` von [GET /api/v1/world](#get-a
 - Kommt das Fahrzeug erst nach dem Beginn an, bucht der Server den nächsten Termin nach der Ankunft mit genug freien Plätzen
 - `409` in der Übungsstadt und wenn der Unterricht schon läuft
 
-**Verwaltung** (Recht `CONTENT`): `GET`, `POST /api/v1/admin/global-schools`, `PUT` und `DELETE /api/v1/admin/global-schools/{id}`. Der Body hat
+**Verwaltung** (lesen mit `CONTENT`, ändern mit `CONTENT_SCHOOLS`): `GET`, `POST /api/v1/admin/global-schools`, `PUT` und `DELETE /api/v1/admin/global-schools/{id}`. Der Body hat
 `type` (Schlüssel eines Gebäudetyps mit Lehrsälen), `name`, `lat`, `lon`, `active` und `plans` wie oben, `id` fehlt bei neuen Lehrgängen.
 `everyMinutes` liegt zwischen 15 und 1440 und teilt einen Tag ohne Rest, `durationMinutes` geht bis 720. `409`, solange ein entfernter Lehrgang oder
 eine abgerissene Schule noch Teilnehmer hat.
@@ -1578,7 +1578,7 @@ bei Großlagen verlangt der Einsatz `limits.treatmentMinPatients` Patienten (son
 | `GET /api/v1/staging/{id}/vehicles` | alle Fahrzeuge des Raums, im globalen auch die der anderen Spieler: `id`, `userId`, `owner`, `typeId`, `callsign`, `status`, `missionId` und `keyword` (nur globale Lagen), `arriveAt` |
 | `POST /api/v1/staging/{id}/recall` | `{ "vehicleIds": [12] }`: zurück zu den Wachen, aus einem Einsatz erst danach |
 
-Globale Räume legt das Team mit dem [Auftrag](#live-leitstand) oder hier an, umbenennen und auflösen können Spieler sie nicht (404). Lesen braucht `LIVE_VIEW`, ändern `LIVE_CONTROL`, Änderungen stehen im Protokoll.
+Globale Räume legt das Team mit dem [Auftrag](#live-leitstand) oder hier an, umbenennen und auflösen können Spieler sie nicht (404). Lesen braucht `LIVE_VIEW`, ändern `LIVE_STAGING`, Änderungen stehen im Protokoll.
 
 | Aufruf | Wirkung |
 |---|---|
@@ -1996,7 +1996,7 @@ Eigene Seite unter einer Subdomain mit eigener Sitzung. Lesen dürfen Gäste nur
 
 Moderieren kann nur, wer den zweiten Faktor bestätigt hat. Sonst meldet `GET /info` in `me` das Feld `locked`.
 
-Verwaltung unter `/api/v1/admin/forum` (Recht „Kommunikation“, die Adresse ändert nur `SYSTEM`): `GET`, `PUT /options`, `PUT /address`, `POST /address/check`, `POST /boards`, `PUT /boards/{id}`, `POST /boards/order`, `DELETE /boards/{id}?into&topics`.
+Verwaltung unter `/api/v1/admin/forum` (ansehen mit `COMMUNICATION`, ändern mit `COMMUNICATION_FORUM`, die Adresse nur mit `SYSTEM_SETTINGS`): `GET`, `PUT /options`, `PUT /address`, `POST /address/check`, `POST /boards`, `PUT /boards/{id}`, `POST /boards/order`, `DELETE /boards/{id}?into&topics`.
 Gemeldete Beiträge erledigt `POST /api/v1/admin/moderation/posts/{id}/resolve`.
 
 ## Suchmaschinen
@@ -2048,7 +2048,7 @@ Ortsdaten noch eingelesen werden.
 
 `GET /api/v1/site/wiki/**` liefert dieselben Seiten als HTML für Suchmaschinen, dazu `robots.txt` und `sitemap.xml`.
 
-Verwaltung unter `/api/v1/admin/wiki` (Recht „Kommunikation“, die Adresse ändert nur `SYSTEM`): `GET`, `PUT /options`, `PUT /address`, `POST /address/check`, `GET /search?q=`, `POST /articles`, `PUT /articles/{id}`, `DELETE /articles/{id}`.
+Verwaltung unter `/api/v1/admin/wiki` (ansehen mit `COMMUNICATION`, ändern mit `COMMUNICATION_WIKI`, die Adresse nur mit `SYSTEM_SETTINGS`): `GET`, `PUT /options`, `PUT /address`, `POST /address/check`, `GET /search?q=`, `POST /articles`, `PUT /articles/{id}`, `DELETE /articles/{id}`.
 
 ## Spendenseite
 
@@ -2074,7 +2074,7 @@ Verwaltung unter `/api/v1/admin/donation`, nur für den Owner: `GET`, `PUT` mit 
 
 `GET /api/v1/site/news/**` liefert dieselben Seiten als HTML für Suchmaschinen, dazu `robots.txt`, `sitemap.xml` und `feed.xml` (RSS).
 
-Verwaltung unter `/api/v1/admin/news-site` (Recht „Kommunikation“, die Adresse ändert nur `SYSTEM`): `GET`, `PUT /options`, `PUT /address`, `POST /address/check`.
+Verwaltung unter `/api/v1/admin/news-site` (ansehen mit `COMMUNICATION`, ändern mit `COMMUNICATION_NEWS`, die Adresse nur mit `SYSTEM_SETTINGS`): `GET`, `PUT /options`, `PUT /address`, `POST /address/check`.
 
 ## Termine, Umfragen und Forum im Verbund
 
@@ -2161,9 +2161,17 @@ Prüfreihenfolge:
 3. zweiter Faktor fehlt oder älter als 12 Stunden: 428 (nicht für `session`)
 4. Recht der Rolle fehlt: 403 (der Owner hat alle)
 
-Rechte: `DASHBOARD`, `STATISTICS`, `LIVE_VIEW`, `LIVE_CONTROL`, `PLAYERS_VIEW`, `PLAYERS_EDIT`, `PLAYERS_MONEY`,
-`PLAYERS_ACCOUNT`, `PLAYERS_LOGIN`, `PLAYERS_DELETE`, `BULK`, `ALLIANCES`, `CONTENT`, `ECONOMY`, `EVENTS`, `BOOSTERS`, `CREATORS`,
-`MODERATION`, `COMMUNICATION`, `TICKETS`, `APPLICATIONS`, `SECURITY`, `SYSTEM`, `AUDIT`. In den Tabellen heißt „A oder B“:
+Rechte: `DASHBOARD`, `STATISTICS`, `AUDIT`, `LIVE_VIEW`, `LIVE_CREATE`, `LIVE_CONTROL`, `LIVE_FINISH`, `LIVE_VEHICLES`,
+`LIVE_STAGING`, `PLAYERS_VIEW`, `PLAYERS_MESSAGE`, `PLAYERS_ACCOUNT`, `PLAYERS_EDIT`, `PLAYERS_MONEY`, `PLAYERS_RANK`,
+`PLAYERS_LOGIN`, `PLAYERS_DELETE`, `BULK`, `ALLIANCES`, `ALLIANCES_EDIT`, `ALLIANCES_MEMBERS`, `ALLIANCES_MONEY`,
+`ALLIANCES_DELETE`, `MODERATION`, `MODERATION_REPORTS`, `MODERATION_REVIEW`, `MODERATION_WORDS`, `TICKETS`, `TICKETS_ANSWER`,
+`TICKETS_TEMPLATES`, `APPLICATIONS`, `APPLICATIONS_DECIDE`, `APPLICATIONS_FORM`, `COMMUNICATION`, `COMMUNICATION_ANNOUNCE`,
+`COMMUNICATION_MESSAGES`, `COMMUNICATION_NEWS`, `COMMUNICATION_NEWSLETTER`, `COMMUNICATION_FORUM`, `COMMUNICATION_WIKI`,
+`CONTENT`, `CONTENT_EDIT`, `CONTENT_TEXTS`, `CONTENT_VIDEOS`, `CONTENT_SCHOOLS`, `EVENTS`, `EVENTS_EDIT`, `ECONOMY`,
+`ECONOMY_EDIT`, `RANKS_EDIT`, `BOOSTERS`, `BOOSTERS_GIVE`, `BOOSTERS_EDIT`, `CREATORS`, `CREATORS_EDIT`, `SECURITY`,
+`SECURITY_BLOCK`, `SYSTEM`, `SYSTEM_SETTINGS`, `SYSTEM_MAINTENANCE`, `SYSTEM_JOBS`, `SYSTEM_BACKUP`.
+Das kürzere Recht eines Bereichs (z. B. `TICKETS`) erlaubt meist nur das Lesen, die übrigen bauen darauf auf und schließen es ein.
+In den Tabellen heißt „A oder B“:
 eines genügt. Änderungen stehen im Audit-Log.
 
 Wo ein Konto geändert wird, gilt zusätzlich: Wer nicht Owner ist, darf Konten gleichen oder höheren Ranges
@@ -2188,7 +2196,7 @@ Kein Recht nötig, nur eine Teamrolle.
 | Aufruf | Recht | Inhalt |
 |---|---|---|
 | `GET /choices` | `LIVE_VIEW`, `PLAYERS_VIEW`, `ALLIANCES`, `CONTENT` oder `BULK` | `buildingTypes`, `vehicleTypes`, `roles`, `trainings`, `templates` (`key`, `keyword`, `org`, `major`, `credits`) |
-| `GET /targets?q=` | `LIVE_CONTROL`, `PLAYERS_EDIT`, `ALLIANCES`, `BULK`, `BOOSTERS` oder `CREATORS` | `{ "players": [{ "id", "name" }], "alliances": [ ] }`, je höchstens 15 |
+| `GET /targets?q=` | `LIVE_VIEW`, `PLAYERS_EDIT`, `ALLIANCES`, `BULK`, `BOOSTERS` oder `CREATORS` | `{ "players": [{ "id", "name" }], "alliances": [ ] }`, je höchstens 15 |
 | `GET /dashboard` | `DASHBOARD` | `tiles` (u. a. `openReports`, `openTickets`), `samples` (7 Tage), `missionsPerHour` (168 Stunden), `heat` (`[lat, lon]`), `system` |
 | `GET /tasks` | jede Teamrolle | `[{ "key", "page", "entry", "label", "count", "level": "INFO" \| "WARN" \| "URGENT", "note", "badge" }]`, nur was zu den eigenen Rechten passt |
 | `GET /overview` | jede Teamrolle | `tasks`, `dates` (`kind`, `title`, `note`, `at`, `until`, `page`), `today` (`key`, `label`, `value`, `yesterday`), `online` (`id`, `name`, `rankPoints`, `alliance`), je nach Rechten leer |
@@ -2197,17 +2205,17 @@ Kein Recht nötig, nur eine Teamrolle.
 | `GET /insights/{topic}?days=&fresh=` | `STATISTICS` | `at` (Stand), `figures` (`label`, `value`, `before`, `unit`, `trend`, `note`), `charts` (`title`, `hint`, `kind`, `unit`, `labels`, `names`, `series`), `tables` (`title`, `hint`, `columns`, `rows`). `fresh=true` übergeht den Zwischenspeicher. Ohne `PLAYERS_VIEW` fehlen Listen und Spalten mit Spielern. 202 ohne Inhalt: Die Auswertung läuft noch, bitte ohne `fresh` erneut fragen. 409: Sie dauert länger als erlaubt |
 | `GET /audit?q=&type=&target=&before=` | `AUDIT` | 50 Einträge, neueste zuerst: `id`, `adminId`, `adminName`, `action`, `targetType`, `targetId`, `targetName`, `reason`, `before`, `after`, `ip`, `createdAt` |
 | `DELETE /audit?days=` | Owner | löscht Einträge, die älter als `days` Tage sind, `0` = alle. Antwort: `count`. Das Leeren selbst steht danach im Log |
-| `GET /team` | Owner | `permissions` (`key`, `label`), `roles` (Rechte je Rolle), `members` (`id`, `name`, `role`, `secondFactor`, `lastSeen`, `devices`: Zahl der gemerkten Geräte), `ranks` (`role`, `name`, `color`) |
+| `GET /team` | Owner | `permissions` (`key`, `area`: Überschrift, `needs`: Recht zum Ansehen oder `null`, `label`, `hint`), `roles` (Rechte je Rolle), `members` (`id`, `name`, `role`, `secondFactor`, `lastSeen`, `devices`: Zahl der gemerkten Geräte), `ranks` (`role`, `name`, `color`) |
 | `DELETE /team/{id}/devices` | Owner | alle gemerkten Geräte dieses Teammitglieds abmelden |
 | `POST /team/members` | Owner | `{ "login": { "name", "email" }, "role" }`, Antwort `{ "id", "password" }`. `PLAYER`: 400, vergeben: 409 |
-| `PUT /team/roles/{role}` | Owner | `{ "permissions": [ ] }`; nicht für `OWNER` und `PLAYER` (400). Meldet alle Konten der Rolle ab |
+| `PUT /team/roles/{role}` | Owner | `{ "permissions": [ ] }`, fehlende Rechte zum Ansehen kommen dazu; nicht für `OWNER` und `PLAYER` (400). Meldet alle Konten der Rolle ab |
 | `PUT /team/roles/{role}/look` | Owner | `{ "name", "color": "#E3141B" }`: Name und Farbe des Teamrangs. Name schon vergeben: 409 |
 | `PUT /players/{id}/role` | Owner | `{ "role": "SUPPORT" }`; eigene Rolle: 409. Beendet die Sitzungen |
 | `DELETE /players/{id}/second-factor` | Owner | zweiten Faktor zurücksetzen, beendet die Sitzungen |
 
 ### Ränge der Spieler
 
-Recht `ECONOMY`. Alle Antworten: `{ "ranks": [{ "id", "name", "icon", "color", "points", "reward" }], "players": { "7": 12 } }`, `players`
+Lesen mit `ECONOMY`, ändern je nach Aufruf mit `ECONOMY_EDIT` oder `RANKS_EDIT`. Alle Antworten: `{ "ranks": [{ "id", "name", "icon", "color", "points", "reward" }], "players": { "7": 12 } }`, `players`
 zählt die Spieler je Rang.
 
 | Aufruf | Wirkung |
@@ -2222,16 +2230,16 @@ zählt die Spieler je Rang.
 |---|---|---|
 | `GET /live` | `LIVE_VIEW` | `{ "serverTime", "missions", "vehicles" }`, Objekte wie auf [`/topic/admin`](websocket.md#topicadmin) |
 | `GET /deployments` | `LIVE_VIEW` | 50 Aufträge (geplante zuerst): `id`, `title`, `target` (Name des Spielers oder Verbunds), `createdBy`, `runAt`, `state` (`PLANNED`, `STARTED`, `CANCELLED`, `FAILED`), `error`, `request`, `items`, `done`, `failed` |
-| `POST /deployments` | `LIVE_CONTROL` | Einsätze erzeugen oder planen, Antwort `{ "id", "recipients" }` |
-| `DELETE /deployments/{id}` | `LIVE_CONTROL` | geplanten Auftrag absagen, sonst 409 |
+| `POST /deployments` | `LIVE_CREATE` | Einsätze erzeugen oder planen, Antwort `{ "id", "recipients" }`. Mit `staging` oder `stagingId` ist auch `LIVE_STAGING` nötig |
+| `DELETE /deployments/{id}` | `LIVE_CREATE` | geplanten Auftrag absagen, sonst 409 |
 | `GET /missions/{id}` | `LIVE_VIEW` | `{ "mission", "requirements", "escalatesTo", "vehicles" }` |
 | `PUT /missions/{id}/requirements` | `LIVE_CONTROL` | `{ "requirements": [ ] }` im Format der Vorlagen |
 | `POST /missions/{id}/escalate` | `LIVE_CONTROL` | `{ "template": "schluessel" }`, sofort |
 | `POST /missions/{id}/persons` | `LIVE_CONTROL` | `{ "kind": "PATIENT", "count": 2, "department": "Chirurgie", "needsDoctor": false, "needsTransport": true }`; 1 bis 20. Ohne Bett bzw. Zelle beim Empfänger: 409 |
-| `POST /missions/{id}/finish` | `LIVE_CONTROL` | `{ "reward": true }` |
-| `DELETE /missions/{id}` | `LIVE_CONTROL` | spurlos löschen; laufende Transporte: 409 |
-| `POST /vehicles/{id}/recall` | `LIVE_CONTROL` oder `PLAYERS_EDIT` | Rückfahrt zur Wache |
-| `POST /vehicles/{id}/reset` | `LIVE_CONTROL` oder `PLAYERS_EDIT` | sofort Status 2 auf der Wache |
+| `POST /missions/{id}/finish` | `LIVE_FINISH` | `{ "reward": true }` |
+| `DELETE /missions/{id}` | `LIVE_FINISH` | spurlos löschen; laufende Transporte: 409 |
+| `POST /vehicles/{id}/recall` | `LIVE_VEHICLES` oder `PLAYERS_EDIT` | Rückfahrt zur Wache |
+| `POST /vehicles/{id}/reset` | `LIVE_VEHICLES` oder `PLAYERS_EDIT` | sofort Status 2 auf der Wache |
 
 Anfrage für `POST /deployments`:
 
@@ -2269,21 +2277,21 @@ Höchstens 2000 Einsätze je Auftrag, Vielecke mit 3 bis 200 Punkten. Keine Empf
 | `GET /players/{id}` | `PLAYERS_VIEW` | `online`, `account`, `alliance`, `buildings`, `vehicles`, `personnel`, `missions`, `transactions`, `logins` (30), `related` (gleiche IP), `warnings` (`id`, `adminName`, `reason`, `createdAt`) |
 | `GET /players/{id}/transactions?before=&q=&sign=` | `PLAYERS_VIEW` | Kontoauszug, 50 je Abruf; `before`: nur ältere als diese Nummer, `q`: Teil des Grunds, `sign`: `1` Einnahmen, `-1` Ausgaben |
 | `GET /players/{id}/devices` | `PLAYERS_VIEW` | technische Daten seiner Geräte, Aufbau wie `GET /api/v1/me/device-data`. `devices` ist leer, solange `personal` fehlt. Dazu `requestedAt` (das Team hat gefragt, der Spieler hat es noch nicht gesehen), `askedAt` (zuletzt gezeigt und seitdem nicht beantwortet) und `answeredAt` |
-| `POST /players/{id}/devices/question` | `PLAYERS_ACCOUNT` | fragt den Spieler noch einmal, auch nach einem Nein. Antwort wie `GET`. 409, wenn er schon zugestimmt oder die Frage noch nicht gesehen hat oder das Spiel gerade nicht fragt |
+| `POST /players/{id}/devices/question` | `PLAYERS_MESSAGE` | fragt den Spieler noch einmal, auch nach einem Nein. Antwort wie `GET`. 409, wenn er schon zugestimmt oder die Frage noch nicht gesehen hat oder das Spiel gerade nicht fragt |
 | `GET /players/{id}/balance` | `PLAYERS_VIEW` | `spans` (`days`, `income`, `expense` für 1, 7 und 30 Tage), `parts` (`label`, `income`, `expense`, `count` der letzten 30 Tage) |
 | `GET /players/{id}/state` | `PLAYERS_VIEW` | Snapshot wie `GET /api/v1/state` (Leseansicht), aber ohne geflüsterte Nachrichten |
-| `PUT /players/{id}/social` | `PLAYERS_MONEY` | `{ "social": true }`: Social-Media-Account ein oder aus, 409 bei Verbundsleitungen und in der Übungsstadt |
-| `PUT /players/{id}/rank-points` | `PLAYERS_MONEY` | `{ "points": 65000, "reason": "..." }`: Punkte für den Rang, ohne Prämien |
+| `PUT /players/{id}/social` | `PLAYERS_RANK` | `{ "social": true }`: Social-Media-Account ein oder aus, 409 bei Verbundsleitungen und in der Übungsstadt |
+| `PUT /players/{id}/rank-points` | `PLAYERS_RANK` | `{ "points": 65000, "reason": "..." }`: Punkte für den Rang, ohne Prämien |
 | `POST /players/{id}/money` | `PLAYERS_MONEY` | `{ "mode": "ADD", "amount": 1000, "reason": "..." }`; `mode` auch `SUBTRACT`, `SET` |
 | `PUT /players/{id}/account` | `PLAYERS_ACCOUNT` | `{ "bannedUntil", "banReason", "mutedUntil", "notes", "before" }`; `before` (optional) enthält dieselben vier Felder im angezeigten Stand, weicht er ab: 409; fehlende Frist hebt auf, dauerhaft: `9999-01-01T00:00:00Z` |
 | `PUT /players/{id}/login` | `PLAYERS_LOGIN` | `{ "name", "email" }` |
 | `POST /players/{id}/password` | `PLAYERS_LOGIN` | Antwort `{ "password" }`, beendet die Sitzungen |
-| `POST /players/{id}/messages` | `PLAYERS_ACCOUNT` | `{ "title", "text" }` ins Postfach (100 bzw. 4000 Zeichen) |
+| `POST /players/{id}/messages` | `PLAYERS_MESSAGE` | `{ "title", "text" }` ins Postfach (100 bzw. 4000 Zeichen) |
 | `DELETE /players/{id}` | `PLAYERS_DELETE` | Konto löschen; eigenes Konto, Leitung mit Mitgliedern oder laufende fremde Transporte: 409 |
 
 ### Gebäude, Fahrzeuge, Personal
 
-Ohne Bezahlung. Bei Verbundsgebäuden gilt `ALLIANCES` statt `PLAYERS_EDIT`.
+Ohne Bezahlung. Bei Verbundsgebäuden gilt `ALLIANCES_EDIT` statt `PLAYERS_EDIT`.
 
 | Aufruf | Wirkung |
 |---|---|
@@ -2303,8 +2311,8 @@ Ohne Bezahlung. Bei Verbundsgebäuden gilt `ALLIANCES` statt `PLAYERS_EDIT`.
 
 ### Verbünde
 
-Recht `ALLIANCES`. Für Mitglieder und Ränge (`members`, `rank`, `alliance`) genügt laut Rechteprüfung
-`ALLIANCES` oder `PLAYERS_EDIT`.
+Lesen mit `ALLIANCES`, ändern je nach Aufruf mit `ALLIANCES_EDIT`, `ALLIANCES_MEMBERS`, `ALLIANCES_MONEY` oder `ALLIANCES_DELETE`. Für Mitglieder und Ränge (`members`, `rank`, `alliance`) genügt laut Rechteprüfung
+`ALLIANCES_MEMBERS` oder `PLAYERS_EDIT`.
 
 | Aufruf | Wirkung |
 |---|---|
@@ -2347,7 +2355,7 @@ Mitglieder und die Großlagen des Verbunds). Ohne `allianceId` alle Konten. `amo
 
 ### Inhalte
 
-Recht `CONTENT`. `{kind}`: `mission-templates`, `vehicle-types`, `equipment-types`, `building-types`, `trainings`.
+Lesen mit `CONTENT`, ändern je nach Aufruf mit `CONTENT_EDIT`, `CONTENT_TEXTS`, `CONTENT_VIDEOS` oder `CONTENT_SCHOOLS`. `{kind}`: `mission-templates`, `vehicle-types`, `equipment-types`, `building-types`, `trainings`.
 
 | Aufruf | Wirkung |
 |---|---|
@@ -2364,7 +2372,7 @@ Prüffehler: 400 mit höchstens fünf Meldungen in `message`.
 
 ### Wirtschaft
 
-Recht `ECONOMY`.
+Lesen mit `ECONOMY`, ändern je nach Aufruf mit `ECONOMY_EDIT` oder `RANKS_EDIT`.
 
 | Aufruf | Wirkung |
 |---|---|
@@ -2406,7 +2414,7 @@ Unbekannter Schlüssel (auch einer der anderen Seite) oder Wert außerhalb des B
 
 ### Events
 
-Recht `EVENTS`.
+Lesen mit `EVENTS`, ändern je nach Aufruf mit `EVENTS_EDIT`.
 
 | Aufruf | Wirkung |
 |---|---|
@@ -2422,7 +2430,7 @@ höchstens 1000 Zeichen; Ende nach Beginn, höchstens 366 Tage später; `credits
 
 ### Booster und Belohnungen
 
-Recht `BOOSTERS`.
+Lesen mit `BOOSTERS`, ändern je nach Aufruf mit `BOOSTERS_GIVE` oder `BOOSTERS_EDIT`.
 
 | Aufruf | Wirkung |
 |---|---|
@@ -2435,21 +2443,21 @@ Recht `BOOSTERS`.
 
 ### Missionen
 
-Recht `BOOSTERS`. `GET /api/v1/admin/quests` liefert `enabled`, `plan` und `stats` (laufender Zeitraum: Spieler, Missionen, geschafft,
+Lesen mit `BOOSTERS`, ändern je nach Aufruf mit `BOOSTERS_GIVE` oder `BOOSTERS_EDIT`. `GET /api/v1/admin/quests` liefert `enabled`, `plan` und `stats` (laufender Zeitraum: Spieler, Missionen, geschafft,
 abgeholt). `PUT` speichert den ganzen Plan (`daily`, `weekly`, `monthly` mit `count`, `bonus`, `quests`), `DELETE` stellt die Vorgabe
 wieder her. Laufende Missionen ändern sich nicht. Ohne Belohnung oder mit unbekannter Organisation: 400, ebenso `DAILIES` unter den täglichen, `WEEKLIES` unter den täglichen und
 wöchentlichen und mehr `DAYS`, als der Zeitraum hat.
 
 ### Feiertage
 
-Recht `BOOSTERS`. `GET /api/v1/admin/holidays` liefert `questsEnabled`, `active` und `holidays` mit `key`, `name`, `movable`, `changed`, `plan`, `start`, `end`,
+Lesen mit `BOOSTERS`, ändern je nach Aufruf mit `BOOSTERS_GIVE` oder `BOOSTERS_EDIT`. `GET /api/v1/admin/holidays` liefert `questsEnabled`, `active` und `holidays` mit `key`, `name`, `movable`, `changed`, `plan`, `start`, `end`,
 `stats` und `missions` (`key`, `keyword`, `org` der Vorlagen, deren `season` so heißt wie der Feiertag). `PUT /api/v1/admin/holidays/{key}` speichert einen Plan (`enabled`, `from`, `to`, `decoration`, `falling`, `catchSeconds`, `missionPercent` von 0 bis 100, `quests`), `DELETE` stellt die
 Vorgabe wieder her. `from` und `to` sind Monat mal 100 plus Tag, bei `movable` Tage ab Ostersonntag. 400 bei ungültigem Datum, mehr als 150 Tagen, `catchSeconds`
 zwischen 1 und 9 oder über 3600 sowie Zielen `DAILIES` und `WEEKLIES`.
 
 ### Meilensteine
 
-Recht `BOOSTERS`. Alle drei Aufrufe antworten mit `{ "enabled", "online", "players", "plan", "reached" }`.
+Lesen mit `BOOSTERS`, ändern je nach Aufruf mit `BOOSTERS_GIVE` oder `BOOSTERS_EDIT`. Alle drei Aufrufe antworten mit `{ "enabled", "online", "players", "plan", "reached" }`.
 
 | Aufruf | Wirkung |
 |---|---|
@@ -2465,7 +2473,7 @@ Recht `BOOSTERS`. Alle drei Aufrufe antworten mit `{ "enabled", "online", "playe
 
 ### Creator-Codes
 
-Recht `CREATORS`. `plan` ist `{ "welcome": Belohnung, "stages": [{ "count", "reward": Belohnung }] }`, eine Belohnung `{ "credits", "points", "boosters" }`.
+Lesen mit `CREATORS`, ändern je nach Aufruf mit `CREATORS_EDIT`. `plan` ist `{ "welcome": Belohnung, "stages": [{ "count", "reward": Belohnung }] }`, eine Belohnung `{ "credits", "points", "boosters" }`.
 
 | Aufruf | Wirkung |
 |---|---|
@@ -2483,7 +2491,7 @@ wie `reward` unter [Belohnungen und Booster](#belohnungen-und-booster) ohne `id`
 
 ### Moderation
 
-Recht `MODERATION`.
+Lesen mit `MODERATION`, ändern je nach Aufruf mit `MODERATION_REPORTS`, `MODERATION_REVIEW` oder `MODERATION_WORDS`.
 
 | Aufruf | Wirkung |
 |---|---|
@@ -2518,7 +2526,7 @@ Recht `MODERATION`.
 | `PUT /moderation/own-missions/{id}` | `{ "base", "data" }`: freigegebenen Einsatz ändern, `409` wenn er seit `base` (`updatedAt`) geändert wurde |
 | `POST /moderation/own-missions/{id}/reject`, `…/remove` | `{ "reason" }`: ablehnen, aus der Galerie nehmen |
 | `POST /moderation/own-missions/{id}/consent` | den Spieler um sein Einverständnis bitten, höchstens alle sieben Tage |
-| `POST /moderation/own-missions/{id}/game` | `{ "base" }`: diese Fassung ins Spiel für alle übernehmen, dazu das Recht `CONTENT` |
+| `POST /moderation/own-missions/{id}/game` | `{ "base" }`: diese Fassung ins Spiel für alle übernehmen, dazu das Recht `CONTENT_EDIT` |
 | `DELETE /moderation/own-missions/{id}/reports` | Meldungen erledigen |
 | `PUT /moderation/own-missions/players/{id}/block` | `{ "blocked", "reason" }`: Bauen sperren oder erlauben |
 | `GET /moderation/words` | Wortfilter als Liste |
@@ -2538,7 +2546,7 @@ Recht `MODERATION`.
 
 ### Kommunikation
 
-Recht `COMMUNICATION`.
+Lesen mit `COMMUNICATION`, ändern je nach Aufruf mit `COMMUNICATION_ANNOUNCE`, `COMMUNICATION_MESSAGES`, `COMMUNICATION_NEWS`, `COMMUNICATION_NEWSLETTER`, `COMMUNICATION_FORUM` oder `COMMUNICATION_WIKI`.
 
 | Aufruf | Wirkung |
 |---|---|
@@ -2569,7 +2577,7 @@ Recht `COMMUNICATION`.
 
 ### Bewerbungen
 
-Recht `APPLICATIONS`. Posten, Antworten und Notizen stehen nicht im Audit-Log. Die eigene Bewerbung und die von Leuten mit gleichem oder höherem Rang fehlen in der Liste, ändern lassen sie sich auch nicht (403), außer für den Owner. `lastSeen`, `discord` und `warnings` fehlen ohne `PLAYERS_VIEW`.
+Lesen mit `APPLICATIONS`, ändern je nach Aufruf mit `APPLICATIONS_DECIDE` oder `APPLICATIONS_FORM`. Posten, Antworten und Notizen stehen nicht im Audit-Log. Die eigene Bewerbung und die von Leuten mit gleichem oder höherem Rang fehlen in der Liste, ändern lassen sie sich auch nicht (403), außer für den Owner. `lastSeen`, `discord` und `warnings` fehlen ohne `PLAYERS_VIEW`.
 
 | Aufruf | Wirkung |
 |---|---|
@@ -2581,7 +2589,7 @@ Recht `APPLICATIONS`. Posten, Antworten und Notizen stehen nicht im Audit-Log. D
 
 ### Tickets
 
-Recht `TICKETS`.
+Lesen mit `TICKETS`, ändern je nach Aufruf mit `TICKETS_ANSWER` oder `TICKETS_TEMPLATES`.
 
 | Aufruf | Wirkung |
 |---|---|
@@ -2595,14 +2603,14 @@ Recht `TICKETS`.
 | `POST /tickets/bulk` | `{ "ids": [ ], "state", "assigneeId", "priority", "addLabel", "parentId" }`, Antwort `{ "changed" }` |
 | `POST /tickets/{id}/presence` | `{ "typing" }`: wer das Ticket sonst noch offen hat (`others`) und `updatedAt`. Die Seite ruft es alle paar Sekunden auf |
 | `POST /tickets/images`, `GET /tickets/images/{id}` | Bild hochladen und lesen, wie bei den Spielern |
-| `POST /tickets/templates`, `PUT /tickets/templates/{id}`, `DELETE /tickets/templates/{id}` | Antwortvorlagen, zusätzlich Recht `CONTENT` |
+| `POST /tickets/templates`, `PUT /tickets/templates/{id}`, `DELETE /tickets/templates/{id}` | Antwortvorlagen, Recht `TICKETS_TEMPLATES` |
 | `POST /tickets/{id}/players`, `DELETE /tickets/{id}/players/{userId}` | Spieler hinzufügen (`{ "name" }`) und entfernen, beides im Protokoll |
 
 Die letzten Aufrufe mit Nummer antworten mit dem Gespräch. Eine Antwort ohne `then` ändert den Status nicht.
 
 ### Sicherheit
 
-Recht `SECURITY`.
+Lesen mit `SECURITY`, ändern je nach Aufruf mit `SECURITY_BLOCK`.
 
 | Aufruf | Wirkung |
 |---|---|
@@ -2683,7 +2691,7 @@ Nur der Owner. Die Aufträge (`POST /server/…`) verhalten sich wie die unter [
 | `POST /discord/away/test` | Erinnerung zur Probe an das eigene Discord-Konto. Nicht verknüpft oder von Discord abgelehnt: 409 |
 | `GET /discord/codes` | Wochencodes: `nextAt` (dann kommt der nächste, fehlt, wenn zurzeit keiner kommen kann), `hint` (warum keiner kommt oder niemand benachrichtigt würde), `codes` (die letzten 12 mit `id`, `code`, `credits`, `postedAt`, `uses`) |
 | `POST /discord/codes` | sofort einen neuen Wochencode auf Discord stellen, der bisherige gilt dann nicht mehr. Abgeschaltet, kein Kanal, Bot nicht verbunden oder von Discord abgelehnt: 409. Antwort wie `GET` |
-| `GET /discord/instagram` | `account` (fehlt ohne Verbindung), `expiresAt` (bis dahin gilt der Schlüssel), `checkedAt`, `error`, `hint`, `posts` (`id`, `title`, `link`, `createdAt`, `posted`), `channels` |
+| `GET /discord/instagram` | `account` (fehlt ohne Verbindung), `expiresAt` (bis dahin gilt der Schlüssel, fehlt, wenn er nicht abläuft), `renews` (der Server verlängert ihn vorher), `checkedAt`, `error`, `hint`, `posts` (`id`, `title`, `link`, `createdAt`, `posted`), `channels` |
 | `PUT /discord/instagram/token` | `{ "token" }`: prüft den Zugangsschlüssel bei Instagram und speichert ihn. Falsche Form: 400, von Instagram abgelehnt: 409. Er wird nie zurückgegeben, Antwort wie `GET` |
 | `DELETE /discord/instagram/token` | trennen und Schlüssel löschen, Antwort wie `GET` |
 | `POST /discord/instagram/check` | sofort nach neuen Beiträgen sehen, Antwort wie `GET`. Nicht verbunden oder Meldungen aus: 409 |
@@ -2710,7 +2718,7 @@ Nur der Owner. Die Aufträge (`POST /server/…`) verhalten sich wie die unter [
 
 ### System
 
-Recht `SYSTEM`; `restore`, `reset` und `routing` nur der Owner.
+Lesen mit `SYSTEM`, ändern je nach Aufruf mit `SYSTEM_SETTINGS`, `SYSTEM_MAINTENANCE`, `SYSTEM_JOBS` oder `SYSTEM_BACKUP`; `restore`, `reset` und `routing` nur der Owner.
 
 | Aufruf | Wirkung |
 |---|---|
@@ -2784,7 +2792,7 @@ Recht `SYSTEM`; `restore`, `reset` und `routing` nur der Owner.
 
 ### Texte, Funkrufnamen und Symbole
 
-Recht `CONTENT`.
+Lesen mit `CONTENT`, ändern je nach Aufruf mit `CONTENT_EDIT`, `CONTENT_TEXTS`, `CONTENT_VIDEOS` oder `CONTENT_SCHOOLS`.
 
 | Aufruf | Wirkung |
 |---|---|

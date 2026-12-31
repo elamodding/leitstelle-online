@@ -75,7 +75,7 @@ const history = (s: Subject) => [
             </li>
           </ul>
           <p class="muted">Gemeldet von <template v-for="(r, i) in item.reporters" :key="r.id">{{ i ? ', ' : '' }}<button v-if="admin.can('PLAYERS_VIEW')" type="button" class="link" @click="admin.go('spieler', r.id)">{{ r.name }}</button><template v-else>{{ r.name }}</template></template></p>
-          <MeasureForm resolves message="Nachricht" :apply="(body) => adminApi.resolveMessage(item.messageId, body)" @done="load" />
+          <MeasureForm v-if="admin.can('MODERATION_REPORTS')" resolves message="Nachricht" :apply="(body) => adminApi.resolveMessage(item.messageId, body)" @done="load" />
         </article>
         <article v-for="item in posts" :key="`f${item.postId}`" class="box">
           <div class="page-head">
@@ -87,7 +87,7 @@ const history = (s: Subject) => [
           <ul class="context">
             <li v-for="r in item.reporters" :key="r.id"><time class="muted">{{ formatDateTime(r.at) }}</time><span><strong>{{ r.name }}</strong>: {{ r.reason }}</span></li>
           </ul>
-          <MeasureForm resolves message="Beitrag" :none="!item.subject" :apply="(body) => adminApi.resolvePost(item.postId, body)" @done="load" />
+          <MeasureForm v-if="admin.can('MODERATION_REPORTS')" resolves message="Beitrag" :none="!item.subject" :apply="(body) => adminApi.resolvePost(item.postId, body)" @done="load" />
         </article>
         <article v-for="item in profiles" :key="`p${item.subject.id}`" class="box">
           <div class="page-head">
@@ -98,7 +98,7 @@ const history = (s: Subject) => [
           <ul class="context">
             <li v-for="r in item.reporters" :key="r.id"><time class="muted">{{ formatDateTime(r.at) }}</time><span><strong>{{ r.name }}</strong>: {{ r.reason }}</span></li>
           </ul>
-          <MeasureForm resolves :apply="(body) => adminApi.resolveProfile(item.subject.id, body)" @done="load" />
+          <MeasureForm v-if="admin.can('MODERATION_REPORTS')" resolves :apply="(body) => adminApi.resolveProfile(item.subject.id, body)" @done="load" />
         </article>
       </div>
       <EmptyNote v-if="messages && !messages.length && !profiles.length && !posts.length" icon="shield" title="Keine offenen Meldungen">Meldet ein Spieler eine Nachricht, ein Profil oder einen Beitrag, steht der Fall hier.</EmptyNote>

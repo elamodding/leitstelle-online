@@ -103,6 +103,7 @@ public class SystemController {
     }
 
     @PutMapping("/settings")
+    @Requires(Permission.SYSTEM_SETTINGS)
     @Transactional
     public List<SettingsService.Setting> save(@AuthenticationPrincipal SessionUser admin,
                                               @RequestBody Map<String, JsonNode> body) {
@@ -111,6 +112,7 @@ public class SystemController {
 
     /** Sofort an oder aus. Mit Zeitpunkt beginnt die Wartung erst dann, die Spieler sehen einen Countdown. */
     @PostMapping("/maintenance")
+    @Requires(Permission.SYSTEM_MAINTENANCE)
     @Transactional
     public Maintenance maintenance(@AuthenticationPrincipal SessionUser admin,
                                    @RequestBody MaintenanceRequest body) {
@@ -131,6 +133,7 @@ public class SystemController {
 
     /** Startet überfällige und wiederholt gescheiterte Jobs sofort neu. */
     @PostMapping("/jobs/restart")
+    @Requires(Permission.SYSTEM_JOBS)
     @Transactional
     public Map<String, Integer> restart(@AuthenticationPrincipal SessionUser admin) {
         int count = jobs.restart(Sql.now().minusSeconds(60));
@@ -139,6 +142,7 @@ public class SystemController {
     }
 
     @PostMapping("/backup")
+    @Requires(Permission.SYSTEM_BACKUP)
     void backup(@AuthenticationPrincipal SessionUser admin) {
         orders.place(admin, "Backup angefordert", "backup", null, tasks::backup);
     }

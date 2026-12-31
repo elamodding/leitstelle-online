@@ -45,7 +45,7 @@ async function save() {
   <form class="area" @submit.prevent="save">
     <h3>Bereitstellungsraum</h3>
     <p>{{ current ? `„${current.name}“, ${current.address}` : 'Diese Lage hat noch keinen.' }}</p>
-    <template v-if="admin.can('LIVE_CONTROL')">
+    <template v-if="admin.can('LIVE_STAGING')">
       <label class="field">Auswählen
         <select v-model="choice" class="input">
           <option :value="NONE">Keiner</option>

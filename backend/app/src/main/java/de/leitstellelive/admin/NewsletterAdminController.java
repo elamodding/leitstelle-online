@@ -61,11 +61,13 @@ public class NewsletterAdminController {
 
     /** Probe an die eigene, bestätigte Adresse. */
     @PostMapping("/test")
+    @Requires(Permission.COMMUNICATION_NEWSLETTER)
     void test(@AuthenticationPrincipal SessionUser admin, @Valid @RequestBody IssueRequest body) {
         sender.test(admin.id(), body.subject.trim(), body.text.trim());
     }
 
     @PostMapping
+    @Requires(Permission.COMMUNICATION_NEWSLETTER)
     @Transactional
     public Map<String, Integer> send(@AuthenticationPrincipal SessionUser admin, @Valid @RequestBody IssueRequest body) {
         int count = newsletter.write(body.subject.trim(), body.text.trim(), users.profile(admin.id()).name());
@@ -75,6 +77,7 @@ public class NewsletterAdminController {
 
     /** Wer ihn noch nicht hat, bekommt ihn nicht mehr. */
     @PostMapping("/{id}/stop")
+    @Requires(Permission.COMMUNICATION_NEWSLETTER)
     @Transactional
     public void stop(@AuthenticationPrincipal SessionUser admin, @PathVariable long id) {
         NewsletterService.Issue issue = newsletter.stop(id);
@@ -82,6 +85,7 @@ public class NewsletterAdminController {
     }
 
     @PutMapping("/imprint")
+    @Requires(Permission.COMMUNICATION_NEWSLETTER)
     @Transactional
     public void imprint(@AuthenticationPrincipal SessionUser admin, @Valid @RequestBody ImprintRequest body) {
         String before = newsletter.overview().imprint();

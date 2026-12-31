@@ -69,7 +69,7 @@ dann aktuellen Datensatz.
 | `me.updated` | persönlich | Profil (z. B. nach Änderung der Spielgeschwindigkeit oder der Einstellungen) |
 | `mission.deleted` | persönlich | `{ "id": 21 }`; vom Team gelöscht |
 | `state.reset` | persönlich | `{}`; Snapshot neu laden (Gebäude verlegt oder gelöscht, Fahrzeug gelöscht) |
-| `moderation.waiting` | persönlich, nur Team mit dem Recht `MODERATION`, bei Bewerbungen `APPLICATIONS` | `{ "text": "Grafikpack gemeldet: …" }`; Neues zum Prüfen |
+| `moderation.waiting` | persönlich, nur Team: bei Meldungen mit dem Recht `MODERATION_REPORTS`, bei Grafiken, Tönen und Einsätzen `MODERATION_REVIEW`, bei Bewerbungen `APPLICATIONS_DECIDE` | `{ "text": "Grafikpack gemeldet: …" }`; Neues zum Prüfen |
 | `admin.notice` | persönlich | `{ "text": "..." }`; Banner des Teams |
 | `application.changed` | persönlich | `{}`; die eigene [Bewerbung für das Team](api.md#bewerbungen-für-das-team) hat einen neuen Stand, `GET /api/v1/team-applications` neu laden |
 | `device.question` | persönlich | `{}`; das Team fragt noch einmal nach technischen Daten, `POST /api/v1/me/device-data/question?team=true` aufrufen, sobald kein Fenster offen ist, ebenso nach jedem Verbinden |

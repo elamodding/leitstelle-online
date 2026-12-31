@@ -6,6 +6,7 @@ import { fromLocalInput, toLocalInput } from '../../dates'
 import { useAdmin } from '../../store'
 import GiftFields from './GiftFields.vue'
 import PageTitle from '../../components/PageTitle.vue'
+import RightBox from '../../components/RightBox.vue'
 
 const props = defineProps<{ reward?: SpecialReward }>()
 const emit = defineEmits<{ saved: [] }>()
@@ -41,6 +42,7 @@ async function save() {
       
       <PageTitle back="besondere" :title="reward ? reward.title : 'Neue besondere Belohnung'" />
     </div>
+    <RightBox right="BOOSTERS_EDIT">
     <div class="box">
       <div class="fields">
         <label class="field">Name <input v-model="form.title" class="input" maxlength="60" required /></label>
@@ -61,9 +63,10 @@ async function save() {
     <div class="actions">
       <button type="button" class="btn" :disabled="form.boosters.length >= MAX_BOOSTERS" @click="form.boosters.push({ kind: 'CREDITS', scope: 'PLAYER', factor: 2, minutes: 60 })">Booster hinzufügen</button>
     </div>
+    </RightBox>
     <div class="actions">
-      <button class="btn btn-primary" :disabled="busy || (!form.credits && !form.boosters.length)">Belohnung speichern</button>
-      <button type="button" class="btn" @click="admin.go('booster', 'besondere')">Abbrechen</button>
+      <button v-if="admin.can('BOOSTERS_EDIT')" class="btn btn-primary" :disabled="busy || (!form.credits && !form.boosters.length)">Belohnung speichern</button>
+      <button type="button" class="btn" @click="admin.go('booster', 'besondere')">{{ admin.can('BOOSTERS_EDIT') ? 'Abbrechen' : 'Zurück' }}</button>
     </div>
   </form>
 </template>

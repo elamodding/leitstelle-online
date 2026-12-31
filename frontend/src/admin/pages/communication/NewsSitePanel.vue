@@ -29,7 +29,7 @@ async function toggle() {
       <section class="box">
         <h2>Inhalt</h2>
         <p>Jedes Update steht mit seinem Changelog von selbst dort, ebenso laufende und vergangene Events. Ob ein kommendes Event schon angekündigt wird, stellst du beim Event ein. Deine Artikel schreibst du hier darunter.</p>
-        <div class="actions"><button class="btn" :disabled="busy" @click="toggle">{{ state.open ? 'Website schließen' : 'Website öffnen' }}</button></div>
+        <div v-if="admin.can('COMMUNICATION_NEWS')" class="actions"><button class="btn" :disabled="busy" @click="toggle">{{ state.open ? 'Website schließen' : 'Website öffnen' }}</button></div>
       </section>
     </div>
   </details>

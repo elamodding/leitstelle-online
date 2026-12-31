@@ -3,12 +3,15 @@ import { computed, reactive, ref, watch } from 'vue'
 import { filterItems, KINDS, ORG_LABEL, ORGS, titleOf, type Filter } from '../../content'
 import MoreButton from '../../components/MoreButton.vue'
 import EmptyNote from '../../components/EmptyNote.vue'
+import { useAdmin } from '../../store'
 import { openRow, usePart } from '../../lists'
 import type { ContentItem, ContentKind } from '../../types'
 import { KIND_NAMES } from '@/lib/equipment'
 import type { EquipmentType, Org } from '@/lib/types'
 import BulkBar from './BulkBar.vue'
 import TransferBar from './TransferBar.vue'
+
+const admin = useAdmin()
 
 const props = defineProps<{ kind: ContentKind; items: ContentItem[] }>()
 const emit = defineEmits<{ open: [entry: string]; changed: [] }>()
@@ -46,9 +49,9 @@ function done() {
     </select>
     <span class="amount">{{ shown.length === items.length ? `${items.length} Einträge` : `${shown.length} von ${items.length} Einträgen` }}{{ selected.length ? `, ${selected.length} gewählt` : '' }}</span>
     <TransferBar :kind="kind" :items="items" @changed="done" />
-    <button type="button" class="btn btn-primary" @click="emit('open', 'neu')">Neu: {{ single }}</button>
+    <button v-if="admin.can('CONTENT_EDIT')" type="button" class="btn btn-primary" @click="emit('open', 'neu')">Neu: {{ single }}</button>
   </div>
-  <BulkBar v-if="selected.length" :kind="kind" :keys="selected" @changed="done" />
+  <BulkBar v-if="selected.length && admin.can('CONTENT_EDIT')" :kind="kind" :keys="selected" @changed="done" />
   <div class="scroll tall">
     <table class="table">
       <thead>

@@ -37,20 +37,26 @@ public class DiscordInstagram {
 
     /**
      * @param account   Name des verbundenen Accounts, {@code null} ohne Verbindung
-     * @param expiresAt bis dahin gilt der Schlüssel, wenn ihn der Server nicht vorher verlängert
+     * @param expiresAt bis dahin gilt der Schlüssel, {@code null}, wenn er nicht abläuft
+     * @param renews    der Server verlängert ihn vorher von selbst
      * @param checkedAt letzter Versuch seit dem Start
      * @param error     warum gerade nichts erscheint
      * @param hint      warum gerade niemand benachrichtigt würde
      * @param channels  Kanäle zur Wahl
      */
-    public record State(String account, Instant expiresAt, Instant checkedAt, String error, String hint, List<Clip> posts, List<Server> channels) {
+    public record State(String account, Instant expiresAt, boolean renews, Instant checkedAt, String error, String hint, List<Clip> posts, List<Server> channels) {
     }
 
-    /** Wem ein Schlüssel gehört. */
-    public record Account(String id, String name) {
+    /**
+     * Wem ein Schlüssel gehört.
+     *
+     * @param facebook  gilt für die Adresse von Facebook und lässt sich nicht verlängern
+     * @param expiresAt {@code null}, wenn er nicht abläuft
+     */
+    public record Account(String id, String name, boolean facebook, Instant expiresAt) {
     }
 
-    private record Access(String token, String accountId, String name, Instant since, Instant expiresAt, Instant renewAt) {
+    private record Access(String token, String accountId, String name, boolean facebook, Instant since, Instant expiresAt, Instant renewAt) {
         @Override
         public String toString() {
             return "Access[" + name + "]";
@@ -117,7 +123,7 @@ public class DiscordInstagram {
 
     private Optional<Access> access() {
         return db.sql("SELECT * FROM discord_instagram").query((rs, i) -> new Access(rs.getString("token"), rs.getString("account_id"),
-                rs.getString("name"), Sql.instant(rs, "since"), Sql.instant(rs, "expires_at"), Sql.instant(rs, "renew_at"))).optional();
+                rs.getString("name"), rs.getBoolean("facebook"), Sql.instant(rs, "since"), Sql.instant(rs, "expires_at"), Sql.instant(rs, "renew_at"))).optional();
     }
 
     public static String clean(String typed) {
@@ -135,11 +141,11 @@ public class DiscordInstagram {
 
     /** Ein anderer Account bringt seine alten Beiträge nicht mit. */
     public void save(String token, Account account) {
-        db.sql("INSERT INTO discord_instagram (token, account_id, name, expires_at, renew_at) VALUES (:token, :account, :name, :expires, :renew) "
-                        + "ON CONFLICT (id) DO UPDATE SET token = excluded.token, name = excluded.name, expires_at = excluded.expires_at, renew_at = excluded.renew_at, "
+        db.sql("INSERT INTO discord_instagram (token, account_id, name, facebook, expires_at, renew_at) VALUES (:token, :account, :name, :facebook, :expires, :renew) "
+                        + "ON CONFLICT (id) DO UPDATE SET token = excluded.token, name = excluded.name, facebook = excluded.facebook, expires_at = excluded.expires_at, renew_at = excluded.renew_at, "
                         + "since = CASE WHEN discord_instagram.account_id = excluded.account_id THEN discord_instagram.since ELSE now() END, account_id = excluded.account_id")
-                .param("token", token).param("account", account.id()).param("name", account.name())
-                .param("expires", Sql.ts(Instant.now().plus(InstagramFeed.VALID))).param("renew", Sql.ts(Instant.now().plus(YOUNG))).update();
+                .param("token", token).param("account", account.id()).param("name", account.name()).param("facebook", account.facebook())
+                .param("expires", Sql.ts(account.expiresAt())).param("renew", account.facebook() ? null : Sql.ts(Instant.now().plus(YOUNG))).update();
     }
 
     public void off() {
@@ -175,10 +181,10 @@ public class DiscordInstagram {
         }
     }
 
-    /** Ein Schlüssel, den niemand verlängert, ist nach 60 Tagen wertlos. Deshalb läuft das auch ohne Discord und bei ausgeschalteten Meldungen. */
+    /** Ein Schlüssel aus „Instagram Login“, den niemand verlängert, ist nach 60 Tagen wertlos. Deshalb läuft das auch ohne Discord und bei ausgeschalteten Meldungen. */
     @Scheduled(fixedDelay = 3_600_000, initialDelay = 120_000)
     public void renew() {
-        access().filter(a -> !Instant.now().isBefore(a.renewAt)).ifPresent(a -> {
+        access().filter(a -> a.renewAt != null && !Instant.now().isBefore(a.renewAt)).ifPresent(a -> {
             Instant again = Instant.now().plus(RETRY);
             try {
                 Renewed fresh = feed.renew(a.token);
@@ -216,7 +222,7 @@ public class DiscordInstagram {
         }
         try {
             checkedAt = Instant.now();
-            List<Post> found = feed.latest(access.accountId, access.token);
+            List<Post> found = feed.latest(access.facebook, access.accountId, access.token);
             posts = new Found(access.accountId, found);
             List<Post> fresh = new ArrayList<>(found.stream().filter(p -> p.createdAt().isAfter(access.since) && !clips.sent(KIND, p.id())).toList());
             Collections.reverse(fresh);
@@ -261,7 +267,7 @@ public class DiscordInstagram {
     State state(Optional<Guild> guild) {
         Access access = access().orElse(null);
         Instagram wanted = settings.options().instagram();
-        return new State(access == null ? null : access.name, access == null ? null : access.expiresAt, checkedAt, wanted.on() ? error : null,
+        return new State(access == null ? null : access.name, access == null ? null : access.expiresAt, access != null && access.renewAt != null, checkedAt, wanted.on() ? error : null,
                 guild.map(g -> clips.hint(g, wanted.ping())).orElse(null),
                 posts.of(access).stream().map(p -> new Clip(p.id(), p.text(), p.link(), p.createdAt(), clips.sent(KIND, p.id()))).toList(),
                 guild.map(clips::channels).orElse(List.of()));

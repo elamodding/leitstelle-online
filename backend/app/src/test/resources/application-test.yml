@@ -25,5 +25,6 @@ app:
   discord-gateway: ws://127.0.0.1:${TEST_PORTS:1899}4
   tiktok-url: http://127.0.0.1:${TEST_PORTS:1899}5
   instagram-url: http://127.0.0.1:${TEST_PORTS:1899}9
+  facebook-url: http://127.0.0.1:${TEST_PORTS:1899}9/facebook
   task-requests: ${TEST_TASKS:target/tasks}/requests
   task-status: ${TEST_TASKS:target/tasks}/status.json

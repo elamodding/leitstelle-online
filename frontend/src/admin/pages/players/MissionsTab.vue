@@ -32,7 +32,7 @@ async function change(success: string, action: () => Promise<unknown>) {
         <thead>
           <tr>
             <th>Stichwort</th><th>Adresse</th><th>Beginn</th><th class="num">Credits</th><th class="num">Anfahrt</th><th class="num">Vor Ort</th>
-            <th v-if="admin.can('LIVE_CONTROL')">Aktionen</th>
+            <th v-if="admin.can('LIVE_FINISH')">Aktionen</th>
           </tr>
         </thead>
         <tbody>
@@ -43,7 +43,7 @@ async function change(success: string, action: () => Promise<unknown>) {
             <td class="num">{{ formatNumber(mission.credits) }}</td>
             <td class="num">{{ mission.vehiclesEnroute }}</td>
             <td class="num">{{ mission.vehiclesOnSite }}</td>
-            <td v-if="admin.can('LIVE_CONTROL')">
+            <td v-if="admin.can('LIVE_FINISH')">
               <div class="actions">
                 <ConfirmButton small title="Mit Belohnung beenden" :text="`„${mission.keyword}“ mit Belohnung beenden?`" @confirm="change('Einsatz beendet', () => adminApi.finishMission(mission.id, true))">Mit Belohnung</ConfirmButton>
                 <ConfirmButton small title="Ohne Belohnung beenden" :text="`„${mission.keyword}“ ohne Belohnung beenden?`" @confirm="change('Einsatz beendet', () => adminApi.finishMission(mission.id, false))">Ohne Belohnung</ConfirmButton>

@@ -56,6 +56,7 @@ public class VideoAdminController {
     }
 
     @PostMapping
+    @Requires(Permission.CONTENT_VIDEOS)
     Started begin(@RequestParam String name, @RequestParam int bytes) {
         String title = name.trim();
         if (title.isEmpty() || title.length() > 60) {
@@ -65,11 +66,13 @@ public class VideoAdminController {
     }
 
     @PostMapping(value = "/{id}/parts", consumes = MediaType.APPLICATION_OCTET_STREAM_VALUE)
+    @Requires(Permission.CONTENT_VIDEOS)
     void append(@PathVariable UUID id, @RequestParam int offset, @RequestBody byte[] part) {
         videos.append(id, offset, part);
     }
 
     @PostMapping("/{id}/finish")
+    @Requires(Permission.CONTENT_VIDEOS)
     @Transactional
     public State finish(@AuthenticationPrincipal SessionUser admin, @PathVariable UUID id) {
         Video video = videos.finish(id);
@@ -90,6 +93,7 @@ public class VideoAdminController {
 
     /** Löscht ein Video eines Spielers. */
     @DeleteMapping("/players/{userId}/{id}")
+    @Requires(Permission.CONTENT_VIDEOS)
     @Transactional
     public PlayerVideos.Overview deleteOne(@AuthenticationPrincipal SessionUser admin, @PathVariable long userId, @PathVariable UUID id) {
         requireMayJudge(admin, userId);
@@ -101,6 +105,7 @@ public class VideoAdminController {
     }
 
     @DeleteMapping("/players/{userId}")
+    @Requires(Permission.CONTENT_VIDEOS)
     @Transactional
     public PlayerVideos.UsageOverview deleteAll(@AuthenticationPrincipal SessionUser admin, @PathVariable long userId) {
         requireMayJudge(admin, userId);
@@ -115,6 +120,7 @@ public class VideoAdminController {
     }
 
     @DeleteMapping
+    @Requires(Permission.CONTENT_VIDEOS)
     @Transactional
     public State delete(@AuthenticationPrincipal SessionUser admin) {
         audit.log(admin, "Video gelöscht", new Target("video", "window", videos.delete()), null);

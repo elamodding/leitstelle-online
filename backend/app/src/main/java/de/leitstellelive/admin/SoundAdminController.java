@@ -60,6 +60,7 @@ public class SoundAdminController {
     }
 
     @PostMapping("/packs/{id}/approve")
+    @Requires(Permission.MODERATION_REVIEW)
     @Transactional
     public void approve(@AuthenticationPrincipal SessionUser admin, @PathVariable long id) {
         requireOther(admin, gallery.find(id).authorId());
@@ -68,6 +69,7 @@ public class SoundAdminController {
     }
 
     @PostMapping("/packs/{id}/reject")
+    @Requires(Permission.MODERATION_REVIEW)
     @Transactional
     public void reject(@AuthenticationPrincipal SessionUser admin, @PathVariable long id, @Valid @RequestBody ReasonRequest body) {
         requireMayJudge(admin, gallery.find(id).authorId());
@@ -75,6 +77,7 @@ public class SoundAdminController {
     }
 
     @PostMapping("/packs/{id}/remove")
+    @Requires(Permission.MODERATION_REVIEW)
     @Transactional
     public void remove(@AuthenticationPrincipal SessionUser admin, @PathVariable long id, @Valid @RequestBody ReasonRequest body) {
         requireMayJudge(admin, gallery.find(id).authorId());
@@ -88,6 +91,7 @@ public class SoundAdminController {
     }
 
     @PostMapping("/files/{id}/delete")
+    @Requires(Permission.MODERATION_REVIEW)
     @Transactional
     public void deleteFile(@AuthenticationPrincipal SessionUser admin, @PathVariable UUID id, @Valid @RequestBody ReasonRequest body) {
         SoundGallery.Uploaded known = gallery.file(id);
@@ -101,6 +105,7 @@ public class SoundAdminController {
 
     /** Erledigt, ohne dass etwas zu tun war oder nachdem Töne gelöscht sind. */
     @DeleteMapping("/reports/{pack}")
+    @Requires(Permission.MODERATION_REVIEW)
     @Transactional
     public void close(@AuthenticationPrincipal SessionUser admin, @PathVariable long pack) {
         Entry entry = gallery.find(pack);

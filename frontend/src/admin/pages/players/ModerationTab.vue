@@ -25,12 +25,12 @@ async function takeBack(id: number) {
       <ul v-if="detail.warnings.length">
         <li v-for="warning in detail.warnings" :key="warning.id">
           <span>{{ warning.reason }}<small class="muted">{{ formatStamp(warning.createdAt) }}, {{ warning.adminName }}</small></span>
-          <ConfirmButton v-if="admin.can('MODERATION')" small title="Zurücknehmen" text="Die Verwarnung verschwindet aus dem Profil, im Audit-Log bleibt sie stehen." @confirm="takeBack(warning.id)">Zurücknehmen</ConfirmButton>
+          <ConfirmButton v-if="admin.can('MODERATION_REPORTS')" small title="Zurücknehmen" text="Die Verwarnung verschwindet aus dem Profil, im Audit-Log bleibt sie stehen." @confirm="takeBack(warning.id)">Zurücknehmen</ConfirmButton>
         </li>
       </ul>
       <p v-else class="muted">Keine Verwarnungen.</p>
     </section>
-    <section v-if="admin.can('MODERATION')" class="box">
+    <section v-if="admin.can('MODERATION_REPORTS')" class="box">
       <h2>Maßnahme verhängen</h2>
       <p class="muted">Der Spieler bekommt die Begründung ins Postfach.</p>
       <MeasureForm :apply="(body) => adminApi.measure(detail.account.id, body)" @done="emit('changed')" />
@@ -38,8 +38,8 @@ async function takeBack(id: number) {
     <template v-if="admin.can('PLAYERS_ACCOUNT')">
       <BanForm :account="detail.account" :self="detail.account.id === admin.session?.id" @changed="emit('changed')" />
       <MuteForm :account="detail.account" @changed="emit('changed')" />
-      <MessageForm :id="detail.account.id" />
     </template>
+    <MessageForm v-if="admin.can('PLAYERS_MESSAGE')" :id="detail.account.id" />
   </div>
 </template>
 

@@ -64,7 +64,7 @@ watch(() => admin.id, (id) => id === undefined && load())
       <PageTitle />
       <input v-model="text" class="input" type="search" placeholder="Name, Kürzel oder Nummer" aria-label="Verbünde durchsuchen" />
       <select v-model="search.filter" class="input" aria-label="Welche Verbünde" @change="submit"><option v-for="(label, key) in FILTERS" :key="key" :value="key">{{ label }}{{ counts ? ` (${formatNumber(counts[key])})` : '' }}</option></select>
-      <button type="button" class="btn btn-primary" @click="creating = true">Verbund anlegen</button>
+      <button v-if="admin.can('ALLIANCES_EDIT')" type="button" class="btn btn-primary" @click="creating = true">Verbund anlegen</button>
     </form>
     <div class="scroll tall">
       <table class="table">

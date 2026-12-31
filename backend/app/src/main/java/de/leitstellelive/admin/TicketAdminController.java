@@ -169,6 +169,7 @@ public class TicketAdminController {
     }
 
     @PostMapping("/{id}/messages")
+    @Requires(Permission.TICKETS_ANSWER)
     @Transactional
     public TicketService.Thread answer(@AuthenticationPrincipal SessionUser admin, @PathVariable long id,
                                        @Valid @RequestBody MessageRequest body) {
@@ -188,6 +189,7 @@ public class TicketAdminController {
     }
 
     @PutMapping("/{id}")
+    @Requires(Permission.TICKETS_ANSWER)
     @Transactional
     public TicketService.Thread update(@AuthenticationPrincipal SessionUser admin, @PathVariable long id,
                                        @Valid @RequestBody UpdateRequest body) {
@@ -205,6 +207,7 @@ public class TicketAdminController {
 
     /** Ändert mehrere Tickets auf einmal. */
     @PostMapping("/bulk")
+    @Requires(Permission.TICKETS_ANSWER)
     @Transactional
     public Bulk bulk(@AuthenticationPrincipal SessionUser admin, @Valid @RequestBody BulkRequest body) {
         int changed = 0;
@@ -240,6 +243,7 @@ public class TicketAdminController {
     }
 
     @PostMapping(value = "/images", consumes = {MediaType.IMAGE_PNG_VALUE, MediaType.IMAGE_JPEG_VALUE})
+    @Requires(Permission.TICKETS_ANSWER)
     TicketImages.Image upload(@AuthenticationPrincipal SessionUser admin, @RequestBody byte[] image) {
         return images.upload(admin.id(), image);
     }
@@ -251,15 +255,15 @@ public class TicketAdminController {
     }
 
     @PostMapping("/templates")
+    @Requires(Permission.TICKETS_TEMPLATES)
     @Transactional
-    @Requires(Permission.CONTENT)
     public List<Template> addTemplate(@AuthenticationPrincipal SessionUser admin, @Valid @RequestBody TemplateRequest body) {
         return save(admin, 0, body);
     }
 
     @PutMapping("/templates/{id}")
+    @Requires(Permission.TICKETS_TEMPLATES)
     @Transactional
-    @Requires(Permission.CONTENT)
     public List<Template> saveTemplate(@AuthenticationPrincipal SessionUser admin, @PathVariable long id, @Valid @RequestBody TemplateRequest body) {
         return save(admin, id, body);
     }
@@ -272,14 +276,15 @@ public class TicketAdminController {
     }
 
     @DeleteMapping("/templates/{id}")
+    @Requires(Permission.TICKETS_TEMPLATES)
     @Transactional
-    @Requires(Permission.CONTENT)
     public List<Template> deleteTemplate(@AuthenticationPrincipal SessionUser admin, @PathVariable long id) {
         audit.log(admin, "Antwortvorlage gelöscht", new Target("texts", "ticket-template-" + id, templates.delete(id)), null);
         return templates.all();
     }
 
     @PostMapping("/{id}/players")
+    @Requires(Permission.TICKETS_ANSWER)
     @Transactional
     public TicketService.Thread invite(@AuthenticationPrincipal SessionUser admin, @PathVariable long id, @Valid @RequestBody PlayerRequest body) {
         TicketService.Player player = tickets.invite(id, body.name);
@@ -288,6 +293,7 @@ public class TicketAdminController {
     }
 
     @DeleteMapping("/{id}/players/{playerId}")
+    @Requires(Permission.TICKETS_ANSWER)
     @Transactional
     public TicketService.Thread remove(@AuthenticationPrincipal SessionUser admin, @PathVariable long id, @PathVariable long playerId) {
         tickets.remove(id, playerId);

@@ -44,7 +44,7 @@ async function removeAll(userId: number) {
             <td>{{ row.name }}</td><td class="num">{{ formatNumber(row.files) }}</td><td class="num">{{ megabytes(row.bytes) }}</td><td class="num">{{ formatNumber(row.links) }}</td>
             <td class="actions">
               <button class="btn btn-small" @click="open(row)">Ansehen</button>
-              <ConfirmButton small title="Alle Videos löschen" :text="`Alle hochgeladenen Videos und YouTube-Links von ${row.name} löschen?`" @confirm="removeAll(row.userId)">Alle löschen</ConfirmButton>
+              <ConfirmButton v-if="admin.can('CONTENT_VIDEOS')" small title="Alle Videos löschen" :text="`Alle hochgeladenen Videos und YouTube-Links von ${row.name} löschen?`" @confirm="removeAll(row.userId)">Alle löschen</ConfirmButton>
             </td>
           </tr>
         </tbody>
@@ -61,7 +61,7 @@ async function removeAll(userId: number) {
             <td>{{ v.name }}</td>
             <td><a v-if="v.youtubeId" :href="`https://www.youtube.com/watch?v=${v.youtubeId}`" target="_blank" rel="noopener noreferrer">YouTube</a><template v-else>Datei, {{ megabytes(v.bytes) }}</template></td>
             <td>{{ formatStamp(v.createdAt) }}</td>
-            <td class="actions"><ConfirmButton small title="Löschen" :text="`„${v.name}“ löschen?`" @confirm="removeOne(v.id)">Löschen</ConfirmButton></td>
+            <td class="actions"><ConfirmButton v-if="admin.can('CONTENT_VIDEOS')" small title="Löschen" :text="`„${v.name}“ löschen?`" @confirm="removeOne(v.id)">Löschen</ConfirmButton></td>
           </tr>
         </tbody>
       </table>

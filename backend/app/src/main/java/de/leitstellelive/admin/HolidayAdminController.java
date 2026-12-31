@@ -102,6 +102,7 @@ public class HolidayAdminController {
 
     /** Gestaltung und Zeitraum gelten sofort. Missionen, die ein Spieler schon hat, bleiben bis zum nächsten Mal. */
     @PutMapping("/{holiday}")
+    @Requires(Permission.BOOSTERS_EDIT)
     @Transactional
     public Overview save(@AuthenticationPrincipal SessionUser admin, @PathVariable Holiday holiday, @Valid @RequestBody PlanRequest body) {
         if (body.catchSeconds > 0 && body.catchSeconds < 10) {
@@ -126,6 +127,7 @@ public class HolidayAdminController {
     }
 
     @DeleteMapping("/{holiday}")
+    @Requires(Permission.BOOSTERS_EDIT)
     @Transactional
     public Overview restore(@AuthenticationPrincipal SessionUser admin, @PathVariable Holiday holiday) {
         HolidayPlan before = calendar.plans().get(holiday);

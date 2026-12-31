@@ -68,6 +68,7 @@ class WikiAdminController {
     }
 
     @PutMapping("/options")
+    @Requires(Permission.COMMUNICATION_WIKI)
     @Transactional
     public State options(@AuthenticationPrincipal SessionUser admin, @RequestBody WikiReader.Options body) {
         WikiReader.Options before = reader.options();
@@ -77,7 +78,7 @@ class WikiAdminController {
     }
 
     @PutMapping("/address")
-    @Requires(Permission.SYSTEM)
+    @Requires(Permission.SYSTEM_SETTINGS)
     @Transactional
     public State address(@AuthenticationPrincipal SessionUser admin, @RequestBody Address body) {
         Subsites.State before = sites.state(Subsites.WIKI);
@@ -92,6 +93,7 @@ class WikiAdminController {
     }
 
     @PostMapping("/articles")
+    @Requires(Permission.COMMUNICATION_WIKI)
     @Transactional
     public Row add(@AuthenticationPrincipal SessionUser admin, @RequestBody Draft body) {
         Article article = articles.add(admin.id(), body);
@@ -100,6 +102,7 @@ class WikiAdminController {
     }
 
     @PutMapping("/articles/{id}")
+    @Requires(Permission.COMMUNICATION_WIKI)
     @Transactional
     public Row save(@AuthenticationPrincipal SessionUser admin, @PathVariable long id, @RequestBody Draft body) {
         Article before = articles.get(id);
@@ -109,6 +112,7 @@ class WikiAdminController {
     }
 
     @DeleteMapping("/articles/{id}")
+    @Requires(Permission.COMMUNICATION_WIKI)
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @Transactional
     public void delete(@AuthenticationPrincipal SessionUser admin, @PathVariable long id) {

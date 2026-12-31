@@ -38,12 +38,12 @@ async function ask() {
     <p v-else class="muted">Noch keine Adresse. Trage hier eine ein oder gib dem Spiel zuerst eine Domain.</p>
     <p v-if="site.problem">{{ site.problem }}</p>
     <p v-if="site.checkedAt" class="muted">Geprüft {{ formatStamp(site.checkedAt) }}. {{ site.linked ? 'Der Link steht im Spiel in der Seitenleiste.' : 'Im Spiel steht zurzeit kein Link.' }}</p>
-    <form v-if="admin.can('SYSTEM')" class="part" @submit.prevent="store">
+    <form v-if="admin.can('SYSTEM_SETTINGS')" class="part" @submit.prevent="store">
       <label class="field">Andere Adresse, leer für die Subdomain „{{ site.key }}.“ <input v-model="form.address" class="input" maxlength="200" :placeholder="`https://${site.key}.example.de`" autocomplete="off" /></label>
       <label class="field">Link im Spiel <select v-model="form.shown" class="input"><option value="AUTO">Sobald die Adresse erreichbar ist</option><option value="ON">Immer</option><option value="OFF">Nie</option></select></label>
       <div class="actions"><button class="btn btn-primary" :disabled="busy || !changed">Speichern</button><button type="button" class="btn" :disabled="busy || !site.url" @click="ask">Jetzt prüfen</button></div>
     </form>
-    <p v-else class="muted">Die Adresse ändert nur, wer das Recht für Wartung und Spieleinstellungen hat.</p>
+    <p v-else class="muted">Die Adresse ändert nur, wer das Recht „Spieleinstellungen ändern“ hat.</p>
   </section>
 </template>
 

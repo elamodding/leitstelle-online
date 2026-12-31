@@ -84,8 +84,8 @@ async function act(action: () => Promise<unknown>, text: string) {
         <PackContents :content="pack.content" />
         <p class="muted">Achte auf echte Logos, Kennzeichen, Gesichter und Bilder, die offensichtlich aus anderen Spielen stammen.</p>
         <div class="actions">
-          <button class="btn btn-small btn-primary" :disabled="busy" @click="act(() => adminApi.approvePack(pack.id), 'Grafikpack freigegeben')">Freigeben</button>
-          <ReasonButton title="Ablehnen" :text="`${pack.author} kann das Pack weiter selbst verwenden und nach einer Änderung neu einreichen.`" :disabled="busy" @confirm="act(() => adminApi.rejectPack(pack.id, $event), 'Grafikpack abgelehnt')">Ablehnen</ReasonButton>
+          <button v-if="admin.can('MODERATION_REVIEW')" class="btn btn-small btn-primary" :disabled="busy" @click="act(() => adminApi.approvePack(pack.id), 'Grafikpack freigegeben')">Freigeben</button>
+          <ReasonButton v-if="admin.can('MODERATION_REVIEW')" title="Ablehnen" :text="`${pack.author} kann das Pack weiter selbst verwenden und nach einer Änderung neu einreichen.`" :disabled="busy" @confirm="act(() => adminApi.rejectPack(pack.id, $event), 'Grafikpack abgelehnt')">Ablehnen</ReasonButton>
           <button class="btn btn-small" @click="inspect(pack.authorId, pack.author)">Bilder des Spielers</button>
         </div>
       </article>
@@ -98,8 +98,8 @@ async function act(action: () => Promise<unknown>, text: string) {
             <strong :title="image.name">{{ image.name }}</strong>
             <span class="muted">{{ image.user }}<br />{{ KINDS[image.kind] }}, {{ formatDateTime(image.createdAt) }}</span>
             <div class="actions">
-              <button class="btn btn-small btn-primary" :disabled="busy" @click="act(() => adminApi.approveImage(image.id), 'Bild freigegeben')">Freigeben</button>
-              <ReasonButton title="Ablehnen" :text="`${image.user} kann das Bild weiter selbst verwenden.`" :disabled="busy" @confirm="act(() => adminApi.rejectImage(image.id, $event), 'Bild abgelehnt')">Ablehnen</ReasonButton>
+              <button v-if="admin.can('MODERATION_REVIEW')" class="btn btn-small btn-primary" :disabled="busy" @click="act(() => adminApi.approveImage(image.id), 'Bild freigegeben')">Freigeben</button>
+              <ReasonButton v-if="admin.can('MODERATION_REVIEW')" title="Ablehnen" :text="`${image.user} kann das Bild weiter selbst verwenden.`" :disabled="busy" @confirm="act(() => adminApi.rejectImage(image.id, $event), 'Bild abgelehnt')">Ablehnen</ReasonButton>
             </div>
           </li>
         </ul>
@@ -110,7 +110,7 @@ async function act(action: () => Promise<unknown>, text: string) {
         <div class="actions">
           <button v-if="report.userId" class="btn btn-small" @click="inspect(report.userId, report.name)">Bilder ansehen</button>
           <button v-else class="btn btn-small" @click="packQuery = report.name; open('gallery')">In der Galerie zeigen</button>
-          <button class="btn btn-small" :disabled="busy" @click="act(() => adminApi.closeGraphicsReport(report), 'Meldung erledigt')">Erledigt</button>
+          <button v-if="admin.can('MODERATION_REVIEW')" class="btn btn-small" :disabled="busy" @click="act(() => adminApi.closeGraphicsReport(report), 'Meldung erledigt')">Erledigt</button>
         </div>
       </article>
       <EmptyNote v-if="work && !work.pending.length && !work.images.length && !work.reports.length" icon="palette" title="Nichts zu tun">Es gibt keine Einreichungen und keine Meldungen.</EmptyNote>
@@ -124,7 +124,7 @@ async function act(action: () => Promise<unknown>, text: string) {
         <p v-if="pack.description" class="text">{{ pack.description }}</p>
         <PackContents :content="pack.content" />
         <div class="actions">
-          <ReasonButton title="Aus der Galerie nehmen" text="Das Pack verschwindet auch bei allen, die es übernommen haben." :disabled="busy" @confirm="act(() => adminApi.removePack(pack.id, $event), 'Grafikpack entfernt')">Aus der Galerie nehmen</ReasonButton>
+          <ReasonButton v-if="admin.can('MODERATION_REVIEW')" title="Aus der Galerie nehmen" text="Das Pack verschwindet auch bei allen, die es übernommen haben." :disabled="busy" @confirm="act(() => adminApi.removePack(pack.id, $event), 'Grafikpack entfernt')">Aus der Galerie nehmen</ReasonButton>
         </div>
       </article>
       <p v-if="!packs.length" class="empty">Keine freigegebenen Packs gefunden.</p>
@@ -141,9 +141,9 @@ async function act(action: () => Promise<unknown>, text: string) {
           <strong>{{ image.name }}</strong>
           <span class="muted">{{ image.uploader ?? 'Gelöschtes Konto' }}{{ image.blocked ? ' (gesperrt)' : '' }}<template v-if="image.uploaderId !== image.userId">, Mitarbeiter bei {{ image.user }}</template><br />{{ KINDS[image.kind] }}, {{ Math.ceil(image.bytes / 1024) }} KB, {{ image.used ? 'in Verwendung' : 'unbenutzt' }}{{ image.share === 'APPROVED' ? ', in der Bildersuche' : '' }}{{ image.copy ? ', aus der Bildersuche übernommen' : '' }}<br />{{ formatDateTime(image.createdAt) }}</span>
           <div class="actions">
-            <ReasonButton v-if="image.share === 'APPROVED'" title="Aus der Bildersuche nehmen" text="Der Spieler behält das Bild. Wer es schon übernommen hat, auch." :disabled="busy" @confirm="act(() => adminApi.rejectImage(image.id, $event), 'Bild aus der Bildersuche genommen')">Aus der Suche nehmen</ReasonButton>
-            <ReasonButton title="Bild löschen" text="Das Bild verschwindet sofort überall, auch aus Packs in der Galerie, dazu das Original und alle Kopien aus der Bildersuche." :disabled="busy" @confirm="act(() => adminApi.deletePlayerImage(image.id, $event), 'Bild gelöscht')">Löschen</ReasonButton>
-            <ReasonButton v-if="image.uploaderId" :title="image.blocked ? 'Gestalten erlauben' : 'Gestalten sperren'" :text="image.blocked ? `${image.uploader} darf danach wieder Bilder hochladen.` : `${image.uploader} kann danach nichts mehr hochladen, ändern oder einreichen.`" :disabled="busy" @confirm="act(() => adminApi.blockDesigner(image.uploaderId!, !image.blocked, $event), image.blocked ? 'Gestalten erlaubt' : 'Gestalten gesperrt')">{{ image.blocked ? 'Entsperren' : 'Spieler sperren' }}</ReasonButton>
+            <ReasonButton v-if="admin.can('MODERATION_REVIEW') && image.share === 'APPROVED'" title="Aus der Bildersuche nehmen" text="Der Spieler behält das Bild. Wer es schon übernommen hat, auch." :disabled="busy" @confirm="act(() => adminApi.rejectImage(image.id, $event), 'Bild aus der Bildersuche genommen')">Aus der Suche nehmen</ReasonButton>
+            <ReasonButton v-if="admin.can('MODERATION_REVIEW')" title="Bild löschen" text="Das Bild verschwindet sofort überall, auch aus Packs in der Galerie, dazu das Original und alle Kopien aus der Bildersuche." :disabled="busy" @confirm="act(() => adminApi.deletePlayerImage(image.id, $event), 'Bild gelöscht')">Löschen</ReasonButton>
+            <ReasonButton v-if="admin.can('MODERATION_REVIEW') && image.uploaderId" :title="image.blocked ? 'Gestalten erlauben' : 'Gestalten sperren'" :text="image.blocked ? `${image.uploader} darf danach wieder Bilder hochladen.` : `${image.uploader} kann danach nichts mehr hochladen, ändern oder einreichen.`" :disabled="busy" @confirm="act(() => adminApi.blockDesigner(image.uploaderId!, !image.blocked, $event), image.blocked ? 'Gestalten erlaubt' : 'Gestalten gesperrt')">{{ image.blocked ? 'Entsperren' : 'Spieler sperren' }}</ReasonButton>
           </div>
         </li>
       </ul>

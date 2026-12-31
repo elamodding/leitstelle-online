@@ -11,6 +11,7 @@ import ConfirmButton from '../components/ConfirmButton.vue'
 import MoreButton from '../components/MoreButton.vue'
 import HelpNote from '../components/HelpNote.vue'
 import PageTitle from '../components/PageTitle.vue'
+import RightBox from '../components/RightBox.vue'
 import { fits, usePart } from '../lists'
 import { useAdmin } from '../store'
 import type { MedalOverview } from '../types'
@@ -70,11 +71,12 @@ const drop = (medal: Medal) => (medals.value = medals.value.filter((m) => m !== 
         <select v-model="org" class="input" aria-label="Organisation"><option value="">Alle Organisationen</option><option v-for="(name, key) in ORG_NAMES" :key="key" :value="key">{{ name }}</option></select>
         <select v-model="metal" class="input" aria-label="Metall"><option value="">Alle Metalle</option><option v-for="(m, key) in METAL" :key="key" :value="key">{{ m.name }}</option></select>
         <select v-model="way" class="input" aria-label="Vergabe"><option value="">Jede Vergabe</option><option value="auto">Von selbst</option><option value="manual">Nur von Hand</option></select>
-        <button type="button" class="btn" :disabled="medals.length >= MAX" @click="add">Auszeichnung hinzufügen</button>
+        <button v-if="admin.can('BOOSTERS_EDIT')" type="button" class="btn" :disabled="medals.length >= MAX" @click="add">Auszeichnung hinzufügen</button>
         <span class="amount">{{ shown.length === medals.length ? medals.length : `${shown.length} von ${medals.length}` }} Auszeichnungen</span>
       </div>
       <details v-for="medal in part" :key="medal.key" class="box" :open="!medal.name || undefined">
         <summary><MedalBadge :medal="medal" :size="40" /><b>{{ medal.name || 'Neue Auszeichnung' }}</b><span class="muted">{{ MEDAL_METRIC[medal.metric] }}{{ medal.metric === 'MANUAL' ? '' : `: ${formatNumber(medal.target || 0)}` }}, {{ formatNumber(data.holders[medal.key] ?? 0) }} Spieler</span></summary>
+        <RightBox right="BOOSTERS_EDIT" quiet>
         <div class="fields">
           <label class="field">Name <input v-model="medal.name" class="input" maxlength="60" required /></label>
           <label class="field">Text <input v-model="medal.text" class="input" maxlength="200" /></label>
@@ -95,12 +97,15 @@ const drop = (medal: Medal) => (medals.value = medals.value.filter((m) => m !== 
           <label class="field">Farbe der Streifen <input class="input" type="color" :value="medal.stripe ?? '#ffffff'" @input="medal.stripe = ($event.target as HTMLInputElement).value" /></label>
         </div>
         <div class="actions"><button type="button" class="btn btn-small" :disabled="medals.length < 2" @click="drop(medal)">Auszeichnung entfernen</button></div>
+        </RightBox>
       </details>
       <p v-if="!shown.length" class="empty">Keine passt dazu.</p>
       <MoreButton :rest="rest" :step="step" @more="more" />
+      <RightBox right="BOOSTERS_EDIT">
       <SaveBar :changed="unsaved" :busy="busy" :problem="medals.some((m) => !m.name.trim()) ? 'Eine Auszeichnung hat noch keinen Namen.' : ''" @discard="show(data)">
         <ConfirmButton title="Zurücksetzen" text="Alle Auszeichnungen des Spiels wiederherstellen? Eigene verschwinden aus den Profilen." :disabled="busy" @confirm="send('Auszeichnungen zurückgesetzt', adminApi.resetMedals)">Auf Vorgabe zurücksetzen</ConfirmButton>
       </SaveBar>
+      </RightBox>
     </form>
   </section>
 </template>

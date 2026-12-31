@@ -2,6 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { adminApi } from '../../api'
 import SaveBar from '../../components/SaveBar.vue'
+import RightBox from '../../components/RightBox.vue'
 import { changedCodes, example, groupOf, preview } from '../../callsigns'
 import type { VehicleData } from '../../content'
 import { CALLSIGN_GROUPS, ORG_LABEL } from '../../content-labels'
@@ -91,10 +92,12 @@ async function renumber() {
         <select v-model="key" class="input" :disabled="changed" @change="discard"><option v-for="s in schemes" :key="s.key" :value="s.key">{{ s.name }}</option></select>
         <small v-if="changed">Speichere oder verwirf unten zuerst deine Änderungen.</small>
       </label>
+      <RightBox right="CONTENT_TEXTS">
       <div class="actions">
         <button type="button" class="btn" :disabled="busy" @click="toStandard">Vorlage dieses Landes einsetzen</button>
         <button type="button" class="btn" :disabled="busy || changed" @click="renumber">Für alle Spieler neu vergeben</button>
       </div>
+      </RightBox>
       <p class="muted">Änderungen gelten für neue Fahrzeuge. „Für alle Spieler neu vergeben“ benennt auch die vorhandenen um, außer den Namen, die Spieler selbst geschrieben haben. Beim THW ändert sich dabei nichts.</p>
     </section>
 
@@ -111,7 +114,7 @@ async function renumber() {
           <tbody>
             <tr v-for="t in shown" :key="t.key">
               <td>{{ t.shortName }} <small class="muted">{{ t.name }}</small></td>
-              <td><input class="input code" :value="codes[t.key] ?? ''" :placeholder="t.radioCode" maxlength="20" :aria-label="`Kennung ${t.shortName}`" @input="draftCodes = { ...draftCodes, [t.key]: ($event.target as HTMLInputElement).value }" /></td>
+              <td><input class="input code" :disabled="!admin.can('CONTENT_TEXTS')" :value="codes[t.key] ?? ''" :placeholder="t.radioCode" maxlength="20" :aria-label="`Kennung ${t.shortName}`" @input="draftCodes = { ...draftCodes, [t.key]: ($event.target as HTMLInputElement).value }" /></td>
               <td>{{ preview({ patterns, codes, words }, t) }}</td>
             </tr>
           </tbody>
@@ -125,16 +128,16 @@ async function renumber() {
       <p class="muted">Steht im Aufbau <code>{kennwort}</code>, nimmt jede Wache das Kennwort des nächsten Orts aus dieser Liste, zum Beispiel „Hanno“ für die Polizei in Hannover. Ein Hubschrauber nimmt es nur bis 25 km Entfernung. Ohne Eintrag stehen dort wie bisher Organisation und Ort. Die Autobahnpolizei nutzt ohne eigene Liste die der Polizei.</p>
       <div class="filters">
         <select v-model="group" class="input" aria-label="Bereich der Kennwörter"><option v-for="(label, org) in GROUPS" :key="org" :value="org">{{ label }} ({{ words[org]?.length ?? 0 }})</option></select>
-        <button type="button" class="btn" @click="changeWords([{ place: '', word: '' }, ...wordList])">Ort hinzufügen</button>
+        <button v-if="admin.can('CONTENT_TEXTS')" type="button" class="btn" @click="changeWords([{ place: '', word: '' }, ...wordList])">Ort hinzufügen</button>
       </div>
       <div v-if="wordList.length" class="scroll">
         <table class="table">
           <thead><tr><th>Ort</th><th>Kennwort</th><th></th></tr></thead>
           <tbody>
             <tr v-for="(w, i) in wordList" :key="i">
-              <td><input class="input" :value="w.place" maxlength="80" required :aria-label="`Ort ${i + 1}`" @input="setPlace(i, ($event.target as HTMLInputElement).value)" /></td>
-              <td><input class="input" :value="w.word" maxlength="30" required :aria-label="`Kennwort für ${w.place || 'den neuen Ort'}`" @input="setWord(i, ($event.target as HTMLInputElement).value)" /></td>
-              <td><button type="button" class="btn" :aria-label="`${w.place || 'Neuen Ort'} entfernen`" @click="changeWords(wordList.filter((_, k) => k !== i))">Entfernen</button></td>
+              <td><input class="input" :disabled="!admin.can('CONTENT_TEXTS')" :value="w.place" maxlength="80" required :aria-label="`Ort ${i + 1}`" @input="setPlace(i, ($event.target as HTMLInputElement).value)" /></td>
+              <td><input class="input" :disabled="!admin.can('CONTENT_TEXTS')" :value="w.word" maxlength="30" required :aria-label="`Kennwort für ${w.place || 'den neuen Ort'}`" @input="setWord(i, ($event.target as HTMLInputElement).value)" /></td>
+              <td><button v-if="admin.can('CONTENT_TEXTS')" type="button" class="btn" :aria-label="`${w.place || 'Neuen Ort'} entfernen`" @click="changeWords(wordList.filter((_, k) => k !== i))">Entfernen</button></td>
             </tr>
           </tbody>
         </table>
@@ -146,7 +149,7 @@ async function renumber() {
       <h2>Aufbau je Organisation</h2>
       <p class="muted">Platzhalter: <code>{ort}</code> Ort der Wache, <code>{wache}</code> Nummer der Wache an diesem Ort, <code>{kennung}</code> Kennung des Fahrzeugtyps, <code>{typ}</code> Kurzname, <code>{nr}</code> laufende Nummer, <code>{kennwort}</code> Kennwort nach Ort, <code>{folge}</code> Nummer erst ab dem zweiten Fahrzeug. <code>{nr:2}</code> füllt auf zwei Stellen auf. Beim THW steht <code>{ov}</code> für den Ortsverband samt Nummer: Damit ist jeder Funkrufname im ganzen Spiel einmalig, eine laufende Nummer braucht es dann nicht.</p>
       <label v-for="(label, org) in GROUPS" :key="org" class="field">{{ label }}
-        <input class="input" :value="patterns[org]" maxlength="80" required @input="draft = { ...draft, [org]: ($event.target as HTMLInputElement).value }" />
+        <input class="input" :disabled="!admin.can('CONTENT_TEXTS')" :value="patterns[org]" maxlength="80" required @input="draft = { ...draft, [org]: ($event.target as HTMLInputElement).value }" />
         <small>Beispiel: {{ example(patterns[org] ?? '') }}</small>
       </label>
     </section>

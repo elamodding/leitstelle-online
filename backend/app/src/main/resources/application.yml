@@ -21,6 +21,7 @@ app:
   # Profil-Einbettung für Meldungen über neue Videos.
   tiktok-url: ${TIKTOK_URL:https://www.tiktok.com}
   instagram-url: ${INSTAGRAM_URL:https://graph.instagram.com}
+  facebook-url: ${FACEBOOK_URL:https://graph.facebook.com}
   # KI für die Öffentlichkeitsarbeit, solange im Admin-Bereich nichts eingerichtet ist. Ohne beides bewerten Regeln.
   ai:
     key: ${AI_API_KEY:}

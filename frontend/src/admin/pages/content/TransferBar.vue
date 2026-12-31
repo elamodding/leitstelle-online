@@ -47,7 +47,7 @@ async function importAll() {
 <template>
   <div class="actions">
     <button type="button" class="btn" @click="download">Export (JSON)</button>
-    <FileButton accept=".json,application/json" label="Import (JSON)" @pick="read" />
+    <FileButton v-if="admin.can('CONTENT_EDIT')" accept=".json,application/json" label="Import (JSON)" @pick="read" />
     <BaseDialog v-if="rows" title="Import prüfen" @close="rows = undefined">
       <div class="form">
         <p>Neue Einträge werden Entwürfe, vorhandene behalten ihren Zustand. Unveränderte werden übersprungen.</p>

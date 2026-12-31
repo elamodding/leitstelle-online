@@ -85,6 +85,7 @@ public class MedalAdminController {
 
     /** Schon verliehene bleiben den Spielern, solange es die Auszeichnung gibt. */
     @PutMapping
+    @Requires(Permission.BOOSTERS_EDIT)
     @Transactional
     public Overview save(@AuthenticationPrincipal SessionUser admin, @Valid @RequestBody PlanRequest body) {
         MedalPlan before = medals.plan();
@@ -95,6 +96,7 @@ public class MedalAdminController {
     }
 
     @DeleteMapping
+    @Requires(Permission.BOOSTERS_EDIT)
     @Transactional
     public Overview restore(@AuthenticationPrincipal SessionUser admin) {
         MedalPlan before = medals.plan();
@@ -110,6 +112,7 @@ public class MedalAdminController {
     }
 
     @PostMapping("/players/{id}/{key}")
+    @Requires(Permission.BOOSTERS_GIVE)
     @Transactional
     public List<Earned> give(@AuthenticationPrincipal SessionUser admin, @PathVariable long id, @PathVariable String key) {
         Account player = players.account(id);
@@ -122,6 +125,7 @@ public class MedalAdminController {
     }
 
     @DeleteMapping("/players/{id}/{key}")
+    @Requires(Permission.BOOSTERS_GIVE)
     @Transactional
     public List<Earned> take(@AuthenticationPrincipal SessionUser admin, @PathVariable long id, @PathVariable String key) {
         Account player = players.account(id);

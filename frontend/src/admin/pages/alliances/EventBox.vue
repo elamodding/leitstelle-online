@@ -46,10 +46,10 @@ async function stop() {
         gestartet von {{ data.running.event.starter ?? '–' }}{{ data.running.event.byTeam ? ' (Team)' : '' }}.
         {{ data.running.counts.missions }} Einsätze, {{ data.running.counts.open }} offen, {{ data.running.counts.done }} geschafft.
       </p>
-      <button v-if="admin.can('ALLIANCES')" type="button" class="btn" @click="stop">Event beenden</button>
+      <button v-if="admin.can('ALLIANCES_EDIT')" type="button" class="btn" @click="stop">Event beenden</button>
       <button type="button" class="btn" @click="load">Aktualisieren</button>
     </div>
-    <form v-else-if="data && admin.can('ALLIANCES')" class="fields" @submit.prevent="start">
+    <form v-else-if="data && admin.can('ALLIANCES_EDIT')" class="fields" @submit.prevent="start">
       <label class="field full">Name <input v-model="plan.name" class="input" required maxlength="60" /></label>
       <label class="field">Dauer in Minuten <input v-model.number="plan.minutes" class="input" type="number" min="10" step="1" required /></label>
       <label class="field">Umkreis in km <input v-model.number="plan.radius" class="input" type="number" min="1" step="0.5" required /></label>

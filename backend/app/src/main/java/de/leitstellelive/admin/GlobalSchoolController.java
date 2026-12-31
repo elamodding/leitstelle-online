@@ -80,11 +80,13 @@ public class GlobalSchoolController {
     }
 
     @PostMapping
+    @Requires(Permission.CONTENT_SCHOOLS)
     School build(@AuthenticationPrincipal SessionUser admin, @Valid @RequestBody SchoolRequest body) {
         return save(admin, null, body);
     }
 
     @PutMapping("/{id}")
+    @Requires(Permission.CONTENT_SCHOOLS)
     School change(@AuthenticationPrincipal SessionUser admin, @PathVariable long id, @Valid @RequestBody SchoolRequest body) {
         return save(admin, id, body);
     }
@@ -105,6 +107,7 @@ public class GlobalSchoolController {
     }
 
     @DeleteMapping("/{id}")
+    @Requires(Permission.CONTENT_SCHOOLS)
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @Transactional
     public void delete(@AuthenticationPrincipal SessionUser admin, @PathVariable long id) {

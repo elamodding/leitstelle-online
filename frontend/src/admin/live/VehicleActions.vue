@@ -17,7 +17,7 @@ async function reset() {
 </script>
 
 <template>
-  <span v-if="admin.can('LIVE_CONTROL') || admin.can('PLAYERS_EDIT')" class="actions">
+  <span v-if="admin.can('LIVE_VEHICLES') || admin.can('PLAYERS_EDIT')" class="actions">
     <button class="btn btn-small" :disabled="status === 2 && !stagingId" @click="recall">Zur Wache zurückholen</button>
     <ConfirmButton small title="Auf Status 2 setzen" :text="`${callsign} sofort auf die Wache setzen? Ein laufender Transport wird abgebrochen.`" @confirm="reset">Auf Status 2 setzen</ConfirmButton>
   </span>

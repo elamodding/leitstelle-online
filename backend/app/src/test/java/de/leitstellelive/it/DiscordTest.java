@@ -1705,6 +1705,37 @@ class DiscordTest extends AdminFixtures {
     }
 
     @Test
+    void instagramKeysFromUnifiedLoginGoToFacebookAndNeverExpire() throws Exception {
+        String token = "EAA" + "b".repeat(60);
+        try (FakeInstagram site = new FakeInstagram(URI.create(instagramUrl).getPort(), token)) {
+            connect();
+            setup();
+            site.targets = "\"" + site.userId + "\", \"17841400000000002\"";
+            Response several = owner.send("PUT", PATH + "/instagram/token", Map.of("token", token), true);
+            assertThat(several.status()).isEqualTo(409);
+            assertThat(several.body().toString()).contains("mehrere Instagram-Accounts");
+            // Ohne Auskunft über sich selbst nennt die Facebook-Seite den Account.
+            for (String targets : java.util.Arrays.asList(null, "\"" + site.userId + "\"")) {
+                site.targets = targets;
+                Response linked = owner.send("PUT", PATH + "/instagram/token", Map.of("token", token), true);
+                ok(linked);
+                assertThat(linked.body().get("account").asText()).isEqualTo("leitstelle.live");
+                assertThat(linked.body().hasNonNull("expiresAt")).isFalse();
+                assertThat(linked.body().get("renews").asBoolean()).isFalse();
+            }
+            site.posts.add(site.post("31", "IMAGE", "Aus Facebook", Instant.now().minusSeconds(60)));
+            ok(owner.send("PUT", PATH + "/options", instagram(state().get("options").deepCopy(), ""), true));
+            Response checked = owner.post(PATH + "/instagram/check", Map.of());
+            ok(checked);
+            assertThat(checked.body().at("/posts/0/id").asText()).isEqualTo("31");
+            instagram.renew();
+            assertThat(site.renewals).isZero();
+        } finally {
+            owner.send("DELETE", PATH + "/instagram/token", null, true);
+        }
+    }
+
+    @Test
     void newInstagramPostsArePostedOnceWithAPing() throws Exception {
         String token = "IGAAtest" + "a1B2".repeat(20);
         try (FakeInstagram site = new FakeInstagram(URI.create(instagramUrl).getPort(), token)) {

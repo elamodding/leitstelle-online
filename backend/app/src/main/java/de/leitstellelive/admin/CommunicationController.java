@@ -121,6 +121,7 @@ public class CommunicationController {
 
     /** Mit Nummer 0 entsteht eine neue Ankündigung. */
     @PutMapping("/announcements/{id}")
+    @Requires(Permission.COMMUNICATION_ANNOUNCE)
     @Transactional
     public Announcement announce(@AuthenticationPrincipal SessionUser admin, @PathVariable long id,
                                  @Valid @RequestBody AnnouncementRequest body) {
@@ -137,6 +138,7 @@ public class CommunicationController {
     }
 
     @DeleteMapping("/announcements/{id}")
+    @Requires(Permission.COMMUNICATION_ANNOUNCE)
     @Transactional
     public void deleteAnnouncement(@AuthenticationPrincipal SessionUser admin, @PathVariable long id) {
         Announcement before = news.announcement(id)
@@ -147,6 +149,7 @@ public class CommunicationController {
 
     /** Mit Nummer 0 entsteht ein neues Pop-up. */
     @PutMapping("/popups/{id}")
+    @Requires(Permission.COMMUNICATION_ANNOUNCE)
     @Transactional
     public Popup savePopup(@AuthenticationPrincipal SessionUser admin, @PathVariable long id, @Valid @RequestBody PopupRequest body) {
         if (!body.endAt.isAfter(body.startAt)) {
@@ -174,6 +177,7 @@ public class CommunicationController {
     }
 
     @DeleteMapping("/popups/{id}")
+    @Requires(Permission.COMMUNICATION_ANNOUNCE)
     @Transactional
     public void deletePopup(@AuthenticationPrincipal SessionUser admin, @PathVariable long id) {
         Popup before = popups.find(id).orElseThrow(() -> ApiException.notFound("Dieses Pop-up gibt es nicht mehr."));
@@ -187,6 +191,7 @@ public class CommunicationController {
 
     /** Mit Nummer 0 entsteht ein neuer Artikel. */
     @PutMapping("/news/{id}")
+    @Requires(Permission.COMMUNICATION_NEWS)
     @Transactional
     public Article saveArticle(@AuthenticationPrincipal SessionUser admin, @PathVariable long id,
                                @Valid @RequestBody ArticleRequest body) {
@@ -200,6 +205,7 @@ public class CommunicationController {
     }
 
     @DeleteMapping("/news/{id}")
+    @Requires(Permission.COMMUNICATION_NEWS)
     @Transactional
     public void deleteArticle(@AuthenticationPrincipal SessionUser admin, @PathVariable long id) {
         Article before = news.article(id)
@@ -209,6 +215,7 @@ public class CommunicationController {
     }
 
     @PostMapping(value = "/news/{id}/image", consumes = {MediaType.IMAGE_PNG_VALUE, MediaType.IMAGE_JPEG_VALUE})
+    @Requires(Permission.COMMUNICATION_NEWS)
     @Transactional
     public Article picture(@AuthenticationPrincipal SessionUser admin, @PathVariable long id, @RequestBody byte[] image) {
         Images.Encoded picture = Images.encode(image, 4, 1200, 1200);
@@ -216,6 +223,7 @@ public class CommunicationController {
     }
 
     @DeleteMapping("/news/{id}/image")
+    @Requires(Permission.COMMUNICATION_NEWS)
     @Transactional
     public Article removePicture(@AuthenticationPrincipal SessionUser admin, @PathVariable long id) {
         return changePicture(admin, id, null);
@@ -236,6 +244,7 @@ public class CommunicationController {
 
     /** Nachricht ins Postfach, als Massenaktion. */
     @PostMapping("/messages")
+    @Requires(Permission.COMMUNICATION_MESSAGES)
     @Transactional
     public Map<String, Integer> message(@AuthenticationPrincipal SessionUser admin,
                                         @Valid @RequestBody MessageRequest body) {
