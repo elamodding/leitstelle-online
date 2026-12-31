@@ -4,6 +4,7 @@ import AlliancePictures from '@/components/AlliancePictures.vue'
 import FormatField from '@/components/FormatField.vue'
 import type { AllianceImageKind } from '@/lib/types'
 import { adminApi, type AllianceProfile } from '../../api'
+import RightBox from '../../components/RightBox.vue'
 import { useAdmin } from '../../store'
 import type { AllianceDetail } from '../../types'
 import { useUnsaved } from '../../unsaved'
@@ -37,6 +38,7 @@ const drop = (kind: AllianceImageKind) => picture('Bild entfernt.', () => adminA
 <template>
   <div class="box">
     <h2>Profil</h2>
+    <RightBox right="ALLIANCES_EDIT">
     <AlliancePictures :logo="alliance.logo" :banner="alliance.banner" @upload="upload" @remove="drop" @fail="admin.notify($event, 'error')" />
     <form class="fields" @submit.prevent="save">
       <label class="field">Name <input v-model="form.name" class="input" required minlength="3" maxlength="40" /></label>
@@ -50,6 +52,7 @@ const drop = (kind: AllianceImageKind) => picture('Bild entfernt.', () => adminA
       <label><input v-model="form.applications" type="checkbox" /> Spieler können sich bewerben</label>
       <div class="actions"><button class="btn btn-primary">Speichern</button></div>
     </form>
+    </RightBox>
   </div>
 </template>
 

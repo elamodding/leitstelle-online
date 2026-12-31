@@ -48,7 +48,7 @@ const endGoal = (g: WeeklyGoal) => confirm('Wochenziel abbrechen? Die Prämie ge
               <td class="num">{{ formatNumber(p.paid) }}</td>
               <td class="num">{{ p.price === undefined ? 'fertig' : formatNumber(p.price) }}</td>
               <td>
-                <form v-if="admin.can('ALLIANCES')" class="actions" @submit.prevent="saveStage(p)">
+                <form v-if="admin.can('ALLIANCES_MONEY')" class="actions" @submit.prevent="saveStage(p)">
                   <input v-model.number="stages[p.kind]" class="input stage" type="number" min="0" max="20" required :aria-label="`Stufe von ${p.label}`" />
                   <button class="btn btn-small" :disabled="stages[p.kind] === p.stage">Setzen</button>
                 </form>
@@ -65,7 +65,7 @@ const endGoal = (g: WeeklyGoal) => confirm('Wochenziel abbrechen? Die Prämie ge
       <p v-if="!data.goals.length" class="empty">Noch keins.</p>
       <div v-for="g in data.goals" :key="g.id">
         <p><strong>{{ g.label }}</strong>, {{ g.state === 'RUNNING' ? 'läuft bis' : 'beendet' }} {{ formatDateTime(g.endsAt) }}: {{ formatNumber(g.pool) }} Credits für {{ g.places }} {{ g.places === 1 ? 'Platz' : 'Plätze' }}, ab {{ formatNumber(g.minimum) }} {{ GOAL_KINDS[g.kind].unit }}.
-          <button v-if="g.state === 'RUNNING' && admin.can('ALLIANCES')" type="button" class="btn btn-small" @click="endGoal(g)">Abbrechen</button></p>
+          <button v-if="g.state === 'RUNNING' && admin.can('ALLIANCES_MONEY')" type="button" class="btn btn-small" @click="endGoal(g)">Abbrechen</button></p>
         <ul v-if="g.standings.length"><li v-for="s in g.standings" :key="s.userId"><button v-if="admin.can('PLAYERS_VIEW')" type="button" class="link" @click="admin.go('spieler', s.userId)">{{ s.name }}</button><template v-else>{{ s.name }}</template>: {{ formatNumber(s.count) }}{{ s.place ? `, Platz ${s.place}, ${formatNumber(s.amount)} Credits` : '' }}</li></ul>
       </div>
     </section>
@@ -84,7 +84,7 @@ const endGoal = (g: WeeklyGoal) => confirm('Wochenziel abbrechen? Die Prämie ge
               <td class="num">{{ formatNumber(g.amount) }}</td>
               <td class="text">{{ g.reason || '–' }}</td>
               <td>{{ GRANT_STATE[g.state] }}{{ g.decidedBy ? `, ${g.decidedBy}` : '' }}</td>
-              <td><button v-if="(g.state === 'OPEN' || g.state === 'APPROVED') && admin.can('ALLIANCES')" type="button" class="btn btn-small" @click="endGrant(g)">Beenden</button></td>
+              <td><button v-if="(g.state === 'OPEN' || g.state === 'APPROVED') && admin.can('ALLIANCES_MONEY')" type="button" class="btn btn-small" @click="endGrant(g)">Beenden</button></td>
             </tr>
           </tbody>
         </table>

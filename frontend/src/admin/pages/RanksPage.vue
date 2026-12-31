@@ -6,6 +6,7 @@ import SaveBar from '../components/SaveBar.vue'
 import ConfirmButton from '../components/ConfirmButton.vue'
 import HelpNote from '../components/HelpNote.vue'
 import PageTitle from '../components/PageTitle.vue'
+import RightBox from '../components/RightBox.vue'
 import { useAdmin } from '../store'
 import type { RankDraft, RankOverview } from '../types'
 import { useUnsaved } from '../unsaved'
@@ -75,12 +76,13 @@ async function restore() {
   <section class="page">
     <div class="page-head">
       <PageTitle />
-      <ConfirmButton title="Vorgaben wiederherstellen" text="Alle Ränge auf den Auslieferungszustand setzen? Die Punkte der Spieler bleiben." :disabled="busy" @confirm="restore">Vorgaben wiederherstellen</ConfirmButton>
+      <ConfirmButton v-if="admin.can('RANKS_EDIT')" title="Vorgaben wiederherstellen" text="Alle Ränge auf den Auslieferungszustand setzen? Die Punkte der Spieler bleiben." :disabled="busy" @confirm="restore">Vorgaben wiederherstellen</ConfirmButton>
     </div>
     <HelpNote>Jeder Credit aus Einsätzen und Transporten ist ein Punkt, Ausgaben ziehen nichts ab. Die Prämie gibt es einmalig beim Aufstieg. Mit Discord-Bot legt
       das Spiel zu jedem Rang mit Haken eine Rolle an und verteilt sie an alle Verknüpften. Wer einen Rang ohne Haken hat, trägt die Rolle des nächstniedrigeren mit Haken.
       Discord erlaubt höchstens 250 Rollen, und Verbünde brauchen auch welche, deshalb sind hier höchstens 60 möglich. Die Ränge des Teams stehen unter „Team und Rechte“.</HelpNote>
     <form v-if="loaded" @submit.prevent="save">
+      <RightBox right="RANKS_EDIT">
     <div class="box"><div class="scroll">
         <table class="table">
           <thead><tr><th>Symbol</th><th>Name</th><th>Farbe</th><th>Ab Punkten</th><th>Prämie in Credits</th><th>Discord-Rolle</th><th class="num">Spieler</th><th /></tr></thead>
@@ -102,6 +104,7 @@ async function restore() {
     <SaveBar :changed="changed" :busy="busy" :problem="changed ? problem : ''" @discard="show({ ranks: before, players })">
       <button type="button" class="btn" :disabled="busy || rows.length >= 100" @click="add">Rang hinzufügen</button>
     </SaveBar>
+      </RightBox>
     </form>
   </section>
 </template>

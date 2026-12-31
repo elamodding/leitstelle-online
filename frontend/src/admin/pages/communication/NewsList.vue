@@ -7,6 +7,7 @@ import type { Article } from '@/lib/types'
 import { adminApi } from '../../api'
 import EmptyNote from '../../components/EmptyNote.vue'
 import ConfirmButton from '../../components/ConfirmButton.vue'
+import RightBox from '../../components/RightBox.vue'
 import { formatStamp } from '../../dates'
 import { useAdmin } from '../../store'
 import { useUnsaved } from '../../unsaved'
@@ -83,6 +84,7 @@ async function remove(id: number) {
 
 <template>
   <form v-if="editedId !== undefined" class="box" @submit.prevent="save(true)">
+    <RightBox right="COMMUNICATION_NEWS">
     <label class="field">Überschrift <input v-model="form.title" class="input" maxlength="120" required /></label>
     <FormatField v-model="form.text" label="Text" :rows="14" :maxlength="20000" />
     <div class="picture">
@@ -95,18 +97,19 @@ async function remove(id: number) {
     <div class="actions">
       <button class="btn btn-primary" :disabled="busy || !form.title.trim() || !form.text.trim()">{{ form.published ? 'Änderung veröffentlichen' : 'Veröffentlichen' }}</button>
       <button type="button" class="btn" :disabled="busy || !form.title.trim() || !form.text.trim()" @click="save(false)">{{ form.published ? 'Zurückziehen und als Entwurf speichern' : 'Als Entwurf speichern' }}</button>
-      <button type="button" class="btn" @click="admin.mayLeave() && (editedId = undefined)">Abbrechen</button>
     </div>
+    </RightBox>
+    <div class="actions"><button type="button" class="btn" @click="admin.mayLeave() && (editedId = undefined)">{{ admin.can('COMMUNICATION_NEWS') ? 'Abbrechen' : 'Zurück' }}</button></div>
   </form>
   <template v-else>
-    <div class="actions"><button class="btn btn-primary" @click="open()">Neuer Artikel</button><span class="muted">Spieler lesen Neuigkeiten unter „Hilfe“.</span></div>
+    <div class="actions"><button v-if="admin.can('COMMUNICATION_NEWS')" class="btn btn-primary" @click="open()">Neuer Artikel</button><span class="muted">Spieler lesen Neuigkeiten unter „Hilfe“.</span></div>
     <article v-for="item in items" :key="item.id" class="box">
       <div class="page-head">
         <h2>{{ item.title }}</h2>
         <span class="tag" :class="{ 'tag-good': item.publishedAt }">{{ item.publishedAt ? `veröffentlicht ${formatStamp(item.publishedAt)}` : 'Entwurf' }}</span>
         <span v-if="!item.onSite" class="tag">nur im Spiel</span><span v-else-if="item.pinned" class="tag">angeheftet</span>
-        <button class="btn btn-small" @click="open(item)">Bearbeiten</button>
-        <ConfirmButton small title="Löschen" :text="`„${item.title}“ löschen?`" @confirm="remove(item.id)">Löschen</ConfirmButton>
+        <button class="btn btn-small" @click="open(item)">{{ admin.can('COMMUNICATION_NEWS') ? 'Bearbeiten' : 'Ansehen' }}</button>
+        <ConfirmButton v-if="admin.can('COMMUNICATION_NEWS')" small title="Löschen" :text="`„${item.title}“ löschen?`" @confirm="remove(item.id)">Löschen</ConfirmButton>
       </div>
       <FormattedText :text="item.text.length > 300 ? `${item.text.slice(0, 300)} …` : item.text" />
     </article>

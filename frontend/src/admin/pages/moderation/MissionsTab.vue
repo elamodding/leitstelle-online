@@ -79,10 +79,10 @@ const block = (m: OwnMissionEntry, reason: string) => {
         <p v-if="m.credits !== undefined && m.credits !== m.data.credits"><strong>Andere Vergütung:</strong> Die freigegebene Fassung bringt {{ formatNumber(m.credits) }} Credits, diese {{ formatNumber(m.data.credits) }}. Soll der bisherige Wert bleiben, trag ihn unter „Ändern und freigeben“ ein.</p>
         <p class="muted">Achte auf echte Namen, abgeschriebene Texte und darauf, dass Bedarf und Lage zusammenpassen.</p>
         <div class="actions">
-          <button class="btn btn-small btn-primary" :disabled="busy" @click="act(() => adminApi.approveMission(m.id, m.updatedAt), 'Einsatz freigegeben')">Freigeben</button>
-          <button class="btn btn-small" :disabled="busy" @click="editing = { mission: m, approve: true }">Ändern und freigeben</button>
-          <ReasonButton title="Ablehnen" :text="`${m.author} kann den Einsatz ändern und neu einreichen.`" :disabled="busy" @confirm="act(() => adminApi.rejectMission(m.id, $event), 'Einsatz abgelehnt')">Ablehnen</ReasonButton>
-          <ReasonButton :title="isBlocked(m.authorId) ? 'Bauen erlauben' : 'Bauen sperren'" :text="isBlocked(m.authorId) ? `${m.author} darf danach wieder Einsätze bauen.` : `${m.author} kann danach nichts mehr bauen oder einreichen.`" :disabled="busy" @confirm="block(m, $event)">{{ isBlocked(m.authorId) ? 'Bauen erlauben' : 'Bauen sperren' }}</ReasonButton>
+          <button v-if="admin.can('MODERATION_REVIEW')" class="btn btn-small btn-primary" :disabled="busy" @click="act(() => adminApi.approveMission(m.id, m.updatedAt), 'Einsatz freigegeben')">Freigeben</button>
+          <button v-if="admin.can('MODERATION_REVIEW')" class="btn btn-small" :disabled="busy" @click="editing = { mission: m, approve: true }">Ändern und freigeben</button>
+          <ReasonButton v-if="admin.can('MODERATION_REVIEW')" title="Ablehnen" :text="`${m.author} kann den Einsatz ändern und neu einreichen.`" :disabled="busy" @confirm="act(() => adminApi.rejectMission(m.id, $event), 'Einsatz abgelehnt')">Ablehnen</ReasonButton>
+          <ReasonButton v-if="admin.can('MODERATION_REVIEW')" :title="isBlocked(m.authorId) ? 'Bauen erlauben' : 'Bauen sperren'" :text="isBlocked(m.authorId) ? `${m.author} darf danach wieder Einsätze bauen.` : `${m.author} kann danach nichts mehr bauen oder einreichen.`" :disabled="busy" @confirm="block(m, $event)">{{ isBlocked(m.authorId) ? 'Bauen erlauben' : 'Bauen sperren' }}</ReasonButton>
         </div>
       </article>
       <article v-for="r in work?.reports" :key="`r${r.mission.id}`" class="box">
@@ -91,8 +91,8 @@ const block = (m: OwnMissionEntry, reason: string) => {
         <ul><li v-for="(who, i) in r.reporters" :key="i"><strong>{{ who.name }}</strong>, {{ formatDateTime(who.at) }}: {{ who.reason }}</li></ul>
         <MissionFacts :mission="r.mission.data" />
         <div class="actions">
-          <button class="btn btn-small" :disabled="busy" @click="act(() => adminApi.closeMissionReports(r.mission.id), 'Meldung erledigt')">Erledigt</button>
-          <ReasonButton title="Aus der Galerie nehmen" text="Der Einsatz verschwindet auch bei allen, die ihn übernommen haben." :disabled="busy" @confirm="act(() => adminApi.removeMission(r.mission.id, $event), 'Einsatz entfernt')">Aus der Galerie nehmen</ReasonButton>
+          <button v-if="admin.can('MODERATION_REVIEW')" class="btn btn-small" :disabled="busy" @click="act(() => adminApi.closeMissionReports(r.mission.id), 'Meldung erledigt')">Erledigt</button>
+          <ReasonButton v-if="admin.can('MODERATION_REVIEW')" title="Aus der Galerie nehmen" text="Der Einsatz verschwindet auch bei allen, die ihn übernommen haben." :disabled="busy" @confirm="act(() => adminApi.removeMission(r.mission.id, $event), 'Einsatz entfernt')">Aus der Galerie nehmen</ReasonButton>
         </div>
       </article>
       <EmptyNote v-if="work && !work.pending.length && !work.reports.length" icon="missions" title="Nichts zu tun">Es gibt keine Einreichungen und keine Meldungen.</EmptyNote>
@@ -110,14 +110,14 @@ const block = (m: OwnMissionEntry, reason: string) => {
         <MissionFacts :mission="m.data" />
         <div class="actions">
           <ConfirmButton
-            v-if="m.consent && admin.can('CONTENT')" small :title="m.key ? 'Fassung im Spiel ersetzen' : 'Ins Spiel übernehmen'" :disabled="busy"
+            v-if="m.consent && admin.can('CONTENT_EDIT')" small :title="m.key ? 'Fassung im Spiel ersetzen' : 'Ins Spiel übernehmen'" :disabled="busy"
             :text="m.key ? 'Die Fassung im Spiel wird durch diese ersetzt, auch wenn sie unter „Inhalte“ geändert wurde.' : 'Der Einsatz kann danach bei allen Spielern entstehen. Du findest ihn unter „Inhalte“. Wer ihn gebaut hat, bekommt beim ersten Mal die Belohnung.'"
             @confirm="act(() => adminApi.takeOverMission(m.id, m.updatedAt), 'Einsatz ist im Spiel')"
           >{{ m.key ? 'Im Spiel ersetzen' : 'Ins Spiel übernehmen' }}</ConfirmButton>
-          <button v-if="!m.consent" class="btn btn-small" :disabled="busy" @click="act(() => adminApi.askMissionConsent(m.id), 'Nachricht verschickt')">Um Einverständnis bitten</button>
-          <button class="btn btn-small" :disabled="busy" @click="editing = { mission: m, approve: false }">Ändern</button>
-          <ReasonButton title="Aus der Galerie nehmen" text="Der Einsatz verschwindet auch bei allen, die ihn übernommen haben." :disabled="busy" @confirm="act(() => adminApi.removeMission(m.id, $event), 'Einsatz entfernt')">Aus der Galerie nehmen</ReasonButton>
-          <ReasonButton :title="isBlocked(m.authorId) ? 'Bauen erlauben' : 'Bauen sperren'" :text="isBlocked(m.authorId) ? `${m.author} darf danach wieder Einsätze bauen.` : `${m.author} kann danach nichts mehr bauen oder einreichen.`" :disabled="busy" @confirm="block(m, $event)">{{ isBlocked(m.authorId) ? 'Bauen erlauben' : 'Bauen sperren' }}</ReasonButton>
+          <button v-if="!m.consent && admin.can('MODERATION_REVIEW')" class="btn btn-small" :disabled="busy" @click="act(() => adminApi.askMissionConsent(m.id), 'Nachricht verschickt')">Um Einverständnis bitten</button>
+          <button v-if="admin.can('MODERATION_REVIEW')" class="btn btn-small" :disabled="busy" @click="editing = { mission: m, approve: false }">Ändern</button>
+          <ReasonButton v-if="admin.can('MODERATION_REVIEW')" title="Aus der Galerie nehmen" text="Der Einsatz verschwindet auch bei allen, die ihn übernommen haben." :disabled="busy" @confirm="act(() => adminApi.removeMission(m.id, $event), 'Einsatz entfernt')">Aus der Galerie nehmen</ReasonButton>
+          <ReasonButton v-if="admin.can('MODERATION_REVIEW')" :title="isBlocked(m.authorId) ? 'Bauen erlauben' : 'Bauen sperren'" :text="isBlocked(m.authorId) ? `${m.author} darf danach wieder Einsätze bauen.` : `${m.author} kann danach nichts mehr bauen oder einreichen.`" :disabled="busy" @confirm="block(m, $event)">{{ isBlocked(m.authorId) ? 'Bauen erlauben' : 'Bauen sperren' }}</ReasonButton>
         </div>
       </article>
       <p v-if="!published.length" class="empty">Keine freigegebenen Einsätze gefunden.</p>

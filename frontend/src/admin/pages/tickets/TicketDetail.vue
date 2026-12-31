@@ -12,6 +12,7 @@ import { useAdmin } from '../../store'
 import type { TicketOptions, TicketPresence, TicketValues } from '../../types'
 import { useUnsaved } from '../../unsaved'
 import PageTitle from '../../components/PageTitle.vue'
+import RightBox from '../../components/RightBox.vue'
 
 const props = defineProps<{ id: number }>()
 const IMAGES = '/api/v1/admin/tickets/images'
@@ -110,8 +111,8 @@ const AUTHOR = { PLAYER: 'Spieler', STAFF: 'Antwort', NOTE: 'Interne Notiz', AI:
       <PageTitle :title="thread ? thread.ticket.subject : `Ticket Nr. ${id}`" />
       <template v-if="thread">
         <span class="tag" :class="{ 'tag-bad': thread.ticket.state === 'OPEN', 'tag-good': thread.ticket.state === 'DONE' }">{{ TICKET_STATE_LABEL[thread.ticket.state] }}</span>
-        <button v-if="admin.session && thread.ticket.assigneeId !== admin.session.id && thread.ticket.state !== 'DONE'" type="button" class="btn" :disabled="busy" @click="update({ state: 'IN_PROGRESS', assigneeId: admin.session.id })">Übernehmen</button>
-        <button v-if="thread.ticket.state !== 'DONE'" type="button" class="btn" :disabled="busy" @click="update({ state: 'DONE' })">Erledigt</button>
+        <button v-if="admin.can('TICKETS_ANSWER') && admin.session && thread.ticket.assigneeId !== admin.session.id && thread.ticket.state !== 'DONE'" type="button" class="btn" :disabled="busy" @click="update({ state: 'IN_PROGRESS', assigneeId: admin.session.id })">Übernehmen</button>
+        <button v-if="admin.can('TICKETS_ANSWER') && thread.ticket.state !== 'DONE'" type="button" class="btn" :disabled="busy" @click="update({ state: 'DONE' })">Erledigt</button>
         <span class="muted">zuletzt geändert {{ formatRelative(thread.ticket.updatedAt, Date.now()) }}</span>
       </template>
     </div>
@@ -127,7 +128,7 @@ const AUTHOR = { PLAYER: 'Spieler', STAFF: 'Antwort', NOTE: 'Interne Notiz', AI:
           <p><span class="stars" role="img" :aria-label="`${thread.ticket.rating} von 5 Sternen`"><UiIcon v-for="n in 5" :key="n" name="star" :class="{ lit: n <= thread.ticket.rating }" /></span> Bewertung von {{ thread.ticket.player }}</p>
           <p v-if="thread.ticket.ratingText" class="text">{{ thread.ticket.ratingText }}</p>
         </article>
-        <form class="box" @submit.prevent="send()">
+        <form v-if="admin.can('TICKETS_ANSWER')" class="box" @submit.prevent="send()">
           <label v-if="templates.length" class="field">Antwortvorlage einfügen
             <select class="input" @change="insert"><option value="">Bitte wählen</option><option v-for="template in templates" :key="template.id" :value="template.id">{{ template.title }}</option></select>
           </label>
@@ -148,6 +149,7 @@ const AUTHOR = { PLAYER: 'Spieler', STAFF: 'Antwort', NOTE: 'Interne Notiz', AI:
         <div class="box">
           <p class="muted">Nr. {{ id }} · {{ CATEGORY_LABEL[thread.ticket.category] }} · von {{ thread.ticket.player }} am {{ formatStamp(thread.ticket.createdAt) }}
             <button v-if="admin.can('PLAYERS_VIEW')" class="btn btn-small" @click="admin.go('spieler', thread.ticket.userId)">Profil</button></p>
+          <RightBox right="TICKETS_ANSWER">
           <label class="field">Status
             <select class="input" :value="thread.ticket.state" :disabled="busy" @change="update({ state: ($event.target as HTMLSelectElement).value as TicketState })">
               <option v-for="(name, key) in TICKET_STATE_LABEL" :key="key" :value="key">{{ name }}</option>
@@ -165,11 +167,12 @@ const AUTHOR = { PLAYER: 'Spieler', STAFF: 'Antwort', NOTE: 'Interne Notiz', AI:
               <option v-for="person in options.staff" :key="person.id" :value="person.id">{{ person.name }}</option>
             </select>
           </label>
+          </RightBox>
         </div>
         <div class="box">
           <h2>Etiketten</h2>
-          <p v-if="thread.ticket.labels?.length" class="chips"><span v-for="name in thread.ticket.labels" :key="name" class="tag">{{ name }} <button type="button" class="link" :aria-label="`${name} entfernen`" :disabled="busy" @click="update({ removeLabel: name })">×</button></span></p>
-          <form class="actions" @submit.prevent="addLabel">
+          <p v-if="thread.ticket.labels?.length" class="chips"><span v-for="name in thread.ticket.labels" :key="name" class="tag">{{ name }} <button v-if="admin.can('TICKETS_ANSWER')" type="button" class="link" :aria-label="`${name} entfernen`" :disabled="busy" @click="update({ removeLabel: name })">×</button></span></p>
+          <form v-if="admin.can('TICKETS_ANSWER')" class="actions" @submit.prevent="addLabel">
             <input v-model="label" class="input" list="labels" maxlength="30" placeholder="Etikett" aria-label="Etikett" />
             <button class="btn btn-small" :disabled="busy || !label.trim()">Dazu</button>
           </form>
@@ -182,13 +185,13 @@ const AUTHOR = { PLAYER: 'Spieler', STAFF: 'Antwort', NOTE: 'Interne Notiz', AI:
             <ul>
               <li v-for="t in thread.related" :key="t.id"><a :href="`/admin/tickets/${t.id}`" @click.exact.prevent="admin.go('tickets', t.id)">Nr. {{ t.id }} {{ t.subject }}</a> <span class="muted">{{ t.player }} · {{ TICKET_STATE_LABEL[t.state] }}</span></li>
             </ul>
-            <button v-if="openRelated.length" type="button" class="btn btn-small" :disabled="busy" @click="update({ state: 'DONE', related: true })">Alle zusammen erledigen</button>
+            <button v-if="openRelated.length && admin.can('TICKETS_ANSWER')" type="button" class="btn btn-small" :disabled="busy" @click="update({ state: 'DONE', related: true })">Alle zusammen erledigen</button>
           </template>
           <p v-else-if="thread.ticket.parentId">Gehört zu <a :href="`/admin/tickets/${thread.ticket.parentId}`" @click.exact.prevent="admin.go('tickets', thread.ticket.parentId)">Nr. {{ thread.ticket.parentId }}</a>.
-            <button type="button" class="btn btn-small" :disabled="busy" @click="update({ parentId: 0 })">Lösen</button></p>
+            <button v-if="admin.can('TICKETS_ANSWER')" type="button" class="btn btn-small" :disabled="busy" @click="update({ parentId: 0 })">Lösen</button></p>
           <template v-else>
             <p class="muted">Melden mehrere dasselbe, häng die Tickets an eines davon. Dort antwortest du dann allen auf einmal.</p>
-            <form class="actions" @submit.prevent="collect">
+            <form v-if="admin.can('TICKETS_ANSWER')" class="actions" @submit.prevent="collect">
               <input v-model="parent" class="input" inputmode="numeric" placeholder="Nummer" aria-label="Nummer des Sammeltickets" />
               <button class="btn btn-small" :disabled="busy || !/^[0-9]+$/.test(parent)">Anhängen</button>
             </form>
@@ -196,8 +199,8 @@ const AUTHOR = { PLAYER: 'Spieler', STAFF: 'Antwort', NOTE: 'Interne Notiz', AI:
         </div>
         <div class="box">
           <h2>Weitere Spieler</h2>
-          <p v-for="p in thread.players" :key="p.id">{{ p.name }} <button type="button" class="btn btn-small" :disabled="busy" @click="change(() => adminApi.removeFromTicket(id, p.id))">Entfernen</button></p>
-          <form class="actions" @submit.prevent="invite">
+          <p v-for="p in thread.players" :key="p.id">{{ p.name }} <button v-if="admin.can('TICKETS_ANSWER')" type="button" class="btn btn-small" :disabled="busy" @click="change(() => adminApi.removeFromTicket(id, p.id))">Entfernen</button></p>
+          <form v-if="admin.can('TICKETS_ANSWER')" class="actions" @submit.prevent="invite">
             <input v-model="player" class="input" maxlength="50" placeholder="Name" aria-label="Weiteren Spieler hinzufügen" />
             <button class="btn btn-small" :disabled="busy || !player.trim()">Hinzufügen</button>
           </form>

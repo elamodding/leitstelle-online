@@ -131,7 +131,7 @@ function goTo(target: Place) {
     <aside>
       <div class="tabbar">
         <button :aria-pressed="tab === 'situation'" @click="tab = 'situation'">Lage</button>
-        <button v-if="admin.can('LIVE_CONTROL')" :aria-pressed="tab === 'create'" @click="tab = 'create'">Einsatz erstellen</button>
+        <button v-if="admin.can('LIVE_CREATE')" :aria-pressed="tab === 'create'" @click="tab = 'create'">Einsatz erstellen</button>
         <button :aria-pressed="tab === 'staging'" @click="tab = 'staging'">Räume</button>
         <button :aria-pressed="tab === 'history'" @click="tab = 'history'">Erstellte Einsätze</button>
       </div>
@@ -150,7 +150,7 @@ function goTo(target: Place) {
           <div class="form filter">
             <input v-model="filter.text" class="input" type="search" placeholder="Stichwort, Ort, Spieler oder Funkrufname" aria-label="Lage filtern" />
             <label class="check"><input v-model="filter.special" type="checkbox" /> Nur Admin-Einsätze und Events</label>
-            <details v-if="admin.can('LIVE_CONTROL')" :open="!!(player || alliance)">
+            <details :open="!!(player || alliance)">
               <summary>Nur ein Spieler oder Verbund</summary>
               <div class="fields">
                 <TargetSearch v-model="player" kind="players" label="Spieler" />

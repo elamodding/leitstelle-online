@@ -2,6 +2,14 @@
 
 Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 
+## 0.127.0
+
+- **Rechte aufgeteilt:** Aus 24 Rechten werden 62, geordnet nach Bereichen. Jeder Rang bekommt beim Update alles, was in seinen bisherigen Rechten steckte. Schau danach einmal unter „Team und Rechte“ durch, welcher Rang nur ansehen soll
+- **Antwortvorlagen für Tickets:** Dafür gibt es ein eigenes Recht. Ab Werk haben es die Ränge, die Tickets und Inhalte bearbeiten durften
+- **Teamkonten löschen:** Der Knopf steht unter „Team und Rechte“, die Seite hat nur der Owner. In der Spielerakte geht es wie bisher mit dem Recht „Konten löschen“, dort nur bei niedrigerem Rang. Das eigene Konto löscht hier niemand. Gelöschtes kommt nur aus einem Backup zurück. Was das Konto im Team geändert hat, bleibt im Audit-Log
+- **Instagram mit „Unified login“:** Schlüssel neuer Apps bei Meta gelten für `graph.facebook.com`. Beschränkst du ausgehende Verbindungen, gib diese Adresse frei. Verlängern lässt sich ein solcher Schlüssel nicht, mit dem Ablaufdatum „Nie“ ist das auch nicht nötig
+- **Migration V193 und V194** laufen automatisch
+
 ## 0.126.0
 
 - **Löschen nach 12 Monaten:** Jede Nacht um 3:23 Uhr löscht der Server beendete Einsätze und Buchungen, die älter sind. Die Frist steht unter „System“, „Aufräumen“ in Monaten: 0 schaltet das Löschen ab, sonst gelten mindestens 3. Gelöschtes kommt nur aus einem Backup zurück

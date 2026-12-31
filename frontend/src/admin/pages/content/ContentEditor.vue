@@ -4,6 +4,7 @@ import { adminApi } from '../../api'
 import ConfirmButton from '../../components/ConfirmButton.vue'
 import MissionForm from '../../components/MissionForm.vue'
 import PageTitle from '../../components/PageTitle.vue'
+import RightBox from '../../components/RightBox.vue'
 import { keyProblem, KINDS, parseEntry, prepare, stable, titleOf, type BuildingData, type EquipmentData, type TrainingData, type VehicleData } from '../../content'
 import { useAdmin } from '../../store'
 import type { ContentData, ContentItem, ContentKind, MissionContent } from '../../types'
@@ -114,6 +115,7 @@ onBeforeUnmount(() => {
   <div class="page-head">
     <PageTitle :back="kind" :title="item ? titleOf(data) : `Neu: ${single}`" />
   </div>
+  <RightBox right="CONTENT_EDIT">
   <div class="actions">
     <label class="check"><input v-model="active" type="checkbox" /> Aktiv</label>
     <button type="button" class="btn btn-primary" :disabled="saving || !!error || !!problem" @click="save">Speichern</button>
@@ -121,10 +123,12 @@ onBeforeUnmount(() => {
     <ConfirmButton v-if="item && !item.active" title="Entwurf löschen" :text="`Entwurf „${titleOf(item.data)}“ löschen?`" @confirm="remove">Entwurf löschen</ConfirmButton>
     <span v-if="dirty" class="muted">Nicht gespeichert</span>
   </div>
+  </RightBox>
   <div class="tabbar" role="group" aria-label="Ansicht">
     <button type="button" :aria-pressed="json === undefined" :disabled="!!error" @click="showForm">Formular</button>
     <button type="button" :aria-pressed="json !== undefined" @click="json ??= JSON.stringify(data, null, 2)">JSON</button>
   </div>
+  <RightBox right="CONTENT_EDIT" quiet>
   <div class="box">
     <template v-if="json !== undefined">
       <label class="field">Eintrag als JSON
@@ -143,6 +147,7 @@ onBeforeUnmount(() => {
     </template>
     <p v-if="problem" class="muted">Schlüssel: {{ problem }}</p>
   </div>
+  </RightBox>
   <div v-if="kind === 'mission-templates' && !error" class="boxes">
     <MissionPreview :mission="mission" />
     <MissionTest :mission="mission" />

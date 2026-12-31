@@ -98,7 +98,7 @@ function prepareBlock(ip: string) {
               <td>{{ a.ip }}</td>
               <td><span v-for="account in a.accounts" :key="account.id" class="account"><button v-if="admin.can('PLAYERS_VIEW')" class="link" @click="admin.go('spieler', account.id)">{{ account.name }}</button><template v-else>{{ account.name }}</template><span v-if="isActive(account.bannedUntil)" class="tag tag-bad">gesperrt</span></span></td>
               <td class="num">{{ formatNumber(a.failed) }}</td><td class="devices"><span v-for="name in [...new Set(a.devices.map(deviceName))]" :key="name" class="tag" :title="a.devices.filter((d) => deviceName(d) === name).join('\n')">{{ name }}</span></td><td>{{ formatStamp(a.lastSeen) }}</td>
-              <td><button class="btn btn-small" :aria-label="`${a.ip} sperren`" @click="prepareBlock(a.ip)">Sperren …</button></td>
+              <td><button v-if="admin.can('SECURITY_BLOCK')" class="btn btn-small" :aria-label="`${a.ip} sperren`" @click="prepareBlock(a.ip)">Sperren …</button></td>
             </tr>
           </tbody>
         </table>
@@ -116,7 +116,7 @@ function prepareBlock(ip: string) {
           <tbody>
             <tr v-for="login in logins" :key="login.id">
               <td>{{ formatStamp(login.createdAt) }}</td><td>{{ LOGIN_LABEL[login.kind] }}</td><td><button v-if="login.userId && admin.can('PLAYERS_VIEW')" type="button" class="link" @click="admin.go('spieler', login.userId)">{{ login.player }}</button><template v-else>{{ login.player ?? 'unbekannter Name' }}</template></td>
-              <td>{{ login.ip }} <button class="btn btn-small" :aria-label="`${login.ip} sperren`" @click="prepareBlock(login.ip)">Sperren …</button></td><td :title="login.userAgent">{{ login.userAgent ? deviceName(login.userAgent) : '–' }}</td>
+              <td>{{ login.ip }} <button v-if="admin.can('SECURITY_BLOCK')" class="btn btn-small" :aria-label="`${login.ip} sperren`" @click="prepareBlock(login.ip)">Sperren …</button></td><td :title="login.userAgent">{{ login.userAgent ? deviceName(login.userAgent) : '–' }}</td>
             </tr>
           </tbody>
         </table>
@@ -126,7 +126,7 @@ function prepareBlock(ip: string) {
     </template>
 
     <template v-else>
-      <form class="box" @submit.prevent="block">
+      <form v-if="admin.can('SECURITY_BLOCK')" class="box" @submit.prevent="block">
         <p class="muted">Eine Adresse oder ein Netz wie 203.0.113.0/24, bei IPv6 am besten das /64 des Anschlusses. Teammitglieder kommen trotz Sperre hinein. Bei Mobilfunk trifft eine Sperre auch Unbeteiligte.</p>
         <div class="fields">
           <label class="field">Adresse oder Netz <input v-model="form.network" class="input" maxlength="50" required /></label>
@@ -141,7 +141,7 @@ function prepareBlock(ip: string) {
           <tbody>
             <tr v-for="b in blocks" :key="b.id">
               <td>{{ b.network }}</td><td>{{ b.reason }}</td><td>{{ b.untilAt ? formatStamp(b.untilAt) : 'dauerhaft' }}</td><td>{{ b.createdBy }}, {{ formatStamp(b.createdAt) }}</td>
-              <td class="num"><ConfirmButton small title="Aufheben" :text="`Sperre für ${b.network} aufheben?`" @confirm="unblock(b.id)">Aufheben</ConfirmButton></td>
+              <td class="num"><ConfirmButton v-if="admin.can('SECURITY_BLOCK')" small title="Aufheben" :text="`Sperre für ${b.network} aufheben?`" @confirm="unblock(b.id)">Aufheben</ConfirmButton></td>
             </tr>
           </tbody>
         </table>

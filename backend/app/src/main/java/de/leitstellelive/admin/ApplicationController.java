@@ -62,6 +62,7 @@ class ApplicationController {
     }
 
     @PutMapping("/form")
+    @Requires(Permission.APPLICATIONS_FORM)
     @Transactional
     public ApplicationForm save(@AuthenticationPrincipal SessionUser admin, @Valid @RequestBody ApplicationForm body) {
         ApplicationForm before = applications.form();
@@ -71,6 +72,7 @@ class ApplicationController {
     }
 
     @PutMapping("/{id}")
+    @Requires(Permission.APPLICATIONS_DECIDE)
     @Transactional
     public Entry edit(@AuthenticationPrincipal SessionUser admin, @PathVariable long id, @Valid @RequestBody EditRequest body) {
         requireConcerns(admin, id);
@@ -85,6 +87,7 @@ class ApplicationController {
     }
 
     @PostMapping("/{id}/decision")
+    @Requires(Permission.APPLICATIONS_DECIDE)
     @Transactional
     public Entry decide(@AuthenticationPrincipal SessionUser admin, @PathVariable long id, @Valid @RequestBody DecisionRequest body) {
         requireConcerns(admin, id);
@@ -94,6 +97,7 @@ class ApplicationController {
     }
 
     @DeleteMapping("/{id}")
+    @Requires(Permission.APPLICATIONS_DECIDE)
     @Transactional
     public void delete(@AuthenticationPrincipal SessionUser admin, @PathVariable long id) {
         requireConcerns(admin, id);

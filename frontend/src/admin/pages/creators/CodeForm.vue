@@ -7,6 +7,7 @@ import { adminApi } from '../../api'
 import ConfirmButton from '../../components/ConfirmButton.vue'
 import PageTitle from '../../components/PageTitle.vue'
 import TargetSearch from '../../components/TargetSearch.vue'
+import RightBox from '../../components/RightBox.vue'
 import { formatStamp } from '../../dates'
 import { useAdmin } from '../../store'
 import type { CreatorAdminCode, CreatorPlayer, Named } from '../../types'
@@ -55,6 +56,7 @@ async function save() {
       
       <PageTitle :title="code ? code.code : 'Neuer Creator-Code'" />
     </div>
+    <RightBox right="CREATORS_EDIT">
     <section class="box">
       <div class="fields">
         <label class="field">Code <input v-model="form.code" class="input" minlength="3" maxlength="20" pattern="[A-Za-z0-9_\-]{3,20}" title="3 bis 20 Zeichen: Buchstaben ohne Umlaute, Ziffern, Binde- oder Unterstrich" required /></label>
@@ -66,9 +68,10 @@ async function save() {
       <p v-if="code" class="muted">Stufen, die der Creator schon erhalten hat, zahlt das Spiel nach einer Änderung nicht noch einmal aus. Neue Stufen, die schon erreicht sind, gibt es beim Speichern sofort. Sobald sich jemand mit dem Code registriert hat, bleibt er bei seinem Spieler.</p>
     </section>
     <PlanFields v-model="plan" />
+    </RightBox>
     <div class="actions">
-      <button class="btn btn-primary" :disabled="busy || !valid">Code speichern</button>
-      <button type="button" class="btn" @click="admin.go('creator')">Abbrechen</button>
+      <button v-if="admin.can('CREATORS_EDIT')" class="btn btn-primary" :disabled="busy || !valid">Code speichern</button>
+      <button type="button" class="btn" @click="admin.go('creator')">{{ admin.can('CREATORS_EDIT') ? 'Abbrechen' : 'Zurück' }}</button>
       <span v-if="!owner" class="muted">Wähle noch den Spieler, dem der Code gehört.</span>
     </div>
     <section v-if="code" class="box">
@@ -80,7 +83,7 @@ async function save() {
           <tbody>
             <tr v-for="p in players" :key="p.id">
               <td><a :href="`/admin/spieler/${p.id}`" @click.exact.prevent="admin.go('spieler', p.id)">{{ p.name }}</a></td><td>{{ formatStamp(p.createdAt) }}</td><td>{{ p.late ? 'nachgetragen' : 'bei der Registrierung' }}</td><td>{{ p.shared ? 'gleiches Netz wie der Creator oder ein anderer hier' : '' }}</td>
-              <td><ConfirmButton small title="Nicht mehr zählen" :text="`Die Registrierung von ${p.name} nicht mehr mitzählen?`" @confirm="discount(p)">Nicht zählen</ConfirmButton></td>
+              <td><ConfirmButton v-if="admin.can('CREATORS_EDIT')" small title="Nicht mehr zählen" :text="`Die Registrierung von ${p.name} nicht mehr mitzählen?`" @confirm="discount(p)">Nicht zählen</ConfirmButton></td>
             </tr>
           </tbody>
         </table>

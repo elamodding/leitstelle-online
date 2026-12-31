@@ -53,9 +53,9 @@ async function remove() {
     <h2>{{ state.video.name }}</h2>
     <video :key="state.video.id" :src="`/api/v1/videos/${state.video.id}`" controls loop muted playsinline />
     <p class="muted">{{ megabytes(state.video.bytes) }} MB. So sehen es die Spieler, an den Rändern abgeschnitten auf 4:5.</p>
-    <div class="actions"><ConfirmButton title="Video löschen" text="Das Fenster verschwindet bei allen Spielern." @confirm="remove">Löschen</ConfirmButton></div>
+    <div v-if="admin.can('CONTENT_VIDEOS')" class="actions"><ConfirmButton title="Video löschen" text="Das Fenster verschwindet bei allen Spielern." @confirm="remove">Löschen</ConfirmButton></div>
   </section>
-  <form v-if="state" class="box" @submit.prevent="upload">
+  <form v-if="state && admin.can('CONTENT_VIDEOS')" class="box" @submit.prevent="upload">
     <h2>{{ state.video ? 'Durch ein anderes ersetzen' : 'Video hochladen' }}</h2>
     <p class="muted">MP4 (H.264) oder WebM, höchstens {{ megabytes(state.maxBytes) }} MB, am besten im Hochformat 4:5, zum Beispiel 480 × 600 Pixel. Jeder Spieler, der es einblendet, lädt es einmal herunter. Nimm nur Videos, an denen du die Rechte hast.</p>
     <div class="fields">

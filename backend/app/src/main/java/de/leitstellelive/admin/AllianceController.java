@@ -163,6 +163,7 @@ public class AllianceController {
     }
 
     @PostMapping("/alliances")
+    @Requires(Permission.ALLIANCES_EDIT)
     @Transactional
     public Map<String, Long> create(@AuthenticationPrincipal SessionUser admin,
                                     @Valid @RequestBody ProfileRequest body) {
@@ -176,6 +177,7 @@ public class AllianceController {
     }
 
     @PutMapping("/alliances/{id}")
+    @Requires(Permission.ALLIANCES_EDIT)
     @Transactional
     public void update(@AuthenticationPrincipal SessionUser admin, @PathVariable long id,
                        @Valid @RequestBody ProfileRequest body) {
@@ -190,6 +192,7 @@ public class AllianceController {
 
     /** Alle Ränge auf einmal, von oben nach unten. */
     @PutMapping("/alliances/{id}/ranks")
+    @Requires(Permission.ALLIANCES_EDIT)
     @Transactional
     public void ranks(@AuthenticationPrincipal SessionUser admin, @PathVariable long id, @Valid @RequestBody AllianceRanks.Request body) {
         Detail before = detail(id);
@@ -198,6 +201,7 @@ public class AllianceController {
     }
 
     @PostMapping(value = "/alliances/{id}/images/{kind}", consumes = {MediaType.IMAGE_PNG_VALUE, MediaType.IMAGE_JPEG_VALUE})
+    @Requires(Permission.ALLIANCES_EDIT)
     void upload(@AuthenticationPrincipal SessionUser admin, @PathVariable long id, @PathVariable AllianceImages.Kind kind,
                        @RequestBody byte[] body) {
         Detail alliance = detail(id);
@@ -205,6 +209,7 @@ public class AllianceController {
     }
 
     @DeleteMapping("/alliances/{id}/images/{kind}")
+    @Requires(Permission.ALLIANCES_EDIT)
     @Transactional
     public void removeImage(@AuthenticationPrincipal SessionUser admin, @PathVariable long id, @PathVariable AllianceImages.Kind kind) {
         Detail alliance = detail(id);
@@ -214,7 +219,7 @@ public class AllianceController {
 
     /** Wer schon in einem anderen Verbund ist, wechselt dabei. */
     @PostMapping("/alliances/{id}/members")
-    @Requires({Permission.ALLIANCES, Permission.PLAYERS_EDIT})
+    @Requires({Permission.ALLIANCES_MEMBERS, Permission.PLAYERS_EDIT})
     @Transactional
     public void addMember(@AuthenticationPrincipal SessionUser admin, @PathVariable long id,
                           @Valid @RequestBody MemberRequest body) {
@@ -225,7 +230,7 @@ public class AllianceController {
     }
 
     @PutMapping("/players/{userId}/rank")
-    @Requires({Permission.ALLIANCES, Permission.PLAYERS_EDIT})
+    @Requires({Permission.ALLIANCES_MEMBERS, Permission.PLAYERS_EDIT})
     @Transactional
     public void rank(@AuthenticationPrincipal SessionUser admin, @PathVariable long userId,
                      @Valid @RequestBody RankRequest body) {
@@ -238,7 +243,7 @@ public class AllianceController {
     }
 
     @DeleteMapping("/players/{userId}/alliance")
-    @Requires({Permission.ALLIANCES, Permission.PLAYERS_EDIT})
+    @Requires({Permission.ALLIANCES_MEMBERS, Permission.PLAYERS_EDIT})
     @Transactional
     public void removeMember(@AuthenticationPrincipal SessionUser admin, @PathVariable long userId) {
         Detail alliance = detail(memberships.require(userId).allianceId());
@@ -248,6 +253,7 @@ public class AllianceController {
     }
 
     @PostMapping("/alliances/{id}/treasury")
+    @Requires(Permission.ALLIANCES_MONEY)
     @Transactional
     public void treasury(@AuthenticationPrincipal SessionUser admin, @PathVariable long id,
                          @Valid @RequestBody TreasuryRequest body) {
@@ -270,6 +276,7 @@ public class AllianceController {
     }
 
     @PostMapping("/alliance-ads/{id}/stop")
+    @Requires(Permission.ALLIANCES_EDIT)
     @Transactional
     public void stopAd(@AuthenticationPrincipal SessionUser admin, @PathVariable long id, @Valid @RequestBody StopAdRequest body) {
         AllianceAds.Ad ad = ads.stopByTeam(id, body.refund);
@@ -284,6 +291,7 @@ public class AllianceController {
     }
 
     @PostMapping("/alliances/{id}/events")
+    @Requires(Permission.ALLIANCES_EDIT)
     public AllianceEvents.Overview startEvent(@AuthenticationPrincipal SessionUser admin, @PathVariable long id, @Valid @RequestBody EventRequest body) {
         Detail alliance = detail(id);
         events.startByTeam(id, admin.id(), new AllianceEvents.Plan(body.name, new LatLon(body.lat, body.lon), body.radius, body.minutes));
@@ -293,6 +301,7 @@ public class AllianceController {
     }
 
     @DeleteMapping("/alliances/{id}/events/running")
+    @Requires(Permission.ALLIANCES_EDIT)
     @Transactional
     public AllianceEvents.Overview stopEvent(@AuthenticationPrincipal SessionUser admin, @PathVariable long id) {
         Detail alliance = detail(id);
@@ -308,6 +317,7 @@ public class AllianceController {
     }
 
     @PutMapping("/alliances/{id}/funds/projects/{kind}")
+    @Requires(Permission.ALLIANCES_MONEY)
     @Transactional
     public void stage(@AuthenticationPrincipal SessionUser admin, @PathVariable long id, @PathVariable AllianceProjects.Kind kind,
                       @Valid @RequestBody StageRequest body) {
@@ -320,6 +330,7 @@ public class AllianceController {
 
     /** Lehnt einen offenen Antrag ab oder nimmt eine Zusage zurück, das Geld geht wieder in die Kasse. */
     @DeleteMapping("/alliances/{id}/funds/grants/{grant}")
+    @Requires(Permission.ALLIANCES_MONEY)
     @Transactional
     public void cancelGrant(@AuthenticationPrincipal SessionUser admin, @PathVariable long id, @PathVariable long grant) {
         Detail alliance = detail(id);
@@ -331,6 +342,7 @@ public class AllianceController {
     }
 
     @DeleteMapping("/alliances/{id}/funds/goals/{goal}")
+    @Requires(Permission.ALLIANCES_MONEY)
     @Transactional
     public void cancelGoal(@AuthenticationPrincipal SessionUser admin, @PathVariable long id, @PathVariable long goal) {
         Detail alliance = detail(id);
@@ -353,6 +365,7 @@ public class AllianceController {
 
     /** @param kind dates, polls, topics oder posts */
     @DeleteMapping("/alliances/{id}/board/{kind}/{item}")
+    @Requires(Permission.ALLIANCES_EDIT)
     @Transactional
     public AllianceBoard.View removeFromBoard(@AuthenticationPrincipal SessionUser admin, @PathVariable long id, @PathVariable String kind, @PathVariable long item) {
         Detail alliance = detail(id);
@@ -362,6 +375,7 @@ public class AllianceController {
     }
 
     @PutMapping("/alliances/{id}/tax")
+    @Requires(Permission.ALLIANCES_MONEY)
     @Transactional
     public void tax(@AuthenticationPrincipal SessionUser admin, @PathVariable long id,
                     @Valid @RequestBody TaxRequest body) {
@@ -371,6 +385,7 @@ public class AllianceController {
     }
 
     @DeleteMapping("/alliances/{id}")
+    @Requires(Permission.ALLIANCES_DELETE)
     @Transactional
     public void dissolve(@AuthenticationPrincipal SessionUser admin, @PathVariable long id) {
         Detail before = detail(id);
@@ -380,6 +395,7 @@ public class AllianceController {
 
     /** Überführt den Verbund {@code sourceId} in diesen. */
     @PostMapping("/alliances/{id}/merge")
+    @Requires(Permission.ALLIANCES_DELETE)
     @Transactional
     public void merge(@AuthenticationPrincipal SessionUser admin, @PathVariable long id,
                       @Valid @RequestBody MergeRequest body) {

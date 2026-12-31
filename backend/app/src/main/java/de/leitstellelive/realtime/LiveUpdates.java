@@ -594,7 +594,7 @@ class LiveUpdates {
     void on(ModerationWaiting e) {
         news.find(e.newsId()).forEach(item -> db.sql("SELECT id, role FROM users WHERE role <> 'PLAYER'")
                 .query((rs, i) -> Map.entry(rs.getLong("id"), Role.valueOf(rs.getString("role")))).list().stream()
-                .filter(u -> access.may(u.getValue(), Permission.MODERATION) && ModerationNews.concerns(item, u.getKey(), u.getValue()))
+                .filter(u -> access.handles(u.getValue(), item.kind()) && ModerationNews.concerns(item, u.getKey(), u.getValue()))
                 .forEach(u -> send(u.getKey(), "moderation.waiting", Map.of("text", item.text()))));
     }
 
@@ -603,7 +603,7 @@ class LiveUpdates {
         db.sql("SELECT u.name || ' als ' || a.post FROM team_applications a JOIN users u ON u.id = a.user_id WHERE a.id = :id").param("id", e.applicationId())
                 .query(String.class).optional().ifPresent(text -> db.sql("SELECT id, role FROM users WHERE role <> 'PLAYER'")
                         .query((rs, i) -> Map.entry(rs.getLong("id"), Role.valueOf(rs.getString("role")))).list().stream()
-                        .filter(u -> access.may(u.getValue(), Permission.APPLICATIONS))
+                        .filter(u -> access.may(u.getValue(), Permission.APPLICATIONS_DECIDE))
                         .forEach(u -> send(u.getKey(), "moderation.waiting", Map.of("text", "Neue Bewerbung von " + text))));
     }
 

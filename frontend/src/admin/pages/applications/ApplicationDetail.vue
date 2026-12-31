@@ -6,6 +6,7 @@ import { rankAt } from '@/lib/ranks'
 import { adminApi } from '../../api'
 import ConfirmButton from '../../components/ConfirmButton.vue'
 import RankOptions from '../../components/RankOptions.vue'
+import RightBox from '../../components/RightBox.vue'
 import { formatStamp } from '../../dates'
 import { useAdmin } from '../../store'
 import type { Role, TeamApplication } from '../../types'
@@ -86,6 +87,7 @@ const promote = () => rank.value && work('Teamrang vergeben', () => adminApi.set
       </section>
       <section class="box">
         <h2>Notiz fürs Team</h2>
+        <RightBox right="APPLICATIONS_DECIDE">
         <label class="field">Sieht nur, wer Bewerbungen lesen darf <textarea v-model="note" class="input" rows="4" maxlength="4000" /></label>
         <p v-if="other !== undefined" class="alert" role="alert">{{ other ? `Inzwischen steht hier von jemand anderem: „${other}“.` : 'Jemand anderes hat die Notiz inzwischen geleert.' }} Speicherst du jetzt, ersetzt dein Text diese Notiz.</p>
         <div class="actions">
@@ -93,8 +95,9 @@ const promote = () => rank.value && work('Teamrang vergeben', () => adminApi.set
           <button v-if="application.state === 'NEW'" class="btn" :disabled="busy" @click="mark(true)">Als „Wird geprüft“ markieren</button>
           <button v-else-if="application.state === 'REVIEW'" class="btn" :disabled="busy" @click="mark(false)">Wieder auf „Neu“ setzen</button>
         </div>
+        </RightBox>
       </section>
-      <section v-if="open" class="box">
+      <section v-if="open && admin.can('APPLICATIONS_DECIDE')" class="box">
         <h2>Entscheiden</h2>
         <label class="field">Nachricht an {{ application.name }} (freiwillig) <textarea v-model="reply" class="input" rows="5" maxlength="2000" placeholder="Zum Beispiel, wie es weitergeht oder woran es lag" /></label>
         <p class="muted">Im Postfach steht zuerst, ob es geklappt hat, darunter deine Nachricht.</p>
@@ -103,7 +106,7 @@ const promote = () => rank.value && work('Teamrang vergeben', () => adminApi.set
           <ConfirmButton title="Ablehnen" :text="`Bewerbung von „${application.name}“ ablehnen? Die Nachricht geht sofort ins Postfach.`" :disabled="busy" @confirm="decide(false)">Ablehnen</ConfirmButton>
         </div>
       </section>
-      <section v-else class="box">
+      <section v-else-if="!open" class="box">
         <h2>{{ APPLICATION_STATE[application.state] }}</h2>
         <p>{{ application.decidedAt && formatStamp(application.decidedAt) }}<template v-if="application.decidedBy"> von {{ application.decidedBy }}</template></p>
         <p v-if="application.reply" class="reply">{{ application.reply }}</p>
@@ -113,7 +116,7 @@ const promote = () => rank.value && work('Teamrang vergeben', () => adminApi.set
         </form>
         <p v-else-if="application.state === 'ACCEPTED' && application.role === 'PLAYER'" class="muted">Den Teamrang vergibt der Owner.</p>
       </section>
-      <div class="actions"><ConfirmButton small title="Löschen" :text="`Bewerbung von „${application.name}“ endgültig löschen? Der Spieler erfährt davon nichts und kann sich gleich wieder bewerben.`" @confirm="remove">Bewerbung löschen</ConfirmButton></div>
+      <div v-if="admin.can('APPLICATIONS_DECIDE')" class="actions"><ConfirmButton small title="Löschen" :text="`Bewerbung von „${application.name}“ endgültig löschen? Der Spieler erfährt davon nichts und kann sich gleich wieder bewerben.`" @confirm="remove">Bewerbung löschen</ConfirmButton></div>
     </div>
   </div>
 </template>

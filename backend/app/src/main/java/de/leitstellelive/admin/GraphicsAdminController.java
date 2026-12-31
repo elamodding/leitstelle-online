@@ -72,6 +72,7 @@ public class GraphicsAdminController {
     }
 
     @PostMapping("/packs/{id}/approve")
+    @Requires(Permission.MODERATION_REVIEW)
     @Transactional
     public void approve(@AuthenticationPrincipal SessionUser admin, @PathVariable long id) {
         requireOther(admin, gallery.find(id).authorId());
@@ -80,6 +81,7 @@ public class GraphicsAdminController {
     }
 
     @PostMapping("/packs/{id}/reject")
+    @Requires(Permission.MODERATION_REVIEW)
     @Transactional
     public void reject(@AuthenticationPrincipal SessionUser admin, @PathVariable long id, @Valid @RequestBody ReasonRequest body) {
         requireMayJudge(admin, gallery.find(id).authorId());
@@ -87,6 +89,7 @@ public class GraphicsAdminController {
     }
 
     @PostMapping("/packs/{id}/remove")
+    @Requires(Permission.MODERATION_REVIEW)
     @Transactional
     public void remove(@AuthenticationPrincipal SessionUser admin, @PathVariable long id, @Valid @RequestBody ReasonRequest body) {
         requireMayJudge(admin, gallery.find(id).authorId());
@@ -101,6 +104,7 @@ public class GraphicsAdminController {
     }
 
     @PostMapping("/images/{id}/approve")
+    @Requires(Permission.MODERATION_REVIEW)
     @Transactional
     public void approveImage(@AuthenticationPrincipal SessionUser admin, @PathVariable UUID id) {
         SharedImages.Request image = shared.find(id);
@@ -111,6 +115,7 @@ public class GraphicsAdminController {
 
     /** Lehnt die Freigabe ab oder nimmt das Bild wieder aus der Bildersuche. Der Spieler behält es. */
     @PostMapping("/images/{id}/reject")
+    @Requires(Permission.MODERATION_REVIEW)
     @Transactional
     public void rejectImage(@AuthenticationPrincipal SessionUser admin, @PathVariable UUID id, @Valid @RequestBody ReasonRequest body) {
         SharedImages.Request image = shared.find(id);
@@ -120,6 +125,7 @@ public class GraphicsAdminController {
     }
 
     @PostMapping("/images/{id}/delete")
+    @Requires(Permission.MODERATION_REVIEW)
     @Transactional
     public void deleteImage(@AuthenticationPrincipal SessionUser admin, @PathVariable UUID id, @Valid @RequestBody ReasonRequest body) {
         gallery.peopleOf(id).forEach(person -> requireMayJudge(admin, person));
@@ -134,6 +140,7 @@ public class GraphicsAdminController {
     }
 
     @PostMapping("/alliance-images/{id}/delete")
+    @Requires(Permission.MODERATION_REVIEW)
     @Transactional
     public void deleteAllianceImage(@AuthenticationPrincipal SessionUser admin, @PathVariable UUID id, @Valid @RequestBody ReasonRequest body) {
         allianceImages.uploader(id).ifPresent(uploader -> requireMayJudge(admin, uploader));
@@ -142,6 +149,7 @@ public class GraphicsAdminController {
     }
 
     @PutMapping("/players/{id}/block")
+    @Requires(Permission.MODERATION_REVIEW)
     @Transactional
     public void block(@AuthenticationPrincipal SessionUser admin, @PathVariable long id, @Valid @RequestBody BlockRequest body) {
         Account account = players.account(id);
@@ -153,6 +161,7 @@ public class GraphicsAdminController {
 
     /** Erledigt, ohne dass etwas zu tun war oder nachdem Bilder oder das Pack gelöscht sind. */
     @DeleteMapping("/reports")
+    @Requires(Permission.MODERATION_REVIEW)
     @Transactional
     public void close(@AuthenticationPrincipal SessionUser admin, @RequestParam(required = false) Long user,
                       @RequestParam(required = false) Long pack) {

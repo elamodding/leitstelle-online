@@ -39,7 +39,7 @@ async function drop(image: AllianceImage, reason: string) {
       <strong>{{ image.kind === 'LOGO' ? 'Logo' : 'Banner' }}: {{ image.alliance }}</strong>
       <span class="muted">{{ image.user ? `von ${image.user}, ` : '' }}{{ formatDateTime(image.createdAt) }}</span>
       <div class="actions">
-        <ReasonButton title="Bild löschen" :text="`${image.user ?? 'Wer es hochgeladen hat,'} bekommt die Begründung ins Postfach.`" @confirm="drop(image, $event)">Löschen</ReasonButton>
+        <ReasonButton v-if="admin.can('MODERATION_REVIEW')" title="Bild löschen" :text="`${image.user ?? 'Wer es hochgeladen hat,'} bekommt die Begründung ins Postfach.`" @confirm="drop(image, $event)">Löschen</ReasonButton>
         <button v-if="admin.can('ALLIANCES')" type="button" class="btn btn-small" @click="admin.go('verbuende', image.allianceId)">Verbund</button>
       </div>
     </li>

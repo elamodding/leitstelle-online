@@ -129,13 +129,12 @@ async function remove() {
         </div>
         <button class="btn start">Personen hinzufügen</button>
       </form>
-
-      <div class="actions">
-        <ConfirmButton title="Mit Belohnung beenden" text="Einsatz sofort beenden und die Credits auszahlen?" @confirm="finish(true)">Mit Belohnung beenden</ConfirmButton>
-        <ConfirmButton title="Ohne Belohnung beenden" text="Einsatz sofort beenden, ohne Credits?" @confirm="finish(false)">Ohne Belohnung beenden</ConfirmButton>
-        <ConfirmButton title="Einsatz löschen" text="Der Einsatz verschwindet ohne Hinweis beim Spieler. Fahrzeuge fahren zurück." @confirm="remove">Löschen</ConfirmButton>
-      </div>
     </template>
+    <div v-if="admin.can('LIVE_FINISH')" class="actions">
+      <ConfirmButton title="Mit Belohnung beenden" text="Einsatz sofort beenden und die Credits auszahlen?" @confirm="finish(true)">Mit Belohnung beenden</ConfirmButton>
+      <ConfirmButton title="Ohne Belohnung beenden" text="Einsatz sofort beenden, ohne Credits?" @confirm="finish(false)">Ohne Belohnung beenden</ConfirmButton>
+      <ConfirmButton title="Einsatz löschen" text="Der Einsatz verschwindet ohne Hinweis beim Spieler. Fahrzeuge fahren zurück." @confirm="remove">Löschen</ConfirmButton>
+    </div>
   </div>
 </template>
 

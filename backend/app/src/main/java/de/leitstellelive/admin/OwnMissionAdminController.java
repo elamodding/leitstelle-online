@@ -94,6 +94,7 @@ public class OwnMissionAdminController {
     }
 
     @PostMapping("/{id}/approve")
+    @Requires(Permission.MODERATION_REVIEW)
     @Transactional
     public void approve(@AuthenticationPrincipal SessionUser admin, @PathVariable long id, @Valid @RequestBody ApproveRequest body) {
         requireOther(admin, missions.find(id).authorId());
@@ -102,6 +103,7 @@ public class OwnMissionAdminController {
     }
 
     @PutMapping("/{id}")
+    @Requires(Permission.MODERATION_REVIEW)
     @Transactional
     public void edit(@AuthenticationPrincipal SessionUser admin, @PathVariable long id, @Valid @RequestBody EditRequest body) {
         requireMayJudge(admin, missions.find(id).authorId());
@@ -110,6 +112,7 @@ public class OwnMissionAdminController {
     }
 
     @PostMapping("/{id}/reject")
+    @Requires(Permission.MODERATION_REVIEW)
     @Transactional
     public void reject(@AuthenticationPrincipal SessionUser admin, @PathVariable long id, @Valid @RequestBody ReasonRequest body) {
         requireMayJudge(admin, missions.find(id).authorId());
@@ -118,6 +121,7 @@ public class OwnMissionAdminController {
     }
 
     @PostMapping("/{id}/remove")
+    @Requires(Permission.MODERATION_REVIEW)
     @Transactional
     public void remove(@AuthenticationPrincipal SessionUser admin, @PathVariable long id, @Valid @RequestBody ReasonRequest body) {
         requireMayJudge(admin, missions.find(id).authorId());
@@ -126,6 +130,7 @@ public class OwnMissionAdminController {
     }
 
     @PostMapping("/{id}/consent")
+    @Requires(Permission.MODERATION_REVIEW)
     @Transactional
     public void askConsent(@AuthenticationPrincipal SessionUser admin, @PathVariable long id) {
         audit.log(admin, "Um Einverständnis für einen Einsatz gebeten", target(missions.askConsent(id)), null);
@@ -133,13 +138,14 @@ public class OwnMissionAdminController {
 
     /** Ohne eigene Transaktion: Nach dem Speichern lädt der Katalog neu, da muss sie abgeschlossen sein. */
     @PostMapping("/{id}/game")
-    @Requires(Permission.CONTENT)
+    @Requires(Permission.CONTENT_EDIT)
     public void takeOver(@AuthenticationPrincipal SessionUser admin, @PathVariable long id, @Valid @RequestBody TakeOverRequest body) {
         requireOther(admin, missions.find(id).authorId());
         missions.takeOver(id, body.base, players.account(admin.id()).name(), entry -> audit.log(admin, "Einsatz eines Spielers ins Spiel übernommen", target(entry), entry.data()));
     }
 
     @DeleteMapping("/{id}/reports")
+    @Requires(Permission.MODERATION_REVIEW)
     @Transactional
     public void close(@AuthenticationPrincipal SessionUser admin, @PathVariable long id) {
         Entry entry = missions.find(id);
@@ -149,6 +155,7 @@ public class OwnMissionAdminController {
     }
 
     @PutMapping("/players/{id}/block")
+    @Requires(Permission.MODERATION_REVIEW)
     @Transactional
     public void block(@AuthenticationPrincipal SessionUser admin, @PathVariable long id, @Valid @RequestBody BlockRequest body) {
         Account account = players.account(id);

@@ -10,6 +10,7 @@ import { adminApi } from '../../api'
 import EmptyNote from '../../components/EmptyNote.vue'
 import AudienceSelect, { type Audience } from '../../components/AudienceSelect.vue'
 import ConfirmButton from '../../components/ConfirmButton.vue'
+import RightBox from '../../components/RightBox.vue'
 import { formatStamp, fromLocalInput, toLocalInput } from '../../dates'
 import { useAdmin } from '../../store'
 import type { AdminPopup } from '../../types'
@@ -75,7 +76,7 @@ function state(item: AdminPopup) {
 </script>
 
 <template>
-  <div class="actions"><button class="btn btn-primary" @click="open()">Neues Pop-up</button><span class="muted">Geht bei jedem Spieler einmal als Fenster im Spiel auf, sofort oder sobald er sich im Zeitraum anmeldet.</span></div>
+  <div class="actions"><button v-if="admin.can('COMMUNICATION_ANNOUNCE')" class="btn btn-primary" @click="open()">Neues Pop-up</button><span class="muted">Geht bei jedem Spieler einmal als Fenster im Spiel auf, sofort oder sobald er sich im Zeitraum anmeldet.</span></div>
   <div v-if="items.length" class="scroll">
     <table class="table">
       <thead><tr><th>Überschrift</th><th>Art</th><th>Für</th><th>Zeitraum</th><th>Stand</th><th class="num" title="Wie viele es schon geschlossen haben">Gelesen</th><th>Feedback</th><th /></tr></thead>
@@ -87,8 +88,8 @@ function state(item: AdminPopup) {
           <td class="num">{{ formatNumber(item.read) }} / {{ formatNumber(item.reach) }}</td>
           <td><button v-if="item.question" type="button" class="btn btn-small" @click="read = item">{{ formatNumber(item.answers) }} {{ item.answers === 1 ? 'Antwort' : 'Antworten' }}<template v-if="item.average != null">, Ø {{ item.average.toLocaleString('de-DE', { maximumFractionDigits: 1 }) }}</template></button><span v-else class="muted">keine Frage</span></td>
           <td class="actions">
-            <button class="btn btn-small" @click="open(item)">Bearbeiten</button>
-            <ConfirmButton small title="Löschen" :text="`Dieses Pop-up löschen? Wer es noch nicht gesehen hat, bekommt es nicht mehr.${item.answers ? ` Auch ${item.answers === 1 ? 'die Antwort' : `alle ${formatNumber(item.answers)} Antworten`} darauf ${item.answers === 1 ? 'geht' : 'gehen'} verloren.` : ''}`" @confirm="remove(item.id)">Löschen</ConfirmButton>
+            <button class="btn btn-small" @click="open(item)">{{ admin.can('COMMUNICATION_ANNOUNCE') ? 'Bearbeiten' : 'Ansehen' }}</button>
+            <ConfirmButton v-if="admin.can('COMMUNICATION_ANNOUNCE')" small title="Löschen" :text="`Dieses Pop-up löschen? Wer es noch nicht gesehen hat, bekommt es nicht mehr.${item.answers ? ` Auch ${item.answers === 1 ? 'die Antwort' : `alle ${formatNumber(item.answers)} Antworten`} darauf ${item.answers === 1 ? 'geht' : 'gehen'} verloren.` : ''}`" @confirm="remove(item.id)">Löschen</ConfirmButton>
           </td>
         </tr>
       </tbody>
@@ -98,6 +99,7 @@ function state(item: AdminPopup) {
 
   <BaseDialog v-if="edited" :title="edited.id ? 'Pop-up bearbeiten' : 'Neues Pop-up'" :may-close="admin.mayLeave" @close="edited = undefined">
     <form class="form" @submit.prevent="save">
+      <RightBox right="COMMUNICATION_ANNOUNCE">
       <label class="field">Überschrift <input v-model="form.title" class="input" maxlength="100" required /></label>
       <FormatField v-model="form.text" label="Text" :rows="8" :maxlength="4000" />
       <QuestionFields v-model="form.question" :locked="!!edited.id && !!edited.answers" />
@@ -116,6 +118,7 @@ function state(item: AdminPopup) {
         <button class="btn btn-primary" :disabled="busy || !form.text.trim()">{{ edited.id ? 'Speichern' : 'Senden' }}</button>
         <button class="btn" type="button" :disabled="!form.title.trim() || !form.text.trim()" @click="preview = true">Vorschau</button>
       </div>
+      </RightBox>
     </form>
   </BaseDialog>
   <AnswersDialog v-if="read" :popup="read" @close="read = undefined" />

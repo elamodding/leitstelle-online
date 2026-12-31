@@ -68,6 +68,7 @@ class ForumAdminController {
     }
 
     @PutMapping("/options")
+    @Requires(Permission.COMMUNICATION_FORUM)
     @Transactional
     public State options(@AuthenticationPrincipal SessionUser admin, @RequestBody ForumAccess.Options body) {
         ForumAccess.Options before = access.options();
@@ -79,7 +80,7 @@ class ForumAdminController {
 
     /** Dorthin gehen die Codes der Anmeldung, darum zählt das Recht für den Server. */
     @PutMapping("/address")
-    @Requires(Permission.SYSTEM)
+    @Requires(Permission.SYSTEM_SETTINGS)
     @Transactional
     public State address(@AuthenticationPrincipal SessionUser admin, @RequestBody Address body) {
         Subsites.State before = sites.state(Subsites.FORUM);
@@ -94,6 +95,7 @@ class ForumAdminController {
     }
 
     @PostMapping("/boards")
+    @Requires(Permission.COMMUNICATION_FORUM)
     @Transactional
     public Board add(@AuthenticationPrincipal SessionUser admin, @RequestBody Draft body) {
         Board board = boards.add(body);
@@ -102,6 +104,7 @@ class ForumAdminController {
     }
 
     @PutMapping("/boards/{id}")
+    @Requires(Permission.COMMUNICATION_FORUM)
     @Transactional
     public Board save(@AuthenticationPrincipal SessionUser admin, @PathVariable long id, @RequestBody Draft body) {
         Board before = boards.get(id);
@@ -111,6 +114,7 @@ class ForumAdminController {
     }
 
     @PostMapping("/boards/order")
+    @Requires(Permission.COMMUNICATION_FORUM)
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @Transactional
     public void order(@AuthenticationPrincipal SessionUser admin, @RequestBody Order body) {
@@ -120,6 +124,7 @@ class ForumAdminController {
 
     /** @param into Bereich, in den die Themen umziehen. Ohne ihn werden sie gelöscht, dann muss {@code topics} ihre Zahl nennen */
     @DeleteMapping("/boards/{id}")
+    @Requires(Permission.COMMUNICATION_FORUM)
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @Transactional
     public void delete(@AuthenticationPrincipal SessionUser admin, @PathVariable long id, @RequestParam(required = false) Long into, @RequestParam(defaultValue = "0") long topics) {

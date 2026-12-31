@@ -1,6 +1,7 @@
 package de.leitstellelive.admin;
 
 import de.leitstellelive.core.ApiException;
+import de.leitstellelive.moderation.ModerationNews;
 import de.leitstellelive.users.Role;
 import de.leitstellelive.users.SessionUser;
 import de.leitstellelive.users.Verified;
@@ -45,6 +46,14 @@ public class AdminAccess {
         return permissions(role).contains(permission);
     }
 
+    /** Ob dieser Rang einen neuen Eintrag der Moderation auch bearbeiten darf und nicht nur ansehen. */
+    public boolean handles(Role role, ModerationNews.Kind kind) {
+        return may(role, switch (kind) {
+            case MESSAGE_REPORT, PROFILE_REPORT, FORUM_REPORT -> Permission.MODERATION_REPORTS;
+            default -> Permission.MODERATION_REVIEW;
+        });
+    }
+
     Map<Role, Set<Permission>> all() {
         Map<Role, Set<Permission>> result = new EnumMap<>(Role.class);
         for (Role role : Role.values()) {
@@ -55,14 +64,14 @@ public class AdminAccess {
         return result;
     }
 
-    /** Wer die Rolle hat, meldet sich danach neu an. Offene Live-Verbindungen verlieren so entzogene Rechte. */
+    /** Wer die Rolle hat, meldet sich danach neu an. Fehlende Rechte zum Ansehen kommen dazu. Offene Live-Verbindungen verlieren so entzogene Rechte. */
     @Transactional
     void setPermissions(Role role, Collection<Permission> permissions) {
         if (!role.isStaff() || role == Role.OWNER) {
             throw ApiException.badRequest("Die Rechte dieser Rolle sind fest.");
         }
         db.sql("DELETE FROM role_permissions WHERE role = :role").param("role", role.name()).update();
-        for (Permission p : Set.copyOf(permissions)) {
+        for (Permission p : Permission.complete(permissions)) {
             db.sql("INSERT INTO role_permissions VALUES (:role, :permission)").param("role", role.name())
                     .param("permission", p.name()).update();
         }

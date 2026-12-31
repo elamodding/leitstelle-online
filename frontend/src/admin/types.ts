@@ -33,10 +33,19 @@ export interface RankOverview {
   players: Record<string, number>
 }
 
+/** Wie `Permission` auf dem Server. Das erste Recht eines Bereichs erlaubt nur das Ansehen. */
 export type Permission =
-  | 'DASHBOARD' | 'STATISTICS' | 'LIVE_VIEW' | 'LIVE_CONTROL' | 'PLAYERS_VIEW' | 'PLAYERS_EDIT' | 'PLAYERS_MONEY' | 'PLAYERS_ACCOUNT'
-  | 'PLAYERS_LOGIN' | 'PLAYERS_DELETE' | 'BULK' | 'ALLIANCES' | 'CONTENT' | 'AUDIT'
-  | 'APPLICATIONS' | 'ECONOMY' | 'EVENTS' | 'BOOSTERS' | 'CREATORS' | 'MODERATION' | 'COMMUNICATION' | 'TICKETS' | 'SECURITY' | 'SYSTEM'
+  | 'DASHBOARD' | 'STATISTICS' | 'AUDIT' | 'LIVE_VIEW' | 'LIVE_CREATE' | 'LIVE_CONTROL'
+  | 'LIVE_FINISH' | 'LIVE_VEHICLES' | 'LIVE_STAGING' | 'PLAYERS_VIEW' | 'PLAYERS_MESSAGE' | 'PLAYERS_ACCOUNT'
+  | 'PLAYERS_EDIT' | 'PLAYERS_MONEY' | 'PLAYERS_RANK' | 'PLAYERS_LOGIN' | 'PLAYERS_DELETE' | 'BULK'
+  | 'ALLIANCES' | 'ALLIANCES_EDIT' | 'ALLIANCES_MEMBERS' | 'ALLIANCES_MONEY' | 'ALLIANCES_DELETE' | 'MODERATION'
+  | 'MODERATION_REPORTS' | 'MODERATION_REVIEW' | 'MODERATION_WORDS' | 'TICKETS' | 'TICKETS_ANSWER' | 'TICKETS_TEMPLATES'
+  | 'APPLICATIONS' | 'APPLICATIONS_DECIDE' | 'APPLICATIONS_FORM' | 'COMMUNICATION' | 'COMMUNICATION_ANNOUNCE' | 'COMMUNICATION_MESSAGES'
+  | 'COMMUNICATION_NEWS' | 'COMMUNICATION_NEWSLETTER' | 'COMMUNICATION_FORUM' | 'COMMUNICATION_WIKI' | 'CONTENT' | 'CONTENT_EDIT'
+  | 'CONTENT_TEXTS' | 'CONTENT_VIDEOS' | 'CONTENT_SCHOOLS' | 'EVENTS' | 'EVENTS_EDIT' | 'ECONOMY'
+  | 'ECONOMY_EDIT' | 'RANKS_EDIT' | 'BOOSTERS' | 'BOOSTERS_GIVE' | 'BOOSTERS_EDIT' | 'CREATORS'
+  | 'CREATORS_EDIT' | 'SECURITY' | 'SECURITY_BLOCK' | 'SYSTEM' | 'SYSTEM_SETTINGS' | 'SYSTEM_MAINTENANCE'
+  | 'SYSTEM_JOBS' | 'SYSTEM_BACKUP'
 
 export interface AdminSession {
   id: number
@@ -430,8 +439,11 @@ export interface AuditEntry {
   createdAt: string
 }
 
+/** `needs`: Recht zum Ansehen, das dazugehört. */
+export interface PermissionInfo { key: Permission; area: string; needs?: Permission; label: string; hint: string }
+
 export interface Team {
-  permissions: { key: Permission; label: string }[]
+  permissions: PermissionInfo[]
   roles: Partial<Record<Role, Permission[]>>
   members: { id: number; name: string; role: Role; secondFactor: boolean; lastSeen?: string; devices: number }[]
   ranks: StaffRole[]
@@ -1226,7 +1238,10 @@ export interface DiscordClips { on: boolean; channel: string; ping: string; text
 export interface DiscordInstagram {
   /** Fehlt ohne Verbindung. */
   account?: string
+  /** Fehlt, wenn der Schlüssel nicht abläuft. */
   expiresAt?: string
+  /** Der Server verlängert ihn vorher von selbst. */
+  renews: boolean
   checkedAt?: string
   error?: string
   hint?: string

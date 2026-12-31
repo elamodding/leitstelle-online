@@ -6,6 +6,7 @@ import { adminApi } from '../../api'
 import EmptyNote from '../../components/EmptyNote.vue'
 import AddressBox from '../../components/AddressBox.vue'
 import ConfirmButton from '../../components/ConfirmButton.vue'
+import RightBox from '../../components/RightBox.vue'
 import { formatStamp } from '../../dates'
 import { useAdmin } from '../../store'
 import type { WikiArticle, WikiDraft, WikiHits, WikiState } from '../../types'
@@ -69,15 +70,17 @@ function choose(entry: { path: string; title: string }) {
       <section class="box">
         <h2>Inhalt</h2>
         <form class="part" @submit.prevent="work('Wiki gespeichert', () => adminApi.wikiOptions({ ...options }))">
+          <RightBox right="COMMUNICATION_WIKI">
           <label class="check"><input v-model="options.open" type="checkbox" /> Wiki geöffnet, jeder liest ohne Anmeldung</label>
           <label class="check"><input v-model="options.surprises" type="checkbox" /> Bei Einsätzen zeigen, was nachgefordert werden kann und wozu sie sich ausweiten</label>
           <div class="actions"><button class="btn btn-primary" :disabled="busy || !optionsChanged">Speichern</button></div>
+          </RightBox>
         </form>
         <p class="muted">Fahrzeuge, Gebäude, Ausrüstung, Lehrgänge und Einsätze liest das Wiki selbst aus dem Spiel. Was du unter „Inhalte“ oder bei den Preisen änderst, steht spätestens nach einer Minute dort.</p>
       </section>
     </div>
 
-    <div class="page-head"><h2 class="head">Texte des Teams</h2><button class="btn btn-primary" @click="edit()">Neuer Text</button></div>
+    <div class="page-head"><h2 class="head">Texte des Teams</h2><button v-if="admin.can('COMMUNICATION_WIKI')" class="btn btn-primary" @click="edit()">Neuer Text</button></div>
     <div v-if="state.articles.length" class="scroll">
       <table class="table">
         <thead><tr><th>Titel</th><th>Steht bei</th><th>Geändert</th><th /></tr></thead>
@@ -87,8 +90,8 @@ function choose(entry: { path: string; title: string }) {
             <td>{{ a.subject ? (name ?? `${a.subject} (gibt es nicht mehr)`) : 'Anleitungen' }}</td>
             <td>{{ formatStamp(a.updatedAt) }}<small v-if="a.updatedBy" class="muted">{{ a.updatedBy }}</small></td>
             <td class="tools">
-              <button class="btn btn-small" @click="edit(a, name)">Bearbeiten</button>
-              <ConfirmButton small title="Text löschen" :text="`„${a.title}“ verschwindet aus dem Wiki.`" :disabled="busy" @confirm="work('Text gelöscht', () => adminApi.deleteWikiArticle(a.id))">Löschen</ConfirmButton>
+              <button class="btn btn-small" @click="edit(a, name)">{{ admin.can('COMMUNICATION_WIKI') ? 'Bearbeiten' : 'Ansehen' }}</button>
+              <ConfirmButton v-if="admin.can('COMMUNICATION_WIKI')" small title="Text löschen" :text="`„${a.title}“ verschwindet aus dem Wiki.`" :disabled="busy" @confirm="work('Text gelöscht', () => adminApi.deleteWikiArticle(a.id))">Löschen</ConfirmButton>
             </td>
           </tr>
         </tbody>
@@ -98,6 +101,7 @@ function choose(entry: { path: string; title: string }) {
 
     <BaseDialog v-if="edited" wide :title="edited.id ? 'Text bearbeiten' : 'Neuer Text'" :may-close="admin.mayLeave" @close="edited = undefined">
       <form class="form" @submit.prevent="save">
+        <RightBox right="COMMUNICATION_WIKI">
         <label class="field">Titel <input v-model="form.title" class="input" maxlength="100" required /></label>
         <div class="field">
           <span>Steht bei: <b>{{ form.subject ? about : 'Anleitungen' }}</b> <button v-if="form.subject" type="button" class="link" @click="form.subject = null">Als eigene Anleitung</button></span>
@@ -110,6 +114,7 @@ function choose(entry: { path: string; title: string }) {
         <FormatField v-model="form.text" label="Text" :rows="12" :maxlength="20000" />
         <label class="check"><input v-model="form.visible" type="checkbox" /> Für alle sichtbar</label>
         <div class="actions"><button class="btn btn-primary" :disabled="busy || !form.title.trim() || !form.text.trim()">Speichern</button></div>
+        </RightBox>
       </form>
     </BaseDialog>
   </template>

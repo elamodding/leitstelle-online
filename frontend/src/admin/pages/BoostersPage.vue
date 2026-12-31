@@ -9,6 +9,7 @@ import ConfirmButton from '../components/ConfirmButton.vue'
 import PageTitle from '../components/PageTitle.vue'
 import TabBar from '../components/TabBar.vue'
 import TargetSearch from '../components/TargetSearch.vue'
+import RightBox from '../components/RightBox.vue'
 import { formatStamp } from '../dates'
 import { useAdmin } from '../store'
 import { useTab } from '../tabs'
@@ -90,6 +91,7 @@ const phase = (b: Booster) => (!b.startsAt ? 'im Bestand' : isRunning(b, Date.no
     <TabBar :tabs="tabs" :tab="tab" :counts="counts" soft @open="open($event as typeof tab)" />
 
     <form v-if="tab === 'vergeben'" class="box" @submit.prevent>
+      <RightBox right="BOOSTERS_GIVE">
       <h2>Booster vergeben</h2>
       <div class="fields">
         <label class="field">Empfänger
@@ -109,6 +111,7 @@ const phase = (b: Booster) => (!b.startsAt ? 'im Bestand' : isRunning(b, Date.no
       <div class="actions">
         <ConfirmButton title="Booster vergeben" :disabled="!valid || busy" :text="`${form.count} × ${giftText(gift)} an ${target}?`" @confirm="grant">Vergeben</ConfirmButton>
       </div>
+      </RightBox>
     </form>
 
     <section v-else-if="tab === 'laufend'" class="box">
@@ -119,7 +122,7 @@ const phase = (b: Booster) => (!b.startsAt ? 'im Bestand' : isRunning(b, Date.no
         <tbody>
           <tr v-for="b in data.active" :key="b.id">
             <td>{{ giftName(b) }} <span class="muted">{{ scopeName(b) }}</span></td><td>{{ b.owner }}</td><td>{{ b.source }}</td><td>{{ phase(b) }}</td>
-            <td><ConfirmButton small title="Beenden" :text="`${giftName(b)} von ${b.owner} sofort beenden?`" @confirm="withdraw(b)">Beenden</ConfirmButton></td>
+            <td><ConfirmButton v-if="admin.can('BOOSTERS_GIVE')" small title="Beenden" :text="`${giftName(b)} von ${b.owner} sofort beenden?`" @confirm="withdraw(b)">Beenden</ConfirmButton></td>
           </tr>
         </tbody>
       </table></div>
@@ -134,7 +137,7 @@ const phase = (b: Booster) => (!b.startsAt ? 'im Bestand' : isRunning(b, Date.no
         <tbody>
           <tr v-for="b in stock" :key="b.id">
             <td>{{ giftName(b) }} <span class="muted">{{ scopeName(b) }}</span></td><td>{{ minutesText(b.minutes) }}</td><td>{{ b.source }}</td><td>{{ formatStamp(b.createdAt) }}</td><td>{{ phase(b) }}</td>
-            <td><ConfirmButton small :title="b.startsAt ? 'Beenden' : 'Zurücknehmen'" :text="`${giftName(b)} von ${b.owner} ${b.startsAt ? 'sofort beenden' : 'zurücknehmen'}?`" @confirm="withdraw(b)">{{ b.startsAt ? 'Beenden' : 'Zurücknehmen' }}</ConfirmButton></td>
+            <td><ConfirmButton v-if="admin.can('BOOSTERS_GIVE')" small :title="b.startsAt ? 'Beenden' : 'Zurücknehmen'" :text="`${giftName(b)} von ${b.owner} ${b.startsAt ? 'sofort beenden' : 'zurücknehmen'}?`" @confirm="withdraw(b)">{{ b.startsAt ? 'Beenden' : 'Zurücknehmen' }}</ConfirmButton></td>
           </tr>
         </tbody>
       </table></div>
@@ -144,15 +147,15 @@ const phase = (b: Booster) => (!b.startsAt ? 'im Bestand' : isRunning(b, Date.no
     <section v-else class="box">
       <div class="page-head">
         <h2>Besondere Belohnungen</h2>
-        <button class="btn btn-primary" @click="admin.go('booster', 'besondere/neu')">Neue Belohnung</button>
+        <button v-if="admin.can('BOOSTERS_EDIT')" class="btn btn-primary" @click="admin.go('booster', 'besondere/neu')">Neue Belohnung</button>
       </div>
       <p class="muted">Jeder Spieler kann sie im angegebenen Zeitraum einmal abholen, zum Beispiel in der Silvesternacht.</p>
       <article v-for="{ reward, claims } in data?.specials" :key="reward.id">
         <div class="page-head">
           <h3>{{ reward.title }}</h3>
           <span class="tag" :class="state(reward).style">{{ state(reward).text }}</span>
-          <button class="btn btn-small" :aria-label="`${reward.title} bearbeiten`" @click="admin.go('booster', `besondere/${reward.id}`)">Bearbeiten</button>
-          <ConfirmButton small title="Löschen" :text="`„${reward.title}“ löschen? Wer sie noch nicht abgeholt hat, bekommt nichts mehr.`" @confirm="remove(reward.id)">Löschen</ConfirmButton>
+          <button class="btn btn-small" :aria-label="`${reward.title} ${admin.can('BOOSTERS_EDIT') ? 'bearbeiten' : 'ansehen'}`" @click="admin.go('booster', `besondere/${reward.id}`)">{{ admin.can('BOOSTERS_EDIT') ? 'Bearbeiten' : 'Ansehen' }}</button>
+          <ConfirmButton v-if="admin.can('BOOSTERS_EDIT')" small title="Löschen" :text="`„${reward.title}“ löschen? Wer sie noch nicht abgeholt hat, bekommt nichts mehr.`" @confirm="remove(reward.id)">Löschen</ConfirmButton>
         </div>
         <p class="muted">{{ formatStamp(reward.startAt) }} bis {{ formatStamp(reward.endAt) }}, {{ formatNumber(claims) }}-mal abgeholt</p>
         <p>{{ [reward.credits ? `${formatNumber(reward.credits)} Credits` : '', ...reward.boosters.map(giftText)].filter(Boolean).join(' · ') }}</p>

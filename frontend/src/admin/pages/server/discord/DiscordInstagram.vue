@@ -42,18 +42,20 @@ function disconnect() {
       <h2>Account verbinden</h2>
       <p v-if="status?.account" class="muted">
         Verbunden mit <a :href="`https://www.instagram.com/${status.account}/`" target="_blank" rel="noopener noreferrer">@{{ status.account }}</a>.
-        <template v-if="!expired">Der Schlüssel gilt bis {{ formatStamp(status.expiresAt!) }}, der Server verlängert ihn vorher von selbst.</template>
+        <template v-if="!status.expiresAt">Der Schlüssel läuft nicht ab.</template>
+        <template v-else-if="!expired">Der Schlüssel gilt bis {{ formatStamp(status.expiresAt) }}{{ status.renews ? ', der Server verlängert ihn vorher von selbst.' : '. Hol dir vorher bei Meta einen neuen.' }}</template>
       </p>
       <p v-if="expired" class="error" role="alert">Der Schlüssel ist am {{ formatStamp(status!.expiresAt!) }} abgelaufen. Hol dir bei Meta einen neuen und trag ihn unten ein.</p>
       <p v-if="status && !status.account" class="muted">Instagram gibt Beiträge nur mit einem Zugangsschlüssel des eigenen Accounts heraus. Den holst du dir einmal bei Meta.</p>
       <details :open="!!status && (!status.account || expired)" class="guide">
         <summary>So bekommst du den Schlüssel</summary>
         <ol>
-          <li>Stelle deinen Instagram-Account in der App auf ein professionelles Konto um, „Creator“ oder „Business“. Das kostet nichts. Eine Facebook-Seite brauchst du nicht.</li>
-          <li>Öffne <a href="https://developers.facebook.com/apps/" target="_blank" rel="noopener noreferrer">developers.facebook.com/apps</a>, melde dich an und lege eine App an. Wähle dabei den Anwendungsfall für Instagram, bei dem es um das Verwalten von Nachrichten und Inhalten geht.</li>
-          <li>Öffne in der App den Bereich „Instagram“ und dort die Einrichtung der API mit Instagram-Anmeldung („API setup with Instagram login“).</li>
-          <li>Füge unter „Generate access tokens“ deinen Account hinzu und bestätige die Anfrage in Instagram. Klicke dann neben dem Account auf „Generate token“. Die Berechtigung „instagram_business_basic“ genügt.</li>
-          <li>Kopiere den Schlüssel und füge ihn hier ein. Eine Prüfung durch Meta ist für den eigenen Account nicht nötig.</li>
+          <li>Stelle deinen Instagram-Account in der App auf ein professionelles Konto um, „Creator“ oder „Business“. Das kostet nichts.</li>
+          <li>Öffne <a href="https://developers.facebook.com/apps/" target="_blank" rel="noopener noreferrer">developers.facebook.com/apps</a>, melde dich an und lege eine App an. Setze dabei den Haken nur beim Anwendungsfall „Messaging und Content auf Instagram verwalten“. Hast du schon eine App, füge ihn dort unter „Anwendungsfälle“ mit „Anwendungsfälle hinzufügen“ dazu. „Facebook Login“ allein genügt nicht.</li>
+          <li>Klicke bei diesem Anwendungsfall auf „Anpassen“ und öffne links „API setup with Unified login“. Ältere Apps haben dort stattdessen „API setup with Instagram login“, beides geht.</li>
+          <li>Bei „Unified login“: Klicke auf „Neue Konfiguration erstellen“ und dann auf „Mit Vorlage erstellen“. Der Schlüssel läuft damit nie ab. Erzeuge darunter den Zugriffstoken und wähle dabei nur dein Instagram-Konto aus.</li>
+          <li>Bei „Instagram login“: Füge unter „Generate access tokens“ deinen Account hinzu, bestätige die Anfrage in Instagram und klicke auf „Generate token“. Die Berechtigung „instagram_business_basic“ genügt. Meldet Meta eine fehlende Rolle, trag den Account zuerst unter „App-Rollen“ als Instagram-Tester ein und nimm die Einladung in Instagram an.</li>
+          <li>Kopiere den Schlüssel und füge ihn hier ein. Eine Prüfung durch Meta ist für den eigenen Account nicht nötig, die App darf unveröffentlicht bleiben.</li>
         </ol>
         <p class="muted">Meta benennt seine Seiten ab und zu um, die Reihenfolge bleibt meist gleich.</p>
       </details>

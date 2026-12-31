@@ -1,7 +1,7 @@
 package de.leitstellelive.admin;
 
-import static de.leitstellelive.admin.Permission.ALLIANCES;
-import static de.leitstellelive.admin.Permission.LIVE_CONTROL;
+import static de.leitstellelive.admin.Permission.ALLIANCES_EDIT;
+import static de.leitstellelive.admin.Permission.LIVE_VEHICLES;
 import static de.leitstellelive.admin.Permission.PLAYERS_EDIT;
 
 import de.leitstellelive.admin.AuditService.Target;
@@ -130,7 +130,7 @@ public class AssetController {
     }
 
     @PostMapping("/buildings")
-    @Requires({PLAYERS_EDIT, ALLIANCES})
+    @Requires({PLAYERS_EDIT, ALLIANCES_EDIT})
     Building build(@AuthenticationPrincipal SessionUser admin, @Valid @RequestBody BuildRequest body) {
         if (body.userId == null == (body.allianceId == null)) {
             throw ApiException.badRequest("Wähle einen Spieler oder einen Verbund.");
@@ -148,7 +148,7 @@ public class AssetController {
     }
 
     @PutMapping("/buildings/{id}")
-    @Requires({PLAYERS_EDIT, ALLIANCES})
+    @Requires({PLAYERS_EDIT, ALLIANCES_EDIT})
     @Transactional
     public Building configure(@AuthenticationPrincipal SessionUser admin, @PathVariable long id,
                               @Valid @RequestBody ConfigureRequest body) {
@@ -160,7 +160,7 @@ public class AssetController {
     }
 
     @PutMapping("/buildings/{id}/position")
-    @Requires({PLAYERS_EDIT, ALLIANCES})
+    @Requires({PLAYERS_EDIT, ALLIANCES_EDIT})
     Building move(@AuthenticationPrincipal SessionUser admin, @PathVariable long id,
                   @RequestBody PositionRequest body) {
         Building before = building(admin, id);
@@ -187,7 +187,7 @@ public class AssetController {
     }
 
     @DeleteMapping("/buildings/{id}")
-    @Requires({PLAYERS_EDIT, ALLIANCES})
+    @Requires({PLAYERS_EDIT, ALLIANCES_EDIT})
     @Transactional
     public void delete(@AuthenticationPrincipal SessionUser admin, @PathVariable long id) {
         Building before = building(admin, id);
@@ -255,7 +255,7 @@ public class AssetController {
 
     /** Fährt über die Straße zurück zur Wache. */
     @PostMapping("/vehicles/{id}/recall")
-    @Requires({LIVE_CONTROL, PLAYERS_EDIT})
+    @Requires({LIVE_VEHICLES, PLAYERS_EDIT})
     @Transactional
     public void recall(@AuthenticationPrincipal SessionUser admin, @PathVariable long id) {
         Vehicle before = vehicle(admin, id);
@@ -265,7 +265,7 @@ public class AssetController {
 
     /** Steht sofort wieder auf der Wache, für hängende Fahrzeuge. */
     @PostMapping("/vehicles/{id}/reset")
-    @Requires({LIVE_CONTROL, PLAYERS_EDIT})
+    @Requires({LIVE_VEHICLES, PLAYERS_EDIT})
     @Transactional
     public void reset(@AuthenticationPrincipal SessionUser admin, @PathVariable long id) {
         Vehicle before = vehicle(admin, id);
@@ -371,7 +371,7 @@ public class AssetController {
 
     /** Für Verbundsgebäude gilt das Recht an Verbünden, für andere das an Spielern. */
     private void requireRight(SessionUser admin, boolean alliance) {
-        if (!access.may(admin.role(), alliance ? ALLIANCES : PLAYERS_EDIT)) {
+        if (!access.may(admin.role(), alliance ? ALLIANCES_EDIT : PLAYERS_EDIT)) {
             throw ApiException.forbidden("Dafür fehlt dir das Recht.");
         }
     }

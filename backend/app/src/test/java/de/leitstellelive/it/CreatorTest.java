@@ -216,7 +216,7 @@ class CreatorTest extends AdminFixtures {
     @Test
     void ownersAndRights() {
         Client helper = admin(Role.MODERATOR);
-        db.sql("INSERT INTO role_permissions (role, permission) VALUES ('MODERATOR', 'CREATORS') ON CONFLICT DO NOTHING").update();
+        db.sql("INSERT INTO role_permissions (role, permission) VALUES ('MODERATOR', 'CREATORS'), ('MODERATOR', 'CREATORS_EDIT') ON CONFLICT DO NOTHING").update();
         try {
             ok(helper.get(ADMIN + "/targets?q=" + creator.name));
             assertThat(put(helper, TEAM + "/0", code("Eigen", helper.id, true, stage(1, reward(1, 0)))).status()).isEqualTo(403);
@@ -230,7 +230,7 @@ class CreatorTest extends AdminFixtures {
             assertThat(put(helper, path, code("Fest", player().id, true, stage(1, reward(1, 0)))).status()).as("bleibt beim Spieler").isEqualTo(409);
             assertThat(helper.get(path + "/players").body().at("/0/shared").asBoolean()).isTrue();
         } finally {
-            db.sql("DELETE FROM role_permissions WHERE role = 'MODERATOR' AND permission = 'CREATORS'").update();
+            db.sql("DELETE FROM role_permissions WHERE role = 'MODERATOR' AND permission LIKE 'CREATORS%'").update();
         }
     }
 

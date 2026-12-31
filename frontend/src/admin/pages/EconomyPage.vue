@@ -33,7 +33,7 @@ onMounted(async () => (data.value = await admin.attempt(adminApi.economy)))
     <div class="page-head"><PageTitle /></div>
     <TabBar :tabs="tabs" :tab="tab" @open="open($event as typeof tab)" />
     <template v-if="data">
-      <SettingsForm v-if="tab === 'einstellungen'" :settings="data.settings" :focus="rest" :save="adminApi.saveEconomy" @saved="data.settings = $event" />
+      <SettingsForm v-if="tab === 'einstellungen'" right="ECONOMY_EDIT" :settings="data.settings" :focus="rest" :save="adminApi.saveEconomy" @saved="data.settings = $event" />
       <template v-else-if="tab === 'einnahmen'">
       <p class="muted">Vergütungen für Einsätze und Transporte der letzten sieben Tage. Eine aktive Stunde ist eine Stunde, in der ein Spieler etwas verdient hat. Ränge ohne Spieler fehlen in der Liste.</p>
       <div class="scroll">

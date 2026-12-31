@@ -57,7 +57,7 @@ public class ForumAccess {
 
     boolean mayModerate(SessionUser user) {
         return user != null && user.owner() == null && (user.role() == Role.OWNER || user.role().isStaff()
-                && db.sql("SELECT EXISTS (SELECT 1 FROM role_permissions WHERE role = :role AND permission = 'MODERATION')")
+                && db.sql("SELECT EXISTS (SELECT 1 FROM role_permissions WHERE role = :role AND permission = 'MODERATION_REPORTS')")
                 .param("role", user.role().name()).query(Boolean.class).single());
     }
 

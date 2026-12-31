@@ -102,17 +102,19 @@ class OverviewController {
 
     private List<Task> tasks(SessionUser admin, Set<Permission> rights) {
         List<Task> result = new ArrayList<>();
-        if (rights.contains(Permission.MODERATION)) {
-            List<String> below = ModerationService.below(admin.role());
+        if (rights.contains(Permission.MODERATION_REPORTS)) {
             add(result, "reports", "moderation", "meldungen", "offene Meldungen", moderation.countOpen(admin.role()), Level.URGENT);
+        }
+        if (rights.contains(Permission.MODERATION_REVIEW)) {
+            List<String> below = ModerationService.below(admin.role());
             add(result, "graphics", "moderation", "grafiken", "Grafikpacks zu prüfen", gallery.countOpen(below), Level.WARN);
             add(result, "sounds", "moderation", "toene", "Soundpacks zu prüfen", sounds.countOpen(below), Level.WARN);
             add(result, "ownMissions", "moderation", "einsaetze", "eigene Einsätze zu prüfen", ownMissions.countOpen(below), Level.WARN);
         }
-        if (rights.contains(Permission.APPLICATIONS)) {
+        if (rights.contains(Permission.APPLICATIONS_DECIDE)) {
             add(result, "applications", "bewerbungen", null, "neue Bewerbungen für das Team", applications.countNew(), Level.WARN);
         }
-        if (rights.contains(Permission.TICKETS)) {
+        if (rights.contains(Permission.TICKETS_ANSWER)) {
             db.sql("""
                             SELECT count(*) FILTER (WHERE state = 'OPEN' AND assignee_id IS NULL) AS free,
                                 count(*) FILTER (WHERE assignee_id = :me AND needs_answer) AS mine,
@@ -135,12 +137,12 @@ class OverviewController {
             info(result, "deployments", "live", null, "fehlgeschlagene Team-Einsätze der letzten 7 Tage",
                     count("SELECT count(*) FROM deployments WHERE state = 'FAILED' AND run_at > now() - interval '7 days'"), Level.WARN);
         }
-        if (rights.contains(Permission.SYSTEM)) {
+        if (rights.contains(Permission.SYSTEM_JOBS)) {
             info(result, "jobs", "system", "warteschlange", "Aufgaben hängen fest",
                     count("SELECT count(*) FROM jobs WHERE run_at < now() - interval '1 minute' AND attempts > 0"), Level.URGENT);
-            if (settings.getBoolean("system.maintenance")) {
-                result.add(new Task("maintenance", "system", "wartung", "Der Wartungsmodus ist an", 1, Level.URGENT, "nur das Team kann spielen", false));
-            }
+        }
+        if (rights.contains(Permission.SYSTEM) && settings.getBoolean("system.maintenance")) {
+            result.add(new Task("maintenance", "system", "wartung", "Der Wartungsmodus ist an", 1, Level.URGENT, "nur das Team kann spielen", false));
         }
         if (admin.role() == Role.OWNER) {
             db.sql("SELECT 100 * disk_used / nullif(disk_total, 0) FROM server_samples ORDER BY at DESC LIMIT 1").query(Long.class).optional()

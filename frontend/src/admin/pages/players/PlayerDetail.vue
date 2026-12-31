@@ -32,7 +32,7 @@ const rank = computed(() => detail.value && rankAt(admin.ranks, detail.value.acc
 const some = (list?: unknown[]) => (list?.length ? ` (${formatNumber(list.length)})` : '')
 const tabs = computed(() => [
   { key: 'uebersicht', label: 'Übersicht' },
-  ...(admin.isOwner || admin.can('PLAYERS_MONEY') || admin.can('PLAYERS_LOGIN') || admin.can('PLAYERS_DELETE') ? [{ key: 'konto', label: 'Konto' }] : []),
+  ...(admin.isOwner || admin.can('PLAYERS_MONEY') || admin.can('PLAYERS_RANK') || admin.can('PLAYERS_LOGIN') || admin.can('PLAYERS_DELETE') ? [{ key: 'konto', label: 'Konto' }] : []),
   { key: 'moderation', label: `Moderation${some(detail.value?.warnings)}` },
   { key: 'gebaeude', label: 'Gebäude und Fahrzeuge' },
   { key: 'personal', label: 'Personal' },

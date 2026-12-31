@@ -48,7 +48,7 @@ const rest = (ad: AllianceAd) => Math.floor(ad.price * (ad.total - ad.sent) / ad
             <td class="num">{{ ad.sent }} / {{ ad.total }}</td>
             <td class="num">{{ formatNumber(ad.price) }}</td>
             <td>{{ AD_STATE[ad.state] }}</td>
-            <td><button v-if="ad.state === 'RUNNING'" type="button" class="btn btn-small" @click="ask(ad)">Beenden</button></td>
+            <td><button v-if="ad.state === 'RUNNING' && admin.can('ALLIANCES_EDIT')" type="button" class="btn btn-small" @click="ask(ad)">Beenden</button></td>
           </tr>
         </tbody>
       </table>

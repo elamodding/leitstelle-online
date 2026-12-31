@@ -84,6 +84,7 @@ public class EconomyController {
     }
 
     @PutMapping
+    @Requires(Permission.ECONOMY_EDIT)
     @Transactional
     public List<SettingsService.Setting> save(@AuthenticationPrincipal SessionUser admin,
                                               @RequestBody Map<String, JsonNode> values) {

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import { adminApi } from '../../api'
+import RightBox from '../../components/RightBox.vue'
 import { useAdmin } from '../../store'
 import type { TextList } from '../../types'
 import { useUnsaved } from '../../unsaved'
@@ -42,10 +43,12 @@ async function save() {
       <template v-if="list.placeholder">Jeder Eintrag braucht den Platzhalter <code>{{ list.placeholder }}</code>.</template>
       <template v-if="key.startsWith('texts.radio')">Bei mehreren Einträgen wählt das Spiel zufällig.</template>
     </p>
+    <RightBox right="CONTENT_TEXTS">
     <label class="field">{{ list.label }} <textarea v-model="text" class="input" rows="16" /></label>
     <div class="actions">
       <button class="btn btn-primary" :disabled="busy || text === original">Speichern</button>
       <button type="button" class="btn" :disabled="text === original" @click="text = original">Verwerfen</button>
     </div>
+    </RightBox>
   </form>
 </template>

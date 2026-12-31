@@ -139,6 +139,7 @@ public class TextController {
     }
 
     @PutMapping("/texts/{key}")
+    @Requires(Permission.CONTENT_TEXTS)
     @Transactional
     public List<TextList> saveTexts(@AuthenticationPrincipal SessionUser admin, @PathVariable String key,
                                     @Valid @RequestBody ValuesRequest body) {
@@ -174,6 +175,7 @@ public class TextController {
     }
 
     @PutMapping("/callsigns/{key}")
+    @Requires(Permission.CONTENT_TEXTS)
     @Transactional
     public Callsigns saveCallsigns(@AuthenticationPrincipal SessionUser admin, @PathVariable String key,
                                    @Valid @RequestBody PatternsRequest body) {
@@ -189,6 +191,7 @@ public class TextController {
 
     /** Vergibt die von selbst vergebenen Funkrufnamen aller Spieler nach den heutigen Regeln neu. Eigene Namen bleiben. */
     @PostMapping("/callsigns/renumber")
+    @Requires(Permission.CONTENT_TEXTS)
     Renumbered renumber(@AuthenticationPrincipal SessionUser admin) {
         int changed = vehicles.renumberAll();
         tx.executeWithoutResult(status -> audit.log(admin, "Funkrufnamen neu vergeben", new Target("callsigns", "all", "alle Spieler"), null, null,
@@ -202,6 +205,7 @@ public class TextController {
     }
 
     @PostMapping(value = "/icons", consumes = {MediaType.IMAGE_PNG_VALUE, MediaType.IMAGE_JPEG_VALUE})
+    @Requires(Permission.CONTENT_TEXTS)
     @Transactional
     public List<IconService.Icon> upload(@AuthenticationPrincipal SessionUser admin, @RequestParam String name,
                                          @RequestBody byte[] image) {
@@ -215,6 +219,7 @@ public class TextController {
     }
 
     @DeleteMapping("/icons/{id}")
+    @Requires(Permission.CONTENT_TEXTS)
     @Transactional
     public List<IconService.Icon> deleteIcon(@AuthenticationPrincipal SessionUser admin, @PathVariable long id) {
         audit.log(admin, "Symbol gelöscht", new Target("icon", id, icons.delete(id)), null);

@@ -1,6 +1,6 @@
 package de.leitstellelive.admin;
 
-import static de.leitstellelive.admin.Permission.LIVE_CONTROL;
+import static de.leitstellelive.admin.Permission.LIVE_STAGING;
 import static de.leitstellelive.admin.Permission.LIVE_VIEW;
 
 import de.leitstellelive.admin.AuditService.Target;
@@ -73,7 +73,7 @@ class StagingAdminController {
     }
 
     @PostMapping("/staging")
-    @Requires(LIVE_CONTROL)
+    @Requires(LIVE_STAGING)
     Area create(@AuthenticationPrincipal SessionUser admin, @Valid @RequestBody CreateRequest body) {
         Area area = staging.createGlobal(body.name, body.position, body.missionId);
         audit.log(admin, "Globalen Bereitstellungsraum eingerichtet", target(area), body);
@@ -81,7 +81,7 @@ class StagingAdminController {
     }
 
     @PutMapping("/staging/{id}")
-    @Requires(LIVE_CONTROL)
+    @Requires(LIVE_STAGING)
     void edit(@AuthenticationPrincipal SessionUser admin, @PathVariable long id, @Valid @RequestBody EditRequest body) {
         Area before = find(id);
         staging.editGlobal(id, body.name, body.keep);
@@ -89,7 +89,7 @@ class StagingAdminController {
     }
 
     @DeleteMapping("/staging/{id}")
-    @Requires(LIVE_CONTROL)
+    @Requires(LIVE_STAGING)
     void dissolve(@AuthenticationPrincipal SessionUser admin, @PathVariable long id) {
         Area before = find(id);
         staging.dissolveGlobal(id);
@@ -97,7 +97,7 @@ class StagingAdminController {
     }
 
     @PutMapping("/missions/{id}/staging")
-    @Requires(LIVE_CONTROL)
+    @Requires(LIVE_STAGING)
     void assign(@AuthenticationPrincipal SessionUser admin, @PathVariable long id, @RequestBody AssignRequest body) {
         String name = body.stagingId == null ? null : find(body.stagingId).name();
         staging.assign(id, body.stagingId);

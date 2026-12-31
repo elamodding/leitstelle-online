@@ -22,9 +22,9 @@ async function remove() {
 <template>
   <div class="boxes">
     <MoneyForm v-if="admin.can('PLAYERS_MONEY') && !account.social" :account="account" @changed="emit('changed')" />
-    <RankForm v-if="admin.can('PLAYERS_MONEY')" :account="account" @changed="emit('changed')" />
+    <RankForm v-if="admin.can('PLAYERS_RANK')" :account="account" @changed="emit('changed')" />
     <LoginForm v-if="admin.can('PLAYERS_LOGIN') || admin.isOwner" :account="account" @changed="emit('changed')" />
-    <SocialForm v-if="admin.can('PLAYERS_MONEY')" :account="account" @changed="emit('changed')" />
+    <SocialForm v-if="admin.can('PLAYERS_RANK')" :account="account" @changed="emit('changed')" />
     <section v-if="admin.can('PLAYERS_DELETE') && account.id !== admin.session?.id" class="box">
       <h2>Konto löschen</h2>
       <p class="muted">Endgültig, mit allen Gebäuden, Fahrzeugen und Daten.</p>

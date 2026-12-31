@@ -4,6 +4,7 @@ import type { GameEvent } from '@/lib/types'
 import { adminApi } from '../../api'
 import AreaMap from '../../components/AreaMap.vue'
 import PageTitle from '../../components/PageTitle.vue'
+import RightBox from '../../components/RightBox.vue'
 import { ORG_LABEL } from '../../content-labels'
 import { fromLocalInput, toLocalInput } from '../../dates'
 import { THEME_LABEL } from '../../labels'
@@ -64,6 +65,7 @@ async function save() {
       
       <PageTitle :title="event ? event.name : 'Neues Event'" />
     </div>
+    <RightBox right="EVENTS_EDIT">
     <div class="box">
       <div class="fields">
         <label class="field">Name <input v-model="form.name" class="input" maxlength="60" required /></label>
@@ -109,9 +111,10 @@ async function save() {
       <p class="muted">Zusätzliche und bevorzugte Einsätze bekommen dann nur Wachen im Gebiet. Zuschlag, Rabatt und Belohnung gelten überall.</p>
       <AreaMap v-if="form.regional" v-model="form.area" />
     </section>
+    </RightBox>
     <div class="actions">
-      <button class="btn btn-primary" :disabled="busy || (form.regional && form.area.length < 3)">Event speichern</button>
-      <button type="button" class="btn" @click="admin.go('events')">Abbrechen</button>
+      <button v-if="admin.can('EVENTS_EDIT')" class="btn btn-primary" :disabled="busy || (form.regional && form.area.length < 3)">Event speichern</button>
+      <button type="button" class="btn" @click="admin.go('events')">{{ admin.can('EVENTS_EDIT') ? 'Abbrechen' : 'Zurück' }}</button>
     </div>
   </form>
 </template>

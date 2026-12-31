@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.127.0
+
+Die Rechte im Team lassen sich viel genauer vergeben, und Teamkonten kann der Owner jetzt direkt löschen.
+
+Stand 2026-12-31.
+
+### Für das Team
+
+- **Rechte genauer vergeben:** Aus 24 Rechten sind 62 geworden. In fast jedem Bereich darf ein Rang jetzt entweder nur ansehen oder auch einzelne Dinge ändern. Im Live-Leitstand gibt es zum Beispiel eigene Rechte fürs Ansehen, für das Erstellen von Einsätzen, das Ändern laufender Einsätze, das Beenden, das Zurückholen von Fahrzeugen und die Bereitstellungsräume
+- **Übersichtlich sortiert:** Unter „Team und Rechte“ stehen die Rechte nach Bereichen geordnet, vom Live-Leitstand bis zur Sicherheit. Unter jedem Recht steht, was es erlaubt. Mit „Alle“, „Nur ansehen“ und „Keine“ stellst du einen ganzen Bereich auf einmal ein
+- **Ansehen kommt von selbst dazu:** Wer etwas ändern darf, darf es auch sehen. Setzt du den Haken beim Ändern, kommt der fürs Ansehen mit
+- **Nur zum Ansehen:** Fehlt dir das Recht zum Ändern, siehst du die Seite trotzdem. Knöpfe und Felder sind dann gesperrt oder ausgeblendet, und ein Hinweis nennt den Grund
+- **Es bleibt, wie es war:** Jeder Rang behält beim Update alles, was er bisher durfte. Weniger darf er erst, wenn der Owner das einstellt
+- **Teamkonten löschen:** Der Owner findet unter „Team und Rechte“ bei jedem Mitglied den Knopf „Konto löschen“. Das Konto ist danach mit allen Gebäuden und Fahrzeugen endgültig weg. Soll jemand nur aus dem Team und weiterspielen, wählst du beim Rang „Spieler (aus dem Team)“
+- **Instagram auch mit neuen Apps verbinden:** Meta gibt neuen Apps andere Zugangsschlüssel als früher, sie entstehen über „Unified login“. Das Spiel nimmt jetzt beide Arten an. Ein Schlüssel der neuen Art läuft meist nie ab, das steht dann auch auf der Seite. Die Anleitung unter „Server und KI“ → „Discord“ → „Instagram“ erklärt beide Wege
+
 ## 0.126.0
 
 Beendete Einsätze und alte Buchungen werden nach 12 Monaten gelöscht, und das Team bekommt auf Discord einen eigenen Bereich.

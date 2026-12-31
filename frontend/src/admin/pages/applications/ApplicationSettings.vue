@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { adminApi } from '../../api'
 import SaveBar from '../../components/SaveBar.vue'
+import RightBox from '../../components/RightBox.vue'
 import { useAdmin } from '../../store'
 import type { ApplicationForm } from '../../types'
 import { useUnsaved } from '../../unsaved'
@@ -33,6 +34,7 @@ async function save() {
 
 <template>
   <form class="settings" @submit.prevent="save">
+    <RightBox right="APPLICATIONS_FORM">
     <section class="box">
       <h2>Allgemein</h2>
       <label class="check"><input v-model="draft.open" type="checkbox" /> Spieler können sich bewerben</label>
@@ -74,6 +76,7 @@ async function save() {
       <p class="muted">Frag nur, was ihr für die Entscheidung braucht. Nach Gesundheit, Religion, Adresse oder Geburtsdatum solltet ihr nicht fragen.</p>
     </section>
     <SaveBar :changed="changed" :busy="busy" :problem="problem" @discard="draft = copy(form)" />
+    </RightBox>
   </form>
 </template>
 

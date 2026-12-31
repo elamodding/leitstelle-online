@@ -12,6 +12,7 @@ import { adminApi } from '../api'
 import ConfirmButton from '../components/ConfirmButton.vue'
 import HelpNote from '../components/HelpNote.vue'
 import PageTitle from '../components/PageTitle.vue'
+import RightBox from '../components/RightBox.vue'
 import { useAdmin } from '../store'
 import type { HolidayOverview, HolidayPlan, HolidayRow } from '../types'
 import { trackProblem } from '../quests'
@@ -65,6 +66,7 @@ function setDay(plan: HolidayPlan, key: 'from' | 'to', month: number, day: numbe
         <span v-else-if="!row.plan.enabled" class="state">Aus</span>
       </summary>
       <form v-if="plans[row.key]" @submit.prevent="send(row, `${row.name} gespeichert`, () => adminApi.saveHoliday(row.key, plans[row.key]!))">
+        <RightBox right="BOOSTERS_EDIT">
         <div v-if="plans[row.key]!.decoration" class="preview"><ChristmasTrim v-if="row.key === 'CHRISTMAS'" /><HolidayTrim v-else :holiday="row.key" /></div>
         <p v-if="row.stats" class="muted">Zurzeit: {{ formatNumber(row.stats.players) }} Spieler, {{ formatNumber(row.stats.done) }} von {{ formatNumber(row.stats.quests) }} Missionen geschafft, {{ formatNumber(row.stats.claimed) }} abgeholt</p>
         <div class="fields">
@@ -102,6 +104,7 @@ function setDay(plan: HolidayPlan, key: 'from' | 'to', month: number, day: numbe
           <ConfirmButton title="Zurücksetzen" :text="`${row.name} mit Zeitraum, Gestaltung und Missionen auf die Vorgabe des Spiels zurücksetzen?`" :disabled="busy || !row.changed" @confirm="send(row, `${row.name} zurückgesetzt`, () => adminApi.resetHoliday(row.key))">Auf Vorgabe zurücksetzen</ConfirmButton>
           <span v-if="trackProblem(plans[row.key]!.quests, row.key)" class="muted" role="status">{{ trackProblem(plans[row.key]!.quests, row.key) }}</span>
         </div>
+        </RightBox>
       </form>
     </details>
   </section>

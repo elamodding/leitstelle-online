@@ -5,9 +5,12 @@ import de.leitstellelive.missions.GlobalMissions;
 import static de.leitstellelive.admin.Permission.ALLIANCES;
 import static de.leitstellelive.admin.Permission.BOOSTERS;
 import static de.leitstellelive.admin.Permission.BULK;
-import static de.leitstellelive.admin.Permission.CREATORS;
 import static de.leitstellelive.admin.Permission.CONTENT;
+import static de.leitstellelive.admin.Permission.CREATORS;
 import static de.leitstellelive.admin.Permission.LIVE_CONTROL;
+import static de.leitstellelive.admin.Permission.LIVE_CREATE;
+import static de.leitstellelive.admin.Permission.LIVE_FINISH;
+import static de.leitstellelive.admin.Permission.LIVE_STAGING;
 import static de.leitstellelive.admin.Permission.LIVE_VIEW;
 import static de.leitstellelive.admin.Permission.PLAYERS_EDIT;
 import static de.leitstellelive.admin.Permission.PLAYERS_VIEW;
@@ -129,10 +132,11 @@ public class LiveController {
     private final AuditService audit;
     private final JdbcClient db;
     private final TransactionTemplate tx;
+    private final AdminAccess access;
 
     LiveController(AdminLive live, MissionControl control, MissionDevelopment development, Deployments deployments, GlobalMissions globals, GameSettings settings,
                    ContentService content, Catalog catalog, AuditService audit, JdbcClient db,
-                   TransactionTemplate tx) {
+                   TransactionTemplate tx, AdminAccess access) {
         this.live = live;
         this.control = control;
         this.development = development;
@@ -144,6 +148,7 @@ public class LiveController {
         this.audit = audit;
         this.db = db;
         this.tx = tx;
+        this.access = access;
     }
 
     /** Anfangszustand, danach folgen Änderungen über {@code /topic/admin}. */
@@ -168,7 +173,7 @@ public class LiveController {
 
     /** Spieler und Verbünde für Auswahlfelder. */
     @GetMapping("/targets")
-    @Requires({LIVE_CONTROL, PLAYERS_EDIT, ALLIANCES, BULK, BOOSTERS, CREATORS})
+    @Requires({LIVE_VIEW, PLAYERS_EDIT, ALLIANCES, BULK, BOOSTERS, CREATORS})
     Targets targets(@RequestParam String q) {
         String query = q.trim().toLowerCase();
         return new Targets(named("SELECT id, name FROM users WHERE session_owner_id IS NULL AND strpos(lower(name), :q) > 0 "
@@ -188,8 +193,11 @@ public class LiveController {
     }
 
     @PostMapping("/deployments")
-    @Requires(LIVE_CONTROL)
+    @Requires(LIVE_CREATE)
     Map<String, Long> deploy(@AuthenticationPrincipal SessionUser admin, @Valid @RequestBody DeployRequest body) {
+        if ((body.staging != null || body.stagingId != null) && !access.may(admin.role(), LIVE_STAGING)) {
+            throw ApiException.forbidden("Für Bereitstellungsräume fehlt dir das Recht. Wähle „Ohne Bereitstellungsraum“.");
+        }
         if (body.at != null && body.at.isAfter(Instant.now().plus(Duration.ofDays(90)))) {
             throw ApiException.badRequest("Plane höchstens 90 Tage im Voraus.");
         }
@@ -222,7 +230,7 @@ public class LiveController {
     }
 
     @DeleteMapping("/deployments/{id}")
-    @Requires(LIVE_CONTROL)
+    @Requires(LIVE_CREATE)
     @Transactional
     public void cancel(@AuthenticationPrincipal SessionUser admin, @PathVariable long id) {
         deployments.cancel(id);
@@ -278,7 +286,7 @@ public class LiveController {
     }
 
     @PostMapping("/missions/{id}/finish")
-    @Requires(LIVE_CONTROL)
+    @Requires(LIVE_FINISH)
     @Transactional
     public void finish(@AuthenticationPrincipal SessionUser admin, @PathVariable long id,
                        @RequestBody FinishRequest body) {
@@ -289,7 +297,7 @@ public class LiveController {
     }
 
     @DeleteMapping("/missions/{id}")
-    @Requires(LIVE_CONTROL)
+    @Requires(LIVE_FINISH)
     @Transactional
     public void delete(@AuthenticationPrincipal SessionUser admin, @PathVariable long id) {
         MissionControl.Detail before = control.detail(id);

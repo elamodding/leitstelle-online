@@ -52,25 +52,32 @@ In beiden Fällen enden alle Sitzungen des Kontos. Beim nächsten Besuch wird di
 Der Owner hat immer alle Rechte. Name, Farbe und Rechte der anderen Teamränge ändert nur der Owner („Team und Rechte“, Abschnitt
 „Teamränge und Rechte“). Neue Rechte melden alle Mitglieder des Rangs ab, ein neuer Name nicht.
 
+Die 62 Rechte stehen dort nach Bereichen geordnet. Das erste eines Bereichs erlaubt nur das Ansehen, die eingerückten darunter das Ändern. Setzt
+du einen Haken beim Ändern, kommt der fürs Ansehen von selbst dazu. „Alle“, „Nur ansehen“ und „Keine“ stellen einen ganzen Bereich ein. Wem das
+Recht zum Ändern fehlt, der sieht die Seite, Knöpfe und Felder sind gesperrt oder ausgeblendet.
+
+**Teamkonto löschen:** unter „Mitglieder“ mit „Konto löschen“. Zur Bestätigung tippst du den Namen ein, danach ist das Konto mit allen Gebäuden,
+Fahrzeugen und Daten endgültig weg. Soll jemand nur das Team verlassen, wähle beim Teamrang „Spieler (aus dem Team)“. Wer einen Verbund mit weiteren
+Mitgliedern leitet, muss die Leitung vorher abgeben. Das eigene Konto lässt sich hier nicht löschen.
+
 Die 18 Ränge vom höchsten zum niedrigsten, mit den Rechten nach der Installation bzw. dem Update:
 
 | Rang | Rechte zu Beginn |
 |---|---|
-| Owner | alle |
-| Co-Owner, Admin-Leitung | wie Admin, dazu „System“ |
+| Owner, Co-Owner, Admin-Leitung | alle |
 | Admin | siehe Tabelle unten |
-| Entwicklung | Dashboard, Leitstand ansehen, Inhalte, System, Audit-Log |
-| Moderations-Leitung | wie Senior-Moderator, dazu Ankündigungen, Sicherheit, Audit-Log |
-| Senior-Moderator | wie Moderator, dazu Verbünde |
+| Entwicklung | Übersicht, Audit-Log, Live-Leitstand ansehen, alles zu Inhalten, alles zum System |
+| Moderations-Leitung | wie Senior-Moderator, dazu alles zu Kommunikation, Sicherheit und Bewerbungen, Audit-Log |
+| Senior-Moderator | wie Moderator, dazu alles zu Verbünden |
 | Moderator | siehe Tabelle unten |
-| Test-Moderator | Dashboard, Spieler ansehen, Meldungen bearbeiten |
-| Support-Leitung | wie Supporter, dazu sperren und stummschalten, Meldungen, Verbünde |
+| Test-Moderator | Übersicht, Spieler ansehen, alles zur Moderation |
+| Support-Leitung | wie Supporter, dazu Spielern schreiben, sperren und stummschalten, alles zu Moderation, Verbünden und Bewerbungen |
 | Senior-Supporter, Supporter | siehe Tabelle unten, Spalte Supporter |
-| Test-Supporter | Dashboard, Spieler ansehen, Tickets |
-| Community-Leitung | Dashboard, Spieler ansehen, Ankündigungen, Tickets, Events, Booster |
-| Eventteam | Dashboard, Leitstand ansehen und steuern, Events, Booster |
-| Content-Leitung | Dashboard, Inhalte, Wirtschaft, Events, Booster |
-| Content-Team, Grafikteam | Dashboard, Inhalte |
+| Test-Supporter | Übersicht, Spieler ansehen, Tickets lesen und bearbeiten |
+| Community-Leitung | Übersicht, Spieler ansehen, Tickets lesen und bearbeiten, alles zu Kommunikation, Bewerbungen, Events, Boostern und Belohnungen |
+| Eventteam | Übersicht, alles im Live-Leitstand, alles zu Events, Boostern und Belohnungen |
+| Content-Leitung | Übersicht, Statistiken, alles zu Inhalten, Events, Wirtschaft, Boostern, Belohnungen und Bewerbungen |
+| Content-Team, Grafikteam | Übersicht, alles zu Inhalten |
 
 Die Ränge sind nach Bereichen geordnet: Leitung und Administration, Technik, Moderation, Support, Community, Inhalte. In jedem Bereich
 steht die Leitung oben und der Einstieg unten.
@@ -79,28 +86,78 @@ Die Ränge mit vielen Rechten im Einzelnen:
 
 | Recht | Admin | Moderator | Content-Team | Supporter |
 |---|---|---|---|---|
-| Übersicht und Systemzustand ansehen | ja | ja | ja | ja |
-| Statistiken ansehen, ab Werk auch die Content-Leitung | ja | | | |
-| Live-Leitstand ansehen | ja | ja | | ja |
-| Einsätze erzeugen und steuern, Fahrzeuge zurückholen | ja | | | |
-| Spieler ansehen | ja | ja | | ja |
-| Gebäude, Fahrzeuge, Personal und Verbund von Spielern ändern | ja | | | |
-| Credits ändern | ja | | | |
-| Sperren, stummschalten, Notizen und Nachrichten | ja | ja | | |
-| Name, E-Mail-Adresse und Passwort ändern | ja | | | |
-| Konten löschen | ja | | | |
-| Massenaktionen | ja | | | |
-| Verbünde verwalten | ja | | | |
-| Inhalte, Texte, Funkrufnamen und Symbole bearbeiten | ja | | ja | |
-| Wirtschaft einstellen und auswerten | ja | | | |
-| Events planen, Booster vergeben | ja | | | |
-| Meldungen bearbeiten, verwarnen, stummschalten, bis 30 Tage sperren | ja | ja | | |
-| Ankündigungen, Neuigkeiten und Rundnachrichten | ja | | | |
-| Tickets bearbeiten | ja | ja | | ja |
-| Bewerbungen lesen und entscheiden, auch die Leitungen von Moderation, Support, Community und Inhalten | ja | | | |
-| Auffälligkeiten, Anmeldungen und IP-Sperren | ja | | | |
-| Wartung, Spieleinstellungen, Warteschlange und Backups | | | | |
+| **Überblick** | | | | |
+| Übersicht ansehen | ja | ja | ja | ja |
+| Statistiken ansehen | ja | | | |
 | Audit-Log ansehen | ja | | | |
+| **Live-Leitstand** | | | | |
+| Live-Leitstand ansehen | ja | ja | | ja |
+| Einsätze erstellen | ja | | | |
+| Laufende Einsätze ändern | ja | | | |
+| Einsätze beenden und löschen | ja | | | |
+| Fahrzeuge zurückholen | ja | | | |
+| Bereitstellungsräume verwalten | ja | | | |
+| **Spieler** | | | | |
+| Spieler ansehen | ja | ja | | ja |
+| Spielern schreiben | ja | ja | | |
+| Sperren und stummschalten | ja | ja | | |
+| Gebäude, Fahrzeuge und Personal ändern | ja | | | |
+| Credits ändern | ja | | | |
+| Rangpunkte und Social-Media-Status ändern | ja | | | |
+| Zugangsdaten ändern | ja | | | |
+| Konten löschen | ja | | | |
+| Massenaktionen ausführen | ja | | | |
+| **Verbünde** | | | | |
+| Verbünde ansehen | ja | | | |
+| Verbünde anlegen und bearbeiten | ja | | | |
+| Mitglieder verwalten | ja | | | |
+| Kasse und Projekte ändern | ja | | | |
+| Verbünde zusammenlegen und auflösen | ja | | | |
+| **Moderation** | | | | |
+| Moderation ansehen | ja | ja | | |
+| Meldungen bearbeiten | ja | ja | | |
+| Grafiken, Töne und Einsätze prüfen | ja | ja | | |
+| Wortfilter ändern | ja | ja | | |
+| **Tickets und Bewerbungen** | | | | |
+| Tickets lesen | ja | ja | | ja |
+| Tickets bearbeiten | ja | ja | | ja |
+| Antwortvorlagen ändern | ja | | | |
+| Bewerbungen lesen | ja | | | |
+| Bewerbungen entscheiden | ja | | | |
+| Bewerbungsformular ändern | ja | | | |
+| **Kommunikation** | | | | |
+| Kommunikation ansehen | ja | | | |
+| Ankündigungen und Pop-ups | ja | | | |
+| Nachrichten an viele Spieler | ja | | | |
+| Neuigkeiten und News-Website | ja | | | |
+| Newsletter | ja | | | |
+| Forum einrichten | ja | | | |
+| Wiki bearbeiten | ja | | | |
+| **Spielinhalte und Events** | | | | |
+| Inhalte ansehen | ja | | ja | |
+| Inhalte bearbeiten | ja | | ja | |
+| Texte, Funkrufnamen und Symbole | ja | | ja | |
+| Video-Fenster verwalten | ja | | ja | |
+| Globale Schulen verwalten | ja | | ja | |
+| Events ansehen | ja | | | |
+| Events planen | ja | | | |
+| **Wirtschaft und Belohnungen** | | | | |
+| Wirtschaft und Ränge ansehen | ja | | | |
+| Preise und Vergütung ändern | ja | | | |
+| Ränge der Spieler ändern | ja | | | |
+| Belohnungen ansehen | ja | | | |
+| Booster und Auszeichnungen vergeben | ja | | | |
+| Belohnungen einstellen | ja | | | |
+| Creator-Codes ansehen | ja | | | |
+| Creator-Codes verwalten | ja | | | |
+| **Sicherheit und System** | | | | |
+| Sicherheit ansehen | ja | | | |
+| Adressen sperren | ja | | | |
+| System ansehen | | | | |
+| Spieleinstellungen ändern | | | | |
+| Wartungsmodus schalten | | | | |
+| Warteschlange neu starten | | | | |
+| Backups erstellen | | | | |
 
 Nur der Owner: Audit-Log leeren, Ränge vergeben, Rechte ändern, zweiten Faktor zurücksetzen, Seite „Team und Rechte“, Backup
 wiederherstellen, Straßendaten neu importieren. Die Seite „System“ haben nach der Installation Owner, Co-Owner, Admin-Leitung und Entwicklung.
@@ -116,31 +173,31 @@ Nach dem Wiedereinschalten sehen Spieler die Schilder im Verbund, sobald sie neu
 
 | Seite | Recht | Aufgaben |
 |---|---|---|
-| Übersicht | Dashboard | Was zu erledigen ist, Termine, Kennzahlen, Verläufe, Systemzustand |
-| Statistiken | Statistiken | Zehn Themen mit Kennzahlen, Diagrammen und Tabellen |
-| Live-Leitstand | Leitstand ansehen | Lage aller Spieler, Einsätze erzeugen und steuern |
+| Übersicht | Übersicht ansehen | Was zu erledigen ist, Termine, Kennzahlen, Verläufe, Systemzustand |
+| Statistiken | Statistiken ansehen | Zehn Themen mit Kennzahlen, Diagrammen und Tabellen |
+| Live-Leitstand | Live-Leitstand ansehen | Lage aller Spieler, Einsätze erzeugen und steuern |
 | Spieler | Spieler ansehen | Suche, Spielerakte, Eingriffe |
-| Verbünde | Verbünde verwalten | Profil, Mitglieder, Kasse, Zusammenlegen, Auflösen |
-| Massenaktionen | Massenaktionen | Credits, Ausbildung oder Nachricht für viele, offene Einsätze beenden, alle Fahrzeuge auf Status 2 |
-| Inhalte | Inhalte bearbeiten | Einsatzvorlagen, Fahrzeug-, Gebäude- und Lehrgangstypen |
-| Texte und Symbole | Inhalte bearbeiten | Textbausteine, Funkrufnamen, eigene Symbole, Video-Fenster |
-| Wirtschaft | Wirtschaft | Preise und Vergütung, Auswertung |
-| Ränge | Wirtschaft | Ränge der Spieler, Schwellen und Prämien |
-| Events | Events | zeitlich begrenzte Aktionen |
-| Auszeichnungen | Booster | Ziele und Credits, Verleihen von Hand |
-| Booster und Belohnungen | Booster | Booster vergeben, besondere Belohnungen planen |
-| Moderation | Meldungen bearbeiten | gemeldete Nachrichten und Profile, Wortfilter |
-| Kommunikation | Ankündigungen | Banner, Pop-ups, Neuigkeiten, Nachrichten an viele |
-| Tickets | Tickets | Anfragen der Spieler |
-| Bewerbungen | Bewerbungen | Wer ins Team möchte, Formular mit Posten und Fragen |
-| Sicherheit | Auffälligkeiten | Auffälligkeiten, Adressen, Anmeldungen, IP-Sperren |
-| System | Wartung | Wartung, Warteschlange, Backups, Spieleinstellungen |
+| Verbünde | Verbünde ansehen | Profil, Mitglieder, Kasse, Zusammenlegen, Auflösen |
+| Massenaktionen | Massenaktionen ausführen | Credits, Ausbildung oder Nachricht für viele, offene Einsätze beenden, alle Fahrzeuge auf Status 2 |
+| Inhalte | Inhalte ansehen | Einsatzvorlagen, Fahrzeug-, Gebäude- und Lehrgangstypen |
+| Texte und Symbole | Inhalte ansehen | Textbausteine, Funkrufnamen, eigene Symbole, Video-Fenster |
+| Wirtschaft | Wirtschaft und Ränge ansehen | Preise und Vergütung, Auswertung |
+| Ränge | Wirtschaft und Ränge ansehen | Ränge der Spieler, Schwellen und Prämien |
+| Events | Events ansehen | zeitlich begrenzte Aktionen |
+| Auszeichnungen | Belohnungen ansehen | Ziele und Credits, Verleihen von Hand |
+| Booster und Belohnungen | Belohnungen ansehen | Booster vergeben, besondere Belohnungen planen |
+| Moderation | Moderation ansehen | gemeldete Nachrichten und Profile, Wortfilter |
+| Kommunikation | Kommunikation ansehen | Banner, Pop-ups, Neuigkeiten, Nachrichten an viele |
+| Tickets | Tickets lesen | Anfragen der Spieler |
+| Bewerbungen | Bewerbungen lesen | Wer ins Team möchte, Formular mit Posten und Fragen |
+| Sicherheit | Sicherheit ansehen | Auffälligkeiten, Adressen, Anmeldungen, IP-Sperren |
+| System | System ansehen | Wartung, Warteschlange, Backups, Spieleinstellungen |
 | Server und KI | nur Owner | KI, Discord-Bot, E-Mail, Anmeldung, Dienste, Auslastung, Updates, Domain, Speicher, Straßendaten, Protokolle |
 | Spendenseite | nur Owner | Text, Wege zum Spenden, Empfänger und Ziel der Spendenseite |
 | Audit-Log | Audit-Log ansehen | Nachvollziehen aller Änderungen |
 | Team und Rechte | nur Owner | Teamkonten, Teamränge, Rechte, zweiter Faktor |
 
-Die Navigation zeigt nur Seiten, für die das Recht vorliegt.
+Genannt ist das Recht, mit dem sich die Seite öffnet. Die Navigation zeigt nur Seiten, für die es vorliegt.
 
 - **Gruppen:** Überblick, Spieler, Spielinhalte, Wirtschaft und Belohnungen, Betrieb. Ein Klick auf den Namen klappt eine Gruppe zu, das merkt
   sich der Browser. Auf dem Handy öffnet der Knopf oben links das Menü
@@ -171,7 +228,7 @@ Die Navigation zeigt nur Seiten, für die das Recht vorliegt.
 
 ## Statistiken
 
-Eigenes Recht „Statistiken …“. Nach dem Update haben es alle Ränge, die schon „Wirtschaft“ hatten.
+Eigenes Recht „Statistiken ansehen“.
 Manches braucht ein weiteres Recht: Namen und Listen einzelner Spieler das Recht, Spieler anzusehen, das Thema „Support und Team“ das Protokoll, das Thema „Server“ die
 Systemeinstellungen.
 
@@ -343,7 +400,7 @@ Einschränkungen:
 
 ### Social-Media-Account
 
-Für Accounts, mit denen Videos und Bilder entstehen (Recht `PLAYERS_MONEY`, beim Spieler unter „Konto“). Unbegrenzt Geld bei gleichbleibendem
+Für Accounts, mit denen Videos und Bilder entstehen (Recht „Rangpunkte und Social-Media-Status ändern“, beim Spieler unter „Konto“). Unbegrenzt Geld bei gleichbleibendem
 Guthaben, kein Verbund, keine Statistik. Bei globalen Einsätzen kann so ein Account nur zusehen. Unter „Sitzung“ im Spiel wählt so ein Account einen anderen Spieler und spielt mit einer Kopie von dessen Wachen.
 Das Original bekommt nur eine Nachricht ins Postfach. „Status entfernen“ beendet eine laufende Sitzung und löscht die Kopie.
 
@@ -398,7 +455,7 @@ dazukommen, bleiben offen.
 **Alle Fahrzeuge auf Status 2** stellt jedes Fahrzeug sofort auf seine Wache, auch von der Fahrt, vom Einsatz, vom Krankenhaus, vom Lehrgang und
 aus dem Bereitstellungsraum. Vorgemerkte Folgeeinsätze entfallen, Personen an Bord gelten als übergeben. Die Einsätze bleiben offen und brauchen
 neue Fahrzeuge. Auf Status 6 bleibt, was nicht ausrücken kann: außer Dienst, außerhalb der Dienstzeit, im Umbau oder ohne genug Personal.
-Für einen Spieler geht es auch auf seiner Seite unter „Gebäude und Fahrzeuge“ mit dem Knopf „Alle Fahrzeuge auf Status 2“. Beides braucht das Recht „Massenaktionen“.
+Für einen Spieler geht es auch auf seiner Seite unter „Gebäude und Fahrzeuge“ mit dem Knopf „Alle Fahrzeuge auf Status 2“. Beides braucht das Recht „Massenaktionen ausführen“.
 
 ## Inhalte
 
@@ -606,7 +663,7 @@ Booster und auf Wunsch ein eigener Text. Dazu kommen die Zahl je Spieler und der
 
 ## Auszeichnungen
 
-Die Seite „Auszeichnungen“ (Recht „Booster“) zeigt alle Auszeichnungen mit Ziel, Credits und Zahl der Inhaber. Das Spiel verleiht sie alle paar Minuten von selbst. Je Auszeichnung wählst du Form, Metall, Bild in der
+Die Seite „Auszeichnungen“ (Recht „Belohnungen ansehen“) zeigt alle Auszeichnungen mit Ziel, Credits und Zahl der Inhaber. Das Spiel verleiht sie alle paar Minuten von selbst. Je Auszeichnung wählst du Form, Metall, Bild in der
 Mitte sowie Farbe von Band und Streifen. Bei „Eigene Einsätze“ grenzt du auf Wunsch nach Organisation und nach Wörtern im Stichwort ein: „bahn“ findet Wörter, die so beginnen, „*bahn“ auch mitten im
 Wort, „=eis“ nur das ganze Wort. Höchstens 800 Auszeichnungen sind möglich. Änderst du ein Ziel, behalten
 Spieler, was sie schon haben. Von Hand verleihst du sie in der Spielerakte unter „Auszeichnungen“. Dort nimmst du sie auch wieder, die Credits behält der Spieler und von selbst kommt sie nicht zurück. Termine, Umfragen und Forum eines Verbunds siehst du beim Verbund und kannst dort einzelne
@@ -766,7 +823,7 @@ Reiter „Meldungen“ (älteste zuerst), „Grafiken“ und „Wortfilter“.
    ein Ende wählen, höchstens 30 Tage
 5. „Meldung erledigen“ bzw. „Maßnahme verhängen“
 
-Längere oder dauerhafte Sperren setzt man in der Spielerakte (Recht „Sperren“). Eine bestehende längere Frist
+Längere oder dauerhafte Sperren setzt man in der Spielerakte (Recht „Sperren und stummschalten“). Eine bestehende längere Frist
 wird nicht verkürzt, ihr Grund bleibt. Der Rangschutz gilt: Meldungen gegen ein Teammitglied sehen und bearbeiten
 nur höhere Ränge, über sich selbst entscheidet niemand.
 
@@ -820,7 +877,7 @@ Spieler bauen eigene Einsätze und reichen sie für die Galerie ein. Entwürfe u
 
 Nicht freigeben: echte Namen und Adressen, abgeschriebene Texte, Beleidigendes, Einsätze ohne erkennbaren Sinn. Die Vergütung rechnet das Spiel aus, nur das Team kann sie ändern.
 
-Unter „Galerie“ stehen alle freigegebenen Einsätze. „Ins Spiel übernehmen“ legt einen Einsatz für alle Spieler unter „Inhalte“ an. Der Knopf erscheint nur mit dem Recht „Inhalte“ und wenn der Spieler
+Unter „Galerie“ stehen alle freigegebenen Einsätze. „Ins Spiel übernehmen“ legt einen Einsatz für alle Spieler unter „Inhalte“ an. Der Knopf erscheint nur mit dem Recht „Inhalte bearbeiten“ und wenn der Spieler
 zugestimmt hat. „Um Einverständnis bitten“ schickt ihm eine Nachricht, höchstens alle sieben Tage. Übernommene Einsätze bleiben im Spiel, auch wenn der Spieler seinen löscht. Abschalten kannst du sie
 unter „Inhalte“. „Bauen sperren“ nimmt nur das Bauen und Einreichen, spielen geht weiter.
 
@@ -851,7 +908,7 @@ Nachrichten lassen sich nicht zurückholen, vor dem Senden fragt die Seite nach.
 
 Unter „Kommunikation“ → „Forum“. Es ist eine eigene Webseite, die Spieler melden sich mit ihrem Spielkonto an.
 
-- **Adresse:** Ab Werk „forum.“ vor der Domain des Spiels. Hier siehst du, ob sie erreichbar ist, und prüfst sie neu. Der Link im Spiel erscheint von selbst, sobald die Adresse antwortet. Ändern darf sie nur, wer das Recht „System“ hat. Was dafür am Server nötig ist, steht in der
+- **Adresse:** Ab Werk „forum.“ vor der Domain des Spiels. Hier siehst du, ob sie erreichbar ist, und prüfst sie neu. Der Link im Spiel erscheint von selbst, sobald die Adresse antwortet. Ändern darf sie nur, wer das Recht „Spieleinstellungen ändern“ hat. Was dafür am Server nötig ist, steht in der
   [Installationsanleitung](../INSTALL.md#forum-auf-einer-eigenen-adresse)
 - **Zugang:** Forum öffnen oder schließen und festlegen, ob Gäste mitlesen. Nur dann finden es auch Suchmaschinen
 - **Bereiche:** Anlegen, sortieren, ändern und löschen. Beim Löschen wählst du, ob die Themen in einen anderen Bereich umziehen. In Bereichen „nur das Team“ eröffnet nur ihr Themen, antworten darf jeder
@@ -987,7 +1044,7 @@ Zuständige und Etikett. „Reihenfolge“ sortiert nach Dringlichkeit, letzter 
 - **Verlauf:** jede Änderung mit Name und Zeit
 - **Bewertung:** Sterne und Kommentar des Spielers nach dem Erledigen
 
-**Antwortvorlagen** (Knopf über der Liste) haben Titel, Art und Text. `{spieler}`, `{nummer}` und `{betreff}` füllt das Spiel beim Einfügen aus. Ändern darf sie, wer das Recht für Inhalte hat, benutzen darf sie jeder im Ticketbereich.
+**Antwortvorlagen** (Knopf über der Liste) haben Titel, Art und Text. `{spieler}`, `{nummer}` und `{betreff}` füllt das Spiel beim Einfügen aus. Ändern darf sie, wer das Recht „Antwortvorlagen ändern“ hat, benutzen jeder, der Tickets bearbeiten darf.
 
 **Von selbst:** Antwortet ein Spieler auf eine Rückfrage nicht, erinnert ihn das Spiel nach 3 Tagen und schließt das Ticket nach 7. Bilder werden 180 Tage nach dem Erledigen gelöscht. Wartet ein Spieler 24 Stunden auf das Team,
 erinnert der Bot einmal im Kanal „ticket-protokoll“. Alles stellst du unter „System“ → „Spieleinstellungen“ → „Tickets“ ein. Die Bewertung schaltest du unter „Funktionen“ ab.
@@ -996,7 +1053,7 @@ erinnert der Bot einmal im Kanal „ticket-protokoll“. Alles stellst du unter 
 
 Spieler bewerben sich im Spiel unter „Hilfe“ → „Ins Team“ (linke Leiste, auch im Hilfefenster). Mit dem Zusatz `/?bewerben` an der Adresse des Spiels kommen sie direkt zum Formular.
 
-**Eingegangen:** Offene Bewerbungen stehen oben, entschiedene darunter. Kommt eine neue, sieht das Team mit dem Recht „Bewerbungen“ einen Hinweis, die Übersicht führt sie unter „Zu erledigen“, und der Bot meldet sie ohne Namen auf Discord im Kanal
+**Eingegangen:** Offene Bewerbungen stehen oben, entschiedene darunter. Kommt eine neue, sieht das Team mit dem Recht „Bewerbungen entscheiden“ einen Hinweis, die Übersicht führt sie unter „Zu erledigen“, und der Bot meldet sie ohne Namen auf Discord im Kanal
 „bewerbungen“ der Teamzentrale. In der Bewerbung stehen die Antworten, daneben Angaben zum Konto: seit wann dabei, zuletzt da, Rang, Verwarnungen, Discord. Verwarnungen, Discord und die letzte Anmeldung sieht nur, wer auch das Recht „Spieler ansehen“ hat.
 Gibt es die Teamzentrale nicht, steht die Meldung im Kanal „moderation“, solange der Bot dort auch sonst Neues meldet.
 
@@ -1313,18 +1370,26 @@ Emojis sind in allen Namen erlaubt. „# Titel“ in der ersten Zeile eines Text
 
 Instagram gibt Beiträge nur mit einem Zugangsschlüssel des eigenen Accounts heraus. Das richtest du einmal ein:
 
-1. Stelle deinen Instagram-Account in der App auf ein professionelles Konto um, „Creator“ oder „Business“. Das kostet nichts, eine
-   Facebook-Seite brauchst du nicht
-2. Öffne [developers.facebook.com/apps](https://developers.facebook.com/apps/), melde dich an und lege eine App an. Wähle dabei den Anwendungsfall
-   für Instagram
-3. Öffne in der App den Bereich „Instagram“ und dort „API setup with Instagram login“
-4. Füge unter „Generate access tokens“ deinen Account hinzu, bestätige die Anfrage in Instagram und klicke auf „Generate token“. Die Berechtigung
-   `instagram_business_basic` genügt, eine Prüfung durch Meta ist für den eigenen Account nicht nötig
+1. Stelle deinen Instagram-Account in der App auf ein professionelles Konto um, „Creator“ oder „Business“. Das kostet nichts
+2. Öffne [developers.facebook.com/apps](https://developers.facebook.com/apps/), melde dich an und lege eine App an. Setze dabei den Haken
+   nur beim Anwendungsfall „Messaging und Content auf Instagram verwalten“. Hast du schon eine App, füge ihn unter „Anwendungsfälle“ mit „Anwendungsfälle hinzufügen“ dazu. „Facebook Login“ allein
+   genügt nicht
+3. Klicke bei diesem Anwendungsfall auf „Anpassen“ und öffne links „API setup with Unified login“. Ältere Apps haben dort stattdessen
+   „API setup with Instagram login“, beides geht
+4. Erzeuge den Schlüssel:
+   - **Unified login:** „Neue Konfiguration erstellen“, dann „Mit Vorlage erstellen“. Der Schlüssel läuft damit nie ab. Darunter den
+     Zugriffstoken erzeugen und dabei nur dein Instagram-Konto auswählen
+   - **Instagram login:** unter „Generate access tokens“ deinen Account hinzufügen, die Anfrage in Instagram bestätigen und auf „Generate token“
+     klicken. Die Berechtigung `instagram_business_basic` genügt. Meldet Meta eine fehlende Rolle, trag den Account zuerst unter „App-Rollen“ als
+     Instagram-Tester ein und nimm die Einladung in Instagram an
+
+   Eine Prüfung durch Meta ist für den eigenen Account nicht nötig, die App darf unveröffentlicht bleiben
 5. Füge den Schlüssel unter „Server und KI“ → „Discord“ → „Instagram“ ein und klicke auf „Prüfen und verbinden“
 6. Schalte die Meldungen darunter ein und speichere. Den Kanal legt der Bot an, die Rolle für die Benachrichtigung „Bot und Aufbau“ mit
    „Nur ergänzen“
 
-Der Schlüssel gilt 60 Tage, der Server verlängert ihn vorher von selbst. War der Server so lange aus oder hast du in Instagram den Zugriff entzogen,
+Ein Schlüssel aus „Instagram login“ gilt 60 Tage, der Server verlängert ihn vorher von selbst. Einer aus „Unified login“ mit dem Ablaufdatum
+„Nie“ läuft nicht ab. Gilt ein Schlüssel nicht mehr, etwa weil du in Instagram den Zugriff entzogen hast,
 steht das auf der Seite, und du holst einen neuen. Gib den Schlüssel niemandem, auch nicht im Chat oder in einem Ticket.
 
 ### Auslastung
@@ -1383,7 +1448,7 @@ Event-Belohnungen und Buchungen des Teams zählen nicht, Ausgaben ziehen nichts 
   eine Schwelle an, bekommt sie bei der neuen auch, wer die alte schon erreicht hatte
 - Streichst du einen Rang, gelten Ankündigungen und laufende Nachrichten dafür für den nächstniedrigeren
 - „Vorgaben wiederherstellen“ setzt die Liste zurück, die Punkte der Spieler bleiben
-- Einen einzelnen Spieler befördern: Spielerakte, „Rang“, mit Begründung (Recht „Credits ändern“). Prämien gibt es dafür nicht
+- Einen einzelnen Spieler befördern: Spielerakte, „Rang“, mit Begründung (Recht „Rangpunkte und Social-Media-Status ändern“). Prämien gibt es dafür nicht
 - Ein Hard-Reset der Credits setzt auch die Punkte auf 0, einer der Einstellungen die Rangliste
 
 ## Bekannte Grenzen
@@ -1425,7 +1490,7 @@ eine Version, die nicht startet, nicht endlos neu versucht.
   Bestätigung des zweiten Faktors, jeweils mit IP-Adresse, Browserkennung und Zeit
 - Löschung nach 90 Tagen
 - Sichtbar mit Recht „Spieler ansehen“ (letzte 30 Einträge), dazu Konten mit gleicher IP-Adresse als Hinweis
-  auf Mehrfachkonten; mit dem Recht „Auffälligkeiten“ außerdem unter „Sicherheit“. Gleiche IP allein ist kein
+  auf Mehrfachkonten; mit dem Recht „Sicherheit ansehen“ außerdem unter „Sicherheit“. Gleiche IP allein ist kein
   Beweis (Haushalt, Mobilfunk)
 
 ### Einsätze und Buchungen
@@ -1474,7 +1539,7 @@ eine Version, die nicht startet, nicht endlos neu versucht.
 ### Bewerbungen für das Team
 
 - Gespeichert: Posten, Fragen mit Antworten, Stand, Notiz des Teams, Nachricht an den Spieler und wer entschieden hat
-- Lesen kann sie nur, wer das Recht „Bewerbungen“ hat. Auf Discord und im Audit-Log stehen keine Antworten. Das Audit-Log hält fest, wer wann bearbeitet und entschieden hat, ohne Posten und Notiz
+- Lesen kann sie nur, wer das Recht „Bewerbungen lesen“ hat. Auf Discord und im Audit-Log stehen keine Antworten. Das Audit-Log hält fest, wer wann bearbeitet und entschieden hat, ohne Posten und Notiz
 - Löschung 180 Tage nach der Entscheidung, ohne Entscheidung 180 Tage nach dem Absenden, beim Zurückziehen sofort, sonst mit dem Konto
 
 ### Discord-Tickets

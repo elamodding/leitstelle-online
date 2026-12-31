@@ -41,7 +41,7 @@ onMounted(load)
       <NewsList v-else-if="tab === 'neuigkeiten'" :items="data.news" @changed="load" />
       <NewsletterPanel v-else-if="tab === 'newsletter'" />
       <template v-else>
-        <MessageForm @sent="load" />
+        <MessageForm v-if="admin.can('COMMUNICATION_MESSAGES')" @sent="load" />
         <h2>Zuletzt gesendet</h2>
         <div v-if="data.messages.length" class="scroll">
           <table class="table">

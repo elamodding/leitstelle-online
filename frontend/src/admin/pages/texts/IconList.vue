@@ -43,7 +43,7 @@ async function remove(icon: Icon) {
 </script>
 
 <template>
-  <form class="box" @submit.prevent="upload">
+  <form v-if="admin.can('CONTENT_TEXTS')" class="box" @submit.prevent="upload">
     <h2>Symbol hochladen</h2>
     <p class="muted">PNG oder JPEG, höchstens 1 MB. Das Spiel verkleinert das Bild auf 96 × 96 Pixel. Lade nur Bilder hoch, an denen du die Rechte hast.</p>
     <div class="fields">
@@ -57,7 +57,7 @@ async function remove(icon: Icon) {
       <img :src="uploadedIcon(icon.ref)" alt="" width="48" height="48" />
       <strong>{{ icon.name }}</strong>
       <span class="muted">{{ icon.used ? `${icon.used}-mal verwendet` : 'nicht verwendet' }}</span>
-      <ConfirmButton small title="Löschen" :text="`„${icon.name}“ löschen?`" :disabled="icon.used > 0" @confirm="remove(icon)">Löschen</ConfirmButton>
+      <ConfirmButton v-if="admin.can('CONTENT_TEXTS')" small title="Löschen" :text="`„${icon.name}“ löschen?`" :disabled="icon.used > 0" @confirm="remove(icon)">Löschen</ConfirmButton>
     </li>
   </ul>
   <EmptyNote v-else-if="icons" icon="palette" title="Noch keine eigenen Symbole" />

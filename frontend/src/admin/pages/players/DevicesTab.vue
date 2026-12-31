@@ -46,7 +46,7 @@ async function ask() {
     <template v-else>
       <p v-if="state!.askedAt">Zuletzt gesehen am {{ formatDateTime(state!.askedAt) }} Uhr, seitdem ohne neue Antwort.</p>
       <p class="muted">Spielt er gerade, erscheint die Frage sofort oder sobald kein anderes Fenster offen ist. Sonst sieht er sie beim nächsten Besuch. Er darf ablehnen. Bis er antwortet, ändert sich nichts.</p>
-      <ConfirmButton v-if="admin.can('PLAYERS_ACCOUNT')" title="Frage senden" :text="state!.allowed === false ? 'Der Spieler hat schon einmal abgelehnt. Trotzdem noch einmal fragen, ob das Spiel technische Daten seiner Geräte speichern darf?' : 'Den Spieler fragen, ob das Spiel technische Daten seiner Geräte speichern darf?'" :disabled="busy" @confirm="ask">Frage erneut senden</ConfirmButton>
+      <ConfirmButton v-if="admin.can('PLAYERS_MESSAGE')" title="Frage senden" :text="state!.allowed === false ? 'Der Spieler hat schon einmal abgelehnt. Trotzdem noch einmal fragen, ob das Spiel technische Daten seiner Geräte speichern darf?' : 'Den Spieler fragen, ob das Spiel technische Daten seiner Geräte speichern darf?'" :disabled="busy" @confirm="ask">Frage erneut senden</ConfirmButton>
       <p v-else class="muted">Zum Senden fehlt dir ein Recht, dasselbe wie für Nachrichten an Spieler.</p>
     </template>
   </section>

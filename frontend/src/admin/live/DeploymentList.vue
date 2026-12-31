@@ -39,7 +39,7 @@ async function cancel(id: number) {
       <p class="muted">{{ formatDateTime(item.runAt) }}, {{ item.createdBy ?? 'gelöschtes Konto' }}, an {{ AUDIENCE[item.request.audience] }}{{ item.target ? ` ${item.target}` : '' }}</p>
       <p v-if="item.items">{{ item.done }} von {{ item.items }} erzeugt<template v-if="item.failed">, {{ item.failed }} ohne Ergebnis</template></p>
       <p v-if="item.error" class="amount-out">{{ item.error }}</p>
-      <ConfirmButton v-if="item.state === 'PLANNED' && admin.can('LIVE_CONTROL')" small title="Absagen" text="Diesen geplanten Einsatz absagen?" @confirm="cancel(item.id)">Absagen</ConfirmButton>
+      <ConfirmButton v-if="item.state === 'PLANNED' && admin.can('LIVE_CREATE')" small title="Absagen" text="Diesen geplanten Einsatz absagen?" @confirm="cancel(item.id)">Absagen</ConfirmButton>
     </article>
     <p v-if="list && !list.length" class="empty">Noch keine Einsätze erstellt.</p>
   </div>

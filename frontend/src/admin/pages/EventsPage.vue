@@ -46,15 +46,15 @@ async function remove(id: number) {
   <section v-else class="page">
     <div class="page-head">
       <PageTitle />
-      <button class="btn btn-primary" @click="admin.go('events', 'neu')">Neues Event</button>
+      <button v-if="admin.can('EVENTS_EDIT')" class="btn btn-primary" @click="admin.go('events', 'neu')">Neues Event</button>
     </div>
     <HelpNote>Ein Event beginnt und endet von selbst. Laufen mehrere gleichzeitig, zählen die Zuschläge zusammen, beim Rabatt gilt der höchste.</HelpNote>
     <article v-for="{ event, players, claimed } in events" :key="event.id" class="box">
       <div class="page-head">
         <h2>{{ event.name }}</h2>
         <span class="tag" :class="state(event).style">{{ state(event).text }}</span>
-        <button class="btn btn-small" :aria-label="`${event.name} bearbeiten`" @click="admin.go('events', event.id)">Bearbeiten</button>
-        <ConfirmButton small title="Löschen" :text="`„${event.name}“ löschen? Ein laufendes Event endet sofort, nicht abgeholte Belohnungen verfallen.`" @confirm="remove(event.id)">Löschen</ConfirmButton>
+        <button class="btn btn-small" :aria-label="`${event.name} ${admin.can('EVENTS_EDIT') ? 'bearbeiten' : 'ansehen'}`" @click="admin.go('events', event.id)">{{ admin.can('EVENTS_EDIT') ? 'Bearbeiten' : 'Ansehen' }}</button>
+        <ConfirmButton v-if="admin.can('EVENTS_EDIT')" small title="Löschen" :text="`„${event.name}“ löschen? Ein laufendes Event endet sofort, nicht abgeholte Belohnungen verfallen.`" @confirm="remove(event.id)">Löschen</ConfirmButton>
       </div>
       <p class="muted">{{ formatStamp(event.startAt) }} bis {{ formatStamp(event.endAt) }}</p>
       <p>{{ eventEffects(event).join(' · ') || 'Nur Gestaltung' }}</p>

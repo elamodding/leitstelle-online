@@ -14,7 +14,7 @@ import org.junit.jupiter.api.Test;
 /** Zugang zum Admin-Bereich: Rolle, zweiter Faktor, Rechte, Audit-Log. */
 class AdminAccessTest extends AdminFixtures {
 
-    private static final List<String> SUPPORT = List.of("DASHBOARD", "LIVE_VIEW", "PLAYERS_VIEW", "TICKETS");
+    private static final List<String> SUPPORT = List.of("DASHBOARD", "LIVE_VIEW", "PLAYERS_VIEW", "TICKETS", "TICKETS_ANSWER");
 
     @AfterEach
     void restoreSupport() {
@@ -149,6 +149,68 @@ class AdminAccessTest extends AdminFixtures {
         assertThat(put(admin, ADMIN + "/players/" + support.id + "/role", Map.of("role", "ADMIN")).status())
                 .isEqualTo(403);
         assertThat(admin.post(ADMIN + "/players/" + owner.id + "/password", null).status()).isEqualTo(403);
+    }
+
+    @Test
+    void theLiveViewCanBeReadOnly() {
+        Client support = admin(Role.SUPPORT);
+        ok(support.get(ADMIN + "/live"));
+        ok(support.get(ADMIN + "/deployments"));
+        ok(support.get(ADMIN + "/targets?q=x"));
+        assertThat(support.post(ADMIN + "/deployments", Map.of()).status()).isEqualTo(403);
+        assertThat(support.send("PUT", ADMIN + "/missions/1/requirements", Map.of(), true).status()).isEqualTo(403);
+        assertThat(support.post(ADMIN + "/missions/1/finish", Map.of("reward", true)).status()).isEqualTo(403);
+        assertThat(delete(support, ADMIN + "/missions/1").status()).isEqualTo(403);
+
+        // Wer nur beenden darf, erstellt trotzdem nichts.
+        Client owner = admin(Role.OWNER);
+        ok(put(owner, ADMIN + "/team/roles/SUPPORT", Map.of("permissions", List.of("LIVE_FINISH"))));
+        Client finisher = admin(Role.SUPPORT);
+        ok(finisher.get(ADMIN + "/live"));
+        assertThat(finisher.post(ADMIN + "/deployments", Map.of()).status()).isEqualTo(403);
+        assertThat(delete(finisher, ADMIN + "/missions/0").status()).isEqualTo(404);
+
+        // Mit dem Erstellen allein entsteht kein Bereitstellungsraum.
+        ok(put(owner, ADMIN + "/team/roles/SUPPORT", Map.of("permissions", List.of("LIVE_CREATE"))));
+        Response room = admin(Role.SUPPORT).post(ADMIN + "/deployments", Map.of("audience", "GLOBAL", "place", "POINT",
+                "point", Map.of("lat", 51.05, "lon", 13.74), "template", "gl-vegetationsbrand", "count", 1, "special", "ADMIN", "scale", 1, "stagingId", 1));
+        assertThat(room.status()).isEqualTo(403);
+        assertThat(room.body().toString()).contains("Bereitstellungsräume");
+    }
+
+    @Test
+    void changingAlwaysIncludesLooking() {
+        Client owner = admin(Role.OWNER);
+        ok(put(owner, ADMIN + "/team/roles/SUPPORT", Map.of("permissions", List.of("TICKETS_ANSWER", "ALLIANCES_MONEY"))));
+        JsonNode team = owner.get(ADMIN + "/team").body();
+        assertThat(team.at("/roles/SUPPORT")).extracting(JsonNode::asText)
+                .containsExactlyInAnyOrder("TICKETS", "TICKETS_ANSWER", "ALLIANCES", "ALLIANCES_MONEY");
+        assertThat(team.get("permissions")).hasSize(de.leitstellelive.admin.Permission.values().length)
+                .allSatisfy(p -> assertThat(p.get("area").asText()).isNotBlank())
+                .allSatisfy(p -> assertThat(p.get("hint").asText()).isNotBlank())
+                .anySatisfy(p -> {
+                    assertThat(p.get("key").asText()).isEqualTo("LIVE_CREATE");
+                    assertThat(p.get("area").asText()).isEqualTo("Live-Leitstand");
+                    assertThat(p.get("needs").asText()).isEqualTo("LIVE_VIEW");
+                });
+    }
+
+    @Test
+    void theOwnerDeletesATeamAccount() {
+        Client owner = admin(Role.OWNER);
+        Client leaver = admin(Role.ADMIN);
+        Client player = player();
+        // Spuren im Team: Einträge im Audit-Log und eine Sperre halten das Konto nicht fest.
+        ok(put(leaver, ADMIN + "/players/" + player.id + "/account", Map.of("notes", "Notiz von mir")));
+        Client deputy = admin(Role.DEPUTY_OWNER);
+        assertThat(delete(leaver, ADMIN + "/players/" + deputy.id).status()).as("höherer Rang").isEqualTo(403);
+        assertThat(delete(owner, ADMIN + "/players/" + owner.id).status()).as("eigenes Konto").isNotEqualTo(204);
+
+        ok(delete(owner, ADMIN + "/players/" + leaver.id));
+        assertThat(owner.get(ADMIN + "/team").body().get("members")).noneMatch(m -> m.get("id").asLong() == leaver.id);
+        assertThat(value("SELECT count(*) FROM users WHERE id = :id", leaver.id, Long.class)).isZero();
+        assertThat(leaver.get(ADMIN + "/session").status()).isEqualTo(401);
+        assertThat(audit(owner, "player", player.id)).as("was es geändert hat, bleibt nachvollziehbar").isNotEmpty();
     }
 
     @Test

@@ -7,6 +7,7 @@ import SaveBar from '../components/SaveBar.vue'
 import ConfirmButton from '../components/ConfirmButton.vue'
 import HelpNote from '../components/HelpNote.vue'
 import PageTitle from '../components/PageTitle.vue'
+import RightBox from '../components/RightBox.vue'
 import { formatStamp } from '../dates'
 import { useAdmin } from '../store'
 import type { MilestoneOverview, MilestonePlan, MilestoneStage } from '../types'
@@ -72,6 +73,7 @@ const empty = computed(() => !!plan.value && TRACKS.some((t) => plan.value![t.ke
     <HelpNote>Erreicht das Spiel zum ersten Mal eine dieser Zahlen, können alle Spieler die Belohnung unter „Belohnungen“ → „Boni“ abholen, und der Bot bedankt sich in den Ankündigungen auf Discord. Jede Stufe gilt nur einmal. Sind mehrere auf einmal erreicht, zählt die höchste.</HelpNote>
     <p v-if="data"><b>{{ formatNumber(data.online) }}</b> gerade online · <b>{{ formatNumber(data.players) }}</b> registriert</p>
     <form v-if="plan" @submit.prevent="send('Meilensteine gespeichert', () => adminApi.saveMilestones(plan!))">
+      <RightBox right="BOOSTERS_EDIT">
       <section class="box">
         <div class="fields">
           <label class="field">Belohnung abholbar, Tage <input v-model.number="plan.days" class="input" type="number" min="1" max="60" required /></label>
@@ -108,6 +110,7 @@ const empty = computed(() => !!plan.value && TRACKS.some((t) => plan.value![t.ke
       <SaveBar :changed="unsaved" :busy="busy" :problem="empty ? 'Eine Stufe hat noch keine Belohnung.' : ''" @discard="show(data)">
         <ConfirmButton title="Zurücksetzen" text="Stufen, Belohnungen und Texte des Spiels wiederherstellen? Erreichte Meilensteine bleiben erreicht." :disabled="busy" @confirm="send('Meilensteine zurückgesetzt', adminApi.resetMilestones)">Auf Vorgabe zurücksetzen</ConfirmButton>
       </SaveBar>
+      </RightBox>
     </form>
   </section>
 </template>

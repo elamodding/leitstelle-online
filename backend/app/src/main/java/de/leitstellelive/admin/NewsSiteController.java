@@ -46,6 +46,7 @@ class NewsSiteController {
     }
 
     @PutMapping("/options")
+    @Requires(Permission.COMMUNICATION_NEWS)
     @Transactional
     public State options(@AuthenticationPrincipal SessionUser admin, @RequestBody Options body) {
         Options before = new Options(reader.open());
@@ -55,7 +56,7 @@ class NewsSiteController {
     }
 
     @PutMapping("/address")
-    @Requires(Permission.SYSTEM)
+    @Requires(Permission.SYSTEM_SETTINGS)
     @Transactional
     public State address(@AuthenticationPrincipal SessionUser admin, @RequestBody Address body) {
         Subsites.State before = sites.state(Subsites.NEWS);

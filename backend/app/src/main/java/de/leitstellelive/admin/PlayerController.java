@@ -3,7 +3,9 @@ package de.leitstellelive.admin;
 import static de.leitstellelive.admin.Permission.PLAYERS_ACCOUNT;
 import static de.leitstellelive.admin.Permission.PLAYERS_DELETE;
 import static de.leitstellelive.admin.Permission.PLAYERS_LOGIN;
+import static de.leitstellelive.admin.Permission.PLAYERS_MESSAGE;
 import static de.leitstellelive.admin.Permission.PLAYERS_MONEY;
+import static de.leitstellelive.admin.Permission.PLAYERS_RANK;
 import static de.leitstellelive.admin.Permission.PLAYERS_VIEW;
 
 import de.leitstellelive.admin.AuditService.Target;
@@ -173,7 +175,7 @@ public class PlayerController {
 
     /** Fragt noch einmal, ob das Spiel sie speichern darf: sofort, wenn er spielt, sonst beim nächsten Besuch. */
     @PostMapping("/{id}/devices/question")
-    @Requires(PLAYERS_ACCOUNT)
+    @Requires(PLAYERS_MESSAGE)
     @Transactional
     public DeviceData.TeamState askForDevices(@AuthenticationPrincipal SessionUser admin, @PathVariable long id) {
         Account account = players.account(id);
@@ -208,7 +210,7 @@ public class PlayerController {
     }
 
     @PutMapping("/{id}/rank-points")
-    @Requires(PLAYERS_MONEY)
+    @Requires(PLAYERS_RANK)
     @Transactional
     public Account rankPoints(@AuthenticationPrincipal SessionUser admin, @PathVariable long id,
                               @Valid @RequestBody RankPointsRequest body) {
@@ -221,7 +223,7 @@ public class PlayerController {
     }
 
     @PutMapping("/{id}/social")
-    @Requires(PLAYERS_MONEY)
+    @Requires(PLAYERS_RANK)
     @Transactional
     public Account social(@AuthenticationPrincipal SessionUser admin, @PathVariable long id, @RequestBody SocialRequest body) {
         Account before = manage(admin, id);
@@ -289,7 +291,7 @@ public class PlayerController {
     }
 
     @PostMapping("/{id}/messages")
-    @Requires(PLAYERS_ACCOUNT)
+    @Requires(PLAYERS_MESSAGE)
     @Transactional
     public void message(@AuthenticationPrincipal SessionUser admin, @PathVariable long id,
                         @Valid @RequestBody MessageRequest body) {

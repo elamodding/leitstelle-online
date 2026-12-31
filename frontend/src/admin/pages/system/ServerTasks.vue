@@ -26,7 +26,7 @@ async function start(action: () => Promise<unknown>) {
     <template v-else>
       <TaskReport :tasks="tasks" />
       <div class="actions">
-        <button class="btn" :disabled="tasks.busy" @click="start(adminApi.backup)">Backup jetzt erstellen</button>
+        <button v-if="admin.can('SYSTEM_BACKUP')" class="btn" :disabled="tasks.busy" @click="start(adminApi.backup)">Backup jetzt erstellen</button>
         <ConfirmButton
           v-if="admin.isOwner" title="Neu importieren" word="STRASSENDATEN" :disabled="tasks.busy"
           text="Das Spiel lädt die Straßendaten neu und berechnet das Straßennetz. Für ganz Deutschland dauert das bis zu zwei Stunden, solange ist das Spiel nicht erreichbar."

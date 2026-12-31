@@ -10,6 +10,7 @@ import AdminMap from '../components/AdminMap.vue'
 import ConfirmButton from '../components/ConfirmButton.vue'
 import HelpNote from '../components/HelpNote.vue'
 import PageTitle from '../components/PageTitle.vue'
+import RightBox from '../components/RightBox.vue'
 import { useAdmin } from '../store'
 import type { GlobalSchoolDraft, Position } from '../types'
 import { useUnsaved } from '../unsaved'
@@ -98,7 +99,7 @@ const learning = (school: GlobalSchool) => school.courses.reduce((sum, c) => sum
 
 <template>
   <section class="page">
-    <div class="page-head"><PageTitle /><button class="btn btn-primary" :disabled="busy" @click="edit()">Schule bauen</button></div>
+    <div class="page-head"><PageTitle /><button v-if="admin.can('CONTENT_SCHOOLS')" class="btn btn-primary" :disabled="busy" @click="edit()">Schule bauen</button></div>
     <HelpNote>Diese Schulen gehören keinem Spieler, alle dürfen dort lernen. Ihre Lehrgänge beginnen von selbst nach deinem Zeitplan. Jeder Platz kostet den Preis, den du je Lehrgang festlegst. Termine ohne Teilnehmer fallen aus.</HelpNote>
     <EmptyNote v-if="schools && !schools.length && !form" icon="school" title="Noch keine Schule gebaut">Mit „Schule bauen“ wählst du Art und Bauplatz und legst fest, welche Lehrgänge dort laufen.</EmptyNote>
     <div v-if="schools?.length" class="scroll">
@@ -112,8 +113,8 @@ const learning = (school: GlobalSchool) => school.courses.reduce((sum, c) => sum
             <td data-label="Nächster Beginn"><template v-if="nextOf(s)">{{ formatMoment(nextOf(s)!.startsAt, now) }}, {{ trainingName(nextOf(s)!.training, trainings) }}</template><template v-else>–</template></td>
             <td class="num" data-label="Teilnehmer">{{ formatNumber(learning(s)) }}</td>
             <td class="num buttons">
-              <button class="btn btn-small" :disabled="busy" @click="edit(s)">Bearbeiten</button>
-              <ConfirmButton small title="Schule abreißen" :text="`${s.name} endgültig abreißen? Das geht nur, wenn niemand mehr angemeldet ist.`" :disabled="busy" @confirm="demolish(s)">Abreißen</ConfirmButton>
+              <button class="btn btn-small" :disabled="busy" @click="edit(s)">{{ admin.can('CONTENT_SCHOOLS') ? 'Bearbeiten' : 'Ansehen' }}</button>
+              <ConfirmButton v-if="admin.can('CONTENT_SCHOOLS')" small title="Schule abreißen" :text="`${s.name} endgültig abreißen? Das geht nur, wenn niemand mehr angemeldet ist.`" :disabled="busy" @confirm="demolish(s)">Abreißen</ConfirmButton>
             </td>
           </tr>
         </tbody>
@@ -121,6 +122,7 @@ const learning = (school: GlobalSchool) => school.courses.reduce((sum, c) => sum
     </div>
 
     <form v-if="form" class="edit" @submit.prevent="save">
+      <RightBox right="CONTENT_SCHOOLS">
       <section class="box">
         <h2>{{ editing === 'new' ? 'Neue Schule' : form.name }}</h2>
         <div class="fields">
@@ -160,8 +162,9 @@ const learning = (school: GlobalSchool) => school.courses.reduce((sum, c) => sum
         </div>
         <p class="muted">Jeder Tag beginnt mit dem ersten Beginn von vorn, davor startet nichts. Uhrzeiten gelten nach deutscher Zeit. Wer schon angemeldet ist, behält Termin und Preis.</p>
       </section>
+      </RightBox>
       <div class="actions">
-        <button class="btn btn-primary" :disabled="busy || !valid || !unsaved">{{ editing === 'new' ? 'Bauen' : 'Speichern' }}</button>
+        <button v-if="admin.can('CONTENT_SCHOOLS')" class="btn btn-primary" :disabled="busy || !valid || !unsaved">{{ editing === 'new' ? 'Bauen' : 'Speichern' }}</button>
         <button type="button" class="btn" :disabled="busy" @click="close">{{ unsaved ? 'Verwerfen' : 'Schließen' }}</button>
         <span v-if="!point" class="muted">Klicke auf die Karte, um den Bauplatz zu wählen.</span>
       </div>

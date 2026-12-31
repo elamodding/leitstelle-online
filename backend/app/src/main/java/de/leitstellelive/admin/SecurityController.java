@@ -74,6 +74,7 @@ public class SecurityController {
     }
 
     @PostMapping("/blocks")
+    @Requires(Permission.SECURITY_BLOCK)
     @Transactional
     public List<IpBlocks.Block> block(@AuthenticationPrincipal SessionUser admin,
                                       @Valid @RequestBody BlockRequest body, HttpServletRequest request) {
@@ -88,6 +89,7 @@ public class SecurityController {
     }
 
     @DeleteMapping("/blocks/{id}")
+    @Requires(Permission.SECURITY_BLOCK)
     @Transactional
     public List<IpBlocks.Block> unblock(@AuthenticationPrincipal SessionUser admin, @PathVariable long id) {
         audit.log(admin, "IP-Sperre aufgehoben", new Target("ip", blocks.remove(id), null), null);

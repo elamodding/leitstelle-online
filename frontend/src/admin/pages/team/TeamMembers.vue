@@ -24,6 +24,9 @@ async function save(id: number) {
 async function reset(id: number) {
   if (await admin.run('Zweiter Faktor zurückgesetzt', () => adminApi.resetSecondFactor(id))) emit('changed')
 }
+async function remove(id: number) {
+  if (await admin.run('Konto gelöscht', () => adminApi.deletePlayer(id))) emit('changed')
+}
 async function forget(id: number) {
   if (await admin.run('Gemerkte Geräte abgemeldet', () => adminApi.forgetDevicesOf(id))) emit('changed')
 }
@@ -31,6 +34,7 @@ async function forget(id: number) {
 
 <template>
   <h2>Mitglieder</h2>
+  <p class="muted">Wer das Team nur verlässt, bekommt den Teamrang „Spieler (aus dem Team)“ und spielt normal weiter. „Konto löschen“ entfernt das ganze Konto.</p>
   <div class="scroll">
     <table class="table">
       <thead><tr><th>Name</th><th>Teamrang</th><th>2FA</th><th>Zuletzt aktiv</th><th>Aktionen</th></tr></thead>
@@ -58,6 +62,11 @@ async function forget(id: number) {
               </ConfirmButton>
               <ConfirmButton small title="2FA zurücksetzen" :text="`Zweiten Faktor von „${member.name}“ zurücksetzen?`" :disabled="!member.secondFactor" @confirm="reset(member.id)">2FA zurücksetzen</ConfirmButton>
               <ConfirmButton v-if="member.devices" small title="Geräte abmelden" :text="`„${member.name}“ wird überall abgemeldet und braucht danach auf jedem Gerät wieder einen Code. Abmelden?`" @confirm="forget(member.id)">Geräte abmelden</ConfirmButton>
+              <ConfirmButton
+                v-if="member.id !== admin.session?.id" small title="Konto löschen" :word="member.name"
+                :text="`Konto „${member.name}“ endgültig löschen, mit allen Gebäuden, Fahrzeugen und Daten? Soll nur der Teamrang weg, wähle beim Teamrang „Spieler (aus dem Team)“. Dann bleibt das Spielkonto.`"
+                @confirm="remove(member.id)"
+              >Konto löschen</ConfirmButton>
             </div>
           </td>
         </tr>

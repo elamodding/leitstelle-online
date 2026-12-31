@@ -2,6 +2,7 @@
 import { reactive, ref, watch } from 'vue'
 import { formatDateTime, formatNumber } from '@/lib/format'
 import { adminApi } from '../../api'
+import RightBox from '../../components/RightBox.vue'
 import { useAdmin } from '../../store'
 import type { AllianceDetail } from '../../types'
 
@@ -32,6 +33,7 @@ async function saveTax() {
   <div class="box">
     <h2>Kasse</h2>
     <p>Kassenstand: <strong>{{ formatNumber(alliance.treasury) }} Credits</strong></p>
+    <RightBox right="ALLIANCES_MONEY">
     <form class="fields" @submit.prevent="book">
       <label class="field">Art
         <select v-model="booking.mode" class="input">
@@ -48,6 +50,7 @@ async function saveTax() {
       <label class="check">Abgabe in % <input v-model.number="tax" class="input tax" type="number" min="0" max="50" step="1" required /></label>
       <button class="btn" :disabled="tax === alliance.taxPercent">Abgabe ändern</button>
     </form>
+    </RightBox>
     <h3>Auszug (letzte 50 Buchungen)</h3>
     <div class="scroll statement">
       <table class="table">

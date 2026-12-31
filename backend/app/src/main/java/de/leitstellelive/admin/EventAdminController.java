@@ -100,6 +100,7 @@ public class EventAdminController {
 
     /** Mit Nummer 0 entsteht ein neues Event. */
     @PutMapping("/{id}")
+    @Requires(Permission.EVENTS_EDIT)
     @Transactional
     public GameEvent save(@AuthenticationPrincipal SessionUser admin, @PathVariable long id,
                           @Valid @RequestBody EventRequest body) {
@@ -129,6 +130,7 @@ public class EventAdminController {
     }
 
     @DeleteMapping("/{id}")
+    @Requires(Permission.EVENTS_EDIT)
     @Transactional
     public void delete(@AuthenticationPrincipal SessionUser admin, @PathVariable long id) {
         GameEvent event = events.find(id).orElseThrow(() -> ApiException.notFound("Dieses Event gibt es nicht mehr."));

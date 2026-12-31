@@ -111,6 +111,7 @@ public class QuestAdminController {
 
     /** Laufende Missionen der Spieler bleiben, die Änderung gilt ab dem nächsten Zeitraum. */
     @PutMapping
+    @Requires(Permission.BOOSTERS_EDIT)
     @Transactional
     public Overview save(@AuthenticationPrincipal SessionUser admin, @Valid @RequestBody PlanRequest body) {
         require(body.daily, 1, Metric.DAILIES, Metric.WEEKLIES);
@@ -124,6 +125,7 @@ public class QuestAdminController {
     }
 
     @DeleteMapping
+    @Requires(Permission.BOOSTERS_EDIT)
     @Transactional
     public Overview restore(@AuthenticationPrincipal SessionUser admin) {
         QuestPlan before = quests.plan();

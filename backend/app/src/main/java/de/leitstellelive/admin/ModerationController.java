@@ -67,10 +67,12 @@ public class ModerationController {
     private final SoundGallery sounds;
     private final ModerationNews news;
     private final ForumWriter forum;
+    private final AdminAccess access;
 
     ModerationController(ModerationService moderation, PlayerService players, GameSettings settings,
                          AuditService audit, GalleryService gallery, ModerationNews news, OwnMissions ownMissions,
-                         SoundGallery sounds, ForumWriter forum) {
+                         SoundGallery sounds, ForumWriter forum, AdminAccess access) {
+        this.access = access;
         this.forum = forum;
         this.sounds = sounds;
         this.ownMissions = ownMissions;
@@ -100,7 +102,7 @@ public class ModerationController {
         return new Waiting(moderation.countOpen(admin.role()) + gallery.countOpen(ModerationService.below(admin.role()))
                 + ownMissions.countOpen(ModerationService.below(admin.role())) + sounds.countOpen(ModerationService.below(admin.role())),
                 items.isEmpty() ? after == null ? 0 : after : items.get(0).id(),
-                after == null ? List.of() : items.stream().filter(i -> ModerationNews.concerns(i, admin.id(), admin.role()))
+                after == null ? List.of() : items.stream().filter(i -> access.handles(admin.role(), i.kind()) && ModerationNews.concerns(i, admin.id(), admin.role()))
                         .map(i -> new Fresh(i.id(), i.kind(), i.text())).toList());
     }
 
@@ -110,6 +112,7 @@ public class ModerationController {
     }
 
     @PostMapping("/messages/{id}/resolve")
+    @Requires(Permission.MODERATION_REPORTS)
     @Transactional
     public void resolveMessage(@AuthenticationPrincipal SessionUser admin, @PathVariable long id,
                                @Valid @RequestBody MeasureRequest body) {
@@ -119,6 +122,7 @@ public class ModerationController {
 
     /** Beitrag im Forum. Ohne Spielkonto des Verfassers bleibt nur, ihn zu löschen oder stehen zu lassen. */
     @PostMapping("/posts/{id}/resolve")
+    @Requires(Permission.MODERATION_REPORTS)
     @Transactional
     public void resolvePost(@AuthenticationPrincipal SessionUser admin, @PathVariable long id, @Valid @RequestBody MeasureRequest body) {
         Optional<Long> author = moderation.resolvePost(id, body.measure.name());
@@ -139,6 +143,7 @@ public class ModerationController {
     }
 
     @PostMapping("/profiles/{userId}/resolve")
+    @Requires(Permission.MODERATION_REPORTS)
     @Transactional
     public void resolveProfile(@AuthenticationPrincipal SessionUser admin, @PathVariable long userId,
                                @Valid @RequestBody MeasureRequest body) {
@@ -148,6 +153,7 @@ public class ModerationController {
 
     /** Maßnahme ohne Meldung, zum Beispiel aus dem Spielerprofil. */
     @PostMapping("/players/{userId}")
+    @Requires(Permission.MODERATION_REPORTS)
     @Transactional
     public void measure(@AuthenticationPrincipal SessionUser admin, @PathVariable long userId,
                         @Valid @RequestBody MeasureRequest body) {
@@ -195,6 +201,7 @@ public class ModerationController {
     }
 
     @DeleteMapping("/players/{userId}/warnings/{id}")
+    @Requires(Permission.MODERATION_REPORTS)
     @Transactional
     public void deleteWarning(@AuthenticationPrincipal SessionUser admin, @PathVariable long userId,
                               @PathVariable long id) {
@@ -211,6 +218,7 @@ public class ModerationController {
     }
 
     @PutMapping("/words")
+    @Requires(Permission.MODERATION_WORDS)
     @Transactional
     public List<String> saveWords(@AuthenticationPrincipal SessionUser admin, @Valid @RequestBody WordsRequest body) {
         List<String> words = body.words.stream().map(String::trim).filter(w -> !w.isEmpty()).distinct().sorted()

@@ -5,6 +5,7 @@ import { adminApi } from '../../api'
 import EmptyNote from '../../components/EmptyNote.vue'
 import AudienceSelect, { type Audience } from '../../components/AudienceSelect.vue'
 import ConfirmButton from '../../components/ConfirmButton.vue'
+import RightBox from '../../components/RightBox.vue'
 import { formatStamp, fromLocalInput, toLocalInput } from '../../dates'
 import { useAdmin } from '../../store'
 import type { Announcement } from '../../types'
@@ -60,7 +61,7 @@ function state(item: Announcement) {
 </script>
 
 <template>
-  <div class="actions"><button class="btn btn-primary" @click="open()">Neue Ankündigung</button><span class="muted">Erscheint als Zeile über dem Spiel, Spieler können sie schließen.</span></div>
+  <div class="actions"><button v-if="admin.can('COMMUNICATION_ANNOUNCE')" class="btn btn-primary" @click="open()">Neue Ankündigung</button><span class="muted">Erscheint als Zeile über dem Spiel, Spieler können sie schließen.</span></div>
   <div v-if="items.length" class="scroll">
     <table class="table">
       <thead><tr><th>Text</th><th>Art</th><th>Für</th><th>Zeitraum</th><th>Stand</th><th /></tr></thead>
@@ -70,8 +71,8 @@ function state(item: Announcement) {
           <td>{{ formatStamp(item.startAt) }} bis {{ formatStamp(item.endAt) }}</td>
           <td><span class="tag" :class="{ 'tag-good': state(item) === 'sichtbar' }">{{ state(item) }}</span></td>
           <td class="actions">
-            <button class="btn btn-small" @click="open(item)">Bearbeiten</button>
-            <ConfirmButton small title="Löschen" text="Diese Ankündigung löschen?" @confirm="remove(item.id)">Löschen</ConfirmButton>
+            <button class="btn btn-small" @click="open(item)">{{ admin.can('COMMUNICATION_ANNOUNCE') ? 'Bearbeiten' : 'Ansehen' }}</button>
+            <ConfirmButton v-if="admin.can('COMMUNICATION_ANNOUNCE')" small title="Löschen" text="Diese Ankündigung löschen?" @confirm="remove(item.id)">Löschen</ConfirmButton>
           </td>
         </tr>
       </tbody>
@@ -81,6 +82,7 @@ function state(item: Announcement) {
 
   <BaseDialog v-if="edited" :title="edited.id ? 'Ankündigung bearbeiten' : 'Neue Ankündigung'" :may-close="admin.mayLeave" @close="edited = undefined">
     <form class="form" @submit.prevent="save">
+      <RightBox right="COMMUNICATION_ANNOUNCE">
       <label class="field">Text <textarea v-model="form.text" class="input" rows="3" maxlength="300" required /></label>
       <div class="fields">
         <label class="field">Art <select v-model="form.level" class="input"><option value="INFO">Info</option><option value="WARNING">Warnung</option></select></label>
@@ -89,6 +91,7 @@ function state(item: Announcement) {
         <AudienceSelect v-model="audience" />
       </div>
       <div class="actions"><button class="btn btn-primary" :disabled="busy">Speichern</button></div>
+      </RightBox>
     </form>
   </BaseDialog>
 </template>

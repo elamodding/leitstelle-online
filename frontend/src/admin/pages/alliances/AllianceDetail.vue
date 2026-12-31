@@ -8,6 +8,7 @@ import BuildingEditor from '../../components/BuildingEditor.vue'
 import FactTiles from '../../components/FactTiles.vue'
 import PageTitle from '../../components/PageTitle.vue'
 import TabBar from '../../components/TabBar.vue'
+import RightBox from '../../components/RightBox.vue'
 import { useAdmin } from '../../store'
 import { useEntryTab } from '../../tabs'
 import type { AllianceDetail } from '../../types'
@@ -42,7 +43,7 @@ const tabs = computed(() => [
   { key: 'uebersicht', label: 'Übersicht' }, { key: 'profil', label: 'Profil' }, { key: 'kasse', label: 'Kasse' },
   { key: 'mitglieder', label: `Mitglieder (${data.value?.members.length ?? 0})` }, { key: 'raenge', label: 'Ränge' },
   { key: 'gebaeude', label: `Gebäude (${data.value?.buildings.length ?? 0})` }, { key: 'ausgaben', label: 'Projekte und Zuschüsse' }, { key: 'events', label: 'Events' }, { key: 'brett', label: 'Schwarzes Brett' },
-  { key: 'verwaltung', label: 'Zusammenlegen und auflösen' },
+  ...(admin.can('ALLIANCES_DELETE') ? [{ key: 'verwaltung', label: 'Zusammenlegen und auflösen' }] : []),
   ...(admin.can('AUDIT') ? [{ key: 'verlauf', label: 'Verlauf' }] : []),
 ])
 const { tab, open } = useEntryTab('verbuende', props.id, () => tabs.value)
@@ -102,12 +103,12 @@ async function saveRanks(ranks: RankDraft[], known: number[]) {
       <ProfileForm v-show="tab === 'profil'" :alliance="data" @changed="load" />
       <div v-show="tab === 'raenge'" class="box">
         <h2>Ränge</h2>
-        <RankEditor :key="saved" :ranks="data.ranks" :members="data.members" @save="saveRanks" @changed="ranksChanged = $event" />
+        <RightBox right="ALLIANCES_EDIT"><RankEditor :key="saved" :ranks="data.ranks" :members="data.members" @save="saveRanks" @changed="ranksChanged = $event" /></RightBox>
       </div>
       <KeepAlive>
         <TreasuryBox v-if="tab === 'kasse'" :alliance="data" @changed="load" />
         <MemberList v-else-if="tab === 'mitglieder'" :alliance="data" @changed="load" />
-        <BuildingEditor v-else-if="tab === 'gebaeude'" :buildings="data.buildings" :alliance-id="data.id" :editable="admin.can('ALLIANCES')" @changed="load" />
+        <BuildingEditor v-else-if="tab === 'gebaeude'" :buildings="data.buildings" :alliance-id="data.id" :editable="admin.can('ALLIANCES_EDIT')" @changed="load" />
         <FundsBox v-else-if="tab === 'ausgaben'" :id="data.id" @changed="load" />
         <EventBox v-else-if="tab === 'events'" :alliance="data" @changed="load" />
         <BoardBox v-else-if="tab === 'brett'" :id="data.id" />

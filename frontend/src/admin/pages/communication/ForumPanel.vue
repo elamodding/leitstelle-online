@@ -6,6 +6,7 @@ import { adminApi } from '../../api'
 import EmptyNote from '../../components/EmptyNote.vue'
 import AddressBox from '../../components/AddressBox.vue'
 import ConfirmButton from '../../components/ConfirmButton.vue'
+import RightBox from '../../components/RightBox.vue'
 import { useAdmin } from '../../store'
 import type { ForumBoardAdmin, ForumBody, ForumDraft, ForumState } from '../../types'
 import { useUnsaved } from '../../unsaved'
@@ -95,18 +96,20 @@ function stand(b: ForumBoardAdmin): { text: string; bad?: boolean; good?: boolea
       <section class="box">
         <h2>Zugang und Discord</h2>
         <form class="part" @submit.prevent="saveOptions">
+          <RightBox right="COMMUNICATION_FORUM">
           <label class="check"><input v-model="options.open" type="checkbox" /> Forum für Spieler geöffnet</label>
           <label class="check"><input v-model="options.guests" type="checkbox" /> Auch ohne Anmeldung lesen, dann finden es Suchmaschinen</label>
           <label class="check"><input v-model="options.discord" type="checkbox" /> Mit Discord abgleichen</label>
           <label class="check"><input v-model="options.discordNames" type="checkbox" :disabled="!options.discord" /> Namen von Discord zeigen, wenn kein Spielkonto verknüpft ist</label>
           <p class="muted">{{ sync }}</p>
           <div class="actions"><button class="btn btn-primary" :disabled="busy || !optionsChanged">Speichern</button></div>
+          </RightBox>
         </form>
         <p class="muted">Wie viel jemand am Tag schreiben darf, steht unter „System“ → „Spieleinstellungen“ → „Forum“.</p>
       </section>
     </div>
 
-    <div class="page-head"><h2 class="head">Bereiche</h2><button class="btn btn-primary" @click="edit()">Neuer Bereich</button></div>
+    <div class="page-head"><h2 class="head">Bereiche</h2><button v-if="admin.can('COMMUNICATION_FORUM')" class="btn btn-primary" @click="edit()">Neuer Bereich</button></div>
     <div v-if="state.boards.length" class="scroll">
       <table class="table">
         <thead><tr><th>Bereich</th><th>Themen eröffnet</th><th class="num">Themen</th><th class="num">Beiträge</th><th>Discord</th><th /></tr></thead>
@@ -117,10 +120,10 @@ function stand(b: ForumBoardAdmin): { text: string; bad?: boolean; good?: boolea
             <td class="num">{{ formatNumber(b.topics) }}</td><td class="num">{{ formatNumber(b.posts) }}</td>
             <td><span class="tag state" :class="{ 'tag-bad': stand(b).bad, 'tag-good': stand(b).good }">{{ stand(b).text }}</span></td>
             <td class="tools">
-              <button class="btn btn-small" :disabled="busy || !i" :aria-label="`${b.name} nach oben`" @click="move(i, -1)">↑</button>
-              <button class="btn btn-small" :disabled="busy || i === state.boards.length - 1" :aria-label="`${b.name} nach unten`" @click="move(i, 1)">↓</button>
-              <button class="btn btn-small" @click="edit(b)">Bearbeiten</button>
-              <button class="btn btn-small" @click="doomed = b; into = ''">Löschen</button>
+              <button v-if="admin.can('COMMUNICATION_FORUM')" class="btn btn-small" :disabled="busy || !i" :aria-label="`${b.name} nach oben`" @click="move(i, -1)">↑</button>
+              <button v-if="admin.can('COMMUNICATION_FORUM')" class="btn btn-small" :disabled="busy || i === state.boards.length - 1" :aria-label="`${b.name} nach unten`" @click="move(i, 1)">↓</button>
+              <button class="btn btn-small" @click="edit(b)">{{ admin.can('COMMUNICATION_FORUM') ? 'Bearbeiten' : 'Ansehen' }}</button>
+              <button v-if="admin.can('COMMUNICATION_FORUM')" class="btn btn-small" @click="doomed = b; into = ''">Löschen</button>
             </td>
           </tr>
         </tbody>
@@ -130,6 +133,7 @@ function stand(b: ForumBoardAdmin): { text: string; bad?: boolean; good?: boolea
 
     <BaseDialog v-if="edited" :title="edited.id ? 'Bereich bearbeiten' : 'Neuer Bereich'" :may-close="admin.mayLeave" @close="edited = undefined">
       <form class="form" @submit.prevent="saveBoard">
+        <RightBox right="COMMUNICATION_FORUM">
         <label class="field">Name <input v-model="form.name" class="input" maxlength="60" required /></label>
         <label class="field">Beschreibung <textarea v-model="form.description" class="input" rows="3" maxlength="300" /></label>
         <label class="check"><input v-model="form.teamOnly" type="checkbox" /> Nur das Team eröffnet Themen, antworten darf jeder</label>
@@ -159,6 +163,7 @@ function stand(b: ForumBoardAdmin): { text: string; bad?: boolean; good?: boolea
           <label class="check"><input v-model="form.tagRequired" type="checkbox" :disabled="!form.tags.length" /> Ein neues Thema braucht mindestens eine Markierung</label>
         </fieldset>
         <div class="actions"><button class="btn btn-primary" :disabled="busy || !form.name.trim()">Speichern</button></div>
+        </RightBox>
       </form>
     </BaseDialog>
     <BaseDialog v-if="doomed" :title="`„${doomed.name}“ löschen`" @close="doomed = undefined">
