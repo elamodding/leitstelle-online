@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.125.0
+
+Drei neue Fahrzeuge für deine Rettungswache: Kommandowagen, Sichtereinsatzfahrzeug und Wünschewagen.
+
+Stand 2026-12-31.
+
+### Für Spieler
+
+- **Sichtereinsatzfahrzeug (SEF):** Bei vielen Verletzten geht der Sichter von einem zum anderen und legt fest, wer zuerst versorgt und gefahren wird. Das SEF kostet 18.000 Credits und hat Platz für 2 Personen. Eine davon braucht den Lehrgang Organisatorischer Leiter. Dafür zählt das Fahrzeug bei Einsätzen auch als Kommandowagen OrgL
+- **Kommandowagen Rettungsdienst (KdoW RD):** Er führt den Rettungsdienst vor Ort, kostet 8.000 Credits und braucht keinen Lehrgang. Bis zu 3 Personen fahren mit. Er zählt auch als Einsatzleitwagen
+- **Wünschewagen:** Er bringt schwer kranke Menschen noch einmal an einen Ort, der ihnen viel bedeutet. Er kostet 22.000 Credits, hat Platz für 3 Personen, braucht keinen Lehrgang und fährt ohne Blaulicht
+- **Zwölf neue Einsätze:** Für den Sichter gibt es einen verunglückten Schulbus, Reizgas in der Schule, Kohlenmonoxid im Vereinsheim und eine Vollbremsung der Straßenbahn. Der Kommandowagen ordnet zwei Unfallstellen, ein Pflegeheim ohne Strom und einen Stadtlauf bei Schwüle. Der Wünschewagen fährt ans Wasser, ins Stadion, zur Hochzeit der Enkelin, ins Konzert und auf den alten Hof
+- **„Echte Wache übernehmen“** erkennt diese Fahrzeuge jetzt auf Rettungswachen, auch wenn in der Liste nur „KdoW“ oder „Sichterfahrzeug“ steht. Hast du deine Wache schon übernommen, kaufst du sie einfach dazu
+
 ## 0.124.0
 
 Ruckelt das Spiel bei dir, kann dich das Team jetzt noch einmal nach den technischen Daten deiner Geräte fragen.

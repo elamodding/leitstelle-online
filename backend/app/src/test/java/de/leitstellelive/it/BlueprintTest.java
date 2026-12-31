@@ -504,6 +504,44 @@ class BlueprintTest extends IntegrationTest {
         }
     }
 
+    /** So stehen die Wagen zweier Leipziger Rettungswachen in der Liste. */
+    @Test
+    void aRescueStationKnowsCommandTriageAndWishCars() {
+        JsonNode reading = ok(player().post("/api/v1/blueprints/read", Map.of("text", """
+                Rettungswache Muster-West
+                Sama Leipzig 20/10-01 - KdoW
+                Sama Leipzig 20/89-01 - Sichtereinsatzfahrzeug
+                Sama Leipzig 41/89-01 - Wünschewagen
+                Rotkreuz Leipzig 40/89-01 - Sichterfahrzeug
+                Rotkreuz Leipzig 40/10-01 - KdoW OrgL
+                Rotkreuz Leipzig 40/83-01 - RTW
+                """)));
+        assertThat(reading.get("type").asText()).isEqualTo("rettungswache");
+        assertThat(reading.get("lines").findValuesAsText("key")).containsExactly("kdow-rd", "sef", "wuenschewagen", "sef", "kdow-orgl", "rtw");
+        assertThat(ok(player().post("/api/v1/blueprints/read", Map.of("type", "feuerwache", "text", "Florian Muster 1/10-1 - KdoW"))).get("lines").findValuesAsText("key"))
+                .as("auf der Feuerwache bleibt es der KdoW der Feuerwehr").containsExactly("kdow");
+    }
+
+    /** „KdoW“ und „Sichter“ sind nur dann das ganze Fahrzeug, wenn nichts Genaueres dabeisteht. */
+    @Test
+    void aMoreExactWordBeatsTheGeneralCommandCar() {
+        JsonNode reading = ok(player().post("/api/v1/blueprints/read", Map.of("type", "rettungswache", "text", """
+                LNA KdoW
+                Kommandowagen LNA
+                Kommandowagen OrgL
+                NEF (KdoW)
+                KdoW NEF
+                MZF KdoW
+                NEF Sichter
+                Kommandowagen
+                Sichter
+                """)));
+        assertThat(reading.get("lines").findValuesAsText("key"))
+                .containsExactly("kdow-lna", "kdow-lna", "kdow-orgl", "nef", "nef", "mzf-seg", "nef", "kdow-rd", "sef");
+        assertThat(ok(player().post("/api/v1/blueprints/read", Map.of("text", "Kommandowagen\nRTW\nNEF\nKTW"))).get("type").asText())
+                .as("ohne Namen bleibt es wie bisher die Feuerwache").isEqualTo("feuerwache");
+    }
+
     /** Auch eine Rettungswache hat ein MZF, mit eigenen Zeiten am Samstag. */
     @Test
     void readsTheMultiPurposeVehicleOfARescueStation() {
