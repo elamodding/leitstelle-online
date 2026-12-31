@@ -64,8 +64,9 @@ public class AllianceEventStore {
     }
 
     public Counts counts(long id) {
-        return db.sql("SELECT count(*), count(*) FILTER (WHERE state = 'OPEN'), count(*) FILTER (WHERE state = 'DONE'), "
-                        + "coalesce(sum(credits) FILTER (WHERE state = 'DONE'), 0) FROM missions WHERE alliance_event_id = :id")
+        return db.sql("SELECT e.archived_missions + m.n, m.open, e.archived_done + m.done, e.archived_credits + m.credits FROM alliance_events e, "
+                        + "(SELECT count(*) AS n, count(*) FILTER (WHERE state = 'OPEN') AS open, count(*) FILTER (WHERE state = 'DONE') AS done, "
+                        + "coalesce(sum(credits) FILTER (WHERE state = 'DONE'), 0) AS credits FROM missions WHERE alliance_event_id = :id) m WHERE e.id = :id")
                 .param("id", id).query((rs, i) -> new Counts(rs.getInt(1), rs.getInt(2), rs.getInt(3), rs.getLong(4))).single();
     }
 

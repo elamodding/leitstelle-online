@@ -996,9 +996,9 @@ erinnert der Bot einmal im Kanal „ticket-protokoll“. Alles stellst du unter 
 
 Spieler bewerben sich im Spiel unter „Hilfe“ → „Ins Team“ (linke Leiste, auch im Hilfefenster). Mit dem Zusatz `/?bewerben` an der Adresse des Spiels kommen sie direkt zum Formular.
 
-**Eingegangen:** Offene Bewerbungen stehen oben, entschiedene darunter. Kommt eine neue, sieht das Team mit dem Recht „Bewerbungen“ einen Hinweis, die Übersicht führt sie unter „Zu erledigen“, und der Bot meldet sie ohne Namen im Protokollkanal
-der Moderation. In der Bewerbung stehen die Antworten, daneben Angaben zum Konto: seit wann dabei, zuletzt da, Rang, Verwarnungen, Discord. Verwarnungen, Discord und die letzte Anmeldung sieht nur, wer auch das Recht „Spieler ansehen“ hat.
-Die Meldung auf Discord kommt, solange der Bot auch sonst Neues aus der Moderation meldet.
+**Eingegangen:** Offene Bewerbungen stehen oben, entschiedene darunter. Kommt eine neue, sieht das Team mit dem Recht „Bewerbungen“ einen Hinweis, die Übersicht führt sie unter „Zu erledigen“, und der Bot meldet sie ohne Namen auf Discord im Kanal
+„bewerbungen“ der Teamzentrale. In der Bewerbung stehen die Antworten, daneben Angaben zum Konto: seit wann dabei, zuletzt da, Rang, Verwarnungen, Discord. Verwarnungen, Discord und die letzte Anmeldung sieht nur, wer auch das Recht „Spieler ansehen“ hat.
+Gibt es die Teamzentrale nicht, steht die Meldung im Kanal „moderation“, solange der Bot dort auch sonst Neues meldet.
 
 Über die eigene Bewerbung und die von Leuten mit gleichem oder höherem Rang liest und entscheidet nur der Owner. Bekommt jemand mit offener Bewerbung einen Teamrang, ist sie erledigt und wird gelöscht.
 
@@ -1280,6 +1280,7 @@ höchsten: Zieh die Rolle, die er beim Einladen bekommen hat, in den Servereinst
 | Konto verknüpfen | Der Spieler drückt im Spiel auf „Mit Discord verknüpfen“ und bestätigt auf der Seite von Discord, sobald unter „Bot und Aufbau“ das Client-Secret hinterlegt ist. Oder er holt sich in den Einstellungen des Spiels einen Code (10 Minuten gültig) und gibt ihn auf Discord ein. Danach trägt er die Rolle seines Rangs, im Team auch die seines Teamrangs. Aufstiege kommen nach höchstens einer Minute an. Ist die Verknüpfung Pflicht (Vorgabe), kommt niemand ohne sie ins Spiel. Der Admin-Bereich bleibt offen, und ohne verbundenen Bot ruht die Pflicht. Für das Verknüpfen gibt es einmalig 15.000 Credits, je Spielkonto und je Discord-Konto nur einmal. Den Betrag änderst du unter „Einstellungen“ im Bereich „Start“, mit 0 schaltest du die Belohnung ab |
 | Ticket aus dem Spiel | bekommt einen Kanal „spiel-0001“ für das Team, den verknüpften Spieler und alle verknüpften Spieler, die im Spiel zum Ticket hinzugefügt wurden. Nachrichten erscheinen auf beiden Seiten, interne Notizen nur im Admin-Bereich, Bilder gehen in beide Richtungen. „Rückfrage“ und „Mit Antwort erledigen“ öffnen ein Formular, das Menü setzt die Dringlichkeit. „Erledigt“ schließt es überall |
 | Übersicht | Der Kanal „ticket-übersicht“, nur für das Team, zeigt alle offenen Tickets aus dem Spiel nach Dringlichkeit. Der Bot legt ihn selbst an und hält ihn jede Minute aktuell |
+| Teamzentrale | Fünf Kanäle nur für Leitung, Moderation und Support. „team-übersicht“ zeigt Spieler online, offene Tickets, Arbeit in der Moderation, neue Bewerbungen, Aufgaben und wer fehlt. In „aufgaben“ und „abwesenheiten“ trägt sich das Team über Knöpfe ein, „team-ankündigungen“ erwähnt alle Teamrollen, „bewerbungen“ meldet neue ohne Namen. An Aufgaben mit Termin erinnert der Bot am Tag selbst ab 9 Uhr. Löschst du die Nachricht einer Aufgabe, ist auch die Aufgabe weg |
 | Rollen für Ränge | legt der Bot selbst an und hält Name, Farbe und Reihenfolge aktuell. Sie haben keine Rechte: Wer moderieren soll, braucht weiter „Leitung“, „Moderation“ oder „Support“ |
 | Rollen für alle | „Nicht verknüpft“ und die Überschriften trägt jeder, auch wer schon vor dem Bot da war. Mit der Verknüpfung wird daraus „Verknüpft“. Die Überschrift des Teams kommt mit dem ersten Teamrang oder einer Rolle des Teams und geht mit ihm |
 | Eigene Sprachkanäle | Wer „Kanal öffnen“ betritt, landet im eigenen Kanal. Knöpfe im Chat des Kanals: umbenennen, Plätze, schließen, übernehmen. Ist er leer, verschwindet er |
@@ -1427,6 +1428,12 @@ eine Version, die nicht startet, nicht endlos neu versucht.
   auf Mehrfachkonten; mit dem Recht „Auffälligkeiten“ außerdem unter „Sicherheit“. Gleiche IP allein ist kein
   Beweis (Haushalt, Mobilfunk)
 
+### Einsätze und Buchungen
+
+- Beendete Einsätze und Buchungen löscht der Server jede Nacht, wenn sie älter sind als die Frist unter „System“, „Aufräumen“ (Standard: 12 Monate)
+- Es bleiben Summen für Laufbahn, Auszeichnungen und Verbünde, dazu Kaufbuchungen, solange es das Gekaufte gibt. Danach richten sich Verkaufspreis
+  und Erstattung
+
 ### Discord
 
 - Verknüpfung: Kennung und Name bei Discord zum Spielkonto. Gelöscht, sobald der Spieler sie löst oder das Konto gelöscht wird
@@ -1434,6 +1441,8 @@ eine Version, die nicht startet, nicht endlos neu versucht.
   Der Wortlaut gelöschter Nachrichten steht nur in Discord, im Team-Kanal „moderation“
 - Registrierungen: Name und Zeitpunkt stehen im Team-Kanal „registrierungen“, E-Mail- und IP-Adressen nie. Löschst du ein Konto, bleibt die
   Nachricht auf Discord stehen, bis das Team sie dort löscht
+- Teamzentrale: Name und Kennung von Teammitgliedern zu Aufgaben und Abwesenheiten, dazu der freiwillige Grund. Erledigte Aufgaben löscht der Bot
+  nach 90 Tagen aus der Datenbank, Abwesenheiten, sobald sie vorbei sind. Die Nachrichten zu erledigten Aufgaben bleiben auf Discord stehen
 - Stufen: Kennung, Name, Punkte, Zahl der Nachrichten und Minuten im Gespräch je Mitglied, keine Inhalte. Quiz und Gewinnspiele: wer
   mitgemacht hat
 - Bereiche der Verbünde: Namen, Ränge, Buchungen der Kasse, Bewerbungen und der Verbandschat, auch von Mitgliedern ohne Verknüpfung. Geflüstertes

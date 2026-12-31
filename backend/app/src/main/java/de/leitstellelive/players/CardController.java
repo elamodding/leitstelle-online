@@ -66,7 +66,8 @@ class CardController {
                         SELECT u.id, u.name, u.rank_points, u.role, u.created_at, coalesce((u.settings_json ->> 'showOnline')::boolean, true) AS visible, a.id AS alliance_id,
                                a.name AS alliance, a.tag, (SELECT count(*) FROM buildings b WHERE b.user_id = u.id) AS buildings,
                                (SELECT count(*) FROM vehicles v WHERE v.user_id = u.id) AS vehicles, (SELECT count(*) FROM missions x WHERE x.user_id = u.id AND x.state = 'DONE'
-                                AND NOT x.major AND coalesce(x.special, '') NOT IN ('TEST', 'EXERCISE')) AS missions
+                                AND NOT x.major AND coalesce(x.special, '') NOT IN ('TEST', 'EXERCISE'))
+                                + (SELECT coalesce(sum(d.done), 0) FROM archived_days d WHERE d.user_id = u.id) AS missions
                         FROM users u LEFT JOIN alliance_members m ON m.user_id = u.id LEFT JOIN alliances a ON a.id = m.alliance_id
                         WHERE u.id = :id AND (u.session_owner_id IS NULL OR u.id = :self)""").param("id", id).param("self", user.id())
                 .query((rs, i) -> new Card(rs.getLong("id"), rs.getString("name"), rs.getLong("rank_points"), Role.visible(rs.getString("role"), tags),

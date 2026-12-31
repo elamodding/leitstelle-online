@@ -204,7 +204,7 @@ public class DiscordTickets {
                 .setTimestamp(Instant.now()).build()).setAllowedMentions(Set.of()).queue());
     }
 
-    void allowStaff(ChannelAction<TextChannel> action, Guild guild) {
+    void allowStaff(ChannelAction<?> action, Guild guild) {
         for (String staff : DiscordSetup.STAFF) {
             OptionalLong role = settings.object(guild.getIdLong(), staff);
             if (role.isPresent() && guild.getRoleById(role.getAsLong()) != null) {

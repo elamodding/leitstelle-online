@@ -63,8 +63,10 @@ final class PlayerSheet {
                 WHERE NOT u.social AND u.created_at >= :since AND u.created_at < :until GROUP BY 1 ORDER BY 2 DESC""", Names::organization);
         s.rank("Wie neue Spieler anfangen", "Wie weit die neuen Spieler des Zeitraums gekommen sind", """
                 SELECT name, n FROM (SELECT count(*) AS a, count(*) FILTER (WHERE EXISTS (SELECT 1 FROM buildings b WHERE b.user_id = u.id)) AS b,
-                    count(*) FILTER (WHERE EXISTS (SELECT 1 FROM missions m WHERE m.user_id = u.id AND m.state = 'DONE')) AS c,
-                    count(*) FILTER (WHERE (SELECT count(*) FROM (SELECT 1 FROM missions m WHERE m.user_id = u.id AND m.state = 'DONE' LIMIT 10) z) = 10) AS d,
+                    count(*) FILTER (WHERE EXISTS (SELECT 1 FROM missions m WHERE m.user_id = u.id AND m.state = 'DONE')
+                        OR EXISTS (SELECT 1 FROM archived_players a WHERE a.user_id = u.id AND a.finished > 0)) AS c,
+                    count(*) FILTER (WHERE (SELECT count(*) FROM (SELECT 1 FROM missions m WHERE m.user_id = u.id AND m.state = 'DONE' LIMIT 10) z)
+                        + coalesce((SELECT a.finished FROM archived_players a WHERE a.user_id = u.id), 0) >= 10) AS d,
                     count(*) FILTER (WHERE (SELECT count(*) FROM buildings b WHERE b.user_id = u.id) > 1) AS e,
                     count(*) FILTER (WHERE EXISTS (SELECT 1 FROM alliance_members b WHERE b.user_id = u.id)) AS f,
                     count(*) FILTER (WHERE EXISTS (SELECT 1 FROM discord_links b WHERE b.user_id = u.id)) AS g
@@ -91,7 +93,7 @@ final class PlayerSheet {
                 player("Spieler"), column("Spielzeit", Unit.MINUTES), column("Aktive Tage", Unit.NUMBER), stamp("Zuletzt gesehen"),
                 column("Einsätze", Unit.NUMBER), column("Rangpunkte", Unit.NUMBER));
         s.table("Neueste Spieler", null, "SELECT u.id, u.name, u.created_at, u.last_seen, (SELECT count(*) FROM buildings b WHERE b.user_id = u.id), "
-                        + "(SELECT count(*) FROM missions m WHERE m.user_id = u.id AND m.state = 'DONE') " + NEW + within("u.created_at") + " ORDER BY u.created_at DESC LIMIT 25",
+                        + "(SELECT count(*) FROM missions m WHERE m.user_id = u.id AND m.state = 'DONE') + coalesce((SELECT a.finished FROM archived_players a WHERE a.user_id = u.id), 0) " + NEW + within("u.created_at") + " ORDER BY u.created_at DESC LIMIT 25",
                 player("Spieler"), stamp("Registriert"), stamp("Zuletzt gesehen"), column("Gebäude", Unit.NUMBER), column("Einsätze", Unit.NUMBER));
     }
 

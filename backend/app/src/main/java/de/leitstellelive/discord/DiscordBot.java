@@ -46,6 +46,7 @@ import net.dv8tion.jda.api.exceptions.ErrorResponseException;
 import net.dv8tion.jda.api.exceptions.InsufficientPermissionException;
 import de.leitstellelive.discord.DiscordSettings.TikTok;
 import de.leitstellelive.discord.TikTokFeed.Video;
+import net.dv8tion.jda.api.modals.Modal;
 import net.dv8tion.jda.api.requests.GatewayIntent;
 import net.dv8tion.jda.api.interactions.commands.Command;
 import net.dv8tion.jda.api.interactions.commands.build.OptionData;
@@ -235,6 +236,7 @@ public class DiscordBot extends ListenerAdapter {
     private final DiscordTicketBoard ticketBoard;
     private final DiscordQuestions questions;
     private final DiscordAway away;
+    private final DiscordStaffRoom staffRoom;
     private final DiscordAlliances alliances;
     private final DiscordAllianceChat allianceChat;
     private final DiscordForum forum;
@@ -299,7 +301,7 @@ public class DiscordBot extends ListenerAdapter {
 
     DiscordBot(DiscordSettings settings, DiscordTickets tickets, DiscordTicketHelp ticketHelp, DiscordLinks links, DiscordRanks ranks, DiscordMirror mirror,
                DiscordModeration moderation, DiscordBase base, DiscordRooms rooms, DiscordLevels levels, DiscordGames games,
-               DiscordGiveaways giveaways, DiscordPulse pulse, DiscordCreators creatorList, DiscordSites siteList, WeeklyCodes codes, DiscordFeedback feedback, DiscordTicketBoard ticketBoard, DiscordQuestions questions, DiscordAway away, DiscordAlliances alliances, DiscordAllianceChat allianceChat, DiscordForum forum, ForumClosing closing, DiscordWiki wiki, PressReader press, GameAddress address, ModerationNews moderationNews, TeamApplications applications, AllianceAds ads, MilestoneService milestones, RewardService rewards, TikTokFeed tiktok, DiscordClips feeds, DiscordInstagram instagram, JdbcClient db, Presence presence,
+               DiscordGiveaways giveaways, DiscordPulse pulse, DiscordCreators creatorList, DiscordSites siteList, WeeklyCodes codes, DiscordFeedback feedback, DiscordTicketBoard ticketBoard, DiscordStaffRoom staffRoom, DiscordQuestions questions, DiscordAway away, DiscordAlliances alliances, DiscordAllianceChat allianceChat, DiscordForum forum, ForumClosing closing, DiscordWiki wiki, PressReader press, GameAddress address, ModerationNews moderationNews, TeamApplications applications, AllianceAds ads, MilestoneService milestones, RewardService rewards, TikTokFeed tiktok, DiscordClips feeds, DiscordInstagram instagram, JdbcClient db, Presence presence,
                ObjectMapper mapper, @Value("${app.discord-url}") String url,
                @Value("${app.discord-gateway}") String gateway, @Value("${app.version}") String version) {
         this.settings = settings;
@@ -322,6 +324,7 @@ public class DiscordBot extends ListenerAdapter {
         this.codes = codes;
         this.feedback = feedback;
         this.ticketBoard = ticketBoard;
+        this.staffRoom = staffRoom;
         this.questions = questions;
         this.away = away;
         this.alliances = alliances;
@@ -946,6 +949,7 @@ public class DiscordBot extends ListenerAdapter {
 
     @Override
     public void onReady(ReadyEvent event) {
+        worker.execute(staffRoom::connected);
         if (event.getJDA() == jda) {
             error = null;
             status = Status.ONLINE;
@@ -1039,6 +1043,7 @@ public class DiscordBot extends ListenerAdapter {
 
     @Override
     public void onSessionRecreate(SessionRecreateEvent event) {
+        worker.execute(staffRoom::connected);
         reconcile();
     }
 
@@ -1118,7 +1123,10 @@ public class DiscordBot extends ListenerAdapter {
     public void onMessageDelete(MessageDeleteEvent event) {
         if (event.isFromGuild() && ours(event.getGuild())) {
             allianceChat.deleted(event.getMessageIdLong());
-            worker.execute(() -> forum.deleted(List.of(event.getMessageIdLong())));
+            worker.execute(() -> {
+                staffRoom.deleted(List.of(event.getMessageIdLong()));
+                forum.deleted(List.of(event.getMessageIdLong()));
+            });
         }
     }
 
@@ -1126,7 +1134,11 @@ public class DiscordBot extends ListenerAdapter {
     public void onMessageBulkDelete(MessageBulkDeleteEvent event) {
         if (ours(event.getGuild())) {
             event.getMessageIds().forEach(id -> allianceChat.deleted(Long.parseLong(id)));
-            worker.execute(() -> forum.deleted(event.getMessageIds().stream().map(Long::parseLong).toList()));
+            List<Long> ids = event.getMessageIds().stream().map(Long::parseLong).toList();
+            worker.execute(() -> {
+                staffRoom.deleted(ids);
+                forum.deleted(ids);
+            });
         }
     }
 
@@ -1320,6 +1332,8 @@ public class DiscordBot extends ListenerAdapter {
             answer(event, () -> alliances.respond(event.getUser().getIdLong(), event.getChannel().getIdLong(), id));
         } else if (id.startsWith("room:") && event.getChannelType() == ChannelType.VOICE) {
             room(event, member, id);
+        } else if (id.startsWith("staff:")) {
+            staff(event, member, id);
         } else if (id.equals("ask:new")) {
             event.replyModal(questions.form()).queue();
         } else if (id.startsWith("ask:yes:") || id.startsWith("ask:no:")) {
@@ -1426,6 +1440,8 @@ public class DiscordBot extends ListenerAdapter {
                     .orElse("Dieses Thema gibt es nicht mehr."));
         } else if (id.equals("link:code")) {
             answer(event, () -> link(event, event.getValue("code").getAsString()));
+        } else if (id.startsWith("staff:")) {
+            answer(event, () -> tickets.isStaff(member) ? staffRoom.submitted(member, id, field -> event.getValue(field) == null ? "" : event.getValue(field).getAsString()) : "Das kann nur das Team.");
         } else if (id.equals("ask:text")) {
             answer(event, () -> questions.asked(event.getGuild(), event.getUser(), event.getValue("text").getAsString()));
         } else if (id.equals("room:naming") && event.getChannelType() == ChannelType.VOICE) {
@@ -1600,6 +1616,17 @@ public class DiscordBot extends ListenerAdapter {
         return new EmbedBuilder().setColor(settings.options().rgb()).setDescription(text).build();
     }
 
+    private void staff(ButtonInteractionEvent event, Member member, String id) {
+        Optional<Modal> form = staffRoom.form(id);
+        if (!tickets.isStaff(member)) {
+            event.replyEmbeds(note("Das kann nur das Team.")).setEphemeral(true).queue();
+        } else if (form.isPresent()) {
+            event.replyModal(form.get()).queue();
+        } else {
+            answer(event, () -> staffRoom.pressed(member, id));
+        }
+    }
+
     /** Bestätigt sofort, denn Discord wartet nur drei Sekunden. {@code null} braucht keine Antwort mehr. */
     private void answer(IReplyCallback event, Supplier<String> work) {
         respond(event, () -> {
@@ -1647,11 +1674,12 @@ public class DiscordBot extends ListenerAdapter {
         links.forgetCodes();
         games.cleanup();
         questions.cleanup();
+        staffRoom.cleanup();
     }
 
     /** Was den Server lebendig hält. Scheitert eines, läuft der Rest trotzdem. */
     private void life(Guild guild) {
-        for (Consumer<Guild> part : List.<Consumer<Guild>>of(rooms::sweep, levels::voices, games::tick, giveaways::tick, pulse::counters, creatorList::tick, siteList::tick, codes::tick, feedback::tick, ticketBoard::tick, questions::tick, away::tick, this::week)) {
+        for (Consumer<Guild> part : List.<Consumer<Guild>>of(rooms::sweep, levels::voices, games::tick, giveaways::tick, pulse::counters, creatorList::tick, siteList::tick, codes::tick, feedback::tick, ticketBoard::tick, staffRoom::tick, questions::tick, away::tick, this::week)) {
             try {
                 part.accept(guild);
             } catch (RuntimeException e) {
@@ -1733,6 +1761,7 @@ public class DiscordBot extends ListenerAdapter {
         // Ohne eigenen Kanal bleibt es still: Namen neuer Konten gehören nicht in die öffentlichen Ankündigungen.
         post(options.signups(), guild.get(), DiscordSetup.SIGNUPS, channel -> signups(channel, config));
         post(options.moderation(), guild.get(), DiscordSetup.MOD_LOG, this::waiting);
+        applied(guild.get());
         if (options.tiktok().on() && !Instant.now().isBefore(tiktokNext)) {
             // Bis zum Ergebnis soll der nächste Takt nicht noch einmal nachsehen.
             tiktokNext = Instant.now().plus(Duration.ofMinutes(options.tiktok().minutes()));
@@ -2173,7 +2202,10 @@ public class DiscordBot extends ListenerAdapter {
 
     private void tellTeam() {
         if (online()) {
-            worker.execute(() -> guild().ifPresent(g -> post(settings.options().moderation(), g, DiscordSetup.MOD_LOG, this::waiting)));
+            worker.execute(() -> guild().ifPresent(g -> {
+                post(settings.options().moderation(), g, DiscordSetup.MOD_LOG, this::waiting);
+                applied(g);
+            }));
         }
     }
 
@@ -2187,6 +2219,15 @@ public class DiscordBot extends ListenerAdapter {
             Button button = address.known().map(url -> Button.link(url.replaceAll("/+$", "") + "/admin/moderation", "Zur Moderation")).orElse(null);
             feeds.remember("moderation", String.valueOf(item.id()), () -> send(channel, "🛡️ " + item.kind().title, text, "staff:mod", button));
         });
+    }
+
+    /** Neue Bewerbungen stehen in der Teamzentrale, ohne sie bei der Moderation. */
+    private void applied(Guild guild) {
+        boolean own = staffRoom.channel(guild, DiscordStaffRoom.APPLICATIONS).isPresent();
+        post(own || settings.options().moderation(), guild, own ? DiscordStaffRoom.APPLICATIONS : DiscordSetup.MOD_LOG, this::applied);
+    }
+
+    private void applied(StandardGuildMessageChannel channel) {
         // Wer sich bewirbt, steht nur im Admin-Bereich. Den Kanal liest das ganze Team, und von hier löscht das Spiel nichts mehr.
         applications.unposted().forEach(a -> feeds.remember("application", String.valueOf(a.id()), () -> send(channel, "📝 Neue Bewerbung für das Team",
                 "Posten: **" + MarkdownSanitizer.escape(a.post()) + "**\n\n🕒 " + stamp(a.at()), null,

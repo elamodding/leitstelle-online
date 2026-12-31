@@ -95,12 +95,12 @@ public class AllianceDashboard {
                                       GROUP BY m.alliance_id),
                              own AS (SELECT coalesce((SELECT points FROM sums WHERE alliance_id = :id), 0) AS points)
                         SELECT (SELECT count(*) + 1 FROM sums WHERE points > own.points) AS place, (SELECT count(*) FROM sums) AS alliances, own.points,
-                               m.missions, m.majors,
+                               m.missions + coalesce(old.missions, 0) AS missions, m.majors + coalesce(old.majors, 0) AS majors,
                                (SELECT count(*) FROM buildings b JOIN building_types t ON t.id = b.type_id JOIN alliance_members a ON a.user_id = b.user_id
                                 WHERE a.alliance_id = :id AND t.base_slots > 0) AS stations,
                                (SELECT count(*) FROM vehicles v JOIN alliance_members a ON a.user_id = v.user_id WHERE a.alliance_id = :id) AS vehicles
                         FROM own, (SELECT count(*) FILTER (WHERE NOT major OR alliance_event_id IS NOT NULL) AS missions, count(*) FILTER (WHERE major AND alliance_event_id IS NULL) AS majors
-                                   FROM missions WHERE alliance_id = :id AND state = 'DONE') m""")
+                                   FROM missions WHERE alliance_id = :id AND state = 'DONE') m LEFT JOIN archived_alliances old ON old.alliance_id = :id""")
                 .param("id", id).query((rs, i) -> new Totals(now, rs.getInt("place"), rs.getInt("alliances"), rs.getLong("points"), rs.getLong("missions"),
                         rs.getLong("majors"), rs.getLong("stations"), rs.getLong("vehicles"))).single();
         totals.put(id, fresh);

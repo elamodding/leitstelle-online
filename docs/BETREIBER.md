@@ -2,6 +2,14 @@
 
 Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 
+## 0.126.0
+
+- **Löschen nach 12 Monaten:** Jede Nacht um 3:23 Uhr löscht der Server beendete Einsätze und Buchungen, die älter sind. Die Frist steht unter „System“, „Aufräumen“ in Monaten: 0 schaltet das Löschen ab, sonst gelten mindestens 3. Gelöschtes kommt nur aus einem Backup zurück
+- **Was bleibt:** Summen für Laufbahn, Auszeichnungen und Verbünde sowie Kaufbuchungen, solange es das Gebäude, das Fahrzeug oder die Ausrüstung gibt. Offene Einsätze löscht der Server nie, ebenso keine, die noch ein Fahrzeug oder einen abgestellten Behälter haben
+- **Teamzentrale auf Discord:** Der Bot legt den Bereich auf eingerichteten Servern beim nächsten Durchlauf selbst an, wenn er Kanäle und Rollen verwalten darf. Abschalten: „Server und KI“, „Discord“, „Kanäle und Texte“. Kanäle, die ihr löscht, bleiben weg, bis ihr unter „Bot und Aufbau“ „Nur ergänzen“ wählt
+- **Datenschutzerklärung:** Der Abschnitt „Wie lange wir Daten behalten“ nennt die Frist. Ist das Löschen abgeschaltet, fehlt der Satz
+- **Migration V192** läuft automatisch
+
 ## 0.125.0
 
 - **Neu in den Spieldaten:** Fahrzeugtypen „KdoW RD“, „SEF“ und „Wünschewagen“ für Rettungswachen, dazu zwölf Einsatzvorlagen, deren Schlüssel mit `rd125-` beginnen. Alles lässt sich unter „Inhalte“ ändern oder abschalten
