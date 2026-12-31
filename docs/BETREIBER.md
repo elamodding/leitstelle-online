@@ -2,6 +2,11 @@
 
 Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 
+## 0.125.0
+
+- **Neu in den Spieldaten:** Fahrzeugtypen „KdoW RD“, „SEF“ und „Wünschewagen“ für Rettungswachen, dazu zwölf Einsatzvorlagen, deren Schlüssel mit `rd125-` beginnen. Alles lässt sich unter „Inhalte“ ändern oder abschalten
+- **Schon übernommene Wachen** bekommen die Fahrzeuge nicht nachträglich. Wer sie möchte, kauft sie dazu
+
 ## 0.124.0
 
 - **Frage nach technischen Daten erneut senden:** Auf der Seite eines Spielers im Reiter „Technische Daten“ steht der Knopf „Frage erneut senden“. Er geht bei Spielern, die abgelehnt, nicht geantwortet oder nur dem früheren Text zugestimmt haben. Spielt jemand gerade, erscheint die Frage sofort, sonst beim nächsten Besuch
