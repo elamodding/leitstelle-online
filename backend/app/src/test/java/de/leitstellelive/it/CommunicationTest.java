@@ -140,6 +140,47 @@ class CommunicationTest extends AdminFixtures {
         return result;
     }
 
+    @org.springframework.beans.factory.annotation.Autowired
+    de.leitstellelive.news.NewYearGreeting greeting;
+
+    @Test
+    void theTeamWishesEveryoneAHappyNewYear() {
+        var zone = java.time.ZoneId.of("Europe/Berlin");
+        // Weit weg vom echten Jahreswechsel, damit der Test an jedem Tag dasselbe tut.
+        Instant midnight = java.time.LocalDate.of(2090, 1, 1).atStartOfDay(zone).toInstant();
+        String count = "SELECT count(*) FROM popups WHERE new_year = 2090";
+        try {
+            greeting.run(midnight.minus(java.time.Duration.ofDays(8)));
+            assertThat(db.sql(count).query(Long.class).single()).as("noch zu früh").isZero();
+            db.sql("INSERT INTO special_rewards (title, text, start_at, end_at, credits) VALUES ('Silvester 2090', '', '2090-01-01 00:00 Europe/Berlin', '2090-01-01 12:00 Europe/Berlin', 1)").update();
+            greeting.run(midnight.minus(java.time.Duration.ofDays(6)));
+            assertThat(db.sql("SELECT text FROM popups WHERE new_year = 2090").query(String.class).single()).contains("bis zum 1. Januar, 12:00 Uhr ein Geschenk");
+            greeting.run(midnight.minusSeconds(60));
+            assertThat(db.sql("SELECT start_at FROM popups WHERE new_year = 2090").query((rs, i) -> rs.getTimestamp(1).toInstant()).single()).isEqualTo(midnight);
+            Client player = player();
+            assertThat(popups(player)).as("erst um Mitternacht").isEmpty();
+
+            settings.set("feature.newYear", false);
+            greeting.run(midnight.minusSeconds(60));
+            assertThat(db.sql(count).query(Long.class).single()).as("abgeschaltet").isZero();
+            settings.set("feature.newYear", true);
+            greeting.run(midnight.plusSeconds(60));
+            db.sql("UPDATE popups SET start_at = now() - interval '1 minute' WHERE new_year = 2090").update();
+            JsonNode shown = player.get("/api/v1/world").body().at("/popups/0");
+            assertThat(shown.get("title").asText()).isEqualTo("Frohes neues Jahr 2090!");
+            assertThat(shown.get("text").asText()).contains("Das ganze Team", "Euer Team");
+            assertThat(shown.get("wish").asBoolean()).isTrue();
+
+            db.sql("DELETE FROM popups").update();
+            greeting.run(midnight.plusSeconds(120));
+            assertThat(db.sql(count).query(Long.class).single()).as("vom Team gelöscht").isZero();
+        } finally {
+            settings.set("feature.newYear", true);
+            settings.set("newYear.last", 0);
+            db.sql("DELETE FROM special_rewards WHERE title = 'Silvester 2090'").update();
+        }
+    }
+
     @Test
     void playersAnswerTheQuestionOfAPopup() {
         Client admin = admin(Role.ADMIN);

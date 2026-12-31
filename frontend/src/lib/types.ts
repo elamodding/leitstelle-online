@@ -2412,6 +2412,8 @@ export interface Popup {
   button?: string | null
   link?: string | null
   question?: PopupQuestion
+  /** Gruß zum Jahreswechsel. */
+  wish?: boolean
 }
 
 /** Eigenes Video für das Fenster über der Karte. Mit `youtubeId` ist es ein Link, sonst eine hochgeladene Datei. */

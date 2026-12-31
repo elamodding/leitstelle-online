@@ -278,6 +278,7 @@ public class DiscordBot extends ListenerAdapter {
     private final AtomicBoolean basing = new AtomicBoolean();
     private final AtomicBoolean ranking = new AtomicBoolean();
     private final AtomicBoolean ticking = new AtomicBoolean();
+    private final AtomicBoolean greeting = new AtomicBoolean();
     private final AtomicBoolean allying = new AtomicBoolean();
     private final AtomicBoolean chatting = new AtomicBoolean();
     /** Verbünde, bei denen sich etwas geändert hat, und ob alle an der Reihe sind. */
@@ -1666,6 +1667,22 @@ public class DiscordBot extends ListenerAdapter {
         }
     }
 
+    /** Der Gruß zum Jahreswechsel soll nicht erst mit dem nächsten Takt kommen. */
+    @Scheduled(cron = "1 0 0 1 1 *", zone = "Europe/Berlin")
+    void midnight() {
+        if (status == Status.ONLINE) {
+            once(greeting, this::post);
+        }
+    }
+
+    /** Derselbe Text wie im Pop-up. Hat das Team es gelöscht oder nur für einige gedacht, bleibt es auch hier still. */
+    private void newYear(StandardGuildMessageChannel channel) {
+        db.sql("SELECT new_year, title, text FROM popups WHERE new_year IS NOT NULL AND audience = 'ALL' AND start_at <= now() AND end_at > now() "
+                        + "AND NOT EXISTS (SELECT 1 FROM discord_posts p WHERE p.kind = 'newYear' AND p.ref = new_year::text)")
+                .query((rs, i) -> List.of(rs.getString(1), rs.getString(2), rs.getString(3))).list()
+                .forEach(wish -> feeds.remember("newYear", wish.get(0), () -> send(channel, "🎆 " + wish.get(1), wish.get(2), null)));
+    }
+
     /** Auch bei abgeschaltetem Bot. */
     @Scheduled(fixedDelay = 3_600_000, initialDelay = 60_000)
     void cleanup() {
@@ -1746,6 +1763,7 @@ public class DiscordBot extends ListenerAdapter {
         Options options = config.options();
         post(options.news(), guild.get(), DiscordSetup.NEWS, channel -> news(channel, config));
         post(true, guild.get(), DiscordSetup.NEWS, this::milestones);
+        post(true, guild.get(), DiscordSetup.NEWS, this::newYear);
         post(options.releases(), guild.get(), DiscordSetup.UPDATES, this::release);
         // Wer nach dem Update noch keinen eigenen Kanal hat, liest es bei den Ankündigungen.
         post(options.events(), guild.get(), present(guild.get(), DiscordSetup.EVENTS), this::events);

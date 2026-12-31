@@ -429,6 +429,8 @@
   "feature.playerVideos": true,
   "feature.youtubeVideos": true,
   "feature.runGame": true,
+  "feature.newYear": true,
+  "newYear.last": 0,
   "feature.deviceData": true,
   "feature.streamDeck": true,
   "videos.maxFiles": 3,

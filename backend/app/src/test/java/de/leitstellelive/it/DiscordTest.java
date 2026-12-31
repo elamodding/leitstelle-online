@@ -2450,6 +2450,25 @@ class DiscordTest extends AdminFixtures {
     }
 
     @Test
+    void theNewYearGreetingAlsoStandsOnDiscord() {
+        connect();
+        setup();
+        String add = "INSERT INTO popups (title, text, level, audience, start_at, end_at, new_year) VALUES ('Frohes neues Jahr 2090!', 'Danke, dass ihr dabei seid!', 'INFO', 'ALL', "
+                + "now() + interval '1 hour', now() + interval '2 days', 2090)";
+        try {
+            db.sql(add).update();
+            minute();
+            assertThat(posts("ankündigungen")).as("noch nicht Mitternacht").isEmpty();
+            db.sql("UPDATE popups SET start_at = now() WHERE new_year = 2090").update();
+            minute();
+            minute();
+            assertThat(posts("ankündigungen")).singleElement().satisfies(m -> assertThat(m.toString()).contains("Frohes neues Jahr 2090!", "Danke, dass ihr dabei seid!"));
+        } finally {
+            db.sql("DELETE FROM popups WHERE new_year = 2090").update();
+        }
+    }
+
+    @Test
     void aNewCodeComesEveryWeekAndPaysEachPlayerOnce() throws Exception {
         String path = "/api/v1/discord/weekly-code";
         connect();

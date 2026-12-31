@@ -499,6 +499,7 @@ class SettingsService implements KnowledgeSource {
             system("Funktionen", "feature.playerVideos", "Video-Fenster über der Karte: eigene Videos hochladen", Kind.BOOLEAN, 0, 1),
             system("Funktionen", "feature.youtubeVideos", "Video-Fenster über der Karte: YouTube-Videos", Kind.BOOLEAN, 0, 1),
             system("Funktionen", "feature.deviceData", "Spieler um technische Daten ihrer Geräte bitten, etwa Grafikkarte und Arbeitsspeicher. Gefragt wird nur, solange die Datenschutzerklärung veröffentlicht ist", Kind.BOOLEAN, 0, 1),
+            system("Funktionen", "feature.newYear", "Neujahrsgruß: Das Team wünscht allen am 1. Januar um 0:00 Uhr ein frohes neues Jahr, im Spiel und auf Discord. Der Text steht ab dem 25. Dezember unter „Kommunikation“ bei den Pop-ups", Kind.BOOLEAN, 0, 1),
             system("Funktionen", "feature.runGame", "Einsatzlauf: kleines Laufspiel für die Zeit ohne Einsätze", Kind.BOOLEAN, 0, 1),
             system("Funktionen", "feature.streamDeck", "Stream Deck: Plugin verbinden und das Spiel mit Tasten bedienen", Kind.BOOLEAN, 0, 1),
             system("Funktionen", "feature.graphicGallery", "Galerie der Grafikpacks", Kind.BOOLEAN, 0, 1),

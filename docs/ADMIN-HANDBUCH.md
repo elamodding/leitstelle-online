@@ -979,6 +979,7 @@ Unter „Kommunikation“ → „Wiki“. Es ist eine eigene Webseite zum Nachsc
 - **Gelesen:** Die Liste zählt, wie viele Spieler das Fenster geschlossen haben und wie viele es bekommen sollen
 - **Ändern:** Wer es schon geschlossen hat, sieht es nach einer Änderung nicht noch einmal. Setz dafür den Haken „Allen noch einmal zeigen“
 - Während des Tutorials und beim Platzieren eines Gebäudes wartet das Fenster
+- **Neujahrsgruß:** Am 1. Januar um 0:00 Uhr wünscht das Spiel allen von selbst ein frohes neues Jahr im Namen des Teams, jedes Jahr wieder. Das Pop-up steht ab dem 25. Dezember als „geplant“ in der Liste, dort könnt ihr den Text ändern. Denselben Text schreibt der Bot auf Discord zu den Ankündigungen, ohne jemanden zu erwähnen. Löscht ihr das Pop-up vorher, bleibt es in diesem Jahr überall still. Ganz abschalten geht unter „System“ bei den Funktionen
 
 #### Feedback-Fragen
 
