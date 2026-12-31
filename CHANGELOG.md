@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.123.2
+
+Den Wochencode von Discord lösen jetzt nur noch Spieler ein, die ihr Spielkonto mit Discord verknüpft haben.
+
+Stand 2026-12-31.
+
+### Für Spieler
+
+- **Wochencode nur mit Verknüpfung:** Damit das Spiel den Code annimmt, muss dein Spielkonto mit Discord verknüpft sein. Das gilt auch für den Code, der gerade läuft. Hast du ihn schon eingelöst, behältst du deine Credits
+- **Direkt verknüpfen:** Bist du noch nicht verknüpft, steht unter „Belohnungen“ → „Boni“ beim Wochencode statt des Eingabefelds der Knopf „Mit Discord verknüpfen“. Kommst du über den Knopf unter der Nachricht auf Discord, merkt sich das Spiel den Code und trägt ihn nach dem Verknüpfen für dich ein
+
+### Für das Team
+
+- **Haken ist gesetzt:** „Nur mit verknüpftem Discord-Konto einlösen“ ist auf der Seite „Wochencode“ jetzt an. Ihr könnt ihn dort jederzeit wieder ändern, der Bot passt die Nachricht auf Discord an
+- **Hinweis bei abgeschaltetem Verknüpfen:** Ist das Verknüpfen aus, warnt die Seite, dass neue Spieler dann keinen Code einlösen können
+
 ## 0.123.1
 
 Vor jeder globalen Großschadenslage bekommst du jetzt sicher Bescheid, sobald du Fahrzeuge in den Bereitstellungsraum schicken kannst.

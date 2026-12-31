@@ -177,8 +177,8 @@ watch([() => setup.value || game.placing || game.dialog, () => game.me], ([occup
 }, { immediate: true })
 
 /** Der Knopf unter dem Wochencode auf Discord führt mit `/?wochencode=…` hierher. */
-watch([() => setup.value || game.me?.settings.tutorial || game.me?.practice || game.me?.session || game.placing || game.dialog || invited.value, () => game.me], ([occupied, me]) => {
-  const code = !occupied && me && !viewedPlayer && !secondRole && takeBrought()
+watch([() => setup.value || game.me?.settings.tutorial || game.me?.practice || game.me?.session || game.placing || game.dialog || invited.value, () => game.me, () => game.world.discord?.open], ([occupied, me]) => {
+  const code = !occupied && me && !viewedPlayer && !secondRole && takeBrought(game.world.discord)
   if (!code) return
   if (game.world.discord?.code) game.dialog = { kind: 'rewards', code }
   else game.toast('Zurzeit gibt es keinen Wochencode.')

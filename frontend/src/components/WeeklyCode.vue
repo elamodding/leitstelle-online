@@ -3,9 +3,10 @@ import { computed, ref } from 'vue'
 import { useGame } from '@/game'
 import { api, viewedPlayer } from '@/lib/api'
 import { formatDateTime, formatNumber } from '@/lib/format'
+import { keepCode, needsLink } from '@/weeklyCode'
 
 /** Feld für den Wochencode, den es nur auf Discord gibt. Ohne laufenden Code erscheint nichts. */
-const props = defineProps<{ brought?: string }>()
+const props = defineProps<{ brought?: string; /** Der Knopf zum Verknüpfen steht schon daneben. */ asking?: boolean }>()
 const game = useGame()
 const offer = computed(() => game.world.discord)
 const code = computed(() => offer.value?.code)
@@ -14,8 +15,12 @@ const next = computed(() => (Date.parse(code.value?.nextAt ?? '') > game.now ? `
 const typed = ref(props.brought ?? '')
 const busy = ref(false)
 const error = ref('')
-/** Ohne Verknüpfung nimmt der Server ihn nicht an, wenn das Team es so eingestellt hat. */
-const blocked = computed(() => !!code.value?.linkedOnly && !!offer.value?.open)
+const blocked = computed(() => needsLink(offer.value))
+
+function link() {
+  keepCode(typed.value)
+  game.dialog = { kind: 'discordAsk' }
+}
 
 async function redeem() {
   busy.value = true
@@ -41,7 +46,10 @@ async function redeem() {
     <p v-if="code.redeemed">✓ Eingelöst. Der nächste Code kommt {{ next }} auf Discord.</p>
     <template v-else>
       <p>Jede Woche steht im Kanal „wochencode“ ein neuer Code, den es nirgendwo sonst gibt. Er gilt, bis der nächste kommt, {{ next }}.</p>
-      <p v-if="blocked" class="muted">Einlösen kannst du ihn, sobald dein Spielkonto mit Discord verknüpft ist.</p>
+      <template v-if="blocked">
+        <p><strong>Nur mit Verknüpfung:</strong> Einlösen kannst du ihn, sobald dein Spielkonto mit Discord verknüpft ist.</p>
+        <div v-if="!asking"><button class="btn btn-primary" :disabled="!!viewedPlayer" @click="link">Mit Discord verknüpfen</button></div>
+      </template>
       <form v-else @submit.prevent="redeem">
         <input v-model="typed" class="input" aria-label="Wochencode" placeholder="Code von Discord" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="40" required />
         <button class="btn btn-primary" :disabled="busy || !typed.trim() || !!viewedPlayer">Einlösen</button>

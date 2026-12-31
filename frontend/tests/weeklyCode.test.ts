@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { DiscordOffer, Profile } from '@/lib/types'
-import { codeOpen, discordCredits, hintFor, offerFor, rememberCode } from '@/weeklyCode'
+import { codeOpen, discordCredits, hintFor, keepCode, needsLink, offerFor, rememberCode, takeBrought } from '@/weeklyCode'
 
 const DAY = 24 * 3_600_000
 const NOW = 100 * DAY
@@ -30,6 +30,23 @@ describe('Wochencode', () => {
     expect(offerFor(me({ practice: true }), offer(true), false)).toBeUndefined()
     expect(offerFor(me({ settings: { tutorial: true } }), offer(true), false)).toBeUndefined()
     expect(offerFor(undefined, offer(true), false)).toBeUndefined()
+  })
+  it('hebt den Code auf, bis das Konto verknüpft ist', () => {
+    const only = (open: boolean) => ({ ...offer(open, false), code: { ...offer(open, false).code!, linkedOnly: true } })
+    expect(needsLink(only(true))).toBe(true)
+    expect(needsLink(only(false))).toBe(false)
+    expect(needsLink(offer(true, false))).toBe(false)
+    const kept = new Map<string, string>()
+    vi.stubGlobal('sessionStorage', { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => kept.set(k, v), removeItem: (k: string) => kept.delete(k) })
+    vi.stubGlobal('location', { search: '' })
+    keepCode(' ')
+    expect(takeBrought(only(false))).toBe('')
+    keepCode(' MELDER-AB3CD ')
+    expect(takeBrought(only(true))).toBe('')
+    expect(takeBrought(undefined)).toBe('')
+    expect(takeBrought(only(false))).toBe('MELDER-AB3CD')
+    expect(takeBrought(only(false))).toBe('')
+    vi.unstubAllGlobals()
   })
   it('merkt sich den Code aus dem Link', () => {
     const kept: string[] = []

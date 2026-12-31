@@ -24,6 +24,7 @@ import net.dv8tion.jda.api.components.actionrow.ActionRow;
 import net.dv8tion.jda.api.components.buttons.Button;
 import net.dv8tion.jda.api.entities.Guild;
 import net.dv8tion.jda.api.entities.Message;
+import net.dv8tion.jda.api.entities.MessageEmbed;
 import net.dv8tion.jda.api.entities.channel.middleman.StandardGuildMessageChannel;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -63,7 +64,8 @@ public class WeeklyCodes {
     public record State(Instant nextAt, String hint, List<Entry> codes) {
     }
 
-    private record Code(long id, String code, long credits, Instant createdAt, Long channelId, Long messageId) {
+    /** @param linkedOnly steht so in der Nachricht auf Discord */
+    private record Code(long id, String code, long credits, Instant createdAt, Long channelId, Long messageId, boolean linkedOnly) {
     }
 
     static final String NAME = "🔑┃wochencode";
@@ -116,6 +118,7 @@ public class WeeklyCodes {
             Optional<Code> current = current();
             // Ohne den Kanal, in dem er stand, könnte ihn niemand mehr nachlesen. Dann kommt gleich ein neuer.
             if (current.isPresent() && guild.getGuildChannelById(current.get().channelId) != null && Instant.now().isBefore(next(current.get().createdAt, rules))) {
+                refresh(guild, current.get(), rules);
                 return;
             }
             StandardGuildMessageChannel channel = channel(guild);
@@ -172,12 +175,11 @@ public class WeeklyCodes {
         Code code = db.sql("SELECT * FROM weekly_codes WHERE message_id IS NULL ORDER BY id DESC LIMIT 1").query(Code.class).optional().orElseGet(this::create);
         Instant now = Instant.now();
         Message message = channel.sendMessage(clips.mention(channel.getGuild(), rules.ping()))
-                .addEmbeds(DiscordEmbeds.of(channel.getJDA().getSelfUser(), settings.options().rgb()).setTitle("🎁 Der neue Wochencode ist da!")
-                        .setDescription(text(code.code, rules, now)).build())
+                .addEmbeds(announcement(channel.getGuild(), text(code.code, rules.credits(), rules, now)))
                 .addComponents(buttons(code.code).stream().map(b -> ActionRow.of(b)).toList())
                 .setAllowedMentions(Set.of(Message.MentionType.ROLE, Message.MentionType.EVERYONE, Message.MentionType.HERE)).complete();
-        db.sql("UPDATE weekly_codes SET credits = :credits, created_at = now(), channel_id = :channel, message_id = :message WHERE id = :id")
-                .param("credits", rules.credits()).param("channel", channel.getIdLong()).param("message", message.getIdLong()).param("id", code.id).update();
+        db.sql("UPDATE weekly_codes SET credits = :credits, linked_only = :linked, created_at = now(), channel_id = :channel, message_id = :message WHERE id = :id")
+                .param("credits", rules.credits()).param("linked", rules.linkedOnly()).param("channel", channel.getIdLong()).param("message", message.getIdLong()).param("id", code.id).update();
         // Alle Spieler sehen gleich den Hinweis, dass ein neuer Code bereitliegt.
         events.publishEvent(new WorldChanged());
         before.ifPresent(old -> expire(channel.getGuild(), old));
@@ -197,13 +199,13 @@ public class WeeklyCodes {
         }
     }
 
-    private String text(String code, WeeklyCode rules, Instant now) {
+    private String text(String code, long credits, WeeklyCode rules, Instant posted) {
         long bonus = game.getLong(DiscordLinks.REWARD);
         return "**Exklusiv für euch:** Diesen Code gibt es nur hier auf unserem Discord, nirgendwo sonst.\n\n# `" + code + "`\n\n"
-                + "💰 **" + number(rules.credits()) + " Credits** auf dein Konto, einmal je Spieler\n"
+                + "💰 **" + number(credits) + " Credits** auf dein Konto, einmal je Spieler\n"
                 + "⌨️ Im Spiel oben auf den Hinweis klicken oder unter „Belohnungen“ → „Boni“ eingeben\n"
-                + "⏰ Gilt, bis hier der nächste Code steht, voraussichtlich <t:" + next(now, rules).getEpochSecond() + ":F>"
-                + (rules.linkedOnly() ? "\n🔗 Dafür muss dein Spielkonto mit Discord verknüpft sein" : "")
+                + "⏰ Gilt, bis hier der nächste Code steht, voraussichtlich <t:" + next(posted, rules).getEpochSecond() + ":F>"
+                + (rules.linkedOnly() ? "\n🔗 **Nur mit Verknüpfung:** Dein Spielkonto muss mit Discord verknüpft sein. Das geht im Spiel unter „Einstellungen“ oder hier mit `/verknuepfen`" : "")
                 + (bonus > 0 && links.on() ? "\n\nNoch nicht verknüpft? Dafür gibt es einmalig **" + number(bonus) + " Credits** obendrauf." : "");
     }
 
@@ -211,6 +213,25 @@ public class WeeklyCodes {
         List<Button> buttons = new ArrayList<>();
         address.url().ifPresent(url -> buttons.add(Button.link(url.replaceFirst("/+$", "") + "/?wochencode=" + code, "Im Spiel einlösen")));
         return buttons;
+    }
+
+    /** Gilt die Pflicht zum Verknüpfen seit Kurzem oder nicht mehr, steht das auch in der Nachricht, die schon auf Discord ist. */
+    private void refresh(Guild guild, Code code, WeeklyCode rules) {
+        StandardGuildMessageChannel channel = guild.getChannelById(StandardGuildMessageChannel.class, code.channelId);
+        if (code.linkedOnly == rules.linkedOnly() || channel == null) {
+            return;
+        }
+        // Zuerst merken: Eine gelöschte Nachricht soll der Bot nicht jede Minute neu ändern wollen.
+        db.sql("UPDATE weekly_codes SET linked_only = :linked WHERE id = :id").param("linked", rules.linkedOnly()).param("id", code.id).update();
+        try {
+            channel.editMessageEmbedsById(code.messageId, announcement(guild, text(code.code, code.credits, rules, code.createdAt))).complete();
+        } catch (RuntimeException e) {
+            LOG.debug("Wochencode nicht geändert: {}", e.getMessage());
+        }
+    }
+
+    private MessageEmbed announcement(Guild guild, String text) {
+        return DiscordEmbeds.of(guild.getSelfMember().getUser(), settings.options().rgb()).setTitle("🎁 Der neue Wochencode ist da!").setDescription(text).build();
     }
 
     private void expire(Guild guild, Code old) {

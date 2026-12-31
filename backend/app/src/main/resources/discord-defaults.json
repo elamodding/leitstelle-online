@@ -287,7 +287,7 @@
     "creators": true,
     "questions": { "on": true, "perHour": 10, "perDay": 400, "hours": 24, "notes": [] },
     "sites": { "on": true, "more": [] },
-    "weeklyCode": { "on": true, "day": 5, "hour": 18, "credits": 10000, "ping": "ping:events", "linkedOnly": false },
+    "weeklyCode": { "on": true, "day": 5, "hour": 18, "credits": 10000, "ping": "ping:events", "linkedOnly": true },
     "away": {
       "on": true,
       "days": 5,

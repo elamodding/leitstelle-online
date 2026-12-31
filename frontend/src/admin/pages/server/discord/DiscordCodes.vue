@@ -52,7 +52,8 @@ async function renew() {
         </select>
       </label>
       <label class="check"><input v-model="rules.linkedOnly" type="checkbox" /> Nur mit verknüpftem Discord-Konto einlösen</label>
-      <p class="muted">Ohne Haken kann jeder den Code einlösen, der ihn kennt, auch wenn er ihn von einem Freund hat. Mit Haken lohnt sich das Verknüpfen mehr.</p>
+      <p class="muted">Mit Haken nimmt das Spiel den Code nur von Spielern an, deren Konto mit Discord verknüpft ist, und jedes Discord-Konto zählt je Code einmal. Ohne Haken kann ihn jeder einlösen, der ihn kennt. Die Nachricht auf Discord passt der Bot an.</p>
+      <p v-if="rules.linkedOnly && !form.link.on" class="error" role="status">Das Verknüpfen ist abgeschaltet. Wer noch nicht verknüpft ist, kann deshalb keinen Code einlösen.</p>
     </section>
 
     <section class="box">
