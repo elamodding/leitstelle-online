@@ -395,7 +395,7 @@ export const api = {
   refit: (id: number, targets: Partial<Record<RefitKind, number>>, cost: number) => request<RefitOverview>('POST', `/api/v1/vehicles/${id}/refit`, { targets, cost }),
   cancelRefit: (id: number) => request<RefitOverview>('DELETE', `/api/v1/vehicles/${id}/refit`),
   vehicleResale: (id: number) => request<Resale>('GET', `/api/v1/vehicles/${id}/resale`),
-  loadOnTrailer: (id: number, price: number) => request<Building>('POST', `/api/v1/vehicles/${id}/trailer?price=${price}`),
+  loadOnTrailer: (id: number) => request<Building>('POST', `/api/v1/vehicles/${id}/trailer`),
   sellVehicle: (id: number, price: number) => request<void>('DELETE', `/api/v1/vehicles/${id}?price=${price}`),
   /** Ohne Schlüssel kommen wieder alle Einsätze. */
   specialize: (id: number, key?: string) =>
@@ -406,6 +406,9 @@ export const api = {
   personnel: () => request<Member[]>('GET', '/api/v1/personnel'),
   dismiss: (buildingId: number, ids: number[]) =>
     request<void>('POST', `/api/v1/buildings/${buildingId}/personnel/dismiss`, { ids }),
+  /** `fee` ist die angezeigte Gebühr, hat sie sich geändert, lehnt der Server ab. */
+  moveStaff: (buildingId: number, move: { ids: number[]; vehicleId: number; targetId: number; fee: number }) =>
+    request<void>('POST', `/api/v1/buildings/${buildingId}/personnel/move`, move),
   /** Ohne Antwort, wenn die Schule einem anderen Mitglied gehört. */
   startCourse: (schoolId: number, course: { training: string; ids: number[]; vehicleIds: number[]; waitMinutes: number; shared: boolean; fee?: number } & Follow) =>
     request<Building | undefined>('POST', `/api/v1/buildings/${schoolId}/courses`, course),

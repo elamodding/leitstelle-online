@@ -14,6 +14,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
@@ -312,6 +313,11 @@ public class Catalog {
     public record EquipmentType(long id, String key, String name, String shortName, EquipmentKind kind, long cost,
                                 int size, List<String> carriers, JsonNode capabilities, int minCrew,
                                 List<TrainingNeed> requiredTrainings, List<String> allowedBuildings, boolean active) {
+        /** Schlüssel des Fahrzeugs, das auf diesem Anhänger zum Einsatz kommt, sonst {@code null}. */
+        public String carries() {
+            return kind == EquipmentKind.TRAILER ? capabilities.path("carries").asText(null) : null;
+        }
+
         public boolean usableBy(int crew, Map<String, Integer> trainings) {
             return crew >= minCrew && requiredTrainings.stream()
                     .allMatch(n -> trainings.getOrDefault(n.key(), 0) >= n.count());
@@ -595,13 +601,6 @@ public class Catalog {
                 rs.getLong("base_cost"), rs.getInt("base_slots"), rs.getString("icon"),
                 json.read(rs.getString("properties_json"), Capacity.class),
                 json.read(rs.getString("extensions_json"), EXTENSIONS), rs.getBoolean("active") && !closed.contains(rs.getString("org")))).list();
-        var vehicles = db.sql("SELECT * FROM vehicle_types ORDER BY id").query((rs, i) -> new VehicleType(
-                rs.getLong("id"), rs.getString("key"), rs.getString("name"), rs.getString("short_name"),
-                rs.getString("org"), rs.getInt("min_crew"), rs.getInt("max_crew"), rs.getString("radio_code"),
-                json.read(rs.getString("capabilities_json"), JsonNode.class), rs.getDouble("speed_factor"),
-                rs.getLong("cost"), json.read(rs.getString("allowed_building_types_json"), STRINGS),
-                rs.getString("icon"), list(rs.getString("required_trainings_json"), NEEDS),
-                rs.getBoolean("active") && !closed.contains(rs.getString("org")))).list();
         var trainings = db.sql("SELECT * FROM trainings ORDER BY id").query((rs, i) -> new Training(
                 rs.getLong("id"), rs.getString("key"), rs.getString("name"), rs.getString("org"),
                 rs.getInt("duration_minutes"), rs.getLong("cost"), rs.getString("school"), json.read(rs.getString("also_at_json"), STRINGS),
@@ -616,6 +615,15 @@ public class Catalog {
                 json.read(rs.getString("required_trainings_json"), NEEDS),
                 json.read(rs.getString("allowed_building_types_json"), STRINGS), rs.getBoolean("active")
                 && !closedBuildings.containsAll(json.read(rs.getString("allowed_building_types_json"), STRINGS)))).list();
+        // Was auf einem Tieflader zum Einsatz kommt, gibt es nur noch mit ihm zu kaufen.
+        Set<String> carried = equipment.stream().filter(EquipmentType::active).map(EquipmentType::carries).filter(Objects::nonNull).collect(Collectors.toSet());
+        var vehicles = db.sql("SELECT * FROM vehicle_types ORDER BY id").query((rs, i) -> new VehicleType(
+                rs.getLong("id"), rs.getString("key"), rs.getString("name"), rs.getString("short_name"),
+                rs.getString("org"), rs.getInt("min_crew"), rs.getInt("max_crew"), rs.getString("radio_code"),
+                json.read(rs.getString("capabilities_json"), JsonNode.class), rs.getDouble("speed_factor"),
+                rs.getLong("cost"), json.read(rs.getString("allowed_building_types_json"), STRINGS),
+                rs.getString("icon"), list(rs.getString("required_trainings_json"), NEEDS),
+                rs.getBoolean("active") && !closed.contains(rs.getString("org")) && !carried.contains(rs.getString("key")))).list();
         var roles = db.sql("SELECT * FROM vehicle_roles").query((rs, i) -> new VehicleRole(
                 rs.getString("key"), rs.getString("label"), rs.getString("label_plural"))).list();
         Map<String, String> seasons = new HashMap<>();
@@ -806,6 +814,11 @@ public class Catalog {
 
     public List<EquipmentType> equipmentTypes() {
         return List.copyOf(data().equipment.values());
+    }
+
+    /** Anhänger, auf dem dieses Fahrzeug gezogen wird, statt selbst zu fahren. */
+    public Optional<EquipmentType> trailerFor(String vehicleKey) {
+        return equipmentTypes().stream().filter(t -> t.active() && vehicleKey.equals(t.carries())).findFirst();
     }
 
     public EquipmentType equipmentType(long id) {

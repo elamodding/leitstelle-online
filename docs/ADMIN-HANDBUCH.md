@@ -575,6 +575,9 @@ Weiteralarmieren.
 Einstellungen zu Vergütung, Preisen, Personal, Lehrgängen, Verbundsgründung, Einsatzaufkommen, Notrufen und Nachtzeit. Faktoren
 stehen in Prozent. „Speichern“ übernimmt nur Geändertes, es gilt innerhalb weniger Sekunden.
 
+Verlegen Spieler Personal auf eine andere Wache, zahlen sie eine Bearbeitungsgebühr je Person (Vorgabe 150 Credits, „Wirtschaft“ → „Kosten“, 0 = kostenlos).
+Unter „System“ → „Funktionen“ lässt sich das Verlegen abschalten.
+
 Personal gewinnen Spieler nur über Werbung. Laufzeit (Vorgabe 12 Stunden je Schritt), Preis, Wirkung und das Gehalt der Hauptamtlichen (Vorgabe 20 Credits alle 4 Stunden) stehen hier, die
 Notarzt vom Krankenhaus: Ohne eigenen Notarzt holt ein Fahrzeug auf Wunsch des Spielers unterwegs einen ab. Der Preis (Vorgabe
 500 Credits) steht unter „Wirtschaft“, die Dauer des Halts unter „System“, „Transport“. Dort schaltest du auch ab, dass ein NEF

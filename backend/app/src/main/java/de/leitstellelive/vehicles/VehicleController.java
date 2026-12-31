@@ -93,8 +93,8 @@ class VehicleController {
 
     /** Stellt ein langsames Fahrzeug auf einen Tieflader, den künftig ein Lkw zieht. */
     @PostMapping("/api/v1/vehicles/{id}/trailer")
-    Building loadOnTrailer(@AuthenticationPrincipal SessionUser user, @PathVariable long id, @RequestParam long price) {
-        return vehicles.loadOnTrailer(user.id(), id, price);
+    Building loadOnTrailer(@AuthenticationPrincipal SessionUser user, @PathVariable long id) {
+        return vehicles.loadOnTrailer(user.id(), id);
     }
 
     @GetMapping("/api/v1/vehicles/{id}/missions")

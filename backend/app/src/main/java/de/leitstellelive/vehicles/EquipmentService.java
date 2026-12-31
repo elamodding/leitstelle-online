@@ -159,20 +159,31 @@ public class EquipmentService {
                 .findFirst().ifPresent(e -> setVehicle(e.id(), vehicle.id()));
     }
 
-    /** Anhänger, auf dem dieses Fahrzeug künftig gezogen wird, statt selbst zu fahren. */
-    Optional<EquipmentType> trailerFor(String vehicleKey) {
-        return catalog.equipmentTypes().stream().filter(EquipmentType::active)
-                .filter(t -> t.kind() == EquipmentKind.TRAILER && t.capabilities().path("carries").asText().equals(vehicleKey)).findFirst();
-    }
-
-    /** Stellt den Anhänger zu einem Fahrzeug hin, das gerade daraufgestellt wurde. @return seine Nummer und das Zugfahrzeug, falls eines frei ist */
+    /**
+     * Stellt den Anhänger zu einem Fahrzeug hin, das gerade daraufgestellt wurde. Steht ein leerer Tieflader da, kommt es auf den.
+     *
+     * @return seine Nummer, das Zugfahrzeug, falls eines frei ist, und ob es ein vorhandener Tieflader ist
+     */
     @Transactional(propagation = Propagation.MANDATORY)
     Placed place(long userId, long buildingId, EquipmentType type) {
-        long id = add(userId, buildingId, type);
-        return new Placed(id, item(buildings.find(buildingId).orElseThrow(), id).vehicleId());
+        Building building = lockOwn(userId, buildingId);
+        String empty = type.capabilities().path("loader").asText(null);
+        Optional<Equipment> loader = building.equipment().stream().filter(e -> !e.dropped() && catalog.equipmentType(e.typeId()).key().equals(empty))
+                .filter(e -> e.vehicleId() == null || vehicles.lock(e.vehicleId()).filter(Vehicle::atStation).isPresent()).findFirst();
+        if (loader.isEmpty()) {
+            long id = add(userId, buildingId, type);
+            return new Placed(id, item(buildings.find(buildingId).orElseThrow(), id).vehicleId(), false);
+        }
+        requireOffered(building, type.key(), type.allowedBuildings(), type.shortName());
+        db.sql("UPDATE equipment SET type_id = :type WHERE id = :id").param("type", type.id()).param("id", loader.get().id()).update();
+        requireRoom(buildings.find(buildingId).orElseThrow());
+        if (loader.get().vehicleId() == null) {
+            couple(buildingId, loader.get().id());
+        }
+        return new Placed(loader.get().id(), item(buildings.find(buildingId).orElseThrow(), loader.get().id()).vehicleId(), true);
     }
 
-    record Placed(long id, Long vehicleId) {
+    record Placed(long id, Long vehicleId, boolean merged) {
     }
 
     private boolean coupled(long equipmentId) {

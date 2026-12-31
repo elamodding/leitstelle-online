@@ -7,6 +7,7 @@ import de.leitstellelive.jobs.JobHandler;
 import de.leitstellelive.rewards.BoosterService;
 import de.leitstellelive.staff.CourseService;
 import de.leitstellelive.staff.PersonnelService;
+import de.leitstellelive.staff.StaffMoves;
 import de.leitstellelive.vehicles.VehicleRepository.Vehicle;
 import de.leitstellelive.vehicles.RefitService;
 import de.leitstellelive.vehicles.StagingAreas;
@@ -37,12 +38,13 @@ final class MissionJobs {
         private final PersonnelService personnel;
         private final CourseService courses;
         private final RefitService refits;
+        private final StaffMoves staffMoves;
         private final ApplicationEventPublisher events;
         private final ContainerService containers;
         private final TransactionTemplate tx;
 
         VehicleArrivalHandler(VehicleRepository vehicles, VehicleService service, BuildingService buildings, StagingAreas staging, MissionService missions,
-                              TransportService transports, PersonnelService personnel, CourseService courses, RefitService refits,
+                              TransportService transports, PersonnelService personnel, CourseService courses, RefitService refits, StaffMoves staffMoves,
                               ContainerService containers, ApplicationEventPublisher events, TransactionTemplate tx) {
             this.vehicles = vehicles;
             this.service = service;
@@ -53,6 +55,7 @@ final class MissionJobs {
             this.personnel = personnel;
             this.courses = courses;
             this.refits = refits;
+            this.staffMoves = staffMoves;
             this.containers = containers;
             this.events = events;
             this.tx = tx;
@@ -70,7 +73,9 @@ final class MissionJobs {
             if (vehicle == null || vehicle.arriveAt() == null || vehicle.arriveAt().isAfter(Sql.now())) {
                 return null;
             }
-            if (vehicle.schoolTrip()) {
+            if (vehicle.movingTo() != null) {
+                staffMoves.arrive(vehicle);
+            } else if (vehicle.schoolTrip()) {
                 // Dieselbe Art Fahrt führt auch in die Werkstatt.
                 if (!refits.arrive(vehicle)) {
                     // Wurde die Umrüstung eben erst abgebrochen, ist es schon auf dem Heimweg.

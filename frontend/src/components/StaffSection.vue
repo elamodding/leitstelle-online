@@ -10,13 +10,15 @@ import type { Building, Member } from '@/lib/types'
 import CampaignSection from './CampaignSection.vue'
 import SortHeader from './SortHeader.vue'
 import StaffGrant from './StaffGrant.vue'
+import StaffMove from './StaffMove.vue'
 
-/** Personal einer Wache: werben, entlassen, Ausbildungen und Einteilung sehen. */
+/** Personal einer Wache: werben, verlegen, entlassen, Ausbildungen und Einteilung sehen. */
 const props = defineProps<{ building: Building; members: Member[]; loaded: boolean }>()
 const emit = defineEmits<{ changed: [] }>()
 const game = useGame()
 const busy = ref(false)
 const confirming = ref(false)
+const moving = ref(false)
 const selected = ref(new Set<number>())
 
 const minimum = computed(() =>
@@ -35,7 +37,15 @@ const { sorted, sortBy, ariaSort } = useSorting(
 )
 /** Dienstgrad und Alter, falls das Spiel eine Laufbahn kennt. */
 const careers = computed(() => props.members.some((m) => m.rank))
+const movable = computed(() => game.has('staffMoves') && !props.building.allianceId && !viewedPlayer)
 const chosen = computed(() => props.members.filter((m) => selected.value.has(m.id) && !away(m)))
+
+/** Auf dem Weg hierher, am Steuer eines Fahrzeugs, das Personal wegbringt, oder nach einem Lehrgang unterwegs. */
+function tripOf(member: Member) {
+  const vehicle = game.vehicles.get(member.tripVehicleId ?? 0)
+  if (vehicle?.movingTo) return vehicle.movingTo === props.building.id ? `Wechselt hierher, unterwegs mit ${vehicle.callsign}` : `Bringt Personal nach ${game.buildings.get(vehicle.movingTo)?.name ?? 'woanders'}`
+  return vehicle?.courseId ? 'Wartet an der Schule auf die Rückfahrt' : 'Auf dem Heimweg'
+}
 
 function toggle(member: Member) {
   if (!selected.value.delete(member.id)) selected.value.add(member.id)
@@ -56,6 +66,11 @@ async function dismiss() {
   await run(() => api.dismiss(props.building.id, chosen.value.map((m) => m.id)))
   selected.value = new Set()
 }
+function moved() {
+  moving.value = false
+  selected.value = new Set()
+  emit('changed')
+}
 </script>
 
 <template>
@@ -63,9 +78,11 @@ async function dismiss() {
   <CampaignSection v-if="!building.allianceId" :building="building" />
   <StaffGrant v-if="game.me?.social && !building.allianceId && !viewedPlayer" :building="building" :selected="[...selected]" @changed="emit('changed')" />
   <div class="bar">
+    <button v-if="movable" type="button" class="btn" :disabled="busy" :aria-expanded="moving" @click="moving = !moving">Personal verlegen ({{ chosen.length }})</button>
     <button type="button" class="btn dismiss" :disabled="busy || !chosen.length" @click="dismiss" @blur="confirming = false">{{ confirming ? `${chosen.length} wirklich entlassen?` : `Ausgewählte entlassen (${chosen.length})` }}</button>
   </div>
-  <p v-if="minimum" class="text muted">Entlassen geht nur, solange danach mindestens {{ minimum }} Personen hier bleiben.</p>
+  <StaffMove v-if="movable && moving" :building="building" :members="members" :chosen="chosen" @moved="moved" @close="moving = false" />
+  <p v-if="minimum" class="text muted">{{ movable ? 'Verlegen und entlassen' : 'Entlassen' }} geht nur, solange danach mindestens {{ minimum }} Personen mit den Pflichtausbildungen der Wache hier bleiben.</p>
   <p v-if="careers" class="text muted">Mit jedem Einsatz sammelt dein Personal Erfahrung und steigt im Dienstgrad auf. Wer in den Ruhestand geht, arbeitet vorher seine Nachfolge ein: Ausbildungen und Platz im Fahrzeug bleiben.</p>
   <table class="table" data-guide="staff-list">
     <thead>
@@ -91,7 +108,7 @@ async function dismiss() {
           <small v-if="member.course && member.courseEndsAt" class="course">
             Im Lehrgang {{ trainingName(member.course, game.trainings) }}, noch {{ formatDuration((new Date(member.courseEndsAt).getTime() - game.now) / 1000) }}<template v-if="member.followUp">, danach {{ trainingName(member.followUp, game.trainings) }}</template>
           </small>
-          <small v-else-if="member.tripVehicleId" class="course">{{ game.vehicles.get(member.tripVehicleId)?.courseId ? 'Wartet an der Schule auf die Rückfahrt' : 'Auf dem Heimweg vom Lehrgang' }}</small>
+          <small v-else-if="member.tripVehicleId" class="course">{{ tripOf(member) }}</small>
         </td>
         <td>{{ vehicleOf(member)?.callsign ?? (building.volunteer ? 'bei Alarm' : 'frei') }}</td>
       </tr>

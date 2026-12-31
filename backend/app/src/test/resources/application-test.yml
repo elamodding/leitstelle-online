@@ -17,6 +17,8 @@ app:
   clinics-pause: 400
   # Laufen die Tests um den Jahreswechsel, ginge sonst bei jedem Spieler ein Pop-up auf.
   new-year: false
+  # Bagger und Stapler verlädt der Test selbst.
+  low-loaders-pause: 86400000
   # Kein Test fragt GitHub.
   release-url: http://127.0.0.1:9/latest
   discord-url: http://127.0.0.1:${TEST_PORTS:1899}3/api

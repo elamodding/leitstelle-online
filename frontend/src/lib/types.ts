@@ -861,6 +861,8 @@ export interface Vehicle {
   postAt?: string
   /** Bringt Leute zu einem Lehrgang, wartet dort oder fährt sie heim, die ganze Zeit im Status 6. */
   schoolTrip?: boolean
+  /** Bringt Personal auf diese Wache und fährt danach heim. */
+  movingTo?: number
   /** Dieser Lehrgang, fehlt auf dem Heimweg. */
   courseId?: number
   /** Gehört zu diesem Bereitstellungsraum und kehrt nach Einsätzen dorthin zurück. */
@@ -2022,6 +2024,8 @@ export interface Limits {
   /** Gehalt je Hauptamtlichem, alle `salaryHours` Stunden. */
   salary: number
   salaryHours: number
+  /** Bearbeitungsgebühr je Person beim Verlegen auf eine andere Wache. */
+  staffMoveFee: number
   /** Preis der Werbung je Laufzeitschritt und Stärke. */
   campaignCost: number
   /** Geplante Aktion einer ehrenamtlichen Wache, je Laufzeitschritt und Stärke. */
@@ -2234,7 +2238,7 @@ export interface ApplicationView {
   keepDays: number
 }
 
-export type Feature = 'teamApplications' | 'deviceData' | 'streamDeck' | 'map3d' | 'chat' | 'allianceBuildings' | 'allianceMap' | 'majorMissions' | 'allianceEvents' | 'globalMissions' | 'allianceAds' | 'tickets' | 'emergencyCalls' | 'graphicPacks' | 'graphicGallery' | 'imageSearch' | 'videoWindow' | 'playerVideos' | 'youtubeVideos' | 'runGame' | 'soundPacks' | 'phoneVoice' | 'realVoices' | 'soundGallery' | 'callTalk' | 'aiRating' | 'ticketAi' | 'dailyRewards' | 'boosters' | 'dispatchCenter' | 'practice' | 'radioVoice' | 'onlineList' | 'quests' | 'staging' | 'weather' | 'checkpoints' | 'exercises' | 'patrols' | 'traffic' | 'allianceBoard' | 'medals' | 'friends' | 'sitePlans' | 'blueprints' | 'vehicleTrade' | 'bank' | 'refits' | 'ownMissions' | 'clinics' | 'treatmentPosts' | 'missionPlans' | 'missionBoards' | 'allianceFunds' | 'ticketRating'
+export type Feature = 'teamApplications' | 'deviceData' | 'streamDeck' | 'map3d' | 'chat' | 'allianceBuildings' | 'allianceMap' | 'majorMissions' | 'allianceEvents' | 'globalMissions' | 'allianceAds' | 'tickets' | 'emergencyCalls' | 'graphicPacks' | 'graphicGallery' | 'imageSearch' | 'videoWindow' | 'playerVideos' | 'youtubeVideos' | 'runGame' | 'soundPacks' | 'phoneVoice' | 'realVoices' | 'soundGallery' | 'callTalk' | 'aiRating' | 'ticketAi' | 'dailyRewards' | 'boosters' | 'dispatchCenter' | 'practice' | 'radioVoice' | 'onlineList' | 'quests' | 'staging' | 'weather' | 'checkpoints' | 'exercises' | 'patrols' | 'traffic' | 'allianceBoard' | 'medals' | 'friends' | 'sitePlans' | 'blueprints' | 'vehicleTrade' | 'bank' | 'refits' | 'staffMoves' | 'ownMissions' | 'clinics' | 'treatmentPosts' | 'missionPlans' | 'missionBoards' | 'allianceFunds' | 'ticketRating'
 
 export type BoosterKind = 'SPEED' | 'WORK' | 'CREDITS' | 'BUILD' | 'TRAINING' | 'STAFF'
 

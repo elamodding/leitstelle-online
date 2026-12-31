@@ -491,6 +491,41 @@ class UpgradeTest extends StaffFixtures {
         }
     }
 
+    /** V196 bietet die Tieflader für Bagger an und stellt laufende Baupläne um, eigene Erweiterungen des Teams bleiben. */
+    @Test
+    void migrationPutsExcavatorsOnLowLoaders() {
+        String schema = "upgrade_" + uniqueName();
+        var source = new DriverManagerDataSource(url + "?currentSchema=" + schema + ",public", username, password);
+        try {
+            Flyway.configure().dataSource(source).schemas(schema).target("195").load().migrate();
+            JdbcClient old = JdbcClient.create(source);
+            copyFromPublic(old, schema, "building_types");
+            copyFromPublic(old, schema, "vehicle_types");
+            old.sql("UPDATE building_types SET extensions_json = '[{\"key\": \"eigene\", \"unlocks\": [\"thw-schreitbagger\"], \"bays\": [{\"count\": 1, \"types\": [\"thw-kettenbagger\"]}]}, "
+                    + "{\"key\": \"thw-anhaenger-stellplatz-1\", \"bays\": [{\"count\": 1, \"types\": [\"thw-anh-schlb\"]}]}]' WHERE key = 'thw-ortsverband'").update();
+            old.sql("INSERT INTO equipment_types (key, name, short_name, kind, cost, size, carriers_json, capabilities_json, min_crew, required_trainings_json, "
+                    + "allowed_building_types_json, active) VALUES ('thw-anh-schreitbagger', 'x', 'x', 'TRAILER', 5, 0, '[]', '{}', 0, '[]', '[]', false)").update();
+            old.sql("INSERT INTO users (name, email, password_hash) VALUES ('x', 'x@example.org', 'x')").update();
+            old.sql("INSERT INTO buildings (user_id, type_id, name, geom) SELECT u.id, t.id, 'OV', ST_SetSRID(ST_MakePoint(11, 50), 4326)::geography "
+                    + "FROM users u, building_types t WHERE t.key = 'thw-ortsverband'").update();
+            old.sql("INSERT INTO blueprints (user_id, building_id, keep, content_json) SELECT user_id, id, 0, '{\"items\": [{\"key\": \"stapler-logvg\"}, {\"key\": \"gkw\"}]}' FROM buildings").update();
+            old.sql("INSERT INTO aao_presets (user_id, name, color, requirements_json, sort) SELECT id, 'x', '#fff', '[{\"kind\": \"type\", \"key\": \"gkw\", \"count\": 1, "
+                    + "\"or\": [{\"kind\": \"type\", \"key\": \"thw-kettenbagger\"}]}, {\"kind\": \"type\", \"key\": \"stapler-logvg\", \"count\": 2}]', 0 FROM users").update();
+
+            Flyway.configure().dataSource(source).schemas(schema).target("196").load().migrate();
+
+            assertThat(old.sql("SELECT active || ' ' || cost || ' ' || (capabilities_json ->> 'carries') FROM equipment_types").query(String.class).single()).isEqualTo("true 46000 thw-schreitbagger");
+            assertThat(old.sql("SELECT extensions_json::text FROM building_types WHERE key = 'thw-ortsverband'").query(String.class).single())
+                    .contains("[\"thw-schreitbagger\", \"thw-anh-schreitbagger\"]", "[\"thw-kettenbagger\", \"thw-anh-kettenbagger\"]",
+                            "[\"thw-anh-schlb\", \"thw-anh-schreitbagger\", \"thw-anh-kettenbagger\"]");
+            assertThat(old.sql("SELECT content_json::text FROM blueprints").query(String.class).single()).contains("thw-anh-stapler", "gkw").doesNotContain("stapler-logvg");
+            assertThat(old.sql("SELECT requirements_json::text FROM aao_presets").query(String.class).single()).contains("\"key\": \"gkw\", \"kind\": \"type\"",
+                    "\"key\": \"KETTENBAGGER\", \"kind\": \"role\"", "\"key\": \"STAPLER\", \"kind\": \"role\", \"count\": 2");
+        } finally {
+            db.sql("DROP SCHEMA IF EXISTS " + schema + " CASCADE").update();
+        }
+    }
+
     /** V64 lässt vorhandene Einsätze das THW nachfordern, nur nicht, wo das Team die Vorlage selbst gestaltet hat. */
     @Test
     void migrationLetsMissionsCallTheThw() {

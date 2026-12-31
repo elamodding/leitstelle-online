@@ -464,7 +464,7 @@ unterbesetzt aus. `nextMissionIds` sind die Einsätze, zu denen das Fahrzeug wei
 in der es sie anfährt, sobald es frei wird. Liegt `departAt` in der Zukunft,
 steht das Fahrzeug noch auf der Wache und wartet auf die Freiwilligen.
 
-`schoolTrip`: Das Fahrzeug bringt Leute zu einem Lehrgang, wartet dort oder fährt sie heim. So lange hat es Status 6, ist nicht alarmierbar und
+`schoolTrip`: Das Fahrzeug bringt Leute zu einem Lehrgang, wartet dort oder fährt sie heim, oder es bringt Personal auf die Wache `movingTo`. So lange hat es Status 6, ist nicht alarmierbar und
 hat unterwegs trotzdem eine Route. `courseId` nennt den Lehrgang und fehlt auf dem Heimweg.
 
 `doctorPickup`: holt ohne eigenen Notarzt einen im Krankenhaus ab. Während der Anfahrt dorthin nennt `doctorDue`, wann er
@@ -560,7 +560,7 @@ Der Teil `world` des Snapshots allein, zum Nachladen nach [`world.changed`](webs
 { "limits": { "foundingCost": 25000, "maxMembers": 50, "majorMinMembers": 2, "maxMajors": 1,
               "ownerShare": 0.5, "missionsPerStation": 3, "vehiclesPerExtra": 3, "courseFactor": 1.0, "courseMaxWait": 1440, "leaderBonus": 0.1, "leaderVehicles": 3,
               "buildingFactor": 1.0, "vehicleFactor": 1.0, "freeStations": 0, "maxSpeed": 2,
-              "responseMinutes": 12, "callBonus": 0.1, "salary": 20, "salaryHours": 4, "campaignCost": 400, "campaignPlanCost": 800, "campaignHours": 12,
+              "responseMinutes": 12, "callBonus": 0.1, "salary": 20, "salaryHours": 4, "staffMoveFee": 150, "campaignCost": 400, "campaignPlanCost": 800, "campaignHours": 12,
               "campaignMembers": 1.0, "turnoutMin": 45, "turnoutMax": 120, "fireTurnoutMin": 20, "fireTurnoutMax": 40, "emsTurnoutMin": 10, "emsTurnoutMax": 30, "policeTurnoutMin": 5, "policeTurnoutMax": 15, "otherTurnoutMin": 15, "otherTurnoutMax": 35, "minBreathing": 2, "pauseMinutes": 5, "switchHours": 24, "buildTimeFactor": 1.0, "buildMaxHours": 12, "skipPerMinute": 500, "airHornCost": 5000, "dispatchers": 5, "dispatchPerDay": 5, "dispatchTrainingMinutes": 360.0, "dispatchCredits": 0.5, "dispatcherCost": 5000, "dispatchInterval": 10, "dispatchLevel2": 15, "dispatchLevel3": 50, "dispatchLevel4": 120, "dispatchLevel5": 250, "dispatchLevelMissions": 1, "dispatchLevelCredits": 0.02, "dispatchLeadMissions": 1, "dispatchFocusCredits": 0.1, "dispatchFocusCost": 10000, "dispatchFocusMinutes": 240.0, "pumpMaxFactor": 3.0, "refundHours": 24,
               "demolitionPercent": 10, "missionRadius": 3000.0, "terrainRadius": 10000.0 },
   "features": { "chat": true, "allianceBuildings": true, "allianceMap": true, "majorMissions": true, "tickets": true,
@@ -694,7 +694,7 @@ Antwort: Gebäude. Keine Spezialisierung oder nicht gebaut: 400.
 | `GET /api/v1/equipment/{id}/resale`, `GET /api/v1/vehicles/{id}/resale` | `{ "price": 50000, "paid": 100000, "boughtAt": "…" }`, was es beim Verkauf gibt |
 | `DELETE /api/v1/equipment/{id}?price=` | verkauft sie. Weicht `price` vom aktuellen Betrag ab: 409 |
 | `DELETE /api/v1/vehicles/{id}?price=` | verkauft ein Fahrzeug, das auf der Wache steht. Besatzung und Ausrüstung bleiben dort. Danach kommt `state.reset` |
-| `POST /api/v1/vehicles/{id}/trailer?price=` | stellt ein Fahrzeug, das auf der Wache steht, auf seinen Tieflader (Anhänger mit `capabilities.carries`). `price` ist der Preisunterschied, sonst 409. Antwortet mit der Wache, danach kommt `state.reset` |
+| `POST /api/v1/vehicles/{id}/trailer` | stellt ein Fahrzeug, das auf der Wache steht, auf seinen Tieflader (Anhänger mit `capabilities.carries`). Das kostet nichts, ein leerer Tieflader aus `capabilities.loader` wird mitbenutzt. Antwortet mit der Wache, danach kommt `state.reset` |
 | `POST /api/v1/buildings/{id}/personnel` | `{ "count": 5, "trainings": ["agt"] }`, nur für Social-Media-Accounts |
 | `POST /api/v1/personnel/trainings` | `{ "training": "agt", "ids": [1, 2] }`, nur für Social-Media-Accounts, antwortet mit `count` |
 
@@ -817,8 +817,7 @@ Das gesamte eigene Personal.
 ```
 
 `vehicleId` ist das fest zugeteilte Fahrzeug; die Zuteilung bleibt während eines Lehrgangs bestehen. `course`
-und `courseEndsAt` sind nur während eines Lehrgangs gesetzt. `followUp` ist der gewählte Folgelehrgang und fehlt bei der Heimfahrt. `tripVehicleId` ist das Fahrzeug, das die Person zur Schule bringt und
-wieder heim. Solange eines von beiden gesetzt ist, zählt sie nicht zur Besatzung.
+und `courseEndsAt` sind nur während eines Lehrgangs gesetzt. `followUp` ist der gewählte Folgelehrgang und fehlt bei der Heimfahrt. `tripVehicleId` ist das Fahrzeug, das die Person zur Schule und wieder heim oder auf eine andere Wache bringt. Solange eines von beiden gesetzt ist, zählt sie nicht zur Besatzung.
 
 ### Personalwerbung
 
@@ -855,6 +854,21 @@ Entlässt Personen dieser Wache (höchstens 200), ohne Erstattung. Antwort 204.
 
 Es muss mindestens so viel Personal bleiben wie das Grundpersonal, samt dessen Ausbildungen. Darunter oder bei Teilnehmern eines
 Lehrgangs: 409.
+
+### POST /api/v1/buildings/{id}/personnel/move
+
+Verlegt Personen dieser Wache (höchstens 200) mit einem ihrer Fahrzeuge auf eine andere eigene Wache. Antwort 204.
+
+```json
+{ "ids": [31, 32], "vehicleId": 12, "targetId": 9, "fee": 300 }
+```
+
+`fee` ist die angezeigte Bearbeitungsgebühr, `limits.staffMoveFee` je Person. Hat sie sich geändert: 409. Eine weitere Person fährt, zuerst aus
+der Besatzung des Fahrzeugs, sonst jemand Freies, und kommt damit zurück. Die Personen gehören ab der Abfahrt zur neuen Wache und haben bis zur
+Ankunft `tripVehicleId`. Das Fahrzeug hat so lange `schoolTrip` und `movingTo`, auf dem Heimweg nur noch `schoolTrip`.
+
+409, wenn das Ziel noch im Bau ist, einer anderen Organisation gehört oder keinen Platz hat, wenn auf der alten Wache das Grundpersonal samt
+Ausbildungen fehlen würde, niemand fahren kann, die Plätze nicht reichen oder jemand unterwegs ist. `feature.staffMoves` schaltet die Funktion ab.
 
 ### PUT /api/v1/vehicles/{id}/crew
 

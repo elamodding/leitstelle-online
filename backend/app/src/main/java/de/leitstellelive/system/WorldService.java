@@ -133,6 +133,7 @@ public class WorldService {
         limits.put("allianceMissionKm", settings.getLong("alliance.missionKm"));
         limits.put("thwMissionKm", settings.getLong("alliance.thwMissionKm"));
         limits.put("salary", settings.getLong("staff.salary"));
+        limits.put("staffMoveFee", settings.getLong("staff.moveFee"));
         limits.put("salaryHours", settings.getLong("staff.salaryHours"));
         limits.put("campaignCost", settings.getLong("campaigns.costPerDay"));
         limits.put("campaignPlanCost", settings.getLong("campaigns.planCostPerDay"));
@@ -226,7 +227,7 @@ public class WorldService {
         limits.put("dispatcherCost", settings.getLong("dispatch.hireCost"));
         Map<String, Boolean> features = new TreeMap<>();
         for (String key : List.of("map3d", "chat", "allianceBuildings", "allianceMap", "majorMissions", "allianceEvents", "globalMissions", "allianceAds", "tickets", "emergencyCalls",
-                "graphicPacks", "graphicGallery", "imageSearch", "videoWindow", "playerVideos", "youtubeVideos", "runGame", "streamDeck", "deviceData", "soundPacks", "soundGallery", "callTalk", "dailyRewards", "boosters", "dispatchCenter", "radioVoice", "phoneVoice", "onlineList", "quests", "staging", "weather", "checkpoints", "exercises", "patrols", "traffic", "allianceBoard", "medals", "friends", "sitePlans", "blueprints", "vehicleTrade", "bank", "refits", "ownMissions", "clinics", "treatmentPosts", "missionPlans", "missionBoards", "allianceFunds", "ticketRating")) {
+                "graphicPacks", "graphicGallery", "imageSearch", "videoWindow", "playerVideos", "youtubeVideos", "runGame", "streamDeck", "deviceData", "soundPacks", "soundGallery", "callTalk", "dailyRewards", "boosters", "dispatchCenter", "radioVoice", "phoneVoice", "onlineList", "quests", "staging", "weather", "checkpoints", "exercises", "patrols", "traffic", "allianceBoard", "medals", "friends", "sitePlans", "blueprints", "vehicleTrade", "bank", "refits", "staffMoves", "ownMissions", "clinics", "treatmentPosts", "missionPlans", "missionBoards", "allianceFunds", "ticketRating")) {
             features.put(key, settings.getBoolean("feature." + key));
         }
         features.put("aiRating", ai.active());

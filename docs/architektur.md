@@ -1045,6 +1045,7 @@ Spieleinstellungen für Personen, Transport, Personal und Verbünde:
 | `transport.cellMinutes` | 20 | so lange ist eine Zelle belegt |
 | `staff.salary` | 20 | Gehalt je Hauptamtlichem und Disponenten und Abrechnung |
 | `staff.salaryHours` | 4 | Abstand der Abrechnungen in Stunden |
+| `staff.moveFee` | 150 | Bearbeitungsgebühr je Person beim Verlegen auf eine andere Wache |
 | `dispatch.*` | | Disponenten: Kosten, Plätze, Ausbildung, Einsätze je Tag, Anteil der Credits, Abstände, Stufen, Schichtleitung, Fachlehrgang |
 | `campaigns.stepHours` | 12 | Laufzeitschritt der Werbung in Stunden, Spieler wählen einen bis drei |
 | `campaigns.costPerDay` | 400 | Preis der Werbung je Laufzeitschritt und Stärke |
