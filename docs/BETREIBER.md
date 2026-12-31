@@ -2,6 +2,12 @@
 
 Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 
+## 0.130.0
+
+- **Bagger und Stapler auf Tieflader:** Der Server stellt Kettenbagger, Schreitbagger und Geländestapler der Spieler nach dem Update von selbst um, jedes, sobald es auf seiner Wache steht. Alle fünf Minuten schaut er nach
+- **Einstellen:** Ein Fahrzeug gibt es nur noch auf dem Tieflader, solange im Inhalte-Editor ein aktiver Anhänger mit `carries` und seinem Schlüssel steht. Schaltest du den Anhänger ab, lässt sich das Fahrzeug wieder einzeln kaufen
+- **Migration V196** läuft automatisch
+
 ## 0.129.0
 
 - **Neujahrsgruß:** Kommt am 1. Januar um 0:00 Uhr deutscher Zeit als Pop-up und auf Discord. Das Update muss vorher installiert sein. War der Server um Mitternacht aus, holt er den Gruß bis zum 3. Januar nach

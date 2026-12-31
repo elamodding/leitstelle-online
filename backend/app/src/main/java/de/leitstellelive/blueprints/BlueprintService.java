@@ -354,7 +354,7 @@ public class BlueprintService {
             if (step.order != null) {
                 Mark[] next = new Mark[1];
                 edit(plan.id, plan.userId, c -> c.with(c.items.stream().map(i -> {
-                    if (!i.key.equals(step.order.key) || i.left == 0) {
+                    if (!i.key.equals(step.order.key) || i.left == 0 || next[0] != null) {
                         return i;
                     }
                     next[0] = i.next();

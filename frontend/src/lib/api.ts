@@ -395,7 +395,7 @@ export const api = {
   refit: (id: number, targets: Partial<Record<RefitKind, number>>, cost: number) => request<RefitOverview>('POST', `/api/v1/vehicles/${id}/refit`, { targets, cost }),
   cancelRefit: (id: number) => request<RefitOverview>('DELETE', `/api/v1/vehicles/${id}/refit`),
   vehicleResale: (id: number) => request<Resale>('GET', `/api/v1/vehicles/${id}/resale`),
-  loadOnTrailer: (id: number, price: number) => request<Building>('POST', `/api/v1/vehicles/${id}/trailer?price=${price}`),
+  loadOnTrailer: (id: number) => request<Building>('POST', `/api/v1/vehicles/${id}/trailer`),
   sellVehicle: (id: number, price: number) => request<void>('DELETE', `/api/v1/vehicles/${id}?price=${price}`),
   /** Ohne Schlüssel kommen wieder alle Einsätze. */
   specialize: (id: number, key?: string) =>

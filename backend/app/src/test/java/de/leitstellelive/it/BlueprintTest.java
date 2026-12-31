@@ -220,8 +220,8 @@ class BlueprintTest extends IntegrationTest {
         List<String> keys = reading.get("lines").findValuesAsText("key");
         // Jede Zeile außer den Überschriften ist erkannt.
         assertThat(reading.get("lines")).hasSize(keys.size());
-        assertThat(keys).startsWith("pkw-ov", "mtw-ov", "thw-anh-ov", "stapler-logvg", "mtw-tz", "gkw", "thw-anh-ash", "mzgw", "stapler-logvg", "thw-anh-nea-50", "lkw-k9",
-                "thw-kettenbagger", "thw-anh-dle", "thw-anh-tieflader");
+        assertThat(keys).startsWith("pkw-ov", "mtw-ov", "thw-anh-ov", "thw-anh-stapler", "mtw-tz", "gkw", "thw-anh-ash", "mzgw", "thw-anh-stapler", "thw-anh-nea-50", "lkw-k9",
+                "thw-anh-kettenbagger", "thw-anh-dle", "thw-anh-tieflader");
         assertThat(keys).contains("thw-anh-wb-egs", "thw-anh-rus", "thw-anh-schlb", "mtw-ztr-log", "thw-anh-12-mw", "thw-anh-fkh", "belmog", "thw-anh-nea-300", "thw-anh-vla");
         assertThat(keys).contains("tauchkraftwagen", "fuekw-thw", "fuekomkw", "fmkw", "mlw-4", "mlw-5", "thw-ab-mulde", "thw-ab-egs", "thw-ab-hochwasser");
     }
@@ -784,7 +784,7 @@ class BlueprintTest extends IntegrationTest {
     @Test
     void theNewReliefUnitsFitTogether() {
         JsonNode draft = ok(player.post("/api/v1/blueprints/draft", Map.of("type", "thw-ortsverband", "volunteer", false, "lat", BERLIN.lat(), "lon", BERLIN.lon(), "items",
-                List.of(item("gkw", 2), item("pkw-ov", 1), item("mtw-ov", 1), item("thw-anh-ov", 1), item("thw-anh-ash", 1), item("lkw-k9", 1), item("thw-kettenbagger", 1), item("thw-anh-tieflader", 1),
+                List.of(item("gkw", 2), item("pkw-ov", 1), item("mtw-ov", 1), item("thw-anh-ov", 1), item("thw-anh-ash", 1), item("lkw-k9", 1), item("thw-anh-kettenbagger", 1), item("thw-anh-tieflader", 1),
                         item("tauchkraftwagen", 1), item("thw-anh-rus", 1), item("thw-anh-schlb", 1), item("mtw-ztr-log", 1), item("belmog", 1), item("thw-anh-nea-300", 1),
                         item("thw-anh-vla", 1), item("thw-anh-wb-egs", 1), item("mlw-5", 3), item("thw-anh-fkh", 1)))));
         assertThat(draft.get("dropped")).as("%s", draft.get("dropped")).isEmpty();

@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.130.0
+
+Bagger und Stapler des THW fahren nicht mehr selbst zum Einsatz, ein Lkw bringt sie auf dem Tieflader hin.
+
+Stand 2026-12-31.
+
+### Für Spieler
+
+- **Kettenbagger, Schreitbagger und Geländestapler kommen auf dem Tieflader:** Wie in echt werden sie für den Transport verladen und von einem Lkw gezogen. Sie sind damit so schnell am Einsatzort wie der Lkw und kriechen nicht mehr mit eigener Kraft über die Landstraße. Beim Alarmieren wählst du das Zugfahrzeug aus, das Gerät ist dann dabei
+- **Diese Fahrzeuge ziehen sie:** den Kettenbagger der Lkw K 9, den Schreitbagger der Lkw K 9, der MLW 5, der MzGW der Schweren Bergung und der GKW, den Geländestapler der Lkw 9 Lkr Log-MW, der MLW 4 Log-VG, der Lkw 7 Lbw Log-V und der Lkw K 9. Jeder zieht nur einen Anhänger. Im Zugfahrzeug muss jemand mit der passenden Ausbildung sitzen, „Räumgerät“ für die Bagger und „Geländestapler“ für den Stapler
+- **Was du schon hast, wird umgestellt:** Steht dein Bagger oder Stapler auf seiner Wache, stellt ihn das Spiel nach wenigen Minuten von selbst auf einen Tieflader. Das kostet nichts, und beim Verkauf zählt weiter, was du bezahlt hast. Ist er gerade im Einsatz, kommt er danach dran. Steht beim Kettenbagger schon dein leerer Tieflader, wird der benutzt und sein Stellplatz frei
+- **Kein Platz oder kein Lkw?** Ohne freien Platz für den Anhänger fährt das Gerät vorerst weiter selbst. Baue dann einen Anhänger-Stellplatz, den Rest macht das Spiel. Ist der passende Lkw gerade unterwegs, wartet das Spiel auf ihn. Hat die Wache keinen, steht der Tieflader dort, bis du einen kaufst. Zieht der Lkw schon einen anderen Anhänger, musst du ihn selbst umhängen. Ohne Zugfahrzeug rückt das Gerät nicht aus
+- **Im Kaufmenü:** Bagger und Stapler findest du jetzt bei den Anhängern. „Kettenbagger auf Tieflader“ kostet so viel wie bisher Bagger und Tieflader zusammen und zählt am Einsatz auch als beides. Der leere Tieflader bleibt für andere Transporte im Spiel
+- **Alarmvorlagen:** Stand ein Bagger oder Stapler in deiner Vorlage, sucht sie jetzt das Zugfahrzeug mit dem Gerät. Verlangt sie Kettenbagger und Tieflader einzeln, streiche den Tieflader, denn ein Fahrzeug zählt in einer Vorlage nur einmal
+- **Das fällt weg:** Funkrufname, Notizen, eigenes Bild, Presslufthorn und Umrüstungen des Geräts, dazu Einstellungen wie „Reserve“ oder „außer Dienst“. Stelle sie bei Bedarf am Zugfahrzeug ein. Handeln kannst du Anhänger nicht. Was gerade auf dem Fahrzeugmarkt steht, bleibt dort, bis das Angebot abläuft. Bilder für Anhänger gibt es weiterhin über Grafikpacks
+- **Baupläne und „Echte Wache übernehmen“** planen ab jetzt gleich das Gerät auf dem Tieflader ein. Laufende Baupläne sind schon umgestellt. Steht darin auch noch ein leerer Tieflader, wird er zusätzlich gekauft
+
 ## 0.129.0
 
 Zum Jahreswechsel meldet sich das Team bei allen Spielern.
