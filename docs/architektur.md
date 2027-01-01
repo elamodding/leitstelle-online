@@ -186,6 +186,10 @@ bis sie ergänzt sind. Könnte der Fuhrpark des Spielers die Summe nicht erfüll
 
 Beides schreibt einen Eintrag in den Einsatzverlauf (`mission_reports`).
 
+### Brandwache und Nachschau
+
+`FireWatch` kennt die Regeln, `FireChecks` die beiden Jobs. Endet ein größerer eigener Brand regulär, behält `MissionService.conclude` entweder das kleinste eigene Löschfahrzeug für den Folgeeinsatz „Brandwache“ oder plant mit `fire.check` eine „Nachschau“. Beendet das Team oder ein Update den Einsatz, folgt nichts. Ob das Feuer wieder aufflammt, steht schon beim Anlegen der Nachschau in `missions.flares`. Statt sie abzuschließen, macht `fire.flare` daraus über `MissionDevelopment.flareUp` einen neuen Brand. Derselbe Job löst Nachschauen und Brandwachen auf, an denen niemand mehr ist.
+
 ## Notrufabfrage
 
 `missions/EmergencyCalls` steuert Einsätze, die als Anruf hereinkommen. Der Einsatz entsteht wie jeder andere mit

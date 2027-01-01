@@ -145,11 +145,22 @@ public class MissionDevelopment {
                 .map(t -> GlobalMissions.scaled(t, mission.scale())).orElseThrow(() -> ApiException.badRequest("Diese Vorlage gibt es nicht.")));
     }
 
-    /** Aus einer Nachschau wird ein neuer Brand. */
+    /**
+     * Aus einer Nachschau wird ein neuer Brand mit voller Arbeit.
+     *
+     * @param small falls der Spieler {@code target} nicht schafft
+     */
     @Transactional
-    public void flareUp(long missionId, MissionTemplate target) {
+    public void flareUp(long missionId, MissionTemplate target, MissionTemplate small) {
+        missions.find(missionId).ifPresent(m -> memberships.hold(m.userId()));
+        Mission mission = missions.lock(missionId).filter(m -> m.state() == State.OPEN && m.flares()).orElse(null);
+        if (mission == null) {
+            return;
+        }
         missions.setFlares(missionId, false);
-        turn(missionId, mission -> target);
+        missions.pauseWork(missionId, 1000L * mission.durationSeconds());
+        mission = missions.find(missionId).orElseThrow();
+        develop(mission, canFulfil(mission, json.read(target.requirementsJson(), JsonNode.class)) ? target : small, null, Sql.now());
     }
 
     private void turn(long missionId, Function<Mission, MissionTemplate> choose) {

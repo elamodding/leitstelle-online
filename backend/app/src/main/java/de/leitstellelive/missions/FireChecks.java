@@ -1,13 +1,11 @@
 package de.leitstellelive.missions;
 
-import de.leitstellelive.content.Catalog;
 import de.leitstellelive.core.GameSettings;
 import de.leitstellelive.core.Sql;
 import de.leitstellelive.jobs.JobHandler;
 import de.leitstellelive.jobs.JobService;
 import de.leitstellelive.missions.MissionRepository.Mission;
 import de.leitstellelive.missions.MissionRepository.State;
-import de.leitstellelive.vehicles.VehicleRepository;
 import java.time.Instant;
 import java.util.concurrent.ThreadLocalRandom;
 import org.springframework.stereotype.Component;
@@ -17,24 +15,22 @@ import org.springframework.transaction.support.TransactionTemplate;
 @Component
 class FireChecks implements JobHandler {
 
+    private static final long AGAIN_SECONDS = 300;
+
     private final FireWatch watch;
     private final MissionService service;
     private final MissionRepository missions;
     private final MissionGenerator generator;
-    private final VehicleRepository vehicles;
-    private final Catalog catalog;
     private final GameSettings settings;
     private final JobService jobs;
     private final TransactionTemplate tx;
 
-    FireChecks(FireWatch watch, MissionService service, MissionRepository missions, MissionGenerator generator, VehicleRepository vehicles,
-               Catalog catalog, GameSettings settings, JobService jobs, TransactionTemplate tx) {
+    FireChecks(FireWatch watch, MissionService service, MissionRepository missions, MissionGenerator generator,
+               GameSettings settings, JobService jobs, TransactionTemplate tx) {
         this.watch = watch;
         this.service = service;
         this.missions = missions;
         this.generator = generator;
-        this.vehicles = vehicles;
-        this.catalog = catalog;
         this.settings = settings;
         this.jobs = jobs;
         this.tx = tx;
@@ -62,7 +58,7 @@ class FireChecks implements JobHandler {
         return null;
     }
 
-    /** Die Nachschau hat Glut gefunden, oder es ist zu lange niemand hingefahren. */
+    /** Die Nachschau hat Glut gefunden, oder an Nachschau oder Brandwache ist zu lange niemand mehr. */
     @Component
     static class Flare implements JobHandler {
 
@@ -86,16 +82,11 @@ class FireChecks implements JobHandler {
                 return null;
             }
             if (mission.flares()) {
-                development.flareUp(missionId, checks.watch.flare(checks.pumpers(mission.userId())));
+                development.flareUp(missionId, checks.watch.flare(2), checks.watch.flare(1));
                 return null;
             }
-            checks.service.dropIdle(missionId);
-            return null;
+            // Wer noch unterwegs ist, kann umkehren. Danach soll der Einsatz nicht stundenlang offen bleiben.
+            return checks.service.dropIdle(missionId) ? Sql.now().plusSeconds(AGAIN_SECONDS) : null;
         }
-    }
-
-    /** Wer nur ein Löschfahrzeug hat, schafft auch das damit. */
-    private int pumpers(long userId) {
-        return (int) Math.max(1, Math.min(2, vehicles.ofUser(userId).stream().filter(v -> catalog.typeOf(v).hasRole("LF")).count()));
     }
 }

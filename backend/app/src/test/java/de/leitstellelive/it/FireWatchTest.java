@@ -4,15 +4,21 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import de.leitstellelive.content.Catalog.PersonGroup;
+import de.leitstellelive.missions.MissionControl;
+import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 
 /** Brandwache, Nachschau und wieder aufflammendes Feuer. */
 class FireWatchTest extends AdminFixtures {
 
     private static final String FIRE = "[{\"type\":\"capability\",\"key\":\"water\",\"label\":\"Liter Löschwasser\",\"amount\":500}]";
+
+    @Autowired
+    private MissionControl control;
 
     private Client player;
     private long car;
@@ -128,6 +134,45 @@ class FireWatchTest extends AdminFixtures {
                 .param("user", player.id).query(Long.class).single() == 0);
     }
 
+    private String requirements(long mission) {
+        return db.sql("SELECT requirements_json -> 0 ->> 'count' FROM missions WHERE id = :id").param("id", mission).query(String.class).single();
+    }
+
+    @Test
+    void oneEngineIsEnoughWhenTheOtherIsOutOfService() {
+        settings.set("watch.flarePercent", 100);
+        db.sql("UPDATE vehicles SET status = 6 WHERE id = :id").param("id", other).update();
+        fight(fire(), car);
+        long check = open("Nachschau");
+        awaitStatus(car, 2);
+        ok(player.alarm(check, car));
+        eventually().until(() -> missionState(check), "DONE"::equals);
+        assertThat(requirements(check)).isEqualTo("1");
+        assertThat(count("Feuer flammt wieder auf")).isEqualTo(1);
+    }
+
+    @Test
+    void nothingFollowsWhenTheTeamEndsTheFire() {
+        long fire = fire();
+        ok(player.send("PUT", "/api/v1/missions/" + fire + "/fire-watch", Map.of("on", true), true));
+        control.finishIfOpen(fire, true);
+        assertThat(missionState(fire)).isEqualTo("DONE");
+        assertThat(count("Brandwache")).isZero();
+        assertThat(db.sql("SELECT count(*) FROM jobs WHERE type = 'fire.check' AND ref_id = :id").param("id", fire).query(Long.class).single()).isZero();
+    }
+
+    @Test
+    void anAbandonedFireWatchGoesAway() {
+        settings.set("watch.patienceMinutes", 0);
+        long fire = fire();
+        ok(player.send("PUT", "/api/v1/missions/" + fire + "/fire-watch", Map.of("on", true), true));
+        fight(fire, car);
+        long watch = open("Brandwache");
+        ok(player.post("/api/v1/missions/" + watch + "/recall", Map.of("vehicleIds", List.of(car))));
+        db.sql("UPDATE jobs SET run_at = now() WHERE ref_id = :id AND type = 'fire.flare'").param("id", watch).update();
+        eventually().until(() -> missionState(watch), state -> !"OPEN".equals(state));
+    }
+
     @Test
     void theFireFlaresUpAgain() {
         settings.set("watch.flarePercent", 100);
@@ -137,6 +182,8 @@ class FireWatchTest extends AdminFixtures {
         ok(player.alarm(check, car));
         assertThat(open("Feuer flammt wieder auf")).as("derselbe Einsatz wächst").isEqualTo(check);
         assertThat(status(car)).as("bleibt vor Ort").isEqualTo(4);
+        assertThat(seen(check).get("durationSeconds").asInt()).isEqualTo(2);
+        assertThat(requirements(check)).as("zwei einsatzbereite Löschfahrzeuge").contains("2");
         ok(player.alarm(check, other));
         eventually().until(() -> missionState(check), "DONE"::equals);
     }

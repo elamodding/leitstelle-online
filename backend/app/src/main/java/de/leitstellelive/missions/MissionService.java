@@ -1034,7 +1034,7 @@ public class MissionService {
             if (mission.flares()) {
                 fireWatch.flareUp(missionId, now);
             } else if (!care.anyAtScene(missionId) && !extraEnroute(mission)) {
-                complete(mission, now);
+                conclude(mission, now);
                 return;
             }
             if (due) {
@@ -1154,7 +1154,7 @@ public class MissionService {
             missions.finishWork(missionId);
             events.publishEvent(new MissionUpdated(mission.userId(), missionId));
         } else {
-            complete(mission, now);
+            conclude(mission, now);
         }
     }
 
@@ -1233,14 +1233,20 @@ public class MissionService {
 
     /** Schließt einen gesperrten Einsatz mit Vergütung ab. */
     void complete(Mission mission, Instant now) {
-        complete(mission, now, false, 1);
+        complete(mission, now, false, 1, false);
+    }
+
+    /** Die Arbeit ist getan. Nur dann folgen auf einen Brand Brandwache oder Nachschau, nicht beim Aufräumen durch Team oder Update. */
+    private void conclude(Mission mission, Instant now) {
+        complete(mission, now, false, 1, true);
     }
 
     /**
      * @param early vor der Ankunft: Auch Fahrzeuge auf dem Weg dorthin zählen für die Aufteilung
      * @param part  verdienter Teil der Vergütung, 1 nach getaner Arbeit
+     * @param watch ob danach Brandwache oder Nachschau folgen können
      */
-    private void complete(Mission mission, Instant now, boolean early, double part) {
+    private void complete(Mission mission, Instant now, boolean early, double part, boolean watch) {
         long missionId = mission.id();
         care.clearPosts(missionId, now);
         long led = leadership(mission);
@@ -1248,7 +1254,7 @@ public class MissionService {
         Map<Long, Long> shares = boosters.boosted(shares(mission, Math.round((mission.credits() + bonus) * part), led > 0, early));
         int before = 0;
         List<Vehicle> there = vehicles.ofMission(missionId);
-        Vehicle guard = part < 1 ? null : fireWatch.guard(mission, there).orElse(null);
+        Vehicle guard = watch ? fireWatch.guard(mission, there).orElse(null) : null;
         for (Vehicle vehicle : there) {
             restocking.used(mission, vehicle);
             missions.setVehicleState(missionId, vehicle.id(), "RELEASED");
@@ -1264,7 +1270,7 @@ public class MissionService {
         missions.close(missionId, State.DONE, now);
         if (guard != null) {
             keepWatch(mission, guard, now);
-        } else if (part == 1) {
+        } else if (watch) {
             fireWatch.later(mission, now);
         }
         treasury.income(shares, (mission.global() ? "Globale Großschadenslage: " : mission.isAllianceEvent() ? "Verbandsevent: " : mission.major() ? "Großlage: " : "Einsatz: ") + mission.keyword()
@@ -1286,6 +1292,8 @@ public class MissionService {
         vehicles.update(vehicle, 4, id, vehicle.positionAt(now), null, null, null);
         missions.addReport(id, null, "Brandwache nach dem Einsatz „" + fire.keyword() + "“.", now);
         jobs.schedule(EXPIRE_JOB, id, now.plus(EXPIRE_CHECK));
+        // Ruft der Spieler die Brandwache zurück, bleibt sie nicht lange leer stehen.
+        jobs.replaceUnique(FireWatch.FLARE_JOB, id, now.plusSeconds(60 * settings.getLong("watch.patienceMinutes")));
         events.publishEvent(new MissionCreated(fire.userId(), id));
         events.publishEvent(new VehicleChanged(vehicle.userId(), vehicle.id()));
         evaluate(id, now);
@@ -1463,7 +1471,7 @@ public class MissionService {
             return;
         }
         care.dismissAll(mission.id());
-        complete(mission, now, enroute > done, share);
+        complete(mission, now, enroute > done, share, false);
     }
 
     /**
