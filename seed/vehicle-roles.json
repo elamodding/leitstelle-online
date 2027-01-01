@@ -233,5 +233,7 @@
   {"key": "TRAGPUMPE", "label": "Rollcontainer Tragkraftspritze", "labelPlural": "Rollcontainer Tragkraftspritze"},
   {"key": "ANHLEITER", "label": "Anhängeleiter", "labelPlural": "Anhängeleitern"},
   {"key": "SWW", "label": "Anhänger mit Schaum-Wasserwerfer", "labelPlural": "Anhänger mit Schaum-Wasserwerfer"},
-  {"key": "TSA", "label": "Tragkraftspritzenanhänger", "labelPlural": "Tragkraftspritzenanhänger"}
+  {"key": "TSA", "label": "Tragkraftspritzenanhänger", "labelPlural": "Tragkraftspritzenanhänger"},
+  {"key": "FWLADEKRAN", "label": "Ladekran der Feuerwehr", "labelPlural": "Ladekräne der Feuerwehr"},
+  {"key": "KRANZUB", "label": "Abrollbehälter Kranzubehör", "labelPlural": "Abrollbehälter Kranzubehör"}
 ]

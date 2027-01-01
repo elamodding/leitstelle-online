@@ -91,7 +91,7 @@ class RendezvousService {
         }
         List<Person> others = persons.atScene(p.missionId()).stream().filter(o -> o.id() != p.id()).toList();
         // Die nächsten sind schon anderen versprochen.
-        List<Vehicle> doctors = rendezvous.coming(p.missionId(), userId).stream().skip(others.stream().filter(Person::rendezvous).count()).toList();
+        List<Vehicle> doctors = rendezvous.coming(p.missionId(), userId).stream().skip(rendezvous.promised(others, userId)).toList();
         // Der einzige Notarzt fährt nicht weg, wenn an der Einsatzstelle noch jemand auf ihn wartet.
         if (doctors.size() < 2 && others.stream().anyMatch(Person::waitsForDoctor)) {
             return Optional.empty();

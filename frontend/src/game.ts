@@ -513,6 +513,8 @@ export const useGame = defineStore('game', () => {
   /** Schulen darf auch die Ausbildungsleitung bauen, alles andere nur die Finanzen. */
   const canBuild = (type?: BuildingType) => can(type?.capacity.classrooms ? 'SCHOOLS' : 'FINANCE')
   const isMine = (item: { userId: number }) => item.userId === me.value?.id
+  /** Ohne Patienten, denen ein Rettungswagen eines anderen Spielers zum Notarzt entgegenfährt. Die brauchen keinen eigenen Notarzt. */
+  const withoutForeignMeetings = (persons: Mission['persons']) => persons.filter((p) => !p.rendezvous || (p.vehicleId != null && vehicles.value.get(p.vehicleId)?.userId === me.value?.id))
   /** Eigene Sprechwünsche und mit dem Recht dazu auch die der anderen Mitglieder. */
   const mayAnswer = (item: { userId: number }) => isMine(item) || (can('RADIO') && !viewedPlayer)
   const memberName = (id: number) => alliance.value?.members.find((m) => m.id === id)?.name ?? 'Unbekannt'
@@ -1583,7 +1585,7 @@ export const useGame = defineStore('game', () => {
     funds, beginPractice, endPractice, placing, focus, mapCenter, selectedVehicleId, sound, now, maxMissions, stationLimit, vehiclesOf, vehicleType, equipmentType, typeOf, peopleAt, usedSlots, takenSlots, freeStorage, buildingType,
     serverNow, toast, attempt, expectLive, start, logout, setTempo, togglePause, toggleSound, loadSounds, focusOn, locate,
     setTutorial, saveSettings, changeSettings, unsaved, openTransport, closeTransport, answerReport, canListen, listen, ambience, toggleAmbience, closeAfterAlarm, toggleCloseAfterAlarm, coverHints, toggleCoverHints, openPatient, closePatient, closeShop, closeVehicle, apply, vehicleRoles, schoolsVersion, trainings, aao, limits,
-    alliance, allianceRequests, majorTemplates, chat, inboxUnread, applicationVersion, deviceQuestion, promotion, reward, cheer, simple, notice, comrades, memberBuildings, comradeVehicles, looks, designs, loadDesigns, findVehicle, vehiclesAt, shownMissions, can, canBuild, isMine, mayAnswer, memberName,
+    alliance, allianceRequests, majorTemplates, chat, inboxUnread, applicationVersion, deviceQuestion, promotion, reward, cheer, simple, notice, comrades, memberBuildings, comradeVehicles, looks, designs, loadDesigns, findVehicle, vehiclesAt, shownMissions, can, canBuild, isMine, withoutForeignMeetings, mayAnswer, memberName,
     outdated, checkVersion, chatSound, toggleChatSound, requestSound, toggleRequestSound, voice, toggleVoice, phoneVoice, togglePhoneVoice, readyToTalk, pickUp, followCall, hearCaller, hearCrew, toggleAllianceRadio, world, has, buildingPrice, extensionPrice, removeVehicle, removeBuilding, levelPrice, buildSeconds, vehiclePrice, newsUnread,
     setRewards, setDiscord, loadWorld, reportOf, statusOf, markNewsRead, ticketChange, deckCommand, deckVersion, mapZoom, banners, hideBanner, popup, closePopup, answerPopup, runningEvents, notes, noteOf, writeNote, ignored, ignorePlayer, shownChat, darkMap, deepMap, hills, largeVehicles, layerMenu, patrols, traffic,
   }

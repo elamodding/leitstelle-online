@@ -2,9 +2,11 @@ package de.leitstellelive.missions;
 
 import de.leitstellelive.content.Catalog;
 import de.leitstellelive.core.GameSettings;
+import de.leitstellelive.core.Sql;
 import de.leitstellelive.missions.PersonRepository.Person;
 import de.leitstellelive.routing.LatLon;
 import de.leitstellelive.routing.Route;
+import de.leitstellelive.staff.VolunteerCrews;
 import de.leitstellelive.vehicles.Journeys;
 import de.leitstellelive.vehicles.VehicleRepository;
 import de.leitstellelive.vehicles.VehicleRepository.Vehicle;
@@ -49,8 +51,10 @@ class Rendezvous {
     private final Catalog catalog;
     private final GameSettings settings;
     private final LocationFinder places;
+    private final VolunteerCrews crews;
 
-    Rendezvous(VehicleRepository vehicles, Journeys journeys, Catalog catalog, GameSettings settings, LocationFinder places) {
+    Rendezvous(VehicleRepository vehicles, Journeys journeys, Catalog catalog, GameSettings settings, LocationFinder places, VolunteerCrews crews) {
+        this.crews = crews;
         this.places = places;
         this.vehicles = vehicles;
         this.journeys = journeys;
@@ -64,10 +68,19 @@ class Rendezvous {
 
     /** Notarztfahrzeuge dieses Spielers, die noch zum Einsatz unterwegs sind, das nächste zuerst. */
     List<Vehicle> coming(long missionId, long userId) {
+        Instant now = Sql.now();
         return vehicles.ofMission(missionId).stream()
                 .filter(v -> v.userId() == userId && v.status() == 3 && v.arriveAt() != null && v.departAt() != null && v.route() != null && v.doctorDue() == null
-                        && !catalog.vehicleType(v.typeId()).isAirborne() && isDoctor(v))
+                        && !catalog.vehicleType(v.typeId()).isAirborne() && isDoctor(v)
+                        // Auf der Wache fehlen vielleicht noch Ehrenamtliche.
+                        && (!v.departAt().isAfter(now) || crews.canLeave(catalog.vehicleType(v.typeId(), v.drone()), v.crew(), v.trainings())))
                 .sorted(Comparator.comparing(Vehicle::arriveAt)).toList();
+    }
+
+    /** So viele Notärzte hat dieser Spieler den Patienten an der Einsatzstelle schon versprochen. */
+    long promised(List<Person> atScene, long userId) {
+        return atScene.stream().filter(p -> p.rendezvous() && p.vehicleId() != null)
+                .filter(p -> vehicles.find(p.vehicleId()).filter(v -> v.userId() == userId).isPresent()).count();
     }
 
     boolean doctorAtScene(long missionId) {

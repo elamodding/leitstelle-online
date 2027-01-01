@@ -352,7 +352,7 @@ class DoctorTest extends StaffFixtures {
         db.sql("INSERT INTO mission_persons (user_id, mission_id, kind, name, department, needs_doctor, needs_transport, role, treatment_ms, remaining_ms, assessed) "
                 + "SELECT user_id, mission_id, kind, 'Zweiter', department, true, true, role, 60000, 60000, true FROM mission_persons WHERE id = :id").param("id", trip.person).update();
         assertThat(offer(trip).path("clinicId").isNumber()).as("auf den einzigen wartet noch jemand").isFalse();
-        db.sql("UPDATE mission_persons SET rendezvous = true, state = 'TREATING' WHERE name = 'Zweiter' AND mission_id = :id").param("id", trip.mission).update();
+        db.sql("UPDATE mission_persons SET rendezvous = true, state = 'TREATING', vehicle_id = :vehicle WHERE name = 'Zweiter' AND mission_id = :id").param("id", trip.mission).param("vehicle", trip.nef).update();
         assertThat(offer(trip).path("clinicId").isNumber()).as("der einzige ist versprochen").isFalse();
     }
 

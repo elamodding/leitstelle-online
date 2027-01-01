@@ -21,7 +21,7 @@ const doctorOnSite = computed(() => onSite.value.some((v) => hasRole(v, DOCTOR))
 
 const doctorsComing = computed(() => game.vehiclesAt(props.mission).filter((v) => game.isMine(v) && hasRole(v, DOCTOR) && !game.typeOf(v)?.capabilities.air))
 const meets = (person: Person) => onSite.value.some((v) => game.isMine(v) && hasRole(v, person.role) && !props.mission.persons.some((p) => p.vehicleId === v.id))
-  && mayMeetDoctor(person, props.mission.persons, doctorOnSite.value, doctorsComing.value, game.limits?.rendezvousSeconds ?? 0, game.now)
+  && mayMeetDoctor(person, game.withoutForeignMeetings(props.mission.persons), doctorOnSite.value, doctorsComing.value, game.limits?.rendezvousSeconds ?? 0, game.now)
 
 /** Wartende, für die schon ein freies Fahrzeug vor Ort steht. Ihnen fehlt höchstens der Notarzt. */
 const served = computed(() => {
