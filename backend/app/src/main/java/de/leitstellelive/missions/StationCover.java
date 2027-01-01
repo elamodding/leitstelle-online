@@ -60,6 +60,10 @@ public class StationCover implements JobHandler {
 
     private static final String JOB = "staging.cover";
     private static final Duration WATCH = Duration.ofSeconds(30);
+    /** Bis dahin ist das Fahrzeug unterwegs, auch wenn der Routing-Dienst sich Zeit lässt. */
+    private static final Duration FIRST_WATCH = Duration.ofMinutes(2);
+    /** So viele Wachen versuchen Disponenten nacheinander, wenn eine nicht zu erreichen ist. */
+    private static final int TRIES = 3;
     /** Straßen sind länger als die Luftlinie. */
     private static final double DETOUR = 1.35;
     /** Mit Blaulicht im Schnitt, in Metern je Sekunde. */
@@ -117,12 +121,13 @@ public class StationCover implements JobHandler {
         Set<Long> covered = areas.covered(userId);
         Instant latest = Sql.now().minus(Duration.ofMinutes(settings.getLong("cover.minMinutes")));
         Set<Long> taken = new HashSet<>();
+        Map<String, Map<String, Long>> wanted = new HashMap<>();
         List<Gap> result = new ArrayList<>();
         left.entrySet().stream().filter(e -> fleet.containsKey(e.getKey()) && !covered.contains(e.getKey()) && !e.getValue().isAfter(latest))
                 .filter(e -> fleet.get(e.getKey()).stream().noneMatch(StationCover::near))
                 .sorted(Map.Entry.comparingByValue()).forEach(e -> {
                     Building empty = own.get(e.getKey());
-                    role(fleet.get(empty.id())).flatMap(role -> nearest(empty, role, own, fleet, taken, reserve)).ifPresent(fit -> {
+                    role(fleet.get(empty.id()), wanted).flatMap(role -> nearest(empty, role, own, fleet, taken, reserve)).ifPresent(fit -> {
                         taken.add(fit.vehicle.id());
                         result.add(new Gap(empty.id(), empty.name(), e.getValue(), fit.vehicle.id(), fit.vehicle.callsign(), fit.type.shortName(),
                                 fit.station.id(), fit.station.name(), Math.round(fit.meters * DETOUR / PACE)));
@@ -134,8 +139,10 @@ public class StationCover implements JobHandler {
     /** Wachen, von denen gerade Fahrzeuge im Einsatz sind, mit dem Zeitpunkt der letzten Alarmierung. */
     private Map<Long, Instant> left(long userId) {
         Map<Long, Instant> result = new HashMap<>();
-        db.sql("SELECT v.building_id, max(a.alarmed_at) AS at FROM vehicles v JOIN mission_vehicles a ON a.mission_id = v.current_mission_id AND a.vehicle_id = v.id "
-                        + "WHERE v.user_id = :user AND v.current_mission_id IS NOT NULL AND v.staging_id IS NULL GROUP BY v.building_id").param("user", userId)
+        // Mit einem Patienten an Bord gehört das Fahrzeug zu keinem Einsatz mehr, auf der Wache fehlt es trotzdem.
+        db.sql("SELECT v.building_id, max(a.at) AS at FROM vehicles v CROSS JOIN LATERAL (SELECT max(m.alarmed_at) AS at FROM mission_vehicles m WHERE m.vehicle_id = v.id "
+                        + "AND (v.current_mission_id IS NULL OR m.mission_id = v.current_mission_id)) a WHERE v.user_id = :user AND v.staging_id IS NULL "
+                        + "AND (v.current_mission_id IS NOT NULL OR v.status IN (7, 8)) AND a.at IS NOT NULL GROUP BY v.building_id").param("user", userId)
                 .query((RowCallbackHandler) rs -> result.put(rs.getLong(1), Sql.instant(rs, "at")));
         return result;
     }
@@ -149,9 +156,12 @@ public class StationCover implements JobHandler {
         return vehicle.isAvailable() && vehicle.atStation() && vehicle.nextMissionIds().isEmpty() && vehicle.partnerId() == null && vehicle.crew() > 0;
     }
 
-    /** Was der Wache am meisten fehlt: die Aufgabe ihrer Fahrzeuge, die Einsätze ihrer Organisation am häufigsten verlangen. */
-    private Optional<String> role(List<Vehicle> fleet) {
-        Map<String, Map<String, Long>> wanted = new HashMap<>();
+    /**
+     * Was der Wache am meisten fehlt: die Aufgabe ihrer Fahrzeuge, die Einsätze ihrer Organisation am häufigsten verlangen.
+     *
+     * @param wanted schon gezählte Organisationen, das Zählen liest alle Einsatzvorlagen
+     */
+    private Optional<String> role(List<Vehicle> fleet, Map<String, Map<String, Long>> wanted) {
         String best = null;
         long most = 0;
         for (Vehicle vehicle : fleet) {
@@ -196,6 +206,10 @@ public class StationCover implements JobHandler {
         if (vehicle.buildingId() == buildingId) {
             throw ApiException.badRequest("Dieses Fahrzeug gehört schon zu dieser Wache.");
         }
+        Building from = buildings.find(vehicle.buildingId()).orElseThrow();
+        if (vehicle.reserve() || catalog.typeOf(vehicle).isAirborne() || LocationFinder.distance(from.position(), station.position()) > settings.getLong("cover.maxKm") * 1000.0) {
+            throw ApiException.conflict("Dieses Fahrzeug kann dort nicht aushelfen.");
+        }
         long id = Objects.requireNonNull(tx.execute(status -> {
             buildings.lock(buildingId);
             if (areas.covered(userId).contains(buildingId)) {
@@ -204,8 +218,14 @@ public class StationCover implements JobHandler {
             if (isBack(buildingId)) {
                 throw ApiException.conflict("Auf dieser Wache steht schon wieder ein eigenes Fahrzeug bereit.");
             }
+            Instant left = left(userId).get(buildingId);
+            if (left == null || left.isAfter(Sql.now().minus(Duration.ofMinutes(settings.getLong("cover.minMinutes"))))) {
+                throw ApiException.conflict("Diese Wache ist nicht leer.");
+            }
             String name = "Wachbesetzung " + station.name();
             long area = areas.insertCover(userId, name.substring(0, Math.min(NAME, name.length())), station.name(), station.position(), buildingId);
+            // Schon jetzt, damit der Raum auch nach einem Neustart mitten im Ausrücken nicht ewig stehen bleibt.
+            jobs.scheduleUnique(JOB, area, Sql.now().plus(FIRST_WATCH));
             events.publishEvent(new StagingChanged(userId, area));
             return area;
         }));
@@ -220,13 +240,23 @@ public class StationCover implements JobHandler {
         if (!sent) {
             throw ApiException.conflict("Dieses Fahrzeug kann gerade nicht ausrücken.");
         }
-        jobs.scheduleUnique(JOB, id, Sql.now().plus(WATCH));
         return areas.find(id).orElseThrow(StagingService::missing);
     }
 
     /** Disponenten besetzen höchstens eine Wache je Durchgang. */
     void fill(long userId, Set<Long> stations, int reserve) {
-        gaps(userId, stations, reserve).stream().findFirst().ifPresent(g -> send(userId, g.buildingId(), g.vehicleId()));
+        ApiException failed = null;
+        for (Gap gap : gaps(userId, stations, reserve).stream().limit(TRIES).toList()) {
+            try {
+                send(userId, gap.buildingId(), gap.vehicleId());
+                return;
+            } catch (ApiException e) {
+                failed = e;
+            }
+        }
+        if (failed != null) {
+            throw failed;
+        }
     }
 
     private boolean isBack(long buildingId) {

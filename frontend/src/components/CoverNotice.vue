@@ -9,6 +9,8 @@ const game = useGame()
 const RELOAD_MS = 60_000
 /** Nach einer Änderung kurz warten, meist rücken mehrere Fahrzeuge zugleich aus. */
 const SETTLE_MS = 2_000
+/** Wer viele Wachen hat, bei dem ändert sich ständig etwas. Öfter fragt das Fenster trotzdem nicht nach. */
+const PAUSE_MS = 10_000
 const gaps = ref<StationGap[]>([])
 /** „Nicht jetzt“ gilt, bis die Wache das nächste Mal leer wird. */
 const later = ref(new Set<string>())
@@ -22,15 +24,20 @@ const first = computed(() => shown.value[0])
 const empty = computed(() => {
   const free = new Map<number, boolean>()
   for (const v of game.vehicles.values()) {
-    if (v.reserve) continue
-    free.set(v.buildingId, !!free.get(v.buildingId) || ((v.status === 1 || v.status === 2) && !v.missionId && !v.stagingId))
+    if (v.reserve || game.typeOf(v)?.capabilities.air) continue
+    free.set(v.buildingId, !!free.get(v.buildingId) || ((v.status === 1 || v.status === 2) && !v.missionId && !v.stagingId && !v.offDuty))
   }
   return [...free].filter(([, any]) => !any).map(([id]) => id).sort((a, b) => a - b).join()
 })
 let timer: ReturnType<typeof setTimeout> | undefined
 let request = 0
+let loaded = 0
+/** Eine Nachfrage ist schon geplant, weitere Änderungen schieben sie nicht hinaus. */
+let soon = false
 async function load() {
   clearTimeout(timer)
+  soon = false
+  loaded = Date.now()
   const current = ++request
   if (!active.value || !empty.value) {
     gaps.value = []
@@ -43,8 +50,10 @@ async function load() {
   timer = setTimeout(load, RELOAD_MS)
 }
 watch([active, empty, () => [...game.stagingAreas.values()].map((a) => a.coversId).join()], () => {
+  if (soon) return
+  soon = true
   clearTimeout(timer)
-  timer = setTimeout(load, SETTLE_MS)
+  timer = setTimeout(load, Math.max(SETTLE_MS, loaded + PAUSE_MS - Date.now()))
 }, { immediate: true })
 onBeforeUnmount(() => {
   request++

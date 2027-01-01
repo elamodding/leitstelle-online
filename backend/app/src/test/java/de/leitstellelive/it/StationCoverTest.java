@@ -116,6 +116,22 @@ class StationCoverTest extends AdminFixtures {
         assertThat(covering()).isZero();
     }
 
+    @Test
+    void aTransportLeavesTheStationEmptyAndOtherBuildingsAreRefused() {
+        long helper = vehicle(player, neighbour);
+        vehicle(player, neighbour);
+        assertThat(cover(helper).status()).as("nicht leer").isEqualTo(409);
+        leave();
+        String since = gaps().get(0).get("since").asText();
+        db.sql("UPDATE vehicles SET current_mission_id = NULL, status = 7 WHERE id = :id").param("id", car).update();
+        assertThat(gaps().get(0).get("since").asText()).isEqualTo(since);
+        settings.set("cover.maxKm", 1);
+        assertThat(cover(helper).status()).as("zu weit").isEqualTo(409);
+        assertThat(covering()).isZero();
+        settings.set("cover.maxKm", 30);
+        ok(cover(helper));
+    }
+
     private void allowCovering(long center) {
         ok(player.send("PUT", "/api/v1/buildings/" + center + "/control/rules", Map.of("mode", "AWAY", "waitMinutes", 5, "orgs", List.of(), "reserve", 0, "maxKm", 0,
                 "minCredits", 0, "newMissions", false, "cover", true), true));

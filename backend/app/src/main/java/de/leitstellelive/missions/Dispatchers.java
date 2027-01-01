@@ -389,7 +389,7 @@ public class Dispatchers implements JobHandler, ApplicationRunner {
             if (player.here && desk.rules().mode() != Mode.ALWAYS) {
                 continue;
             }
-            if (desk.rules().cover()) {
+            if (desk.rules().cover() && desk.staff.stream().anyMatch(w -> w.onDuty(now))) {
                 try {
                     cover.fill(userId, desk.area.stations().keySet(), desk.rules().reserve());
                 } catch (RuntimeException e) {
