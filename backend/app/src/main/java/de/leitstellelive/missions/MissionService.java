@@ -144,6 +144,7 @@ public class MissionService {
     private final MissionBoards boards;
     private final Restocking restocking;
     private final FireWatch fireWatch;
+    private final Breakdowns breakdowns;
 
     MissionService(MissionRepository missions, DroppedContainers containers, StagingAreas staging, VehicleRepository vehicles, VehicleService vehicleService,
                           RequirementRules rules, PersonCare care, EmergencyCalls calls, PersonRepository persons, PatientConditions conditions, Catalog catalog,
@@ -151,7 +152,8 @@ public class MissionService {
                    PersonnelService personnel, BuildingService buildings, TreasuryService treasury, Memberships memberships,
                           RadioService radio, GameSettings settings, JobService jobs, BoosterService boosters, UserService users, EventService gameEvents,
                    ApplicationEventPublisher events, TransactionTemplate tx, Phases phases, MilitaryAid aid, Surprises surprises, Chases chases, LocationFinder locations, FireDepot depot, MissionBoards boards,
-                   Restocking restocking, FireWatch fireWatch) {
+                   Restocking restocking, FireWatch fireWatch, Breakdowns breakdowns) {
+        this.breakdowns = breakdowns;
         this.fireWatch = fireWatch;
         this.restocking = restocking;
         this.boards = boards;
@@ -505,6 +507,7 @@ public class MissionService {
                     continue;
                 }
                 jobs.schedule(VehicleService.ARRIVE_JOB, vehicle.id(), vehicle.arriveAt());
+                breakdowns.plan(mission, vehicle);
                 if (manned.contains(vehicle.id())) {
                     crewReport.plan(vehicle, vehicle.departAt(), vehicle.arriveAt());
                 }
@@ -603,6 +606,55 @@ public class MissionService {
             standDown(vehicle, now);
             evaluate(vehicle.missionId(), now);
         });
+    }
+
+    /**
+     * Ein Fahrzeug bleibt auf dem Weg zum Einsatz liegen. Es gehört nicht mehr zum Einsatz, wartet auf die Pannenhilfe und fährt dann
+     * zur Reparatur heim. Eine eigene Reserve desselben Typs fährt an seiner Stelle.
+     */
+    void breakDown(long vehicleId) {
+        Vehicle known = vehicles.find(vehicleId).orElse(null);
+        if (known == null || known.status() != 3 || known.missionId() == null) {
+            return;
+        }
+        boolean[] lights = {true};
+        Long reserve = tx.execute(status -> {
+            Mission mission = missions.lock(known.missionId()).orElseThrow();
+            buildings.lock(known.buildingId());
+            Vehicle vehicle = vehicles.lock(vehicleId).orElseThrow();
+            Instant now = Sql.now();
+            // Inzwischen angekommen, abbestellt oder woandershin unterwegs?
+            if (mission.state() != State.OPEN || vehicle.status() != 3 || !known.missionId().equals(vehicle.missionId())
+                    || !breakdowns.possible(mission, vehicle) || vehicle.departAt().isAfter(now) || !vehicle.arriveAt().isAfter(now)) {
+                return null;
+            }
+            lights[0] = vehicle.route() == null || vehicle.route().emergency();
+            missions.setVehicleState(mission.id(), vehicleId, "RELEASED");
+            dropNext(vehicle);
+            vehicles.setStaging(vehicleId, null);
+            vehicles.update(vehicles.find(vehicleId).orElseThrow(), 6, null, vehicle.positionAt(now), null, null, null);
+            vehicles.setSchoolTrip(vehicleId, true, null);
+            Long replacement = restocking.strand(vehicles.find(vehicleId).orElseThrow(), now.plus(breakdowns.stranded()));
+            events.publishEvent(new VehicleChanged(vehicle.userId(), vehicleId));
+            radio.send(vehicle.userId(), vehicleId, mission.id(), 5, radio.line("texts.radio.breakdown"));
+            missions.addReport(mission.id(), null, vehicle.callsign() + " ist auf der Anfahrt mit einer Panne liegen geblieben.", now);
+            missions.touch(mission.id());
+            evaluate(mission.id(), now);
+            events.publishEvent(new MissionUpdated(mission.userId(), mission.id()));
+            return replacement;
+        });
+        if (reserve != null) {
+            try {
+                if (!alarm(known.userId(), known.missionId(), Set.of(reserve), Busy.REJECT, lights[0]).alarmed().isEmpty()) {
+                    missions.addReport(known.missionId(), null, "Das Reservefahrzeug " + vehicles.find(reserve).orElseThrow().callsign() + " springt ein.", Sql.now());
+                    missions.touch(known.missionId());
+                    events.publishEvent(new MissionUpdated(known.userId(), known.missionId()));
+                }
+            } catch (ApiException e) {
+                // Der Einsatz ist eben zu Ende, oder der Routing-Dienst ist gestört. Der Spieler kann selbst nachalarmieren.
+                log.debug("Reserve {} rückt nicht aus: {}", reserve, e.getMessage());
+            }
+        }
     }
 
     /** Es bleibt mangels Leuten auf seiner Wache. Wache und Fahrzeug müssen gesperrt sein. */

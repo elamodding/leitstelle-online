@@ -734,6 +734,7 @@ public class VehicleService implements JobHandler, ApplicationRunner {
                 log.warn("Keine Straßenverbindung für die Rückfahrt von Fahrzeug {}, setze es ans Ziel", vehicleId);
                 if (fromSchool) {
                     personnel.backFromSchool(vehicleId);
+                    jobs.schedule("vehicle.restock", vehicleId, Sql.now());
                     return;
                 }
                 vehicles.update(vehicle, 2, null, home, null, null, null);

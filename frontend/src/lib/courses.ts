@@ -1,4 +1,5 @@
 import { formatClock } from './format'
+import { restockText } from './restock'
 import { usefulAt } from './staff'
 import type { Building, BuildingType, Course, GlobalPlan, Member, Training, Vehicle, VehicleType } from './types'
 
@@ -40,8 +41,9 @@ export const isHome = (vehicle: Pick<Vehicle, 'status' | 'schoolTrip' | 'staging
 export const isAway = (member: Pick<Member, 'course' | 'tripVehicleId'>) => !!member.course || !!member.tripVehicleId
 
 /** Was ein Fahrzeug gerade für einen Lehrgang oder beim Verlegen von Personal tut, auf dem Heimweg auch nach dem Umrüsten. Leer, wenn es damit nichts zu tun hat. */
-export function tripText(vehicle: Pick<Vehicle, 'schoolTrip' | 'courseId' | 'arriveAt' | 'movingTo'>): string {
+export function tripText(vehicle: Pick<Vehicle, 'schoolTrip' | 'courseId' | 'arriveAt' | 'movingTo' | 'restock'>): string {
   if (!vehicle.schoolTrip) return ''
+  if (vehicle.restock?.work.includes('REPAIR')) return restockText(vehicle)
   if (vehicle.movingTo) return vehicle.arriveAt ? `Bringt Personal zu einer anderen Wache, Ankunft um ${formatClock(vehicle.arriveAt)}` : 'Bringt Personal zu einer anderen Wache'
   if (!vehicle.courseId) return vehicle.arriveAt ? `Auf dem Heimweg, zurück um ${formatClock(vehicle.arriveAt)}` : 'Auf dem Heimweg'
   return vehicle.arriveAt ? `Fährt Teilnehmer zur Schule, Ankunft um ${formatClock(vehicle.arriveAt)}` : 'Wartet an der Schule auf das Ende des Lehrgangs'

@@ -159,6 +159,7 @@ public class WorldService {
         limits.put("pauseMinutes", settings.getLong("volunteer.pauseMinutes"));
         limits.put("buildTimeFactor", settings.getDouble("construction.timeFactor"));
         limits.put("buildMaxHours", settings.getLong("construction.maxHours"));
+        limits.put("serviceKm", settings.getLong("maintenance.intervalKm"));
         limits.put("followUps", settings.getLong("missions.followUps"));
         limits.put("treatmentMinPatients", settings.getLong("treatment.minPatients"));
         limits.put("pumpMaxFactor", settings.getDouble("missions.pumpMaxFactor"));
@@ -227,7 +228,7 @@ public class WorldService {
         limits.put("dispatcherCost", settings.getLong("dispatch.hireCost"));
         Map<String, Boolean> features = new TreeMap<>();
         for (String key : List.of("map3d", "chat", "allianceBuildings", "allianceMap", "majorMissions", "allianceEvents", "globalMissions", "allianceAds", "tickets", "emergencyCalls",
-                "graphicPacks", "graphicGallery", "imageSearch", "videoWindow", "playerVideos", "youtubeVideos", "runGame", "streamDeck", "deviceData", "soundPacks", "soundGallery", "callTalk", "dailyRewards", "boosters", "dispatchCenter", "radioVoice", "phoneVoice", "onlineList", "quests", "staging", "weather", "checkpoints", "exercises", "patrols", "traffic", "allianceBoard", "medals", "friends", "sitePlans", "blueprints", "vehicleTrade", "bank", "refits", "restock", "fireWatch", "stationCover", "staffMoves", "ownMissions", "clinics", "preannounce", "treatmentPosts", "missionPlans", "missionBoards", "allianceFunds", "ticketRating")) {
+                "graphicPacks", "graphicGallery", "imageSearch", "videoWindow", "playerVideos", "youtubeVideos", "runGame", "streamDeck", "deviceData", "soundPacks", "soundGallery", "callTalk", "dailyRewards", "boosters", "dispatchCenter", "radioVoice", "phoneVoice", "onlineList", "quests", "staging", "weather", "checkpoints", "exercises", "patrols", "traffic", "allianceBoard", "medals", "friends", "sitePlans", "blueprints", "vehicleTrade", "bank", "refits", "restock", "fireWatch", "maintenance", "stationCover", "staffMoves", "ownMissions", "clinics", "preannounce", "treatmentPosts", "missionPlans", "missionBoards", "allianceFunds", "ticketRating")) {
             features.put(key, settings.getBoolean("feature." + key));
         }
         features.put("aiRating", ai.active());

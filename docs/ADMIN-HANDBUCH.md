@@ -1203,6 +1203,10 @@ Fähigkeiten. Die Umrüstung eines einzelnen Fahrzeugs änderst du beim Gebäude
 
 „System“ → „Brandwache und Nachschau“ regelt, was nach größeren Bränden passiert: ab welcher Einsatzdauer ein Brand als größer gilt, wie lange eine Brandwache bleibt, wie oft und wann ohne sie eine Nachschau ansteht und wie oft das Feuer dabei wieder aufflammt. Dazu kommen Dauer und Credits. Mit 0 Prozent gibt es keine Nachschau oder kein neues Feuer. Ganz abschalten lässt sich beides unter „System“ → „Funktionen“. Laufende Brandwachen enden dann wie geplant.
 
+### Wartung und Pannen
+
+„System“ → „Wartung und Pannen“ regelt, nach wie vielen Kilometern ein Fahrzeug in die Werkstatt geht und wie lange Wartung, Pannenhilfe und Reparatur dauern. Dazu kommt, wie viel Prozent der Anfahrten mit einer Panne enden und wie viel häufiger das bei überfälliger Wartung ist. 0 Prozent heißt keine Pannen, 0 Minuten Wartung heißt keine Wartung. Ganz abschalten lässt sich beides unter „System“ → „Funktionen“. Was gerade in der Werkstatt steht, wird dann noch fertig. Ein einzelnes Fahrzeug machst du mit „Auf Status 2 setzen“ sofort wieder einsatzbereit.
+
 ### Einsatzbereitschaft nach dem Einsatz
 
 „System“ → „Einsatzbereitschaft“ regelt, wie lange Fahrzeuge nach einem Einsatz auf der Wache im Status 6 bleiben: Minuten für Wasser, Schläuche, Atemschutzgeräte und Desinfektion. 0 Minuten lassen einen Schritt weg. Dazu gehören die

@@ -2,6 +2,12 @@
 
 Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 
+## 0.140.0
+
+- **Wartung und Pannen:** Beides lässt sich unter „System“ → „Funktionen“ zusammen abschalten (`feature.maintenance`). Kilometer, Dauer und Häufigkeit stehen unter „System“ → „Wartung und Pannen“ (`maintenance.*`)
+- **Wie oft:** Eine Wartung steht nach 1.000 Kilometern an, eine Panne trifft 0,3 % der Anfahrten über einer Minute, bei überfälliger Wartung fünfmal so viele. Nach dem Update beginnen alle Fahrzeuge bei 0 Kilometern
+- **Migration V203** läuft automatisch
+
 ## 0.139.0
 
 - **Brandwache und Nachschau:** Beides lässt sich unter „System“ → „Funktionen“ zusammen abschalten (`feature.fireWatch`). Zeiten, Häufigkeit und Credits stehen unter „System“ → „Brandwache und Nachschau“. Als größerer Brand gilt ein Feuer ab 420 Sekunden Einsatzdauer (`watch.minSeconds`)

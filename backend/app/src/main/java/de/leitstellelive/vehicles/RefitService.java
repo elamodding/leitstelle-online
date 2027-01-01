@@ -183,6 +183,9 @@ public class RefitService implements JobHandler {
         if (!vehicle.atStation()) {
             throw ApiException.conflict("Das geht nur, wenn das Fahrzeug auf seiner Wache steht.");
         }
+        if (vehicle.restocking()) {
+            throw ApiException.conflict("An diesem Fahrzeug wird gerade gearbeitet. Versuche es, wenn es wieder einsatzbereit ist.");
+        }
     }
 
     private boolean free(Building workshop, List<Row> rows) {

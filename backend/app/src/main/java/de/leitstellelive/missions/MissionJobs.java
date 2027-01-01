@@ -77,12 +77,14 @@ final class MissionJobs {
             }
             if (vehicle.movingTo() != null) {
                 staffMoves.arrive(vehicle);
+                restocking.arrived(vehicleId);
             } else if (vehicle.schoolTrip()) {
                 // Dieselbe Art Fahrt führt auch in die Werkstatt.
                 if (!refits.arrive(vehicle)) {
                     // Wurde die Umrüstung eben erst abgebrochen, ist es schon auf dem Heimweg.
                     vehicles.find(vehicleId).filter(v -> v.schoolTrip() && v.arriveAt() != null && !v.arriveAt().isAfter(Sql.now()))
                             .ifPresent(courses::arrive);
+                    restocking.arrived(vehicleId);
                 }
             } else if (vehicle.status() == 3 && vehicle.missionId() == null) {
                 // Den Einsatz gibt es nicht mehr.
@@ -106,6 +108,34 @@ final class MissionJobs {
                 // Vielleicht ist damit jemand zurück, den ein anderes Fahrzeug zum Ausrücken braucht.
                 personnel.crewWaiting(vehicle.buildingId());
                 containers.continueErrand(vehicleId);
+            }
+            return null;
+        }
+    }
+
+    @Component
+    static class BreakdownHandler implements JobHandler {
+
+        private final MissionService missions;
+        private final MissionGenerator generator;
+        private final VehicleRepository vehicles;
+
+        BreakdownHandler(MissionService missions, MissionGenerator generator, VehicleRepository vehicles) {
+            this.missions = missions;
+            this.generator = generator;
+            this.vehicles = vehicles;
+        }
+
+        @Override
+        public String type() {
+            return Breakdowns.JOB;
+        }
+
+        @Override
+        public Instant run(long vehicleId) {
+            // Wer nicht spielt, könnte auf eine Panne nicht reagieren.
+            if (vehicles.find(vehicleId).filter(v -> generator.isPlaying(v.userId())).isPresent()) {
+                missions.breakDown(vehicleId);
             }
             return null;
         }

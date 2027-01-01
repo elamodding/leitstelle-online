@@ -514,13 +514,14 @@ public class Dispatchers implements JobHandler, ApplicationRunner {
      */
     private void bringPartners(long userId, long missionId, Set<Long> alarmed, int reserve) {
         Set<Long> partners = alarmed.isEmpty() ? Set.of() : new TreeSet<>(db.sql("SELECT p.id FROM vehicles v JOIN vehicles p ON p.id = v.partner_id WHERE v.id IN (:ids) AND v.current_mission_id = :mission "
-                        + "AND p.status IN (1, 2) AND p.current_mission_id IS NULL AND p.staging_id IS NULL AND NOT p.reserve AND NOT EXISTS (SELECT 1 FROM container_errands e WHERE e.vehicle_id = p.id) "
+                        + "AND p.status IN (1, 2) AND p.current_mission_id IS NULL AND p.staging_id IS NULL AND (NOT p.reserve OR EXISTS (SELECT 1 FROM restocks s WHERE s.stand_in = p.id)) AND NOT EXISTS (SELECT 1 FROM container_errands e WHERE e.vehicle_id = p.id) "
                         + "AND NOT EXISTS (SELECT 1 FROM patrol_runs r WHERE r.vehicle_id = p.id)").param("ids", alarmed).param("mission", missionId)
                 .query(Long.class).list());
         if (reserve > 0 && !partners.isEmpty()) {
             Map<Long, Integer> spare = new HashMap<>();
             Map<Long, Long> homes = new HashMap<>();
-            db.sql("SELECT id, building_id FROM vehicles WHERE user_id = :user AND status IN (1, 2) AND current_mission_id IS NULL AND staging_id IS NULL AND NOT reserve")
+            db.sql("SELECT id, building_id FROM vehicles WHERE user_id = :user AND status IN (1, 2) AND current_mission_id IS NULL AND staging_id IS NULL "
+                            + "AND (NOT reserve OR EXISTS (SELECT 1 FROM restocks s WHERE s.stand_in = vehicles.id))")
                     .param("user", userId).query((RowCallbackHandler) rs -> {
                         homes.put(rs.getLong(1), rs.getLong(2));
                         spare.merge(rs.getLong(2), 1, Integer::sum);

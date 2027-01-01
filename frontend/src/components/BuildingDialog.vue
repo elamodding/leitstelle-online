@@ -181,7 +181,7 @@ const departments = computed(() => building.value?.departments
         <tbody>
           <tr v-for="vehicle in vehicles" :key="vehicle.id">
             <td><FmsBadge :status="game.statusOf(vehicle)" /></td>
-            <td>{{ vehicle.callsign }}<span v-if="vehicle.reserve" class="tag">Reserve</span><small v-if="reason(vehicle)" class="reason">{{ reason(vehicle) }}</small><small v-else-if="vehicle.stagingId" class="load">{{ vehicle.status === 2 ? 'Steht im' : 'Gehört zum' }} Bereitstellungsraum „{{ game.stagingAreas.get(vehicle.stagingId)?.name }}“</small><small v-else-if="vehicle.duty" class="load">Dienst {{ dutyText(vehicle.duty) }}</small></td>
+            <td>{{ vehicle.callsign }}<span v-if="vehicle.reserve || vehicle.standsInFor" class="tag">{{ vehicle.standsInFor ? 'Springt ein' : 'Reserve' }}</span><small v-if="reason(vehicle)" class="reason">{{ reason(vehicle) }}</small><small v-else-if="vehicle.stagingId" class="load">{{ vehicle.status === 2 ? 'Steht im' : 'Gehört zum' }} Bereitstellungsraum „{{ game.stagingAreas.get(vehicle.stagingId)?.name }}“</small><small v-else-if="vehicle.duty" class="load">Dienst {{ dutyText(vehicle.duty) }}</small></td>
             <td><PackPicture v-if="pictureOf(vehicle)" class="thumb" :picture="pictureOf(vehicle)!" />{{ game.vehicleType.get(vehicle.typeId)?.shortName }}<small v-if="vehicle.equipment.length" class="load">mit {{ vehicle.equipment.map((id) => game.equipmentType.get(id)?.shortName).join(', ') }}</small></td>
             <td class="num" data-label="Besatzung"><template v-if="building.volunteer && isHome(vehicle)">bis zu </template>{{ crewText(vehicle) }}</td>
             <td class="num">

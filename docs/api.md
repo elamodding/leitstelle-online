@@ -1998,7 +1998,7 @@ Nur für eigene Feuerwehrfahrzeuge. Alle drei antworten mit derselben Übersicht
 | `POST /api/v1/vehicles/{id}/refit` | `{ "targets": { "TANK": 25, "PUMP": 10, "LOAD": 5, "SPEED": 5 }, "cost" }`, nur die gewünschten Bereiche, in Prozent über dem Serienwert. Das Fahrzeug fährt danach zur Werkstatt; `cost` ist der gesehene Preis, hat er sich geändert, kommt 409 |
 | `DELETE /api/v1/vehicles/{id}/refit` | Umrüstung abbrechen, das Geld kommt ganz zurück und das Fahrzeug fährt heim |
 
-Fahrzeuge tragen `refits` (Prozent je Art) und `refitUntil`. Was nach einem Einsatz auf der Wache nachzuholen ist, steht in `restock`: `work` (`WATER`, `HOSES`, `BREATHING`, `DISINFECTION`) und `until`; ohne `until` ist das Fahrzeug noch nicht zurück. Das Team setzt die Werte mit `PUT /api/v1/admin/vehicles/{id}/refits` `{ "TANK": 20, … }`.
+Fahrzeuge tragen `refits` (Prozent je Art) und `refitUntil`. Was nach einem Einsatz auf der Wache nachzuholen ist, steht in `restock`: `work` (`WATER`, `HOSES`, `BREATHING`, `DISINFECTION`, `SERVICE`, `REPAIR`) und `until`; ohne `until` ist das Fahrzeug noch nicht zurück. Das Team setzt die Werte mit `PUT /api/v1/admin/vehicles/{id}/refits` `{ "TANK": 20, … }`. Mit `REPAIR`, `until` und `schoolTrip` steht es mit einer Panne auf der Straße. `standsInFor` nennt das Fahrzeug, für das eine Reserve gerade einspringt, so lange ist ihr `reserve` `false`.
 
 ## Webforum
 
@@ -2146,6 +2146,7 @@ Alles unter `/api/v1/alliance/board`. `GET` liefert Termine, Umfragen und Themen
 | `DELETE /api/v1/buildings/{id}/extensions/{key}?refund=…` | zurückbauen oder Bau abbrechen; `refund` ist der gesehene Betrag |
 | `PUT /api/v1/vehicles/{id}/partner` | `{ "partnerId" }`: fest koppeln, ohne `partnerId` lösen |
 | `PUT /api/v1/vehicles/{id}/reserve` | `{ "reserve" }`: Reserve, fährt nur, wenn der Spieler das Fahrzeug selbst auswählt |
+| `POST /api/v1/vehicles/{id}/service` | zieht die Wartung vor. Nur auf der Wache und nicht während anderer Arbeiten, sonst 409. Fahrzeuge tragen dazu `odometer` und `sinceService` in Metern, `limits.serviceKm` nennt den Abstand |
 | `PUT /api/v1/vehicles/{id}/standby` | `{ "standby" }`: Sofortbereitschaft bei der Bundeswehr |
 
 ## Interne Schnittstelle (/internal)

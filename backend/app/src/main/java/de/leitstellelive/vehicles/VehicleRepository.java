@@ -16,6 +16,7 @@ import java.sql.Array;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Types;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.HashMap;
@@ -57,6 +58,9 @@ public class VehicleRepository {
      * @param refits       Umrüstungen aus dem Feuerwehrtechnischen Zentrum, siehe {@code Catalog.typeOf}
      * @param refitUntil   so lange wird es gerade umgerüstet und bleibt im Status 6
      * @param restock      was es nach einem Einsatz auf der Wache noch nachholt, {@code null} ohne
+     * @param odometer     gefahrene Meter
+     * @param sinceService davon seit der letzten Wartung
+     * @param standsInFor  Reserve, die gerade für dieses Fahrzeug einspringt. So lange gilt sie nicht als Reserve
      * @param standby      in Sofortbereitschaft, nur bei der Bundeswehr von Bedeutung
      * @param reserve      bleibt auf der Wache, bis der Spieler es selbst auswählt: Vorlagen, gekoppelte Fahrzeuge und Disponenten lassen es stehen
      * @param movingTo     bringt Personal zu dieser Wache, danach fährt es heim, siehe {@code StaffMoves}
@@ -70,13 +74,13 @@ public class VehicleRepository {
                           DutyHours duty, boolean offDuty, boolean doctorPickup, Instant doctorDue,
                           boolean doctorAboard, boolean airHorn, boolean schoolTrip, Long courseId, boolean drone, Long stagingId,
                           boolean standby, Long partnerId, Map<Refit, Integer> refits, Instant refitUntil,
-                          Instant postAt, boolean reserve, Long movingTo, Restock restock) implements Catalog.Fitted {
+                          Instant postAt, boolean reserve, Long movingTo, Restock restock, long odometer, long sinceService, Long standsInFor) implements Catalog.Fitted {
 
         /** Dasselbe Fahrzeug ohne seinen Behandlungsplatz. */
         public Vehicle withoutPost() {
             return new Vehicle(id, userId, buildingId, typeId, callsign, crew, status, missionId, route, departAt, arriveAt, lat, lon, version, trainings, outOfService,
                     nextMissionIds, unavailableUntil, equipment, duty, offDuty, doctorPickup, doctorDue, doctorAboard, airHorn, schoolTrip, courseId, drone, stagingId,
-                    standby, partnerId, refits, refitUntil, null, reserve, movingTo, restock);
+                    standby, partnerId, refits, refitUntil, null, reserve, movingTo, restock, odometer, sinceService, standsInFor);
         }
 
         /** Aktuelle Position, während der Fahrt aus Route und Zeit berechnet. */
@@ -87,7 +91,7 @@ public class VehicleRepository {
         public Vehicle withCrew(int people, Map<String, Integer> trained) {
             return new Vehicle(id, userId, buildingId, typeId, callsign, people, status, missionId, route, departAt,
                     arriveAt, lat, lon, version, trained, outOfService, nextMissionIds, unavailableUntil,
-                    equipment, duty, offDuty, doctorPickup, doctorDue, doctorAboard, airHorn, schoolTrip, courseId, drone, stagingId, standby, partnerId, refits, refitUntil, postAt, reserve, movingTo, restock);
+                    equipment, duty, offDuty, doctorPickup, doctorDue, doctorAboard, airHorn, schoolTrip, courseId, drone, stagingId, standby, partnerId, refits, refitUntil, postAt, reserve, movingTo, restock, odometer, sinceService, standsInFor);
         }
 
         /**
@@ -96,14 +100,14 @@ public class VehicleRepository {
         public Vehicle shared() {
             return new Vehicle(id, userId, buildingId, typeId, callsign, crew, status, missionId, sharedRoute(), departAt, arriveAt, lat, lon, version, trainings, outOfService,
                     nextMissionIds, unavailableUntil, equipment, duty, offDuty, doctorPickup, doctorDue, doctorAboard, airHorn, schoolTrip, courseId, drone, stagingId,
-                    standby, partnerId, refits, refitUntil, postAt, reserve, movingTo, restock);
+                    standby, partnerId, refits, refitUntil, postAt, reserve, movingTo, restock, odometer, sinceService, standsInFor);
         }
 
         /** Dasselbe Fahrzeug mit dieser Strecke. */
         public Vehicle withRoute(Route other) {
             return new Vehicle(id, userId, buildingId, typeId, callsign, crew, status, missionId, other, departAt, arriveAt, lat, lon, version, trainings, outOfService,
                     nextMissionIds, unavailableUntil, equipment, duty, offDuty, doctorPickup, doctorDue, doctorAboard, airHorn, schoolTrip, courseId, drone, stagingId,
-                    standby, partnerId, refits, refitUntil, postAt, reserve, movingTo, restock);
+                    standby, partnerId, refits, refitUntil, postAt, reserve, movingTo, restock, odometer, sinceService, standsInFor);
         }
 
         private Route sharedRoute() {
@@ -118,7 +122,7 @@ public class VehicleRepository {
         public Vehicle forMembers(LongPredicate visible) {
             return new Vehicle(id, userId, buildingId, typeId, callsign, 0, status, null, sharedRoute(), departAt, arriveAt,
                     lat, lon, version, Map.of(), false, List.of(), null,
-                    equipment.stream().filter(visible::test).toList(), null, false, false, null, false, airHorn, schoolTrip, null, drone, stagingId, false, null, refits, null, postAt, false, null, null);
+                    equipment.stream().filter(visible::test).toList(), null, false, false, null, false, airHorn, schoolTrip, null, drone, stagingId, false, null, refits, null, postAt, false, null, null, 0, 0, null);
         }
 
         /**
@@ -130,7 +134,7 @@ public class VehicleRepository {
         public Vehicle forEveryone(LongPredicate visible) {
             return new Vehicle(id, userId, buildingId, typeId, callsign, crew, status, missionId,
                     sharedRoute(), departAt, arriveAt, lat, lon, version, trainings,
-                    false, List.of(), null, equipment.stream().filter(visible::test).toList(), null, false, false, null, false, airHorn, schoolTrip, null, drone, stagingId, false, null, refits, null, postAt, false, null, null);
+                    false, List.of(), null, equipment.stream().filter(visible::test).toList(), null, false, false, null, false, airHorn, schoolTrip, null, drone, stagingId, false, null, refits, null, postAt, false, null, null, 0, 0, null);
         }
 
         @Override
@@ -138,9 +142,19 @@ public class VehicleRepository {
             return postAt != null && !postAt.isAfter(Sql.now());
         }
 
-        /** Wird es gerade umgerüstet oder wieder einsatzbereit gemacht? Dann bleibt es auch mit voller Besatzung im Status 6. */
+        /** Wird es gerade umgerüstet oder wieder einsatzbereit gemacht? Dann bleibt es auch mit voller Besatzung im Status 6, mit einer Panne immer. */
         public boolean serviced() {
-            return refitUntil != null || restock != null && restock.until() != null;
+            return refitUntil != null || restocking() || restock != null && restock.work().contains(Work.REPAIR);
+        }
+
+        /** Auf der Wache laufen gerade Arbeiten nach einem Einsatz, eine Wartung oder eine Reparatur. */
+        public boolean restocking() {
+            return restock != null && restock.until() != null;
+        }
+
+        /** Mit einer Panne unterwegs stehen geblieben, die Pannenhilfe ist noch nicht fertig. */
+        public boolean stranded() {
+            return schoolTrip && courseId == null && movingTo == null && restocking() && restock.work().contains(Work.REPAIR);
         }
 
         /** Letzter fester Standort. */
@@ -178,8 +192,8 @@ public class VehicleRepository {
         }
     }
 
-    /** Was ein Fahrzeug nach einem Einsatz auf der Wache nachholt. */
-    public enum Work { WATER, HOSES, BREATHING, DISINFECTION }
+    /** Was ein Fahrzeug auf der Wache nachholt, nach einem Einsatz, nach vielen Kilometern oder nach einer Panne. */
+    public enum Work { WATER, HOSES, BREATHING, DISINFECTION, SERVICE, REPAIR }
 
     /**
      * @param work  was noch zu tun ist
@@ -195,7 +209,9 @@ public class VehicleRepository {
             SELECT id, user_id, building_id, type_id, callsign, crew, status, current_mission_id, route_json,
                    depart_at, arrive_at, ST_Y(geom::geometry) AS lat, ST_X(geom::geometry) AS lon, version,
                    crew_trainings_json, out_of_service, unavailable_until, duty_json,
-                   doctor_pickup, doctor_due, doctor_aboard, air_horn, school_trip, course_id, drone, staging_id, standby, partner_id, refits_json, post_at, reserve,
+                   doctor_pickup, doctor_due, doctor_aboard, air_horn, school_trip, course_id, drone, staging_id, standby, partner_id, refits_json, post_at, odometer_m, odometer_m - serviced_m AS since_service,
+                   reserve AND NOT EXISTS (SELECT 1 FROM restocks r WHERE r.stand_in = vehicles.id) AS reserve,
+                   CASE WHEN reserve THEN (SELECT min(r.vehicle_id) FROM restocks r WHERE r.stand_in = vehicles.id) END AS stands_in_for,
                    (SELECT r.ends_at FROM refits r WHERE r.vehicle_id = vehicles.id) AS refit_until,
                    (SELECT r.work FROM restocks r WHERE r.vehicle_id = vehicles.id) AS restock_work,
                    (SELECT r.ends_at FROM restocks r WHERE r.vehicle_id = vehicles.id) AS restock_until,
@@ -396,13 +412,13 @@ public class VehicleRepository {
         boolean updated = db.sql("""
                         UPDATE vehicles SET status = :status, current_mission_id = :mission,
                             geom = ST_SetSRID(ST_MakePoint(:lon, :lat), 4326)::geography,
-                            route_json = :route::jsonb, depart_at = :depart, arrive_at = :arrive, version = version + 1,
+                            route_json = :route::jsonb, depart_at = :depart, arrive_at = :arrive, version = version + 1, odometer_m = odometer_m + :driven,
                             doctor_due = NULL, doctor_aboard = doctor_aboard AND (:status <> 2 OR staging_id IS NOT NULL),
                             post_at = CASE WHEN :status IN (4, 5) AND current_mission_id = :mission THEN post_at END
                         WHERE id = :id AND version = :version""")
                 .param("status", status).param("mission", missionId)
                 .param("lat", position.lat()).param("lon", position.lon())
-                .param("route", route == null ? null : json.write(route))
+                .param("route", route == null ? null : json.write(route)).param("driven", driven(old))
                 .param("depart", ts(departAt)).param("arrive", ts(arriveAt))
                 .param("id", old.id).param("version", old.version).update() == 1;
         if (updated && status == 2) {
@@ -414,6 +430,21 @@ public class VehicleRepository {
             stopFetching(old, status == 3);
         }
         return updated;
+    }
+
+    /** Meter der Fahrt, die jetzt endet oder abgebrochen wird. */
+    private static long driven(Vehicle old) {
+        if (old.route == null || old.departAt == null || old.arriveAt == null) {
+            return 0;
+        }
+        long whole = Duration.between(old.departAt, old.arriveAt).toMillis();
+        long part = Duration.between(old.departAt, Sql.now()).toMillis();
+        return Math.round(old.route.distance() * (whole <= 0 ? 1 : Math.max(0, Math.min(1, (double) part / whole))));
+    }
+
+    /** Frisch aus der Werkstatt, ab hier zählen die Kilometer bis zur nächsten Wartung. */
+    public void setServiced(long id) {
+        db.sql("UPDATE vehicles SET serviced_m = odometer_m, version = version + 1 WHERE id = :id").param("id", id).update();
     }
 
     /** Jede neue Fahrt beendet eine Streifenfahrt und den Auftrag, einen abgesetzten Abrollbehälter abzuholen. Ein Alarm streicht auch den nächsten Behälter. */
@@ -609,7 +640,7 @@ public class VehicleRepository {
                 Sql.instant(rs, "doctor_due"), rs.getBoolean("doctor_aboard"), rs.getBoolean("air_horn"), rs.getBoolean("school_trip"),
                 Sql.nullableLong(rs, "course_id"), rs.getBoolean("drone"), staging, rs.getBoolean("standby"), Sql.nullableLong(rs, "partner_id"),
                 json.read(rs.getString("refits_json"), REFITS), Sql.instant(rs, "refit_until"), Sql.instant(rs, "post_at"), rs.getBoolean("reserve"), Sql.nullableLong(rs, "moving_to"),
-                restock(rs));
+                restock(rs), rs.getLong("odometer_m"), rs.getLong("since_service"), Sql.nullableLong(rs, "stands_in_for"));
     }
 
     private static Restock restock(ResultSet rs) throws SQLException {

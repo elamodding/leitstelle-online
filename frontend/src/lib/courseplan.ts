@@ -162,7 +162,7 @@ export function planCourses(stations: StationNeed[], trainings: Training[], data
   const taken = new Map<string, number>()
   const vehicles = new Map([...data.vehicles].map((v) => [v.id, v]))
   const parked = new Map<number, Vehicle[]>()
-  for (const v of vehicles.values()) if (isHome(v) && !v.outOfService && !v.refitUntil) parked.set(v.buildingId, [...(parked.get(v.buildingId) ?? []), v])
+  for (const v of vehicles.values()) if (isHome(v) && !v.outOfService && !v.refitUntil && !v.restock?.until) parked.set(v.buildingId, [...(parked.get(v.buildingId) ?? []), v])
   const people = new Map<number, Member[]>()
   for (const m of data.members) people.set(m.buildingId, [...(people.get(m.buildingId) ?? []), m])
   const seats = (v: Vehicle) => data.vehicleType(v.typeId)?.maxCrew ?? 0
