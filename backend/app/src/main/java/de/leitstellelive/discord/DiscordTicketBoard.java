@@ -44,16 +44,18 @@ class DiscordTicketBoard {
     private final JdbcClient db;
     private final TicketService tickets;
     private final DiscordSettings settings;
+    private final DiscordCrew crew;
     private final DiscordTickets discordTickets;
     private final GameSettings game;
     /** Was zuletzt geschrieben wurde, damit Unverändertes nicht noch einmal hinausgeht. */
     private String shown = "";
     private long channelId;
 
-    DiscordTicketBoard(JdbcClient db, TicketService tickets, DiscordSettings settings, DiscordTickets discordTickets, GameSettings game) {
+    DiscordTicketBoard(JdbcClient db, TicketService tickets, DiscordSettings settings, DiscordCrew crew, DiscordTickets discordTickets, GameSettings game) {
         this.db = db;
         this.tickets = tickets;
         this.settings = settings;
+        this.crew = crew;
         this.discordTickets = discordTickets;
         this.game = game;
     }
@@ -91,7 +93,7 @@ class DiscordTicketBoard {
         if (known.isPresent()) {
             return guild.getTextChannelById(known.getAsLong());
         }
-        OptionalLong area = settings.object(guild.getIdLong(), "category:log");
+        OptionalLong area = settings.object(guild.getIdLong(), DiscordSetup.LOG_AREA);
         Category category = area.isPresent() ? guild.getCategoryById(area.getAsLong()) : null;
         if (category == null || !guild.getSelfMember().hasPermission(Permission.MANAGE_CHANNEL, Permission.MANAGE_ROLES)) {
             return null;
@@ -100,6 +102,7 @@ class DiscordTicketBoard {
                 .addPermissionOverride(guild.getPublicRole(), Set.of(), DiscordTickets.HIDDEN)
                 .addPermissionOverride(guild.getSelfMember(), DiscordSetup.TALK, Set.of());
         discordTickets.allowStaff(action, guild);
+        crew.readers(guild).forEach(role -> action.addRolePermissionOverride(role.getIdLong(), DiscordSetup.allowed(), Set.of()));
         TextChannel channel = action.complete();
         settings.remember(guild.getIdLong(), DiscordSetup.TICKET_BOARD, channel.getIdLong());
         return channel;
@@ -176,12 +179,11 @@ class DiscordTicketBoard {
         if (late.size() > 15) {
             text.append("… und ").append(late.size() - 15).append(" weitere");
         }
-        OptionalLong role = settings.object(guild.getIdLong(), "staff:support");
-        boolean ping = role.isPresent() && guild.getRoleById(role.getAsLong()) != null;
+        String ping = crew.mention(guild, DiscordCrew.SUPPORT);
         channel.sendMessageEmbeds(DiscordEmbeds.of(guild.getJDA().getSelfUser(), settings.options().rgb())
                         .setTitle(late.size() == 1 ? "⏰ Ein Spieler wartet auf Antwort" : "⏰ " + late.size() + " Spieler warten auf Antwort")
                         .setDescription(text + "\nSeit mehr als " + (hours == 1 ? "einer Stunde" : hours + " Stunden") + " hat hier niemand vom Team geantwortet.").build())
-                .setContent(ping ? "<@&" + role.getAsLong() + ">" : null).setAllowedMentions(Set.of(Message.MentionType.ROLE))
+                .setContent(ping.isEmpty() ? null : ping).setAllowedMentions(Set.of(Message.MentionType.ROLE))
                 .complete();
         tickets.nudged(late.stream().map(Ticket::id).toList());
     }

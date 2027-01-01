@@ -56,14 +56,9 @@ public class DiscordLinks {
     public record Code(String code, Instant expiresAt) {
     }
 
-    /** @param ranks Rang als Spieler und im Team, zum Beispiel {@code 7:ADMIN}. Mit {@code :STAFF} dahinter gehören die Tickets auf Discord dazu */
+    /** @param ranks Rang als Spieler und im Team, zum Beispiel {@code 7:ADMIN} */
     private record Due(long userId, long discordId, String ranks) {
     }
-
-    /** Schaltet ab, dass Teamränge den Zugang zu Tickets und Teambereich mitbringen. */
-    static final String ACCESS = "discord.staffAccess";
-    private static final String STAFF = "STAFF";
-    private static final String SUPPORT = "staff:support";
 
     /** Ohne Zeichen, die sich leicht verwechseln lassen. */
     private static final String LETTERS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
@@ -78,6 +73,7 @@ public class DiscordLinks {
 
     private final JdbcClient db;
     private final DiscordSettings settings;
+    private final DiscordCrew crew;
     private final DiscordRanks ranks;
     private final DiscordBase base;
     private final GameSettings game;
@@ -89,10 +85,11 @@ public class DiscordLinks {
     private final ApplicationEventPublisher events;
     private final SecureRandom random = new SecureRandom();
 
-    DiscordLinks(JdbcClient db, DiscordSettings settings, DiscordRanks ranks, DiscordBase base, GameSettings game, RateLimiter limiter,
+    DiscordLinks(JdbcClient db, DiscordSettings settings, DiscordCrew crew, DiscordRanks ranks, DiscordBase base, GameSettings game, RateLimiter limiter,
                  StatisticsService statistics, EconomyService economy, MedalService medals, TransactionTemplate tx, ApplicationEventPublisher events) {
         this.db = db;
         this.settings = settings;
+        this.crew = crew;
         this.ranks = ranks;
         this.base = base;
         this.game = game;
@@ -234,14 +231,11 @@ public class DiscordLinks {
             events.publishEvent(new DiscordLinkChanged(userId));
             return reward(userId, discordId);
         }
-        // Hat der Bot diesem Discord-Konto die Rolle „Support“ gegeben, muss er das auch nach dem Neuverknüpfen noch wissen.
-        boolean support = db.sql("SELECT EXISTS (SELECT 1 FROM discord_links WHERE discord_id = :discord AND support) OR EXISTS (SELECT 1 FROM discord_leftovers "
-                + "WHERE kind = 'MEMBER' AND discord_id = :discord AND support)").param("discord", discordId).query(Boolean.class).single();
         db.sql("DELETE FROM discord_links WHERE discord_id = :discord OR user_id = :user RETURNING user_id").param("discord", discordId)
                 .param("user", userId).query(Long.class).list().stream().filter(id -> id != userId).forEach(id -> events.publishEvent(new DiscordLinkChanged(id)));
         events.publishEvent(new DiscordLinkChanged(userId));
-        db.sql("INSERT INTO discord_links (user_id, discord_id, discord_name, support) VALUES (:user, :discord, :name, :support)")
-                .param("user", userId).param("discord", discordId).param("name", discordName).param("support", support).update();
+        db.sql("INSERT INTO discord_links (user_id, discord_id, discord_name) VALUES (:user, :discord, :name)")
+                .param("user", userId).param("discord", discordId).param("name", discordName).update();
         db.sql("DELETE FROM discord_link_codes WHERE user_id = :user").param("user", userId).update();
         return reward(userId, discordId);
     }
@@ -294,32 +288,29 @@ public class DiscordLinks {
      * @return ob noch jemand wartet
      */
     boolean sync(Guild guild) {
-        for (Map.Entry<Long, Boolean> left : db.sql("SELECT discord_id, support FROM discord_leftovers WHERE kind = 'MEMBER' LIMIT :limit").param("limit", BATCH)
-                .query((rs, i) -> Map.entry(rs.getLong("discord_id"), rs.getBoolean("support"))).list()) {
-            long id = left.getKey();
+        for (long id : db.sql("SELECT discord_id FROM discord_leftovers WHERE kind = 'MEMBER' LIMIT :limit").param("limit", BATCH)
+                .query(Long.class).list()) {
             // Wer inzwischen neu verknüpft ist, bekommt gleich die passenden Rollen.
             if (ofMember(id).isEmpty()) {
-                strip(guild, id, left.getValue());
+                strip(guild, id);
             }
             db.sql("DELETE FROM discord_leftovers WHERE kind = 'MEMBER' AND discord_id = :id").param("id", id).update();
         }
         if (role(guild, DiscordSetup.LINKED).isEmpty()) {
             return false;
         }
-        // Darf der Bot die Rolle „Support“ gerade nicht vergeben, holt er es nach, sobald er kann.
-        boolean manage = role(guild, SUPPORT).filter(guild.getSelfMember()::canInteract).isPresent();
+        // An den Teamrängen hängen die Räume des Teams, also gibt es sie auch, wenn das Spiel Teamränge sonst nicht zeigt.
+        List<String> staff = crew.groups().keySet().stream().map(Enum::name).toList();
         // Aufstiege zuerst, danach alle, die ihre Rollen neu bekommen.
-        List<Due> open = db.sql("SELECT * FROM (SELECT l.user_id, l.discord_id, l.level, l.support, " + RankService.ROLE
-                        + " || ':' || CASE WHEN :tags THEN u.role ELSE 'PLAYER' END || CASE WHEN :access AND (u.role = 'OWNER' OR EXISTS (SELECT 1 FROM role_permissions p "
-                        + "WHERE p.role = u.role AND p.permission = 'TICKETS')) THEN ':STAFF' ELSE '' END AS now_level FROM discord_links l "
-                        + "JOIN users u ON u.id = l.user_id) x WHERE level IS DISTINCT FROM now_level OR (:manage AND support AND now_level NOT LIKE '%:STAFF') "
-                        + "ORDER BY level IS NULL, user_id LIMIT :limit").param("limit", BATCH)
-                .param("tags", game.getBoolean("feature.staffTags")).param("access", manage && game.getBoolean(ACCESS)).param("manage", manage).query((rs, i) -> new Due(rs.getLong("user_id"), rs.getLong("discord_id"), rs.getString("now_level"))).list();
+        List<Due> open = db.sql("SELECT * FROM (SELECT l.user_id, l.discord_id, l.level, " + RankService.ROLE
+                        + " || ':' || CASE WHEN :tags OR u.role IN (:staff) THEN u.role ELSE 'PLAYER' END AS now_level FROM discord_links l "
+                        + "JOIN users u ON u.id = l.user_id) x WHERE level IS DISTINCT FROM now_level ORDER BY level IS NULL, user_id LIMIT :limit").param("limit", BATCH)
+                .param("tags", game.getBoolean("feature.staffTags")).param("staff", staff)
+                .query((rs, i) -> new Due(rs.getLong("user_id"), rs.getLong("discord_id"), rs.getString("now_level"))).list();
         open.forEach(due -> {
                     try {
                         Member member = guild.retrieveMemberById(due.discordId).complete();
                         give(guild, member, due.ranks);
-                        access(guild, member, due);
                     } catch (ErrorResponseException e) {
                         // Wer nicht auf dem Server ist, bekommt die Rollen beim Beitritt.
                         if (e.getErrorResponse() != ErrorResponse.UNKNOWN_MEMBER && e.getErrorResponse() != ErrorResponse.UNKNOWN_USER) {
@@ -352,37 +343,9 @@ public class DiscordLinks {
         base.touch(member.getIdLong());
     }
 
-    /**
-     * Wer im Spiel Tickets lesen darf, bekommt auf Discord die Rolle „Support“ und sieht damit Tickets und Teambereich. Moderation und
-     * Leitung haben dort weitere Rechte und bleiben Handarbeit. Von Hand vergebene Rollen nimmt der Bot nie weg.
-     */
-    private void access(Guild guild, Member member, Due due) {
-        boolean wanted = due.ranks.endsWith(":" + STAFF);
-        boolean given = db.sql("SELECT support FROM discord_links WHERE user_id = :user").param("user", due.userId).query(Boolean.class).optional().orElse(false);
-        if (!wanted && (!given || role(guild, SUPPORT).filter(guild.getSelfMember()::canInteract).isEmpty())) {
-            return;
-        }
-        if (wanted) {
-            boolean known = DiscordSetup.STAFF.stream().anyMatch(key -> role(guild, key).filter(member.getUnsortedRoles()::contains).isPresent());
-            if (known) {
-                return;
-            }
-        }
-        // Vorher merken: Bricht es danach ab, nimmt der Bot die Rolle später trotzdem wieder weg.
-        db.sql("UPDATE discord_links SET support = true WHERE user_id = :user").param("user", due.userId).update();
-        set(guild, member, SUPPORT, wanted);
-        if (!wanted) {
-            db.sql("UPDATE discord_links SET support = false WHERE user_id = :user").param("user", due.userId).update();
-        }
-    }
-
-    private void strip(Guild guild, long discordId, boolean support) {
+    private void strip(Guild guild, long discordId) {
         try {
-            Member member = guild.retrieveMemberById(discordId).complete();
-            give(guild, member, null);
-            if (support) {
-                set(guild, member, SUPPORT, false);
-            }
+            give(guild, guild.retrieveMemberById(discordId).complete(), null);
         } catch (ErrorResponseException e) {
             // Wer nicht mehr auf dem Server ist, hat auch keine Rollen.
             if (e.getErrorResponse() != ErrorResponse.UNKNOWN_MEMBER && e.getErrorResponse() != ErrorResponse.UNKNOWN_USER) {

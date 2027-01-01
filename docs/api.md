@@ -2819,7 +2819,7 @@ Lesen mit `SYSTEM`, ändern je nach Aufruf mit `SYSTEM_SETTINGS`, `SYSTEM_MAINTE
 | `economy.newsletterCredits` / `newsletter.keepHours` | 0 bis 1.000.000.000 / 0 bis 8760, 0 = keine Belohnung / keine Frist |
 | `creator.asks` | 0 bis 20, 0 = nie fragen |
 | `discord.reminderDays` | 0 bis 365, 0 = nie erinnern |
-| `discord.staffAccess` | 0 oder 1, Rolle „Support“ auf Discord für alle, die im Spiel Tickets lesen dürfen |
+| `discord.staffAccess` | 0 oder 1, Teamränge mit Ticketrecht sehen auch auf Discord Tickets und Protokolle |
 | `newsletter.updates`, `newsletter.events`, `newsletter.news` | `true`, `false` |
 | `newsletter.updateHours` / `newsletter.perMinute` | 0 bis 720 / 1 bis 200 |
 | `game.freeStations` / `game.maxSpeed` | 0 bis 10 / 1 bis 10 |

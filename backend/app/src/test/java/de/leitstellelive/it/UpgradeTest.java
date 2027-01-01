@@ -603,9 +603,8 @@ class UpgradeTest extends StaffFixtures {
             assertThat(old.sql("SELECT extensions_json::text FROM building_types WHERE key = 'feuerwache'").query(String.class).single())
                     .contains("\"perBuildings\": 4", "\"cost\": 7").doesNotContain("\"perBuildings\": 10");
             assertThat(old.sql("SELECT count(tech_json) || max(tech_json ->> 'Browser') FROM ticket_messages").query(String.class).single()).isEqualTo("1Test");
-            old.sql("UPDATE discord_links SET support = true").update();
             old.sql("DELETE FROM discord_links").update();
-            assertThat(old.sql("SELECT support FROM discord_leftovers WHERE kind = 'MEMBER' AND discord_id = 77").query(Boolean.class).single()).isTrue();
+            assertThat(old.sql("SELECT count(*) FROM discord_leftovers WHERE kind = 'MEMBER' AND discord_id = 77").query(Integer.class).single()).isEqualTo(1);
         } finally {
             JdbcClient.create(source).sql("DROP SCHEMA IF EXISTS " + schema + " CASCADE").update();
         }

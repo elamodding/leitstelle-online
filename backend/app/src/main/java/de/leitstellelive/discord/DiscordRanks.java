@@ -23,8 +23,8 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
 /**
- * Rollen für die Ränge der Spieler und des Teams. Namen und Farben kommen aus dem Spiel, Rechte haben diese Rollen nie: Was das Team auf
- * Discord darf, regeln allein Leitung, Moderation und Support. „Support“ kommt bei passendem Teamrang von selbst, siehe {@link DiscordLinks}.
+ * Rollen für die Ränge der Spieler und des Teams. Namen und Farben kommen aus dem Spiel. Rechte haben nur Teamränge, welche das
+ * sind, regelt {@link DiscordCrew}.
  */
 @Component
 class DiscordRanks {
@@ -39,13 +39,15 @@ class DiscordRanks {
 
     private final JdbcClient db;
     private final DiscordSettings settings;
+    private final DiscordCrew crew;
     private final RankService ranks;
     /** Neue Rollen stehen noch unten und sind noch nicht verteilt. */
     private boolean unsorted;
 
-    DiscordRanks(JdbcClient db, DiscordSettings settings, RankService ranks) {
+    DiscordRanks(JdbcClient db, DiscordSettings settings, DiscordCrew crew, RankService ranks) {
         this.db = db;
         this.settings = settings;
+        this.crew = crew;
         this.ranks = ranks;
     }
 
@@ -74,6 +76,11 @@ class DiscordRanks {
     private static int rgb(String color) {
         // Schwarz heißt bei Discord „keine Farbe“, deshalb ein Hauch daneben.
         return Math.max(1, Integer.parseInt(color.substring(1), 16));
+    }
+
+    /** Die Einrichtung hat Rollen angelegt, die noch niemand hat. */
+    void added() {
+        unsorted = true;
     }
 
     static boolean isRank(String key) {
@@ -120,6 +127,7 @@ class DiscordRanks {
         if (unsorted || !sorted(guild)) {
             arrange(guild, wanted);
         }
+        crew.sync(guild);
         if (unsorted) {
             // Erst jetzt gibt es alle Rollen, also bekommen sie beim nächsten Abgleich alle Verknüpften.
             db.sql("UPDATE discord_links SET level = NULL").update();
@@ -128,10 +136,10 @@ class DiscordRanks {
         return true;
     }
 
-    /** Nach einem Hard-Reset kennt der Bot seine Rollen nicht mehr. Eine gleichnamige ohne Rechte übernimmt er, statt sie doppelt anzulegen. */
+    /** Nach einem Hard-Reset kennt der Bot seine Rollen nicht mehr. Eine gleichnamige ohne Rechte übernimmt er, statt sie doppelt anzulegen. Nur Teamränge nie, denn ihre Träger sähen die Räume des Teams. */
     Role known(Guild guild, String key, Pick look) {
         Role role = role(guild, key);
-        if (role != null) {
+        if (role != null || key.startsWith(TEAM)) {
             return role;
         }
         Collection<Long> taken = settings.objects(guild.getIdLong(), "").values();
@@ -188,8 +196,8 @@ class DiscordRanks {
     }
 
     /**
-     * Neue Rollen stehen auf Discord ganz unten. Teamränge gehören unter die drei Rollen mit Rechten, damit die Rangfolge auf Discord
-     * von diesen abhängt, die Ränge der Spieler unter ihre Überschrift.
+     * Neue Rollen stehen auf Discord ganz unten. Teamränge gehören über die Überschrift „Leitstelle“, denn wer höher steht, kann
+     * dort die Mitglieder darunter moderieren, die Ränge der Spieler unter sie.
      */
     private void arrange(Guild guild, Map<String, Pick> wanted) {
         List<Role> movable = guild.getRoles().stream().filter(r -> !r.isPublicRole() && guild.getSelfMember().canInteract(r)).toList();

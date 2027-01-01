@@ -19,7 +19,7 @@ export const LINES = {
 export const ROLE_GROUPS = [
   { label: 'Bot', roles: [{ key: 'bot', label: 'Eigene Rolle des Bots' }] },
   { label: 'Team', roles: [
-    { key: 'sep:team', label: 'Überschrift' }, { key: 'staff:lead', label: 'Leitung' }, { key: 'staff:mod', label: 'Moderation' }, { key: 'staff:support', label: 'Support' },
+    { key: 'sep:team', label: 'Überschrift' },
   ] },
   { label: 'Spielkonto', roles: [
     { key: 'sep:game', label: 'Überschrift' }, { key: 'linked', label: 'Verknüpft' }, { key: 'unlinked', label: 'Nicht verknüpft' },

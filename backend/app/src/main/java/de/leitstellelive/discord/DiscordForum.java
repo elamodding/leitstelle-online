@@ -122,6 +122,7 @@ public class DiscordForum {
 
     private final JdbcClient db;
     private final DiscordSettings settings;
+    private final DiscordCrew crew;
     private final DiscordLinks links;
     private final DiscordAlliances alliances;
     private final ChatService chat;
@@ -143,10 +144,11 @@ public class DiscordForum {
     private final Set<Long> retagged = ConcurrentHashMap.newKeySet();
     private volatile Status status = new Status(false, false, false, null, List.of());
 
-    DiscordForum(JdbcClient db, DiscordSettings settings, DiscordLinks links, DiscordAlliances alliances, ChatService chat, ForumAccess access, ForumBoards boards,
+    DiscordForum(JdbcClient db, DiscordSettings settings, DiscordCrew crew, DiscordLinks links, DiscordAlliances alliances, ChatService chat, ForumAccess access, ForumBoards boards,
                  ForumWriter writer, ForumSite site, ForumTags tags) {
         this.db = db;
         this.settings = settings;
+        this.crew = crew;
         this.links = links;
         this.alliances = alliances;
         this.chat = chat;
@@ -317,7 +319,7 @@ public class DiscordForum {
                 .addPermissionOverride(guild.getSelfMember(), EnumSet.of(Permission.VIEW_CHANNEL, Permission.MESSAGE_SEND, Permission.MESSAGE_SEND_IN_THREADS), Set.of());
         if (board.teamOnly) {
             action = action.addPermissionOverride(guild.getPublicRole(), Set.of(), Set.of(Permission.MESSAGE_SEND));
-            for (var role : staff(guild)) {
+            for (var role : crew.roles(guild)) {
                 action = action.addPermissionOverride(role, Set.of(Permission.MESSAGE_SEND), Set.of());
             }
         }
@@ -330,15 +332,10 @@ public class DiscordForum {
     private void rights(Guild guild, ForumChannel channel, Board board) {
         if (board.teamOnly) {
             channel.upsertPermissionOverride(guild.getPublicRole()).deny(Permission.MESSAGE_SEND).complete();
-            staff(guild).forEach(r -> channel.upsertPermissionOverride(r).grant(Permission.MESSAGE_SEND).complete());
+            crew.roles(guild).forEach(r -> channel.upsertPermissionOverride(r).grant(Permission.MESSAGE_SEND).complete());
         } else if (channel.getPermissionOverride(guild.getPublicRole()) != null) {
             channel.upsertPermissionOverride(guild.getPublicRole()).clear(Permission.MESSAGE_SEND).complete();
         }
-    }
-
-    private List<net.dv8tion.jda.api.entities.Role> staff(Guild guild) {
-        return DiscordSetup.STAFF.stream().map(k -> settings.object(guild.getIdLong(), k)).filter(OptionalLong::isPresent).map(id -> guild.getRoleById(id.getAsLong()))
-                .filter(java.util.Objects::nonNull).toList();
     }
 
     /** @param rebuilding der Server wird gerade neu aufgebaut, dann entstehen die Kanäle danach von selbst neu */
@@ -754,7 +751,7 @@ public class DiscordForum {
             return true;
         }
         try {
-            Set<Long> ranks = staff(thread.getGuild()).stream().map(net.dv8tion.jda.api.entities.Role::getIdLong).collect(Collectors.toSet());
+            Set<Long> ranks = crew.roles(thread.getGuild()).stream().map(net.dv8tion.jda.api.entities.Role::getIdLong).collect(Collectors.toSet());
             return thread.getGuild().retrieveMemberById(opener).complete().getUnsortedRoles().stream().anyMatch(r -> ranks.contains(r.getIdLong()));
         } catch (ErrorResponseException e) {
             // Hat den Server verlassen.

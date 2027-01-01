@@ -29,7 +29,6 @@ import java.util.Set;
 import java.util.function.Function;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-import java.util.stream.Collectors;
 import net.dv8tion.jda.api.EmbedBuilder;
 import net.dv8tion.jda.api.Permission;
 import net.dv8tion.jda.api.components.actionrow.ActionRow;
@@ -117,6 +116,7 @@ class DiscordStaffRoom {
 
     private final JdbcClient db;
     private final DiscordSettings settings;
+    private final DiscordCrew crew;
     private final DiscordNotices notices;
     private final DiscordTickets tickets;
     private final GameAddress address;
@@ -130,10 +130,11 @@ class DiscordStaffRoom {
     private final Map<Long, String> shown = new HashMap<>();
     private boolean checked;
 
-    DiscordStaffRoom(JdbcClient db, DiscordSettings settings, DiscordNotices notices, DiscordTickets tickets, GameAddress address, Presence presence,
+    DiscordStaffRoom(JdbcClient db, DiscordSettings settings, DiscordCrew crew, DiscordNotices notices, DiscordTickets tickets, GameAddress address, Presence presence,
                      TeamApplications applications, ModerationService moderation, GalleryService gallery, SoundGallery sounds, OwnMissions ownMissions) {
         this.db = db;
         this.settings = settings;
+        this.crew = crew;
         this.notices = notices;
         this.tickets = tickets;
         this.address = address;
@@ -155,7 +156,7 @@ class DiscordStaffRoom {
             // Etwa weil der Server schon die Höchstzahl an Kanälen hat. Die vorhandenen Kanäle laufen trotzdem weiter.
             LOG.warn("Teamzentrale auf Discord nicht ergänzt", e);
         }
-        post(guild, NEWS, "📣 Ankündigungen für das Team", "Mit dem Knopf schreibst du allen im Team. Der Bot erwähnt dabei Leitung, Moderation und Support.",
+        post(guild, NEWS, "📣 Ankündigungen für das Team", "Mit dem Knopf schreibst du allen im Team. Der Bot erwähnt dabei alle Teamränge.",
                 ActionRow.of(Button.primary(NEWS_NEW, "Neue Ankündigung")));
         post(guild, TASKS, "✅ Aufgaben", "Leg an, was zu tun ist. Jede Aufgabe bekommt eine eigene Nachricht, dort übernimmst du sie oder hakst sie ab.\n\n"
                 + "Hat sie einen Termin, erinnert der Bot an dem Tag morgens daran. Löschst du die Nachricht, ist auch die Aufgabe weg.", ActionRow.of(Button.primary(TASK_NEW, "Neue Aufgabe")));
@@ -172,7 +173,7 @@ class DiscordStaffRoom {
     private void settle(Guild guild) {
         long id = guild.getIdLong();
         List<Place> missing = PLACES.stream().filter(p -> settings.object(id, p.key).isEmpty()).toList();
-        OptionalLong logs = settings.object(id, "category:log");
+        OptionalLong logs = settings.object(id, DiscordSetup.LOG_AREA);
         if (missing.isEmpty() || logs.isEmpty() || !guild.getSelfMember().hasPermission(Permission.MANAGE_CHANNEL, Permission.MANAGE_ROLES, Permission.VOICE_CONNECT)) {
             return;
         }
@@ -203,13 +204,17 @@ class DiscordStaffRoom {
     private <T extends GuildChannel> ChannelAction<T> voice(ChannelAction<T> action, Guild guild) {
         action.addPermissionOverride(guild.getPublicRole(), Set.of(), DiscordSetup.SEE)
                 .addPermissionOverride(guild.getSelfMember(), DiscordSetup.allowed(), Set.of());
-        tickets.allowStaff(action, guild, DiscordSetup.allowed());
+        allow(action, guild, DiscordSetup.allowed());
         return action;
+    }
+
+    private void allow(ChannelAction<?> action, Guild guild, Set<Permission> allowed) {
+        crew.team(guild).forEach(role -> action.addRolePermissionOverride(role.getIdLong(), allowed, Set.of()));
     }
 
     private <T extends GuildChannel> ChannelAction<T> closed(ChannelAction<T> action, Guild guild) {
         action.addPermissionOverride(guild.getPublicRole(), Set.of(), DiscordTickets.HIDDEN).addPermissionOverride(guild.getSelfMember(), DiscordSetup.TALK, Set.of());
-        tickets.allowStaff(action, guild);
+        allow(action, guild, DiscordSetup.TALK);
         return action;
     }
 
@@ -520,8 +525,7 @@ class DiscordStaffRoom {
     private String announce(Member member, String title, String text) {
         Guild guild = member.getGuild();
         StandardGuildMessageChannel channel = room(guild, NEWS);
-        String team = DiscordSetup.STAFF.stream().map(key -> settings.object(guild.getIdLong(), key)).filter(OptionalLong::isPresent).filter(id -> guild.getRoleById(id.getAsLong()) != null)
-                .map(id -> "<@&" + id.getAsLong() + ">").collect(Collectors.joining(" "));
+        String team = String.join(" ", crew.team(guild).stream().map(net.dv8tion.jda.api.entities.Role::getAsMention).toList());
         channel.sendMessageEmbeds(embed(guild, settings.options().rgb()).setTitle("📣 " + title).setDescription(text)
                         .setAuthor(member.getEffectiveName(), null, member.getEffectiveAvatarUrl()).build())
                 .setContent(team.isEmpty() ? null : team).setAllowedMentions(Set.of(Message.MentionType.ROLE)).complete();

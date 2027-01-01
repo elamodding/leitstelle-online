@@ -152,8 +152,7 @@ class DiscordBase {
         Map<String, Boolean> wanted = new HashMap<>();
         HEADINGS.forEach(key -> wanted.put(key, true));
         wanted.put(DiscordSetup.UNLINKED, !known.linked.contains(id));
-        wanted.put("sep:team", known.roles.entrySet().stream().anyMatch(e -> (DiscordSetup.STAFF.contains(e.getKey())
-                || e.getKey().startsWith(DiscordRanks.TEAM)) && has.contains(e.getValue())));
+        wanted.put("sep:team", known.roles.entrySet().stream().anyMatch(e -> e.getKey().startsWith(DiscordRanks.TEAM) && has.contains(e.getValue())));
         boolean allied = known.roles.entrySet().stream().anyMatch(e -> e.getKey().startsWith(DiscordAllianceRanks.PREFIX) && has.contains(e.getValue()));
         wanted.put(DiscordAllianceRanks.AREAS_HEAD, allied);
         wanted.put(DiscordAllianceRanks.RANKS_HEAD, allied);

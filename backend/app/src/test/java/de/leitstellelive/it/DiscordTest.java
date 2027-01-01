@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import de.leitstellelive.core.GameEvents.WorldChanged;
 import de.leitstellelive.discord.DiscordBot;
@@ -207,7 +208,8 @@ class DiscordTest extends AdminFixtures {
         connect();
         setup();
 
-        assertThat(discord.role("Leitung")).isNotNull();
+        assertThat(discord.role("Owner")).isNotNull();
+        assertThat(discord.role("Leitung")).isNull();
         assertThat(discord.role("THW").get("permissions").asLong()).isZero();
         assertThat(discord.channel("willkommen")).isNotNull();
         assertThat(discord.channel("allgemein")).isNotNull();
@@ -230,7 +232,7 @@ class DiscordTest extends AdminFixtures {
         connect();
         setup();
         String panel = discord.channel("ticket-eröffnen").get("id").asText();
-        String mod = discord.role("Moderation").get("id").asText();
+        String mod = discord.role("Moderator").get("id").asText();
         discord.calls.clear();
         click(LENA, List.of(), panel, "ticket:open:Fehler melden");
         expectReply("ticket:new:Fehler melden");
@@ -311,7 +313,7 @@ class DiscordTest extends AdminFixtures {
         eventually().until(() -> discord.calls.stream().anyMatch(c -> c.method().equals("PUT")
                 && c.path().endsWith("/members/" + LENA + "/roles/" + discord.role("THW").get("id").asText())));
         discord.calls.clear();
-        click(LENA, List.of(), panel, "role:Leitung");
+        click(LENA, List.of(), panel, "role:Owner");
         expectReply("steht nicht mehr zur Wahl");
         assertThat(discord.calls).noneMatch(c -> c.method().equals("PUT"));
     }
@@ -618,7 +620,7 @@ class DiscordTest extends AdminFixtures {
     @Test
     void rebuildingEmptiesTheServerFirst() throws Exception {
         discord.roles.put("260000000000000001", foreignRole("260000000000000001", "Alte Rolle"));
-        discord.roles.put("260000000000000002", foreignRole("260000000000000002", "Leitung"));
+        discord.roles.put("260000000000000002", foreignRole("260000000000000002", "Owner"));
         discord.roles.put("260000000000000003", foreignRole("260000000000000003", "Anderer Bot").put("managed", true));
         foreignChannel("270000000000000001", "alter-kanal");
         foreignChannel("270000000000000002", "🚨 Leitstelle").put("type", 4);
@@ -627,9 +629,7 @@ class DiscordTest extends AdminFixtures {
 
         assertThat(discord.channels).doesNotContainKeys("270000000000000001", "270000000000000002");
         assertThat(discord.roles).doesNotContainKeys("260000000000000001", "260000000000000002").containsKey("260000000000000003");
-        String lead = discord.role("Leitung").get("id").asText();
-        assertThat(discord.calls).anyMatch(c -> c.method().equals("PUT")
-                && c.path().endsWith("/members/" + FakeDiscord.OWNER + "/roles/" + lead));
+        String lead = discord.role("Owner").get("id").asText();
         assertThat(discord.calls).filteredOn(c -> c.method().equals("PATCH")
                 && c.path().endsWith("/roles/" + FakeDiscord.GUILD)).singleElement()
                 .satisfies(c -> assertThat(mapper.readTree(c.body()).get("permissions").asLong() & 1024).isNotZero());
@@ -641,7 +641,7 @@ class DiscordTest extends AdminFixtures {
 
         assertThat(discord.channels).hasSize(channels);
         assertThat(state().get("tickets")).isEmpty();
-        assertThat(discord.role("Leitung").get("id").asText()).isNotEqualTo(lead);
+        assertThat(discord.role("Owner").get("id").asText()).isNotEqualTo(lead);
         openTicket("Neu eröffnet");
         expectReply("Dein Ticket ist offen");
         assertThat(db.sql("SELECT count(*) FROM admin_audit_log WHERE action = 'Leeren und Neuaufbau des Discord-Servers gestartet'")
@@ -751,7 +751,7 @@ class DiscordTest extends AdminFixtures {
 
     @Test
     void existingRolesNeverOpenTicketsOrPrivateChannels() {
-        discord.roles.put("260000000000000001", foreignRole("260000000000000001", "Leitung"));
+        discord.roles.put("260000000000000001", foreignRole("260000000000000001", "👑 Owner"));
         discord.roles.put("260000000000000002", foreignRole("260000000000000002", "THW"));
         ObjectNode secret = mapper.createObjectNode().put("id", "270000000000000001").put("type", 0).put("name", "geheim")
                 .put("position", 0).put("guild_id", FakeDiscord.GUILD);
@@ -760,7 +760,7 @@ class DiscordTest extends AdminFixtures {
         discord.channels.put("270000000000000001", secret);
         connect();
         setup();
-        assertThat(discord.roles.values()).filteredOn(r -> FakeDiscord.plain(r).equals("Leitung")).hasSize(2);
+        assertThat(discord.roles.values()).filteredOn(r -> FakeDiscord.plain(r).equals("Owner")).hasSize(2);
         assertThat(discord.roles.values()).filteredOn(r -> FakeDiscord.plain(r).equals("THW")).hasSize(2);
     }
 
@@ -792,7 +792,7 @@ class DiscordTest extends AdminFixtures {
     void optionsAreChecked() {
         ObjectNode options = (ObjectNode) state().get("options");
         assertThat(owner.send("PUT", PATH + "/options", options, true).status()).isEqualTo(200);
-        options.withArray("roles").add("Leitung");
+        options.withArray("roles").add("Verknüpft");
         assertThat(owner.send("PUT", PATH + "/options", options, true).status()).isEqualTo(400);
         options.set("roles", mapper.createArrayNode().add("Ost"));
         options.put("layout", "allgemein: ohne Bereich");
@@ -1263,7 +1263,7 @@ class DiscordTest extends AdminFixtures {
     }
 
     @Test
-    void rankRolesFollowTheGameAndNeverGrantRights() {
+    void rankRolesFollowTheGameAndPlayersNeverGetRights() {
         ObjectNode old = foreignRole("260000000000000009", "🌱 Einsteiger");
         discord.roles.put("260000000000000009", old);
         db.sql("INSERT INTO discord_objects (guild_id, key, discord_id) VALUES (:guild, 'level:BEGINNER', 260000000000000009)")
@@ -1271,7 +1271,11 @@ class DiscordTest extends AdminFixtures {
         connect();
         setup();
         assertThat(discord.role("Oberdisponent").get("permissions").asLong()).isZero();
-        assertThat(discord.role("Admin-Leitung").get("permissions").asLong()).isZero();
+        // Nur der Teil des Teams mit Tickets hat Rechte, die Leitung mehr als der Support.
+        assertThat(discord.role("Admin-Leitung").get("permissions").asLong() & 4).isNotZero();
+        assertThat(discord.role("Supporter").get("permissions").asLong() & 4).isZero();
+        assertThat(discord.role("Supporter").get("permissions").asLong()).isNotZero();
+        assertThat(discord.role("Grafikteam").get("permissions").asLong()).isZero();
         String known = roleId("Neuling");
         eventually().until(() -> !discord.roles.containsKey("260000000000000009"));
 
@@ -1292,7 +1296,7 @@ class DiscordTest extends AdminFixtures {
 
         // Vergisst das Spiel seine Rollen, übernimmt der Bot die vorhandenen, auch in Schwarz.
         int count = discord.roles.size();
-        db.sql("DELETE FROM discord_objects WHERE key LIKE 'rank:%' OR key LIKE 'team:%'").update();
+        db.sql("DELETE FROM discord_objects WHERE key LIKE 'rank:%'").update();
         discord.calls.clear();
         reconnect();
         eventually().until(() -> db.sql("SELECT count(*) FROM discord_objects WHERE key LIKE 'rank:%'").query(Integer.class).single() == 19);
@@ -1309,13 +1313,13 @@ class DiscordTest extends AdminFixtures {
         eventually().until(() -> gameChannel() != null && discord.messages.getOrDefault(gameChannel().get("id").asText(), List.of()).size() == 3);
         String channel = gameChannel().get("id").asText();
         assertThat(hidden(gameChannel())).isTrue();
-        assertThat(gameChannel().get("permission_overwrites").toString()).contains(LENA, roleId("Support"));
+        assertThat(gameChannel().get("permission_overwrites").toString()).contains(LENA, roleId("Supporter"));
         assertThat(discord.messages.get(channel).toString()).contains("Karte bleibt leer", "Die Karte ist weiß");
 
         // Vom Spieler auf Discord, vom Team mit Knopf, vom Team im Admin-Bereich.
         discord.write(channel, LENA, "Jetzt geht es wieder");
         eventually().until(() -> client.get("/api/v1/tickets/" + ticket).body().get("messages").size() == 2);
-        discord.interact(5, MOD, List.of(roleId("Moderation")), channel, "{\"custom_id\": \"game:replying\", \"components\": [{\"type\": 18, "
+        discord.interact(5, MOD, List.of(roleId("Moderator")), channel, "{\"custom_id\": \"game:replying\", \"components\": [{\"type\": 18, "
                 + "\"id\": 1, \"component\": {\"type\": 4, \"id\": 2, \"custom_id\": \"text\", \"value\": \"Danke, wir schauen\"}}]}");
         expectReply("Gesendet");
         ok(owner.post(ADMIN + "/tickets/" + ticket + "/messages", Map.of("text", "Interne Notiz", "note", true)));
@@ -1337,10 +1341,10 @@ class DiscordTest extends AdminFixtures {
         discord.write(channel, "330000000000000001", "Ich bin fremd");
         click("330000000000000001", List.of(), channel, "game:done");
         expectReply("nur das Team");
-        click(MOD, List.of(roleId("Moderation")), channel, "game:claim");
+        click(MOD, List.of(roleId("Moderator")), channel, "game:claim");
         expectReply("übernommen");
         eventually().until(() -> discord.channels.get(channel).get("name").asText().matches("🎮┃.+-spiel-\\d{4}"));
-        click(MOD, List.of(roleId("Moderation")), channel, "game:done");
+        click(MOD, List.of(roleId("Moderator")), channel, "game:done");
         eventually().until(() -> !discord.channels.containsKey(channel));
         assertThat(client.get("/api/v1/tickets/" + ticket).body().toString()).contains("\"DONE\"").doesNotContain("Ich bin fremd");
 
@@ -1365,33 +1369,174 @@ class DiscordTest extends AdminFixtures {
         connect();
         setup();
         Client member = linked(LENA);
-        Client byHand = linked(MOD);
-        discord.memberRoles.computeIfAbsent(MOD, id -> new java.util.concurrent.CopyOnWriteArrayList<>()).add(roleId("Support"));
         role(member, "TRIAL_SUPPORT");
-        role(byHand, "TRIAL_SUPPORT");
         reconnect();
-        eventually().untilAsserted(() -> assertThat(discord.memberRoles.get(LENA)).contains(roleId("Support"), roleId("TEAM")));
+        eventually().untilAsserted(() -> assertThat(discord.memberRoles.get(LENA)).contains(roleId("Test-Supporter"), roleId("TEAM")));
 
-        // Mit dem Teamrang geht auch der Zugang. Was jemand von Hand vergeben hat, bleibt.
+        // Mit dem Teamrang geht auch der Zugang.
         role(member, "PLAYER");
-        role(byHand, "PLAYER");
         reconnect();
-        eventually().untilAsserted(() -> assertThat(discord.memberRoles.get(LENA)).doesNotContain(roleId("Support")));
-        assertThat(discord.memberRoles.get(MOD)).contains(roleId("Support"));
+        eventually().untilAsserted(() -> assertThat(discord.memberRoles.get(LENA)).doesNotContain(roleId("Test-Supporter")));
 
         role(member, "TRIAL_SUPPORT");
         reconnect();
-        eventually().untilAsserted(() -> assertThat(discord.memberRoles.get(LENA)).contains(roleId("Support")));
-        // Nach dem Neuverknüpfen weiß der Bot noch, dass die Rolle von ihm stammt.
-        links.link(member.id, Long.parseLong(LENA), "lena");
-        role(member, "PLAYER");
-        reconnect();
-        eventually().untilAsserted(() -> assertThat(discord.memberRoles.get(LENA)).doesNotContain(roleId("Support")));
-        role(member, "TRIAL_SUPPORT");
-        reconnect();
-        eventually().untilAsserted(() -> assertThat(discord.memberRoles.get(LENA)).contains(roleId("Support")));
+        eventually().untilAsserted(() -> assertThat(discord.memberRoles.get(LENA)).contains(roleId("Test-Supporter")));
         ok(member.send("DELETE", "/api/v1/discord", null, true));
         eventually().untilAsserted(() -> assertThat(discord.memberRoles.get(LENA)).containsExactlyInAnyOrderElementsOf(everyone()));
+    }
+
+    /** Bis 0.144 hingen die Rechte an eigenen Rollen neben den Teamrängen. */
+    @Test
+    void oldTeamRolesHandTheirRightsToTheRanksAndDisappear() {
+        connect();
+        setup();
+        teamReady();
+        long guild = Long.parseLong(FakeDiscord.GUILD);
+        db.sql("DELETE FROM discord_objects WHERE starts_with(key, 'crew:')").update();
+        String n = "26000000000000001";
+        int i = 0;
+        for (String old : List.of("lead", "mod", "support")) {
+            String id = n + i++;
+            discord.roles.put(id, foreignRole(id, "Alt " + old).put("permissions", old.equals("mod") ? "8192" : "0"));
+            db.sql("INSERT INTO discord_objects (guild_id, key, discord_id) VALUES (:guild, :key, :id)").param("guild", guild).param("key", "staff:" + old)
+                    .param("id", Long.parseLong(id)).update();
+        }
+        // Ein selbst angelegter Kanal, den nur die Moderation sieht, und der Team-Chat, in dem bisher nur die alten Rollen stehen.
+        ObjectNode secret = foreignChannel("270000000000000009", "nur-moderation");
+        secret.withArray("permission_overwrites").addObject().put("id", n + 1).put("type", 0).put("allow", "1024").put("deny", "0");
+        discord.channel("team-chat").set("permission_overwrites", mapper.createArrayNode()
+                .add(mapper.createObjectNode().put("id", FakeDiscord.GUILD).put("type", 0).put("allow", "0").put("deny", "1049600"))
+                .add(mapper.createObjectNode().put("id", FakeDiscord.BOT).put("type", 1).put("allow", "1166336").put("deny", "0"))
+                .add(mapper.createObjectNode().put("id", n + 2).put("type", 0).put("allow", "1024").put("deny", "0")));
+        // In einen Kanal der Moderation kommt der Bot nicht hinein. Bis dahin bleiben die alten Rollen, alles andere geht trotzdem weiter.
+        ObjectNode locked = foreignChannel("270000000000000010", "ohne-bot");
+        locked.withArray("permission_overwrites").addObject().put("id", FakeDiscord.GUILD).put("type", 0).put("allow", "0").put("deny", "1024");
+        locked.withArray("permission_overwrites").addObject().put("id", n + 1).put("type", 0).put("allow", "1024").put("deny", "0");
+        reconnect();
+        eventually().untilAsserted(() -> assertThat(discord.channel("team-chat").get("permission_overwrites").toString()).contains(roleId("Grafikteam")));
+        assertThat(discord.roles).containsKeys(n + 0, n + 1, n + 2);
+
+        locked.withArray("permission_overwrites").addObject().put("id", FakeDiscord.BOT).put("type", 1).put("allow", String.valueOf(1024 | 16 | 1 << 28)).put("deny", "0");
+        reconnect();
+        eventually().untilAsserted(() -> assertThat(discord.roles).doesNotContainKeys(n + 0, n + 1, n + 2));
+        assertThat(discord.channel("ohne-bot").get("permission_overwrites").toString()).contains(roleId("Moderator"));
+        assertThat(discord.role("Moderator").get("permissions").asLong()).as("wie die alte Rolle").isEqualTo(8192);
+        assertThat(discord.channel("nur-moderation").get("permission_overwrites").toString()).contains(roleId("Moderator"), roleId("Senior-Moderator"))
+                .doesNotContain(roleId("Owner"), roleId("Supporter"));
+        // Alle im Team kommen in den Team-Chat, Tickets sieht weiter nur, wer sie bearbeitet.
+        eventually().untilAsserted(() -> assertThat(discord.channel("team-chat").get("permission_overwrites").toString())
+                .contains(roleId("Owner"), roleId("Moderator"), roleId("Supporter"), roleId("Grafikteam"), roleId("Test-Moderator"), FakeDiscord.BOT));
+        assertThat(discord.channel("ticket-protokoll").get("permission_overwrites").toString()).contains(roleId("Supporter")).doesNotContain(roleId("Grafikteam"));
+        assertThat(db.sql("SELECT count(*) FROM discord_objects WHERE starts_with(key, 'staff:')").query(Integer.class).single()).isZero();
+    }
+
+    /** Der Bot hat alle Rechte und Räume des Teams verteilt und fasst sie im Hintergrund nicht mehr an. */
+    private void teamReady() {
+        eventually().untilAsserted(() -> {
+            assertThat(db.sql("SELECT count(*) FROM discord_objects WHERE key = 'crew:support:SUPPORT'").query(Integer.class).single()).isOne();
+            assertThat(discord.channel("team-chat").get("permission_overwrites").toString()).contains(roleId("Test-Moderator"));
+        });
+        reconnect();
+    }
+
+    @Test
+    void allModeratorsSeeEveryLogChannel() {
+        connect();
+        setup();
+        teamReady();
+        String trial = roleId("Test-Moderator");
+        List<String> logs = List.of("ticket-übersicht", "ticket-protokoll", "moderation");
+        for (String name : logs) {
+            assertThat(discord.channel(name).get("permission_overwrites").toString()).as(name).contains(trial, roleId("Moderator"));
+        }
+        // Auf bestehenden Servern kommt der Zugang nach, auch in selbst angelegten Kanälen. Was von Hand gesperrt ist, bleibt zu.
+        String area = discord.channel("moderation").get("parent_id").asText();
+        ObjectNode own = foreignChannel("270000000000000011", "eigenes-protokoll");
+        own.put("parent_id", area);
+        own.withArray("permission_overwrites").addObject().put("id", FakeDiscord.GUILD).put("type", 0).put("allow", "0").put("deny", "1024");
+        own.withArray("permission_overwrites").addObject().put("id", FakeDiscord.BOT).put("type", 1).put("allow", "1166336").put("deny", "0");
+        drop(discord.channel("moderation"), trial);
+        for (JsonNode o : discord.channel("ticket-protokoll").get("permission_overwrites")) {
+            if (o.get("id").asText().equals(trial)) {
+                ((ObjectNode) o).put("allow", "0").put("deny", "1024");
+            }
+        }
+        reconnect();
+        eventually().untilAsserted(() -> {
+            assertThat(discord.channel("moderation").get("permission_overwrites").toString()).contains(trial);
+            assertThat(discord.channel("eigenes-protokoll").get("permission_overwrites").toString()).contains(trial, roleId("Moderator"));
+        });
+        assertThat(discord.channel("ticket-protokoll").get("permission_overwrites")).as("von Hand gesperrt").anySatisfy(o -> {
+            assertThat(o.get("id").asText()).isEqualTo(trial);
+            assertThat(o.get("deny").asText()).isEqualTo("1024");
+        });
+        assertThat(discord.channel("ticket-protokoll").get("permission_overwrites").toString()).as("Content sieht keine Protokolle")
+                .doesNotContain(roleId("Content-Team"));
+    }
+
+    /** Verliert ein Test-Moderator die Tickets, bleibt in den Protokollen auch stehen, was jemand von Hand eingestellt hat. */
+    @Test
+    void aTrialModeratorWithoutTicketsKeepsTheLogs() {
+        db.sql("INSERT INTO role_permissions (role, permission) VALUES ('TRIAL_MODERATOR', 'TICKETS') ON CONFLICT DO NOTHING").update();
+        try {
+            connect();
+            setup();
+            teamReady();
+            String trial = roleId("Test-Moderator");
+            String tickets = discord.channels.values().stream().filter(c -> c.get("name").asText().contains("Tickets") && c.get("type").asInt() == 4)
+                    .findFirst().orElseThrow().get("id").asText();
+            eventually().untilAsserted(() -> assertThat(discord.channels.get(tickets).get("permission_overwrites").toString()).contains(trial));
+            for (JsonNode o : discord.channel("moderation").get("permission_overwrites")) {
+                if (o.get("id").asText().equals(trial)) {
+                    ((ObjectNode) o).put("allow", "1024").put("deny", "2048");
+                }
+            }
+            db.sql("DELETE FROM role_permissions WHERE role = 'TRIAL_MODERATOR' AND permission = 'TICKETS'").update();
+            reconnect();
+            eventually().untilAsserted(() -> assertThat(discord.channels.get(tickets).get("permission_overwrites").toString()).doesNotContain(trial));
+            assertThat(discord.channel("moderation").get("permission_overwrites")).anySatisfy(o -> {
+                assertThat(o.get("id").asText()).isEqualTo(trial);
+                assertThat(o.get("deny").asText()).isEqualTo("2048");
+            });
+            assertThat(discord.channel("ticket-protokoll").get("permission_overwrites").toString()).contains(trial);
+        } finally {
+            db.sql("DELETE FROM role_permissions WHERE role = 'TRIAL_MODERATOR' AND permission = 'TICKETS'").update();
+        }
+    }
+
+    private void drop(JsonNode channel, String role) {
+        ArrayNode rights = (ArrayNode) channel.get("permission_overwrites");
+        for (int i = rights.size() - 1; i >= 0; i--) {
+            if (rights.get(i).get("id").asText().equals(role)) {
+                rights.remove(i);
+            }
+        }
+    }
+
+    @Test
+    void aRankWithoutTicketsLosesThemButKeepsItsBans() {
+        connect();
+        setup();
+        teamReady();
+        String supporter = roleId("Supporter");
+        assertThat(discord.channel("ticket-protokoll").get("permission_overwrites").toString()).contains(supporter);
+        for (JsonNode o : discord.channel("team-chat").get("permission_overwrites")) {
+            if (o.get("id").asText().equals(supporter)) {
+                ((ObjectNode) o).put("allow", "0").put("deny", "1024");
+            }
+        }
+        db.sql("DELETE FROM role_permissions WHERE role = 'SUPPORT' AND permission = 'TICKETS'").update();
+        try {
+            reconnect();
+            eventually().untilAsserted(() -> assertThat(discord.channel("ticket-protokoll").get("permission_overwrites").toString()).doesNotContain(supporter));
+            assertThat(discord.role("Supporter").get("permissions").asLong()).isZero();
+            assertThat(discord.channel("team-chat").get("permission_overwrites")).as("von Hand gesperrt").anySatisfy(o -> {
+                assertThat(o.get("id").asText()).isEqualTo(supporter);
+                assertThat(o.get("deny").asText()).isEqualTo("1024");
+            });
+        } finally {
+            db.sql("INSERT INTO role_permissions (role, permission) VALUES ('SUPPORT', 'TICKETS') ON CONFLICT DO NOTHING").update();
+        }
     }
 
     private void role(Client client, String role) {
@@ -1406,7 +1551,7 @@ class DiscordTest extends AdminFixtures {
         long ticket = gameTicket(client, "Die Karte ist weiß");
         eventually().until(() -> gameChannel() != null && discord.messages.getOrDefault(gameChannel().get("id").asText(), List.of()).size() == 3);
         String channel = gameChannel().get("id").asText();
-        List<String> team = List.of(roleId("Moderation"));
+        List<String> team = List.of(roleId("Moderator"));
         assertThat(hidden(discord.channel("ticket-übersicht"))).isTrue();
 
         // Dringlichkeit im Menü, nur für das Team.
@@ -1678,19 +1823,19 @@ class DiscordTest extends AdminFixtures {
                 + "\"members\": {\"" + LENA + "\": {\"roles\": [], \"joined_at\": \"2026-12-01T12:00:00+00:00\", \"permissions\": \"0\", \"flags\": 0}}}, ";
         String who = "{\"name\": \"mitglied\", \"type\": 6, \"value\": \"" + LENA + "\"}";
         String why = "{\"name\": \"grund\", \"type\": 3, \"value\": \"Werbung per Direktnachricht\"}";
-        run(MOD, List.of(roleId("Support")), "verwarnen", target, who, why);
+        run(MOD, List.of(roleId("Supporter")), "verwarnen", target, who, why);
         expectReply("fehlt dir das Recht");
-        run(MOD, List.of(roleId("Moderation")), "verwarnen", target, who, why);
+        run(MOD, List.of(roleId("Moderator")), "verwarnen", target, who, why);
         expectReply("ist verwarnt");
-        run(MOD, List.of(roleId("Moderation")), "verwarnungen", target, who);
+        run(MOD, List.of(roleId("Moderator")), "verwarnungen", target, who);
         expectReply("Werbung per Direktnachricht");
-        run(MOD, List.of(roleId("Moderation")), "stumm", target, who, why, "{\"name\": \"minuten\", \"type\": 4, \"value\": 15}");
+        run(MOD, List.of(roleId("Moderator")), "stumm", target, who, why, "{\"name\": \"minuten\", \"type\": 4, \"value\": 15}");
         expectReply("15 Minuten Pause");
         String channel = id("allgemein");
         for (String text : List.of("eins", "zwei", "drei")) {
             discord.write(channel, MOD, text);
         }
-        run(MOD, List.of(roleId("Moderation")), "aufraeumen", "", "{\"name\": \"anzahl\", \"type\": 4, \"value\": 2}");
+        run(MOD, List.of(roleId("Moderator")), "aufraeumen", "", "{\"name\": \"anzahl\", \"type\": 4, \"value\": 2}");
         expectReply("2 Nachrichten gelöscht");
         assertThat(discord.messages.get(channel)).singleElement().satisfies(m -> assertThat(m.get("content").asText()).isEqualTo("eins"));
         run(LENA, List.of(), "aufraeumen", "", "{\"name\": \"anzahl\", \"type\": 4, \"value\": 2}");
@@ -1723,12 +1868,13 @@ class DiscordTest extends AdminFixtures {
         setup();
         assertThat(discord.guildChanges.has("icon")).isFalse();
         ObjectNode options = (ObjectNode) state().get("options");
-        ((ObjectNode) options.get("roleNames")).put("staff:mod", "⭐ Wachleitung #123456");
+        ((ObjectNode) options.get("roleNames")).put("linked", "⭐ Angeschlossen #123456");
         ((ObjectNode) options.get("rights")).putArray("mod").add("MODERATE_MEMBERS");
         ((ObjectNode) options.get("look")).put("name", "Funkhaus");
         options.put("layout", options.get("layout").asText().replace("🎲┃off-topic: Alles andere", "🎲┃off-topic (lesen): Pause"));
         ok(owner.send("PUT", PATH + "/options", options, true));
-        String old = roleId("Moderation");
+        String old = roleId("Moderator");
+        String linkedRole = roleId("Verknüpft");
         // So stand es vor 0.37.0: alles in einem Bereich, die Zahlen weiter unten und ohne Adresse.
         String news = id("ankündigungen");
         discord.channel("ankündigungen").set("parent_id", discord.channel("Leitstelle").get("id"));
@@ -1748,13 +1894,14 @@ class DiscordTest extends AdminFixtures {
 
         String progress = state().get("bot").get("progress").toString();
         assertThat(progress).endsWith("\"Fertig.\"]").contains("Banner fehlt noch", "Community-Funktion", "Rollen sortiert");
-        assertThat(roleId("Wachleitung")).isEqualTo(old);
-        assertThat(discord.role("Wachleitung").get("permissions").asLong()).isEqualTo(1L << 40);
+        assertThat(roleId("Moderator")).isEqualTo(old);
+        assertThat(discord.role("Moderator").get("permissions").asLong()).isEqualTo(1L << 40);
+        assertThat(roleId("Angeschlossen")).isEqualTo(linkedRole);
         assertThat(discord.guildChanges.get("name").asText()).isEqualTo("Funkhaus");
         assertThat(discord.guildChanges.get("icon").asText()).startsWith("data:image/png");
         assertThat(discord.guildChanges.get("verification_level").asInt()).isEqualTo(2);
         assertThat(discord.guildChanges.get("afk_channel_id").asText()).isEqualTo(id("Abwesend"));
-        assertThat(discord.channel("off-topic").get("permission_overwrites")).hasSize(5);
+        assertThat(discord.channel("off-topic").get("permission_overwrites")).hasSize(2 + db.sql("SELECT count(*) FROM discord_objects WHERE starts_with(key, 'crew:')").query(Integer.class).single());
         assertThat(discord.channel("off-topic").get("topic").asText()).isEqualTo("Pause");
         assertThat(progress).contains("Bereiche sortiert", "Kanäle sortiert", "Sprachkanäle sortiert");
         assertThat(places(4)).startsWith("Auf einen Blick", "Leitstelle", "Neuigkeiten", "Mitmachen", "Gemeinschaft")
@@ -1769,9 +1916,9 @@ class DiscordTest extends AdminFixtures {
                 .reduce((a, b) -> b).orElseThrow();
         Map<String, Integer> positions = new java.util.HashMap<>();
         mapper.readTree(order.body()).forEach(p -> positions.put(p.get("id").asText(), p.get("position").asInt()));
-        assertThat(positions.get(roleId("Leitung"))).isGreaterThan(positions.get(old));
-        assertThat(positions.get(old)).isGreaterThan(positions.get(roleId("Verknüpft")));
-        assertThat(positions.get("250000000000000001")).isGreaterThan(positions.get(roleId("Leitung")));
+        assertThat(positions.get(roleId("Owner"))).isGreaterThan(positions.get(old));
+        assertThat(positions.get(old)).isGreaterThan(positions.get(linkedRole));
+        assertThat(positions.get("250000000000000001")).isGreaterThan(positions.get(roleId("Owner")));
 
         ((ObjectNode) options.get("rights")).putArray("everyone").add("BAN_MEMBERS");
         assertThat(owner.send("PUT", PATH + "/options", options, true).status()).isEqualTo(400);
@@ -1788,7 +1935,7 @@ class DiscordTest extends AdminFixtures {
         assertThat(options.get("maxOpen").asInt()).isEqualTo(4);
         assertThat(options.get("guard").get("strikes").asInt()).isEqualTo(9);
         assertThat(options.get("guard").get("messages").asInt()).isEqualTo(6);
-        assertThat(options.get("roleNames")).hasSize(19);
+        assertThat(options.get("roleNames")).hasSize(16);
         assertThat(options.get("life").get("quiz").get("questions")).isNotEmpty();
         ObjectNode incomplete = options.deepCopy();
         incomplete.remove("link");
@@ -1890,7 +2037,7 @@ class DiscordTest extends AdminFixtures {
             for (String bad : List.of("@name", "", "x")) {
                 assertThat(owner.send("PUT", PATH + "/options", tiktok(options.deepCopy(), bad, ""), true).status()).isEqualTo(400);
             }
-            assertThat(owner.send("PUT", PATH + "/options", tiktok(options.deepCopy(), "name", "staff:lead"), true).status()).isEqualTo(400);
+            assertThat(owner.send("PUT", PATH + "/options", tiktok(options.deepCopy(), "name", "linked"), true).status()).isEqualTo(400);
         }
     }
 
@@ -2011,7 +2158,7 @@ class DiscordTest extends AdminFixtures {
         Client bad = player();
         ok(player().post("/api/v1/players/" + bad.id + "/report", Map.of("reason", "Vertraulich")));
         eventually().untilAsserted(() -> assertThat(posts("moderation")).singleElement().satisfies(m ->
-                assertThat(m.toString()).contains("Profil gemeldet", bad.name, "<@&" + roleId("Moderation") + ">").doesNotContain("Vertraulich")));
+                assertThat(m.toString()).contains("Profil gemeldet", bad.name, "<@&" + roleId("Moderator") + ">").doesNotContain("Vertraulich")));
         Client colleague = admin(Role.MODERATOR);
         ok(player().post("/api/v1/players/" + colleague.id + "/report", Map.of("reason", "Vertraulich")));
         eventually().untilAsserted(() -> assertThat(posts("moderation")).hasSize(2));
@@ -2053,7 +2200,7 @@ class DiscordTest extends AdminFixtures {
         teamVoice();
         minute();
         assertThat(posts("team-übersicht")).singleElement().satisfies(m -> assertThat(m.toString()).contains("Team-Übersicht", "Nichts offen", "Alle da", "staff:task:new"));
-        List<String> mod = List.of(roleId("Moderation"));
+        List<String> mod = List.of(roleId("Moderator"));
         discord.calls.clear();
         click(LENA, List.of(), id("team-übersicht"), "staff:task:new");
         expectReply("Das kann nur das Team.");
@@ -2105,7 +2252,7 @@ class DiscordTest extends AdminFixtures {
 
         submit(MOD, mod, "staff:news:adding", "title", "Treffen", "text", "Sonntag um 20 Uhr");
         expectReply("Deine Ankündigung steht in");
-        assertThat(posts("team-ankündigungen")).last().satisfies(m -> assertThat(m.toString()).contains("Treffen", "Sonntag um 20 Uhr", "<@&" + roleId("Moderation") + ">", "<@&" + roleId("Leitung") + ">"));
+        assertThat(posts("team-ankündigungen")).last().satisfies(m -> assertThat(m.toString()).contains("Treffen", "Sonntag um 20 Uhr", "<@&" + roleId("Moderator") + ">", "<@&" + roleId("Owner") + ">", "<@&" + roleId("Grafikteam") + ">"));
     }
 
     @Test
@@ -2123,7 +2270,7 @@ class DiscordTest extends AdminFixtures {
         minute();
         assertThat(hidden(discord.channel("Teamzentrale"))).isTrue();
         assertThat(hidden(discord.channel("aufgaben"))).isTrue();
-        assertThat(discord.channel("aufgaben").get("permission_overwrites").toString()).contains(roleId("Support"));
+        assertThat(discord.channel("aufgaben").get("permission_overwrites").toString()).contains(roleId("Supporter"));
         teamVoice();
         int channels = discord.channels.size();
         minute();
@@ -2179,7 +2326,7 @@ class DiscordTest extends AdminFixtures {
             assertThat(channel.get("type").asInt()).as(room).isEqualTo(2);
             assertThat(channel.get("parent_id").asText()).isEqualTo(id("Teamzentrale"));
             assertThat(channel.get("permission_overwrites")).anyMatch(o -> o.get("id").asText().equals(FakeDiscord.GUILD) && (o.get("deny").asLong() & see) == see);
-            for (String role : List.of("Leitung", "Moderation", "Support")) {
+            for (String role : List.of("Owner", "Moderator", "Supporter", "Grafikteam")) {
                 assertThat(channel.get("permission_overwrites")).as(room + " " + role)
                         .anyMatch(o -> o.get("id").asText().equals(roleId(role)) && (o.get("allow").asLong() & see) == see);
             }
@@ -2977,7 +3124,7 @@ class DiscordTest extends AdminFixtures {
             int levels = position("sep:levels");
             int own = discord.roles.get(rank).get("position").asInt();
             int ally = discord.roles.get(area).get("position").asInt();
-            return levels < own && own < head && head < ally && ally < areas && areas < position("staff:support");
+            return levels < own && own < head && head < ally && ally < areas && areas < position("team:SUPPORT");
         });
         assertThat(discord.roles.get(rank).get("permissions").asLong()).isZero();
         eventually().until(() -> discord.memberRoles.get(LENA).contains(object("sep:allyranks")));
@@ -3367,7 +3514,7 @@ class DiscordTest extends AdminFixtures {
             eventually().until(() -> state().get("tickets").size() == 1);
             String second = state().get("tickets").get(0).get("channelId").asText();
             eventually().until(() -> discord.messages.get(second).toString().contains("Lade die Seite einmal neu"));
-            click(MOD, List.of(roleId("Moderation")), second, "ticket:claim");
+            click(MOD, List.of(roleId("Moderator")), second, "ticket:claim");
             expectReply("übernommen");
             discord.write(second, LENA, "Es geht wieder nicht");
             Thread.sleep(4000);

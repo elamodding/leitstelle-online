@@ -22,9 +22,11 @@ import org.springframework.stereotype.Component;
 class DiscordNotices {
 
     private final DiscordSettings settings;
+    private final DiscordCrew crew;
 
-    DiscordNotices(DiscordSettings settings) {
+    DiscordNotices(DiscordSettings settings, DiscordCrew crew) {
         this.settings = settings;
+        this.crew = crew;
     }
 
     /**
@@ -45,12 +47,8 @@ class DiscordNotices {
         ChannelAction<TextChannel> action = guild.createTextChannel(name, category).setTopic(topic)
                 .addPermissionOverride(guild.getPublicRole(), Set.of(), DiscordSetup.WRITE)
                 .addPermissionOverride(guild.getSelfMember(), DiscordSetup.TALK, Set.of());
-        for (String staff : DiscordSetup.STAFF) {
-            OptionalLong id = settings.object(guild.getIdLong(), staff);
-            Role role = id.isPresent() ? guild.getRoleById(id.getAsLong()) : null;
-            if (role != null) {
-                action = action.addPermissionOverride(role, DiscordSetup.TALK, Set.of());
-            }
+        for (Role role : crew.roles(guild)) {
+            action = action.addPermissionOverride(role, DiscordSetup.TALK, Set.of());
         }
         OptionalLong upper = below == null ? OptionalLong.empty() : settings.object(guild.getIdLong(), below);
         StandardGuildMessageChannel above = upper.isPresent() ? guild.getChannelById(StandardGuildMessageChannel.class, upper.getAsLong()) : null;
@@ -79,7 +77,7 @@ class DiscordNotices {
         if (known.isPresent()) {
             return guild.getChannelById(StandardGuildMessageChannel.class, known.getAsLong());
         }
-        OptionalLong area = settings.object(guild.getIdLong(), "category:log");
+        OptionalLong area = settings.object(guild.getIdLong(), DiscordSetup.LOG_AREA);
         Category category = area.isPresent() ? guild.getCategoryById(area.getAsLong()) : null;
         PermissionOverride everyone = category == null ? null : category.getPermissionOverride(guild.getPublicRole());
         if (everyone == null || !everyone.getDenied().contains(Permission.VIEW_CHANNEL)

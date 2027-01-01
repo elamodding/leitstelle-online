@@ -7,7 +7,7 @@ import type { DiscordOptions, DiscordState } from '../../../types'
 const form = defineModel<DiscordOptions>({ required: true })
 defineProps<{ rights: DiscordState['rights'] }>()
 const COLUMNS = [
-  { key: 'everyone', label: 'Alle' }, { key: 'support', label: 'Support' }, { key: 'mod', label: 'Moderation' }, { key: 'lead', label: 'Leitung' },
+  { key: 'everyone', label: 'Alle' }, { key: 'support', label: 'Ränge mit Ticketrecht' }, { key: 'mod', label: 'Moderatoren' }, { key: 'lead', label: 'Leitung und Admins' },
 ]
 const picks = computed({ get: () => LINES.text(form.value.roles), set: (text) => { form.value.roles = LINES.list(text) } })
 
@@ -33,15 +33,15 @@ const value = (event: Event) => (event.target as HTMLInputElement).value
           <input class="input color" type="color" :aria-label="`Farbe für ${role.label}`" :value="splitRole(form.roleNames[role.key] ?? '').color" @input="rename(role.key, { color: value($event) })" />
         </div>
       </template>
-      <p class="muted">„Nicht verknüpft“ und die Überschriften hat jeder von selbst, die des Teams nur, wer auch einen Teamrang oder eine Rolle des Teams hat. Seine eigene Rolle gibt sich der Bot, sobald er auf dem Server „Administrator“ ist. Damit sie ganz oben steht, zieh in Discord die Rolle, die er beim Einladen bekommen hat, an die Spitze.</p>
-      <p class="muted">Die Rollen für Ränge legt der Bot selbst an und hält sie aktuell: die der Spieler nach „Ränge“, die des Teams nach „Team und Rechte“. Sie haben auf Discord keine Rechte, die regeln allein Leitung, Moderation und Support.</p>
+      <p class="muted">„Nicht verknüpft“ und die Überschriften hat jeder von selbst, die des Teams nur, wer einen Teamrang hat. Seine eigene Rolle gibt sich der Bot, sobald er auf dem Server „Administrator“ ist. Damit sie ganz oben steht, zieh in Discord die Rolle, die er beim Einladen bekommen hat, an die Spitze.</p>
+      <p class="muted">Die Rollen für Ränge legt der Bot selbst an und hält sie aktuell: die der Spieler nach „Ränge“, die des Teams nach „Team und Rechte“. Die Ränge der Spieler haben auf Discord keine Rechte, die der Teamränge stellst du rechts unter „Rechte“ ein.</p>
       <h3>Rollen zur Wahl</h3>
       <label class="field">Eine je Zeile, dahinter auf Wunsch eine Farbe wie #E53935 <textarea v-model.lazy="picks" class="input" rows="7" /></label>
       <p class="muted">Diese Rollen gibt sich jeder selbst. Sie haben nie Rechte.</p>
     </section>
     <section class="box">
       <h2>Rechte</h2>
-      <p class="muted">Was „Alle“ dürfen, darf auch das Team. „Administrator“ und das Verwalten von Rollen und Kanälen vergibt der Bot nie, wer das hätte, könnte sich alles andere selbst nehmen.</p>
+      <p class="muted">Die Rechte hängen direkt an den Teamrängen. „Ränge mit Ticketrecht“ sind alle übrigen, die unter „Team und Rechte“ Tickets lesen dürfen. Alle anderen Teamränge sehen die Teamkanäle, haben aber keine weiteren Rechte. Was „Alle“ dürfen, darf auch das Team. „Administrator“ und das Verwalten von Rollen und Kanälen vergibt der Bot nie, wer das hätte, könnte sich alles andere selbst nehmen.</p>
       <div class="table-wrap">
         <table class="table">
           <thead><tr><th>Recht</th><th v-for="c in COLUMNS" :key="c.key">{{ c.label }}</th></tr></thead>
