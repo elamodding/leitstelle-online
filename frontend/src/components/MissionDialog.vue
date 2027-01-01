@@ -17,6 +17,7 @@ import AlarmTray from './AlarmTray.vue'
 import BaseDialog from './BaseDialog.vue'
 import DistanceFilter from './DistanceFilter.vue'
 import FreeVehicles from './FreeVehicles.vue'
+import MissionFireWatch from './MissionFireWatch.vue'
 import MissionInfo from './MissionInfo.vue'
 import MissionNeeds from './MissionNeeds.vue'
 import MissionOwner from './MissionOwner.vue'
@@ -383,6 +384,7 @@ function onClick(event: MouseEvent) {
       <div class="situation">
         <MissionInfo class="info" :mission="mission" :full="full" :shareable="shareable && !busy" @share="share" @refresh="loadTimes" @toggle-full="full = !full" />
         <MissionNeeds class="needs" :mission="mission" :chosen="chosen" :busy="busy" @suggest="chooseSuitable" />
+        <MissionFireWatch v-if="mission.fireWatch && mission.ownerId === game.me?.id && !viewedPlayer" :mission="mission" />
         <p v-if="excluded" class="excluded" role="status">Social-Media-Accounts nehmen nicht an globalen Einsätzen teil. Du kannst die Lage ansehen, aber keine Fahrzeuge schicken.</p>
         <MissionBoardEntry v-if="!excluded && !viewedPlayer" :mission="mission" />
         <MissionStaging v-if="isMajor(mission) && !excluded" :mission="mission" />

@@ -106,7 +106,7 @@ class Restocking implements JobHandler {
         return settings.getBoolean("feature.restock");
     }
 
-    private static boolean isFire(Mission mission) {
+    static boolean isFire(Mission mission) {
         return !mission.guard() && (FIRE.matcher(mission.keyword()).find() || asks(mission, "capability", "water") || asks(mission, "capability", "foam"));
     }
 

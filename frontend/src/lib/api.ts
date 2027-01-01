@@ -584,6 +584,8 @@ export const api = {
   recall: (missionId: number, vehicleIds: number[]) =>
     request<void>('POST', `/api/v1/missions/${missionId}/recall`, { vehicleIds }),
   travelTimes: (missionId: number, lights = true) => request<TravelTime[]>('GET', `/api/v1/missions/${missionId}/travel-times?lights=${lights}`),
+  /** Bleibt nach diesem Brand ein Löschfahrzeug als Brandwache? */
+  setFireWatch: (missionId: number, on: boolean) => request<void>('PUT', `/api/v1/missions/${missionId}/fire-watch`, { on }),
   /** Schickt eigene Fahrzeuge heim, die am Einsatz niemand mehr braucht. */
   recallSurplus: (missionId: number) => request<{ vehicles: number }>('POST', `/api/v1/missions/${missionId}/recall-surplus`),
   weather: (at: { lat: number; lon: number }) => request<WeatherNow>('GET', `/api/v1/weather?lat=${at.lat}&lon=${at.lon}`),

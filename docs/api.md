@@ -225,6 +225,7 @@ Speichert die persönlichen Einstellungen. Antwort: Profil.
 | `callsignScheme` | Funkrufnamen-Schema für neue Fahrzeuge, leer = nach dem Bundesland der Wache | `""` oder zwei Großbuchstaben aus `world.callsignSchemes` | `""` |
 | `calls` | welche neuen Einsätze als [Notruf](#notruf) hereinkommen: keine, ein Teil (`calls.share`) oder alle, für deren Vorlage es ein Meldebild gibt | `NONE`, `SOME`, `ALL` | `SOME` |
 | `situationReports` | Fahrzeuge melden sich an jedem Einsatz mit einem Sprechwunsch zur [Lage](#lagemeldungen) | `true`, `false` | `false` |
+| `fireWatch` | Nach größeren Bränden bleibt ein Löschfahrzeug als Brandwache | `true`, `false` | `false` |
 | `autoTransport` | Leichtverletzte und Krankentransporte fahren ohne Sprechwunsch ins nächste passende Krankenhaus mit freiem Bett | `true`, `false` | `false` |
 | `showOnline` | steht namentlich in der [Liste, wer gerade spielt](#wer-gerade-spielt) | `true`, `false` | `true` |
 | `tutorial` | die Einführung läuft; solange kommen keine Notrufe. Neue Konten beginnen mit `true` | `true`, `false` | `false` |
@@ -505,6 +506,7 @@ und 5. `workEndsAt` ist gesetzt, solange abgearbeitet wird. `workRemainingMs: 0`
 Arbeit ist fertig, der Einsatz wartet auf den Abtransport.
 
 - `phases`: Abschnitte vor der Arbeit, `kind` ist `CLOSURE`, `SEARCH`, `CHASE`, `SECURE`, `EVACUATE` oder `DEFUSE`.
+- `fireWatch`: nur bei eigenen größeren Bränden, sonst nicht gesetzt. `DEFAULT` folgt der Einstellung des Spielers, `ON` und `OFF` gelten für diesen Einsatz.
 - `guard`: Absicherung. Sie dauert nach der Uhr, Booster kürzen sie nicht. Läuft sie, zählt sie nicht zur Höchstzahl offener Einsätze.
 - `flight`: nur solange ein Wagen flüchtet: `route`, `departAt`, `arriveAt`. `lat` und `lon` sind dann sein Ort beim Abruf. Fahrzeuge in
   der Verfolgung behalten Status 4 und haben trotzdem eine `route`.
@@ -1911,6 +1913,7 @@ Zum Beginn entsteht ein gewöhnlicher Einsatz, und die erste Schicht wird alarmi
 |---|---|
 | `GET /api/v1/missions/possible` | alle Einsätze mit dem, was dafür noch fehlt. `filter` = `READY`, `NEAR` (höchstens zwei fehlende Dinge) oder `ALL`, dazu `org`, `q` (Suche) und `offset`. Antwort `entries`, `total`, `ready`, `near`, `all`. Ein Feiertagseinsatz trägt in `holiday` den Namen des laufenden Feiertags, sonst `null` |
 | `POST /api/v1/missions/{id}/recall-surplus` | eigene Fahrzeuge heimschicken, die dort niemand mehr braucht. Antwort `{ "vehicles" }` |
+| `PUT /api/v1/missions/{id}/fire-watch` | `{ "on" }`: Ob nach diesem Brand ein Löschfahrzeug als Brandwache bleibt. `404` bei fremden oder beendeten Einsätzen, `409`, wenn es hier keine gibt |
 | `POST /api/v1/operations/checkpoint` | `{ "buildingId", "guard", "vehicles", "minutes" }`: Kontrollstelle in der Nähe der Wache. Antwort `{ "id" }`, ein Einsatz mit `special` = `CHECKPOINT` |
 | `POST /api/v1/operations/exercise` | `{ "buildingId", "template" }`: Übung nach einer Einsatzvorlage, ohne Credits. Antwort `{ "id" }`, `special` = `EXERCISE` |
 | `DELETE /api/v1/operations/{missionId}` | beides vorzeitig beenden, eine Kontrollstelle zahlt die gestandene Zeit |

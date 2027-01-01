@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.139.0
+
+Ein großer Brand ist jetzt nicht mehr vorbei, sobald die Flammen aus sind: Auf Wunsch bleibt ein Löschfahrzeug als Brandwache da, sonst musst du später manchmal noch einmal nachsehen.
+
+Stand 2027-01-01.
+
+### Für Spieler
+
+- **Brandwache:** Bei größeren Bränden gibt es im Einsatzfenster den neuen Abschnitt „Nach dem Brand“ mit dem Schalter „Brandwache stellen“. Ist er an, bleibt nach dem Löschen dein kleinstes Löschfahrzeug 10 Minuten vor Ort und passt auf, dass nichts wieder aufflammt. Alle anderen fahren schon heim. Die Brandwache steht als eigener Einsatz in der Liste und bringt 600 Credits
+- **Immer so machen:** Mit dem zweiten Schalter gilt das für alle größeren Brände. Du findest ihn auch in den Einstellungen unter „Nach größeren Bränden Brandwache stellen“. Für einen einzelnen Brand kannst du jederzeit etwas anderes einstellen. Ab Werk ist er aus
+- **Nachschau:** Ohne Brandwache meldet sich nach manchen größeren Bränden 15 bis 30 Minuten später eine „Nachschau“ an derselben Stelle. Ein Löschfahrzeug fährt hin und sucht mit der Wärmebildkamera nach Glutnestern. Das dauert nur kurz und bringt ein paar Credits. Sie kommt nur, während du spielst
+- **Das Feuer flammt wieder auf:** Selten findet die Besatzung dabei wirklich noch Glut, und es brennt erneut. Aus der Nachschau wird dann ein neuer Brand, für den du meist ein zweites Löschfahrzeug brauchst. Fährt 15 Minuten lang niemand zur Nachschau, erledigt sie sich meistens von selbst, mit etwas Pech brennt es aber auch dann wieder
+- **Gilt für deine eigenen Brände:** Großlagen, globale Lagen und Übungen enden wie bisher. Hast du einen Brand mit deinem Verbund geteilt, bleibt als Brandwache immer eins deiner eigenen Fahrzeuge. Wartet auf ein Löschfahrzeug schon der nächste Einsatz, fährt es dorthin und nicht zur Brandwache
+
 ## 0.138.0
 
 Der Rettungsdienst meldet schwere Fälle jetzt im Krankenhaus an, damit der Schockraum schon bereitsteht. Und wenn es in einer Klinik zu viel wird, kann sie sich eine Zeit lang abmelden.

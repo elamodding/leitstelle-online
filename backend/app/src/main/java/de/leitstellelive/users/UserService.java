@@ -72,6 +72,7 @@ public class UserService {
      * @param setup            die Fragen zur Spielweise stehen noch aus, sie kommen vor der Einführung
      * @param autoTransport    Leichtverletzte bringt die Besatzung ohne Sprechwunsch ins nächste passende Krankenhaus
      * @param leaderRadio      wer im Verbund das Recht dazu hat, darf die Sprechwünsche dieses Spielers beantworten
+     * @param fireWatch        nach größeren Bränden bleibt ein Löschfahrzeug als Brandwache
      * @param showOnline       steht namentlich in der Liste, wer gerade spielt
      * @param simple           einfache Ansicht, die nur das Nötigste für die ersten Einsätze zeigt
      * @param layout           eigene Anordnung der Fenster, {@code null} für die Vorgabe. Fehlt sie beim Speichern, bleibt die bisherige
@@ -79,7 +80,8 @@ public class UserService {
     public record Settings(Integer maxDistanceKm, Boolean allianceRadio,
                            String callsignScheme, Calls calls, Boolean situationReports, Boolean tutorial,
                            Boolean setup, Boolean foreignDesigns, Boolean learning, List<String> lessons,
-                           Boolean autoTransport, Boolean showOnline, Boolean simple, WindowLayout layout, Boolean leaderRadio) {
+                           Boolean autoTransport, Boolean showOnline, Boolean simple, WindowLayout layout, Boolean leaderRadio,
+                           Boolean fireWatch) {
         private static final int MAX_DISTANCE = 250;
         private static final int MAX_LESSONS = 30;
         private static final Set<Integer> DISTANCES = Set.of(1, 5, 10, 20, 40, 50, 100, 200, MAX_DISTANCE);
@@ -95,6 +97,7 @@ public class UserService {
             setup = setup != null && setup;
             foreignDesigns = foreignDesigns == null || foreignDesigns;
             autoTransport = autoTransport != null && autoTransport;
+            fireWatch = fireWatch != null && fireWatch;
             leaderRadio = leaderRadio == null || leaderRadio;
             simple = simple != null && simple;
             tutorial = tutorial != null && tutorial;

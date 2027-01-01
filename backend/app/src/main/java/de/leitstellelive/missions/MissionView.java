@@ -34,6 +34,7 @@ import java.util.Map;
  * @param phases          Abschnitte vor der eigentlichen Arbeit, meist leer
  * @param guard           Absicherung, die ihre Fahrzeuge nach der Uhr bindet
  * @param flight          Weg des flüchtenden Wagens, solange er fährt, sonst {@code null}
+ * @param fireWatch       ob danach eine Brandwache bleibt, {@code null}, wenn es hier keine gibt
  * @param extras          Hilfe, die zusätzliche Credits bringt
  * @param dispatcher      Disponent, der ihn übernommen hat, sonst {@code null}. Dann gibt es weniger Credits
  */
@@ -47,14 +48,14 @@ public record MissionView(long id, long version, String org, String keyword, Str
                           List<MissionRepository.Report> reports, long ownerId, String ownerName, Long allianceId,
                           boolean major, boolean global, Instant expiresAt, Map<Long, String> helpers, String special, List<Long> vehicleIds, List<Queued> queued, CallView call,
                           Map<EmergencyCalls.Field, String> protocol, String dispatcher, List<Container> containers,
-                          Instant aidUntil, List<Phase> phases, List<Help> extras, boolean guard, Flight flight) {
+                          Instant aidUntil, List<Phase> phases, List<Help> extras, boolean guard, Flight flight, FireWatch.Choice fireWatch) {
 
     /** Eine globale Lage gehört allen. Wer vom Team sie gestartet hat, geht die Spieler nichts an. */
     MissionView anonymous() {
         return new MissionView(id, version, org, keyword, previousKeyword, description, address, lat, lon, credits,
                 durationSeconds, workRemainingMs, workEndsAt, workSpeed, createdAt, vehiclesEnroute, vehiclesOnSite,
                 personnelOnSite, requirements, withEnroute, helpfulTypes, helpfulEquipment, persons, reports, 0, "",
-                allianceId, major, global, expiresAt, helpers, special, vehicleIds, queued, call, protocol, dispatcher, containers, aidUntil, phases, extras, guard, flight);
+                allianceId, major, global, expiresAt, helpers, special, vehicleIds, queued, call, protocol, dispatcher, containers, aidUntil, phases, extras, guard, flight, fireWatch);
     }
 
     /** Willkommene Zusatzhilfe. @param there schon vor Ort @param enroute unterwegs @param types Fahrzeugtypen, die dafür in Frage kommen */

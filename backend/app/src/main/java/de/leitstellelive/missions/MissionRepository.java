@@ -50,6 +50,8 @@ class MissionRepository {
      * @param surprise   was sich erst vor Ort zeigt, siehe {@link Surprises.Surprise}, sonst {@code null}
      * @param guard      Absicherung, die ihre Fahrzeuge nach der Uhr bindet
      * @param flight     Weg des flüchtenden Wagens, {@code null} ohne Verfolgung. Solange er fährt, ist {@code position} bei ihm
+     * @param fireWatch  danach bleibt eine Brandwache, {@code null} nach der Einstellung des Spielers
+     * @param flares     Nachschau, bei der das Feuer wieder aufflammt
      * @param callState  Stand der Notrufabfrage, {@code null} bei gewöhnlichen Einsätzen
      */
     record Mission(long id, long userId, String org, String keyword, String previousKeyword, String description,
@@ -58,7 +60,7 @@ class MissionRepository {
                    String escalatesTo, Reinforcement reinforcement, String ownerName, Long allianceId,
                    boolean major, boolean global, int scale, Instant expiresAt, String special, CallState callState,
                    Call call, double creditsFactor, String dispatcher, Instant aidUntil, List<Phase> phases,
-                   List<Extra> extras, String surprise, boolean guard, Flight flight, boolean begun) {
+                   List<Extra> extras, String surprise, boolean guard, Flight flight, boolean begun, Boolean fireWatch, boolean flares) {
 
         /** Vor der eigentlichen Arbeit ist noch etwas zu tun, siehe {@link Phases}. */
         /** Testeinsätze und Übungen bringen keine Credits. */
@@ -115,7 +117,7 @@ class MissionRepository {
                    work_remaining_ms, work_ends_at, work_speed, created_at, version, escalates_to, reinforcement_json,
                    (SELECT u.name FROM users u WHERE u.id = missions.user_id) AS owner_name, alliance_id, major, global, scale,
                    expires_at, special,
-                   call_state, call_json, credits_factor, dispatcher, aid_until, phases_json, extras_json, surprise, guard, flight_json, begun
+                   call_state, call_json, credits_factor, dispatcher, aid_until, phases_json, extras_json, surprise, guard, flight_json, begun, fire_watch, flares
             FROM missions
             """;
 
@@ -340,6 +342,20 @@ class MissionRepository {
         db.sql("UPDATE missions SET address = :address, version = version + 1 WHERE id = :id").param("address", address).param("id", id).update();
     }
 
+    void setFireWatch(long id, boolean on) {
+        db.sql("UPDATE missions SET fire_watch = :on, version = version + 1 WHERE id = :id").param("on", on).param("id", id).update();
+    }
+
+    void setFlares(long id, boolean flares) {
+        db.sql("UPDATE missions SET flares = :flares WHERE id = :id").param("flares", flares).param("id", id).update();
+    }
+
+    /** Der Einsatz zählt für dieselbe Wache wie ein früherer. */
+    void followStation(long id, long earlier) {
+        db.sql("UPDATE missions SET building_id = (SELECT e.building_id FROM missions e WHERE e.id = :earlier) WHERE id = :id")
+                .param("earlier", earlier).param("id", id).update();
+    }
+
     void setExtras(long id, Collection<Extra> extras) {
         db.sql("UPDATE missions SET extras_json = :extras::jsonb WHERE id = :id").param("extras", json.write(extras)).param("id", id).update();
     }
@@ -492,7 +508,7 @@ class MissionRepository {
                             escalates_to = :next, reinforcement_json = :reinforcement::jsonb, guard = false, begun = false,
                             version = version + 1
                         WHERE id = :id""")
-                .param("template", target.id()).param("org", target.org()).param("keyword", target.keyword())
+                .param("template", target.id() == 0 ? null : target.id(), Types.BIGINT).param("org", target.org()).param("keyword", target.keyword())
                 .param("description", target.description()).param("requirements", target.requirementsJson())
                 .param("credits", credits).param("duration", target.durationSeconds())
                 .param("remaining", remainingMs).param("next", next == null ? null : next.template())
@@ -599,6 +615,7 @@ class MissionRepository {
                 rs.getString("call_state") == null ? null : CallState.valueOf(rs.getString("call_state")),
                 json.read(rs.getString("call_json"), Call.class), rs.getDouble("credits_factor"), rs.getString("dispatcher"),
                 Sql.instant(rs, "aid_until"), list(rs.getString("phases_json"), PHASES), list(rs.getString("extras_json"), EXTRAS),
-                rs.getString("surprise"), rs.getBoolean("guard"), flight, rs.getBoolean("begun"));
+                rs.getString("surprise"), rs.getBoolean("guard"), flight, rs.getBoolean("begun"),
+                rs.getObject("fire_watch", Boolean.class), rs.getBoolean("flares"));
     }
 }
