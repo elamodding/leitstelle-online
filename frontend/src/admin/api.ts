@@ -50,7 +50,7 @@ export const adminApi = {
   insight: (topic: string, days: number, fresh: boolean) => get<Report | undefined>(`/insights/${topic}${query({ days, fresh: fresh || undefined })}`),
 
   live: () => get<Situation>('/live'),
-  routes: (ids: number[]) => get<Way[]>(`/live/routes?ids=${ids.join()}`),
+  routes: (ids: number[], meters: number, whole: boolean) => get<Way[]>(`/live/routes?ids=${ids.join()}&meters=${meters}&whole=${whole}`),
   deployments: () => get<Deployment[]>('/deployments'),
   deploy: (body: DeployRequest) => post<{ id: number; recipients: number }>('/deployments', body),
   cancelDeployment: (id: number) => remove(`/deployments/${id}`),

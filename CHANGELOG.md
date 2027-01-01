@@ -8,13 +8,13 @@ Stand 2027-01-01.
 
 ### Für Spieler
 
-- **Keine abgeschnittenen Kurven mehr:** Waren sehr viele Fahrzeuge gleichzeitig unterwegs, zum Beispiel bei einer Großlage, kamen ihre Strecken stark vereinfacht auf deiner Karte an. Dann fuhren sie in langen Geraden quer über Felder und neben der Autobahn her. Jetzt holt sich die Karte für jedes Fahrzeug, das du aus der Nähe siehst, die genaue Strecke. Die Fahrzeuge und die rote Linie folgen wieder jeder Kurve, auch bei den Fahrzeugen deines Verbunds
+- **Keine abgeschnittenen Kurven mehr:** Waren sehr viele Fahrzeuge gleichzeitig unterwegs, zum Beispiel bei einer Großlage, kamen ihre Strecken stark vereinfacht auf deiner Karte an. Dann fuhren sie in langen Geraden quer über Felder und neben der Autobahn her. Jetzt holt sich die Karte für jedes Fahrzeug im Bild das Straßenstück genau, auf dem es gerade fährt, und rechtzeitig das nächste. Die Fahrzeuge und die rote Linie des ausgewählten folgen wieder jeder Kurve, auch bei den Fahrzeugen deines Verbunds. Schiebst du die Karte an eine Stelle mit Hunderten fahrenden Fahrzeugen, sind nach ein paar Sekunden alle genau
 - **Ehrenamtliche und flüchtende Wagen:** Auch der Weg der Einsatzkräfte zu deiner Wache und der Weg bei einer Verfolgungsfahrt folgen den Straßen genauer. Bei den Ehrenamtlichen gilt das für neu gebaute Wachen
-- **Karte zeichnet nur, was du siehst:** Wachen, Krankenhäuser und Schulen außerhalb des Bildes liegen nicht mehr auf der Karte und erscheinen, sobald du dorthin schiebst. Mit vielen Wachen, deinen eigenen und denen des Verbunds, lässt sich die Karte dadurch leichter bewegen. Für Fahrzeuge galt das schon vorher
+- **Karte zeichnet nur, was du siehst:** Wachen, Krankenhäuser und Schulen außerhalb des Bildes liegen nicht mehr auf der Karte und erscheinen, sobald du dorthin schiebst. Mit vielen Wachen, deinen eigenen und denen des Verbunds, lässt sich die Karte dadurch leichter bewegen. Für Fahrzeuge galt das schon vorher. In der 3D-Ansicht bleiben alle Wachen auf der Karte
 
 ### Für das Team
 
-- **Live-Leitstand:** Auch auf der Lagekarte im Admin-Bereich fahren die Fahrzeuge aus der Nähe genau auf der Straße
+- **Live-Leitstand:** Auch auf der Lagekarte im Admin-Bereich fahren die Fahrzeuge aus der Nähe genau auf der Straße. Dasselbe gilt, wenn ihr das Spiel als ein Spieler anseht
 
 ## 0.149.0
 

@@ -282,21 +282,35 @@ class AllianceLiveTest extends AllianceFixtures {
         }
 
         // Aus der Nähe holt sich die Karte die genauen Strecken. Die sehen nur die, die auch das Fahrzeug sehen.
-        List<Long> column = db.sql("SELECT id FROM vehicles WHERE user_id = :id AND callsign LIKE 'Kolonne%' ORDER BY id LIMIT 26").param("id", a.get(0).id).query(Long.class).list();
-        String few = ids(column.subList(0, 25));
+        List<Long> column = db.sql("SELECT id FROM vehicles WHERE user_id = :id AND callsign LIKE 'Kolonne%' ORDER BY id LIMIT 51").param("id", a.get(0).id).query(Long.class).list();
+        String few = ids(column.subList(0, 50));
         for (Client player : a) {
             JsonNode ways = ways(player, few);
-            assertThat(ways).hasSize(25).allSatisfy(w -> {
-                assertThat(w.at("/route/points").size()).isEqualTo(2000);
-                assertThat(w.at("/route/deviation").asDouble()).isZero();
+            assertThat(ways).hasSize(50).allSatisfy(w -> {
+                // Die nächsten fünf Minuten genau, alle 3,6 Sekunden ein Stützpunkt, der Rest grob.
+                JsonNode times = w.at("/route/times");
+                for (int i = 0; i <= 83; i++) {
+                    assertThat(times.get(i).asInt()).isEqualTo(i * 3600);
+                }
+                assertThat(times.size()).isBetween(85, 200);
+                assertThat(times.get(times.size() - 1).asInt()).isEqualTo(1999 * 3600);
+                assertThat(w.get("exactMs").asLong()).isEqualTo(300_000);
                 assertThat(w.has("version")).isTrue();
             });
+            JsonNode whole = ways(player, ids(column.subList(0, 5)) + "&whole=true");
+            assertThat(whole).hasSize(5).allSatisfy(w -> {
+                assertThat(w.at("/route/points").size()).isEqualTo(2000);
+                assertThat(w.at("/route/deviation").asDouble()).isZero();
+                assertThat(w.has("exactMs")).isFalse();
+            });
+            assertThat(ways(player, few + "&meters=100").at("/0/route/points").size()).as("von weitem genügt weniger").isLessThan(75);
         }
         assertThat(ways(settled(), few)).isEmpty();
         assertThat(a.get(0).get("/api/v1/routes?ids=" + ids(column)).status()).isEqualTo(400);
+        assertThat(a.get(0).get("/api/v1/routes?whole=true&ids=" + ids(column.subList(0, 6))).status()).isEqualTo(400);
         settings.set("feature.allianceMap", false);
         try {
-            assertThat(ways(a.get(0), few)).hasSize(25);
+            assertThat(ways(a.get(0), few)).hasSize(50);
             assertThat(ways(a.get(1), few)).as("ohne gemeinsame Karte").isEmpty();
             long shared = mission(a.get(0), 30, 100);
             db.sql("UPDATE missions SET alliance_id = (SELECT alliance_id FROM alliance_members WHERE user_id = :user) WHERE id = :id").param("user", a.get(0).id).param("id", shared).update();
@@ -305,6 +319,18 @@ class AllianceLiveTest extends AllianceFixtures {
         } finally {
             settings.set("feature.allianceMap", true);
         }
+    }
+
+    /** Die Karte fragt laufend nach genauen Strecken, das darf das übrige Spiel nicht ausbremsen. */
+    @Test
+    void exactRoutesHaveTheirOwnLimit() {
+        Client player = settled();
+        int status = 200;
+        for (int i = 0; i < 90 && status == 200; i++) {
+            status = player.get("/api/v1/routes?ids=1").status();
+        }
+        assertThat(status).isEqualTo(429);
+        ok(player.get("/api/v1/state"));
     }
 
     private JsonNode ways(Client client, String ids) {

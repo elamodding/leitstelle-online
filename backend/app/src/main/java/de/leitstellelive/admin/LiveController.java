@@ -33,10 +33,8 @@ import de.leitstellelive.missions.MissionDevelopment;
 import de.leitstellelive.missions.PersonRepository.Kind;
 import de.leitstellelive.realtime.AdminLive;
 import de.leitstellelive.routing.LatLon;
-import de.leitstellelive.system.AllianceMap;
+import de.leitstellelive.system.ExactRoutes;
 import de.leitstellelive.users.SessionUser;
-import de.leitstellelive.vehicles.VehicleRepository.Way;
-import de.leitstellelive.vehicles.VehicleRepository;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -129,7 +127,7 @@ public class LiveController {
     }
 
     private final AdminLive live;
-    private final VehicleRepository vehicles;
+    private final ExactRoutes routes;
     private final MissionControl control;
     private final MissionDevelopment development;
     private final Deployments deployments;
@@ -142,11 +140,11 @@ public class LiveController {
     private final TransactionTemplate tx;
     private final AdminAccess access;
 
-    LiveController(AdminLive live, VehicleRepository vehicles, MissionControl control, MissionDevelopment development, Deployments deployments, GlobalMissions globals, GameSettings settings,
+    LiveController(AdminLive live, ExactRoutes routes, MissionControl control, MissionDevelopment development, Deployments deployments, GlobalMissions globals, GameSettings settings,
                    ContentService content, Catalog catalog, AuditService audit, JdbcClient db,
                    TransactionTemplate tx, AdminAccess access) {
         this.live = live;
-        this.vehicles = vehicles;
+        this.routes = routes;
         this.control = control;
         this.development = development;
         this.deployments = deployments;
@@ -170,8 +168,8 @@ public class LiveController {
     /** Genaue Strecken für Fahrzeuge im Bild. */
     @GetMapping("/live/routes")
     @Requires(LIVE_VIEW)
-    List<Way> routes(@RequestParam List<Long> ids) {
-        return vehicles.ways(AllianceMap.atMost(ids));
+    List<ExactRoutes.Exact> routes(ExactRoutes.Ask ask) {
+        return routes.ofAll(ask);
     }
 
     @GetMapping("/choices")

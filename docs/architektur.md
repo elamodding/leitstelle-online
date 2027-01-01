@@ -318,7 +318,12 @@ freigegebenen Einsätzen sehen will, wählt er im Browser unter „Ebenen“ (`l
 
 Ein Spielstand trägt zusammen höchstens rund 60.000 Stützpunkte für eigene und ebenso viele für fremde Fahrzeuge
 (`FittedRoutes`). Bei sehr vielen Fahrzeugen schneiden diese groben Strecken Kurven ab. `Route.deviation` merkt sich, um wie viele
-Meter, und `exactRoutes` im Browser holt für alles im Bild die genauen nach (`AllianceMap.ways`), sobald man es sähe. Wie viele Spielstände zugleich entstehen, begrenzt `Snapshots` nach dem Speicher des Servers.
+Meter. Sähe man das beim aktuellen Zoom, holt `exactRoutes` im Browser für alles im Bild das Stück genau nach, auf dem das Fahrzeug
+gerade fährt (`ExactRoutes`, `Route.near`), und eine Minute vor dessen Ende das nächste. Nur für das ausgewählte Fahrzeug kommt die ganze
+Strecke, wegen der Linie. Es läuft immer nur eine Anfrage zugleich, der Browser behält höchstens 400.000 Stützpunkte und wirft zuerst weg,
+was am längsten nicht im Bild war. Genaue Strecken aus Live-Meldungen überstehen den nächsten Spielstand (`keepFiner`).
+
+Wie viele Spielstände zugleich entstehen, begrenzt `Snapshots` nach dem Speicher des Servers.
 
 Fremde Fahrzeuge tragen höchstens 500 Stützpunkte ihrer Strecke (`Vehicle.shared()`), gespeichert werden höchstens 2000 je Abschnitt. `LiveUpdates` schreibt eine Nachricht an viele Empfänger nur einmal. Mehrere Fahrzeuge fahren im Abstand
 von `speed.departGap` Sekunden los, so verteilen sich Routen und Nachrichten am Ende einer großen Lage.

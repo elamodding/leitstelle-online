@@ -724,7 +724,7 @@ function drawRoute() {
   meeting?.remove()
   meeting = undefined
   const vehicle = game.selectedVehicleId ? game.findVehicle(game.selectedVehicleId) : undefined
-  const route = vehicle && roads.of(vehicle, roadLimit)
+  const route = vehicle && roads.of(vehicle, roadLimit, true)
   if (route) {
     routeLine = L.polyline(route.points.map(([lon, lat]): L.LatLngTuple => [lat, lon]), {
       color: '#e3121b', weight: 5, opacity: 0.75, interactive: false,
@@ -874,7 +874,7 @@ function draw(time: number) {
   if (slow) {
     // Nah an der ausgewählten Strecke soll auch ihre Linie auf der Straße liegen.
     const chosen = game.selectedVehicleId === undefined ? undefined : game.findVehicle(game.selectedVehicleId)
-    if (chosen) roads.of(chosen, roadLimit)
+    if (chosen) roads.of(chosen, roadLimit, true)
     sound(horn?.kind, horn?.volume, horn?.sample)
     container.value?.classList.toggle('night', isNight(game.serverNow()))
     lastSlow = time

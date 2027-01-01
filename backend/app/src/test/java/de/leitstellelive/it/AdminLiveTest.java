@@ -69,12 +69,16 @@ class AdminLiveTest extends AdminFixtures {
         long vehicle = vehicle(player, home(player));
         travelMillis = 60_000;
         ok(player.alarm(mission(player, 30, 100), vehicle));
-        String path = ADMIN + "/live/routes?ids=" + vehicle;
-        JsonNode ways = admin(Role.ADMIN).get(path).body();
-        assertThat(ways).hasSize(1);
-        assertThat(ways.at("/0/id").asLong()).isEqualTo(vehicle);
-        assertThat(ways.at("/0/route/points").size()).isGreaterThan(1);
-        assertThat(player.get(path).status()).isIn(403, 404);
+        Client admin = admin(Role.ADMIN);
+        // Beim Ansehen als Spieler gibt es nur, was dieser Spieler sieht.
+        for (String path : List.of("/live/routes", "/players/" + player.id + "/routes")) {
+            JsonNode ways = admin.get(ADMIN + path + "?ids=" + vehicle).body();
+            assertThat(ways).hasSize(1);
+            assertThat(ways.at("/0/id").asLong()).isEqualTo(vehicle);
+            assertThat(ways.at("/0/route/points").size()).isGreaterThan(1);
+            assertThat(player.get(ADMIN + path + "?ids=" + vehicle).status()).isIn(403, 404);
+        }
+        assertThat(admin.get(ADMIN + "/players/" + settled().id + "/routes?ids=" + vehicle).body()).isEmpty();
     }
 
     @Test

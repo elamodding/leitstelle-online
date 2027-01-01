@@ -14,6 +14,7 @@ import de.leitstellelive.core.ApiException;
 import de.leitstellelive.devices.DeviceData;
 import de.leitstellelive.economy.EconomyService;
 import de.leitstellelive.insights.PlayerMoney;
+import de.leitstellelive.system.ExactRoutes;
 import de.leitstellelive.system.SnapshotService;
 import de.leitstellelive.system.Snapshots;
 import de.leitstellelive.social.SocialAccounts;
@@ -110,6 +111,7 @@ public class PlayerController {
     private final EconomyService economy;
     private final InboxService inbox;
     private final SnapshotService snapshots;
+    private final ExactRoutes routes;
     private final Snapshots gate;
     private final AuditService audit;
     private final SocialAccounts social;
@@ -117,12 +119,13 @@ public class PlayerController {
     private final DeviceData devices;
 
     PlayerController(PlayerService players, UserService users, EconomyService economy, InboxService inbox,
-                     SnapshotService snapshots, Snapshots gate, AuditService audit, SocialAccounts social, PlayerMoney money, DeviceData devices) {
+                     SnapshotService snapshots, ExactRoutes routes, Snapshots gate, AuditService audit, SocialAccounts social, PlayerMoney money, DeviceData devices) {
         this.players = players;
         this.users = users;
         this.economy = economy;
         this.inbox = inbox;
         this.snapshots = snapshots;
+        this.routes = routes;
         this.gate = gate;
         this.audit = audit;
         this.social = social;
@@ -189,6 +192,13 @@ public class PlayerController {
     @Requires(PLAYERS_VIEW)
     ResponseEntity<byte[]> state(@PathVariable long id) {
         return gate.answer(() -> snapshots.withoutWhispers(id));
+    }
+
+    /** Genaue Strecken dazu, für die Fahrzeuge, die der Spieler auf seiner Karte sieht. */
+    @GetMapping("/{id}/routes")
+    @Requires(PLAYERS_VIEW)
+    List<ExactRoutes.Exact> routes(@PathVariable long id, ExactRoutes.Ask ask) {
+        return routes.of(id, ask);
     }
 
     @PostMapping("/{id}/money")

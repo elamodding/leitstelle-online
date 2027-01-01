@@ -30,6 +30,7 @@ import { useBank, useBlueprints, useClinics, useFunds, useMarket, useMissionBoar
 import { useQuests } from './quests'
 import { factorOf, giftName, giftText } from '@/lib/rewards'
 import { isOpen } from './lib/staging'
+import { keepFiner } from './lib/exactRoutes'
 import { bundled, groupBy, keep, keepMap } from './lib/keep'
 import { isLean } from './lib/quality'
 import type {
@@ -694,7 +695,7 @@ export const useGame = defineStore('game', () => {
     rememberUpdate(s.world.updateAt)
     renewWorld()
     buildings.value = keepMap(buildings.value, s.buildings)
-    vehicles.value = keepMap(vehicles.value, s.vehicles)
+    vehicles.value = keepMap(vehicles.value, keepFiner(vehicles.value, s.vehicles))
     missions.value = keepMap(missions.value, s.missions)
     const [open, coming] = [true, false].map((state) => s.stagingAreas.filter((a) => isOpen(a, serverNow()) === state))
     stagingAreas.value = new Map(open!.map((a) => [a.id, a]))
@@ -712,7 +713,7 @@ export const useGame = defineStore('game', () => {
     allianceRequests.value = s.allianceRequests
     chat.value = s.chat
     inboxUnread.value = s.inboxUnread
-    comrades.value = keepMap(comrades.value, s.allianceVehicles)
+    comrades.value = keepMap(comrades.value, keepFiner(comrades.value, s.allianceVehicles))
     memberBuildings.value = keepMap(memberBuildings.value, s.allianceBuildings)
     mapId++
     void loadDesigns()
@@ -791,7 +792,7 @@ export const useGame = defineStore('game', () => {
     if (!map || id !== mapId) return
     memberBuildings.value = keepMap(memberBuildings.value, map.buildings)
     // Während der Abfrage kann schon ein neuerer Stand angekommen sein.
-    comrades.value = new Map(map.vehicles.map((v) => {
+    comrades.value = new Map(keepFiner(comrades.value, map.vehicles).map((v) => {
       const known = comrades.value.get(v.id) ?? before.get(v.id)
       return [v.id, known && known.version > v.version ? known : v]
     }))

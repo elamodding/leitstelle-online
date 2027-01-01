@@ -336,8 +336,8 @@ public class VehicleRepository {
                 .param("user", userId).query(this::map).list();
     }
 
-    /** Genaue Strecke eines Fahrzeugs, gültig für diese Version. */
-    public record Way(long id, long version, Route route) {
+    /** Gespeicherte Strecke eines Fahrzeugs, gültig für diese Version. */
+    public record Way(long id, long version, Route route, Instant departAt) {
     }
 
     /**
@@ -346,7 +346,7 @@ public class VehicleRepository {
      * @param allianceMap auch die der anderen Mitglieder außerhalb gemeinsamer Einsätze
      */
     public List<Way> ways(long userId, Collection<Long> ids, boolean allianceMap) {
-        return ids.isEmpty() ? List.of() : db.sql("SELECT id, version, route_json FROM vehicles WHERE id IN (:ids) AND route_json IS NOT NULL AND (user_id = :user "
+        return ids.isEmpty() ? List.of() : db.sql("SELECT id, version, route_json, depart_at FROM vehicles WHERE id IN (:ids) AND route_json IS NOT NULL AND (user_id = :user "
                         + "OR current_mission_id IN (SELECT m.id FROM missions m WHERE m.state = 'OPEN' AND (m.global OR m.alliance_id = "
                         + "(SELECT a.alliance_id FROM alliance_members a WHERE a.user_id = :user))) "
                         + "OR (:map AND user_id IN (SELECT m.user_id FROM alliance_members me JOIN alliance_members m ON m.alliance_id = me.alliance_id "
@@ -356,12 +356,12 @@ public class VehicleRepository {
 
     /** Wie {@link #ways(long, Collection, boolean)} für das Team, ohne Rücksicht darauf, wem die Fahrzeuge gehören. */
     public List<Way> ways(Collection<Long> ids) {
-        return ids.isEmpty() ? List.of() : db.sql("SELECT id, version, route_json FROM vehicles WHERE id IN (:ids) AND route_json IS NOT NULL")
+        return ids.isEmpty() ? List.of() : db.sql("SELECT id, version, route_json, depart_at FROM vehicles WHERE id IN (:ids) AND route_json IS NOT NULL")
                 .param("ids", ids).query(this::way).list();
     }
 
     private Way way(ResultSet rs, int row) throws SQLException {
-        return new Way(rs.getLong("id"), rs.getLong("version"), json.read(rs.getString("route_json"), Route.class));
+        return new Way(rs.getLong("id"), rs.getLong("version"), json.read(rs.getString("route_json"), Route.class), Sql.instant(rs, "depart_at"));
     }
 
     /** Mitglieder des Verbunds, für den dieser Einsatz freigegeben ist, ohne den Besitzer des Fahrzeugs. */

@@ -51,6 +51,7 @@ Statustext als `message`.
 | Bereich | Grenze |
 |---|---|
 | angemeldet, `GET` unter `/api/v1` | 100 je 10 Sekunden und Spieler |
+| davon ausgenommen: genaue Strecken (`GET /api/v1/routes` und die beiden im Admin-Bereich) | 80 je 10 Sekunden und Spieler |
 | angemeldet, andere Methoden unter `/api/v1` | 40 je 10 Sekunden und Spieler |
 | Registrierung | 10 je Stunde und IP |
 | Login | 30 je 15 Minuten und IP |
@@ -560,11 +561,20 @@ Eine Meldung mit `status: 5` und `handled: false` ist ein offener Sprechwunsch (
 
 ### GET /api/v1/routes
 
-`?ids=1,2,3`, höchstens 25 Fahrzeuge. Antwort: `[ { "id", "version", "route" } ]` mit den Strecken, wie der Server sie gespeichert hat.
-Es gibt nur Strecken von Fahrzeugen, die der Spieler auf der Karte sieht: eigene, die in freigegebenen Einsätzen und Großlagen und bei
+Genaue Strecken zu den groben aus dem Snapshot. Antwort: `[ { "id", "version", "route", "exactMs" } ]`.
+
+| Parameter | Bedeutung |
+| --- | --- |
+| `ids=1,2,3` | höchstens 50 Fahrzeuge |
+| `meters=12` | so viele Meter darf die Strecke neben der Straße liegen, weil man es beim aktuellen Zoom nicht sieht. Ohne Angabe und bis 4 alle gespeicherten Stützpunkte |
+| `whole=true` | die ganze Strecke, höchstens 5 Fahrzeuge. Ohne Angabe ist nur das Stück von einer halben Minute zurück bis fünf Minuten voraus genau, der Rest hat höchstens rund 50 Stützpunkte |
+
+`exactMs` sagt, wie viele Millisekunden das Fahrzeug noch auf dem genauen Stück fährt. Es fehlt, wenn das bis zum Ziel reicht.
+`route.deviation` gilt für die ganze Strecke, also auch für den groben Teil. Es gibt nur Strecken von Fahrzeugen, die der Spieler auf der Karte sieht: eigene, die in freigegebenen Einsätzen und Großlagen und bei
 eingeschalteter Verbundskarte alle fahrenden des Verbunds. Andere und stehende Fahrzeuge fehlen in der Antwort ohne Fehler.
 
-Die Karte fragt damit nach allem, was im Bild ist und dessen `deviation` beim aktuellen Zoom zu sehen wäre.
+Die Karte fragt damit nach allem, was im Bild ist und dessen `deviation` beim aktuellen Zoom zu sehen wäre, und eine Minute vor dem Ende
+des genauen Stücks noch einmal.
 
 ### GET /api/v1/world
 
@@ -2299,7 +2309,7 @@ zählt die Spieler je Rang.
 | Aufruf | Recht | Wirkung |
 |---|---|---|
 | `GET /live` | `LIVE_VIEW` | `{ "serverTime", "missions", "vehicles" }`, Objekte wie auf [`/topic/admin`](websocket.md#topicadmin) |
-| `GET /live/routes?ids=1,2` | `LIVE_VIEW` | genaue Strecken für höchstens 25 Fahrzeuge, wie [GET /api/v1/routes](#get-apiv1routes), auch fremde |
+| `GET /live/routes?ids=1,2` | `LIVE_VIEW` | genaue Strecken wie [GET /api/v1/routes](#get-apiv1routes), auch für fremde Fahrzeuge |
 | `GET /deployments` | `LIVE_VIEW` | 50 Aufträge (geplante zuerst): `id`, `title`, `target` (Name des Spielers oder Verbunds), `createdBy`, `runAt`, `state` (`PLANNED`, `STARTED`, `CANCELLED`, `FAILED`), `error`, `request`, `items`, `done`, `failed` |
 | `POST /deployments` | `LIVE_CREATE` | Einsätze erzeugen oder planen, Antwort `{ "id", "recipients" }`. Mit `staging` oder `stagingId` ist auch `LIVE_STAGING` nötig |
 | `DELETE /deployments/{id}` | `LIVE_CREATE` | geplanten Auftrag absagen, sonst 409 |
@@ -2353,6 +2363,7 @@ Höchstens 2000 Einsätze je Auftrag, Vielecke mit 3 bis 200 Punkten. Keine Empf
 | `POST /players/{id}/devices/question` | `PLAYERS_MESSAGE` | fragt den Spieler noch einmal, auch nach einem Nein. Antwort wie `GET`. 409, wenn er schon zugestimmt oder die Frage noch nicht gesehen hat oder das Spiel gerade nicht fragt |
 | `GET /players/{id}/balance` | `PLAYERS_VIEW` | `spans` (`days`, `income`, `expense` für 1, 7 und 30 Tage), `parts` (`label`, `income`, `expense`, `count` der letzten 30 Tage) |
 | `GET /players/{id}/state` | `PLAYERS_VIEW` | Snapshot wie `GET /api/v1/state` (Leseansicht), aber ohne geflüsterte Nachrichten |
+| `GET /players/{id}/routes?ids=1,2` | `PLAYERS_VIEW` | genaue Strecken wie [GET /api/v1/routes](#get-apiv1routes), für die Fahrzeuge, die dieser Spieler sieht |
 | `PUT /players/{id}/social` | `PLAYERS_RANK` | `{ "social": true }`: Social-Media-Account ein oder aus, 409 bei Verbundsleitungen und in der Übungsstadt |
 | `PUT /players/{id}/rank-points` | `PLAYERS_RANK` | `{ "points": 65000, "reason": "..." }`: Punkte für den Rang, ohne Prämien |
 | `POST /players/{id}/money` | `PLAYERS_MONEY` | `{ "mode": "ADD", "amount": 1000, "reason": "..." }`; `mode` auch `SUBTRACT`, `SET` |

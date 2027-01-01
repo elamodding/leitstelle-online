@@ -488,7 +488,8 @@ export const api = {
   joinAlliance: (id: number) => request<Alliance>('POST', `/api/v1/alliances/${id}/join`),
   allianceOverview: () => request<AllianceOverviewData>('GET', '/api/v1/alliance/overview'),
   /** Genaue Strecken für höchstens 25 Fahrzeuge. */
-  routes: (ids: number[]) => request<Way[]>('GET', `/api/v1/routes?ids=${ids.join()}`),
+  routes: (ids: number[], meters: number, whole: boolean) =>
+    request<Way[]>('GET', `/api/v1/${viewedPlayer ? `admin/players/${viewedPlayer}/` : ''}routes?ids=${ids.join()}&meters=${meters}&whole=${whole}`),
   allianceMap: () => request<{ buildings: MemberBuilding[]; vehicles: Vehicle[] }>('GET', '/api/v1/alliance/map'),
   dissolveAlliance: () => request<void>('DELETE', '/api/v1/alliance'),
   saveAllianceProfile: (profile: AllianceProfile) =>

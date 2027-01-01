@@ -5,12 +5,10 @@ import de.leitstellelive.buildings.BuildingService.MemberBuilding;
 import de.leitstellelive.buildings.BuildingService;
 import de.leitstellelive.content.Catalog.EquipmentKind;
 import de.leitstellelive.content.Catalog;
-import de.leitstellelive.core.ApiException;
 import de.leitstellelive.core.GameSettings;
 import de.leitstellelive.routing.Route;
 import de.leitstellelive.vehicles.FittedRoutes;
 import de.leitstellelive.vehicles.VehicleRepository.Vehicle;
-import de.leitstellelive.vehicles.VehicleRepository.Way;
 import de.leitstellelive.vehicles.VehicleRepository;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -32,8 +30,6 @@ public class AllianceMap {
     /** @param vehicles unterwegs oder in einem Einsatz des Verbunds, außerhalb davon nur mit dem, was die Karte zeigt */
     public record View(List<MemberBuilding> buildings, List<Vehicle> vehicles) {
     }
-
-    private static final int MAX_WAYS = 25;
 
     private record Slim(long version, Route route) {
     }
@@ -124,19 +120,6 @@ public class AllianceMap {
         return List.copyOf(result.values());
     }
 
-    /** Genaue Strecken für alles, was im Bild ist. Der Spielstand selbst enthält bei vielen Fahrzeugen nur grobe. */
-    public List<Way> ways(long userId, List<Long> ids) {
-        return vehicles.ways(userId, atMost(ids), active());
-    }
-
-    /** So viele gibt es mit einer Anfrage, jede Strecke hat bis zu 2.000 Stützpunkte. */
-    public static List<Long> atMost(List<Long> ids) {
-        if (ids.size() > MAX_WAYS) {
-            throw ApiException.badRequest("Höchstens " + MAX_WAYS + " Fahrzeuge auf einmal.");
-        }
-        return ids;
-    }
-
     /** Von der Ausrüstung sind nur Anhänger auf der Karte zu sehen. */
     public Vehicle onMap(Vehicle vehicle) {
         return vehicle.forMembers(this::isTrailer);
@@ -157,7 +140,7 @@ public class AllianceMap {
                 .filter(id -> id != userId).toList()).orElse(List.of());
     }
 
-    private boolean active() {
+    boolean active() {
         return settings.getBoolean("feature.allianceMap");
     }
 }

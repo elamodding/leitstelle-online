@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { exactRoutes, visibleDeviation, type Way } from '@/lib/exactRoutes'
+import { exactRoutes, keepFiner, visibleDeviation, type Way } from '@/lib/exactRoutes'
 import type { Route } from '@/lib/types'
 
 const route = (points: number, deviation = 0): Route => ({
@@ -26,6 +26,7 @@ describe('Genaue Strecken', () => {
     const roads = exactRoutes(load, changed)
     const one = car(1)
     expect(roads.of(one, 2000)).toBe(one.route)
+    expect(roads.of(one, Infinity)).toBe(one.route)
     expect(roads.of({ ...one, route: undefined }, 4)).toBeUndefined()
     expect(roads.of(car(2, 1, 0), 4)!.points).toHaveLength(3)
     await vi.advanceTimersByTimeAsync(1000)
@@ -34,26 +35,111 @@ describe('Genaue Strecken', () => {
     expect(roads.of(one, 20)).toBe(one.route)
     roads.of(one, 20)
     await vi.advanceTimersByTimeAsync(60)
-    expect(load.mock.calls).toEqual([[[1]]])
+    expect(load.mock.calls).toEqual([[[1], 5, false]])
     expect(changed).toHaveBeenCalledTimes(1)
     // Auch weiter draußen bleibt es bei der genauen, sonst spränge das Fahrzeug beim Zoomen.
     expect(roads.of(one, 2000)!.points).toHaveLength(50)
+    // Etwas näher reicht sie noch, ganz nah nicht mehr.
+    roads.of(one, 6)
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(load).toHaveBeenCalledTimes(1)
+    expect(roads.of(one, 4)!.points).toHaveLength(50)
+    await vi.advanceTimersByTimeAsync(60)
+    expect(load.mock.calls[1]).toEqual([[1], 4, false])
+  })
+
+  it('holt das nächste Stück, bevor das genaue zu Ende ist', async () => {
+    const load = vi.fn(async (ids: number[]) => ids.map((id) => ({ ...exact(id), exactMs: 300_000 })))
+    const roads = exactRoutes(load, () => undefined)
+    for (let s = 0; s < 1000; s++) {
+      roads.of(car(1), 20)
+      await vi.advanceTimersByTimeAsync(1000)
+    }
+    // Alle vier Minuten.
+    expect(load).toHaveBeenCalledTimes(5)
+  })
+
+  it('lädt die Linie des ausgewählten Fahrzeugs ganz und zuerst', async () => {
+    const load = vi.fn(async (ids: number[], _: number, whole: boolean) => ids.map((id) => ({ ...exact(id), exactMs: whole ? undefined : 300_000 })))
+    const roads = exactRoutes(load, () => undefined)
+    const look = () => {
+      for (let id = 1; id <= 3; id++) roads.of(car(id), 20)
+      roads.of(car(2), 20, true)
+      roads.of(car(2), 20)
+    }
+    for (let i = 0; i < 20; i++) {
+      look()
+      await vi.advanceTimersByTimeAsync(100)
+    }
+    expect(load.mock.calls).toEqual([[[2], 5, true], [[1, 3], 5, false]])
   })
 
   it('fragt in Gruppen und mit Pause, nach einer Änderung neu', async () => {
     const load = vi.fn(async (ids: number[]) => ids.map((id) => exact(id)))
     const roads = exactRoutes(load, () => undefined)
-    for (let id = 1; id <= 30; id++) roads.of(car(id), 20)
+    const look = () => {
+      for (let id = 1; id <= 60; id++) roads.of(car(id), 20)
+    }
+    look()
     await vi.advanceTimersByTimeAsync(60)
-    expect(load.mock.calls.map(([ids]) => ids.length)).toEqual([25])
-    await vi.advanceTimersByTimeAsync(600)
-    expect(load.mock.calls.map(([ids]) => ids.length)).toEqual([25, 5])
+    expect(load.mock.calls.map(([ids]) => ids.length)).toEqual([50])
+    look()
+    await vi.advanceTimersByTimeAsync(500)
+    expect(load.mock.calls.map(([ids]) => ids.length)).toEqual([50, 10])
     await vi.advanceTimersByTimeAsync(600)
     load.mockResolvedValueOnce([exact(1, 2)])
     expect(roads.of(car(1, 2), 20)!.points).toHaveLength(3)
     await vi.advanceTimersByTimeAsync(60)
     expect(roads.of(car(1, 2), 20)!.points).toHaveLength(50)
     expect(load).toHaveBeenCalledTimes(3)
+  })
+
+  it('hat nie zwei Anfragen zugleich offen', async () => {
+    let open = 0
+    let most = 0
+    const asked: number[] = []
+    const roads = exactRoutes(async (ids) => {
+      most = Math.max(most, ++open)
+      asked.push(...ids)
+      await new Promise((done) => setTimeout(done, 700))
+      open--
+      return ids.map((id) => exact(id))
+    }, () => undefined)
+    for (let i = 0; i < 100; i++) {
+      for (let id = 1; id <= 180; id++) roads.of(car(id), 20)
+      await vi.advanceTimersByTimeAsync(100)
+    }
+    expect(most).toBe(1)
+    expect(asked).toHaveLength(180)
+  })
+
+  it('lädt zuerst, was jetzt im Bild ist, nicht was es vorhin war', async () => {
+    const load = vi.fn(async (ids: number[]) => ids.map((id) => exact(id)))
+    const roads = exactRoutes(load, () => undefined)
+    for (let id = 1; id <= 600; id++) roads.of(car(id), 20)
+    await vi.advanceTimersByTimeAsync(60)
+    for (let id = 590; id <= 600; id++) roads.of(car(id), 20)
+    await vi.advanceTimersByTimeAsync(500)
+    expect(roads.of(car(600), 20)!.points).toHaveLength(50)
+    await vi.advanceTimersByTimeAsync(5000)
+    expect(load).toHaveBeenCalledTimes(2)
+  })
+
+  it('macht bei vollem Speicher Platz für das, was im Bild ist', async () => {
+    const load = vi.fn(async (ids: number[]) => ids.map((id) => ({ ...exact(id), route: route(2000) })))
+    const roads = exactRoutes(load, () => undefined)
+    const look = async (from: number, to: number, seconds: number) => {
+      for (let i = 0; i < seconds * 10; i++) {
+        for (let id = from; id <= to; id++) roads.of(car(id), 20)
+        // Außerhalb des Bildes fragt die Karte weiter nach der Lage, das hält nichts fest.
+        for (let id = 1; id <= 450; id++) roads.of(car(id), Infinity)
+        await vi.advanceTimersByTimeAsync(100)
+      }
+    }
+    await look(1, 400, 10)
+    expect(load.mock.calls.length).toBeLessThan(8)
+    await look(421, 440, 8)
+    for (let id = 421; id <= 440; id++) expect(roads.of(car(id), 20)!.points).toHaveLength(2000)
   })
 
   it('fragt nicht endlos nach Fahrzeugen ohne Antwort und wartet nach einem Fehler', async () => {
@@ -81,5 +167,14 @@ describe('Genaue Strecken', () => {
     roads.close()
     await vi.advanceTimersByTimeAsync(1000)
     expect(load).not.toHaveBeenCalled()
+  })
+
+  it('behält die genaue Strecke aus einer Live-Meldung', () => {
+    const fine = { ...car(1, 3), route: route(500) }
+    const old = new Map([[1, fine], [2, { ...car(2, 1), route: route(500) }]])
+    const [one, two, three] = keepFiner(old, [car(1, 3), car(2, 2), car(3)])
+    expect(one!.route).toBe(fine.route)
+    expect(two!.route.points).toHaveLength(3)
+    expect(three!.route.points).toHaveLength(3)
   })
 })

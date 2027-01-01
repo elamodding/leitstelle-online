@@ -139,7 +139,7 @@ function animate() {
 function drawRoute() {
   route?.remove()
   const vehicle = props.vehicleId === undefined ? undefined : byId.get(props.vehicleId)
-  const points = vehicle && roads.of(vehicle, visibleDeviation(map.getZoom()))?.points
+  const points = vehicle && roads.of(vehicle, visibleDeviation(map.getZoom()), true)?.points
   route = points && L.polyline(points.map(([lon, lat]): L.LatLngTuple => [lat, lon]), {
     color: '#e3121b', weight: 5, opacity: 0.75, interactive: false,
   }).addTo(map)
