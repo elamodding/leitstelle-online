@@ -140,13 +140,16 @@ public class MissionService {
     private final LocationFinder locations;
     private final FireDepot depot;
     private final MissionBoards boards;
+    private final Restocking restocking;
 
     MissionService(MissionRepository missions, DroppedContainers containers, VehicleRepository vehicles, VehicleService vehicleService,
                           RequirementRules rules, PersonCare care, EmergencyCalls calls, PersonRepository persons, PatientConditions conditions, Catalog catalog,
                    Journeys journeys, Turnout turnout, CrewReport crewReport, DoctorPickup doctors, VolunteerCrews crews,
                    PersonnelService personnel, BuildingService buildings, TreasuryService treasury, Memberships memberships,
                           RadioService radio, GameSettings settings, JobService jobs, BoosterService boosters, UserService users, EventService gameEvents,
-                   ApplicationEventPublisher events, TransactionTemplate tx, Phases phases, MilitaryAid aid, Surprises surprises, Chases chases, LocationFinder locations, FireDepot depot, MissionBoards boards) {
+                   ApplicationEventPublisher events, TransactionTemplate tx, Phases phases, MilitaryAid aid, Surprises surprises, Chases chases, LocationFinder locations, FireDepot depot, MissionBoards boards,
+                   Restocking restocking) {
+        this.restocking = restocking;
         this.boards = boards;
         this.depot = depot;
         this.chases = chases;
@@ -846,7 +849,9 @@ public class MissionService {
         List<Vehicle> list = vehicles.ofMission(missionId).stream().filter(filter).toList();
         Set<Long> volunteers = crews.volunteers(list.stream().map(Vehicle::buildingId).toList());
         int before = 0;
+        Mission mission = list.isEmpty() ? null : missions.find(missionId).orElseThrow();
         for (Vehicle vehicle : list) {
+            restocking.used(mission, vehicle);
             missions.setVehicleState(missionId, vehicle.id(), "RELEASED");
             if (vehicleService.release(vehicle, now, before)) {
                 before++;
@@ -914,7 +919,7 @@ public class MissionService {
         } else {
             vehicles.update(vehicle, 4, missionId, position, pursuit.route(), pursuit.departAt(), pursuit.arriveAt());
         }
-        missions.setVehicleState(missionId, vehicleId, "ON_SITE");
+        missions.arrived(missionId, vehicleId, vehicle.departAt(), vehicle.arriveAt());
         radio.send(vehicle.userId(), vehicleId, missionId, 4, radio.line("texts.radio.arrived"));
         events.publishEvent(new VehicleChanged(vehicle.userId(), vehicleId));
         events.publishEvent(new VehicleArrived(vehicle.userId(), vehicleId, missionId));
@@ -1231,6 +1236,7 @@ public class MissionService {
         Map<Long, Long> shares = boosters.boosted(shares(mission, Math.round((mission.credits() + bonus) * part), led > 0, early));
         int before = 0;
         for (Vehicle vehicle : vehicles.ofMission(missionId)) {
+            restocking.used(mission, vehicle);
             missions.setVehicleState(missionId, vehicle.id(), "RELEASED");
             if (vehicleService.release(vehicle, now, before)) {
                 before++;

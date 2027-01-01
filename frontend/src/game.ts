@@ -73,6 +73,8 @@ export interface Toast {
   id: number
   text: string
   kind: 'info' | 'error' | 'success'
+  /** Beendeter Einsatz, zu dem es einen Bericht gibt. */
+  record?: number
 }
 
 export type AllianceTab = 'overview' | 'calendar' | 'polls' | 'forum' | 'members' | 'requests' | 'treasury' | 'buildings' | 'courses' | 'majors' | 'events' | 'market' | 'funds' | 'grants' | 'ads' | 'rules' | 'profile'
@@ -137,6 +139,8 @@ export type Dialog =
   | { kind: 'friends' }
   /** Alle Einsätze, die es gibt, mit dem, was dafür fehlt. */
   | { kind: 'possible' }
+  /** Einsatzberichte, `id`: gleich dieser. */
+  | { kind: 'records'; id?: number }
   | { kind: 'ownMissions' }
   /** Streifen, Kontrollstellen und Übungen */
   | { kind: 'plan'; tab?: 'patrol' | 'checkpoint' | 'exercise' }
@@ -517,11 +521,11 @@ export const useGame = defineStore('game', () => {
   /** Gerade wird eine Live-Meldung verarbeitet. */
   let applying = false
 
-  function toast(text: string, kind: Toast['kind'] = 'info') {
+  function toast(text: string, kind: Toast['kind'] = 'info', record?: number) {
     // Was der Server meldet, steht schon im Hauptfenster.
     if (applying && secondRole) return
     const id = Date.now() + Math.random()
-    toasts.value.push({ id, text, kind })
+    toasts.value.push({ id, text, kind, record })
     setTimeout(() => (toasts.value = toasts.value.filter((t) => t.id !== id)), 5000)
   }
 
@@ -1054,10 +1058,10 @@ export const useGame = defineStore('game', () => {
           triggerRef(missions)
           if (success && mission.ownerId === me.value?.id && sound.value && !secondRole) playEffect('done')
           if (success && credits > 0) reward.value = { id, credits, lat: mission.lat, lon: mission.lon }
-          if (success && credits > 0) toast(`${mission.keyword}: +${formatNumber(credits)} Credits`, 'success')
+          if (success && credits > 0) toast(`${mission.keyword}: +${formatNumber(credits)} Credits`, 'success', viewedPlayer ? undefined : id)
           // Fremde Einsätze ohne eigene Beteiligung verschwinden still.
           else if (isMajor(mission) || mission.special !== 'ALLIANCE_EVENT' && mission.ownerId === me.value?.id) {
-            toast(`${mission.keyword} ist ${success ? 'abgeschlossen' : 'beendet'}`)
+            toast(`${mission.keyword} ist ${success ? 'abgeschlossen' : 'beendet'}`, 'info', viewedPlayer || mission.ownerId !== me.value?.id ? undefined : id)
           }
           if (success && mission.ownerId === me.value?.id && me.value.settings.tutorial && !secondRole) {
             void setTutorial(false)

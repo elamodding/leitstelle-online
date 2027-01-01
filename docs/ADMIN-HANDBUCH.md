@@ -1199,6 +1199,12 @@ Gebäude nimmt die Bank nie.
 Schlauch- und Atemschutzwerkstatt. Die Preisklasse jedes Bereichs findest du unter „Wirtschaft“ → „Kosten“. Der Preis steigt mit jedem Prozent. Eigene Höchstwerte je Fahrzeugtyp stehen unter „Inhalte“ → „Fahrzeuge“ bei den
 Fähigkeiten. Die Umrüstung eines einzelnen Fahrzeugs änderst du beim Gebäude des Spielers unter „Umrüstungen“. Ist es gerade in der Werkstatt, fährt es dann heim.
 
+### Einsatzbereitschaft nach dem Einsatz
+
+„System“ → „Einsatzbereitschaft“ regelt, wie lange Fahrzeuge nach einem Einsatz auf der Wache im Status 6 bleiben: Minuten für Wasser, Schläuche, Atemschutzgeräte und Desinfektion. 0 Minuten lassen einen Schritt weg. Dazu gehören die
+Mindestdauer des Einsatzes, unter der nichts anfällt, die Sitzplätze, ab denen ein Fahrzeug Atemschutzgeräte tauscht, und wie viel schneller es mit einer Werkstatt im Umkreis geht. Dieser Umkreis steht beim Feuerwehrtechnischen Zentrum.
+Ganz abschalten lässt sich das unter „Funktionen“. Setzt du ein Fahrzeug auf Status 2, ist es sofort fertig.
+
 ### Behandlungsplatz
 
 „System“ → „Behandlungsplatz“ regelt Aufbauzeit, Mindestzahl an Patienten außerhalb von Großlagen und wie lange ein übergebener Patient einen Platz belegt. Die Vergütung in Prozent eines Transports und der Grundbetrag

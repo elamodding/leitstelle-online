@@ -537,7 +537,7 @@ class MissionRepository {
                         INSERT INTO mission_vehicles (mission_id, vehicle_id, user_id, building_id, state, alarmed_at, arrive_at)
                         SELECT :mission, id, user_id, building_id, 'ENROUTE', :alarmed, :arrive FROM vehicles WHERE id = :vehicle
                         ON CONFLICT (mission_id, vehicle_id) DO UPDATE
-                        SET state = 'ENROUTE', released_at = NULL, user_id = excluded.user_id, building_id = excluded.building_id, alarmed_at = excluded.alarmed_at, arrive_at = excluded.arrive_at""")
+                        SET state = 'ENROUTE', released_at = NULL, departed_at = NULL, on_site_at = NULL, user_id = excluded.user_id, building_id = excluded.building_id, alarmed_at = excluded.alarmed_at, arrive_at = excluded.arrive_at""")
                 .param("mission", missionId).param("vehicle", vehicleId).param("alarmed", ts(alarmedAt))
                 .param("arrive", ts(arriveAt)).update();
     }
@@ -552,6 +552,12 @@ class MissionRepository {
     List<Long> arrivalOrder(long missionId) {
         return db.sql("SELECT vehicle_id FROM mission_vehicles WHERE mission_id = :id ORDER BY arrive_at, vehicle_id")
                 .param("id", missionId).query(Long.class).list();
+    }
+
+    /** Steht jetzt an der Einsatzstelle. Ausrücken und Ankunft bleiben für den Einsatzbericht stehen. */
+    void arrived(long missionId, long vehicleId, Instant departedAt, Instant arrivedAt) {
+        db.sql("UPDATE mission_vehicles SET state = 'ON_SITE', released_at = NULL, departed_at = :departed, on_site_at = :arrived WHERE mission_id = :mission AND vehicle_id = :vehicle")
+                .param("departed", ts(departedAt)).param("arrived", ts(arrivedAt)).param("mission", missionId).param("vehicle", vehicleId).update();
     }
 
     void setVehicleState(long missionId, long vehicleId, String state) {

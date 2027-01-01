@@ -21,6 +21,7 @@ import EquipmentSection from './EquipmentSection.vue'
 import FmsBadge from './FmsBadge.vue'
 import PackPicture from './PackPicture.vue'
 import RefitSection from './RefitSection.vue'
+import { restockText } from '@/lib/restock'
 import LowLoaderSection from './LowLoaderSection.vue'
 import ResaleSection from './ResaleSection.vue'
 import TradeSection from './TradeSection.vue'
@@ -156,6 +157,7 @@ const STATES: Record<VehicleMission['state'], string> = { OPEN: 'läuft', DONE: 
       <FmsBadge :status="game.statusOf(vehicle)" /> <strong>{{ type.shortName }}</strong> <span class="muted">{{ type.name }}</span>
       · {{ station?.name }}
       <span v-if="reason || vehicle.offDuty" class="note">{{ reason || offDutyText(vehicle) }}</span>
+      <span v-if="vehicle.restock && !vehicle.restock.until" class="note">{{ restockText(vehicle) }}</span>
       <span v-if="followUp" class="muted follow-up">Nach dem Lehrgang geht es dort weiter mit: {{ followUp }}</span>
       <span v-if="vehicle.doctorDue" class="note">holt am Krankenhaus einen Notarzt ab, noch {{ formatDuration(Math.max(0, (new Date(vehicle.doctorDue).getTime() - game.now) / 1000)) }}</span>
       <span v-else-if="vehicle.doctorAboard" class="note">Notarzt vom Krankenhaus an Bord</span>
@@ -309,7 +311,7 @@ const STATES: Record<VehicleMission['state'], string> = { OPEN: 'läuft', DONE: 
       <tbody>
         <tr v-for="entry in history" :key="entry.missionId">
           <td>{{ formatDateTime(entry.alarmedAt) }}</td>
-          <td>{{ entry.keyword }}</td>
+          <td><button v-if="entry.state !== 'OPEN' && !viewedPlayer && vehicle.userId === game.me?.id" class="link" title="Einsatzbericht öffnen" @click="game.dialog = { kind: 'records', id: entry.missionId }">{{ entry.keyword }}</button><template v-else>{{ entry.keyword }}</template></td>
           <td>{{ entry.address }}</td>
           <td>{{ STATES[entry.state] }}</td>
         </tr>
@@ -328,6 +330,7 @@ const STATES: Record<VehicleMission['state'], string> = { OPEN: 'läuft', DONE: 
 .picture { display: grid; place-items: center; padding: 14px; background: linear-gradient(var(--surface-3) 0 78%, var(--track) 78%); }
 .picture > * { width: 340px; }
 h3 { padding: 14px 10px 8px; font-size: 15px; }
+.link { padding: 0; background: none; border: 0; color: inherit; font: inherit; text-align: left; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 h3 .muted { font: 400 13px var(--font-body); margin-left: 6px; }
 .text { padding: 0 10px 8px; }
 .lead { padding-top: 12px; }

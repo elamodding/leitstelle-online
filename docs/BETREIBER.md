@@ -2,6 +2,14 @@
 
 Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 
+## 0.136.0
+
+- **Einsatzbereitschaft:** Abschalten lässt sie sich unter „System“ → „Funktionen“ (`feature.restock`), die Zeiten stehen unter „System“ → „Einsatzbereitschaft“. Erfasst werden nur Feuerwehreinsätze ab 300 Sekunden Einsatzdauer (`restock.minSeconds`). Mit 0 Minuten fällt ein Arbeitsschritt ganz weg. Wird die Funktion abgeschaltet, arbeiten laufende Fahrzeuge noch zu Ende, neue kommen nicht dazu
+- **Sofort einsatzbereit machen:** „Auf Status 2 setzen“ im Live-Leitstand und die Massenaktion dazu beenden die Arbeit sofort
+- **Ansteckende Krankheitsbilder** sind in `seed/patient-conditions.json` mit `infectious` gekennzeichnet
+- **Einsatzberichte:** Sie zeigen Einsätze, solange sie gespeichert sind, also bis zu 12 Monate. Die Zeit des Ausrückens gibt es erst für Einsätze ab diesem Update
+- **Migration V199** läuft automatisch
+
 ## 0.135.1
 
 - **Sprachkanäle fürs Team auf Discord:** Der Bot legt in der Teamzentrale vier Sprachkanäle an, die nur Leitung, Moderation und Support sehen und betreten. Auf eingerichteten Servern kommen sie wenige Minuten nach dem Update von selbst dazu, wenn er Kanäle und Rollen verwalten und Sprachkanäle betreten darf. Kanäle, die ihr löscht, bleiben weg, bis ihr unter „Bot und Aufbau“ die Einrichtung noch einmal startet, etwa mit „Nur ergänzen“. Wurde die Teamzentrale selbst gelöscht, kommen sie ebenfalls erst damit

@@ -33,10 +33,11 @@ class PatientConditions {
      * @param right    die zwei passenden Maßnahmen
      * @param wrong    drei unpassende
      * @param illness  allgemeine Krankheit, die bei einem Unfall nicht vorkommt
+     * @param infectious ansteckend, danach wird das Fahrzeug desinfiziert
      * @param pulse    von und bis, ebenso die übrigen Werte
      */
     record Condition(String key, String name, Integer minAge, Integer maxAge, List<String> departments, String words, int severity, String findings,
-                     List<String> right, List<String> wrong, Course course, int[] pulse, int[] pressure, int[] oxygen, int[] pain, boolean illness) {
+                     List<String> right, List<String> wrong, Course course, int[] pulse, int[] pressure, int[] oxygen, int[] pain, boolean illness, boolean infectious) {
 
         /** Kommt das in diesem Alter vor? */
         boolean suits(int age) {

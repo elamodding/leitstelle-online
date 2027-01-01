@@ -11,6 +11,8 @@ import type { OwnMissionChoices, OwnMissionEntry, OwnMissionOverview, OwnMission
   PatrolRoute,
   Route,
   PossibleFilter,
+  MissionRecord,
+  MissionRecordDetail,
   PossiblePage,
   WeatherNow,
   AllianceEvents,
@@ -343,6 +345,8 @@ export const api = {
     request<Vehicle[]>('POST', `/api/v1/buildings/${buildingId}/vehicles/several`, { type, airHorn, count }),
   writeNote: (kind: NoteKind, refId: number, text: string) => request<void>('PUT', '/api/v1/notes', { kind, refId, text }),
   ignorePlayer: (id: number, ignored: boolean) => request<void>('PUT', `/api/v1/players/${id}/ignored`, { ignored }),
+  missionRecords: (before?: string) => request<MissionRecord[]>('GET', `/api/v1/mission-records${before ? `?before=${encodeURIComponent(before)}` : ''}`),
+  missionRecord: (id: number) => request<MissionRecordDetail>('GET', `/api/v1/mission-records/${id}`),
   possibleMissions: (filter: PossibleFilter, org: string, text: string, offset: number) =>
     request<PossiblePage>('GET', `/api/v1/missions/possible?${new URLSearchParams({ filter, org, q: text, offset: String(offset) })}`),
   ownMissions: () => request<OwnMissionOverview>('GET', '/api/v1/own-missions'),

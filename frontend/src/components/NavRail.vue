@@ -110,6 +110,7 @@ onBeforeUnmount(() => document.removeEventListener('click', outside))
     </button>
       <button v-if="!viewedPlayer && (game.has('patrols') || game.has('checkpoints') || game.has('exercises'))" class="item" title="Streifenfahrten, Kontrollstellen und Übungen" @click="game.dialog = { kind: 'plan' }"><UiIcon name="flag" :size="20" /><span>Streifen und Übungen</span></button>
       <button v-if="!viewedPlayer" class="item" title="Alle Einsätze und was dir dafür noch fehlt" @click="game.dialog = { kind: 'possible' }"><UiIcon name="target" :size="20" /><span>Mögliche Einsätze</span></button>
+      <button v-if="!viewedPlayer" class="item" title="Was bei deinen beendeten Einsätzen wann geschah" @click="game.dialog = { kind: 'records' }"><UiIcon name="rules" :size="20" /><span>Einsatzberichte</span></button>
       <button v-if="own && game.has('ownMissions') && !viewedPlayer && !game.me?.practice" class="item" title="Einsätze selbst bauen und aus der Galerie übernehmen" @click="game.dialog = { kind: 'ownMissions' }"><UiIcon name="plus" :size="20" /><span>Eigene Einsätze</span></button>
     </NavGroup>
     <NavGroup v-if="all" icon="stations" label="Wachen" :open="group === 'stations'" @update:open="toggle('stations')($event)">

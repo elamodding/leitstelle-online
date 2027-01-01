@@ -107,13 +107,15 @@ public class TransportService {
     private final ClinicService clinics;
     private final ApplicationEventPublisher events;
     private final TransactionTemplate tx;
+    private final Restocking restocking;
 
     TransportService(PersonRepository persons, MissionRepository missions, MissionService missionService,
                      VehicleRepository vehicles, VehicleService vehicleService, BuildingService buildings, Memberships memberships,
                      PatientConditions conditions, PersonCare care,
                      Catalog catalog, Journeys journeys, TreasuryService treasury, RadioService radio,
                      GameSettings settings, JobService jobs, BoosterService boosters, ClinicService clinics, ApplicationEventPublisher events,
-                     TransactionTemplate tx) {
+                     TransactionTemplate tx, Restocking restocking) {
+        this.restocking = restocking;
         this.persons = persons;
         this.missions = missions;
         this.missionService = missionService;
@@ -539,6 +541,7 @@ public class TransportService {
         persons.leavesAt(personId, leaves);
         jobs.schedule(LEAVE_JOB, personId, leaves);
         buildings.changed(target);
+        restocking.carried(mission, person, vehicle);
         boolean empty = persons.ofVehicle(vehicle.id(), State.HANDOVER).isEmpty();
         if (empty) {
             vehicleService.release(vehicle, now);

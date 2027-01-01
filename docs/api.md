@@ -1152,6 +1152,15 @@ Das darf nur der Besitzer (sonst 404), nach der Einstufung 409.
 In `answers` nennt `topics` die Fragen, die der Text beantwortet (auch leer), `said` die eigenen Worte des Spielers; ohne `said` war es
 eine der festen Fragen.
 
+## Einsatzberichte
+
+Beendete Einsätze, die dem Spieler gehören oder an denen seine Fahrzeuge beteiligt waren.
+
+| Aufruf | Zweck |
+|---|---|
+| `GET /api/v1/mission-records?before=` | 30 Einsätze, zuletzt beendete zuerst: `id`, `org`, `keyword`, `address`, `success`, `createdAt`, `firstArrivalAt`, `finishedAt` und `credits` (eigener Verdienst samt Transporten). `before` ist das `finishedAt` des letzten Eintrags der vorigen Seite. Einsätze anderer kommen nur, wenn die Alarmierung höchstens 60 Tage vor `before` lag |
+| `GET /api/v1/mission-records/{id}` | `mission` wie in der Liste, `measured` (zählt für die Hilfsfrist, Großlagen nicht), `limitMinutes`, `startedAt`, `patients`, `prisoners`, `units` (`callsign`, `typeId`, `owner` bei fremden, `alarmedAt`, `departedAt`, `arrivedAt`, `releasedAt`, `transported`) und die letzten 30 `reports`, älteste zuerst. Läuft der Einsatz noch oder war der Spieler nicht dabei: 404 |
+
 ## Statistik und Abdeckung
 
 ### GET /api/v1/statistics/stations?days={1|7|30}
@@ -1984,7 +1993,7 @@ Nur für eigene Feuerwehrfahrzeuge. Alle drei antworten mit derselben Übersicht
 | `POST /api/v1/vehicles/{id}/refit` | `{ "targets": { "TANK": 25, "PUMP": 10, "LOAD": 5, "SPEED": 5 }, "cost" }`, nur die gewünschten Bereiche, in Prozent über dem Serienwert. Das Fahrzeug fährt danach zur Werkstatt; `cost` ist der gesehene Preis, hat er sich geändert, kommt 409 |
 | `DELETE /api/v1/vehicles/{id}/refit` | Umrüstung abbrechen, das Geld kommt ganz zurück und das Fahrzeug fährt heim |
 
-Fahrzeuge tragen `refits` (Prozent je Art) und `refitUntil`. Das Team setzt die Werte mit `PUT /api/v1/admin/vehicles/{id}/refits` `{ "TANK": 20, … }`.
+Fahrzeuge tragen `refits` (Prozent je Art) und `refitUntil`. Was nach einem Einsatz auf der Wache nachzuholen ist, steht in `restock`: `work` (`WATER`, `HOSES`, `BREATHING`, `DISINFECTION`) und `until`; ohne `until` ist das Fahrzeug noch nicht zurück. Das Team setzt die Werte mit `PUT /api/v1/admin/vehicles/{id}/refits` `{ "TANK": 20, … }`.
 
 ## Webforum
 

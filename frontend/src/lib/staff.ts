@@ -2,6 +2,7 @@ import { isHome, tripText } from './courses'
 import { offDutyText } from './duty'
 import { formatClock } from './format'
 import { refitState } from './refit'
+import { restockText } from './restock'
 import type { BuildingType, Member, Training, Vehicle, VehicleType } from './types'
 
 export const trainingName = (key: string, trainings: Training[]) => trainings.find((t) => t.key === key)?.name ?? key
@@ -45,7 +46,7 @@ export const crewText = (vehicle: Vehicle) =>
 
 /** Steht auf der Wache und könnte noch Leute gebrauchen. */
 export const wantsCrew = (vehicle: Vehicle, type: VehicleType | undefined) =>
-  isHome(vehicle) && !vehicle.outOfService && ((vehicle.status === 6 && !vehicle.offDuty)
+  isHome(vehicle) && !vehicle.outOfService && !vehicle.restock?.until && ((vehicle.status === 6 && !vehicle.offDuty)
     || ((vehicle.status === 2 || vehicle.status === 6) && vehicle.crew < (type?.minCrew ?? 0)))
 
 /** Mindestzahl an AGT bei einer Freiwilligen Feuerwehr. Neben den Pflichtausbildungen muss dafür Platz sein. */
@@ -59,6 +60,7 @@ export function notReadyReason(vehicle: Vehicle, type: VehicleType | undefined, 
   if (vehicle.status !== 6 || !type) return ''
   if (vehicle.refitUntil) return refitState(vehicle)
   if (vehicle.schoolTrip) return tripText(vehicle)
+  if (vehicle.restock?.until) return restockText(vehicle)
   if (vehicle.outOfService) return 'Außer Dienst'
   if (vehicle.offDuty) return offDutyText(vehicle)
   const problem = crewProblem(vehicle.crew, vehicle.trainings, type, trainings, vehicle.doctorPickup)

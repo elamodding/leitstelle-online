@@ -69,10 +69,13 @@ public class MissionControl {
     private final Json json;
     private final ApplicationEventPublisher events;
 
+    private final Restocking restocking;
+
     MissionControl(MissionService service, MissionRepository missions, PersonRepository persons, PersonCare care, EmergencyCalls calls,
                    VehicleRepository vehicles, VehicleService vehicleService, BuildingService buildings,
                    PersonnelService personnel, Memberships memberships, RadioService radio, GameSettings settings,
-                   Catalog catalog, Json json, ApplicationEventPublisher events) {
+                   Catalog catalog, Json json, ApplicationEventPublisher events, Restocking restocking) {
+        this.restocking = restocking;
         this.service = service;
         this.missions = missions;
         this.persons = persons;
@@ -222,6 +225,7 @@ public class MissionControl {
             vehicles.update(vehicles.find(vehicleId).orElseThrow(), 2, null, home, null, null, null);
         }
         vehicles.setUnavailable(vehicleId, null);
+        restocking.clear(vehicleId);
         personnel.refresh(vehicleId);
         events.publishEvent(new VehicleChanged(vehicle.userId(), vehicleId));
         reevaluate(detached);
