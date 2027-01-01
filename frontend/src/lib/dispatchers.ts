@@ -22,16 +22,20 @@ export const centersOf = (buildings: Iterable<Building>, userId: number) =>
 /** Nur zum Vergleichen, dafür reicht eine ebene Rechnung. */
 const distance = (a: Building, b: Building) => ((a.lon - b.lon) * Math.cos((a.lat * Math.PI) / 180)) ** 2 + (a.lat - b.lat) ** 2
 
-/** Ohne Festlegung die nächste Leitstelle mit fertig ausgebildeten Disponenten, sonst die nächste überhaupt. Wie im Backend. */
-export function nearestCenter(station: Building, centers: Building[]): Building | undefined {
-  const now = Date.now()
-  const manned = centers.filter((c) => c.control!.dispatchers.some((d) => !inTraining(d, now)))
-  return [...(manned.length ? manned : centers)].sort((a, b) => distance(station, a) - distance(station, b) || a.id - b.id)[0]
-}
+/** Ohne Festlegung zuständig, auch wenn dort noch niemand arbeitet. */
+export const nearestCenter = (station: Building, centers: Building[]): Building | undefined =>
+  [...centers].sort((a, b) => distance(station, a) - distance(station, b) || a.id - b.id)[0]
 
 /** Zuständige Leitstelle einer Wache. */
 export const centerOf = (station: Building, centers: Building[]) =>
   centers.find((c) => c.id === station.centerId) ?? nearestCenter(station, centers)
+
+/** Vertretung, solange in der nächsten Leitstelle noch niemand fertig ausgebildet ist. Bei fester Zuordnung gibt es keine. Wie im Backend. */
+export function standInOf(station: Building, centers: Building[], now: number): Building | undefined {
+  if (centers.some((c) => c.id === station.centerId)) return undefined
+  const working = nearestCenter(station, centers.filter((c) => c.control!.dispatchers.some((d) => !inTraining(d, now))))
+  return working?.id === nearestCenter(station, centers)?.id ? undefined : working
+}
 
 export const SHIFTS: Record<Shift, { label: string; hours: string; from: number; to: number }> = {
   ALWAYS: { label: 'Rund um die Uhr', hours: 'immer', from: 0, to: 24 },

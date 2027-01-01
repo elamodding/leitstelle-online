@@ -112,7 +112,8 @@ final class DiscordSetup {
             Permission.MESSAGE_ATTACH_FILES, Permission.MESSAGE_EMBED_LINKS);
     static final Set<Permission> WRITE = EnumSet.of(Permission.MESSAGE_SEND, Permission.CREATE_PUBLIC_THREADS,
             Permission.CREATE_PRIVATE_THREADS, Permission.MESSAGE_SEND_IN_THREADS);
-    private static final Set<Permission> SEE = EnumSet.of(Permission.VIEW_CHANNEL, Permission.VOICE_CONNECT);
+    /** Was alle anderen in den Kanälen des Teams nicht dürfen. */
+    static final Set<Permission> SEE = EnumSet.of(Permission.VIEW_CHANNEL, Permission.VOICE_CONNECT);
 
     /** Ohne diese Rechte richtet der Bot nichts ein. Rechte kann er nur vergeben, wenn er sie selbst hat. */
     static final Set<Permission> NEEDED = EnumSet.of(Permission.MANAGE_ROLES, Permission.MANAGE_CHANNEL,
@@ -407,7 +408,13 @@ final class DiscordSetup {
     private void teamOnly() {
         if (options.team()) {
             Category staffRoom = category(DiscordStaffRoom.AREA, DiscordStaffRoom.AREA_NAME, Access.TEAM, false);
-            DiscordStaffRoom.PLACES.forEach(p -> channel(p.key(), staffRoom, p.name(), p.topic(), Access.TEAM, false));
+            DiscordStaffRoom.PLACES.forEach(p -> {
+                if (p.voice()) {
+                    voice(p.key(), staffRoom, p.name(), Access.TEAM);
+                } else {
+                    channel(p.key(), staffRoom, p.name(), p.topic(), Access.TEAM, false);
+                }
+            });
         }
         if (options.tickets() || options.link().mirror()) {
             category(TICKETS, "🎫 Tickets", Access.TEAM, false);
@@ -832,7 +839,7 @@ final class DiscordSetup {
         return action;
     }
 
-    private static Set<Permission> allowed() {
+    static Set<Permission> allowed() {
         Set<Permission> allowed = EnumSet.copyOf(TALK);
         allowed.add(Permission.VOICE_CONNECT);
         return allowed;

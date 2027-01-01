@@ -2,10 +2,12 @@ package de.leitstellelive.discord;
 
 import de.leitstellelive.discord.DiscordLife.Levels;
 import de.leitstellelive.economy.EconomyService;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import net.dv8tion.jda.api.EmbedBuilder;
+import net.dv8tion.jda.api.Permission;
 import net.dv8tion.jda.api.entities.Guild;
 import net.dv8tion.jda.api.entities.GuildVoiceState;
 import net.dv8tion.jda.api.entities.Member;
@@ -77,7 +79,13 @@ class DiscordLevels {
         if (!rules.on() || rules.voice() == 0) {
             return;
         }
+        // Wie bei Nachrichten zählt nicht, was das Team unter sich spricht. Die Räume der Verbünde zählen, obwohl sie nicht jeder sieht.
+        Set<Long> own = new HashSet<>(settings.objects(guild.getIdLong(), DiscordStaffRoom.VOICE).values());
+        own.addAll(settings.objects(guild.getIdLong(), "free:").values());
         for (VoiceChannel channel : guild.getVoiceChannels()) {
+            if (own.contains(channel.getIdLong()) && !guild.getPublicRole().hasPermission(channel, Permission.VIEW_CHANNEL)) {
+                continue;
+            }
             if (channel.equals(guild.getAfkChannel()) || channel.getMembers().size() < 2) {
                 continue;
             }

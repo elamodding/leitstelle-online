@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import BaseDialog from '@/components/BaseDialog.vue'
-import { centersOf, nearestCenter } from '@/lib/dispatchers'
+import { centersOf, nearestCenter, standInOf } from '@/lib/dispatchers'
 import type { Building } from '@/lib/types'
 import { adminApi } from '../../api'
 import { useAdmin } from '../../store'
@@ -56,6 +56,7 @@ async function move() {
 }
 
 const centers = computed(() => (props.building.slots && !props.building.allianceId ? centersOf(props.buildings, props.building.userId) : []))
+const standIn = computed(() => standInOf(props.building, centers.value, Date.now()))
 const center = computed(() => centers.value.find((c) => c.id === props.building.centerId))
 async function assign(event: Event) {
   const select = event.target as HTMLSelectElement
@@ -97,7 +98,7 @@ async function remove() {
   <dl v-if="!editable" class="facts">
     <dt>Ausbaustufe</dt><dd>{{ building.level }}</dd>
     <dt>Erweiterungen</dt><dd>{{ extensionNames || 'keine' }}</dd>
-    <template v-if="centers.length"><dt>Leitstelle</dt><dd>{{ center?.name ?? `${nearestCenter(building, centers)!.name} (automatisch)` }}</dd></template>
+    <template v-if="centers.length"><dt>Leitstelle</dt><dd>{{ center?.name ?? `${nearestCenter(building, centers)!.name} (automatisch)` }}<template v-if="standIn">, bis zur ersten fertigen Ausbildung vertreten durch {{ standIn.name }}</template></dd></template>
   </dl>
   <BaseDialog v-if="moving" title="Gebäude verschieben" @close="moving = false">
     <form class="form" @submit.prevent="move">

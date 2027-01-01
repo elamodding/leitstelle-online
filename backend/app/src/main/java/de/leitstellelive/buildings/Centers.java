@@ -19,8 +19,8 @@ public final class Centers {
     }
 
     /**
-     * Leitstelle je Gebäude eines Spielers. Ohne Festlegung ist es die nächste mit fertig ausgebildeten Disponenten, und wenn es
-     * keine solche gibt, die nächste überhaupt. Ohne Leitstelle bleibt das Ergebnis leer.
+     * Welche Leitstelle je Gebäude eines Spielers die Arbeit macht. Ohne Festlegung gehört eine Wache zur nächsten. Solange dort noch
+     * niemand fertig ausgebildet ist, vertritt sie die nächste, in der jemand arbeitet. Ohne Leitstelle bleibt das Ergebnis leer.
      */
     public static Map<Long, Long> assignments(List<Building> buildings) {
         List<Building> centers = of(buildings);

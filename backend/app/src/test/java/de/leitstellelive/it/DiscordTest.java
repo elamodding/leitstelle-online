@@ -30,6 +30,7 @@ class DiscordTest extends AdminFixtures {
     private static final String PATH = ADMIN + "/discord";
     private static final String LENA = "310000000000000001";
     private static final String MOD = "320000000000000001";
+    private static final List<String> TEAM_VOICE = List.of("Team-Funk 1", "Team-Funk 2", "Teambesprechung", "Gespräch mit Spielern");
 
     @Value("${app.discord-url}")
     String url;
@@ -1903,6 +1904,7 @@ class DiscordTest extends AdminFixtures {
         for (String room : List.of("team-übersicht", "team-ankündigungen", "aufgaben", "bewerbungen", "abwesenheiten")) {
             assertThat(hidden(discord.channel(room))).as(room).isTrue();
         }
+        teamVoice();
         minute();
         assertThat(posts("team-übersicht")).singleElement().satisfies(m -> assertThat(m.toString()).contains("Team-Übersicht", "Nichts offen", "Alle da", "staff:task:new"));
         List<String> mod = List.of(roleId("Moderation"));
@@ -1976,9 +1978,66 @@ class DiscordTest extends AdminFixtures {
         assertThat(hidden(discord.channel("Teamzentrale"))).isTrue();
         assertThat(hidden(discord.channel("aufgaben"))).isTrue();
         assertThat(discord.channel("aufgaben").get("permission_overwrites").toString()).contains(roleId("Support"));
+        teamVoice();
         int channels = discord.channels.size();
         minute();
         assertThat(discord.channels).hasSize(channels);
+    }
+
+    /** Auf einem Server, der die Teamzentrale bisher nur mit Textkanälen hat. */
+    @Test
+    void theTeamVoiceChannelsAreAddedOnceAndStayAwayWhenDeleted() throws Exception {
+        connect();
+        setup();
+        for (String room : TEAM_VOICE) {
+            discord.removeChannel(id(room));
+        }
+        db.sql("DELETE FROM discord_objects WHERE key LIKE 'voice:staff-%'").update();
+        eventually().until(() -> {
+            minute();
+            return discord.channel("Gespräch mit Spielern") != null;
+        });
+        teamVoice();
+
+        discord.removeChannel(id("Team-Funk 2"));
+        idle();
+        minute();
+        minute();
+        assertThat(discord.channel("Team-Funk 2")).as("bewusst gelöscht").isNull();
+        assertThat(discord.channel("Team-Funk 1")).isNotNull();
+    }
+
+    @Test
+    void talkingInTheTeamsRoomsBringsNoPoints() throws Exception {
+        connect();
+        setup();
+        life(l -> ((ObjectNode) l.get("levels")).put("voice", 7));
+        discord.voice(MOD, id("Team-Funk 1"));
+        discord.voice(LENA, id("Team-Funk 1"));
+        idle();
+        minute();
+        assertThat(db.sql("SELECT count(*) FROM discord_members WHERE voice_minutes > 0").query(Long.class).single()).isZero();
+        discord.voice(MOD, id("Funkkreis 1"));
+        discord.voice(LENA, id("Funkkreis 1"));
+        eventually().until(() -> {
+            minute();
+            return db.sql("SELECT count(*) FROM discord_members WHERE voice_minutes > 0").query(Long.class).single() == 2;
+        });
+    }
+
+    /** Nur das Team sieht und betritt sie. */
+    private void teamVoice() {
+        long see = 1L << 10 | 1L << 20;
+        for (String room : TEAM_VOICE) {
+            ObjectNode channel = discord.channel(room);
+            assertThat(channel.get("type").asInt()).as(room).isEqualTo(2);
+            assertThat(channel.get("parent_id").asText()).isEqualTo(id("Teamzentrale"));
+            assertThat(channel.get("permission_overwrites")).anyMatch(o -> o.get("id").asText().equals(FakeDiscord.GUILD) && (o.get("deny").asLong() & see) == see);
+            for (String role : List.of("Leitung", "Moderation", "Support")) {
+                assertThat(channel.get("permission_overwrites")).as(room + " " + role)
+                        .anyMatch(o -> o.get("id").asText().equals(roleId(role)) && (o.get("allow").asLong() & see) == see);
+            }
+        }
     }
 
     /** Je Pause eine Nachricht, bis der Spieler sie abschaltet. */

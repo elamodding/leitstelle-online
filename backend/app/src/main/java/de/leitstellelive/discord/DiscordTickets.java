@@ -205,10 +205,14 @@ public class DiscordTickets {
     }
 
     void allowStaff(ChannelAction<?> action, Guild guild) {
+        allowStaff(action, guild, DiscordSetup.TALK);
+    }
+
+    void allowStaff(ChannelAction<?> action, Guild guild, Set<Permission> allowed) {
         for (String staff : DiscordSetup.STAFF) {
             OptionalLong role = settings.object(guild.getIdLong(), staff);
             if (role.isPresent() && guild.getRoleById(role.getAsLong()) != null) {
-                action.addRolePermissionOverride(role.getAsLong(), DiscordSetup.TALK, Set.of());
+                action.addRolePermissionOverride(role.getAsLong(), allowed, Set.of());
             }
         }
     }
