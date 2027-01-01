@@ -3,12 +3,14 @@ package de.leitstellelive.discord;
 import de.leitstellelive.core.GameSettings;
 import de.leitstellelive.users.Role.Area;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -86,7 +88,7 @@ class DiscordCrew {
         return groups().entrySet().stream().filter(e -> (DiscordRanks.TEAM + e.getKey().name()).equals(rankKey)).map(Map.Entry::getValue).findFirst().orElse(null);
     }
 
-    /** Die Rollen, die Tickets und Protokolle sehen, die höchsten zuerst. */
+    /** Die Rollen, die Tickets bearbeiten, die höchsten zuerst. */
     List<Role> roles(Guild guild) {
         return roles(guild, GROUPS);
     }
@@ -95,6 +97,28 @@ class DiscordCrew {
         Map<String, Long> known = settings.objects(guild.getIdLong(), DiscordRanks.TEAM);
         return groups().entrySet().stream().filter(e -> groups.contains(e.getValue())).map(e -> known.get(DiscordRanks.TEAM + e.getKey().name()))
                 .filter(Objects::nonNull).map(guild::getRoleById).filter(Objects::nonNull).toList();
+    }
+
+    /** Die Rollen, die den Bereich „Protokolle“ sehen: alle mit Tickets und dazu die ganze Moderation, auch Test-Moderatoren. */
+    List<Role> readers(Guild guild) {
+        Set<Role> readers = new LinkedHashSet<>(roles(guild));
+        readers.addAll(moderators(guild));
+        return List.copyOf(readers);
+    }
+
+    /** Ob dieser Rang den Bereich „Protokolle“ sieht. */
+    boolean reads(String rankKey) {
+        return GROUPS.contains(group(rankKey)) || moderates(rankKey);
+    }
+
+    private List<Role> moderators(Guild guild) {
+        return settings.objects(guild.getIdLong(), DiscordRanks.TEAM).entrySet().stream().filter(e -> moderates(e.getKey()))
+                .map(e -> guild.getRoleById(e.getValue())).filter(Objects::nonNull).toList();
+    }
+
+    private static boolean moderates(String rankKey) {
+        return Arrays.stream(de.leitstellelive.users.Role.values()).filter(r -> r.area() == Area.MODERATION)
+                .anyMatch(r -> (DiscordRanks.TEAM + r.name()).equals(rankKey));
     }
 
     /** Die Rollen aller Teamränge, die höchsten zuerst. */
@@ -131,7 +155,14 @@ class DiscordCrew {
         Map<String, Long> known = settings.objects(guild.getIdLong(), "");
         let(guild, known, rooms(), team(guild));
         List<Role> desk = roles(guild);
-        let(guild, known, DiscordSetup.DESK, desk);
+        let(guild, known, List.of(DiscordSetup.TICKETS), desk);
+        let(guild, known, DiscordSetup.LOGS, readers(guild));
+        // Auch in Kanälen, die jemand selbst bei den Protokollen angelegt hat.
+        Category logs = known.containsKey(DiscordSetup.LOG_AREA) ? guild.getCategoryById(known.get(DiscordSetup.LOG_AREA)) : null;
+        if (logs != null) {
+            List<Role> moderators = moderators(guild);
+            logs.getChannels().forEach(channel -> let(guild, (IPermissionContainer) channel, moderators));
+        }
         // Auch in den offenen Tickets, falls jemand die alten Rollen selbst gelöscht hat.
         Category tickets = known.containsKey(DiscordSetup.TICKETS) ? guild.getCategoryById(known.get(DiscordSetup.TICKETS)) : null;
         if (tickets != null) {

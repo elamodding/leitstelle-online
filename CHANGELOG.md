@@ -8,7 +8,8 @@ Stand 2027-01-01.
 
 ### Für das Team
 
-- **Alle Teamränge sehen die Teamkanäle auf Discord:** Bisher kamen nur Ränge hinein, die auch Tickets lesen dürfen. Content, Grafik, Events und alle anderen standen vor verschlossener Tür. Jetzt öffnet dein Teamrang den Team-Chat, die Besprechung und die ganze Teamzentrale, auch die Knöpfe für Aufgaben und Abwesenheiten. Tickets und Protokolle sehen weiter nur die Ränge, die damit arbeiten
+- **Alle Teamränge sehen die Teamkanäle auf Discord:** Bisher kamen nur Ränge hinein, die auch Tickets lesen dürfen. Content, Grafik, Events und alle anderen standen vor verschlossener Tür. Jetzt öffnet dein Teamrang den Team-Chat, die Besprechung und die ganze Teamzentrale, auch die Knöpfe für Aufgaben und Abwesenheiten. Tickets sehen weiter nur die Ränge, die damit arbeiten
+- **Protokolle für die ganze Moderation:** Alle Moderatoren sehen auf Discord jeden Kanal unter „Protokolle“, jetzt auch Test-Moderatoren. So könnt ihr nachlesen, was die automatische Moderation und das Team getan haben, wer sich neu registriert hat und welche Tickets offen oder geschlossen sind
 - **Drei Rollen weniger:** „Leitung“, „Moderation“ und „Support“ gibt es auf Discord nicht mehr. Was sie durften, darf jetzt direkt dein Teamrang. In der Mitgliederliste stehst du nur noch mit deinem richtigen Rang
 - **Wichtig, verknüpfe dein Konto:** Der Bot erkennt deinen Teamrang nur, wenn dein Spielkonto mit Discord verbunden ist. Das geht im Spiel unter „Einstellungen“ oder auf Discord in „konto-verknüpfen“. Danach sind die Kanäle nach kurzer Zeit da
 

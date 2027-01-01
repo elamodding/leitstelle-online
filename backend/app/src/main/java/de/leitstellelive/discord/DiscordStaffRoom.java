@@ -173,7 +173,7 @@ class DiscordStaffRoom {
     private void settle(Guild guild) {
         long id = guild.getIdLong();
         List<Place> missing = PLACES.stream().filter(p -> settings.object(id, p.key).isEmpty()).toList();
-        OptionalLong logs = settings.object(id, "category:log");
+        OptionalLong logs = settings.object(id, DiscordSetup.LOG_AREA);
         if (missing.isEmpty() || logs.isEmpty() || !guild.getSelfMember().hasPermission(Permission.MANAGE_CHANNEL, Permission.MANAGE_ROLES, Permission.VOICE_CONNECT)) {
             return;
         }

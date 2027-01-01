@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import de.leitstellelive.core.GameEvents.WorldChanged;
 import de.leitstellelive.discord.DiscordBot;
@@ -1436,6 +1437,50 @@ class DiscordTest extends AdminFixtures {
             assertThat(discord.channel("team-chat").get("permission_overwrites").toString()).contains(roleId("Test-Moderator"));
         });
         reconnect();
+    }
+
+    @Test
+    void allModeratorsSeeEveryLogChannel() {
+        connect();
+        setup();
+        teamReady();
+        String trial = roleId("Test-Moderator");
+        List<String> logs = List.of("ticket-übersicht", "ticket-protokoll", "moderation");
+        for (String name : logs) {
+            assertThat(discord.channel(name).get("permission_overwrites").toString()).as(name).contains(trial, roleId("Moderator"));
+        }
+        // Auf bestehenden Servern kommt der Zugang nach, auch in selbst angelegten Kanälen. Was von Hand gesperrt ist, bleibt zu.
+        String area = discord.channel("moderation").get("parent_id").asText();
+        ObjectNode own = foreignChannel("270000000000000011", "eigenes-protokoll");
+        own.put("parent_id", area);
+        own.withArray("permission_overwrites").addObject().put("id", FakeDiscord.GUILD).put("type", 0).put("allow", "0").put("deny", "1024");
+        own.withArray("permission_overwrites").addObject().put("id", FakeDiscord.BOT).put("type", 1).put("allow", "1166336").put("deny", "0");
+        drop(discord.channel("moderation"), trial);
+        for (JsonNode o : discord.channel("ticket-protokoll").get("permission_overwrites")) {
+            if (o.get("id").asText().equals(trial)) {
+                ((ObjectNode) o).put("allow", "0").put("deny", "1024");
+            }
+        }
+        reconnect();
+        eventually().untilAsserted(() -> {
+            assertThat(discord.channel("moderation").get("permission_overwrites").toString()).contains(trial);
+            assertThat(discord.channel("eigenes-protokoll").get("permission_overwrites").toString()).contains(trial, roleId("Moderator"));
+        });
+        assertThat(discord.channel("ticket-protokoll").get("permission_overwrites")).as("von Hand gesperrt").anySatisfy(o -> {
+            assertThat(o.get("id").asText()).isEqualTo(trial);
+            assertThat(o.get("deny").asText()).isEqualTo("1024");
+        });
+        assertThat(discord.channel("ticket-protokoll").get("permission_overwrites").toString()).as("Content sieht keine Protokolle")
+                .doesNotContain(roleId("Content-Team"));
+    }
+
+    private void drop(JsonNode channel, String role) {
+        ArrayNode rights = (ArrayNode) channel.get("permission_overwrites");
+        for (int i = rights.size() - 1; i >= 0; i--) {
+            if (rights.get(i).get("id").asText().equals(role)) {
+                rights.remove(i);
+            }
+        }
     }
 
     @Test

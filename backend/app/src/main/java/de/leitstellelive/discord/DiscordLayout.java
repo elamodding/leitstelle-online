@@ -15,15 +15,15 @@ import java.util.Set;
 record DiscordLayout(List<Section> sections) {
 
     /**
-     * {@code TEAM} ist für alle Teamränge, {@code DESK} nur für die, die Tickets bearbeiten, {@code SHOW} zeigt nur einen Namen, betreten kann
+     * {@code TEAM} ist für alle Teamränge, {@code DESK} nur für die, die Tickets bearbeiten, {@code LOGS} dazu für die ganze Moderation, {@code SHOW} zeigt nur einen Namen, betreten kann
      * ihn niemand.
      */
     enum Access {
-        OPEN, READ, TEAM, DESK, SHOW;
+        OPEN, READ, TEAM, DESK, LOGS, SHOW;
 
         /** Für Spieler unsichtbar. */
         boolean hidden() {
-            return this == TEAM || this == DESK;
+            return this == TEAM || this == DESK || this == LOGS;
         }
     }
 

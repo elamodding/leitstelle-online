@@ -93,7 +93,7 @@ class DiscordTicketBoard {
         if (known.isPresent()) {
             return guild.getTextChannelById(known.getAsLong());
         }
-        OptionalLong area = settings.object(guild.getIdLong(), "category:log");
+        OptionalLong area = settings.object(guild.getIdLong(), DiscordSetup.LOG_AREA);
         Category category = area.isPresent() ? guild.getCategoryById(area.getAsLong()) : null;
         if (category == null || !guild.getSelfMember().hasPermission(Permission.MANAGE_CHANNEL, Permission.MANAGE_ROLES)) {
             return null;
@@ -102,6 +102,7 @@ class DiscordTicketBoard {
                 .addPermissionOverride(guild.getPublicRole(), Set.of(), DiscordTickets.HIDDEN)
                 .addPermissionOverride(guild.getSelfMember(), DiscordSetup.TALK, Set.of());
         discordTickets.allowStaff(action, guild);
+        crew.readers(guild).forEach(role -> action.addRolePermissionOverride(role.getIdLong(), DiscordSetup.allowed(), Set.of()));
         TextChannel channel = action.complete();
         settings.remember(guild.getIdLong(), DiscordSetup.TICKET_BOARD, channel.getIdLong());
         return channel;

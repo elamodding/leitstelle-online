@@ -77,7 +77,7 @@ class DiscordNotices {
         if (known.isPresent()) {
             return guild.getChannelById(StandardGuildMessageChannel.class, known.getAsLong());
         }
-        OptionalLong area = settings.object(guild.getIdLong(), "category:log");
+        OptionalLong area = settings.object(guild.getIdLong(), DiscordSetup.LOG_AREA);
         Category category = area.isPresent() ? guild.getCategoryById(area.getAsLong()) : null;
         PermissionOverride everyone = category == null ? null : category.getPermissionOverride(guild.getPublicRole());
         if (everyone == null || !everyone.getDenied().contains(Permission.VIEW_CHANNEL)

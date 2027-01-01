@@ -96,8 +96,9 @@ final class DiscordSetup {
     static final String FEEDBACK = "channel:feedback";
     static final String FEEDBACK_NAME = "⭐┃feedback";
     static final String FEEDBACK_TOPIC = "Was Spieler auf Fragen in Pop-ups antworten";
-    /** Nur für den Teil des Teams, der Tickets bearbeitet. */
-    static final List<String> DESK = List.of(TICKETS, "category:log", TICKET_BOARD, LOG, MOD_LOG, SIGNUPS, FEEDBACK);
+    static final String LOG_AREA = "category:log";
+    /** Der Bereich „Protokolle“ mit allen Kanälen, die der Bot dort anlegt. */
+    static final List<String> LOGS = List.of(LOG_AREA, TICKET_BOARD, LOG, MOD_LOG, SIGNUPS, FEEDBACK);
     static final String JOINS = "channel:joins";
     static final String LINK = "channel:link";
     static final String HALL = "channel:hall";
@@ -142,8 +143,10 @@ final class DiscordSetup {
     private final DiscordLook look;
     private final DiscordRanks ranks;
     private final DiscordCrew crew;
-    /** Wer Tickets und Protokolle sieht und in Kanälen zum Lesen schreibt. */
+    /** Wer Tickets sieht und in Kanälen zum Lesen schreibt. */
     private final List<Role> staff = new ArrayList<>();
+    /** Wer die Protokolle sieht. */
+    private final List<Role> readers = new ArrayList<>();
     /** Alle Teamränge. */
     private final List<Role> team = new ArrayList<>();
     private final List<Role> roles = new ArrayList<>();
@@ -281,6 +284,9 @@ final class DiscordSetup {
             team.add(role);
             if (DiscordCrew.GROUPS.contains(group)) {
                 staff.add(role);
+            }
+            if (crew.reads(rank)) {
+                readers.add(role);
             }
         });
         if (settings.objects(guild.getIdLong(), DiscordRanks.TEAM).size() > before) {
@@ -440,20 +446,20 @@ final class DiscordSetup {
         if (options.tickets() || options.link().mirror()) {
             category(TICKETS, "🎫 Tickets", Access.DESK, false);
         }
-        Category logs = category("category:log", "🗄️ Protokolle", Access.DESK, false);
+        Category logs = category(LOG_AREA, "🗄️ Protokolle", Access.LOGS, false);
         if (options.tickets() || options.link().mirror()) {
-            channel(TICKET_BOARD, logs, DiscordTicketBoard.NAME, DiscordTicketBoard.TOPIC, Access.DESK, false);
+            channel(TICKET_BOARD, logs, DiscordTicketBoard.NAME, DiscordTicketBoard.TOPIC, Access.LOGS, false);
         }
-        channel(LOG, logs, "📁┃ticket-protokoll", "Neue und geschlossene Tickets mit Verlauf", Access.DESK, false);
-        channel(MOD_LOG, logs, "🛡️┃moderation", "Was die automatische Moderation und das Team getan haben", Access.DESK, false);
+        channel(LOG, logs, "📁┃ticket-protokoll", "Neue und geschlossene Tickets mit Verlauf", Access.LOGS, false);
+        channel(MOD_LOG, logs, "🛡️┃moderation", "Was die automatische Moderation und das Team getan haben", Access.LOGS, false);
         if (options.signups()) {
             if (settings.object(guild.getIdLong(), SIGNUPS).isEmpty()) {
                 settings.startSignups();
             }
-            channel(SIGNUPS, logs, "🆕┃registrierungen", "Wer sich im Spiel neu registriert hat", Access.DESK, false);
+            channel(SIGNUPS, logs, "🆕┃registrierungen", "Wer sich im Spiel neu registriert hat", Access.LOGS, false);
         }
         if (options.feedback()) {
-            channel(FEEDBACK, logs, FEEDBACK_NAME, FEEDBACK_TOPIC, Access.DESK, false);
+            channel(FEEDBACK, logs, FEEDBACK_NAME, FEEDBACK_TOPIC, Access.LOGS, false);
         }
     }
 
@@ -753,7 +759,7 @@ final class DiscordSetup {
     }
 
     private List<Role> staff(Access access) {
-        return access == Access.TEAM ? team : staff;
+        return access == Access.TEAM ? team : access == Access.LOGS ? readers : staff;
     }
 
     private static Set<Permission> closed(Access access) {
