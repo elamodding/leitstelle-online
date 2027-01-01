@@ -212,6 +212,16 @@ class ClinicsTest extends AdminFixtures {
         assertThat(detail(player, hospital).get("incoming").get(0).get("room").asText()).isEqualTo("Schockraum");
         assertThat(player.get("/api/v1/state").body().get("radio").toString()).contains("Voranmeldung: Schockraum steht bereit");
         assertThat(destination(player, second, hospital).get("room").get("free").asBoolean()).as("Das Haus hat nur einen Schockraum").isFalse();
+        // Der zweite ist früher da, der Schockraum bleibt trotzdem für den angemeldeten frei.
+        travelMillis = 1_000;
+        assertThat(depart(player, second, hospital).status()).isEqualTo(204);
+        awaitStatus(second, 2);
+        JsonNode steps = detail(player, hospital).get("patients").get(0).get("steps");
+        for (JsonNode step : steps) {
+            if (step.get("station").asText().equals("SHOCK")) {
+                assertThat(java.time.Instant.parse(step.get("start").asText())).isAfter(java.time.Instant.now().plusSeconds(120));
+            }
+        }
         settings.set("transport.handoverSeconds", 1000);
         try {
             db.sql("UPDATE jobs SET run_at = now() WHERE type = 'vehicle.arrive' AND ref_id = :id").param("id", first).update();
@@ -242,7 +252,8 @@ class ClinicsTest extends AdminFixtures {
         assertThat(detail(player, other).get("overview").hasNonNull("closure")).as("sonst wäre keine mehr offen").isFalse();
 
         travelMillis = 60_000;
-        assertThat(depart(player, rtw, near).status()).isEqualTo(204);
+        assertThat(depart(player, rtw, near).status()).as("noch nichts von der Abmeldung gewusst").isEqualTo(409);
+        assertThat(player.post("/api/v1/vehicles/" + rtw + "/transport", Map.of("buildingId", near, "forced", true)).status()).isEqualTo(204);
         assertThat(player.get("/api/v1/state").body().get("radio").toString()).contains("Zwangsbelegung");
         assertThat(player.send("DELETE", path, null, true).body().get("overview").hasNonNull("closure")).isFalse();
         clinics.trouble(other);

@@ -1,11 +1,12 @@
 package de.leitstellelive.clinics;
 
 import de.leitstellelive.alliances.Memberships;
+import de.leitstellelive.alliances.Memberships.Membership;
 import de.leitstellelive.alliances.Rank.Right;
 import de.leitstellelive.buildings.BuildingService;
 import de.leitstellelive.buildings.BuildingService.Building;
 import de.leitstellelive.clinics.ClinicPlan.Step;
-import de.leitstellelive.clinics.ClinicService.Case;
+import de.leitstellelive.clinics.ClinicService.Need;
 import de.leitstellelive.content.Catalog.Station;
 import de.leitstellelive.core.ApiException;
 import de.leitstellelive.core.GameSettings;
@@ -19,6 +20,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
 import org.springframework.jdbc.core.RowCallbackHandler;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
@@ -39,6 +41,10 @@ public class ClinicDesk {
 
     /** Was bei der Anmeldung herauskam. @param room {@code null}, wenn kein besonderer Bereich nötig ist oder die Klinik ihn nicht hat */
     public record Announced(Room room, boolean forced) {
+    }
+
+    /** @param severity 1 = rot bis 3 = grün, {@code null} ohne Einstufung */
+    public record Arriving(String condition, Integer severity) {
     }
 
     static final String FEATURE = "feature.preannounce";
@@ -77,45 +83,68 @@ public class ClinicDesk {
         return result;
     }
 
-    /** Ist für diesen Patienten bei der Ankunft alles bereit? Leer, wenn er keinen besonderen Bereich braucht oder es ihn dort nicht gibt. */
-    public Optional<Room> room(Building clinic, String condition, Integer severity, Instant arrive) {
-        return needed(clinic, condition, severity).map(s -> new Room(s.label(), free(clinic, s, arrive)));
-    }
-
-    private Optional<Station> needed(Building clinic, String condition, Integer severity) {
-        if (!enabled() || condition == null || severity == null || severity == 3) {
+    /** Ist für alle, die einen besonderen Bereich brauchen, einer bereit? Leer, wenn es keinen solchen Patienten oder den Bereich dort nicht gibt. */
+    public Optional<Room> room(Building clinic, List<Arriving> patients, Instant arrive) {
+        List<Need> needs = patients.stream().flatMap(p -> needed(clinic, p).stream()).toList();
+        if (needs.isEmpty()) {
             return Optional.empty();
         }
-        return cases.steps(condition, null, 60).stream().map(Step::station).filter(PREPARED::contains).findFirst()
-                .filter(s -> clinics.equipment(clinic).stations().getOrDefault(s, 0) > 0);
+        int busy = clinics.ready(clinic, needs, arrive).indexOf(false);
+        return Optional.of(new Room(needs.get(Math.max(0, busy)).station().label(), busy < 0));
     }
 
-    private boolean free(Building clinic, Station station, Instant arrive) {
-        List<Case> present = db.sql("SELECT * FROM clinic_cases WHERE building_id = :id AND state = 'STAY'").param("id", clinic.id()).query(clinics::map).list();
-        long busy = present.stream().flatMap(c -> c.steps().stream()).filter(s -> s.room() == station && s.begun(arrive) && s.end().isAfter(arrive)).count();
-        long coming = db.sql("SELECT count(*) FROM mission_persons WHERE building_id = :id AND announced_station = :station AND state IN ('TRANSPORT', 'HANDOVER')")
-                .param("id", clinic.id()).param("station", station.name()).query(Long.class).single();
-        return busy + coming < clinics.equipment(clinic).stations().getOrDefault(station, 0);
+    private Optional<Need> needed(Building clinic, Arriving patient) {
+        if (!enabled() || patient.condition == null || patient.severity == null || patient.severity == 3) {
+            return Optional.empty();
+        }
+        return cases.steps(patient.condition, null, 60).stream().map(Step::station).filter(PREPARED::contains).findFirst()
+                .filter(s -> clinics.equipment(clinic).stations().getOrDefault(s, 0) > 0).map(s -> new Need(patient.condition, s));
     }
 
-    /** Meldet einen Patienten an, der gerade losfährt. Nur mit gesperrtem Gebäude. */
+    /** Meldet einen Patienten an, der gerade losfährt. Ab dann hält die Klinik ihm den Platz frei. Nur mit gesperrtem Gebäude. */
     @Transactional(propagation = Propagation.MANDATORY)
-    public Announced announce(Building clinic, long personId, String condition, Integer severity, Instant arrive) {
-        Station station = needed(clinic, condition, severity).orElse(null);
+    public Announced announce(Building clinic, long personId, Arriving patient, Instant arrive) {
+        Need need = needed(clinic, patient).orElse(null);
         boolean forced = closures(List.of(clinic.id())).containsKey(clinic.id());
-        boolean ready = station != null && !forced && free(clinic, station, arrive);
-        db.sql("UPDATE mission_persons SET announced_station = :station, forced = :forced WHERE id = :id").param("station", ready ? station.name() : null, Types.VARCHAR)
-                .param("forced", forced).param("id", personId).update();
-        return new Announced(station == null ? null : new Room(station.label(), ready), forced);
+        boolean ready = need != null && !forced && clinics.ready(clinic, List.of(need), arrive).get(0);
+        db.sql("UPDATE mission_persons SET announced_station = :station, announced_for = :arrive, forced = :forced, escort_id = NULL WHERE id = :id")
+                .param("station", ready ? need.station().name() : null, Types.VARCHAR).param("arrive", Sql.ts(arrive)).param("forced", forced).param("id", personId).update();
+        if (ready) {
+            clinics.replan(clinic, Sql.now());
+        }
+        return new Announced(need == null ? null : new Room(need.station().label(), ready), forced);
+    }
+
+    /** Dieses Fahrzeug begleitet die Patienten und bleibt so lange in der Klinik wie sie. */
+    public void escorted(List<Long> persons, long vehicleId) {
+        db.sql("UPDATE mission_persons SET escort_id = :vehicle WHERE id IN (:ids)").param("vehicle", vehicleId).param("ids", persons).update();
     }
 
     /** Dauer der Übergabe in Prozent: kürzer, wenn alles bereitsteht, länger in einer abgemeldeten Klinik. */
     public long handoverPercent(List<Long> persons) {
-        record Row(boolean ready, boolean forced) {
+        return percent("id IN (:value)", persons);
+    }
+
+    public long escortPercent(long vehicleId) {
+        return percent("escort_id = :value AND state IN ('TRANSPORT', 'HANDOVER')", vehicleId);
+    }
+
+    /** @param where nie eine Eingabe */
+    private long percent(String where, Object value) {
+        record Row(Long building, boolean ready, boolean forced, Arriving patient) {
         }
-        List<Row> rows = db.sql("SELECT announced_station IS NOT NULL, forced FROM mission_persons WHERE id IN (:ids)").param("ids", persons)
-                .query((rs, i) -> new Row(rs.getBoolean(1), rs.getBoolean(2))).list();
-        return rows.stream().anyMatch(Row::forced) ? settings.getLong("announce.forcedPercent") : rows.stream().allMatch(Row::ready) ? settings.getLong("announce.handoverPercent") : 100;
+        List<Row> rows = db.sql("SELECT building_id, announced_station IS NOT NULL AS ready, forced, condition_key, severity FROM mission_persons WHERE " + where).param("value", value)
+                .query((rs, i) -> new Row(Sql.nullableLong(rs, "building_id"), rs.getBoolean("ready"), rs.getBoolean("forced"),
+                        new Arriving(rs.getString("condition_key"), rs.getObject("severity", Integer.class)))).list();
+        if (rows.stream().anyMatch(Row::forced)) {
+            return settings.getLong("announce.forcedPercent");
+        }
+        if (rows.stream().noneMatch(Row::ready)) {
+            return 100;
+        }
+        // Wer keinen besonderen Bereich braucht, hält die anderen nicht auf.
+        Building clinic = buildings.find(rows.get(0).building).orElse(null);
+        return clinic != null && rows.stream().allMatch(r -> r.ready || needed(clinic, r.patient).isEmpty()) ? settings.getLong("announce.handoverPercent") : 100;
     }
 
     /** Aufschlag in Prozent für einen Patienten, für den alles bereitstand. */
@@ -124,10 +153,13 @@ public class ClinicDesk {
                 ? (int) settings.getLong("announce.bonusPercent") : 0;
     }
 
-    /** Darf der Spieler diese Klinik ab- und anmelden? Beim Verbund alle, die dort bauen dürfen. */
-    boolean mayClose(long userId, Building clinic) {
-        return clinic.allianceId() == null ? clinic.userId() == userId
-                : memberships.of(userId).filter(m -> m.allianceId() == clinic.allianceId() && m.rank().has(Right.FINANCE)).isPresent();
+    /** Diese Kliniken darf der Spieler ab- und anmelden. Beim Verbund dürfen es alle, die dort bauen dürfen. */
+    Set<Long> closable(long userId, List<Building> found) {
+        if (!enabled()) {
+            return Set.of();
+        }
+        Long alliance = memberships.of(userId).filter(m -> m.rank().has(Right.FINANCE)).map(Membership::allianceId).orElse(null);
+        return found.stream().filter(b -> b.allianceId() == null ? b.userId() == userId : b.allianceId().equals(alliance)).map(Building::id).collect(Collectors.toSet());
     }
 
     /** @param minutes {@code null} meldet die Klinik wieder an */
@@ -143,7 +175,7 @@ public class ClinicDesk {
             throw ApiException.notFound("Diese Klinik gibt es nicht.");
         }
         Building clinic = buildings.lock(buildingId).orElseThrow(() -> ApiException.notFound("Diese Klinik gibt es nicht."));
-        if (!mayClose(userId, clinic)) {
+        if (closable(userId, List.of(clinic)).isEmpty()) {
             throw ApiException.forbidden("Dafür fehlt dir im Verbund das Recht.");
         }
         close(clinic, minutes == null ? null : new Closure(Sql.now().plus(Duration.ofMinutes(minutes)), "Von Hand abgemeldet"));

@@ -17,7 +17,7 @@ import org.springframework.web.bind.annotation.RestController;
 class TransportController {
 
     /** @param postId statt eines Gebäudes ein Behandlungsplatz an der Einsatzstelle, genannt nach seinem Fahrzeug */
-    record DepartRequest(long buildingId, Long postId) {
+    record DepartRequest(long buildingId, Long postId, boolean forced) {
     }
 
     private final TransportService transports;
@@ -40,7 +40,7 @@ class TransportController {
         if (body.postId != null) {
             transports.deliver(owner, id, body.postId);
         } else {
-            transports.depart(owner, id, body.buildingId);
+            transports.depart(owner, id, body.buildingId, body.forced);
         }
         duty.note(user, owner, id);
     }

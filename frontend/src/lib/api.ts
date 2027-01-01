@@ -334,8 +334,9 @@ export const api = {
   patientUrgent: (personId: number) => request<void>('POST', `/api/v1/persons/${personId}/urgent`, {}),
   patientTeleDoctor: (personId: number) => request<void>('POST', `/api/v1/persons/${personId}/tele-doctor`, {}),
   inmates: (buildingId: number) => request<Inmate[]>('GET', `/api/v1/buildings/${buildingId}/persons`),
-  transport: (vehicleId: number, buildingId: number) =>
-    request<void>('POST', `/api/v1/vehicles/${vehicleId}/transport`, { buildingId }),
+  /** `forced`: auch in eine Klinik, die sich abgemeldet hat. */
+  transport: (vehicleId: number, buildingId: number, forced = false) =>
+    request<void>('POST', `/api/v1/vehicles/${vehicleId}/transport`, { buildingId, forced }),
   transportToPost: (vehicleId: number, postId: number) => request<void>('POST', `/api/v1/vehicles/${vehicleId}/transport`, { postId }),
   buildPost: (vehicleId: number) => request<void>('POST', `/api/v1/vehicles/${vehicleId}/treatment-post`),
   dismantlePost: (vehicleId: number) => request<void>('DELETE', `/api/v1/vehicles/${vehicleId}/treatment-post`),

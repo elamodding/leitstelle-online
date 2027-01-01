@@ -119,10 +119,9 @@ public class ClinicOperations {
         double daily = settings.getDouble("announce.closuresPerDay");
         if (daily > 0 && desk.enabled()) {
             // Läuft einmal in der Minute. Betroffen sind nur Spieler, die da sind und ausweichen können.
-            db.sql("SELECT c.building_id FROM clinics c JOIN buildings b ON b.id = c.building_id WHERE random() < :chance AND (c.closed_until IS NULL OR c.closed_until <= now()) "
+            attempt(db.sql("SELECT c.building_id FROM clinics c JOIN buildings b ON b.id = c.building_id WHERE random() < :chance AND (c.closed_until IS NULL OR c.closed_until <= now()) "
                             + "AND " + PLAYED + " LIMIT :limit")
-                    .param("chance", daily / 1440).param("since", Sql.ts(Sql.now().minus(Duration.ofHours(settings.getLong("clinic.activeHours"))))).param("limit", BATCH).query(Long.class).list()
-                    .forEach(this::trouble);
+                    .param("chance", daily / 1440).param("since", Sql.ts(Sql.now().minus(Duration.ofHours(settings.getLong("clinic.activeHours"))))).param("limit", BATCH).query(Long.class).list(), this::trouble);
         }
         db.sql("DELETE FROM clinic_cases WHERE state = 'LEFT' AND ends_at < now() - make_interval(days => CAST(:days AS int))")
                 .param("days", settings.getLong("clinic.keepDays")).update();
@@ -145,7 +144,11 @@ public class ClinicOperations {
     }
 
     private void each(String sql, LongConsumer action) {
-        db.sql(sql).param("limit", BATCH).query(Long.class).list().forEach(id -> {
+        attempt(db.sql(sql).param("limit", BATCH).query(Long.class).list(), action);
+    }
+
+    private static void attempt(List<Long> ids, LongConsumer action) {
+        ids.forEach(id -> {
             try {
                 action.accept(id);
             } catch (RuntimeException e) {

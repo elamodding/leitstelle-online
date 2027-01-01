@@ -17,10 +17,12 @@ import java.sql.SQLException;
 import java.sql.Types;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -56,6 +58,8 @@ public class ClinicService {
     record Equipment(Map<Station, Integer> stations, int ambulances, int speed, int walkIns) {
     }
 
+    /** Vor Rot, der höchsten Einstufung. */
+    private static final int ANNOUNCED = 0;
     static final String FEATURE = "feature.clinics";
     private static final TypeReference<List<Step>> STEPS = new TypeReference<>() {
     };
@@ -129,8 +133,7 @@ public class ClinicService {
     /** Verteilt alles neu, was noch nicht begonnen hat. Nur mit gesperrtem Gebäude. */
     Map<Long, Case> replan(Building clinic, Instant now) {
         List<Case> all = db.sql("SELECT * FROM clinic_cases WHERE building_id = :id AND state = 'STAY' ORDER BY id FOR UPDATE").param("id", clinic.id()).query(this::map).list();
-        Map<Long, List<Step>> plan = ClinicPlan.plan(all.stream().map(c -> new Patient(c.id, c.severity, c.arrivedAt, c.steps)).toList(),
-                equipment(clinic).stations, Duration.ofMinutes(settings.getLong("clinic.maxWaitMinutes")), now);
+        Map<Long, List<Step>> plan = plan(clinic, all, List.of(), now);
         return all.stream().map(c -> {
             List<Step> steps = plan.get(c.id);
             if (steps.equals(c.steps)) {
@@ -143,6 +146,54 @@ public class ClinicService {
             return new Case(c.id, c.buildingId, c.person, c.name, c.diagnosis, c.condition, c.severity, c.department, c.origin, c.transferred, c.state,
                     c.suitable, c.arrivedAt, ends, c.transferDue, steps, waited, c.credits, c.paid, c.age);
         }).collect(Collectors.toMap(Case::id, Function.identity()));
+    }
+
+    /** Angemeldete Patienten gehen allen vor, auch solange sie noch unterwegs sind. Sie stehen mit negativer Nummer im Plan. */
+    private Map<Long, List<Step>> plan(Building clinic, List<Case> present, List<Patient> more, Instant now) {
+        List<Patient> expected = db.sql("SELECT id, condition_key, announced_for FROM mission_persons WHERE building_id = :id AND announced_station IS NOT NULL AND state IN ('TRANSPORT', 'HANDOVER')")
+                .param("id", clinic.id()).query((rs, i) -> expected(clinic, -rs.getLong("id"), ANNOUNCED, rs.getString("condition_key"), Sql.instant(rs, "announced_for"), now)).list();
+        List<Long> persons = present.stream().filter(c -> c.person != null && !c.transferred).map(Case::person).toList();
+        Set<Long> announced = persons.isEmpty() ? Set.of() : Set.copyOf(db.sql("SELECT id FROM mission_persons WHERE id IN (:ids) AND announced_station IS NOT NULL")
+                .param("ids", persons).query(Long.class).list());
+        List<Patient> patients = Stream.of(present.stream().map(c -> new Patient(c.id, c.person != null && announced.contains(c.person) ? ANNOUNCED : c.severity, c.arrivedAt, c.steps)),
+                expected.stream(), more.stream()).flatMap(Function.identity()).toList();
+        return ClinicPlan.plan(patients, equipment(clinic).stations, Duration.ofMinutes(settings.getLong("clinic.maxWaitMinutes")), now);
+    }
+
+    private Patient expected(Building clinic, long id, int severity, String condition, Instant arrive, Instant now) {
+        return new Patient(id, severity, arrive.isAfter(now) ? arrive : now,
+                cases.steps(condition, null, seconds(clinic, Duration.ofMinutes(settings.getLong("transport.bedMinutes")))));
+    }
+
+    /**
+     * Kämen diese Patienten zusammen an: Ist für jeden sein Bereich frei, sobald er ihn braucht?
+     *
+     * @param needs Krankheitsbild und nötiger Bereich
+     */
+    List<Boolean> ready(Building clinic, List<Need> needs, Instant arrive) {
+        Instant now = Sql.now();
+        List<Patient> coming = new ArrayList<>();
+        // Noch hinter allen, die schon angemeldet oder da sind.
+        needs.forEach(n -> coming.add(expected(clinic, Long.MAX_VALUE - needs.size() + coming.size(), 1, n.condition, arrive, now)));
+        List<Case> present = db.sql("SELECT * FROM clinic_cases WHERE building_id = :id AND state = 'STAY'").param("id", clinic.id()).query(this::map).list();
+        Map<Long, List<Step>> plan = plan(clinic, present, coming, now);
+        List<Boolean> result = new ArrayList<>();
+        for (int i = 0; i < needs.size(); i++) {
+            Instant before = coming.get(i).arrived();
+            boolean free = false;
+            for (Step step : plan.get(coming.get(i).id())) {
+                if (step.station() == needs.get(i).station) {
+                    free = !step.start().isAfter(before);
+                    break;
+                }
+                before = step.end();
+            }
+            result.add(free);
+        }
+        return result;
+    }
+
+    record Need(String condition, Station station) {
     }
 
     /** Wann ein Patient aus einem Einsatz frühestens geht, leer = er ist schon entlassen oder nie aufgenommen worden. */

@@ -8,12 +8,12 @@ Stand 2027-01-01.
 
 ### Für Spieler
 
-- **Voranmeldung:** Fährt dein Rettungswagen mit einem schwer verletzten oder erkrankten Patienten los, meldet die Besatzung ihn von selbst in der Klinik an. Je nach Krankheitsbild bereitet sich dort der Schockraum, das Herzkatheterlabor oder die Stroke Unit vor. Du musst dafür nichts tun, im Funk liest du die Antwort der Klinik
-- **Schnellere Übergabe und mehr Credits:** Ist der Bereich bei der Ankunft frei, dauert die Übergabe nur halb so lang, und für den Transport gibt es 5 % mehr. Ist er schon belegt oder für einen anderen Patienten auf der Fahrt reserviert, läuft alles wie bisher
+- **Voranmeldung:** Fährt dein Rettungswagen mit einem schwer verletzten oder erkrankten Patienten los, meldet die Besatzung ihn von selbst in der Klinik an. Je nach Krankheitsbild bereitet sich dort der Schockraum, das Herzkatheterlabor oder die Stroke Unit vor. Du musst dafür nichts tun, im Funk liest du die Antwort der Klinik. Ab dann hält sie den Platz frei, andere Patienten müssen dort so lange warten
+- **Schnellere Übergabe und mehr Credits:** Ist der Bereich dann frei, wenn der Patient ihn braucht, dauert die Übergabe nur halb so lang, und für den Transport gibt es 5 % mehr. Ist er schon belegt oder für einen anderen Patienten auf der Fahrt reserviert, läuft alles wie bisher. Liegen zwei schwere Fälle im selben Fahrzeug, müssen beide einen Platz bekommen
 - **Vorher sehen, wo Platz ist:** Beim Sprechwunsch steht unter dem Namen jedes Krankenhauses, ob der nötige Bereich frei ist. So kannst du auch ein Haus wählen, das etwas weiter weg liegt, aber sofort behandeln kann
 - **Kliniken melden sich ab:** Selten meldet sich eine Klinik für 45 Minuten ab, etwa weil die Notaufnahme überlastet oder das CT ausgefallen ist. Das passiert nur, wenn in der Nähe ein anderes Haus von dir oder deinem Verbund weiter Notfälle annimmt
 - **Selbst abmelden:** Auf der Seite „Klinik“ eines Krankenhauses meldest du es für 30 Minuten, 1 Stunde oder 2 Stunden ab und jederzeit wieder an. Bei Kliniken des Verbunds können das alle, die dort auch bauen dürfen
-- **Trotzdem hinfahren geht immer:** Ein abgemeldetes Haus steht beim Sprechwunsch hinter den anderen passenden. Wählst du es doch, ist das eine Zwangsbelegung: Die Klinik nimmt den Patienten auf, die Übergabe dauert aber doppelt so lang. Disponenten und Besatzungen, die selbst entscheiden, nehmen es nur, wenn kein anderes passendes Haus Platz hat
+- **Trotzdem hinfahren geht immer:** Ein abgemeldetes Haus steht beim Sprechwunsch hinter den anderen passenden. Wählst du es doch, ist das eine Zwangsbelegung: Die Klinik nimmt den Patienten auf, die Übergabe dauert aber doppelt so lang. Disponenten und Besatzungen, die selbst entscheiden, nehmen es nur, wenn kein anderes passendes Haus Platz hat. Hast du in der Patientenakte schon selbst ein Haus ausgesucht, bleibt es dabei
 
 ## 0.137.0
 

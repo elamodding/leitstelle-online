@@ -1,7 +1,7 @@
 package de.leitstellelive.clinics;
 
-import de.leitstellelive.buildings.BuildingService;
 import de.leitstellelive.buildings.BuildingService.Building;
+import de.leitstellelive.buildings.BuildingService;
 import de.leitstellelive.clinics.ClinicDesk.Closure;
 import de.leitstellelive.clinics.ClinicPlan.Step;
 import de.leitstellelive.clinics.ClinicService.Case;
@@ -20,6 +20,7 @@ import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -107,7 +108,8 @@ class ClinicBook {
         List<Trip> trips = trips(ids);
         Map<Long, Row> rows = rows(ids);
         Map<Long, Closure> closed = desk.closures(ids);
-        return found.stream().map(b -> overview(userId, closed.get(b.id()), b, rows.get(b.id()), cases.getOrDefault(b.id(), List.of()), trips.stream().filter(t -> t.from == b.id() || t.to == b.id() && !t.back).toList(), now)).toList();
+        Set<Long> closable = desk.closable(userId, found);
+        return found.stream().map(b -> overview(closable.contains(b.id()), closed.get(b.id()), b, rows.get(b.id()), cases.getOrDefault(b.id(), List.of()), trips.stream().filter(t -> t.from == b.id() || t.to == b.id() && !t.back).toList(), now)).toList();
     }
 
     Detail detail(long userId, long buildingId) {
@@ -117,7 +119,7 @@ class ClinicBook {
         Equipment equipment = clinics.equipment(clinic);
         List<Patient> discharged = db.sql("SELECT * FROM clinic_cases WHERE building_id = :id AND state = 'LEFT' ORDER BY ends_at DESC, id DESC LIMIT :limit")
                 .param("id", buildingId).param("limit", DISCHARGED).query(clinics::map).list().stream().map(ClinicBook::patient).toList();
-        return new Detail(overview(userId, desk.closures(List.of(buildingId)).get(buildingId), clinic, rows(List.of(buildingId)).get(buildingId), cases, trips(List.of(buildingId)).stream().filter(t -> t.from == buildingId || !t.back).toList(), now), equipment.ambulances(), equipment.speed(),
+        return new Detail(overview(!desk.closable(userId, List.of(clinic)).isEmpty(), desk.closures(List.of(buildingId)).get(buildingId), clinic, rows(List.of(buildingId)).get(buildingId), cases, trips(List.of(buildingId)).stream().filter(t -> t.from == buildingId || !t.back).toList(), now), equipment.ambulances(), equipment.speed(),
                 equipment.walkIns(), rooms(equipment, cases, now), incoming(buildingId), cases.stream().map(ClinicBook::patient).toList(), discharged, days(buildingId),
                 counted("diagnosis", "", buildingId), counted("department", " AND NOT suitable", buildingId));
     }
@@ -138,12 +140,11 @@ class ClinicBook {
         return result;
     }
 
-    private Overview overview(long userId, Closure closure, Building b, Row known, List<Case> cases, List<Trip> trips, Instant now) {
+    private Overview overview(boolean mayClose, Closure closure, Building b, Row known, List<Case> cases, List<Trip> trips, Instant now) {
         Row row = known == null ? new Row(70, 0, null) : known;
         List<Room> rooms = rooms(clinics.equipment(b), cases, now);
         return new Overview(b.id(), b.name(), b.allianceId() != null, (int) Math.round(row.rating), b.beds(), b.occupied(), cases.size(), rooms.stream().mapToInt(Room::waiting).sum(),
-                rooms.stream().filter(r -> r.waiting >= QUEUE && r.waiting > r.places / 2).map(Room::station).toList(), row.pending, row.settleAt, trips, closure,
-                desk.enabled() && desk.mayClose(userId, b));
+                rooms.stream().filter(r -> r.waiting >= QUEUE && r.waiting > r.places / 2).map(Room::station).toList(), row.pending, row.settleAt, trips, closure, mayClose);
     }
 
     /** Bereiche ohne Plätze fehlen, sie werden von anderen vertreten. */

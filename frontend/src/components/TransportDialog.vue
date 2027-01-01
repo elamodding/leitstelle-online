@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { useClinics } from '@/lists'
 import { useGame } from '@/game'
 import { api } from '@/lib/api'
 import { formatNumber } from '@/lib/format'
@@ -13,6 +14,7 @@ import SeverityTag from './SeverityTag.vue'
 const props = defineProps<{ vehicleId: number }>()
 const emit = defineEmits<{ close: [] }>()
 const game = useGame()
+const clinics = useClinics()
 const options = ref<TransportOptions>()
 const failed = ref(false)
 const busy = ref(false)
@@ -38,11 +40,21 @@ const occupancy = computed(() =>
   [...game.buildings.values()].filter((b) => (patient.value ? b.beds : b.cells))
     .map((b) => `${b.id}:${b.occupied}:${b.extensions.length}`).join(),
 )
-watch(occupancy, () => options.value && !busy.value && vehicle.value?.status === 5 && void load())
+const reload = () => options.value && !busy.value && vehicle.value?.status === 5 && void load()
+watch(occupancy, reload)
+// Abmeldungen und die Belegung der Bereiche. In einer vollen Klinik ändert sich ständig etwas.
+let timer: ReturnType<typeof setTimeout> | undefined
+watch(() => options.value?.destinations.map((d) => clinics.changes[d.buildingId]).join(), () => {
+  timer ??= setTimeout(() => {
+    timer = undefined
+    reload()
+  }, 1500)
+})
+onUnmounted(() => clearTimeout(timer))
 // Zurückgerufen oder in einem anderen Tab erledigt.
 watch(() => vehicle.value?.status, (status) => status !== 5 && !busy.value && emit('close'))
 
-const send = (destination: TransportDestination) => answer(() => api.transport(props.vehicleId, destination.buildingId))
+const send = (destination: TransportDestination) => answer(() => api.transport(props.vehicleId, destination.buildingId, !!destination.closure))
 async function answer(action: () => Promise<void>) {
   busy.value = true
   const done = await game.attempt(async () => {

@@ -855,7 +855,7 @@ als eigene Route, etwas dahinter und bis zum Aufholen schneller. Browser und Ser
 - `ClinicService` nimmt Patienten auf und plant neu, sobald jemand Dringenderes kommt. Es sperrt immer zuerst das Gebäude. `TransportService` richtet die Liegezeit im Bett danach
 - `ClinicOperations` erledigt den Rest im Takt weniger Sekunden, abgeleitet aus Zeitstempeln in der Datenbank: Entlassungen, Verlegungen, stündliche Abrechnung und Patienten, die von selbst kommen. Ein
   Neustart holt Versäumtes nach
-- `ClinicDesk` ist die Anmeldung: Mit der Abfahrt reserviert `TransportService.depart` unter der Sperre des Gebäudes den nötigen Bereich (`mission_persons.announced_station`), danach richten sich Dauer der Übergabe und
+- `ClinicDesk` ist die Anmeldung: Mit der Abfahrt reserviert `TransportService.depart` unter der Sperre des Gebäudes den nötigen Bereich (`mission_persons.announced_station`). `ClinicService.plan` nimmt Angemeldete schon unterwegs in den Belegungsplan auf und stellt sie allen anderen voran. Nach der Anmeldung richten sich Dauer der Übergabe und
   Aufschlag. Eine Abmeldung ist nur ein Zeitpunkt in `clinics.closed_until`, sie läuft ohne Job von selbst ab
 - Patienten, die von selbst kommen, belegen keine Betten aus `person.leave`, sondern nur Plätze in den Bereichen
 

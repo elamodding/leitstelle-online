@@ -107,7 +107,7 @@ async function setClosure(minutes?: number) {
 
       <section v-if="closed || overview.mayClose" class="desk" :class="{ closed }">
         <h3>Notfälle</h3>
-        <p v-if="closed"><strong>Abgemeldet, noch {{ closed }}.</strong> {{ overview.closure!.reason }}. Der Rettungsdienst fährt möglichst ein anderes Haus an.</p>
+        <p v-if="closed"><strong>Abgemeldet, noch {{ closed }}</strong><br />{{ overview.closure!.reason }}. Der Rettungsdienst fährt möglichst ein anderes Haus an.</p>
         <p v-else class="muted">Die Klinik nimmt Notfälle an. Wird es zu voll, kannst du sie eine Zeit lang abmelden. Dann fährt der Rettungsdienst möglichst ein anderes Haus an.</p>
         <p v-if="overview.mayClose" class="choices">
           <button v-if="closed" class="btn btn-small btn-primary" :disabled="busy" @click="setClosure()">Wieder anmelden</button>
