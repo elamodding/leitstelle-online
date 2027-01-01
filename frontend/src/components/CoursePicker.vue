@@ -53,7 +53,7 @@ const groups = computed(() => {
   }
   return [...result].map(([id, list]) => {
     const people = list.filter((m) => selected.value.has(m.id))
-    const parked = [...game.vehicles.values()].filter((v) => v.buildingId === id && isHome(v) && !v.outOfService)
+    const parked = [...game.vehicles.values()].filter((v) => v.buildingId === id && isHome(v) && !v.outOfService && !v.restock?.until)
       .sort((a, b) => a.callsign.localeCompare(b.callsign, 'de', { numeric: true }))
     const carriers = people.length ? parked.filter((v) => picked.value.has(v.id)) : []
     return {

@@ -86,6 +86,7 @@ class MaintenanceTest extends AdminFixtures {
         assertThat(seen(car).at("/restock/work/0").asText()).isEqualTo("SERVICE");
         assertThat(seen(reserve).get("reserve").asBoolean()).isFalse();
         assertThat(seen(reserve).get("standsInFor").asLong()).isEqualTo(car);
+        assertThat(player.send("PUT", "/api/v1/vehicles/" + car + "/refits", Map.of("TEMPO", 5), true).status()).as("keine Fahrt aus der Werkstatt").isGreaterThanOrEqualTo(400);
 
         db.sql("UPDATE restocks SET ends_at = now() WHERE vehicle_id = :id").param("id", car).update();
         db.sql("UPDATE jobs SET run_at = now() WHERE type = 'vehicle.restock' AND ref_id = :id").param("id", car).update();
@@ -114,7 +115,7 @@ class MaintenanceTest extends AdminFixtures {
         assertThat(db.sql("SELECT vehicle_id FROM mission_vehicles WHERE mission_id = :id AND state <> 'RELEASED' OR mission_id = :id AND vehicle_id = :reserve")
                 .param("id", mission).param("reserve", reserve).query(Long.class).list()).contains(reserve);
         assertThat(db.sql("SELECT text FROM mission_reports WHERE mission_id = :id").param("id", mission).query(String.class).list())
-                .anyMatch(t -> t.contains("liegen geblieben") && t.contains("springt ein"));
+                .anyMatch(t -> t.contains("liegen geblieben")).anyMatch(t -> t.contains("springt ein"));
         assertThat(db.sql("SELECT count(*) FROM radio_messages WHERE vehicle_id = :id AND status = 5").param("id", car).query(Integer.class).single()).isEqualTo(1);
 
         // Nach der Pannenhilfe fährt es heim und wird dort repariert, erst dann ist es wieder frei.

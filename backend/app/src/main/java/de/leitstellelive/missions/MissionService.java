@@ -637,8 +637,7 @@ public class MissionService {
             Long replacement = restocking.strand(vehicles.find(vehicleId).orElseThrow(), now.plus(breakdowns.stranded()));
             events.publishEvent(new VehicleChanged(vehicle.userId(), vehicleId));
             radio.send(vehicle.userId(), vehicleId, mission.id(), 5, radio.line("texts.radio.breakdown"));
-            missions.addReport(mission.id(), null, vehicle.callsign() + " ist auf der Anfahrt mit einer Panne liegen geblieben."
-                    + (replacement == null ? "" : " Das Reservefahrzeug " + vehicles.find(replacement).orElseThrow().callsign() + " springt ein."), now);
+            missions.addReport(mission.id(), null, vehicle.callsign() + " ist auf der Anfahrt mit einer Panne liegen geblieben.", now);
             missions.touch(mission.id());
             evaluate(mission.id(), now);
             events.publishEvent(new MissionUpdated(mission.userId(), mission.id()));
@@ -646,7 +645,11 @@ public class MissionService {
         });
         if (reserve != null) {
             try {
-                alarm(known.userId(), known.missionId(), Set.of(reserve), Busy.REJECT, lights[0]);
+                if (!alarm(known.userId(), known.missionId(), Set.of(reserve), Busy.REJECT, lights[0]).alarmed().isEmpty()) {
+                    missions.addReport(known.missionId(), null, "Das Reservefahrzeug " + vehicles.find(reserve).orElseThrow().callsign() + " springt ein.", Sql.now());
+                    missions.touch(known.missionId());
+                    events.publishEvent(new MissionUpdated(known.userId(), known.missionId()));
+                }
             } catch (ApiException e) {
                 // Der Einsatz ist eben zu Ende, oder der Routing-Dienst ist gestört. Der Spieler kann selbst nachalarmieren.
                 log.debug("Reserve {} rückt nicht aus: {}", reserve, e.getMessage());

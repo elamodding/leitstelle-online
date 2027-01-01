@@ -142,14 +142,19 @@ public class VehicleRepository {
             return postAt != null && !postAt.isAfter(Sql.now());
         }
 
-        /** Wird es gerade umgerüstet oder wieder einsatzbereit gemacht? Dann bleibt es auch mit voller Besatzung im Status 6. */
+        /** Wird es gerade umgerüstet oder wieder einsatzbereit gemacht? Dann bleibt es auch mit voller Besatzung im Status 6, mit einer Panne immer. */
         public boolean serviced() {
-            return refitUntil != null || restock != null && restock.until() != null;
+            return refitUntil != null || restocking() || restock != null && restock.work().contains(Work.REPAIR);
+        }
+
+        /** Auf der Wache laufen gerade Arbeiten nach einem Einsatz, eine Wartung oder eine Reparatur. */
+        public boolean restocking() {
+            return restock != null && restock.until() != null;
         }
 
         /** Mit einer Panne unterwegs stehen geblieben, die Pannenhilfe ist noch nicht fertig. */
         public boolean stranded() {
-            return schoolTrip && restock != null && restock.until() != null && restock.work().contains(Work.REPAIR);
+            return schoolTrip && courseId == null && movingTo == null && restocking() && restock.work().contains(Work.REPAIR);
         }
 
         /** Letzter fester Standort. */

@@ -8,11 +8,11 @@ const DOING: Record<RestockWork, string> = {
 const ORDER = Object.keys(DOING) as RestockWork[]
 
 /** Steht es mit einer Panne auf der Straße und wartet auf die Pannenhilfe? */
-export const isStranded = (vehicle: Pick<Vehicle, 'restock' | 'schoolTrip'>) =>
-  !!vehicle.schoolTrip && !!vehicle.restock?.until && vehicle.restock.work.includes('REPAIR')
+export const isStranded = (vehicle: Pick<Vehicle, 'restock' | 'schoolTrip' | 'courseId' | 'movingTo'>) =>
+  !!vehicle.schoolTrip && !vehicle.courseId && !vehicle.movingTo && !!vehicle.restock?.until && vehicle.restock.work.includes('REPAIR')
 
 /** Was ein Fahrzeug auf der Wache nachholt, mit Ende oder dem Hinweis, dass es erst dort beginnt. */
-export function restockText(vehicle: Pick<Vehicle, 'restock' | 'schoolTrip' | 'arriveAt'>): string {
+export function restockText(vehicle: Pick<Vehicle, 'restock' | 'schoolTrip' | 'courseId' | 'movingTo' | 'arriveAt'>): string {
   const restock = vehicle.restock
   if (!restock) return ''
   if (isStranded(vehicle)) return `Mit einer Panne liegen geblieben, Pannenhilfe bis ${formatClock(restock.until!)}`

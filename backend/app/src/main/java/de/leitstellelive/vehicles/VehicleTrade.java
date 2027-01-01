@@ -334,6 +334,8 @@ public class VehicleTrade {
         db.sql("UPDATE equipment SET vehicle_id = NULL WHERE vehicle_id = :id").param("id", vehicle.id()).update();
         db.sql("UPDATE vehicles SET partner_id = NULL, version = version + 1 WHERE partner_id = :id").param("id", vehicle.id()).update();
         db.sql("DELETE FROM notes WHERE vehicle_id = :id").param("id", vehicle.id()).update();
+        // Niemand springt für das Fahrzeug eines anderen ein.
+        db.sql("UPDATE restocks SET stand_in = NULL WHERE vehicle_id = :id OR stand_in = :id").param("id", vehicle.id()).update();
         db.sql("""
                         UPDATE vehicles v SET user_id = :user, building_id = b.id, geom = b.geom, partner_id = NULL, standby = false, reserve = false, duty_json = NULL, out_of_service = false,
                             doctor_pickup = false, unavailable_until = NULL, crew = 0, crew_trainings_json = '{}', version = v.version + 1
@@ -358,6 +360,9 @@ public class VehicleTrade {
         }
         if (vehicle.refitUntil() != null) {
             throw ApiException.conflict("„" + vehicle.callsign() + "“ wird gerade umgerüstet. Versuche es, wenn es fertig ist.");
+        }
+        if (vehicle.restocking()) {
+            throw ApiException.conflict("An „" + vehicle.callsign() + "“ wird gerade gearbeitet. Versuche es, wenn es wieder einsatzbereit ist.");
         }
     }
 

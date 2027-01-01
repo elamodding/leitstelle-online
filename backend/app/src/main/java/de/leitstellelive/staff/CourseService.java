@@ -184,6 +184,9 @@ public class CourseService implements JobHandler {
         if (vehicle.refitUntil() != null) {
             throw ApiException.conflict(vehicle.callsign() + " wird gerade umgerüstet. Nimm ein anderes Fahrzeug.");
         }
+        if (vehicle.restocking()) {
+            throw ApiException.conflict(vehicle.callsign() + " ist noch nicht wieder einsatzbereit. Nimm ein anderes Fahrzeug.");
+        }
     }
 
     private static Instant arrival(List<Ride> rides, Instant departAt) {

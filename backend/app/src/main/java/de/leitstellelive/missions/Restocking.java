@@ -40,6 +40,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 @Component
 class Restocking implements JobHandler {
 
+    private static final Duration LOOK = Duration.ofMinutes(1);
     private static final String JOB = "vehicle.restock";
     static final String MAINTENANCE = "feature.maintenance";
     /** So weit weg darf eine Reserve stehen, die nach einer Panne einspringt. */
@@ -322,6 +323,9 @@ class Restocking implements JobHandler {
         if (known == null || known.restock() == null) {
             return null;
         }
+        if (known.restock().until() == null && !known.atStation() && known.restock().work().contains(Work.REPAIR)) {
+            return Sql.now().plus(LOOK);
+        }
         if (known.restock().until() == null) {
             tx.executeWithoutResult(status -> {
                 buildings.lock(known.buildingId());
@@ -335,6 +339,7 @@ class Restocking implements JobHandler {
         if (known.restock().until().isAfter(Sql.now())) {
             return known.restock().until();
         }
+        boolean driving = known.stranded();
         tx.executeWithoutResult(status -> {
             buildings.lock(known.buildingId());
             Vehicle vehicle = vehicles.lock(vehicleId).orElseThrow();
@@ -355,6 +360,7 @@ class Restocking implements JobHandler {
             events.publishEvent(new VehicleChanged(vehicle.userId(), vehicleId));
         });
         personnel.crewWaiting(known.buildingId());
-        return null;
+        // Die Reparatur beginnt mit der Ankunft. Ging dort etwas schief, holt dieser Job es nach.
+        return driving ? Sql.now().plus(LOOK) : null;
     }
 }

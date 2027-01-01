@@ -20,7 +20,7 @@ const seats = (v: Vehicle) => passengerSeats(fittedType(game.vehicleType.get(v.t
 const byName = (a: string, b: string) => a.localeCompare(b, 'de', { numeric: true })
 const targets = computed(() => moveTargets(props.building, [...game.buildings.values()], game.buildingType, game.me?.id).sort((a, b) => byName(a.name, b.name)))
 const vehicles = computed(() => [...game.vehicles.values()]
-  .filter((v) => v.buildingId === props.building.id && isHome(v) && !v.outOfService && !v.refitUntil && seats(v) > 0)
+  .filter((v) => v.buildingId === props.building.id && isHome(v) && !v.outOfService && !v.refitUntil && !v.restock?.until && seats(v) > 0)
   .sort((a, b) => byName(a.callsign, b.callsign)))
 const picked = computed(() => vehicles.value.find((v) => v.id === vehicle.value))
 const goal = computed(() => targets.value.find((b) => b.id === target.value))
