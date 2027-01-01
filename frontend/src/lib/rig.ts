@@ -8,6 +8,8 @@ import type { EquipmentLook, EquipmentType, Org, Picture, Vehicle, VehicleLook }
 export interface RigParts {
   icon?: string
   org: Org
+  /** Luftfahrzeug, es hat kein Blaulicht. */
+  air?: boolean
   look?: VehicleLook
   trailer?: { key: string; look?: EquipmentLook }
   container?: { key: string; look?: EquipmentLook }
@@ -67,7 +69,7 @@ export function rigOf(parts: RigParts): Rig {
   const side = look && !look.top ? look.side : undefined
   const upright = !!side || (!look && !!uploadedIcon(icon))
   const rig: Rig = {
-    html: look ? packVehicleIcon(look, load) : vehicleIcon(icon, org, load),
+    html: look ? packVehicleIcon(look, load, parts.air) : vehicleIcon(icon, org, load),
     upright, middle: MIDDLE, axle: AXLE, loads: !!load, right: side?.right,
   }
   const drawn = (trailer ?? parts.container)?.look

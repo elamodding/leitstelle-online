@@ -77,7 +77,7 @@ function copy() {
 
 /* Probeflug */
 const marker = useTemplateRef<HTMLElement>('marker')
-const rig = computed(() => rigOf({ look: { [props.view]: picture.value } as VehicleLook, icon: props.type.icon, org: props.type.org }))
+const rig = computed(() => rigOf({ look: { [props.view]: picture.value } as VehicleLook, icon: props.type.icon, org: props.type.org, air: !!props.type.capabilities.air }))
 let frame = 0
 let last = 0
 let way = 0

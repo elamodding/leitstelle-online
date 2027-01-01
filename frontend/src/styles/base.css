@@ -265,6 +265,13 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
 .marker-vehicle.flying .beacon { top: 6px; left: 2px; display: block; width: 9px; height: 9px; background: radial-gradient(circle, #ff5a50 0 30%, rgb(255 40 30 / 50%) 50%, transparent 72%); animation: none; opacity: 1; }
 .marker-vehicle.flying .beacon + .beacon { left: 15px; background: radial-gradient(circle, #4dff88 0 30%, rgb(30 220 90 / 50%) 50%, transparent 72%); }
 .marker-vehicle.flying .strobe { display: block; animation: strobe 1.3s steps(1) infinite; }
+/* Dieselben Lichter auf eigenen Bildern aus einem Grafikpack. */
+.air-light { position: absolute; left: 50%; top: 50%; display: none; width: 9px; height: 9px; translate: -50% -50%; border-radius: 50%; background: radial-gradient(circle, #ff5a50 0 30%, rgb(255 40 30 / 50%) 50%, transparent 72%); pointer-events: none; }
+.air-light.green, .mirrored .air-light.red { background: radial-gradient(circle, #4dff88 0 30%, rgb(30 220 90 / 50%) 50%, transparent 72%); }
+.mirrored .air-light.green { background: radial-gradient(circle, #ff5a50 0 30%, rgb(255 40 30 / 50%) 50%, transparent 72%); }
+.air-light.flash { width: 14px; height: 14px; background: radial-gradient(circle, #fff 0 22%, rgb(255 255 255 / 55%) 45%, transparent 70%); }
+.flying .air-light { display: block; }
+.flying .air-light.flash { animation: strobe 1.3s steps(1) infinite; }
 .marker-vehicle.emergency .lamps circle { fill: #7cc4ff; stroke: #1c7dff; stroke-width: 1.4; animation: blue-light 0.9s steps(1) infinite; }
 .marker-vehicle.emergency .lamps circle + circle { animation-delay: -0.45s; }
 .marker-vehicle .brake-lights { stroke: #ff3b30; stroke-width: 1.6; opacity: 0; }
@@ -276,7 +283,7 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
 @media (prefers-reduced-motion: reduce) {
   .marker-vehicle.emergency .lamps circle, .marker-vehicle.emergency .beacon { animation: none; }
   .marker-vehicle.emergency .beacon { opacity: 0.6; }
-  .marker-vehicle.flying .strobe { display: none; }
+  .marker-vehicle.flying .strobe, .flying .air-light.flash { display: none; }
 }
 .marker-call { background: var(--org); color: #fff; animation: ring 1.2s ease-in-out infinite; }
 @keyframes ring { 50% { box-shadow: 0 0 0 7px rgb(227 18 27 / 45%); } }

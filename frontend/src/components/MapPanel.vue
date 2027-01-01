@@ -600,7 +600,7 @@ function syncVehicles() {
     const pack = game.looks.vehicle(vehicle.userId, vehicle.buildingId, type?.key)
     const org = type?.org ?? 'fire'
     const equipment = partsOf(vehicle, game.equipmentType, (key) => game.looks.equipment(vehicle.userId, vehicle.buildingId, key))
-    const rig = rigOf({ look: pack, icon: type?.icon, org, ...equipment })
+    const rig = rigOf({ look: pack, icon: type?.icon, org, air: !!type?.capabilities.air, ...equipment })
     const marker: VehicleMarker = L.marker([vehicle.lat, vehicle.lon], {
       icon: icon(rig.html, 'marker-vehicle', 26),
       title: vehicle.callsign,

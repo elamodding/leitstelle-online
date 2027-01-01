@@ -14,7 +14,7 @@ Stand 2027-01-01.
 - **Disponenten übernehmen das:** Unter „Wachen“ → „Leitstellen“ gibt es bei den Regeln den neuen Haken „Leere Wachen mit einem Fahrzeug aus der Nachbarschaft besetzen“. Er gilt, während sie für dich alarmieren, und für die Wachen ihrer Leitstelle. Ab Werk ist er aus
 - **Gebietsabdeckung zeigt es mit:** Auf der Karte zählt ein Fahrzeug, das eine leere Wache besetzt, von dort aus. Du siehst also sofort, ob die Lücke geschlossen ist
 - **Zu viele Hinweise?** „Nicht jetzt“ blendet einen Vorschlag aus, bis die Wache wieder einmal leer wird. In den Einstellungen schaltest du sie mit „Leere Wachen melden“ auf deinem Gerät ganz ab
-- **Hubschrauber ohne Blaulicht:** Auf der Karte tragen sie im Flug jetzt Lichter wie echte Luftfahrzeuge: links rot, rechts grün, dazu ein kurzer weißer Blitz am Heck. Eigene Leuchten in Grafikpacks bleiben, wie du sie eingestellt hast
+- **Hubschrauber ohne Blaulicht:** Auf der Karte tragen sie im Flug jetzt Lichter wie echte Luftfahrzeuge: links rot, rechts grün, dazu ein kurzer weißer Blitz am Heck. Das gilt auch für Bilder aus Grafikpacks: Blaulicht an Hubschraubern bleibt aus, andere Farben und Leuchten mit „immer“ oder „nachts“ bleiben, wie du sie eingestellt hast. Ohne eigene Leuchten kommen die neuen Lichter von selbst dazu
 
 ## 0.136.0
 
