@@ -1387,7 +1387,7 @@ sieht die Kanäle des Teams. Aus den Einstellungen entfernte Kanäle und Rollen 
 | Überblick | Mitglieder, Verzögerung, Nachricht als Bot schreiben, Eingriffe der Moderation, verknüpfte Konten |
 | Kanäle und Texte | Bereiche und Kanäle, Muster für deren Namen, Themen und Zahl der Tickets, alle Texte |
 | Rollen und Rechte | Namen und Farben der Rollen, Rollen zur Wahl, Rechte für alle Mitglieder und für die Teamränge: Leitung und Admins, Moderatoren, übrige Ränge mit Ticketrecht |
-| Aussehen | Name, Beschreibung, Bild, Banner und Schutz des Servers, Name und Profil des Bots, Farbe und Titelbilder der Nachrichten |
+| Aussehen | Name, Beschreibung, Servereigenschaften, Bild, Banner und Schutz des Servers, Emojis und Sticker des Spiels hochladen und ihr Stand, Name und Profil des Bots, Farbe und Titelbilder der Nachrichten |
 | Verknüpfen und Begrüßen | Verknüpfung und ob sie Pflicht ist, Tickets aus dem Spiel, Begrüßung im Kanal und per Direktnachricht |
 | Leben und Spiele | eigene Sprachkanäle, Stufen und ihre Rollen, Tagesquiz, Blitzalarm, Wochenbeste, Adresse des Spiels und Zahlen ganz oben in der Kanalliste, Vorschläge, Umfragen, Kanal mit allen Creator-Codes, Kanal mit allen Links zum Spiel und eigenen Links dazu |
 | Gewinnspiele | Gewinnspiel mit Credits oder Booster starten und absagen, frühere mit ihren Gewinnern |
@@ -1397,8 +1397,18 @@ sieht die Kanäle des Teams. Aus den Einstellungen entfernte Kanäle und Rollen 
 | Moderation | Grenzen für Spam, Links, Wörter, Folgen bei mehreren Verstößen |
 
 Manches erlaubt Discord erst unter Bedingungen. Der Ablauf nennt dann den Grund: Das Bild hinter der Einladung braucht Boost-Stufe 1, das Banner
-Stufe 2, die Beschreibung eine eingeschaltete Community-Funktion. Die Rechte „Administrator“, „Rollen verwalten“ und „Kanäle verwalten“ gibt
+Stufe 2. Nimmt Discord die Beschreibung nicht an, schalte die Community-Funktion ein. Die Rechte „Administrator“, „Rollen verwalten“ und „Kanäle verwalten“ gibt
 der Bot niemandem außer sich selbst.
+
+**Emojis, Sticker und Serverprofil:** Der Bot bringt 250 Emojis (50 davon bewegt) und 29 Sticker mit und lädt sie selbst hoch, das Wichtigste zuerst. Er
+beginnt wenige Minuten nach dem Start und sieht danach jede Stunde nach, ob etwas fehlt. Den Stand siehst du unter „Aussehen“.
+
+- Eigene Emojis und Sticker des Servers bleiben unberührt. Gibt es schon ein Emoji mit demselben Namen, lässt der Bot seins weg
+- Sind alle Plätze belegt, wartet der Rest, bis welche frei werden
+- Löschst du eins auf Discord, kommt es nicht von selbst zurück. „Jetzt hochladen“ holt alle zurück
+- Schaltest du Emojis oder Sticker ab, lädt der Bot keine mehr hoch. Vorhandene löschst du bei Bedarf in Discord
+- Ist die Beschreibung des Servers, das Banner oder das Bild hinter der Einladung noch leer, füllt der Bot sie. Vorhandenes ersetzt er nur mit „Gestaltung und Rechte anwenden“
+- Die fünf Servereigenschaften versucht er ebenfalls einzutragen. Discord beschreibt dafür keinen Weg für Bots. Klappt es nicht, steht das dort, und du kopierst die fertigen Texte mit einem Klick und fügst sie in den Servereinstellungen unter „Serverprofil“ ein
 
 **Rolle des Bots:** Ist der Bot auf dem Server „Administrator“, legt er „Leitstellen-Bot“ mit diesem Recht an und gibt sie sich. Fehlt ihm das
 Recht, steht es unter „Bot und Aufbau“, dann lädst du ihn über den Knopf dort einmal neu ein. Discord erlaubt einem Bot keine Rolle über seiner

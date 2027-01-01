@@ -1,11 +1,15 @@
 package de.leitstellelive.discord;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import de.leitstellelive.core.ApiException;
 import de.leitstellelive.discord.DiscordSettings.Look;
 import de.leitstellelive.discord.DiscordSettings.Options;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
 import net.dv8tion.jda.api.Permission;
@@ -19,18 +23,24 @@ import net.dv8tion.jda.api.exceptions.ErrorResponseException;
 final class DiscordLook {
 
     /** Direkter Aufruf für das, was die Bibliothek nicht kann. */
-    interface Patch {
-        void send(String path, Map<String, ?> body);
+    interface Wire {
+        /** @param body {@code null} ohne */
+        JsonNode call(String method, String path, Map<String, ?> body);
     }
 
-    private final Patch patch;
+    private final Wire wire;
 
-    DiscordLook(Patch patch) {
-        this.patch = patch;
+    DiscordLook(Wire wire) {
+        this.wire = wire;
     }
 
     static byte[] image(String name) {
-        try (InputStream in = DiscordLook.class.getResourceAsStream("/discord/" + name + ".png")) {
+        return bytes(name + ".png");
+    }
+
+    /** @param file Pfad unter {@code discord/} */
+    static byte[] bytes(String file) {
+        try (InputStream in = DiscordLook.class.getResourceAsStream("/discord/" + file)) {
             return in.readAllBytes();
         } catch (IOException e) {
             throw new UncheckedIOException(e);
@@ -65,12 +75,10 @@ final class DiscordLook {
                     .setAfkTimeout(Guild.Timeout.fromKey(look.afkMinutes() * 60)).complete());
         }
         if (!look.description().isBlank()) {
-            if (guild.getFeatures().contains("COMMUNITY")) {
-                attempt("Beschreibung des Servers", log,
-                        () -> patch.send("/guilds/" + guild.getId(), Map.of("description", look.description())));
-            } else {
-                log.accept("Die Beschreibung bleibt aus. Discord zeigt sie nur bei Servern, auf denen die Community-Funktion an ist");
-            }
+            log.accept(describe(guild, look));
+        }
+        if (!look.traits().stream().allMatch(String::isBlank)) {
+            log.accept(traits(guild, look, true));
         }
         if (look.banner()) {
             image(guild, "BANNER", "Banner", "Boost-Stufe 2", log, () -> guild.getManager().setBanner(Icon.from(image("server"), Icon.IconType.PNG)).complete());
@@ -82,6 +90,88 @@ final class DiscordLook {
             attempt("Name des Servers", log, () -> guild.getManager().setName(look.name()).complete());
         }
     }
+
+    /** Füllt beim Abgleich nur, was noch leer ist. Was das Team in Discord selbst eingetragen hat, bleibt. */
+    List<String> fill(Guild guild, Look look) {
+        List<String> notes = new ArrayList<>();
+        if (!look.on()) {
+            return notes;
+        }
+        if (!guild.getSelfMember().hasPermission(Permission.MANAGE_SERVER)) {
+            notes.add("Dem Bot fehlt das Recht „Server verwalten“, lade ihn über den Einladungslink noch einmal ein");
+            return notes;
+        }
+        if (!look.description().isBlank() && (guild.getDescription() == null || guild.getDescription().isBlank())) {
+            notes.add(describe(guild, look));
+        }
+        if (!look.traits().stream().allMatch(String::isBlank)) {
+            notes.add(traits(guild, look, false));
+        }
+        if (look.banner() && guild.getFeatures().contains("BANNER") && guild.getBannerId() == null) {
+            attempt("Banner", notes::add, () -> guild.getManager().setBanner(Icon.from(image("server"), Icon.IconType.PNG)).complete());
+        }
+        if (look.banner() && guild.getFeatures().contains("INVITE_SPLASH") && guild.getSplashId() == null) {
+            attempt("Bild hinter der Einladung", notes::add, () -> guild.getManager().setSplash(Icon.from(image("server"), Icon.IconType.PNG)).complete());
+        }
+        return notes;
+    }
+
+    private String describe(Guild guild, Look look) {
+        try {
+            JsonNode answer = wire.call("PATCH", "/guilds/" + guild.getId(), Map.of("description", look.description()));
+            // Manche Felder nimmt Discord an, ohne sie zu übernehmen.
+            return answer.isObject() && !answer.path("description").asText().equals(look.description())
+                    ? "Die Beschreibung hat Discord nicht übernommen. Schalte in den Servereinstellungen die Community-Funktion ein oder trage sie dort selbst ein"
+                    : "Beschreibung des Servers gesetzt";
+        } catch (ApiException e) {
+            return "Beschreibung des Servers bleibt unverändert: " + e.getMessage();
+        }
+    }
+
+    /**
+     * Eigenschaften im Serverprofil. Discord beschreibt diesen Weg für Bots nicht, deshalb zählt nur, was danach wirklich dort steht.
+     *
+     * @param replace auch vorhandene ersetzen
+     */
+    private String traits(Guild guild, Look look, boolean replace) {
+        String path = "/guilds/" + guild.getId() + "/profile";
+        List<Map<String, Object>> wanted = new ArrayList<>();
+        for (String line : look.traits().stream().filter(l -> !l.isBlank()).toList()) {
+            String[] parts = line.strip().split("\\s+", 2);
+            Map<String, Object> trait = new HashMap<>();
+            trait.put("emoji_id", null);
+            trait.put("emoji_name", parts[0]);
+            trait.put("emoji_animated", false);
+            trait.put("label", parts[1]);
+            trait.put("position", wanted.size());
+            wanted.add(trait);
+        }
+        try {
+            List<String> now = labels(wire.call("GET", path, null));
+            List<String> labels = wanted.stream().map(t -> (String) t.get("label")).toList();
+            if (now.equals(labels)) {
+                return "Eigenschaften des Servers stehen schon da";
+            }
+            if (!now.isEmpty() && !replace) {
+                return "Auf dem Server stehen andere Eigenschaften, sie bleiben. „Gestaltung und Rechte anwenden“ ersetzt sie durch die hier eingetragenen";
+            }
+            wire.call("PATCH", path, Map.of("traits", wanted));
+            if (labels(wire.call("GET", path, null)).equals(labels)) {
+                return "Eigenschaften des Servers gesetzt";
+            }
+        } catch (ApiException e) {
+            return BY_HAND + " (" + e.getMessage() + ")";
+        }
+        return BY_HAND;
+    }
+
+    private static List<String> labels(JsonNode profile) {
+        List<String> result = new ArrayList<>();
+        profile.path("traits").forEach(t -> result.add(t.path("label").asText()));
+        return result;
+    }
+
+    private static final String BY_HAND = "Eigenschaften lässt Discord den Bot nicht eintragen. Trage sie in den Servereinstellungen unter „Serverprofil“ von Hand ein";
 
     private static void image(Guild guild, String feature, String what, String need, Consumer<String> log, Runnable change) {
         if (guild.getFeatures().contains(feature)) {

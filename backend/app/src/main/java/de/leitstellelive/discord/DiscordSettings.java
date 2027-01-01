@@ -45,9 +45,12 @@ public class DiscordSettings {
      * @param filter        {@code OFF}, {@code NO_ROLE} oder {@code ALL}
      * @param afkMinutes    0 = kein Kanal für Abwesende
      * @param activity      steht unter dem Namen des Bots hinter „Hört“
+     * @param traits        Eigenschaften im Serverprofil, je Zeile Emoji, Leerzeichen und Text
+     * @param emojis        der Bot lädt seine Emojis hoch, siehe {@link DiscordArt}
      */
     public record Look(boolean on, String name, String description, boolean icon, boolean banner, String verification,
-                       String notifications, String filter, int afkMinutes, String botName, String botText, String activity) {
+                       String notifications, String filter, int afkMinutes, String botName, String botText, String activity,
+                       List<String> traits, boolean emojis, boolean stickers) {
     }
 
     /**
@@ -383,6 +386,8 @@ public class DiscordSettings {
         require(look.description.length() <= 300, "Die Beschreibung des Servers hat höchstens 300 Zeichen.");
         require(look.botName.length() <= 32, "Der Name des Bots hat höchstens 32 Zeichen.");
         require(look.botText.length() <= 400, "Der Text im Profil des Bots hat höchstens 400 Zeichen.");
+        require(look.traits.size() <= 5 && look.traits.stream().allMatch(t -> t != null && (t.isBlank() || t.strip().matches("[^\\s\\p{Alnum}<:]\\S{0,20}\\s+\\S.{0,23}"))),
+                "Im Serverprofil stehen höchstens 5 Eigenschaften, je mit Emoji, Leerzeichen und bis zu 24 Zeichen Text.");
         require(look.activity.length() <= 100, "Die Aktivität hat höchstens 100 Zeichen.");
         require(List.of("NONE", "LOW", "MEDIUM", "HIGH", "VERY_HIGH").contains(look.verification)
                 && List.of("ALL_MESSAGES", "MENTIONS_ONLY").contains(look.notifications)
@@ -469,7 +474,8 @@ public class DiscordSettings {
     public void forget(long guild) {
         db.sql("DELETE FROM discord_alliances WHERE guild_id = :guild").param("guild", guild).update();
         db.sql("DELETE FROM discord_alliance_members").update();
-        db.sql("DELETE FROM discord_objects WHERE guild_id = :guild").param("guild", guild).update();
+        // Emojis und Sticker bleiben beim Leeren auf dem Server, also auch die Erinnerung, was das Team davon gelöscht hat.
+        db.sql("DELETE FROM discord_objects WHERE guild_id = :guild AND key NOT LIKE 'emoji:%' AND key NOT LIKE 'sticker:%'").param("guild", guild).update();
         db.sql("UPDATE discord_tickets SET closed_at = now(), closed_by = 'Server neu aufgebaut' WHERE guild_id = :guild "
                 + "AND closed_at IS NULL").param("guild", guild).update();
         // Offene Aufgaben und Abwesenheiten schreibt der Bot in die neuen Kanäle.

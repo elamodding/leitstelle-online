@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.148.0
+
+Unser Discord bekommt 250 eigene Emojis und 29 Sticker rund um Leitstelle-Live.
+
+Stand 2027-01-01.
+
+### Für Spieler
+
+- **250 eigene Emojis auf Discord:** Auf unserem Discord gibt es jetzt Emojis passend zum Spiel, zum Beispiel einen Feuerwehrhund in vielen Stimmungen, Einsatzfahrzeuge und Zeichen für Feuerwehr, Rettungsdienst, Polizei und THW. 50 davon bewegen sich, die bewegten kannst du wie überall auf Discord nur mit Nitro selbst verschicken. Du findest sie in der Emoji-Auswahl unter dem Namen unseres Servers. Discord nimmt so viele Emojis nur nach und nach an, in den ersten Stunden werden es deshalb laufend mehr
+- **29 Sticker:** Für größere Auftritte im Chat gibt es dazu Sticker wie „Moin“, „Danke“, „Verstanden“ und „Alarm“. Ein Klick auf das Sticker-Symbol neben dem Textfeld zeigt sie dir
+
+### Für das Team
+
+- **Emojis und Sticker verwalten:** Im Admin-Bereich bei Discord unter „Aussehen“ seht ihr, wie viele schon hochgeladen sind, und könnt beides abschalten. Löscht ihr ein Emoji auf Discord, bleibt es weg, bis jemand „Jetzt hochladen“ drückt. Eure eigenen Emojis bleiben, wie sie sind
+- **Beschreibung und Servereigenschaften:** Der Bot trägt die Beschreibung des Servers selbst ein, wenn sie noch leer ist. Auch fünf Servereigenschaften mit Emoji sind vorbereitet. Lässt Discord den Bot sie nicht eintragen, steht das unter „Aussehen“, und ihr kopiert die fertigen Texte dort mit einem Klick
+
 ## 0.147.0
 
 Chemieparks und große Flüsse wie die Elbe sind jetzt eigene Einsatzorte, und rund um Marl warten vier neue Großlagen.

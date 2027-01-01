@@ -105,7 +105,10 @@
     "afkMinutes": 15,
     "botName": "Leitstelle",
     "botText": "🚨 Der Funkbot der Leitstelle. Tickets, Moderation und alles Neue aus dem Spiel.",
-    "activity": "den Funk"
+    "activity": "den Funk",
+    "traits": ["🚒 Blaulicht-Browserspiel", "🗺️ Echte Straßen", "🤝 Gemeinsam im Verbund", "🎁 Exklusive Wochencodes", "💬 Aktive Community"],
+    "emojis": true,
+    "stickers": true
   },
   "link": {
     "on": true,
