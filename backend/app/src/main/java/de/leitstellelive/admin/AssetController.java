@@ -340,7 +340,7 @@ public class AssetController {
                                       @Valid @RequestBody TeachRequest body) {
         Account account = manage(admin, id);
         List<String> trainings = body.trainings.stream().sorted().toList();
-        int count = trainings.stream().mapToInt(t -> personnel.teach(id, t, body.ids)).sum();
+        int count = personnel.teach(id, trainings, body.ids);
         audit.log(admin, "Ausbildung vergeben", PlayerController.target(account),
                 Map.of("trainings", trainings, "count", count));
         return Map.of("count", count);

@@ -10,7 +10,7 @@ import { canFollow, lackText, needRows, suggest } from '@/lib/needs'
 import { chooseVehicles, describePreset } from '@/lib/aao'
 import { missionDesk, type MissionDesk } from '@/lib/deck'
 import type { AaoPreset, PlayerSettings, TravelTime, Vehicle } from '@/lib/types'
-import { airlineMeters, availability, DISTANCES, inRange, inReach, partnersOf, type Availability } from '@/lib/vehicles'
+import { airlineMeters, ALL, availability, DISTANCES, inRange, inReach, partnersOf, type Availability } from '@/lib/vehicles'
 import { useMissionList } from '@/missionList'
 import AaoBar, { type AaoPreview } from './AaoBar.vue'
 import AlarmTray from './AlarmTray.vue'
@@ -201,7 +201,7 @@ function chooseSuitable() {
   const { settings } = game.me
   // Ohne Fahrzeiten kommt jedes freie Fahrzeug infrage, nur nicht nach Entfernung geordnet.
   const seconds = (v: Vehicle) => times.value.get(v.id)?.seconds ?? 0
-  const suitable = (state: Availability) => candidates.value.filter((v) => !v.reserve && availability(v, props.id) === state && (timesFailed.value || times.value.has(v.id)) && inRange(game.typeOf(v), times.value.get(v.id), settings))
+  const suitable = (state: Availability) => candidates.value.filter((v) => !v.reserve && availability(v, props.id) === state && (state === 'busy' || timesFailed.value || times.value.has(v.id) && inRange(game.typeOf(v), times.value.get(v.id), settings)))
   add(suggest(mission.value, chosen.value, suitable('free').sort((a, b) => seconds(a) - seconds(b) || a.id - b.id), game))
   const rest = () => needRows(mission.value!, chosen.value, game).filter((r) => r.missing > 0)
   let later = ''
@@ -216,8 +216,10 @@ function chooseSuitable() {
       const work = now?.workEndsAt ? Math.max(0, Date.parse(now.workEndsAt) - game.now) : (now?.workRemainingMs ?? 0) / (now?.workSpeed || 1)
       return work / 1000 + airlineMeters(lastStop(v)!, { lat, lon }) / 15
     }
+    // Auch die eigene Höchstentfernung zählt ab dem letzten Einsatz, die Straße ist etwa 1,3-mal so lang wie die Luftlinie.
+    const reach = Math.min(roadLimit.value, settings.maxDistanceKm >= ALL ? Infinity : settings.maxDistanceKm / 1.3)
     const rank = new Map(suitable('busy').filter((v) => v.nextMissionIds.length < game.limits.followUps && canFollow(v, props.id, game.missions, game.vehicles)
-      && inReach(game.typeOf(v), lastStop(v)!, { lat, lon }, roadLimit.value)).map((v) => [v, ready(v)]))
+      && inReach(game.typeOf(v), lastStop(v)!, { lat, lon }, reach)).map((v) => [v, ready(v)]))
     const more = suggest(mission.value, chosen.value, [...rank.keys()]
       .sort((a, b) => a.nextMissionIds.length - b.nextMissionIds.length || rank.get(a)! - rank.get(b)! || a.id - b.id), game)
     if (more.length) {

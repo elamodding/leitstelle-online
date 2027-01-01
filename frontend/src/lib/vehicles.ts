@@ -3,7 +3,7 @@ import type { Mission, PlayerSettings, Training, TravelTime, Vehicle, VehicleTyp
 
 export const DISTANCES = [1, 5, 10, 20, 40, 50, 100, 200, 250]
 /** Der letzte Wert zeigt alle Fahrzeuge im erlaubten Umkreis, auch wenn die Straße dorthin länger ist. */
-const ALL = DISTANCES[DISTANCES.length - 1]!
+export const ALL = DISTANCES[DISTANCES.length - 1]!
 
 export interface VehicleTab {
   key: string

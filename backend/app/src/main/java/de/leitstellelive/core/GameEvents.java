@@ -309,6 +309,10 @@ public final class GameEvents {
     public record FriendsChanged(long userId, String request) {
     }
 
+    /** Zwei Spieler sind keine Freunde mehr. */
+    public record FriendshipEnded(Set<Long> userIds) {
+    }
+
     /** Neue Nachricht oder neuer Stand in einem Ticket, an dem der Spieler teilnimmt. */
     public record TicketChanged(long userId, long ticketId) {
     }

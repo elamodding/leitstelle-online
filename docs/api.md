@@ -2364,7 +2364,7 @@ Ohne Bezahlung. Bei Verbundsgebäuden gilt `ALLIANCES_EDIT` statt `PLAYERS_EDIT`
 | `PUT /vehicles/{id}/station` | `{ "buildingId" }` |
 | `DELETE /vehicles/{id}` | nur auf der Wache |
 | `POST /personnel` | `{ "buildingId", "count": 1, "trainings": [ ] }` (1 bis 50) |
-| `POST /players/{id}/trainings` | `{ "training", "ids": [ ] }`, ohne `ids` alle passenden; Antwort `{ "count" }` |
+| `POST /players/{id}/trainings` | `{ "trainings": [ ], "ids": [ ] }`, ohne `ids` alle passenden; Antwort `{ "count" }` mit der Zahl neu vergebener Ausbildungen |
 | `POST /players/{id}/courses/finish` | laufende Lehrgänge beenden, Antwort `{ "count" }` |
 
 ### Verbünde

@@ -197,6 +197,10 @@ public class AaoService {
 
     /** Gleichzeitige Änderungen eines Spielers laufen nacheinander, damit Höchstzahl und Tasten stimmen. */
     void lock(long userId) {
+        lock(db, userId);
+    }
+
+    static void lock(JdbcClient db, long userId) {
         db.sql("SELECT pg_advisory_xact_lock(hashtext('aao'), :user::int)").param("user", userId)
                 .query((rs, i) -> 0).single();
     }

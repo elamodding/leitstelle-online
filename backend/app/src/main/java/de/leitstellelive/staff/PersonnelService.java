@@ -20,6 +20,7 @@ import de.leitstellelive.staff.PersonnelRepository.Member;
 import de.leitstellelive.vehicles.VehicleRepository.Vehicle;
 import de.leitstellelive.vehicles.VehicleRepository;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -242,7 +243,7 @@ public class PersonnelService implements ApplicationRunner {
     @Transactional
     public int teachSelf(long userId, String training, Set<Long> ids) {
         requireSocial(userId);
-        return teach(userId, training, ids);
+        return teach(userId, List.of(training), ids);
     }
 
     private void requireSocial(long userId) {
@@ -269,39 +270,54 @@ public class PersonnelService implements ApplicationRunner {
     }
 
     /**
-     * Gibt Personal ohne Lehrgang eine Ausbildung (Admin-Bereich). Wer sie hat oder gerade erwirbt, bleibt unverändert.
+     * Gibt Personal ohne Lehrgang Ausbildungen (Admin-Bereich). Wer eine hat oder gerade erwirbt, behält sie.
      *
      * @param ids nur diese Personen, {@code null} für alle, die sie brauchen können
-     * @return Zahl der neu Ausgebildeten
+     * @return Zahl der neu vergebenen Ausbildungen
      */
     @Transactional
-    public int teach(long userId, String training, Set<Long> ids) {
-        Catalog.Training wanted = catalog.trainings().stream().filter(t -> t.key().equals(training)).findFirst()
-                .orElseThrow(() -> ApiException.badRequest("Unbekannter Lehrgang."));
+    public int teach(long userId, Collection<String> trainings, Set<Long> ids) {
+        List<Catalog.Training> wanted = catalog.trainings().stream().filter(t -> trainings.contains(t.key())).toList();
+        if (wanted.size() < Set.copyOf(trainings).size()) {
+            throw ApiException.badRequest("Unbekannter Lehrgang.");
+        }
+        Set<Long> homes = ids == null ? null : personnel.homesOf(ids);
         int count = 0;
         for (Building listed : buildings.ofUser(userId)) {
-            if (!catalog.isUseful(wanted, catalog.buildingType(listed.typeId()))
-                    || ids != null && personnel.ofBuilding(listed.id()).stream().noneMatch(m -> ids.contains(m.id()))) {
+            if (homes != null && !homes.contains(listed.id())) {
+                continue;
+            }
+            List<String> useful = wanted.stream().filter(t -> catalog.isUseful(t, catalog.buildingType(listed.typeId())))
+                    .map(Catalog.Training::key).toList();
+            if (useful.isEmpty()) {
                 continue;
             }
             buildings.lock(listed.id());
             List<Member> members = personnel.ofBuilding(listed.id()).stream()
-                    .filter(m -> (ids == null || ids.contains(m.id())) && !m.trainings().contains(training)
-                            && !training.equals(m.course())).toList();
+                    .filter(m -> (ids == null || ids.contains(m.id())) && useful.stream().anyMatch(t -> lacks(m, t))).toList();
             if (members.isEmpty()) {
                 continue;
             }
             // Erst die Fahrzeuge, dann die Leute sperren, wie bei der Rückkehr eines Fahrzeugs.
             vehicles.ofBuilding(listed.id()).stream().map(Vehicle::id).sorted().forEach(vehicles::lock);
-            personnel.addTraining(members.stream().map(Member::id).toList(), training);
+            for (String training : useful) {
+                List<Long> learners = members.stream().filter(m -> lacks(m, training)).map(Member::id).toList();
+                if (!learners.isEmpty()) {
+                    personnel.addTraining(learners, training);
+                    count += learners.size();
+                }
+            }
             // Unterwegs bleibt die Besatzung, wie sie ist, der Abgleich folgt dann bei der Rückkehr.
             members.stream().map(Member::vehicleId).filter(Objects::nonNull).distinct().sorted().forEach(this::refresh);
             refreshVolunteers(listed.id());
             crewWaiting(listed.id());
             events.publishEvent(new BuildingChanged(userId, listed.id()));
-            count += members.size();
         }
         return count;
+    }
+
+    private static boolean lacks(Member member, String training) {
+        return !member.trainings().contains(training) && !training.equals(member.course());
     }
 
     private void requireTrainings(Building building, List<String> trainings) {

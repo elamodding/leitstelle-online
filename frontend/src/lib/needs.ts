@@ -91,7 +91,8 @@ export function canFollow(vehicle: Vehicle, missionId: number, missions: Readonl
     known.set(id, false)
     const mission = missions.get(id)
     // Von Fahrzeugen anderer Mitglieder ist nicht bekannt, was sie davor noch tun.
-    const result = !!mission && !lacking(mission).length && mission.queued.every((q) => {
+    // Ein Notruf kann sich vor Ort noch als größer erweisen.
+    const result = !!mission && !mission.call && !lacking(mission).length && mission.queued.every((q) => {
       const v = vehicles.get(q.id)
       return !v || [v.missionId, ...v.nextMissionIds.slice(0, v.nextMissionIds.indexOf(id))].every(ends)
     })

@@ -86,6 +86,7 @@ describe('canFollow', () => {
   it('leaves vehicles where something is missing', () => {
     expect(follows(at(1, 10), [[10, short]])).toBe(false)
     expect(follows(at(1, 10, 11), [[10, idle], [11, short]])).toBe(false)
+    expect(follows(at(1, 10), [[10, { ...idle, call: {} as Mission['call'] }]])).toBe(false)
   })
   it('never lets two missions wait for each other', () => {
     expect(follows(at(1, 10), [[10, waiting]], at(5, 99, 10))).toBe(false)

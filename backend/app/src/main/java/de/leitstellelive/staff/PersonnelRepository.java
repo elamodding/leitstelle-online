@@ -11,6 +11,7 @@ import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
@@ -68,6 +69,12 @@ public class PersonnelRepository {
     List<Member> ofBuilding(long buildingId) {
         return db.sql(SELECT + "WHERE p.building_id = :id ORDER BY p.id").param("id", buildingId)
                 .query(this::map).list();
+    }
+
+    /** Die Wachen dieser Leute. */
+    Set<Long> homesOf(Collection<Long> ids) {
+        return ids.isEmpty() ? Set.of() : Set.copyOf(db.sql("SELECT DISTINCT building_id FROM personnel WHERE id IN (:ids)")
+                .param("ids", ids).query(Long.class).list());
     }
 
     List<Member> ofBuildings(Collection<Long> buildingIds) {

@@ -7,7 +7,7 @@ import de.leitstellelive.aao.AaoService.Preset;
 import de.leitstellelive.core.ApiException;
 import de.leitstellelive.core.GameEvents.AaoChanged;
 import de.leitstellelive.core.GameEvents.AllianceMembersRemoved;
-import de.leitstellelive.core.GameEvents.FriendsChanged;
+import de.leitstellelive.core.GameEvents.FriendshipEnded;
 import de.leitstellelive.core.Json;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -132,8 +132,8 @@ public class AaoSharing {
     }
 
     @EventListener
-    void on(FriendsChanged e) {
-        detach(Set.of(e.userId()));
+    void on(FriendshipEnded e) {
+        detach(e.userIds());
     }
 
     /** Wer eine Vorlage nicht mehr sehen darf, behält seinen Stand als eigene. */
@@ -150,6 +150,7 @@ public class AaoSharing {
 
     /** Vor dem Löschen eines Kontos. @return wer seinen Vorlagen gefolgt ist */
     public static List<Long> release(JdbcClient db, long owner) {
+        AaoService.lock(db, owner);
         db.sql("SELECT c.id FROM aao_presets c JOIN aao_presets p ON p.id = c.source_id WHERE p.user_id = :owner ORDER BY c.id FOR UPDATE OF c")
                 .param("owner", owner).query(Long.class).list();
         return db.sql("UPDATE aao_presets c SET source_id = NULL FROM aao_presets p WHERE c.source_id = p.id AND p.user_id = :owner RETURNING c.user_id")
