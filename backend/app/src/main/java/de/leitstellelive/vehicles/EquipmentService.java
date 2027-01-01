@@ -1,6 +1,5 @@
 package de.leitstellelive.vehicles;
 
-import java.util.stream.Stream;
 import de.leitstellelive.buildings.BuildingService.Building;
 import de.leitstellelive.buildings.BuildingService.Equipment;
 import de.leitstellelive.buildings.BuildingService;
@@ -17,12 +16,16 @@ import de.leitstellelive.core.GameEvents.VehicleChanged;
 import de.leitstellelive.economy.EconomyService;
 import de.leitstellelive.economy.Prices;
 import de.leitstellelive.vehicles.VehicleRepository.Vehicle;
+import java.util.Collection;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.event.EventListener;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -254,6 +257,34 @@ public class EquipmentService {
         }
         events.publishEvent(new BuildingChanged(userId, building.id()));
         return buildings.find(building.id()).orElseThrow();
+    }
+
+    /**
+     * Legt auf einmal fest, was ein Fahrzeug mitnimmt: Abrollbehälter, Anhänger und Rollcontainer. Alles andere lädt es ab. Was noch auf einem
+     * anderen Fahrzeug der Wache steht, wechselt herüber. Geht ein Teil nicht, bleibt alles, wie es war.
+     */
+    @Transactional
+    public Building arrange(long userId, long vehicleId, Collection<Long> equipmentIds) {
+        long home = vehicles.find(vehicleId).filter(v -> v.userId() == userId).orElseThrow(() -> ApiException.notFound("Fahrzeug nicht gefunden.")).buildingId();
+        Building building = lockOwn(userId, home);
+        List<Equipment> wanted = equipmentIds.stream().distinct().map(id -> item(building, id))
+                .sorted(Comparator.comparing(e -> kind(e) == EquipmentKind.MODULE)).toList();
+        wanted.forEach(EquipmentService::requireNotDropped);
+        // Der Alarm sperrt aufsteigend, in anderer Reihenfolge könnten sich beide gegenseitig blockieren.
+        Map<Long, Vehicle> locked = new HashMap<>();
+        Stream.concat(Stream.of(vehicleId), wanted.stream().map(Equipment::vehicleId).filter(Objects::nonNull)).distinct().sorted()
+                .forEach(id -> locked.put(id, lockAtStation(id, building)));
+        building.equipment().stream().filter(e -> Objects.equals(e.vehicleId(), vehicleId)).forEach(e -> setVehicle(e.id(), null));
+        wanted.stream().filter(e -> e.vehicleId() != null && e.vehicleId() != vehicleId)
+                .forEach(e -> unload(buildings.find(home).orElseThrow(), e, locked.get(e.vehicleId())));
+        for (Equipment item : wanted) {
+            // Rollcontainer zuletzt, sie stehen auch auf dem Abrollbehälter.
+            requireFits(buildings.find(home).orElseThrow(), catalog.equipmentType(item.typeId()), locked.get(vehicleId));
+            setVehicle(item.id(), vehicleId);
+        }
+        events.publishEvent(new VehicleChanged(userId, vehicleId));
+        events.publishEvent(new BuildingChanged(userId, home));
+        return buildings.find(home).orElseThrow();
     }
 
     private Building lockHome(long userId, long equipmentId) {

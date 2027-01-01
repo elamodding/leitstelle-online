@@ -2,6 +2,11 @@
 
 Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 
+## 0.146.0
+
+- **Beladung im Alarmierungsmenü:** Zu den Regeln kommt nichts Neues dazu, es gelten dieselben wie beim Verladen im Fenster der Wache. Neu ist nur der Aufruf `PUT /api/v1/vehicles/{id}/equipment`
+- Eine Datenbankmigration gibt es nicht
+
 ## 0.145.0
 
 - **Discord-Rollen „Leitung“, „Moderation“ und „Support“ entfallen:** Der Bot gibt ihre Rechte und Kanäle an die Teamränge weiter und löscht die drei Rollen danach selbst. Das gilt auch für Kanäle, die du von Hand nur für eine dieser Rollen geöffnet hast. Die Namen und Rechte der Teamränge bleiben einstellbar

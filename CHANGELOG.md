@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.146.0
+
+Welcher Abrollbehälter, welcher Anhänger und welche Rollcontainer mitkommen, entscheidest du jetzt direkt im Alarmierungsmenü.
+
+Stand 2027-01-01.
+
+### Für Spieler
+
+- **Abrollbehälter beim Alarmieren wechseln:** Bei jedem Wechsellader, der auf der Wache steht, findest du im Alarmierungsmenü jetzt ein Auswahlfeld mit allen passenden Abrollbehältern der Wache. Brauchst du statt AB-Rüst schnell den AB-Atemschutz, wählst du ihn dort aus und alarmierst sofort. Der Umweg über das Fenster der Wache entfällt
+- **Anhänger an- und abhängen:** Fahrzeuge, die einen Anhänger ziehen können, haben dasselbe Feld für Anhänger. Mit „ohne“ fährt das Fahrzeug allein los
+- **Rollcontainer zusammenstellen:** Beim Gerätewagen Logistik und allen anderen Fahrzeugen mit Ladefläche siehst du die verladenen Rollcontainer einzeln. Ein Klick auf einen Container lädt ihn ab, über „dazuladen“ kommt ein weiterer dazu. Angeboten wird nur, was noch auf die Ladefläche passt
+- **Das Passende steht oben:** Was der Einsatz gerade braucht, steht in der Liste ganz vorn und ist mit „wird gebraucht“ markiert
+- **Vom Nachbarfahrzeug holen:** Steht ein Behälter noch auf einem anderen Fahrzeug derselben Wache, erkennst du das an dessen Funkrufnamen dahinter. Wählst du ihn trotzdem, wird er umgeladen, und das andere Fahrzeug bleibt ohne ihn zurück
+- **Rollcontainer auf einem Abrollbehälter:** Nimmst du einem Fahrzeug den Abrollbehälter, auf dem Rollcontainer stehen, bleiben die Container auf der Wache, wenn sie danach keinen Platz mehr haben. Das Spiel sagt dir dann Bescheid, und beim nächsten Behälter mit Ladefläche lädst du sie wieder dazu
+- **Gut zu wissen:** Wechseln geht nur, solange das Fahrzeug auf seiner Wache steht, und es kostet nichts. Die neue Beladung bleibt auch nach dem Einsatz auf dem Fahrzeug, bis du sie wieder änderst
+
 ## 0.145.0
 
 Auf unserem Discord kommt jetzt jeder aus dem Team in alle Teamkanäle, und die Rollenliste ist aufgeräumt.

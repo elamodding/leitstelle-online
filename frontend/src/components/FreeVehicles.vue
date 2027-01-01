@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useGame } from '@/game'
+import { isHome } from '@/lib/courses'
 import { droneChoice } from '@/lib/drone'
 import { formatWay } from '@/lib/format'
 import { pictureOf as packPicture } from '@/lib/graphics'
@@ -10,6 +11,7 @@ import type { Mission, TravelTime, Vehicle } from '@/lib/types'
 import { availability, inRange, neededTrainings, neededTypes, VEHICLE_TABS } from '@/lib/vehicles'
 import DroneSwitch from './DroneSwitch.vue'
 import FmsBadge from './FmsBadge.vue'
+import LoadSwitch from './LoadSwitch.vue'
 import SortBar from './SortBar.vue'
 import VehicleDrawing from './VehicleDrawing.vue'
 
@@ -77,6 +79,17 @@ const open = computed(() => lacking(props.mission))
 const helps = (v: Vehicle) => open.value.filter((r) => contribution(r, v, game) > 0).map((r) => r.label).join(', ')
 /** Anhänger, Abrollbehälter und Rollcontainer, die mit ausrücken. */
 const loaded = (v: Vehicle) => v.equipment.map((id) => game.equipmentType.get(id)?.shortName).filter(Boolean).join(', ')
+/** Fahrzeuge je Wache, die überhaupt etwas zu verladen hat. */
+const stationed = computed(() => {
+  const result = new Map<number, Vehicle[]>()
+  for (const v of game.vehicles.values()) {
+    if (!game.buildings.get(v.buildingId)?.equipment.length) continue
+    const list = result.get(v.buildingId)
+    if (list) list.push(v)
+    else result.set(v.buildingId, [v])
+  }
+  return result
+})
 /** Bild aus dem Grafikpack, sonst die Zeichnung der Fahrzeugart. */
 const pictureOf = (v: Vehicle) => packPicture(game.looks.vehicle(v.userId, v.buildingId, typeOf(v)?.key))
 const { sorted, sortBy, ariaSort } = useSorting(
@@ -134,7 +147,8 @@ const farthest = computed(() => Math.max(1, ...rows.value.map((v) => props.times
             <span class="name"><FmsBadge :status="vehicle.status" /> <b>{{ typeOf(vehicle)?.shortName }}</b> {{ vehicle.callsign }}<span v-if="needed(vehicle) && !group.title" class="tag">passt</span><span v-if="vehicle.reserve" class="tag" title="Fährt nur, wenn du es selbst auswählst">Reserve</span></span>
             <span class="station">{{ station(vehicle) }}</span>
             <span v-if="helps(vehicle)" class="helps">bringt mit: {{ helps(vehicle) }}</span>
-            <span v-if="loaded(vehicle)">mit {{ loaded(vehicle) }}</span>
+            <LoadSwitch v-if="isHome(vehicle) && tab !== BUSY_TAB && stationed.has(vehicle.buildingId)" :vehicle="vehicle" :needed="equipment" :stationed="stationed.get(vehicle.buildingId)!" />
+            <span v-else-if="loaded(vehicle)">mit {{ loaded(vehicle) }}</span>
             <DroneSwitch v-if="droneChoice(typeOf(vehicle)) && tab !== BUSY_TAB" class="drone" :vehicle="vehicle" />
             <span v-if="tab === BUSY_TAB" class="muted">
               {{ game.missions.get(vehicle.missionId ?? 0)?.keyword }}
