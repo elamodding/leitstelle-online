@@ -1940,7 +1940,7 @@ class DiscordTest extends AdminFixtures {
         build("STYLE");
 
         String progress = state().get("bot").get("progress").toString();
-        assertThat(progress).endsWith("\"Fertig.\"]").contains("Banner fehlt noch", "Community-Funktion", "Rollen sortiert");
+        assertThat(progress).endsWith("\"Fertig.\"]").contains("Banner fehlt noch", "Beschreibung des Servers gesetzt", "Rollen sortiert");
         assertThat(roleId("Moderator")).isEqualTo(old);
         assertThat(discord.role("Moderator").get("permissions").asLong()).isEqualTo(1L << 40);
         assertThat(roleId("Angeschlossen")).isEqualTo(linkedRole);
