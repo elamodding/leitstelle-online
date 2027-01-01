@@ -1067,7 +1067,8 @@ ganzen aktuellen Datensatz mit `version`; der Client verwirft ältere Versionen.
 | `callsigns.json` | Funkrufnamen-Schema und Kennung je Fahrzeugtyp für jedes Bundesland |
 | `geo/germany.geojson`, `geo/states.geojson` | Landesgrenze und Grenzen der Bundesländer |
 
-Vorlagen mit `major: true` sind Großlagen (bis 20 Patienten bzw. Gefangene statt 10).
+Vorlagen mit `major: true` sind Großlagen (bis 20 Patienten bzw. Gefangene statt 10). Mit `site` (`name`, `lat`, `lon`, `km`) liegen sie immer in
+diesem Gebiet, `LocationFinder.at` sucht dort einen der `locationTypes`, sonst eine Straße.
 
 `unlock.vehicles` zählt nur die eigenen Fahrzeuge der Organisation, zu der die Vorlage gehört (`org`).
 Gebäude ohne Stellplätze erhöhen die Zahl gleichzeitiger Einsätze nicht und ziehen keine Einsätze an.

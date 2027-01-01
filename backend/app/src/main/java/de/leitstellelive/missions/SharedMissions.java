@@ -38,7 +38,7 @@ public class SharedMissions {
 
     /** Großlage zur Auswahl, {@code requirements} mit Bestand 0. */
     public record MajorTemplate(String key, String keyword, String description, String org, long credits,
-                                int durationSeconds, List<RequirementRule.Status> requirements) {
+                                int durationSeconds, List<RequirementRule.Status> requirements, Catalog.Site site) {
     }
 
     private static final Duration SHARE_PAUSE = Duration.ofMinutes(1);
@@ -150,10 +150,10 @@ public class SharedMissions {
     public List<MajorTemplate> majorTemplates() {
         return catalog.majorTemplates().stream().map(t -> new MajorTemplate(t.key(), t.keyword(), t.description(),
                 t.org(), service.reward(t.credits()), t.durationSeconds(),
-                rules.evaluate(json.read(t.requirementsJson(), JsonNode.class), List.of()))).toList();
+                rules.evaluate(json.read(t.requirementsJson(), JsonNode.class), List.of()), t.site())).toList();
     }
 
-    /** Startet eine Großlage an der gewählten Stelle. */
+    /** Startet eine Großlage an der gewählten Stelle. Ist die Vorlage an einen Ort gebunden, liegt sie immer dort. */
     public long startMajor(long userId, String key, LatLon position) {
         if (!settings.getBoolean("feature.majorMissions")) {
             throw ApiException.forbidden("Großlagen sind zurzeit abgeschaltet.");
@@ -161,7 +161,9 @@ public class SharedMissions {
         MissionTemplate template = catalog.majorTemplates().stream().filter(t -> t.key().equals(key)).findFirst()
                 .orElseThrow(() -> ApiException.badRequest("Diese Großlage gibt es nicht."));
         long allianceId = memberships.require(userId, Right.MAJOR).allianceId();
-        Location location = locations.at(position).orElseThrow(() -> ApiException.badRequest(
+        Location location = template.site() != null ? locations.at(template.site(), template.locationTypes()).orElseThrow(() -> ApiException.conflict(
+                "Für diese Großlage ließ sich gerade keine befahrbare Stelle finden. Versuche es noch einmal."))
+                : locations.at(position).orElseThrow(() -> ApiException.badRequest(
                 "Hier gibt es keine befahrbare Straße in der Nähe. Großlagen gehen nur innerhalb Deutschlands."));
         return tx.execute(status -> {
             memberships.lockAlliance(allianceId);

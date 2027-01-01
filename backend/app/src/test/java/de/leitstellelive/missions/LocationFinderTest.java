@@ -9,6 +9,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import de.leitstellelive.content.Catalog.Site;
 import de.leitstellelive.geo.PlaceService;
 import de.leitstellelive.geo.PlaceService.Address;
 import de.leitstellelive.geo.PlayArea;
@@ -82,6 +83,29 @@ class LocationFinderTest {
         assertThat(finder.find(STATION, 3000, 0, List.of("DYKE", "WATER"), true)).as("am Ufer oder gar nicht").isEmpty();
         when(places.hasPois()).thenReturn(false);
         assertThat(finder.find(STATION, 3000, 0, List.of("SCHOOL"), false)).isPresent();
+    }
+
+    @Test
+    void aBoundMissionStaysInItsAreaAndNamesIt() {
+        Site site = new Site("Chemiepark Muster", STATION.lat(), STATION.lon(), 2);
+        when(routing.snap(any())).thenReturn(Optional.of(new RoutingClient.SnappedPoint(NEAR.lat(), NEAR.lon(), "Werkstraße", 20)));
+        assertThat(finder.at(site, List.of("CHEMPARK"))).as("ohne Ortsdaten eine Straße im Gebiet").get()
+                .satisfies(l -> assertThat(l.position()).isEqualTo(NEAR)).satisfies(l -> assertThat(l.address()).startsWith("Chemiepark Muster, "));
+        when(places.poisNear(eq("CHEMPARK"), any(), anyDouble(), anyInt())).thenReturn(List.of(new PlaceService.Terrain("Chemiepark Muster", NEAR)));
+        assertThat(finder.at(site, List.of("CHEMPARK"))).get().extracting(LocationFinder.Location::address).asString().containsOnlyOnce("Chemiepark Muster");
+        when(places.poisNear(eq("CHEMPARK"), any(), anyDouble(), anyInt())).thenReturn(List.of());
+        when(routing.snap(any())).thenReturn(Optional.of(new RoutingClient.SnappedPoint(FAR.lat(), FAR.lon(), "Landstraße", 20)));
+        assertThat(finder.at(site, List.of("CHEMPARK"))).as("außerhalb des Gebiets").isEmpty();
+    }
+
+    /** Bei der unteren Elbe liegt die Mitte weit vom Ufer. */
+    @Test
+    void aBroadRiverMayBeFurtherFromTheRoad() {
+        when(routing.snap(any())).thenReturn(Optional.of(new RoutingClient.SnappedPoint(NEAR.lat(), NEAR.lon(), "Deichstraße", 1200)));
+        when(places.poisNear(any(), any(), anyDouble(), anyInt())).thenReturn(List.of(new PlaceService.Terrain("Elbe", NEAR)));
+        when(places.hasPois()).thenReturn(true);
+        assertThat(finder.find(STATION, 3000, 0, List.of("RIVER"), false)).isPresent();
+        assertThat(finder.find(STATION, 3000, 0, List.of("CHEMPARK"), false)).isEmpty();
     }
 
     /** Spiel, Einlesen der Karte, Schema und Adminbereich müssen dieselben Arten kennen. */

@@ -209,7 +209,7 @@ class PersonCareTest {
     void childrenAreNotAmongTheInjuredAtWorkOrOnDuty() {
         assertThat(PersonCare.mayInvolveChildren(at("fire", "ROAD", "INDUSTRY"))).isTrue();
         assertThat(PersonCare.mayInvolveChildren(at("fire"))).isTrue();
-        assertThat(PersonCare.mayInvolveChildren(at("fire", "INDUSTRY", "CONSTRUCTION"))).isFalse();
+        assertThat(PersonCare.mayInvolveChildren(at("fire", "INDUSTRY", "CHEMPARK", "CONSTRUCTION"))).isFalse();
         assertThat(PersonCare.mayInvolveChildren(at("police", "ROAD"))).isFalse();
     }
 

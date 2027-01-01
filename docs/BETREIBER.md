@@ -2,6 +2,14 @@
 
 Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 
+## 0.147.0
+
+- **Chemieparks und große Flüsse:** Dafür liest der Server beim Update die Kartendaten einmal neu ein, so wie bei früheren neuen Ortsarten. Das dauert länger als ein gewöhnliches Update und lädt die Deutschlandkarte noch einmal herunter. Klappt das nicht, läuft das Spiel mit den bisherigen Orten weiter, und das nächste Update versucht es erneut. Solange die neuen Orte fehlen, entstehen die neuen Einsätze dort noch nicht
+- **Woran sie erkannt werden:** Chemieparks, Chemiewerke und Raffinerien an ihren Angaben oder am Namen in OpenStreetMap, im Spiel genannt wird nur ein Name, der mit „Chemiepark“, „Chempark“ oder „Industriepark“ beginnt, Betriebe bleiben ohne Namen. Große Ströme wie Elbe und Rhein am Namen, andere Flüsse und Kanäle an ihrer Schifffahrtsklasse
+- **Großlagen mit festem Ort:** Auch als globale Lage können sie von selbst beginnen. Ist `global.maxRoadKm` gesetzt, muss dafür eine Wache höchstens halb so weit entfernt liegen, bei 0 gilt keine Grenze
+- **Geänderte Vorlagen:** Elf bestehende Vorlagen bekommen die neuen Orte dazu. Habt ihr die Orte einer davon selbst geändert, bleibt eure Fassung
+- **Migration V210** läuft automatisch
+
 ## 0.146.0
 
 - **Beladung im Alarmierungsmenü:** Zu den Regeln kommt nichts Neues dazu, es gelten dieselben wie beim Verladen im Fenster der Wache. Neu ist nur der Aufruf `PUT /api/v1/vehicles/{id}/equipment`

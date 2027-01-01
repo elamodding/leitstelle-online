@@ -209,6 +209,8 @@ export interface MissionContent {
   call?: CallScript
   weather?: WeatherKind[]
   procedure?: 'CLOSURE' | 'SEARCH' | 'BOMB' | 'CHASE' | 'GUARD'
+  /** Nur bei Großlagen: Gebiet, in dem sie immer liegen. */
+  site?: { name: string; lat: number; lon: number; km: number }
   extras?: ('TOW' | 'PSNV' | 'CARE' | 'BREATHING')[]
 }
 

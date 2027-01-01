@@ -137,6 +137,16 @@ const numberOf = (event: Event) => (event.target as HTMLInputElement).valueAsNum
           <datalist id="mission-seasons"><option v-for="look in Object.values(LOOKS).filter((l) => l !== LOOKS.WINTER)" :key="look.name" :value="look.name" /></datalist>
           <p class="muted full">Mit einer Saison entsteht der Einsatz nur, solange ein Event ihn nennt. Heißt sie wie ein Feiertag, zum Beispiel „Silvester“, entsteht er auch an diesem Feiertag.</p>
           <label class="check"><input type="checkbox" :checked="model.major" @change="model.major = ($event.target as HTMLInputElement).checked || undefined" /> Großlage für Verbünde</label>
+          <div v-if="model.major" class="field full">
+            <label class="check"><input type="checkbox" :checked="!!model.site" @change="model.site = ($event.target as HTMLInputElement).checked ? { name: '', lat: 51.5, lon: 10, km: 5 } : undefined" /> Immer im selben Gebiet</label>
+            <div v-if="model.site" class="fields">
+              <label class="field">Name des Gebiets <input v-model.trim="model.site.name" class="input" minlength="2" maxlength="60" placeholder="z. B. Chemiepark Marl" required /></label>
+              <label class="field">Breite der Mitte <input v-model.number="model.site.lat" class="input" type="number" min="47" max="55.2" step="any" required /></label>
+              <label class="field">Länge der Mitte <input v-model.number="model.site.lon" class="input" type="number" min="5.8" max="15.1" step="any" required /></label>
+              <label class="field">Umkreis in km <input v-model.number="model.site.km" class="input" type="number" min="1" max="50" step="any" required /></label>
+            </div>
+            <p class="muted">Die Großlage liegt dann immer in diesem Umkreis, möglichst an einem der gewählten Orte. Ohne Haken wählt der Verbund die Stelle auf der Karte.</p>
+          </div>
         </template>
         <label class="field">Ab Fahrzeugen <input class="input" type="number" min="0" :value="model.unlock?.vehicles ?? 0" @change="setUnlock({ vehicles: numberOf($event) || undefined })" /></label>
         <div v-if="community" class="field full">Diese Gebäude muss man haben. Der Einsatz entsteht in ihrer Nähe.

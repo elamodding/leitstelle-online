@@ -170,9 +170,10 @@ public class PlaceService {
 
     /** Zufällige Orte dieser Art aus {@link Poi} im Umkreis. */
     public List<Terrain> poisNear(String kind, LatLon p, double radiusMeters, int limit) {
-        return db.sql("SELECT name, ST_Y(geom::geometry), ST_X(geom::geometry) FROM pois WHERE kind = :kind "
+        return db.sql("SELECT name, ST_Y(geom::geometry), ST_X(geom::geometry) FROM pois WHERE kind IN (:kinds) "
                         + "AND ST_DWithin(geom, " + POINT + ", :radius) ORDER BY random() LIMIT :limit")
-                .param("kind", kind).param("lat", p.lat()).param("lon", p.lon()).param("radius", radiusMeters)
+                // Ein Chemiepark ist auch ein Industriegebiet.
+                .param("kinds", kind.equals("INDUSTRY") ? List.of(kind, "CHEMPARK") : List.of(kind)).param("lat", p.lat()).param("lon", p.lon()).param("radius", radiusMeters)
                 .param("limit", limit).query((rs, i) -> new Terrain(rs.getString(1),
                         new LatLon(rs.getDouble(2), rs.getDouble(3)))).list();
     }

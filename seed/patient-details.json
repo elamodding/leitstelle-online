@@ -249,6 +249,11 @@
       "minAge": 18,
       "maxAge": 28
     },
+    "fluss-buhne-kinder": {
+      "profile": "child",
+      "minAge": 8,
+      "maxAge": 11
+    },
     "abb-gartenmauer": {
       "profile": "awake",
       "minAge": 65,

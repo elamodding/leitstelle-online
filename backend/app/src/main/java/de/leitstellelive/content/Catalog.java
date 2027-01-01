@@ -502,7 +502,16 @@ public class Catalog {
                                   List<String> locationTypes, int weight, List<Escalation> escalations,
                                   List<Reinforcement> reinforcements, PersonGroup patients,
                                   PersonGroup prisoners, CallScript call, List<Weather> weather, Procedure procedure,
-                                  List<Extra> extras) {
+                                  List<Extra> extras, Site site) {
+
+        /** An keinen festen Ort gebunden. */
+        public MissionTemplate(long id, String key, String keyword, String description, String org, String requirementsJson,
+                               int durationSeconds, long credits, JsonNode unlock, List<String> locationTypes, int weight,
+                               List<Escalation> escalations, List<Reinforcement> reinforcements, PersonGroup patients,
+                               PersonGroup prisoners, CallScript call, List<Weather> weather, Procedure procedure, List<Extra> extras) {
+            this(id, key, keyword, description, org, requirementsJson, durationSeconds, credits, unlock, locationTypes, weight,
+                    escalations, reinforcements, patients, prisoners, call, weather, procedure, extras, null);
+        }
 
         /** Ohne Bezug zum Wetter, ohne besonderen Ablauf und ohne willkommene Zusatzhilfe. */
         public MissionTemplate(long id, String key, String keyword, String description, String org, String requirementsJson,
@@ -517,8 +526,12 @@ public class Catalog {
         public MissionTemplate resized(String requirements, long newCredits, List<Escalation> next, List<Reinforcement> more,
                                        PersonGroup hurt, PersonGroup arrested) {
             return new MissionTemplate(id, key, keyword, description, org, requirements, durationSeconds, newCredits, unlock,
-                    locationTypes, weight, next, more, hurt, arrested, call, weather, procedure, extras);
+                    locationTypes, weight, next, more, hurt, arrested, call, weather, procedure, extras, site);
         }
+    }
+
+    /** Gebiet, in dem eine Großlage immer liegt, etwa ein bestimmter Wald. */
+    public record Site(String name, double lat, double lon, double km) {
     }
 
     /** Besonderer Ablauf vor der eigentlichen Arbeit. */
@@ -651,7 +664,7 @@ public class Catalog {
                         list(rs.getString("reinforcements_json"), REINFORCEMENTS), persons(rs.getString("patients_json")),
                         persons(rs.getString("prisoners_json")), call(rs.getString("call_json")),
                         list(rs.getString("weather_json"), WEATHER), procedure(rs.getString("procedure_json")),
-                        list(rs.getString("extras_json"), EXTRAS))).list().stream()
+                        list(rs.getString("extras_json"), EXTRAS), rs.getString("site_json") == null ? null : json.read(rs.getString("site_json"), Site.class))).list().stream()
                 .filter(t -> !closed.contains(t.org())).toList();
     }
 

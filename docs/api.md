@@ -1551,6 +1551,9 @@ Rundungsreste, und ohne zählendes Fahrzeug alles, gehen an den Besitzer.
 | `POST /api/v1/alliance/major-missions` | `{ "template": "gl-bahnunfall", "lat": 53.08, "lon": 8.80 }`; Antwort `{ "id": 40 }` (Recht `MAJOR`) |
 | `DELETE /api/v1/alliance/major-missions/{id}` | ohne Vergütung beenden (204, Recht `MAJOR`) |
 
+Manche Vorlagen haben ein festes Gebiet, `"site": { "name": "Chemiepark Marl", "lat": 51.688, "lon": 7.093, "km": 2 }`. Dann zählt die
+gesendete Stelle nicht, der Einsatz liegt immer in diesem Umkreis. Findet sich dort nichts Befahrbares: 409.
+
 Die Stelle muss in Deutschland und höchstens 300 m von einer befahrbaren Straße liegen; der Einsatz liegt auf der
 Straße. Unbekannte Vorlage oder ungeeignete Stelle: 400. Weniger als `alliance.majorMinMembers` (2) Mitglieder,
 schon `alliance.maxMajors` (1) offene Großlagen oder seit dem Start der letzten weniger als
