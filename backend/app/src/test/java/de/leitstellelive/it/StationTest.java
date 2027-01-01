@@ -707,6 +707,65 @@ class StationTest extends StaffFixtures {
         assertThat(List.of(status(second), status(third))).containsOnly(2);
     }
 
+    /** Der Knopf verteilt gerecht: erst überall die Mindestbesatzung, dann der Rest. Außer Dienst bleibt alles, die Reserve ist zuletzt dran. */
+    @Test
+    void theButtonSharesThePeopleAmongTheVehicles() {
+        Client player = player();
+        long station = build(player, "feuerwache", "lf-20", false).body().get("id").asLong();
+        db.sql("UPDATE buildings SET bonus_slots = 5 WHERE id = :id").param("id", station).update();
+        db.sql("UPDATE users SET credits = 5000000 WHERE id = :id").param("id", player.id).update();
+        long first = only(station);
+        long second = player.buy(station, "lf-20").body().get("id").asLong();
+        long spare = player.buy(station, "lf-20").body().get("id").asLong();
+        long off = player.buy(station, "lf-20").body().get("id").asLong();
+        db.sql("DELETE FROM personnel WHERE building_id = :id").param("id", station).update();
+        people(player, station, 13);
+        db.sql("UPDATE vehicles SET crew = 0, crew_trainings_json = '{}', status = 6, reserve = id = :spare, out_of_service = id = :off "
+                + "WHERE building_id = :id").param("spare", spare).param("off", off).param("id", station).update();
+        JsonNode result = player.post("/api/v1/buildings/" + station + "/crew/auto", Map.of()).body();
+        assertThat(result.get("crewed").asInt()).isEqualTo(2);
+        assertThat(result.get("open")).hasSize(1);
+        assertThat(result.get("open").get(0).asLong()).isEqualTo(spare);
+        assertThat(List.of(crew(first), crew(second), crew(spare), crew(off))).containsExactly(7, 6, 0, 0);
+        people(player, station, 11);
+        JsonNode rest = player.post("/api/v1/buildings/" + station + "/crew/auto", Map.of()).body();
+        assertThat(rest.get("crewed").asInt()).isOne();
+        assertThat(rest.get("open")).isEmpty();
+        assertThat(List.of(crew(first), crew(second), crew(spare), crew(off))).containsExactly(7, 6, 9, 0);
+
+        long volunteers = volunteers(player, "lf-20");
+        assertThat(player.post("/api/v1/buildings/" + volunteers + "/crew/auto", Map.of()).status()).isEqualTo(409);
+    }
+
+    /** Ein neuer RTW holt den Notfallsanitäter nicht von einem Wagen, der danach nur noch halb besetzt wäre. */
+    @Test
+    void aNewAmbulanceDoesNotHalveAnotherCrew() {
+        Client player = player();
+        long station = build(player, "rettungswache", "rtw", false).body().get("id").asLong();
+        db.sql("UPDATE buildings SET bonus_slots = 5 WHERE id = :id").param("id", station).update();
+        db.sql("UPDATE users SET credits = 1000000 WHERE id = :id").param("id", player.id).update();
+        long transport = player.buy(station, "ktw").body().get("id").asLong();
+        assertThat(crew(transport)).isEqualTo(2);
+        assertThat(value("SELECT count(*) FROM personnel WHERE building_id = :id AND vehicle_id IS NULL", station, Long.class)).isZero();
+        long second = player.buy(station, "rtw").body().get("id").asLong();
+        assertThat(List.of(crew(transport), crew(second), status(second))).containsExactly(2, 0, 6);
+        JsonNode nobody = player.post("/api/v1/buildings/" + station + "/crew/auto", Map.of()).body();
+        assertThat(nobody.get("crewed").asInt()).isZero();
+        assertThat(nobody.get("open").get(0).asLong()).isEqualTo(second);
+        assertThat(crew(transport)).isEqualTo(2);
+        // Kommen zwei Leute dazu, rückt einer davon auf dem Krankentransportwagen nach.
+        people(player, station, 2);
+        assertThat(player.post("/api/v1/buildings/" + station + "/crew/auto", Map.of()).body().get("open")).isEmpty();
+        assertThat(List.of(crew(transport), crew(second), status(second))).containsExactly(2, 2, 2);
+    }
+
+    private void people(Client player, long station, int count) {
+        for (int i = 0; i < count; i++) {
+            db.sql("INSERT INTO personnel (user_id, building_id, name) VALUES (:user, :building, 'Neu')").param("user", player.id)
+                    .param("building", station).update();
+        }
+    }
+
     /** Jeder Fachbereich muss einen neuen Spieler tragen: Fahrzeug einsatzbereit, bezahlbar und mit eigenen Einsätzen. */
     @Test
     void everyAreaOfTheThwIsAPlayableStart() {

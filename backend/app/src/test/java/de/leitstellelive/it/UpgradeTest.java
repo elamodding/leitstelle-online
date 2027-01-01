@@ -171,12 +171,57 @@ class UpgradeTest extends StaffFixtures {
                     .as("vorgemerkter Folgeeinsatz bleibt").containsExactly("lf-20");
 
             assertThat(old.sql("SELECT name || trainings_json FROM personnel").query(String.class).list())
-                    .containsExactlyInAnyOrder("feuerwache[\"agt\"]", "rettungswache[]");
+                    .containsExactlyInAnyOrder("feuerwache[\"agt\"]", "rettungswache[\"notfallsanitaeter\"]");
             assertThat(old.sql("SELECT callsign || ' ' || status || ' ' || (crew_trainings_json ->> 'agt') "
                     + "FROM vehicles").query(String.class).list())
                     .containsExactlyInAnyOrder("lf-20 2 1", "gw-gefahrgut 6 1");
             assertThat(old.sql("SELECT properties_json -> 'staff' -> 0 ->> 'trainings' FROM building_types "
                     + "WHERE key = 'feuerwache'").query(String.class).single()).isEqualTo("[\"agt\"]");
+        } finally {
+            db.sql("DROP SCHEMA IF EXISTS " + schema + " CASCADE").update();
+        }
+    }
+
+    /** V211 schenkt vorhandenen Rettungswagen den Notfallsanitäter. Wer ihn gerade lernt, bekommt ihn nicht doppelt. */
+    @Test
+    void migrationGivesEveryAmbulanceAParamedic() {
+        String schema = "upgrade_" + uniqueName();
+        var source = new DriverManagerDataSource(url + "?currentSchema=" + schema + ",public", username, password);
+        try {
+            Flyway.configure().dataSource(source).schemas(schema).target("210").load().migrate();
+            JdbcClient old = JdbcClient.create(source);
+            for (String table : List.of("building_types", "vehicle_types", "trainings")) {
+                old.sql("DELETE FROM " + table).update();
+                copyFromPublic(old, schema, table);
+            }
+            old.sql("UPDATE vehicle_types SET required_trainings_json = '[]' WHERE key = 'rtw'").update();
+            old.sql("INSERT INTO users (name, email, password_hash) VALUES ('x', 'x@example.org', 'x')").update();
+            old.sql("INSERT INTO buildings (user_id, type_id, name, geom) SELECT u.id, t.id, n, ST_SetSRID(ST_MakePoint(11, 50), 4326)::geography "
+                    + "FROM users u, building_types t, unnest(ARRAY['voll', 'lehrgang', 'verliehen', 'ausleihe']) n WHERE t.key = 'rettungswache'").update();
+            old.sql("INSERT INTO vehicles (user_id, building_id, type_id, callsign, crew, status, geom) SELECT b.user_id, b.id, t.id, b.name, 2, 2, b.geom "
+                    + "FROM buildings b, vehicle_types t WHERE b.name <> 'verliehen' AND t.key = 'rtw'").update();
+            old.sql("INSERT INTO vehicle_loans (vehicle_id, owner_id, home_id, borrower_id, ends_at) SELECT v.id, v.user_id, h.id, v.user_id, now() "
+                    + "FROM vehicles v, buildings h WHERE v.callsign = 'ausleihe' AND h.name = 'verliehen'").update();
+            old.sql("INSERT INTO personnel (user_id, building_id, name, vehicle_id) SELECT b.user_id, b.id, b.name || i, CASE WHEN i < 3 THEN v.id END "
+                    + "FROM buildings b LEFT JOIN vehicles v ON v.building_id = b.id, generate_series(1, 4) i").update();
+            old.sql("INSERT INTO courses (user_id, building_id, training_id, ends_at) SELECT b.user_id, b.id, t.id, now() FROM buildings b, trainings t "
+                    + "WHERE b.name = 'lehrgang' AND t.key = 'notfallsanitaeter'").update();
+            old.sql("UPDATE personnel SET course_id = (SELECT id FROM courses) WHERE name IN ('lehrgang3', 'lehrgang4')").update();
+            // Zwei eigene RTW ohne feste Besatzung, der dritte ist verliehen.
+            old.sql("INSERT INTO vehicles (user_id, building_id, type_id, callsign, crew, status, geom) SELECT b.user_id, b.id, t.id, 'weit', 2, 2, b.geom "
+                    + "FROM buildings b, vehicle_types t, generate_series(1, 2) WHERE b.name = 'verliehen' AND t.key = 'rtw'").update();
+
+            Flyway.configure().dataSource(source).schemas(schema).load().migrate();
+
+            assertThat(old.sql("SELECT regexp_replace(name, '\\d', '') || ' ' || count(*) FROM personnel WHERE trainings_json = '[\"notfallsanitaeter\"]' "
+                    + "GROUP BY regexp_replace(name, '\\d', '')").query(String.class).list())
+                    .as("je RTW einer, mindestens zwei, der verliehene zählt mit, der laufende Lehrgang auch")
+                    .containsExactlyInAnyOrder("voll 2", "lehrgang 1", "verliehen 3", "ausleihe 2");
+            assertThat(old.sql("SELECT count(*) FROM personnel WHERE course_id IS NOT NULL AND trainings_json <> '[]'").query(Long.class).single()).isZero();
+            assertThat(old.sql("SELECT count(*) FROM vehicles WHERE callsign <> 'weit' AND (crew_trainings_json ->> 'notfallsanitaeter')::int > 0")
+                    .query(Long.class).single()).isEqualTo(3);
+            assertThat(old.sql("SELECT required_trainings_json ->> 0 FROM vehicle_types WHERE key = 'rtw'").query(String.class).single())
+                    .contains("notfallsanitaeter");
         } finally {
             db.sql("DROP SCHEMA IF EXISTS " + schema + " CASCADE").update();
         }

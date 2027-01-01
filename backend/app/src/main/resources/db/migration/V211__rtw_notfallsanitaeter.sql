@@ -25,26 +25,35 @@ WITH chosen AS (
     WHERE t.key = 'rtw' AND NOT b.volunteer
       AND NOT EXISTS (SELECT 1 FROM personnel o WHERE o.vehicle_id = v.id AND o.trainings_json ? 'notfallsanitaeter'
                           AND o.course_id IS NULL AND o.trip_vehicle_id IS NULL)
+      -- Wer den Lehrgang gerade macht, hat ihn danach von selbst.
+      AND NOT EXISTS (SELECT 1 FROM courses c JOIN trainings n ON n.id = c.training_id WHERE c.id = p.course_id AND n.key = 'notfallsanitaeter')
     ORDER BY v.id, p.course_id IS NOT NULL OR p.trip_vehicle_id IS NOT NULL, p.trainings_json ? 'notfallsanitaeter', p.id)
 UPDATE personnel SET trainings_json = trainings_json || '["notfallsanitaeter"]'::jsonb
 WHERE id IN (SELECT id FROM chosen) AND NOT trainings_json ? 'notfallsanitaeter';
 
--- So viele wie Rettungswagen, auch wenn einer gerade keine eigene Besatzung hat, und mindestens so viele wie in einer neuen Wache.
+-- So viele wie Rettungswagen, auch wenn einer gerade keine eigene Besatzung hat oder verliehen ist, und mindestens so viele wie in
+-- einer neuen Wache.
 -- Bei Freiwilligen kommt nur ein Teil der Leute, deshalb dort mehrere je Wagen.
 WITH ambulances AS (
-    SELECT b.id, b.volunteer, count(t.id) AS count,
+    SELECT b.id, b.volunteer, count(t.id) + (SELECT count(*) FROM vehicle_loans l JOIN vehicles v ON v.id = l.vehicle_id
+               JOIN vehicle_types t ON t.id = v.type_id AND t.key = 'rtw' WHERE l.home_id = b.id AND v.building_id <> b.id) AS count,
            CASE WHEN k.key = 'seg-standort' OR k.key = 'feuerwache' AND b.extensions_json ? 'rettungsdienst' THEN 3
                 WHEN k.key = 'rettungswache' OR k.key = 'krankenhaus' AND b.extensions_json ? 'rettungswache' THEN 2 ELSE 0 END AS least
     FROM buildings b JOIN building_types k ON k.id = b.type_id LEFT JOIN vehicles v ON v.building_id = b.id
         LEFT JOIN vehicle_types t ON t.id = v.type_id AND t.key = 'rtw'
     WHERE b.alliance_id IS NULL GROUP BY b.id, b.volunteer, k.key),
+learning AS (
+    SELECT p.id FROM personnel p JOIN courses c ON c.id = p.course_id JOIN trainings n ON n.id = c.training_id AND n.key = 'notfallsanitaeter'),
 wanted AS (
     SELECT a.id, greatest(a.least, CASE WHEN a.volunteer AND a.count > 0 THEN 2 * a.count + 1 ELSE a.count END)
-        - (SELECT count(*) FROM personnel p WHERE p.building_id = a.id AND p.trainings_json ? 'notfallsanitaeter') AS missing
+        - (SELECT count(*) FROM personnel p WHERE p.building_id = a.id
+            AND (p.trainings_json ? 'notfallsanitaeter' OR p.id IN (SELECT id FROM learning))) AS missing
     FROM ambulances a WHERE a.least + a.count > 0),
 ranked AS (
-    SELECT p.id, w.missing, row_number() OVER (PARTITION BY p.building_id ORDER BY p.vehicle_id IS NOT NULL, p.course_id IS NOT NULL, p.id) AS place
-    FROM personnel p JOIN wanted w ON w.id = p.building_id WHERE NOT p.trainings_json ? 'notfallsanitaeter')
+    SELECT p.id, w.missing, row_number() OVER (PARTITION BY p.building_id ORDER BY p.vehicle_id IS NOT NULL,
+        p.course_id IS NOT NULL OR p.trip_vehicle_id IS NOT NULL, p.id) AS place
+    FROM personnel p JOIN wanted w ON w.id = p.building_id
+    WHERE NOT p.trainings_json ? 'notfallsanitaeter' AND p.id NOT IN (SELECT id FROM learning))
 UPDATE personnel SET trainings_json = trainings_json || '["notfallsanitaeter"]'::jsonb WHERE id IN (SELECT id FROM ranked WHERE place <= missing);
 
 -- Die Fahrzeuge merken sich, was ihre Besatzung kann, auf einer ehrenamtlichen Wache, was sie höchstens könnte.

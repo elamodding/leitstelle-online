@@ -127,6 +127,8 @@ public class PersonnelService implements ApplicationRunner {
         if (chosen.isEmpty()) {
             return;
         }
+        // Erst die Fahrzeuge, dann die Leute sperren, wie bei der Rückkehr eines Fahrzeugs.
+        vehicles.ofBuilding(buildingId).stream().map(Vehicle::id).sorted().forEach(vehicles::lock);
         personnel.addTraining(chosen.stream().map(Member::id).toList(), training);
         chosen.stream().map(Member::vehicleId).filter(Objects::nonNull).distinct().sorted().forEach(this::refresh);
         refreshVolunteers(buildingId);
@@ -411,7 +413,7 @@ public class PersonnelService implements ApplicationRunner {
         lockVehicle(userId, vehicleId);
         Vehicle vehicle = vehicles.find(vehicleId).orElseThrow();
         requireProfessional(vehicle);
-        fill(vehicle);
+        fill(vehicle, false);
         Vehicle after = changed(vehicle);
         VehicleType type = catalog.vehicleType(vehicle.typeId(), vehicle.drone());
         if (!type.canRespond(after.crew(), after.trainings()) && !DoctorPickup.ready(after, type, after.crew(), after.trainings())) {
@@ -429,28 +431,43 @@ public class PersonnelService implements ApplicationRunner {
     public record Crewing(int crewed, List<Long> open) {
     }
 
-    /** Besetzt alle Fahrzeuge der Wache, denen jemand fehlt, die Reserve zuletzt. Unterwegs und außer Dienst bleibt alles, wie es ist. */
+    /**
+     * Besetzt alle Fahrzeuge der Wache, denen jemand fehlt, die Reserve zuletzt. Erst bekommt jedes seine Mindestbesatzung, dann füllen
+     * die übrigen Leute auf. Unterwegs und außer Dienst bleibt alles, wie es ist.
+     */
     @Transactional
     public Crewing crewAll(long userId, long buildingId) {
         lockOwn(userId, buildingId);
         if (volunteers.isVolunteer(buildingId)) {
             throw ApiException.conflict("Bei Ehrenamtlichen entscheidet sich erst beim Alarm, wer mitfährt.");
         }
-        List<Long> waiting = vehicles.ofBuilding(buildingId).stream().filter(v -> v.atStation() && !v.outOfService() && !ready(v))
-                .sorted(Comparator.comparing(Vehicle::reserve).thenComparing(Vehicle::id)).map(Vehicle::id).toList();
-        waiting.forEach(this::crewNew);
-        List<Long> open = waiting.stream().filter(id -> !ready(vehicles.find(id).orElseThrow())).toList();
-        if (open.size() < waiting.size()) {
+        List<Vehicle> waiting = open(buildingId);
+        for (boolean reserve : List.of(false, true)) {
+            List<Long> group = waiting.stream().filter(v -> v.reserve() == reserve).map(Vehicle::id).toList();
+            group.forEach(id -> crew(id, true));
+            if (personnel.ofBuilding(buildingId).stream().anyMatch(m -> m.vehicleId() == null && !m.isAway())) {
+                group.forEach(id -> crew(id, false));
+            }
+        }
+        List<Long> open = open(buildingId).stream().map(Vehicle::id).toList();
+        if (!waiting.isEmpty()) {
             events.publishEvent(new BuildingChanged(userId, buildingId));
         }
-        return new Crewing(waiting.size() - open.size(), open);
+        return new Crewing((int) waiting.stream().filter(v -> !open.contains(v.id())).count(), open);
+    }
+
+    /** Fahrzeuge auf der Wache, denen jemand fehlt, die Reserve zuletzt. */
+    private List<Vehicle> open(long buildingId) {
+        return vehicles.ofBuilding(buildingId).stream().filter(v -> v.atStation() && !v.outOfService() && !ready(v))
+                .sorted(Comparator.comparing(Vehicle::reserve).thenComparing(Vehicle::id)).toList();
     }
 
     /** Reicht die Besatzung zum Ausrücken und für die Mindeststärke? */
     private boolean ready(Vehicle vehicle) {
         VehicleType type = catalog.vehicleType(vehicle.typeId(), vehicle.drone());
-        return vehicle.crew() >= type.minCrew() && type.canRespond(vehicle.crew(), vehicle.trainings())
-                || DoctorPickup.ready(vehicle, type, vehicle.crew(), vehicle.trainings());
+        // Den Platz des Notarztes, der unterwegs zusteigt, besetzt auf der Wache niemand.
+        boolean pickup = DoctorPickup.ready(vehicle, type, vehicle.crew(), vehicle.trainings());
+        return vehicle.crew() >= type.minCrew() - (pickup ? 1 : 0) && (pickup || type.canRespond(vehicle.crew(), vehicle.trainings()));
     }
 
     private void requireProfessional(Vehicle vehicle) {
@@ -461,9 +478,13 @@ public class PersonnelService implements ApplicationRunner {
 
     /** Besetzt ein Fahrzeug auf der Wache, soweit möglich. Das Gebäude ist bereits gesperrt. */
     public void crewNew(long vehicleId) {
+        crew(vehicleId, false);
+    }
+
+    private void crew(long vehicleId, boolean lean) {
         Vehicle vehicle = vehicles.lock(vehicleId).orElseThrow();
         if (vehicle.atStation() && !volunteers.isVolunteer(vehicle.buildingId())) {
-            fill(vehicle);
+            fill(vehicle, lean);
         }
         refresh(vehicleId);
     }
@@ -498,7 +519,7 @@ public class PersonnelService implements ApplicationRunner {
         vehicles.setDoctorPickup(vehicleId, pickup);
         Vehicle after = changed(vehicle);
         if (after.status() == 6 && !after.outOfService() && !volunteers.isVolunteer(vehicle.buildingId())) {
-            fill(after);
+            fill(after, false);
             after = changed(after);
         }
         return after;
@@ -516,7 +537,7 @@ public class PersonnelService implements ApplicationRunner {
         VehicleType type = catalog.vehicleType(vehicle.typeId(), drone);
         // Mehr Plätze füllen freie Kräfte. Mit Drohne bleibt die Einteilung stehen, wenn sie dafür reicht.
         if (!volunteers.isVolunteer(vehicle.buildingId()) && (!drone || !type.canRespond(after.crew(), after.trainings()))) {
-            fill(after);
+            fill(after, false);
             after = changed(after);
         }
         events.publishEvent(new VehicleChanged(userId, vehicleId));
@@ -578,8 +599,10 @@ public class PersonnelService implements ApplicationRunner {
      * der Wache, das sie nicht braucht, und freie Kräfte rücken dort nach. Teilnehmer von Lehrgängen geben ihren Platz ab, wenn
      * er gebraucht wird. Reicht es nicht zum Ausrücken, bleibt alles beim Alten.
      * Gebäude und Fahrzeug müssen gesperrt sein. Andere Fahrzeuge zählen nur, wenn gerade niemand mit ihnen arbeitet.
+     *
+     * @param lean nur bis zur Mindestbesatzung, damit die Leute für weitere Fahrzeuge reichen
      */
-    private void fill(Vehicle vehicle) {
+    private void fill(Vehicle vehicle, boolean lean) {
         VehicleType type = catalog.vehicleType(vehicle.typeId(), vehicle.drone());
         List<Vehicle> others = vehicles.ofBuilding(vehicle.buildingId()).stream().filter(v -> v.id() != vehicle.id() && v.atStation())
                 .flatMap(v -> vehicles.tryLock(v.id()).stream()).filter(Vehicle::atStation).toList();
@@ -595,13 +618,22 @@ public class PersonnelService implements ApplicationRunner {
         boolean pickup = vehicle.doctorPickup() && DoctorPickup.suits(type)
                 && pool.stream().noneMatch(m -> m.trainings().contains(DoctorPickup.DOCTOR));
         int seats = type.maxCrew() - (pickup ? 1 : 0);
+        List<TrainingNeed> needs = catalog.trainingNeeds(vehicle.typeId(), vehicle.drone(), vehicle.equipment());
+        int least = Math.min(type.minCrew(), seats);
+        int room = lean ? Math.min(seats, Math.max(Math.max(least, assigned.size()), needs.stream().mapToInt(TrainingNeed::count).sum())) : seats;
+        // Außer Dienst und nach Dienstschluss behält ein Fahrzeug seine Leute, und für die Reserve gibt keines der anderen jemanden ab.
+        List<Vehicle> donors = others.stream().filter(v -> !v.outOfService() && !v.offDuty() && (v.reserve() || !vehicle.reserve())).toList();
         Map<Long, Integer> moved = new HashMap<>();
-        for (TrainingNeed listed : catalog.trainingNeeds(vehicle.typeId(), vehicle.drone(), vehicle.equipment())) {
+        for (TrainingNeed listed : needs) {
             TrainingNeed need = pickup && listed.key().equals(DoctorPickup.DOCTOR) ? new TrainingNeed(DoctorPickup.PARAMEDIC, 1) : listed;
             take(pool, crew, need, seats);
             if (type.requiredTrainings().contains(listed) && Specialists.isRare(need)) {
-                for (Vehicle other : others) {
-                    List<Member> spare = spare(other, need, staff.stream().filter(m -> Objects.equals(m.vehicleId(), other.id()) && !m.isAway()
+                long missing = need.count() - crew.stream().filter(m -> m.trainings().contains(need.key())).count();
+                // Wird dieses Fahrzeug trotzdem nicht voll, bleibt beim anderen die Mindestbesatzung sitzen.
+                boolean full = pool.size() + missing >= least;
+                int successors = (int) Math.max(0, pool.size() + missing - room);
+                for (Vehicle other : donors) {
+                    List<Member> spare = spare(other, need, full ? Integer.MAX_VALUE : successors, staff.stream().filter(m -> Objects.equals(m.vehicleId(), other.id()) && !m.isAway()
                             && !crew.contains(m)).toList());
                     int before = crew.size();
                     take(spare, crew, need, seats);
@@ -612,9 +644,9 @@ public class PersonnelService implements ApplicationRunner {
         // Wen ein anderes Fahrzeug zum Ausrücken braucht, der bleibt frei, solange es ohne ihn geht.
         Set<Long> reserved = Specialists.reserve(free.stream().filter(m -> !crew.contains(m)).toList(), others.stream()
                 .filter(v -> v.status() == 6 && !v.serviced() && !v.outOfService()).flatMap(v -> catalog.vehicleType(v.typeId(), v.drone()).requiredTrainings().stream()).toList());
-        pool.stream().filter(m -> !crew.contains(m) && !reserved.contains(m.id())).limit(Math.max(0, seats - crew.size())).toList()
+        pool.stream().filter(m -> !crew.contains(m) && !reserved.contains(m.id())).limit(Math.max(0, room - crew.size())).toList()
                 .forEach(crew::add);
-        pool.stream().filter(m -> !crew.contains(m)).limit(Math.max(0, Math.min(type.minCrew(), seats) - crew.size())).toList().forEach(crew::add);
+        pool.stream().filter(m -> !crew.contains(m)).limit(Math.max(0, least - crew.size())).toList().forEach(crew::add);
         if (crew.size() <= seats && (type.canRespond(crew.size(), countTrainings(crew))
                 || DoctorPickup.ready(vehicle, type, crew.size(), countTrainings(crew)))) {
             assigned.stream().filter(Member::isAway).limit(seats - crew.size()).forEach(crew::add);
@@ -639,8 +671,12 @@ public class PersonnelService implements ApplicationRunner {
                 .limit(Math.max(0, Math.min(missing, seats - crew.size()))).toList());
     }
 
-    /** Wen dieses Fahrzeug abgeben kann und trotzdem noch ausrückt. */
-    private List<Member> spare(Vehicle vehicle, TrainingNeed need, List<Member> crew) {
+    /**
+     * Wen dieses Fahrzeug abgeben kann und trotzdem noch ausrückt.
+     *
+     * @param successors so viele freie Leute können nachrücken. Sind es zu wenige für die Mindestbesatzung, gibt es niemanden ab
+     */
+    private List<Member> spare(Vehicle vehicle, TrainingNeed need, int successors, List<Member> crew) {
         VehicleType type = catalog.vehicleType(vehicle.typeId(), vehicle.drone());
         // Auch verladene Ausrüstung verlangt Fachkräfte.
         Map<String, Integer> all = countTrainings(crew);
@@ -653,7 +689,8 @@ public class PersonnelService implements ApplicationRunner {
                 rest.remove(member);
                 Map<String, Integer> left = countTrainings(rest);
                 if ((vehicle.status() == 2 || vehicle.serviced()) && (!type.canRespond(rest.size(), left) && !DoctorPickup.ready(vehicle, type, rest.size(), left)
-                        || met.stream().anyMatch(n -> left.getOrDefault(n.key(), 0) < n.count()))) {
+                        || met.stream().anyMatch(n -> left.getOrDefault(n.key(), 0) < n.count())
+                        || rest.size() + Math.min(successors, result.size() + 1) < Math.min(type.minCrew(), crew.size()))) {
                     rest.add(member);
                 } else {
                     result.add(member);

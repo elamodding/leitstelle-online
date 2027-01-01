@@ -34,9 +34,9 @@ export const canPickUpDoctor = (type: VehicleType) => !type.capabilities.air && 
 export const understaffed = (crew: number, type: VehicleType) =>
   crew > 0 && crew < type.minCrew ? `Unterbesetzt: ${crew} statt mindestens ${type.minCrew} Kräfte` : ''
 
-/** Fehlt zum Ausrücken oder für die Mindeststärke noch jemand? */
+/** Fehlt zum Ausrücken oder für die Mindeststärke noch jemand? Der Platz eines Notarztes, der unterwegs zusteigt, bleibt leer. */
 export const lacksCrew = (vehicle: Vehicle, type: VehicleType | undefined, trainings: Training[]) =>
-  !!type && (vehicle.crew < type.minCrew || !!crewProblem(vehicle.crew, vehicle.trainings, type, trainings, vehicle.doctorPickup))
+  !!type && (vehicle.crew < type.minCrew - (vehicle.doctorPickup && canPickUpDoctor(type) && !vehicle.trainings[DOCTOR] ? 1 : 0) || !!crewProblem(vehicle.crew, vehicle.trainings, type, trainings, vehicle.doctorPickup))
 
 /** Ausbildung zum Atemschutzgeräteträger. */
 export const BREATHING = 'agt'
