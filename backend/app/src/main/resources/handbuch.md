@@ -185,6 +185,9 @@ Sie gilt für alle Spieler. Jeder schickt Fahrzeuge und bekommt seinen Anteil. L
 ## Bereitstellungsraum | Einsätze | Bereitstellungsräume
 Ganz unten im Fenster „Bauen“ richtest du kostenlos einen Bereitstellungsraum ein, bis zu {staging.max} eigene. Fahrzeuge fahren ohne Entfernungsgrenze hin, sind dort Status 2, rücken von da aus und kehren dorthin zurück, bis du ihn auflöst oder sie heimholst. Beginnt eine globale Lage, rücken die Fahrzeuge aus ihrem gemeinsamen Raum von selbst mit Blaulicht dorthin aus.
 
+## Leere Wache besetzen, Wachbesetzung, Fahrzeug aus der Nachbarwache verlegen | Wachen und Fahrzeuge | Leere Wachen besetzen
+Sind alle Fahrzeuge einer Wache seit {cover.minMinutes} Minuten im Einsatz, schlägt das Spiel oben im Fenster „Wachen“ ein passendes Fahrzeug aus der Nachbarschaft vor, bis {cover.maxKm} km entfernt. Mit „Verlegen“ fährt es hin, steht dort im Status 2 und rückt von da aus. Ist ein eigenes Fahrzeug zurück, fährt es von selbst heim. Disponenten machen das allein, wenn du unter „Wachen“ → „Leitstellen“ bei den Regeln den Haken „Leere Wachen mit einem Fahrzeug aus der Nachbarschaft besetzen“ setzt. Die Vorschläge schaltest du in den Einstellungen mit „Leere Wachen melden“ ab.
+
 ## Booster | Fortschritt und Credits | Booster
 Booster beschleunigen Fahrten, Einsätze, Bauten, Personalgewinnung oder Lehrgänge oder bringen mehr Credits. Du bekommst sie über tägliche Belohnungen, Missionen, Ränge und besondere Aktionen und setzt sie unter „Belohnungen“, „Booster“ ein. Bau- und Personal-Booster wirken auch auf schon laufende Bauten und Werbeaktionen, der Booster „Fahrgeschwindigkeit“ auch auf Fahrzeuge, die schon unterwegs sind, Lehrgangs-Booster nur auf neue Lehrgänge. Kaufen kann man sie nicht.
 

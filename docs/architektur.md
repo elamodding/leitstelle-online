@@ -753,6 +753,9 @@ Räume mit `user_id` gehören einem Spieler, ohne sie sind sie global. `staging_
 Zum Beginn einer Lage alarmiert der Job `staging.engage` alle Fahrzeuge des Raums. Bei einer Störung des Routings läuft er noch einmal. Wen er von unterwegs nicht erreicht, den holt `staging.follow`
 nach der Ankunft im Raum nach.
 
+Eine Wachbesetzung (`StationCover`) ist ein Raum mit `covers_id` an der leeren Wache. Disponenten setzen Fahrzeuge dort anders als in den übrigen Räumen ein. Der Job `staging.cover` löst ihn auf,
+sobald ein eigenes Fahrzeug zurück ist.
+
 ## Behandlungsplatz
 
 Fahrzeuge mit `treatmentPlaces` bauen an der Einsatzstelle einen Platz auf: `vehicles.post_at` ist der Zeitpunkt, ab dem er steht. Ab dann gibt `Catalog.typeOf` dem Fahrzeug die Funktion RTW und so viele

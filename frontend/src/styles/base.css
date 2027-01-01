@@ -260,16 +260,23 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
 .marker-vehicle.emergency .beacon { display: block; animation: beacon 0.9s steps(1) infinite; }
 .marker-vehicle.emergency .beacon + .beacon { animation-delay: -0.45s; }
 .marker-vehicle.emergency .lamps { opacity: 1; }
+/* Hubschrauber haben kein Blaulicht: links Rot, rechts Grün, wie am echten Luftfahrzeug, dazu ein kurzer weißer Blitz am Heck. */
+.marker-vehicle .strobe { position: absolute; left: 6px; top: 16px; display: none; width: 14px; height: 14px; border-radius: 50%; background: radial-gradient(circle, #fff 0 22%, rgb(255 255 255 / 55%) 45%, transparent 70%); pointer-events: none; }
+.marker-vehicle.flying .beacon { top: 6px; left: 2px; display: block; width: 9px; height: 9px; background: radial-gradient(circle, #ff5a50 0 30%, rgb(255 40 30 / 50%) 50%, transparent 72%); animation: none; opacity: 1; }
+.marker-vehicle.flying .beacon + .beacon { left: 15px; background: radial-gradient(circle, #4dff88 0 30%, rgb(30 220 90 / 50%) 50%, transparent 72%); }
+.marker-vehicle.flying .strobe { display: block; animation: strobe 1.3s steps(1) infinite; }
 .marker-vehicle.emergency .lamps circle { fill: #7cc4ff; stroke: #1c7dff; stroke-width: 1.4; animation: blue-light 0.9s steps(1) infinite; }
 .marker-vehicle.emergency .lamps circle + circle { animation-delay: -0.45s; }
 .marker-vehicle .brake-lights { stroke: #ff3b30; stroke-width: 1.6; opacity: 0; }
 .marker-vehicle.braking .brake-lights { opacity: 1; }
 /* Nicht mit opacity: Der Browser legte sonst für jede Leuchte eine eigene Ebene an, bei vielen Fahrzeugen kostete das über die Hälfte der Bilder. */
+@keyframes strobe { 0% { visibility: visible; } 8% { visibility: hidden; } }
 @keyframes beacon { 0% { visibility: visible; } 50% { visibility: hidden; } }
 @keyframes blue-light { 0% { fill-opacity: 1; stroke-opacity: 1; } 50% { fill-opacity: 0.15; stroke-opacity: 0.15; } }
 @media (prefers-reduced-motion: reduce) {
   .marker-vehicle.emergency .lamps circle, .marker-vehicle.emergency .beacon { animation: none; }
   .marker-vehicle.emergency .beacon { opacity: 0.6; }
+  .marker-vehicle.flying .strobe { display: none; }
 }
 .marker-call { background: var(--org); color: #fff; animation: ring 1.2s ease-in-out infinite; }
 @keyframes ring { 50% { box-shadow: 0 0 0 7px rgb(227 18 27 / 45%); } }

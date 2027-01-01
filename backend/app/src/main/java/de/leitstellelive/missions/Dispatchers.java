@@ -126,6 +126,7 @@ public class Dispatchers implements JobHandler, ApplicationRunner {
     private final BuildingService buildings;
     private final MissionRepository missions;
     private final MissionService missionService;
+    private final StationCover cover;
     private final MissionGenerator generator;
     private final EmergencyCalls calls;
     private final TransportService transports;
@@ -139,12 +140,13 @@ public class Dispatchers implements JobHandler, ApplicationRunner {
     private final Map<Long, Instant> retries = new ConcurrentHashMap<>();
 
     Dispatchers(JdbcClient db, BuildingService buildings, MissionRepository missions, MissionService missionService,
-                MissionGenerator generator, EmergencyCalls calls, TransportService transports, BoosterService boosters,
+                StationCover cover, MissionGenerator generator, EmergencyCalls calls, TransportService transports, BoosterService boosters,
                 EconomyService economy, SalaryService salaries, GameSettings settings, JobService jobs, TransactionTemplate tx) {
         this.db = db;
         this.buildings = buildings;
         this.missions = missions;
         this.missionService = missionService;
+        this.cover = cover;
         this.generator = generator;
         this.calls = calls;
         this.transports = transports;
@@ -386,6 +388,13 @@ public class Dispatchers implements JobHandler, ApplicationRunner {
         for (Desk desk : manned) {
             if (player.here && desk.rules().mode() != Mode.ALWAYS) {
                 continue;
+            }
+            if (desk.rules().cover()) {
+                try {
+                    cover.fill(userId, desk.area.stations().keySet(), desk.rules().reserve());
+                } catch (RuntimeException e) {
+                    log.info("Wachbesetzung durch Leitstelle {} nicht möglich: {}", desk.building.id(), e.toString());
+                }
             }
             long before = dispatchedToday(userId);
             Instant again = work(player, userId, desk, most, stop);

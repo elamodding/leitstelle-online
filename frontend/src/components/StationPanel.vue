@@ -6,6 +6,7 @@ import { ORG_KEYS, ORGS } from '@/lib/orgs'
 import type { Building, Org, StationSummary } from '@/lib/types'
 import BasePanel from './BasePanel.vue'
 import BuildMenu from './BuildMenu.vue'
+import CoverNotice from './CoverNotice.vue'
 import StationItem from './StationItem.vue'
 
 const game = useGame()
@@ -93,6 +94,7 @@ onBeforeUnmount(() => {
         <button v-if="filters.size" class="btn btn-small all" @click="filters.clear()">Alle anzeigen</button>
       </div>
     </template>
+    <CoverNotice />
     <div v-for="{ area, text } in areas" :key="`a${area.id}`" class="station">
       <button class="link name" title="Auf der Karte zeigen" @click="game.focusOn(area.lat, area.lon)">
         <svg class="flag" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M6 21V4M6 4.5h11l-3 3.5 3 3.5H6M3.5 21h5" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" /></svg>

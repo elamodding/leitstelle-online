@@ -69,7 +69,7 @@ const minBreathing = computed(() => (props.building.volunteer ? game.limits.minB
         <span class="muted">{{ game.vehicleType.get(vehicle.typeId)?.shortName }}<template v-if="vehicle.reserve"> · Reserve</template></span>
         <button class="btn btn-small btn-quiet more" :aria-label="`${vehicle.callsign}: Details`" @click="game.dialog = { kind: 'vehicle', id: vehicle.id }">Details</button>
         <small v-if="vehicle.status === 6" class="reason">{{ notReadyReason(vehicle, fittedType(game.vehicleType.get(vehicle.typeId), vehicle), game.trainings, minBreathing) }}</small>
-        <small v-else-if="vehicle.stagingId" class="reason calm">{{ vehicle.status === 2 ? 'Steht im' : 'Gehört zum' }} Raum „{{ game.stagingAreas.get(vehicle.stagingId)?.name }}“</small>
+        <small v-else-if="vehicle.stagingId" class="reason calm"><template v-if="game.stagingAreas.get(vehicle.stagingId)?.coversId">{{ game.stagingAreas.get(vehicle.stagingId)?.name }}</template><template v-else>{{ vehicle.status === 2 ? 'Steht im' : 'Gehört zum' }} Raum „{{ game.stagingAreas.get(vehicle.stagingId)?.name }}“</template></small>
       </li>
       <li v-if="!vehicles.length" class="muted">Noch keine Fahrzeuge. Kaufe das erste unter „Details“.</li>
     </ul><div v-else :style="{ height: `${Math.max(1, vehicles.length) * ROW + 12}px` }" /></div>

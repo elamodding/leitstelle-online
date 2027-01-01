@@ -427,7 +427,7 @@ den Verbund freigegebenen Lehrsäle und ihre Gebühr je Teilnehmer.
   `LEVEL` oder `EXTENSION`. Solange `BUILDING` läuft, hat das Gebäude keine Ausstattung (alle Werte 0)
 - `control`: nur bei einer Leitstelle: `{ "kind": "ILS", "dispatchers": [ { "id": 3, "name": "...", "hiredAt", "trainedAt", "day": "2026-12-25",
   "handled": 2, "experience": 31, "focus": "fire", "focusUntil", "shift": "ALWAYS", "lead": false } ], "gear": { "desks", "perDay", "speed", "credits", "training", "turnout", "courses" },
-  "rules": { "mode": "AWAY", "waitMinutes": 5, "orgs": [], "reserve": 0, "maxKm": 0, "minCredits": 0, "newMissions": true } }`. `handled` gilt für den Tag `day` nach deutscher Zeit.
+  "rules": { "mode": "AWAY", "waitMinutes": 5, "orgs": [], "reserve": 0, "maxKm": 0, "minCredits": 0, "newMissions": true, "cover": false } }`. `handled` gilt für den Tag `day` nach deutscher Zeit.
   `experience` zählt alle übernommenen Einsätze. Liegt `focusUntil` in der Zukunft, läuft der Fachlehrgang noch. `gear` ist die Summe aus den Erweiterungen, Prozent als ganze Zahl
 - `volunteer`: Freiwillige Feuerwehr. Sie bekommt kein Gehalt, rückt aber erst aus, wenn genug Leute an der Wache sind
 - `staffingLockedUntil`: vorher ist kein [Wechsel](#put-apiv1buildingsidstaffing) möglich, fehlt ohne Sperre
@@ -652,7 +652,7 @@ dann sofort gebaut, aber nur im ersten eigenen Gebäude dieses Typs (sonst 409).
 | `DELETE /api/v1/buildings/{id}/dispatchers/{dispatcher}` | entlassen |
 | `PUT /api/v1/buildings/{id}/dispatchers/{dispatcher}` | `{ "shift": "NIGHT", "lead": true }`, `shift` ist `ALWAYS`, `EARLY` (6 bis 14 Uhr), `LATE` (14 bis 22 Uhr) oder `NIGHT`. Wer die Schicht leitet, löst die bisherige Leitung ab. 409 unter Stufe 3 |
 | `POST /api/v1/buildings/{id}/dispatchers/{dispatcher}/course` | `{ "org": "ems" }` beginnt den Fachlehrgang. 409 ohne Schulungsraum, unter Stufe 2, während einer Ausbildung oder ohne Guthaben |
-| `PUT /api/v1/buildings/{id}/control/rules` | Regeln der Leitstelle, alle Felder von `rules`. `mode`: `AWAY` nur ohne den Spieler, `ANSWER` sonst nur Sprechwünsche, `ALWAYS` sonst auch Einsätze, die `waitMinutes` (1 bis 60) liegen. Leeres `orgs` = alle, `maxKm` 0 = beliebig weit |
+| `PUT /api/v1/buildings/{id}/control/rules` | Regeln der Leitstelle, alle Felder von `rules`. `mode`: `AWAY` nur ohne den Spieler, `ANSWER` sonst nur Sprechwünsche, `ALWAYS` sonst auch Einsätze, die `waitMinutes` (1 bis 60) liegen. Leeres `orgs` = alle, `maxKm` 0 = beliebig weit, `cover` = leere Wachen besetzen |
 | `GET /api/v1/dispatched?center=ID` | die letzten 50 automatisch disponierten Einsätze, mit `center` nur die einer Leitstelle: `missionId`, `keyword`, `address`, `dispatcher`, `at`, `state`, `credits`, `centerId` |
 | `GET /api/v1/centers` | je eigener Leitstelle `id`, `days` (14 Tage, nur mit Einsätzen: `day`, `missions`, `credits`) und `orgs` (Einsätze je Organisation) |
 
@@ -1591,7 +1591,7 @@ bei Großlagen verlangt der Einsatz `limits.treatmentMinPatients` Patienten (son
 ## Bereitstellungsräume
 
 `stagingAreas` im Snapshot nennt die eigenen Räume und alle globalen, die offen sind oder für die schon eine Lage geplant ist (Fahrzeuge erst ab `opensAt`): `id`, `userId` (fehlt bei globalen), `name`, `address`, `lat`, `lon`,
-`opensAt`, `startsAt` (Beginn der nächsten geplanten globalen Lage), `calls` (geplante Lagen, für die schon zum Sammeln aufgerufen ist, je `id` und `startsAt`), `missionIds` (laufende globale Lagen, für die er da ist), `keep` (bleibt auch ohne Lage). Fahrzeuge nennen ihren Raum als `stagingId`. Änderungen kommen als `staging.updated` und `staging.removed`, der Aufruf zum Sammeln als `staging.announced`.
+`opensAt`, `startsAt` (Beginn der nächsten geplanten globalen Lage), `calls` (geplante Lagen, für die schon zum Sammeln aufgerufen ist, je `id` und `startsAt`), `missionIds` (laufende globale Lagen, für die er da ist), `keep` (bleibt auch ohne Lage), `coversId` (diese leere Wache besetzt er, er löst sich von selbst auf). Fahrzeuge nennen ihren Raum als `stagingId`. Änderungen kommen als `staging.updated` und `staging.removed`, der Aufruf zum Sammeln als `staging.announced`.
 
 | Aufruf | Wirkung |
 |---|---|
@@ -1600,6 +1600,8 @@ bei Großlagen verlangt der Einsatz `limits.treatmentMinPatients` Patienten (son
 | `DELETE /api/v1/staging/{id}` | auflösen, alle Fahrzeuge fahren zu ihren Wachen, aus Einsätzen erst danach |
 | `POST /api/v1/staging/{id}/send` | `{ "vehicleIds": [12], "emergency": true }`, höchstens 100: freie eigene Fahrzeuge hinschicken, ohne Entfernungsgrenze, mit `emergency` mit Blaulicht. Antwort `{ "sent", "unmanned", "rejected" }`; `unmanned` = es kamen zu wenige Freiwillige |
 | `GET /api/v1/staging/{id}/vehicles` | alle Fahrzeuge des Raums, im globalen auch die der anderen Spieler: `id`, `userId`, `owner`, `typeId`, `callsign`, `status`, `missionId` und `keyword` (nur globale Lagen), `arriveAt` |
+| `GET /api/v1/staging/gaps` | leere eigene Wachen mit Vorschlag: `buildingId`, `station`, `since`, `vehicleId`, `callsign`, `type`, `fromId`, `from`, `seconds` (ungefähre Fahrzeit). Leer, wenn `feature.stationCover` aus ist |
+| `POST /api/v1/staging/covers` | `{ "buildingId": 3, "vehicleId": 12 }`: eigenes Fahrzeug mit Blaulicht zu einer leeren eigenen Wache. Antwort ist der Raum mit `coversId`. 409, wenn sie schon besetzt ist oder dort wieder ein eigenes Fahrzeug steht |
 | `POST /api/v1/staging/{id}/recall` | `{ "vehicleIds": [12] }`: zurück zu den Wachen, aus einem Einsatz erst danach |
 
 Globale Räume legt das Team mit dem [Auftrag](#live-leitstand) oder hier an, umbenennen und auflösen können Spieler sie nicht (404). Lesen braucht `LIVE_VIEW`, ändern `LIVE_STAGING`, Änderungen stehen im Protokoll.

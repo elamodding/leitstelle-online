@@ -470,7 +470,7 @@ class DispatcherTest extends StaffFixtures {
 
     private Response rules(Client player, long center, String mode, List<String> orgs, int reserve, int maxKm, int minCredits, boolean fresh) {
         return player.send("PUT", "/api/v1/buildings/" + center + "/control/rules", Map.of("mode", mode, "waitMinutes", 5, "orgs", orgs, "reserve", reserve, "maxKm", maxKm,
-                "minCredits", minCredits, "newMissions", fresh), true);
+                "minCredits", minCredits, "newMissions", fresh, "cover", false), true);
     }
 
     private long dispatcher(long center) {

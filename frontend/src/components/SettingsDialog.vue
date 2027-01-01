@@ -107,6 +107,7 @@ async function renumber(all: boolean) {
             <SettingSwitch :on="settings.simple" label="Einfache Ansicht" hint="Zeigt nur, was du für den Alltag brauchst. Der Rest steckt im Menü unter „Mehr“." @change="change({ simple: $event })" />
             <SettingSwitch :on="settings.autoTransport" label="Ohne Rückfrage ins Krankenhaus" hint="Leichtverletzte und Krankentransporte fahren ohne Sprechwunsch ins nächste passende Krankenhaus." @change="change({ autoTransport: $event })" />
             <SettingSwitch :on="game.closeAfterAlarm" label="Alarmierungsfenster nach dem Alarmieren schließen" hint="Nur auf diesem Gerät. Sonst bleibt es offen und du siehst gleich, wer unterwegs ist." @change="game.toggleCloseAfterAlarm" />
+            <SettingSwitch v-if="game.has('stationCover')" :on="game.coverHints" label="Leere Wachen melden" hint="Nur auf diesem Gerät. Sind alle Fahrzeuge einer Wache im Einsatz, schlägt das Spiel eins aus der Nachbarschaft vor, das sich dort bereitstellt." @change="game.toggleCoverHints" />
           </section>
         </template>
 

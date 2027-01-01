@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.137.0
+
+Steht eine Wache leer, springt jetzt ein Fahrzeug aus der Nachbarwache dort ein, auf Wunsch schicken es deine Disponenten. Und Hubschrauber fliegen nicht mehr mit Blaulicht.
+
+Stand 2027-01-01.
+
+### Für Spieler
+
+- **Wachbesetzung:** Sind alle Fahrzeuge einer Wache im Einsatz, ist das Gebiet drumherum ohne Schutz. Nach 5 Minuten meldet das Spiel das jetzt oben im Fenster „Wachen“ und schlägt ein passendes Fahrzeug aus der Nachbarschaft vor, mit ungefährer Fahrzeit. Mit „Verlegen“ fährt es mit Blaulicht hin und stellt sich dort bereit
+- **Ausrücken von der fremden Wache:** Dort hat das Fahrzeug Status 2 und rückt zu jedem Einsatz von da aus. Danach kehrt es zur besetzten Wache zurück. Ist das erste eigene Fahrzeug wieder da, fährt die Aushilfe von selbst nach Hause
+- **Nur, wenn es niemandem fehlt:** Vorgeschlagen werden nur Fahrzeuge von Wachen bis 30 km Luftlinie, auf denen danach noch ein gleichwertiges bleibt. Ist auf einer Feuerwache kein Löschfahrzeug mehr, kommt also ein Löschfahrzeug und kein Gerätewagen
+- **Disponenten übernehmen das:** Unter „Wachen“ → „Leitstellen“ gibt es bei den Regeln den neuen Haken „Leere Wachen mit einem Fahrzeug aus der Nachbarschaft besetzen“. Er gilt, während sie für dich alarmieren, und für die Wachen ihrer Leitstelle. Ab Werk ist er aus
+- **Gebietsabdeckung zeigt es mit:** Auf der Karte zählt ein Fahrzeug, das eine leere Wache besetzt, von dort aus. Du siehst also sofort, ob die Lücke geschlossen ist
+- **Zu viele Hinweise?** „Nicht jetzt“ blendet einen Vorschlag aus, bis die Wache wieder einmal leer wird. In den Einstellungen schaltest du sie mit „Leere Wachen melden“ auf deinem Gerät ganz ab
+- **Hubschrauber ohne Blaulicht:** Auf der Karte tragen sie im Flug jetzt Lichter wie echte Luftfahrzeuge: links rot, rechts grün, dazu ein kurzer weißer Blitz am Heck. Eigene Leuchten in Grafikpacks bleiben, wie du sie eingestellt hast
+
 ## 0.136.0
 
 Nach einem großen Brand oder einem ansteckenden Patienten macht sich dein Fahrzeug erst wieder einsatzbereit, und zu jedem beendeten Einsatz gibt es jetzt einen Bericht mit dem ganzen Ablauf.

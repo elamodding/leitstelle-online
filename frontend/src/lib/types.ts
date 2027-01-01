@@ -540,6 +540,8 @@ export interface ControlRules {
   maxKm: number
   minCredits: number
   newMissions: boolean
+  /** Leere Wachen mit einem Fahrzeug aus der Nachbarschaft besetzen. */
+  cover: boolean
 }
 
 export type Shift = 'ALWAYS' | 'EARLY' | 'LATE' | 'NIGHT'
@@ -954,6 +956,22 @@ export interface StagingArea {
   missionIds: number[]
   /** Ein globaler, der auch ohne Lage stehen bleibt. */
   keep: boolean
+  /** Diese leere eigene Wache besetzen die Fahrzeuge dort. */
+  coversId?: number
+}
+
+/** Eine leere Wache und das Fahrzeug, das sich am besten dorthin verlegen lässt. */
+export interface StationGap {
+  buildingId: number
+  station: string
+  since: string
+  vehicleId: number
+  callsign: string
+  type: string
+  fromId: number
+  from: string
+  /** Ungefähre Fahrzeit. */
+  seconds: number
 }
 
 /** Ein Fahrzeug in einem Bereitstellungsraum, auch das eines anderen Spielers. */
@@ -2286,7 +2304,7 @@ export interface ApplicationView {
   keepDays: number
 }
 
-export type Feature = 'teamApplications' | 'deviceData' | 'streamDeck' | 'map3d' | 'chat' | 'allianceBuildings' | 'allianceMap' | 'majorMissions' | 'allianceEvents' | 'globalMissions' | 'allianceAds' | 'tickets' | 'emergencyCalls' | 'graphicPacks' | 'graphicGallery' | 'imageSearch' | 'videoWindow' | 'playerVideos' | 'youtubeVideos' | 'runGame' | 'soundPacks' | 'phoneVoice' | 'realVoices' | 'soundGallery' | 'callTalk' | 'aiRating' | 'ticketAi' | 'dailyRewards' | 'boosters' | 'dispatchCenter' | 'practice' | 'radioVoice' | 'onlineList' | 'quests' | 'staging' | 'weather' | 'checkpoints' | 'exercises' | 'patrols' | 'traffic' | 'allianceBoard' | 'medals' | 'friends' | 'sitePlans' | 'blueprints' | 'vehicleTrade' | 'bank' | 'refits' | 'staffMoves' | 'ownMissions' | 'clinics' | 'treatmentPosts' | 'missionPlans' | 'missionBoards' | 'allianceFunds' | 'ticketRating'
+export type Feature = 'teamApplications' | 'deviceData' | 'streamDeck' | 'map3d' | 'chat' | 'allianceBuildings' | 'allianceMap' | 'majorMissions' | 'allianceEvents' | 'globalMissions' | 'allianceAds' | 'tickets' | 'emergencyCalls' | 'graphicPacks' | 'graphicGallery' | 'imageSearch' | 'videoWindow' | 'playerVideos' | 'youtubeVideos' | 'runGame' | 'soundPacks' | 'phoneVoice' | 'realVoices' | 'soundGallery' | 'callTalk' | 'aiRating' | 'ticketAi' | 'dailyRewards' | 'boosters' | 'dispatchCenter' | 'practice' | 'radioVoice' | 'onlineList' | 'quests' | 'staging' | 'weather' | 'checkpoints' | 'exercises' | 'patrols' | 'traffic' | 'allianceBoard' | 'medals' | 'friends' | 'sitePlans' | 'blueprints' | 'vehicleTrade' | 'bank' | 'refits' | 'staffMoves' | 'ownMissions' | 'clinics' | 'treatmentPosts' | 'missionPlans' | 'missionBoards' | 'allianceFunds' | 'ticketRating' | 'stationCover'
 
 export type BoosterKind = 'SPEED' | 'WORK' | 'CREDITS' | 'BUILD' | 'TRAINING' | 'STAFF'
 

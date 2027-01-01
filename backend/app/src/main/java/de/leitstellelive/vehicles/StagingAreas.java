@@ -8,6 +8,7 @@ import java.sql.Types;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.IntStream;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
@@ -23,9 +24,10 @@ public class StagingAreas {
      * @param calls für diese geplanten Lagen ist schon zum Sammeln aufgerufen, die nächste zuerst
      * @param missionIds laufende globale Lagen, für die er da ist
      * @param keep     ein globaler, der auch ohne Lage stehen bleibt
+     * @param coversId an dieser leeren eigenen Wache steht er, damit dort jemand bereit ist, siehe {@code StationCover}
      */
     public record Area(long id, Long userId, String name, String address, double lat, double lon, Instant opensAt, Instant startsAt,
-                       List<Call> calls, List<Long> missionIds, boolean keep) {
+                       List<Call> calls, List<Long> missionIds, boolean keep, Long coversId) {
 
         public boolean global() {
             return userId == null;
@@ -46,7 +48,7 @@ public class StagingAreas {
     }
 
     private static final String SELECT = """
-            SELECT s.id, s.user_id, s.name, s.address, ST_Y(s.geom::geometry) AS lat, ST_X(s.geom::geometry) AS lon, s.opens_at, s.keep,
+            SELECT s.id, s.user_id, s.name, s.address, ST_Y(s.geom::geometry) AS lat, ST_X(s.geom::geometry) AS lon, s.opens_at, s.keep, s.covers_id,
                    (SELECT min(d.run_at) FROM staging_links l JOIN deployments d ON d.id = l.deployment_id
                     WHERE l.staging_id = s.id AND l.mission_id IS NULL) AS run_at,
                    ARRAY(SELECT d.id FROM staging_links l JOIN deployments d ON d.id = l.deployment_id
@@ -103,7 +105,7 @@ public class StagingAreas {
     }
 
     public int countOf(long userId) {
-        return db.sql("SELECT count(*) FROM staging_areas WHERE user_id = :user").param("user", userId).query(Integer.class).single();
+        return db.sql("SELECT count(*) FROM staging_areas WHERE user_id = :user AND covers_id IS NULL").param("user", userId).query(Integer.class).single();
     }
 
     /** @param userId {@code null} für einen globalen */
@@ -113,6 +115,23 @@ public class StagingAreas {
                 .param("user", userId, Types.BIGINT).param("name", name).param("keep", keep)
                 .param("address", address).param("lat", position.lat()).param("lon", position.lon()).param("opens", Sql.ts(opensAt))
                 .query(Long.class).single();
+    }
+
+    /** Raum an einer leeren Wache. Er zählt nicht zu den selbst eingerichteten. */
+    public long insertCover(long userId, String name, String address, LatLon position, long buildingId) {
+        long id = insert(userId, name, address, position, Sql.now(), false);
+        db.sql("UPDATE staging_areas SET covers_id = :building WHERE id = :id").param("building", buildingId).param("id", id).update();
+        return id;
+    }
+
+    /** Eigene Wachen, die gerade ein anderes Fahrzeug besetzt. */
+    public Set<Long> covered(long userId) {
+        return Set.copyOf(db.sql("SELECT covers_id FROM staging_areas WHERE user_id = :user AND covers_id IS NOT NULL").param("user", userId).query(Long.class).list());
+    }
+
+    /** Räume an leeren Wachen. Wer dort steht, rückt wie von der eigenen Wache zu jedem Einsatz aus. */
+    public Set<Long> covers(long userId) {
+        return Set.copyOf(db.sql("SELECT id FROM staging_areas WHERE user_id = :user AND covers_id IS NOT NULL").param("user", userId).query(Long.class).list());
     }
 
     public void rename(long id, String name) {
@@ -211,6 +230,6 @@ public class StagingAreas {
     private static Area map(ResultSet rs, int row) throws SQLException {
         return new Area(rs.getLong("id"), Sql.nullableLong(rs, "user_id"), rs.getString("name"), rs.getString("address"),
                 rs.getDouble("lat"), rs.getDouble("lon"), Sql.instant(rs, "opens_at"), Sql.instant(rs, "run_at"),
-                calls((Long[]) rs.getArray("calls").getArray(), (Long[]) rs.getArray("call_starts").getArray()), List.of((Long[]) rs.getArray("missions").getArray()), rs.getBoolean("keep"));
+                calls((Long[]) rs.getArray("calls").getArray(), (Long[]) rs.getArray("call_starts").getArray()), List.of((Long[]) rs.getArray("missions").getArray()), rs.getBoolean("keep"), Sql.nullableLong(rs, "covers_id"));
     }
 }

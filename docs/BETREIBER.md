@@ -2,6 +2,12 @@
 
 Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 
+## 0.137.0
+
+- **Wachbesetzung:** Abschalten lässt sie sich unter „System“ → „Funktionen“ (`feature.stationCover`). Unter „System“ → „Spielablauf“ stehen die Minuten, nach denen eine Wache als leer gilt (`cover.minMinutes`, 5), und die größte Entfernung der aushelfenden Wache (`cover.maxKm`, 30). Nach dem Abschalten fahren die Fahrzeuge innerhalb einer halben Minute heim
+- **Kein eigener Bereitstellungsraum verbraucht:** Eine besetzte Wache zählt nicht zu den Räumen, die ein Spieler einrichten darf
+- **Migration V200** läuft automatisch
+
 ## 0.136.0
 
 - **Einsatzbereitschaft:** Abschalten lässt sie sich unter „System“ → „Funktionen“ (`feature.restock`), die Zeiten stehen unter „System“ → „Einsatzbereitschaft“. Feuerwehrfahrzeuge füllen nur nach Einsätzen ab 300 Sekunden Dauer auf, nach Brandwachen und Brandschutzerziehung nie (`restock.minSeconds`). Mit 0 Minuten fällt ein Arbeitsschritt ganz weg. Wird die Funktion abgeschaltet, arbeiten laufende Fahrzeuge noch zu Ende, neue kommen nicht dazu
