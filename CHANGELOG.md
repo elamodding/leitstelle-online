@@ -13,6 +13,10 @@ Stand 2027-01-02.
 - **Neue Wachen bringen sie mit:** Auf einer neuen Rettungswache sind zwei der vier Leute schon Notfallsanitäter, auf einem neuen Ortsverband des Rettungsdienstes drei. Baust du den Rettungsdienst an einer Feuerwache aus, haben danach mindestens drei Leute der Wache den Lehrgang, mit der Rettungswache am Krankenhaus zwei. Für weitere RTW bildest du selbst aus. Was fehlt, steht beim Fahrzeug und in der Wachenübersicht, dort startest du den Lehrgang auch gleich
 - **Alle Fahrzeuge besetzen:** Öffnest du eine Wache, steht über der Fahrzeugliste dieser Knopf, sobald mindestens einem Fahrzeug jemand fehlt. Ein Klick verteilt die freien Leute auf alle Fahrzeuge, wer die passende Ausbildung hat, kommt zuerst dorthin, wo sie gebraucht wird. Reservefahrzeuge sind zuletzt dran. Danach liest du, wie viele Fahrzeuge jetzt besetzt sind und für welche noch Leute oder Ausbildungen fehlen. Fahrzeuge unterwegs und außer Dienst bleiben, wie sie sind, und auf ehrenamtlichen Wachen entscheidet sich weiter erst beim Alarm, wer mitfährt
 
+### Für das Team
+
+- **Ausbildungen mit einer Erweiterung:** Im Admin-Bereich stellt ihr bei jedem Gebäudetyp ein, wie viele Leute der Wache einen Lehrgang bekommen, sobald eine Erweiterung fertig ist. Vorgegeben ist das beim Rettungsdienst der Feuerwache und bei der Rettungswache am Krankenhaus
+
 ## 0.150.0
 
 Unser Discord bekommt 250 weitere Emojis und 30 weitere Sticker, und der Bot schreibt seine Nachrichten jetzt mit den eigenen Emojis.
