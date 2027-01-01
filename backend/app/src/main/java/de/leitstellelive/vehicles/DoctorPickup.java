@@ -122,7 +122,7 @@ public class DoctorPickup {
 
     private boolean affordable(long userId, Collection<Long> vehicleIds, String lock) {
         long credits = db.sql("SELECT " + EconomyService.FUNDS + " FROM users WHERE id = :id" + lock).param("id", userId).query(Long.class).single();
-        long others = db.sql("SELECT count(*) FROM vehicles WHERE user_id = :id AND doctor_due IS NOT NULL AND id NOT IN (:ids)")
+        long others = db.sql("SELECT count(*) FROM vehicles WHERE user_id = :id AND doctor_due IS NOT NULL AND status = 3 AND id NOT IN (:ids)")
                 .param("id", userId).param("ids", vehicleIds).query(Long.class).single();
         return cost() == 0 || credits >= cost() * (vehicleIds.size() + others);
     }

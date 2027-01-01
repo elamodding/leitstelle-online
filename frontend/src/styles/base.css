@@ -176,6 +176,7 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
 @keyframes moment-arrival { from { opacity: 1; transform: scale(0.3); } to { opacity: 0; transform: scale(1.7); } }
 /* Ausrückende Fahrzeuge tauchen auf, statt aufzublitzen. */
 .traffic-sign > * { scale: var(--sign-scale, 1); }
+.meeting { width: max-content !important; height: auto !important; translate: -50% -130%; padding: 2px 8px; border-radius: var(--radius); background: var(--brand-red); color: #fff; font: 600 12px/1.4 var(--font-body, inherit); white-space: nowrap; }
 .marker-vehicle > div { animation: roll-out 0.45s ease-out; }
 @keyframes roll-out { from { opacity: 0; } }
 @keyframes marker-new { from { opacity: 0; transform: translateY(-16px); } }

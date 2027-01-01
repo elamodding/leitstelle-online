@@ -523,6 +523,38 @@ class UpgradeTest extends StaffFixtures {
         }
     }
 
+    /** V206 stellt das WLF-K überall neben das WLF und lässt den Feuerwehrkran auch leichtere Lasten heben. */
+    @Test
+    void migrationAddsTheSwapTruckWithCrane() {
+        String schema = "upgrade_" + uniqueName();
+        var source = new DriverManagerDataSource(url + "?currentSchema=" + schema + ",public", username, password);
+        try {
+            Flyway.configure().dataSource(source).schemas(schema).target("205").load().migrate();
+            JdbcClient old = JdbcClient.create(source);
+            for (String table : java.util.List.of("building_types", "equipment_types", "vehicle_types", "mission_templates")) {
+                copyFromPublic(old, schema, table);
+            }
+            old.sql("INSERT INTO callsign_schemes SELECT * FROM public.callsign_schemes ON CONFLICT DO NOTHING").update();
+            old.sql("UPDATE building_types SET extensions_json = '[{\"key\": \"eigen\", \"unlocks\": [\"ab-kommunikation\"], \"bays\": [{\"count\": 4, \"types\": [\"wlf\"]}]}]' WHERE key = 'feuerwache'").update();
+            old.sql("UPDATE equipment_types SET carriers_json = '[\"wlf\"]' WHERE key = 'ab-ruest'").update();
+            old.sql("UPDATE vehicle_types SET capabilities_json = jsonb_set(capabilities_json, '{roles}', '[\"KRAN\"]') WHERE key = 'fwk'").update();
+            old.sql("UPDATE mission_templates SET requirements_json = '[{\"type\": \"vehicle\", \"role\": \"KRAN\", \"count\": 1}]' WHERE key IN ('h2-baum-wohnhaus', 'h3-lkw-bergung')").update();
+            old.sql("UPDATE callsign_schemes SET codes_json = '{\"wlf\": \"35\"}' WHERE key = 'BY'").update();
+
+            Flyway.configure().dataSource(source).schemas(schema).load().migrate();
+
+            assertThat(old.sql("SELECT extensions_json::text FROM building_types WHERE key = 'feuerwache'").query(String.class).single())
+                    .contains("\"count\": 4", "[\"wlf\", \"wlf-k\"]", "[\"ab-kommunikation\", \"ab-kranzubehoer\"]");
+            assertThat(old.sql("SELECT carriers_json::text FROM equipment_types WHERE key = 'ab-ruest'").query(String.class).single()).isEqualTo("[\"wlf\", \"wlf-k\"]");
+            assertThat(old.sql("SELECT (capabilities_json -> 'roles')::text FROM vehicle_types WHERE key = 'fwk'").query(String.class).single()).isEqualTo("[\"KRAN\", \"FWLADEKRAN\"]");
+            assertThat(old.sql("SELECT string_agg(requirements_json -> 0 ->> 'role', ' ' ORDER BY key) FROM mission_templates WHERE key IN ('h2-baum-wohnhaus', 'h3-lkw-bergung')")
+                    .query(String.class).single()).isEqualTo("FWLADEKRAN KRAN");
+            assertThat(old.sql("SELECT codes_json ->> 'wlf-k' FROM callsign_schemes WHERE key = 'BY'").query(String.class).single()).isEqualTo("35");
+        } finally {
+            JdbcClient.create(source).sql("DROP SCHEMA IF EXISTS " + schema + " CASCADE").update();
+        }
+    }
+
     /** V197 gibt die Flughafenfeuerwehr auf jeder Wache frei und hängt vorhandene Angaben zum Gerät an die erste Nachricht des Tickets. */
     @Test
     void migrationFreesTheAirportBrigadeAndMovesMeasurements() {

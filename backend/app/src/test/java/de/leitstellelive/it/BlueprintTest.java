@@ -283,6 +283,12 @@ class BlueprintTest extends IntegrationTest {
         expected.put("FwA-S-Boote 2 - Schlauchboote", "anh-rtb-1");
         expected.put("FwA-MKS", "anh-mks");
         expected.put("Anhängeleiter (AL18)", "anh-al-18");
+        expected.put("Florian Dresden 02/66-02 - WLF-Kran", "wlf-k");
+        expected.put("WLF-K", "wlf-k");
+        expected.put("WLF mit Kran", "wlf-k");
+        expected.put("WLF", "wlf");
+        expected.put("AB-Kran", "ab-kranzubehoer");
+        expected.put("AB-Kranzubehör", "ab-kranzubehoer");
         expected.put("AL 16/4", "anh-al-18");
         expected.put("FwA Co2", "anh-co2");
         expected.put("FWA STA", "anh-schlauch");

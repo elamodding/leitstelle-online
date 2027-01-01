@@ -202,7 +202,7 @@ const CLOCK_MS = 5_000
 /** Gilt, bis der Server seine Werte schickt, und für jeden, den eine andere Version nicht kennt. */
 const DEFAULT_LIMITS: World['limits'] = {
   videoFiles: 3, videoMegabytes: 40, videoLinks: 30,
-  checkpointMinutes: 120, ticketImages: 0, checkpointCredits: 0, exercisesPerDay: 0, planBonus: 0, reliefBonus: 0, missionsPerStation: 0, vehiclesPerExtra: 0, salary: 0, salaryHours: 1, staffMoveFee: 0, campaignCost: 0, campaignPlanCost: 0, campaignHours: 0, doctorCost: 0, containerSeconds: 0, maxRoadKm: 0, campaignMembers: 0, turnoutMin: 0, turnoutMax: 0,
+  checkpointMinutes: 120, ticketImages: 0, checkpointCredits: 0, exercisesPerDay: 0, planBonus: 0, reliefBonus: 0, rendezvousSeconds: 0, missionsPerStation: 0, vehiclesPerExtra: 0, salary: 0, salaryHours: 1, staffMoveFee: 0, campaignCost: 0, campaignPlanCost: 0, campaignHours: 0, doctorCost: 0, containerSeconds: 0, maxRoadKm: 0, campaignMembers: 0, turnoutMin: 0, turnoutMax: 0,
   fireTurnoutMin: 0, fireTurnoutMax: 0, emsTurnoutMin: 0, emsTurnoutMax: 0, policeTurnoutMin: 0, policeTurnoutMax: 0, otherTurnoutMin: 0, otherTurnoutMax: 0,
   minBreathing: 2, pauseMinutes: 5, switchHours: 0, buildTimeFactor: 1, buildMaxHours: 12, skipPerMinute: 0, followUps: 5, missionRadius: 3000, terrainRadius: 10000,
   pumpMaxFactor: 3, serviceKm: 1000, treatmentMinPatients: 5, refundHours: 24, demolitionPercent: 10, courseFactor: 1, courseSharing: 0, courseMaxFee: 0, allianceMissionKm: 0, thwMissionKm: 0, courseMaxWait: 0, leaderBonus: 0, extraBonus: 0, breathingSpeed: 0, standbyVehicles: 6, leaderVehicles: 0, dutyMin: 0, dutyMax: 0, foundingCost: 0, maxMembers: 0, ownerShare: 0,
@@ -513,6 +513,8 @@ export const useGame = defineStore('game', () => {
   /** Schulen darf auch die Ausbildungsleitung bauen, alles andere nur die Finanzen. */
   const canBuild = (type?: BuildingType) => can(type?.capacity.classrooms ? 'SCHOOLS' : 'FINANCE')
   const isMine = (item: { userId: number }) => item.userId === me.value?.id
+  /** Ohne Patienten, denen ein Rettungswagen eines anderen Spielers zum Notarzt entgegenfährt. Die brauchen keinen eigenen Notarzt. */
+  const withoutForeignMeetings = (persons: Mission['persons']) => persons.filter((p) => !p.rendezvous || (p.vehicleId != null && vehicles.value.get(p.vehicleId)?.userId === me.value?.id))
   /** Eigene Sprechwünsche und mit dem Recht dazu auch die der anderen Mitglieder. */
   const mayAnswer = (item: { userId: number }) => isMine(item) || (can('RADIO') && !viewedPlayer)
   const memberName = (id: number) => alliance.value?.members.find((m) => m.id === id)?.name ?? 'Unbekannt'
@@ -1583,7 +1585,7 @@ export const useGame = defineStore('game', () => {
     funds, beginPractice, endPractice, placing, focus, mapCenter, selectedVehicleId, sound, now, maxMissions, stationLimit, vehiclesOf, vehicleType, equipmentType, typeOf, peopleAt, usedSlots, takenSlots, freeStorage, buildingType,
     serverNow, toast, attempt, expectLive, start, logout, setTempo, togglePause, toggleSound, loadSounds, focusOn, locate,
     setTutorial, saveSettings, changeSettings, unsaved, openTransport, closeTransport, answerReport, canListen, listen, ambience, toggleAmbience, closeAfterAlarm, toggleCloseAfterAlarm, coverHints, toggleCoverHints, openPatient, closePatient, closeShop, closeVehicle, apply, vehicleRoles, schoolsVersion, trainings, aao, limits,
-    alliance, allianceRequests, majorTemplates, chat, inboxUnread, applicationVersion, deviceQuestion, promotion, reward, cheer, simple, notice, comrades, memberBuildings, comradeVehicles, looks, designs, loadDesigns, findVehicle, vehiclesAt, shownMissions, can, canBuild, isMine, mayAnswer, memberName,
+    alliance, allianceRequests, majorTemplates, chat, inboxUnread, applicationVersion, deviceQuestion, promotion, reward, cheer, simple, notice, comrades, memberBuildings, comradeVehicles, looks, designs, loadDesigns, findVehicle, vehiclesAt, shownMissions, can, canBuild, isMine, withoutForeignMeetings, mayAnswer, memberName,
     outdated, checkVersion, chatSound, toggleChatSound, requestSound, toggleRequestSound, voice, toggleVoice, phoneVoice, togglePhoneVoice, readyToTalk, pickUp, followCall, hearCaller, hearCrew, toggleAllianceRadio, world, has, buildingPrice, extensionPrice, removeVehicle, removeBuilding, levelPrice, buildSeconds, vehiclePrice, newsUnread,
     setRewards, setDiscord, loadWorld, reportOf, statusOf, markNewsRead, ticketChange, deckCommand, deckVersion, mapZoom, banners, hideBanner, popup, closePopup, answerPopup, runningEvents, notes, noteOf, writeNote, ignored, ignorePlayer, shownChat, darkMap, deepMap, hills, largeVehicles, layerMenu, patrols, traffic,
   }

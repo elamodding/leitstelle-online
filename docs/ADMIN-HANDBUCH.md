@@ -592,7 +592,8 @@ Unter „System“ → „Funktionen“ lässt sich das Verlegen abschalten.
 Personal gewinnen Spieler nur über Werbung. Laufzeit (Vorgabe 12 Stunden je Schritt), Preis, Wirkung und das Gehalt der Hauptamtlichen (Vorgabe 20 Credits alle 4 Stunden) stehen hier, die
 Notarzt vom Krankenhaus: Ohne eigenen Notarzt holt ein Fahrzeug auf Wunsch des Spielers unterwegs einen ab. Der Preis (Vorgabe
 500 Credits) steht unter „Wirtschaft“, die Dauer des Halts unter „System“, „Transport“. Dort schaltest du auch ab, dass ein NEF
-schwer Verletzte ins Krankenhaus begleitet, und stellst Übergabe- und Liegezeiten ein. Die Krankenhäuser stammen aus den
+schwer Verletzte ins Krankenhaus begleitet, und stellst Übergabe- und Liegezeiten ein. Auch das Notarzt-Rendezvous steht dort: ob es
+erlaubt ist, wie weit der Notarzt dafür noch weg sein muss (Vorgabe 4 Minuten) und wie lange das Umsteigen dauert (Vorgabe 45 Sekunden). Die Krankenhäuser stammen aus den
 Kartendaten, dazu kommen eigene und die des Verbunds.
 
 Patienten bekommen beim Entstehen ein Krankheitsbild und eine Sichtungskategorie. Unter „System“, „Patienten“ legst du fest, nach wie vielen

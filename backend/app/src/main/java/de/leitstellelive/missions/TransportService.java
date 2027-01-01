@@ -117,13 +117,15 @@ public class TransportService {
     private final TransactionTemplate tx;
     private final Restocking restocking;
     private final ClinicDesk desk;
+    private final Rendezvous rendezvous;
 
     TransportService(PersonRepository persons, MissionRepository missions, MissionService missionService,
                      VehicleRepository vehicles, VehicleService vehicleService, BuildingService buildings, Memberships memberships,
                      PatientConditions conditions, PersonCare care,
                      Catalog catalog, Journeys journeys, TreasuryService treasury, RadioService radio,
                      GameSettings settings, JobService jobs, BoosterService boosters, ClinicService clinics, ApplicationEventPublisher events,
-                     TransactionTemplate tx, Restocking restocking, ClinicDesk desk) {
+                     TransactionTemplate tx, Restocking restocking, ClinicDesk desk, Rendezvous rendezvous) {
+        this.rendezvous = rendezvous;
         this.desk = desk;
         this.restocking = restocking;
         this.persons = persons;
@@ -211,7 +213,8 @@ public class TransportService {
 
     /** Behandlungsplätze an der Einsatzstelle, auch die der anderen Spieler. Die mit den meisten freien Plätzen zuerst. */
     private List<Post> posts(Vehicle carrier, List<Person> aboard) {
-        if (carrier.missionId() == null || aboard.get(0).kind() != Kind.PATIENT) {
+        // Ohne Notarzt ist die Versorgung auch auf dem Behandlungsplatz nicht zu Ende.
+        if (carrier.missionId() == null || aboard.get(0).kind() != Kind.PATIENT || rendezvous.needed(carrier.missionId(), aboard)) {
             return List.of();
         }
         Map<Long, Integer> lying = persons.atPosts(carrier.missionId());
@@ -230,6 +233,9 @@ public class TransportService {
             missions.lock(missionId);
             Vehicle vehicle = requireWaiting(userId, vehicleId);
             List<Person> aboard = requireReady(vehicle);
+            if (rendezvous.needed(missionId, aboard)) {
+                throw ApiException.conflict("Dieser Patient hat noch keinen Notarzt gesehen. Er trifft ihn erst auf dem Weg in die Klinik.");
+            }
             Post post = posts(vehicle, aboard).stream().filter(p -> p.vehicleId() == postVehicleId).findFirst()
                     .orElseThrow(() -> ApiException.notFound("Diesen Behandlungsplatz gibt es hier nicht mehr."));
             if (post.free() == 0) {
@@ -413,6 +419,9 @@ public class TransportService {
         Route route = journeys.route(userId, catalog.typeOf(known), start, target.position(),
                         person.kind() == Kind.PATIENT)
                 .orElseThrow(() -> ApiException.conflict("Dorthin gibt es keine Straßenverbindung."));
+        Rendezvous.Meeting meeting = meeting(known, route);
+        String spot = meeting == null ? null : rendezvous.place(meeting.spot());
+        Route way = meeting == null ? route : meeting.carrier();
         tx.executeWithoutResult(status -> {
             // Hält die Mitgliedschaft fest, denn mit ihr endet der Zugriff auf Verbundsgebäude.
             memberships.hold(userId);
@@ -439,37 +448,75 @@ public class TransportService {
                 throw ApiException.conflict(building.name() + " hat sich gerade abgemeldet. Wähle ein anderes Haus oder fahre es trotzdem an.");
             }
             Instant now = Sql.now();
-            Instant arrive = now.plusMillis(route.timeMs());
+            if (meeting != null && vehicles.lock(meeting.doctor().id()).filter(v -> v.version() == meeting.doctor().version()).isEmpty()) {
+                throw ApiException.conflict("Beim Notarztfahrzeug hat sich gerade etwas geändert. Bitte wähle das Ziel noch einmal.");
+            }
+            Instant arrive = now.plusMillis(way.timeMs());
             List<Person> leaving = boarding(building, aboard);
             List<ClinicDesk.Announced> announced = new ArrayList<>();
+            if (meeting != null && leaving.stream().noneMatch(Person::rendezvous)) {
+                throw ApiException.conflict("Dort ist nicht genug Platz für alle. Der Patient, den der Notarzt unterwegs treffen soll, bliebe zurück. Wähle ein anderes Haus.");
+            }
             leaving.forEach(p -> {
                 persons.transport(p.id(), buildingId);
                 if (p.kind() == Kind.PATIENT) {
                     announced.add(desk.announce(building, p.id(), arriving(p), arrive));
                 }
-                if (isFar(p, route.timeMs() / 1000)) {
+                if (isFar(p, way.timeMs() / 1000)) {
                     persons.addScore(p.id(), FAR_PENALTY);
                 }
             });
             // Für wen dort kein Platz mehr ist, der wartet an der Einsatzstelle auf ein anderes Fahrzeug.
             aboard.stream().filter(p -> !leaving.contains(p)).forEach(p -> persons.interrupt(p.id(), 0));
-            vehicles.update(vehicle, 7, null, start, route, now, arrive);
+            vehicles.update(vehicle, 7, null, start, way, now, arrive);
+            if (meeting != null) {
+                meet(vehicle, meeting, leaving, person.missionId(), building, spot);
+            }
             missions.markTransported(person.missionId(), vehicleId);
-            escort(vehicle, leaving).ifPresent(e -> {
+            (meeting == null ? escort(vehicle, leaving) : Optional.<Vehicle>empty()).ifPresent(e -> {
                 accompany(e, person.missionId(), building, route, now, "texts.radio.escort");
                 desk.escorted(leaving.stream().map(Person::id).toList(), e.id());
             });
-            guard(vehicle, leaving).ifPresent(e -> accompany(e, person.missionId(), building, route, now, "texts.radio.guard"));
+            guard(vehicle, leaving).ifPresent(e -> accompany(e, person.missionId(), building, way, now, "texts.radio.guard"));
             jobs.schedule(VehicleService.ARRIVE_JOB, vehicleId, arrive);
             radio.markHandled(vehicleId);
             radio.send(userId, vehicleId, null, 7, (leaving.size() > 1
                     ? leaving.size() + (person.kind() == Kind.PATIENT ? " Patienten" : " Gefangene")
                     : person.kind() == Kind.PATIENT ? "Patient" : "Gefangener")
-                    + " aufgenommen, Ziel: " + building.name() + answer(announced));
+                    + " aufgenommen, Ziel: " + building.name() + answer(announced)
+                    + (meeting == null ? "" : ". Treffen " + meeting.doctor().callsign() + " unterwegs: " + spot));
             events.publishEvent(new VehicleChanged(userId, vehicleId));
             buildings.changed(building);
             missionService.evaluate(person.missionId(), now);
         });
+    }
+
+    /** Straßenroute mit Sonderrechten von der Einsatzstelle in dieses Haus. */
+    Optional<Route> way(Vehicle carrier, long buildingId) {
+        return buildings.find(buildingId).flatMap(b -> journeys.route(carrier.userId(), catalog.typeOf(carrier), carrier.positionAt(Sql.now()), b.position(), true));
+    }
+
+    /** Der Treffpunkt mit dem Notarzt, {@code null}, wenn ihn niemand an Bord braucht oder er doch schon da ist. */
+    private Rendezvous.Meeting meeting(Vehicle carrier, Route route) {
+        if (!rendezvous.needed(carrier.missionId(), persons.allOfVehicle(carrier.id(), State.READY))) {
+            return null;
+        }
+        return rendezvous.coming(carrier.missionId(), carrier.userId()).stream().findFirst().flatMap(d -> rendezvous.plan(d, route, Sql.now()))
+                .orElseThrow(() -> ApiException.conflict("Der Notarzt ist für das Rendezvous gerade nicht erreichbar."));
+    }
+
+    /** Das Notarztfahrzeug biegt zum Treffpunkt ab und fährt danach hinter dem Rettungswagen her, um den Notarzt an der Klinik abzuholen. */
+    private void meet(Vehicle carrier, Rendezvous.Meeting meeting, List<Person> leaving, long missionId, Building target, String spot) {
+        Vehicle doctor = meeting.doctor();
+        vehicles.setDoctorDue(carrier.id(), meeting.boarded());
+        jobs.schedule(MissionService.DOCTOR_JOB, carrier.id(), meeting.boarded());
+        Instant arrive = meeting.departs().plusMillis(meeting.follow().timeMs());
+        vehicles.update(doctor, 7, null, meeting.follow().positionAt(meeting.departs(), meeting.departs()), meeting.follow(), meeting.departs(), arrive);
+        missions.markTransported(missionId, doctor.id());
+        jobs.schedule(VehicleService.ARRIVE_JOB, doctor.id(), arrive);
+        desk.escorted(leaving.stream().map(Person::id).toList(), doctor.id());
+        radio.send(doctor.userId(), doctor.id(), null, 7, "Fahren zum Rendezvous mit " + carrier.callsign() + ": " + spot + ". Danach weiter nach " + target.name());
+        events.publishEvent(new VehicleChanged(doctor.userId(), doctor.id()));
     }
 
     /** Was die Klinik auf die Voranmeldung geantwortet hat. */

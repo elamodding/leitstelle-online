@@ -469,7 +469,7 @@ steht das Fahrzeug noch auf der Wache und wartet auf die Freiwilligen.
 `schoolTrip`: Das Fahrzeug bringt Leute zu einem Lehrgang, wartet dort oder fährt sie heim, oder es bringt Personal auf die Wache `movingTo`. So lange hat es Status 6, ist nicht alarmierbar und
 hat unterwegs trotzdem eine Route. `courseId` nennt den Lehrgang und fehlt auf dem Heimweg.
 
-`doctorPickup`: holt ohne eigenen Notarzt einen im Krankenhaus ab. Während der Anfahrt dorthin nennt `doctorDue`, wann er
+`doctorPickup`: holt ohne eigenen Notarzt einen im Krankenhaus ab. Während der Anfahrt dorthin nennt `doctorDue` (beim Rendezvous mit Status 7: wann er in den RTW steigt), wann er
 zusteigt, danach ist `doctorAboard` bis zur Rückkehr wahr und er zählt in `crew` und `trainings` mit.
 
 Bei Freiwilligen Feuerwehren nennen `crew` und `trainings` auf der Wache, wer höchstens mitfahren könnte. Beim Alarm
@@ -1302,6 +1302,8 @@ nicht, etwa weil kein Bett frei ist, kommt der Sprechwunsch doch.
 Vor der Sichtung fehlen `findings` und `vitals`, `choices` ist leer. `right` und `bestCourse` verraten die Lösung erst nach der Entscheidung.
 `destinations` ist wie beim [Transport](#transport-sprechwunsch) aufgebaut und nur gefüllt, solange ein eigenes Fahrzeug die Person versorgt.
 `teleDoctor` ist der Preis und fehlt, wenn der Telenotarzt hier nicht helfen kann.
+`rendezvous` schlägt vor, dem Notarzt entgegenzufahren, und fehlt, wenn das keine Zeit spart: `{ "carrier": "…", "doctor": "…", "doctorIn": 720, "clinicId": 9, "clinic": "…",
+"place": "…", "spot": { "lat": 52.5, "lon": 13.4 }, "meetIn": 410, "savedSeconds": 380 }`. `place`, `spot` und `meetIn` fehlen, wenn der Notarzt noch während der Versorgung eintrifft.
 
 | Methode und Pfad | Wirkung (Antwort 204) |
 |---|---|
@@ -1310,6 +1312,7 @@ Vor der Sichtung fehlen `findings` und `vitals`, `choices` ist leer. `right` und
 | `PUT /persons/{id}/destination` | `{ "buildingId": 9 }` meldet alle Personen des Fahrzeugs dort an, ohne `buildingId` nimmt es die Anmeldung zurück. Ein Bett ist damit nicht reserviert |
 | `POST /persons/{id}/urgent` | zieht eine wartende Person vor. Nur Besitzer des Einsatzes und wer ein Fahrzeug vor Ort hat, sonst 403 |
 | `POST /persons/{id}/tele-doctor` | ersetzt gegen Credits den Notarzt. Nur bei Gelb und Grün, mit eigenem passendem Fahrzeug vor Ort und solange dort kein Notarzt ist |
+| `POST /persons/{id}/rendezvous` | `{ "buildingId": 9 }`: Die Besatzung versorgt ohne Notarzt und trifft ihn auf dem Weg in diese Klinik. Geht es nicht (mehr): 409 |
 
 Die ersten drei darf nur, wessen Fahrzeug die Person gerade versorgt (sonst 403), und nur währenddessen (sonst 409). Unbekannte Personen und
 fremde Einsätze: 404.

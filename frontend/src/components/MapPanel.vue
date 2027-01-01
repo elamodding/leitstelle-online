@@ -145,6 +145,8 @@ const coverageLayer = L.layerGroup()
 let coverageTimer: ReturnType<typeof setTimeout> | undefined
 let coverageRequest = 0
 let routeLine: L.Polyline | undefined
+/** Dort steigt der Notarzt in den Rettungswagen um. */
+let meeting: L.Marker | undefined
 
 function missionCluster() {
   return L.markerClusterGroup({
@@ -690,11 +692,18 @@ function scaleVehicles() {
 function drawRoute() {
   routeLine?.remove()
   routeLine = undefined
-  const route = game.selectedVehicleId ? game.findVehicle(game.selectedVehicleId)?.route : undefined
+  meeting?.remove()
+  meeting = undefined
+  const vehicle = game.selectedVehicleId ? game.findVehicle(game.selectedVehicleId) : undefined
+  const route = vehicle?.route
   if (route) {
     routeLine = L.polyline(route.points.map(([lon, lat]): L.LatLngTuple => [lat, lon]), {
       color: '#e3121b', weight: 5, opacity: 0.75, interactive: false,
     }).addTo(map)
+    if (vehicle.status === 7 && vehicle.doctorDue && vehicle.departAt) {
+      const at = poseAt(route, Date.parse(vehicle.doctorDue) - Date.parse(vehicle.departAt))
+      meeting = L.marker([at.lat, at.lon], { icon: L.divIcon({ className: 'meeting', html: 'Treffpunkt Notarzt', iconSize: [0, 0] }), interactive: false, keyboard: false, zIndexOffset: 2000 }).addTo(map)
+    }
   }
 }
 

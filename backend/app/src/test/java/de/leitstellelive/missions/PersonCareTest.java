@@ -36,7 +36,7 @@ class PersonCareTest {
     private final VehicleRepository vehicles = mock(VehicleRepository.class);
     private final BuildingService buildings = mock(BuildingService.class);
     private final PersonCare care = new PersonCare(null, null, vehicles, buildings, catalog, null, null, null, null, null, null,
-            new Json(MAPPER), null);
+            new Json(MAPPER), null, null);
 
     @Test
     void certainPatientsNeedTheirVehicle() {
@@ -224,7 +224,7 @@ class PersonCareTest {
 
     private static Person person(String role, boolean doctor) {
         return new Person(1, 1, 1, Kind.PATIENT, "n", null, doctor, false, role, State.WAITING, 10, 10, null, null,
-                null, null, 3, false, null, null, 0, false, 0, null, null, false, null, false, null);
+                null, null, 3, false, null, null, 0, false, 0, null, null, false, null, false, null, false);
     }
 
     private static JsonNode json(String text) throws Exception {

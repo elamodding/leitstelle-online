@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { arrangeMissions, phaseOf, waitsForTransport } from '@/lib/mission'
-import { isAtScene, personsAtScene, personStatus, treatmentProgress } from '@/lib/persons'
-import type { Mission, Person, PersonKind } from '@/lib/types'
+import { isAtScene, mayMeetDoctor, personsAtScene, personStatus, treatmentProgress } from '@/lib/persons'
+import type { Mission, Person, PersonKind, Vehicle } from '@/lib/types'
 
 function person(extra: Partial<Person> = {}): Person {
   return {
@@ -146,5 +146,35 @@ describe('arrangeMissions with a persons filter', () => {
 
   it('combines with the phase filter', () => {
     expect(ids(['PATIENT', 'PRISONER'], ['working'])).toEqual([3])
+  })
+})
+
+describe('mayMeetDoctor', () => {
+  const now = Date.parse('2027-01-01T12:00:00Z')
+  const doctor = (minutes: number, extra: Partial<Vehicle> = {}) => ({ status: 3, arriveAt: new Date(now + minutes * 60_000).toISOString(), ...extra }) as Vehicle
+  const waiting = person({ needsDoctor: true })
+
+  const may = (who: Person, onSite: boolean, doctors: Vehicle[], others: Person[] = [], least = 240) => mayMeetDoctor(who, [who, ...others], onSite, doctors, least, now)
+
+  it('bietet das Rendezvous nur an, wenn der Notarzt noch weit weg ist', () => {
+    expect(may(waiting, false, [doctor(12)])).toBe(true)
+    expect(may(waiting, false, [doctor(2)])).toBe(false)
+    expect(may(waiting, false, [])).toBe(false)
+    expect(may(waiting, true, [doctor(12)])).toBe(false)
+    expect(may(waiting, false, [doctor(12, { doctorDue: new Date(now).toISOString() })])).toBe(false)
+  })
+  it('gilt nicht ohne Transport und nicht doppelt', () => {
+    expect(may(person({ needsDoctor: true, needsTransport: false }), false, [doctor(12)])).toBe(false)
+    expect(may(person({ needsDoctor: true, rendezvous: true }), false, [doctor(12)])).toBe(false)
+  })
+  it('verspricht jeden Notarzt nur einmal', () => {
+    const other = person({ id: 99, needsDoctor: true })
+    expect(may(waiting, false, [doctor(12)], [other])).toBe(false)
+    expect(may(waiting, false, [doctor(12), doctor(15)], [other])).toBe(true)
+    expect(may(waiting, false, [doctor(12)], [person({ id: 99, needsDoctor: true, rendezvous: true, state: 'TREATING' })])).toBe(false)
+  })
+  it('richtet sich nach der Einstellung des Teams', () => {
+    expect(may(waiting, false, [doctor(12)], [], 0)).toBe(false)
+    expect(may(waiting, false, [doctor(2)], [], 60)).toBe(true)
   })
 })

@@ -1093,6 +1093,8 @@ export interface Person {
   targetId?: number
   /** Liegt auf dem Behandlungsplatz dieses Fahrzeugs. */
   postId?: number
+  /** Der Notarzt steigt erst auf dem Weg in die Klinik zu. */
+  rendezvous?: boolean
 }
 
 export type Severity = 1 | 2 | 3
@@ -1113,6 +1115,22 @@ export interface PatientFile {
   /** Preis für den Telenotarzt, fehlt, wenn er nicht helfen kann. */
   teleDoctor?: number
   mayHurry: boolean
+  /** Vorschlag, dem Notarzt entgegenzufahren, fehlt, wenn das keine Zeit spart. */
+  rendezvous?: RendezvousOffer
+}
+
+export interface RendezvousOffer {
+  carrier: string
+  doctor: string
+  /** Sekunden, bis der Notarzt an der Einsatzstelle wäre. */
+  doctorIn: number
+  clinicId: number
+  clinic: string
+  /** Treffpunkt. Fehlt, wenn der Notarzt noch während der Versorgung eintrifft. */
+  place?: string
+  spot?: { lat: number; lon: number }
+  meetIn?: number
+  savedSeconds: number
 }
 
 /** Belegtes Bett oder belegte Zelle. */
@@ -2095,6 +2113,8 @@ export interface Limits {
   planBonus: number
   /** Dasselbe für eine Ablösung ohne Lücke. */
   reliefBonus: number
+  /** So weit muss der Notarzt für ein Rendezvous mindestens noch weg sein, 0 = ausgeschaltet. */
+  rendezvousSeconds: number
   graphicPacks: number
   soundPacks: number
   soundFiles: number

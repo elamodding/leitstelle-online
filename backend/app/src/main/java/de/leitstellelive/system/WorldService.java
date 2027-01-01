@@ -220,6 +220,7 @@ public class WorldService {
         limits.put("checkpointMinutes", settings.getLong("checkpoint.maxMinutes"));
         limits.put("checkpointCredits", settings.getDouble("checkpoint.creditsPerMinute") * settings.getDouble("economy.missionCreditsFactor"));
         limits.put("planBonus", settings.getLong("plans.bonusPercent"));
+        limits.put("rendezvousSeconds", settings.getBoolean("transport.rendezvous") ? Math.max(1, settings.getLong("transport.rendezvousMinutes") * 60) : 0);
         limits.put("reliefBonus", settings.getLong("plans.reliefPercent"));
         limits.put("exercisesPerDay", settings.getLong("exercise.perDay"));
         limits.put("updateNoticeMinutes", settings.getLong("updates.noticeMinutes"));

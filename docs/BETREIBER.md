@@ -2,6 +2,13 @@
 
 Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 
+## 0.142.0
+
+- **Notarzt-Rendezvous:** Unter „System“ → „Transport“ lässt es sich abschalten (`transport.rendezvous`). Dort stehen auch, wie viele Minuten der Notarzt mindestens noch brauchen muss (`transport.rendezvousMinutes`, Vorgabe 4), und die Dauer des Umsteigens (`transport.rendezvousSeconds`, Vorgabe 45)
+- **Last:** Für einen Vorschlag fragt der Server den Routing-Dienst bis zu 25-mal. Das geschieht nur, wenn jemand die Akte eines passenden Patienten öffnet
+- **WLF-K und AB-Kranzubehör:** Neu sind die Funktionen `FWLADEKRAN` und `KRANZUB`. Der Feuerwehrkran erfüllt `FWLADEKRAN` mit. Bei drei vorhandenen Einsätzen ersetzt `FWLADEKRAN` die bisherige Anforderung `KRAN`: `h2-baum-wohnhaus`, `fw64-auto-rollt-weiher` und `fw64-kuh-schwimmbecken`
+- **Migrationen V205 und V206** laufen automatisch
+
 ## 0.141.0
 
 - **Discord wiederherstellen:** Der Bot holt Mitglieder, die zugestimmt haben, auf Knopfdruck auf einen anderen Server. Dafür muss das Client-Secret hinterlegt sein. Im Entwicklerportal ist nichts zu ändern, die nötige Berechtigung `guilds.join` fragt das Spiel selbst an

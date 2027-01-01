@@ -54,10 +54,11 @@ public class PatientService {
      * @param destinations mögliche Ziele, solange das Fahrzeug des Spielers die Person versorgt
      * @param teleDoctor   Preis für den Telenotarzt, fehlt, wenn er hier nicht helfen kann
      * @param mayHurry     die Person wartet und lässt sich vorziehen
+     * @param rendezvous   Vorschlag, dem Notarzt entgegenzufahren, fehlt, wenn das keine Zeit spart
      */
     public record PatientFile(Person person, String findings, Vitals vitals, List<Measure> choices, List<String> right,
                               Course bestCourse, boolean decidable, List<TransportService.Destination> destinations,
-                              Long teleDoctor, boolean mayHurry) {
+                              Long teleDoctor, boolean mayHurry, RendezvousService.Offer rendezvous) {
     }
 
     private final PersonRepository persons;
@@ -73,10 +74,13 @@ public class PatientService {
     private final GameSettings settings;
     private final JobService jobs;
     private final ApplicationEventPublisher events;
+    private final RendezvousService rendezvous;
 
     PatientService(PersonRepository persons, PatientConditions conditions, MissionRepository missions, MissionService missionService,
                    TransportService transports, VehicleRepository vehicles, BuildingService buildings, Memberships memberships,
-                   PersonCare care, EconomyService economy, GameSettings settings, JobService jobs, ApplicationEventPublisher events) {
+                   PersonCare care, EconomyService economy, GameSettings settings, JobService jobs, ApplicationEventPublisher events,
+                   RendezvousService rendezvous) {
+        this.rendezvous = rendezvous;
         this.persons = persons;
         this.conditions = conditions;
         this.missions = missions;
@@ -107,7 +111,8 @@ public class PatientService {
                 condition == null || p.course() == null ? null : condition.course(),
                 own != null && condition != null, leaves ? transports.destinations(userId, own, aboard(own)) : List.of(),
                 canCallTeleDoctor(userId, p) ? settings.getLong("patients.teleDoctorCost") : null,
-                p.state() == State.WAITING && !p.urgent() && p.assessed() && takesPart(mission, userId));
+                p.state() == State.WAITING && !p.urgent() && p.assessed() && takesPart(mission, userId),
+                rendezvous.offer(userId, p).orElse(null));
     }
 
     /** Alle, die das Fahrzeug gerade versorgt und transportieren wird. */

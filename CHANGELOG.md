@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.142.0
+
+Ist der Notarzt noch weit weg, muss dein Rettungswagen nicht mehr auf ihn warten. Er fährt ihm jetzt entgegen und nimmt ihn unterwegs auf. Außerdem bekommt die Feuerwehr ein Wechselladerfahrzeug mit Kran.
+
+Stand 2027-01-01.
+
+### Für Spieler
+
+- **Notarzt-Rendezvous:** Bisher stand der RTW beim Patienten, bis der Notarzt da war, und fuhr erst danach los. Jetzt kann die Besatzung den Patienten schon versorgen und sich auf den Weg in die Klinik machen, während das NEF ihr entgegenkommt. Unterwegs halten beide kurz an, der Notarzt steigt in den RTW um und fährt beim Patienten mit. Das NEF folgt bis zur Klinik und holt ihn dort wieder ab
+- **So vereinbarst du es:** Braucht ein Patient einen Notarzt und ist dein NEF noch mindestens 4 Minuten entfernt, steht beim Patienten im Einsatz der Knopf „Rendezvous“. In der Patientenakte siehst du dann den Treffpunkt, die vorgeschlagene Klinik und wie viel Zeit ihr spart. Ein Klick auf „Rendezvous vereinbaren“ genügt, danach fährt der RTW nach der Versorgung von selbst los. Eine andere Klinik kannst du vorher noch in der Akte anmelden
+- **Lohnt sich vor allem auf dem Land:** Das Spiel sucht die Stelle auf der Strecke, an der möglichst niemand warten muss, und bietet das Rendezvous nur an, wenn es mindestens eine Minute spart. Bringt es nichts, steht auch das in der Akte
+- **Auf der Karte zu sehen:** Klickst du den RTW an, zeigt die Karte seine Strecke und darauf den Treffpunkt. Im Fahrzeugfenster steht, wie lange es bis dahin noch dauert
+- **Wenn etwas dazwischenkommt:** Rufst du das NEF zurück, fällt das Rendezvous aus. Der RTW bleibt dann beim Patienten und meldet sich über Funk, bis ein neuer Notarzt unterwegs ist. Wartet an der Einsatzstelle noch jemand auf deinen einzigen Notarzt, bietet das Spiel kein Rendezvous an
+- **Wechselladerfahrzeug mit Kran (WLF-K):** Das neue Fahrzeug der Feuerwehr kostet 32.000 Credits, fährt mit ein bis drei Leuten und steht auf der Feuerwache oder im FTZ. Es nimmt alle Abrollbehälter der Feuerwehr auf und hebt mit seinem Ladekran leichtere Lasten selbst, zum Beispiel ein Auto aus einem Bach oder einen Baum vom Dach. Dafür brauchst du keinen Feuerwehrkran mehr
+- **Feuerwehrkran und Ladekran zusammen:** Der FwK kann weiterhin alles, was ein Ladekran kann. Richtig schwere Lasten wie ein umgestürzter Sattelzug bleiben ihm vorbehalten, bei manchen Einsätzen arbeiten beide Seite an Seite
+- **Neuer Abrollbehälter AB-Kranzubehör:** Er bringt Arbeitskorb, Greifzange und Palettengabel für den Ladekran mit, dazu Platz für Sandsäcke und anderes Material. Du brauchst ihn, wenn Stämme zu greifen, Paletten am Deich abzuladen oder Bleche in großer Höhe zu sichern sind. Er steht auf den Plätzen für Abrollbehälter und kostet 21.000 Credits
+- **Lehrgang „Wechselladerfahrer Kran“:** Auf jedem WLF-K muss jemand mit dieser Ausbildung sitzen. Der Lehrgang an der Feuerwehrschule dauert 2 Stunden und baut auf dem „Wechselladerfahrer“ auf
+- **Acht neue Einsätze:** Vom umgekippten Baucontainer über das Pferd in der Jauchegrube bis zum tonnenschweren Betonteil auf der Autobahn
+- **Beim Übernehmen erkannt:** „Echte Wache übernehmen“ liest „WLF-Kran“, „WLF-K“ und „AB-Kran“ jetzt richtig ein. Bisher wurde daraus ein gewöhnliches WLF
+
 ## 0.141.0
 
 Wird unser Discord-Server einmal zerstört oder müssen wir umziehen, kann der Bot dich jetzt auf den neuen Server holen, wenn du das erlaubst. Und wer den Server verlässt, ist dort auch nicht mehr verknüpft.

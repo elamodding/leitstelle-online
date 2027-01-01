@@ -269,6 +269,12 @@ nächste aus `terrain` mit Art `HOSPITAL`, eigenen und Verbundsgebäuden im Umkr
 Muss ein Patient mit Notarztpflicht ins Krankenhaus, fährt ein freies NEF mit (`TransportService.escort`), außer es ist das letzte
 und jemand an der Einsatzstelle wartet noch auf einen Notarzt. Es hat Status 7 und 8 ohne Personen an Bord.
 
+Beim Rendezvous (`mission_persons.rendezvous`) versorgt der RTW ohne Notarzt, `waitsForDoctor()` ist dann falsch. `RendezvousService.offer` schlägt es vor,
+`agree` prüft noch einmal unter der Sperre des Einsatzes. Beim Abtransport sucht `Rendezvous.plan` unter acht Stellen der Strecke die mit der kürzesten
+Wartezeit und hängt mit `Route.then` den Halt an, auf beiden Strecken. `doctor_due` mit Status 7 ist der Zeitpunkt des Umsteigens, derselbe Job `vehicle.doctor`
+beendet ihn. Das NEF wird wie eine Begleitung behandelt. Hat es sich seit der Planung verändert (`version`), muss der Spieler neu wählen. Ist kein NEF mehr unterwegs,
+setzt `PersonCare.update` den Patienten auf `WAITING` zurück, ohne Notarzt fährt also niemand in die Klinik.
+
 ## Ausrückzeit und ehrenamtliche Wachen
 
 `Turnout` verzögert die Abfahrt (`departAt` in der Zukunft), wenn das Fahrzeug noch auf der Wache steht, auch beim
