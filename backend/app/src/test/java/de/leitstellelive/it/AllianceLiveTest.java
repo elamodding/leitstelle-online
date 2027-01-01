@@ -326,7 +326,7 @@ class AllianceLiveTest extends AllianceFixtures {
     void exactRoutesHaveTheirOwnLimit() {
         Client player = settled();
         int status = 200;
-        for (int i = 0; i < 90 && status == 200; i++) {
+        for (int i = 0; i < 130 && status == 200; i++) {
             status = player.get("/api/v1/routes?ids=1").status();
         }
         assertThat(status).isEqualTo(429);

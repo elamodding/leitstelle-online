@@ -4,9 +4,9 @@ Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 
 ## 0.149.1
 
-- **Genaue Strecken auf Abruf:** Der Spielstand bleibt so klein wie bisher. Sind so viele Fahrzeuge unterwegs, dass ihre Strecken darin nur noch grob sind, holt die Karte für die im Bild das Stück der nächsten fünf Minuten genau nach. Eine Anfrage gilt für bis zu 50 Fahrzeuge und ist dann gut 100 KB groß, vor dem Packen. Ein Fenster stellt höchstens zwei in der Sekunde und hört auf, sobald alles im Bild genau ist. Danach fragt es alle vier Minuten je Fahrzeug wieder. Mit wenigen Fahrzeugen kommt keine Anfrage dazu
-- **Eigene Bremse:** Diese Anfragen zählen nicht zu den 100 Abfragen je zehn Sekunden, sondern haben ein eigenes Limit von 80 je Spieler
-- **Anfahrten der Ehrenamtlichen:** Neue Wachen merken sich bis zu 60 statt 24 Stützpunkte je Weg. Schon gespeicherte Wege bleiben, wie sie sind
+- **Genaue Strecken auf Abruf:** Der Spielstand bleibt so klein wie bisher. Sind die Strecken darin für den gewählten Zoom zu grob, holt die Karte für die Fahrzeuge im Bild das Stück der nächsten fünf Minuten genau nach. Das trifft eigene Fahrzeuge erst bei Hunderten zugleich, Fahrzeuge des Verbunds und im Live-Leitstand auch einzelne auf langer Fahrt. Eine Anfrage gilt für bis zu 50 Fahrzeuge. Ein Fenster stellt immer nur eine zugleich und höchstens fünf in der Sekunde, bis alles im Bild genau ist, danach je Fahrzeug alle vier Minuten eine
+- **Eigene Bremse:** Diese Anfragen zählen nicht zu den 100 Abfragen je zehn Sekunden, sondern haben ein eigenes Limit von 120 je Spieler
+- **Anfahrten der Ehrenamtlichen:** Wachen, die ihre Wege noch nicht berechnet haben, merken sich bis zu 60 statt 24 Stützpunkte je Weg. Schon gespeicherte Wege bleiben, wie sie sind
 - Eine Datenbankmigration gibt es nicht
 
 ## 0.149.0

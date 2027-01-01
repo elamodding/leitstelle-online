@@ -51,7 +51,7 @@ Statustext als `message`.
 | Bereich | Grenze |
 |---|---|
 | angemeldet, `GET` unter `/api/v1` | 100 je 10 Sekunden und Spieler |
-| davon ausgenommen: genaue Strecken (`GET /api/v1/routes` und die beiden im Admin-Bereich) | 80 je 10 Sekunden und Spieler |
+| davon ausgenommen: genaue Strecken (`GET /api/v1/routes` und die beiden im Admin-Bereich) | 120 je 10 Sekunden und Spieler |
 | angemeldet, andere Methoden unter `/api/v1` | 40 je 10 Sekunden und Spieler |
 | Registrierung | 10 je Stunde und IP |
 | Login | 30 je 15 Minuten und IP |

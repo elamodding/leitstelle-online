@@ -25,7 +25,7 @@ class WebConfig implements WebMvcConfigurer {
      */
     private static final Pattern IMAGE = Pattern.compile("/api/v1/(icons/.*|[a-z-]+/(images|files)/[0-9a-f-]+|[a-z]+-images/[0-9a-f-]+)");
 
-    /** Die Karte holt sich laufend genaue Strecken nach, in ihrem eigenen Takt von höchstens 25 in zehn Sekunden je Fenster. */
+    /** Die Karte holt sich laufend genaue Strecken nach, in ihrem eigenen Takt von höchstens 50 in zehn Sekunden je Fenster. */
     private static final Pattern ROUTES = Pattern.compile("/api/v1/(admin/(live|players/\\d+)/)?routes");
 
     private final RateLimiter limiter;
@@ -48,7 +48,7 @@ class WebConfig implements WebMvcConfigurer {
                     if (read && IMAGE.matcher(request.getServletPath()).matches()) {
                         limiter.check("image:" + user.id(), 2000, Duration.ofSeconds(10));
                     } else if (read && ROUTES.matcher(request.getServletPath()).matches()) {
-                        limiter.check("routes:" + user.id(), 80, Duration.ofSeconds(10));
+                        limiter.check("routes:" + user.id(), 120, Duration.ofSeconds(10));
                     } else if (request.getServletPath().startsWith("/api/v1/deck/") || request.getServletPath().startsWith("/api/v1/me/deck/view/")) {
                         // Das Stream Deck fragt laufend ab und der Browser meldet ihm jede Änderung, das soll das Spiel im Browser nicht ausbremsen.
                         limiter.check("deck:" + user.id(), 150, Duration.ofSeconds(10));

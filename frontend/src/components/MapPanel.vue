@@ -30,7 +30,7 @@ import { secondRole } from '@/lib/second'
 import type { Scene } from '@/lib/scene'
 import { relative } from '@/lib/space'
 import { isStranded } from '@/lib/restock'
-import { exactRoutes, visibleDeviation } from '@/lib/exactRoutes'
+import { exactRoutes, visibleDeviation, within } from '@/lib/exactRoutes'
 import { driveAt, isEmergency, poseAt, type Drive } from '@/lib/route'
 import { hornSample, type Sample } from '@/lib/sound'
 import { HORN_ZOOM, hornOf, hornVolume, sound, type Horn } from '@/lib/siren'
@@ -1044,7 +1044,7 @@ function placeMarker(marker: VehicleMarker, vehicle: Vehicle, now: number): Seen
   // Vor Ablauf der Ausrückzeit ist das Fahrzeug nicht ausgerückt. Ein Abrollbehälter wird vorher sichtbar aufgezogen.
   const loadingMs = marker.rig?.loads ? game.world.limits.containerSeconds * 1000 : 0
   // Gefragt wird nur nach Strecken, die gleich zu sehen sind.
-  const close = vehicle.id === followed.value || view.contains(marker.getLatLng())
+  const close = vehicle.id === followed.value || within(view, marker.getLatLng(), roads.off(vehicle))
   const drive = driveAt(roads.of(vehicle, close ? roadLimit : Infinity)!, elapsed)
   marker.setLatLng([drive.lat, drive.lon])
   // Beim Verfolgen rückt die Karte erst danach nach.
