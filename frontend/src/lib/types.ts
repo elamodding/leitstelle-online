@@ -872,6 +872,8 @@ export interface Route {
   junctions?: number[]
   /** Anfahren und Bremsen stecken schon in den Zeiten. */
   smooth?: boolean
+  /** So viele Meter liegt die vereinfachte Strecke höchstens neben der echten, siehe `exactRoutes`. */
+  deviation?: number
   /** Fahrt mit Blaulicht und Horn. */
   emergency?: boolean
 }

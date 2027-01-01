@@ -20,9 +20,11 @@ import java.util.stream.IntStream;
  * @param emergency Fahrt mit Blaulicht und Horn
  * @param boost     so viel schneller macht ein Booster diese Fahrt, 1 ohne
  * @param smooth    Anfahren und Bremsen stecken schon in den Zeiten, siehe {@link Motion}. Der Browser rechnet dann nichts mehr dazu
+ * @param deviation so viele Meter liegt eine vereinfachte Strecke höchstens neben der echten, siehe {@link #simplified}. Ist das auf der
+ *                  Karte zu sehen, holt sich der Browser die genaue
  */
 public record Route(double distance, long timeMs, double[][] points, long[] times, int[] junctions,
-                    boolean emergency, double boost, boolean smooth) {
+                    boolean emergency, double boost, boolean smooth, double deviation) {
 
     private static final double EARTH_RADIUS = 6_371_000;
     /** So viel Zeit verliert eine Blaulichtfahrt zwischen zwei Kreuzungen höchstens durch das Bremsen, wie {@code MAX_LOSS} in {@code lib/route.ts}. */
@@ -32,6 +34,8 @@ public record Route(double distance, long timeMs, double[][] points, long[] time
 
     /** Kleinere Abweichungen von der Straße sieht auf der Karte niemand. */
     private static final double FINE_METERS = 4;
+    /** Stützpunkte für alles außerhalb des genauen Stücks, siehe {@link #near}. */
+    private static final int ROUGH_POINTS = 48;
 
     /** Vor Version 0.13.0 gespeicherte Routen kennen keine Kreuzungen, vor 0.78.0 gespeicherte keinen Booster. */
     public Route {
@@ -45,6 +49,10 @@ public record Route(double distance, long timeMs, double[][] points, long[] time
 
     public Route(double distance, long timeMs, double[][] points, long[] times, int[] junctions, boolean emergency) {
         this(distance, timeMs, points, times, junctions, emergency, 1, false);
+    }
+
+    public Route(double distance, long timeMs, double[][] points, long[] times, int[] junctions, boolean emergency, double boost, boolean smooth) {
+        this(distance, timeMs, points, times, junctions, emergency, boost, smooth, 0);
     }
 
     /** Luftlinie für Luftfahrzeuge. */
@@ -168,22 +176,68 @@ public record Route(double distance, long timeMs, double[][] points, long[] time
      * brauchen kaum welche, Kurven viele. Halte und Tempowechsel zählen mit, aber weniger.
      */
     public Route simplified(int max) {
-        if (points.length <= max) {
-            return this;
+        return points.length <= max ? this : shaped(max, FINE_METERS, Set.of());
+    }
+
+    /**
+     * Genau nur zwischen {@code from} und {@code to} Millisekunden nach der Abfahrt, davor und danach grob. Mehr braucht die Karte für ein
+     * Fahrzeug nicht, das gerade dort fährt, und Hunderte kommen mit wenig Daten aus.
+     *
+     * @param meters so weit darf die Strecke auch dort neben der Straße liegen, weil man es bei diesem Zoom nicht sieht
+     */
+    public Route near(long from, long to, double meters) {
+        int end = points.length - 1;
+        int first = 0;
+        while (first < end && times[first + 1] <= from) {
+            first++;
         }
+        int last = first;
+        // Steht das Fahrzeug, zeigt es dorthin, woher es kam. Dafür muss auch der Punkt davor stimmen.
+        int before = first;
+        while (before > 0 && Arrays.equals(points[before], points[first])) {
+            before--;
+        }
+        while (last < end && times[last] < to) {
+            last++;
+        }
+        TreeSet<Integer> kept = new TreeSet<>(List.of(before, first, last));
+        if (meters <= FINE_METERS) {
+            IntStream.range(first, last).forEach(kept::add);
+        } else {
+            refine(kept, points.length, meters);
+        }
+        return shaped(kept.size() + ROUGH_POINTS, Math.max(FINE_METERS, meters), kept);
+    }
+
+    /** Wie {@link #simplified} auf {@code meters} genau, die Stützpunkte {@code fixed} bleiben auf jeden Fall. */
+    private Route shaped(int max, double meters, Set<Integer> fixed) {
+        TreeSet<Integer> kept = new TreeSet<>(fixed);
+        kept.addAll(List.of(0, points.length - 1));
+        double off = refine(kept, max, meters);
+        Route result = only(kept, Arrays.stream(junctions).filter(kept::contains).boxed().collect(Collectors.toSet()));
+        return new Route(distance, timeMs, result.points, result.times, result.junctions, emergency, boost, smooth, deviation + off);
+    }
+
+    /**
+     * Nimmt zwischen dem ersten und dem letzten Stützpunkt in {@code kept} die wichtigsten dazu, bis die Strecke auf {@code meters} genau ist
+     * oder {@code max} erreicht sind.
+     *
+     * @return so viele Meter liegt sie dann höchstens daneben
+     */
+    private double refine(TreeSet<Integer> kept, int max, double meters) {
         PriorityQueue<Gap> gaps = new PriorityQueue<>(Comparator.comparingDouble(Gap::error).reversed());
-        TreeSet<Integer> kept = new TreeSet<>(List.of(0, points.length - 1));
-        gaps.add(gap(0, points.length - 1));
-        while (kept.size() < max && !gaps.isEmpty()) {
+        int from = kept.first();
+        for (int to : kept.tailSet(from, false)) {
+            gaps.add(gap(from, to));
+            from = to;
+        }
+        while (kept.size() < max && !gaps.isEmpty() && gaps.peek().error >= meters) {
             Gap worst = gaps.poll();
-            if (worst.error < FINE_METERS) {
-                break;
-            }
             kept.add(worst.at);
             gaps.add(gap(worst.from, worst.at));
             gaps.add(gap(worst.at, worst.to));
         }
-        return only(kept, Arrays.stream(junctions).filter(kept::contains).boxed().collect(Collectors.toSet()));
+        return gaps.isEmpty() ? 0 : gaps.peek().error;
     }
 
     /** Abschnitt ohne Stützpunkte dazwischen. {@code at} liegt am weitesten daneben. */
@@ -212,20 +266,17 @@ public record Route(double distance, long timeMs, double[][] points, long[] time
         return new Gap(from, to, at, most * Math.toRadians(EARTH_RADIUS));
     }
 
-    /** Höchstens {@code max} Stützpunkte, die Hälfte davon für Kreuzungen. Anfang und Ende bleiben. */
+    /** Höchstens {@code max} Stützpunkte, davon bis zur Hälfte für Kreuzungen und der Rest für die Kurven. Anfang und Ende bleiben. */
     public Route outline(int max) {
-        TreeSet<Integer> kept = new TreeSet<>();
-        int even = Math.min(points.length, max - Math.min(junctions.length, max / 2));
-        for (int i = 0; i < even; i++) {
-            kept.add((int) Math.round((double) i * (points.length - 1) / Math.max(1, even - 1)));
+        if (points.length <= max) {
+            return this;
         }
         int crossings = Math.min(junctions.length, max / 2);
         TreeSet<Integer> corners = new TreeSet<>();
         for (int i = 0; i < crossings; i++) {
             corners.add(junctions[i * junctions.length / crossings]);
         }
-        kept.addAll(corners);
-        return only(kept, corners);
+        return shaped(max, FINE_METERS, corners);
     }
 
     private Route only(Set<Integer> kept, Set<Integer> corners) {

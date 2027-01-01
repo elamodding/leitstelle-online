@@ -4,10 +4,11 @@ import '@/lib/smoothZoom'
 import 'leaflet.markercluster'
 import { onBeforeUnmount, onMounted, useTemplateRef, watch } from 'vue'
 import { buildingIcon, orgIcon } from '@/lib/icons'
+import { exactRoutes, visibleDeviation, within } from '@/lib/exactRoutes'
 import { poseAt } from '@/lib/route'
-
 import { isMajor } from '@/lib/mission'
 import { ORGS } from '@/lib/orgs'
+import { adminApi } from '../api'
 import { useAdmin } from '../store'
 import type { GlobalArea, LiveMission, LiveVehicle, Position } from '../types'
 import type { Drawing, Shapes } from './shapes'
@@ -32,6 +33,7 @@ let map: L.Map
 let timer: ReturnType<typeof setInterval> | undefined
 let observer: ResizeObserver | undefined
 let route: L.Polyline | undefined
+const roads = exactRoutes(adminApi.routes, drawRoute)
 const renderer = L.canvas({ tolerance: 6 })
 const missionLayer = L.markerClusterGroup({
   maxClusterRadius: 34,
@@ -89,9 +91,10 @@ function syncMissions() {
   missionLayer.addLayers(added)
 }
 
-function positionOf(vehicle: LiveVehicle): L.LatLngTuple {
+/** @param near im Bild, dort zählt die genaue Strecke */
+function positionOf(vehicle: LiveVehicle, near = false): L.LatLngTuple {
   if (!vehicle.route || !vehicle.departAt) return [vehicle.lat, vehicle.lon]
-  const pose = poseAt(vehicle.route, props.serverNow() - new Date(vehicle.departAt).getTime())
+  const pose = poseAt(roads.of(vehicle, near ? visibleDeviation(map.getZoom()) : Infinity)!, props.serverNow() - new Date(vehicle.departAt).getTime())
   return [pose.lat, pose.lon]
 }
 
@@ -128,14 +131,15 @@ function animate() {
   for (const [id, marker] of vehicleMarkers) {
     const vehicle = byId.get(id)
     if (!vehicle?.route) continue
-    const position = positionOf(vehicle)
+    const position = positionOf(vehicle, within(view, marker.getLatLng(), roads.off(vehicle)))
     if (view.contains(position) || view.contains(marker.getLatLng())) marker.setLatLng(position)
   }
 }
 
 function drawRoute() {
   route?.remove()
-  const points = props.vehicleId === undefined ? undefined : byId.get(props.vehicleId)?.route?.points
+  const vehicle = props.vehicleId === undefined ? undefined : byId.get(props.vehicleId)
+  const points = vehicle && roads.of(vehicle, visibleDeviation(map.getZoom()), true)?.points
   route = points && L.polyline(points.map(([lon, lat]): L.LatLngTuple => [lat, lon]), {
     color: '#e3121b', weight: 5, opacity: 0.75, interactive: false,
   }).addTo(map)
@@ -177,6 +181,7 @@ onMounted(() => {
   }).addTo(map)
   map.addLayer(vehicleLayer).addLayer(missionLayer).addLayer(areaLayer).addLayer(shapeLayer)
   map.on('click', pick)
+  map.on('zoomend', drawRoute)
   observer = new ResizeObserver(() => map.invalidateSize())
   observer.observe(container.value!)
   syncMissions()
@@ -187,6 +192,7 @@ onMounted(() => {
 })
 onBeforeUnmount(() => {
   clearInterval(timer)
+  roads.close()
   observer?.disconnect()
   map.remove()
 })

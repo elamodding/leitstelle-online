@@ -2,6 +2,13 @@
 
 Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 
+## 0.149.1
+
+- **Genaue Strecken auf Abruf:** Der Spielstand bleibt so klein wie bisher. Sind die Strecken darin für den gewählten Zoom zu grob, holt die Karte für die Fahrzeuge im Bild das Stück der nächsten fünf Minuten genau nach. Das trifft eigene Fahrzeuge erst bei Hunderten zugleich, Fahrzeuge des Verbunds und im Live-Leitstand auch einzelne auf langer Fahrt. Eine Anfrage gilt für bis zu 50 Fahrzeuge. Ein Fenster stellt immer nur eine zugleich und höchstens fünf in der Sekunde, bis alles im Bild genau ist, danach je Fahrzeug alle vier Minuten eine
+- **Eigene Bremse:** Diese Anfragen zählen nicht zu den 100 Abfragen je zehn Sekunden, sondern haben ein eigenes Limit von 120 je Spieler
+- **Anfahrten der Ehrenamtlichen:** Wachen, die ihre Wege noch nicht berechnet haben, merken sich bis zu 60 statt 24 Stützpunkte je Weg. Schon gespeicherte Wege bleiben, wie sie sind
+- Eine Datenbankmigration gibt es nicht
+
 ## 0.149.0
 
 - **Rollen für einzelne Rechte:** Der Bot legt nach dem Update von selbst 34 Rollen und die Überschrift „RECHTE“ an, je Abgleich höchstens zehn. Niemand bekommt sie automatisch

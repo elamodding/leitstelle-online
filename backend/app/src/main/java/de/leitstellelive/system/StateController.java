@@ -19,6 +19,7 @@ class StateController {
 
     private final SnapshotService snapshots;
     private final Snapshots gate;
+    private final ExactRoutes routes;
     private final WorldService worlds;
     private final GameSettings settings;
     private final PasswordReset resets;
@@ -27,11 +28,12 @@ class StateController {
     private final HolidayCalendar holidays;
     private final String version;
 
-    StateController(SnapshotService snapshots, Snapshots gate, WorldService worlds, GameSettings settings, PasswordReset resets,
+    StateController(SnapshotService snapshots, Snapshots gate, ExactRoutes routes, WorldService worlds, GameSettings settings, PasswordReset resets,
                     CreatorService creators, List<IdentityProvider> providers, HolidayCalendar holidays,
                     @Value("${app.version}") String version) {
         this.snapshots = snapshots;
         this.gate = gate;
+        this.routes = routes;
         this.worlds = worlds;
         this.settings = settings;
         this.resets = resets;
@@ -63,5 +65,10 @@ class StateController {
     @GetMapping("/api/v1/state")
     ResponseEntity<byte[]> state(@AuthenticationPrincipal SessionUser user) {
         return gate.answer(() -> snapshots.of(user.id()));
+    }
+
+    @GetMapping("/api/v1/routes")
+    List<ExactRoutes.Exact> routes(@AuthenticationPrincipal SessionUser user, ExactRoutes.Ask ask) {
+        return routes.of(user.id(), ask);
     }
 }

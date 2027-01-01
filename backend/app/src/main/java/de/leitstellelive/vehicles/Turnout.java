@@ -74,7 +74,7 @@ public class Turnout {
     private static final int HOME_MIN_METERS = 350;
     private static final int HOME_MAX_METERS = 1600;
     private static final int MAX_SNAP_METERS = 250;
-    private static final int MAX_POINTS = 24;
+    private static final int MAX_POINTS = 60;
     private static final double METERS_PER_DEGREE = 111_320;
     /** Umziehen und Einsteigen, nachdem die letzte Kraft eingetroffen ist. */
     private static final long DRESSING_MS = 5000;

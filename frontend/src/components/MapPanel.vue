@@ -30,6 +30,7 @@ import { secondRole } from '@/lib/second'
 import type { Scene } from '@/lib/scene'
 import { relative } from '@/lib/space'
 import { isStranded } from '@/lib/restock'
+import { exactRoutes, visibleDeviation, within } from '@/lib/exactRoutes'
 import { driveAt, isEmergency, poseAt, type Drive } from '@/lib/route'
 import { hornSample, type Sample } from '@/lib/sound'
 import { HORN_ZOOM, hornOf, hornVolume, sound, type Horn } from '@/lib/siren'
@@ -115,7 +116,8 @@ const layers = {
   memberBuildings: L.layerGroup(),
   memberVehicles: L.layerGroup(),
 }
-type LookMarker = L.Marker & { look?: string }
+/** `home`: Ebene, auf der das Zeichen liegt, solange es im Bild ist. */
+type LookMarker = L.Marker & { look?: string; home?: L.LayerGroup }
 const buildingMarkers = new Map<number, LookMarker>()
 const schoolMarkers = new Map<number, LookMarker>()
 const stagingMarkers = new Map<number, LookMarker>()
@@ -145,6 +147,13 @@ const coverageLayer = L.layerGroup()
 let coverageTimer: ReturnType<typeof setTimeout> | undefined
 let coverageRequest = 0
 let routeLine: L.Polyline | undefined
+/** Genaue Strecken für alles, was aus der Nähe im Bild ist. */
+const roads = exactRoutes(api.routes, () => {
+  fresh = true
+  if (game.selectedVehicleId !== undefined) drawRoute()
+})
+/** Ab so vielen Metern neben der Straße fällt es bei diesem Zoom auf. */
+let roadLimit = visibleDeviation(6)
 /** Dort steigt der Notarzt in den Rettungswagen um. */
 let meeting: L.Marker | undefined
 
@@ -226,6 +235,7 @@ onMounted(async () => {
     const { lat, lng } = map.getCenter()
     game.mapCenter = { lat, lon: lng }
     placeSigns()
+    if (!following) placeStations()
   })
   scaleVehicles()
   observer = new ResizeObserver(() => map.invalidateSize())
@@ -259,6 +269,7 @@ onBeforeUnmount(() => {
   cancelAnimationFrame(frame)
   clearInterval(watchdog)
   sound(undefined)
+  roads.close()
   clearTimeout(coverageTimer)
   coverageRequest++
   observer?.disconnect()
@@ -292,6 +303,20 @@ function removeMissing<T>(markers: Map<number, L.Marker>, current: Map<number, T
   }
 }
 
+/** In diesem Ausschnitt liegen die Wachen auf der Karte. Alle anderen müsste der Browser bei jeder Bewegung mitschieben, ohne dass sie jemand sieht. */
+let near: L.LatLngBounds | undefined
+function placeStation(marker: LookMarker) {
+  const on = deep.value || !near || near.contains(marker.getLatLng())
+  if (on !== marker.home?.hasLayer(marker)) {
+    if (on) marker.home?.addLayer(marker)
+    else marker.home?.removeLayer(marker)
+  }
+}
+function placeStations() {
+  near = map.getBounds().pad(0.5)
+  for (const markers of [buildingMarkers, memberMarkers, schoolMarkers]) for (const marker of markers.values()) placeStation(marker)
+}
+
 function syncBuildings() {
   // Krankenhäuser und Schulen liegen auf eigenen Ebenen. Nach einem Austritt verschwinden auch die Verbundsgebäude.
   for (const [id, marker] of buildingMarkers) {
@@ -319,7 +344,8 @@ function syncBuildings() {
       .on('click', () => (game.dialog = { kind: 'building', id: building.id }))
     marker.look = look
     buildingMarkers.set(building.id, marker)
-    layer.addLayer(marker)
+    marker.home = layer
+    placeStation(marker)
     if (started && (!old || finished)) marker.getElement()?.firstElementChild?.classList.add('marker-built')
   }
 }
@@ -348,7 +374,8 @@ function syncSchools() {
       .on('click', () => (game.dialog = { kind: 'globalSchools', id: school.id }))
     marker.look = look
     schoolMarkers.set(school.id, marker)
-    layers.schools.addLayer(marker)
+    marker.home = layers.schools
+    placeStation(marker)
   }
 }
 
@@ -457,7 +484,7 @@ function syncMemberBuildings() {
     if (old?.look === look) continue
     if (old) layers.memberBuildings.removeLayer(old)
     const org = type?.org ?? 'fire'
-    const marker: L.Marker & { look?: string } = L.marker([building.lat, building.lon], {
+    const marker: LookMarker = L.marker([building.lat, building.lon], {
       icon: icon(pinOf(custom, `marker-member org-${org}`, type?.icon, org), '', custom ? 28 : 22),
       title: `${building.name} (${owner})`,
       zIndexOffset: -200,
@@ -480,7 +507,8 @@ function syncMemberBuildings() {
       }, { closeButton: false, className: 'vehicle-menu', offset: [0, -6] })
     marker.look = look
     memberMarkers.set(building.id, marker)
-    layers.memberBuildings.addLayer(marker)
+    marker.home = layers.memberBuildings
+    placeStation(marker)
   }
 }
 
@@ -683,6 +711,7 @@ function setScale(name: string, scale: number) {
   if (style && style.getPropertyValue(name) !== value) style.setProperty(name, value)
 }
 function scaleVehicles() {
+  roadLimit = visibleDeviation(map.getZoom())
   vehicleScale = Number(stepped(vehicleScaleAt(map.getZoom(), game.largeVehicles)))
   setScale('--vehicle-scale', vehicleScale)
   // Von weit weg stehen Staus aus ganz Deutschland dicht beieinander.
@@ -695,7 +724,7 @@ function drawRoute() {
   meeting?.remove()
   meeting = undefined
   const vehicle = game.selectedVehicleId ? game.findVehicle(game.selectedVehicleId) : undefined
-  const route = vehicle?.route
+  const route = vehicle && roads.of(vehicle, roadLimit, true)
   if (route) {
     routeLine = L.polyline(route.points.map(([lon, lat]): L.LatLngTuple => [lat, lon]), {
       color: '#e3121b', weight: 5, opacity: 0.75, interactive: false,
@@ -715,6 +744,7 @@ let crowded = false
 let moved = true
 const SWEEP_MS = 120
 let lastSweep = -SWEEP_MS
+let lastPlaced = -SWEEP_MS
 let following = false
 /** Wer nicht zu sehen ist, wird nur so oft nachgerechnet. */
 const REST_MS = 600
@@ -781,6 +811,10 @@ const watchdog = setInterval(() => {
 /** Bewegt fahrende Fahrzeuge in jedem Bild entlang ihrer Route. */
 function draw(time: number) {
   view = (scene?.bounds() ?? map.getBounds()).pad(0.15)
+  if (!deep.value && near && time - lastPlaced > SWEEP_MS && !near.contains(map.getBounds())) {
+    lastPlaced = time
+    placeStations()
+  }
   const slow = time - lastSlow > 200
   let horn: { kind: Horn; volume: number; sample?: Sample } | undefined
   if (visible.vehicles || visible.memberVehicles) {
@@ -838,6 +872,9 @@ function draw(time: number) {
   moveFlights(game.serverNow(), time - lastFrame)
   // Nur das nächste Fahrzeug ist zu hören, ein ganzer Zug wäre nur Lärm.
   if (slow) {
+    // Nah an der ausgewählten Strecke soll auch ihre Linie auf der Straße liegen.
+    const chosen = game.selectedVehicleId === undefined ? undefined : game.findVehicle(game.selectedVehicleId)
+    if (chosen) roads.of(chosen, roadLimit, true)
     sound(horn?.kind, horn?.volume, horn?.sample)
     container.value?.classList.toggle('night', isNight(game.serverNow()))
     lastSlow = time
@@ -1006,7 +1043,9 @@ function placeMarker(marker: VehicleMarker, vehicle: Vehicle, now: number): Seen
   const elapsed = now - new Date(vehicle.departAt).getTime()
   // Vor Ablauf der Ausrückzeit ist das Fahrzeug nicht ausgerückt. Ein Abrollbehälter wird vorher sichtbar aufgezogen.
   const loadingMs = marker.rig?.loads ? game.world.limits.containerSeconds * 1000 : 0
-  const drive = driveAt(vehicle.route, elapsed)
+  // Gefragt wird nur nach Strecken, die gleich zu sehen sind.
+  const close = vehicle.id === followed.value || within(view, marker.getLatLng(), roads.off(vehicle))
+  const drive = driveAt(roads.of(vehicle, close ? roadLimit : Infinity)!, elapsed)
   marker.setLatLng([drive.lat, drive.lon])
   // Beim Verfolgen rückt die Karte erst danach nach.
   const visible = (elapsed >= -loadingMs || !startsAtHome(vehicle, drive)) && (view.contains(marker.getLatLng()) || vehicle.id === followed.value)
@@ -1165,7 +1204,11 @@ const showTraffic = () => {
   placeSigns()
 }
 watch(() => game.traffic, showTraffic)
-watch(deep, () => map && placeSigns(), { flush: 'sync' })
+watch(deep, () => {
+  if (!map) return
+  placeSigns()
+  placeStations()
+}, { flush: 'sync' })
 watch(() => clinics.trips, syncAmbulances)
 
 /* Strecke für Streifenfahrten: gesetzte Punkte und der Weg dazwischen */

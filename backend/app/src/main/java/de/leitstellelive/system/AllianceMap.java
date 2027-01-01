@@ -140,7 +140,7 @@ public class AllianceMap {
                 .filter(id -> id != userId).toList()).orElse(List.of());
     }
 
-    private boolean active() {
+    boolean active() {
         return settings.getBoolean("feature.allianceMap");
     }
 }
