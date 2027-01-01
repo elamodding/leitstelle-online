@@ -358,7 +358,7 @@ public class DiscordSettings {
         require(o.categoryStyle.contains("{name}") && o.categoryStyle.length() <= 40,
                 "Das Muster für Bereiche enthält {name} und hat höchstens 40 Zeichen.");
         o.rights.forEach((role, rights) -> {
-            require(DiscordSetup.EVERYONE.equals(role) || DiscordSetup.STAFF.contains("staff:" + role),
+            require(DiscordSetup.EVERYONE.equals(role) || DiscordCrew.GROUPS.contains(role),
                     "Diese Rolle gibt es nicht: " + role);
             require(rights != null && rights.stream().allMatch(r -> r != null && DiscordRights.allowed(r, !DiscordSetup.EVERYONE.equals(role))),
                     "Diese Rechte sind hier nicht möglich.");

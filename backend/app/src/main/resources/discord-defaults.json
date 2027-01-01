@@ -144,9 +144,6 @@
   "roleNames": {
     "bot": "🤖 Leitstellen-Bot #E3141B",
     "sep:team": "━━━━ 👑 TEAM ━━━━ #2B2D31",
-    "staff:lead": "👑 Leitung #E3141B",
-    "staff:mod": "🛡️ Moderation #F2C311",
-    "staff:support": "🎧 Support #26A69A",
     "sep:game": "━━━━ 🚨 LEITSTELLE ━━━━ #2B2D31",
     "linked": "🔗 Verknüpft #B0BEC5",
     "unlinked": "🔓 Nicht verknüpft #78909C",

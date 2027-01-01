@@ -573,7 +573,7 @@ class SettingsService implements KnowledgeSource {
             system("Discord", "discord.restore", "Beim Verknüpfen fragen, ob der Bot den Spieler auf einen anderen Server holen darf. Nur wer zustimmt, lässt sich nach einem Angriff zurückholen", Kind.BOOLEAN, 0, 1),
             system("Discord", "discord.unlinkOnLeave", "Wer den Server von sich aus verlässt, verliert seine Verknüpfung nach zehn Minuten", Kind.BOOLEAN, 0, 1),
             system("Discord", "discord.attackLeaves", "Verlassen in einer Stunde so viele Verknüpfte den Server, gilt das als Angriff und alle Verknüpfungen bleiben", Kind.INTEGER, 3, 1000),
-            system("Funktionen", "discord.staffAccess", "Discord: Wer im Spiel Tickets lesen darf und sein Konto verknüpft hat, bekommt die Rolle „Support“ und sieht Tickets und Teambereich", Kind.BOOLEAN, 0, 1),
+            system("Funktionen", "discord.staffAccess", "Discord: Teamränge, die im Spiel Tickets lesen dürfen, sehen auf Discord auch Tickets und Protokolle. Leitung und Moderation sehen sie immer", Kind.BOOLEAN, 0, 1),
             system("Funktionen", "feature.tickets", "Neue Tickets", Kind.BOOLEAN, 0, 1),
             system("Funktionen", "feature.ticketAi", "KI antwortet in Tickets, bis das Team übernimmt", Kind.BOOLEAN, 0, 1),
             system("Funktionen", "feature.ticketRating", "Spieler bewerten erledigte Tickets", Kind.BOOLEAN, 0, 1),

@@ -76,7 +76,7 @@ function choose(event: Event) {
       </div>
       <p v-if="changed" class="muted">Speichere zuerst deine Änderungen.</p>
       <ul v-if="bot.progress.length" class="progress" aria-live="polite"><li v-for="(line, i) in bot.progress" :key="i">{{ line }}</li></ul>
-      <p v-if="bot.ready" class="muted">Gib deinem Team in Discord die Rolle für Leitung, Moderation oder Support. Nur diese Rollen sehen Tickets.</p>
+      <p v-if="bot.ready" class="muted">Dein Team bekommt seine Rollen von selbst, sobald jeder sein Spielkonto mit Discord verknüpft hat. Tickets sehen Leitung, Moderation und alle Ränge mit Ticketrecht.</p>
     </section>
 
     <form class="box" @submit.prevent="connect">

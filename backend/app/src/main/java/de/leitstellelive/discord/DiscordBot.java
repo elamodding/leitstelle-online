@@ -217,6 +217,7 @@ public class DiscordBot extends ListenerAdapter {
     private static final int MAX_WAIT_MINUTES = 60;
 
     private final DiscordSettings settings;
+    private final DiscordCrew crew;
     private final DiscordTickets tickets;
     private final DiscordTicketHelp ticketHelp;
     private final DiscordLinks links;
@@ -300,12 +301,13 @@ public class DiscordBot extends ListenerAdapter {
     private volatile List<Video> tiktokVideos = List.of();
     private volatile int tiktokFailures;
 
-    DiscordBot(DiscordSettings settings, DiscordTickets tickets, DiscordTicketHelp ticketHelp, DiscordLinks links, DiscordRanks ranks, DiscordMirror mirror,
+    DiscordBot(DiscordSettings settings, DiscordCrew crew, DiscordTickets tickets, DiscordTicketHelp ticketHelp, DiscordLinks links, DiscordRanks ranks, DiscordMirror mirror,
                DiscordModeration moderation, DiscordBase base, DiscordRooms rooms, DiscordLevels levels, DiscordGames games,
                DiscordGiveaways giveaways, DiscordPulse pulse, DiscordCreators creatorList, DiscordSites siteList, WeeklyCodes codes, DiscordFeedback feedback, DiscordTicketBoard ticketBoard, DiscordStaffRoom staffRoom, DiscordQuestions questions, DiscordAway away, DiscordAlliances alliances, DiscordAllianceChat allianceChat, DiscordForum forum, ForumClosing closing, DiscordWiki wiki, PressReader press, GameAddress address, ModerationNews moderationNews, TeamApplications applications, AllianceAds ads, MilestoneService milestones, RewardService rewards, TikTokFeed tiktok, DiscordClips feeds, DiscordInstagram instagram, JdbcClient db, Presence presence,
                ObjectMapper mapper, @Value("${app.discord-url}") String url,
                @Value("${app.discord-gateway}") String gateway, @Value("${app.version}") String version) {
         this.settings = settings;
+        this.crew = crew;
         this.tickets = tickets;
         this.ticketHelp = ticketHelp;
         this.links = links;
@@ -676,7 +678,7 @@ public class DiscordBot extends ListenerAdapter {
         settings.saveGuild(guild.getIdLong());
         worker.execute(() -> {
             try {
-                new DiscordSetup(guild, settings, settings.current().options(), mode, new DiscordLook(this::patch), ranks, address.url(), progress::add).run();
+                new DiscordSetup(guild, settings, settings.current().options(), mode, new DiscordLook(this::patch), ranks, crew, address.url(), progress::add).run();
                 if (reset) {
                     links.refresh();
                 }
@@ -1452,7 +1454,7 @@ public class DiscordBot extends ListenerAdapter {
         } else if (id.equals("link:code")) {
             answer(event, () -> link(event, event.getValue("code").getAsString()));
         } else if (id.startsWith("staff:")) {
-            answer(event, () -> tickets.isStaff(member) ? staffRoom.submitted(member, id, field -> event.getValue(field) == null ? "" : event.getValue(field).getAsString()) : "Das kann nur das Team.");
+            answer(event, () -> crew.member(member) ? staffRoom.submitted(member, id, field -> event.getValue(field) == null ? "" : event.getValue(field).getAsString()) : "Das kann nur das Team.");
         } else if (id.equals("ask:text")) {
             answer(event, () -> questions.asked(event.getGuild(), event.getUser(), event.getValue("text").getAsString()));
         } else if (id.equals("room:naming") && event.getChannelType() == ChannelType.VOICE) {
@@ -1629,7 +1631,7 @@ public class DiscordBot extends ListenerAdapter {
 
     private void staff(ButtonInteractionEvent event, Member member, String id) {
         Optional<Modal> form = staffRoom.form(id);
-        if (!tickets.isStaff(member)) {
+        if (!crew.member(member)) {
             event.replyEmbeds(note("Das kann nur das Team.")).setEphemeral(true).queue();
         } else if (form.isPresent()) {
             event.replyModal(form.get()).queue();
@@ -2245,7 +2247,7 @@ public class DiscordBot extends ListenerAdapter {
                     : "**" + MarkdownSanitizer.escape(item.pack()) + "** von **" + MarkdownSanitizer.escape(item.subject()) + "**")
                     + "\n\n🕒 " + stamp(item.at());
             Button button = address.known().map(url -> Button.link(url.replaceAll("/+$", "") + "/admin/moderation", "Zur Moderation")).orElse(null);
-            feeds.remember("moderation", String.valueOf(item.id()), () -> send(channel, "🛡️ " + item.kind().title, text, "staff:mod", button));
+            feeds.remember("moderation", String.valueOf(item.id()), () -> send(channel, "🛡️ " + item.kind().title, text, "crew:" + DiscordCrew.MOD, button));
         });
     }
 
@@ -2303,9 +2305,10 @@ public class DiscordBot extends ListenerAdapter {
 
     /** @param button steht unter der Nachricht, {@code null} für keinen */
     private void send(StandardGuildMessageChannel channel, String title, String text, String ping, Button button) {
-        OptionalLong role = ping == null ? OptionalLong.empty() : settings.object(channel.getGuild().getIdLong(), ping);
+        String mention = ping == null ? "" : ping.startsWith("crew:") ? crew.mention(channel.getGuild(), ping.substring("crew:".length()))
+                : settings.object(channel.getGuild().getIdLong(), ping).stream().mapToObj(id -> "<@&" + id + ">").findFirst().orElse("");
         // Eine Erwähnung benachrichtigt nur außerhalb der Embeds.
-        channel.sendMessage(role.isPresent() ? "<@&" + role.getAsLong() + ">" : "").addEmbeds(DiscordEmbeds.of(channel.getJDA().getSelfUser(), settings.options().rgb())
+        channel.sendMessage(mention).addEmbeds(DiscordEmbeds.of(channel.getJDA().getSelfUser(), settings.options().rgb())
                 .setTitle(DiscordTickets.cut(title, 250)).setTimestamp(Instant.now())
                 .setDescription(DiscordTickets.cut(text, 4000)).build()).setComponents(button == null ? List.of() : List.of(ActionRow.of(button)))
                 .setAllowedMentions(Set.of(Message.MentionType.ROLE)).complete();

@@ -117,6 +117,7 @@ public class DiscordQuestions implements TeamNotes {
 
     private final JdbcClient db;
     private final DiscordSettings settings;
+    private final DiscordCrew crew;
     private final DiscordModeration moderation;
     private final Knowledge knowledge;
     private final AiSettings ai;
@@ -133,9 +134,10 @@ public class DiscordQuestions implements TeamNotes {
     private volatile Introduced introduced = new Introduced(0, 0, 0, Instant.EPOCH);
     private volatile Instant swept = Instant.EPOCH;
 
-    DiscordQuestions(JdbcClient db, DiscordSettings settings, DiscordModeration moderation, Knowledge knowledge, AiSettings ai) {
+    DiscordQuestions(JdbcClient db, DiscordSettings settings, DiscordCrew crew, DiscordModeration moderation, Knowledge knowledge, AiSettings ai) {
         this.db = db;
         this.settings = settings;
+        this.crew = crew;
         this.moderation = moderation;
         this.knowledge = knowledge;
         this.ai = ai;
@@ -224,12 +226,8 @@ public class DiscordQuestions implements TeamNotes {
         ChannelAction<TextChannel> action = guild.createTextChannel(NAME, category).setTopic(TOPIC)
                 .addPermissionOverride(guild.getPublicRole(), Set.of(), DiscordSetup.WRITE)
                 .addPermissionOverride(guild.getSelfMember(), DiscordSetup.TALK, Set.of());
-        for (String key : DiscordSetup.STAFF) {
-            OptionalLong id = settings.object(guild.getIdLong(), key);
-            Role role = id.isPresent() ? guild.getRoleById(id.getAsLong()) : null;
-            if (role != null) {
-                action = action.addPermissionOverride(role, DiscordSetup.TALK, Set.of());
-            }
+        for (Role role : crew.roles(guild)) {
+            action = action.addPermissionOverride(role, DiscordSetup.TALK, Set.of());
         }
         TextChannel channel = action.complete();
         settings.remember(guild.getIdLong(), DiscordSetup.QUESTIONS, channel.getIdLong());

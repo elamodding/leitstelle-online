@@ -84,13 +84,15 @@ public class DiscordTickets {
 
     private final JdbcClient db;
     private final DiscordSettings settings;
+    private final DiscordCrew crew;
     /** Kanäle, die gerade geschlossen werden. */
     private final Set<Long> closing = ConcurrentHashMap.newKeySet();
     private final Map<Long, Renamed> renamed = new ConcurrentHashMap<>();
 
-    DiscordTickets(JdbcClient db, DiscordSettings settings) {
+    DiscordTickets(JdbcClient db, DiscordSettings settings, DiscordCrew crew) {
         this.db = db;
         this.settings = settings;
+        this.crew = crew;
     }
 
     public List<Ticket> open() {
@@ -104,10 +106,7 @@ public class DiscordTickets {
         if (member == null) {
             return false;
         }
-        long guild = member.getGuild().getIdLong();
-        return member.hasPermission(Permission.MANAGE_CHANNEL) || DiscordSetup.STAFF.stream()
-                .map(key -> settings.object(guild, key)).filter(OptionalLong::isPresent)
-                .anyMatch(id -> member.getUnsortedRoles().stream().anyMatch(r -> r.getIdLong() == id.getAsLong()));
+        return member.hasPermission(Permission.MANAGE_CHANNEL) || crew.contains(member);
     }
 
     /** Fragen zu einem neuen Ticket. */
@@ -209,12 +208,7 @@ public class DiscordTickets {
     }
 
     void allowStaff(ChannelAction<?> action, Guild guild, Set<Permission> allowed) {
-        for (String staff : DiscordSetup.STAFF) {
-            OptionalLong role = settings.object(guild.getIdLong(), staff);
-            if (role.isPresent() && guild.getRoleById(role.getAsLong()) != null) {
-                action.addRolePermissionOverride(role.getAsLong(), allowed, Set.of());
-            }
-        }
+        crew.roles(guild).forEach(role -> action.addRolePermissionOverride(role.getIdLong(), allowed, Set.of()));
     }
 
     private Optional<Row> at(long channelId) {
