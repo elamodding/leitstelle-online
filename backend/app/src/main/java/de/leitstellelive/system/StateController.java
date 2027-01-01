@@ -48,6 +48,7 @@ class StateController {
                 "registrationOpen", settings.getBoolean("system.registrationOpen"),
                 "passwordReset", resets.channels(),
                 "logins", providers.stream().filter(IdentityProvider::ready).map(IdentityProvider::key).sorted().toList(),
+                "discordRestore", settings.getBoolean("discord.restore"),
                 "creatorCodes", creators.open(),
                 "holidays", holidays.phases(),
                 "maintenance", settings.getBoolean("system.maintenance"));

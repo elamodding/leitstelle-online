@@ -9,13 +9,18 @@ const PAUSE_MS = 4_000
 const RESULTS: Record<string, { text: string; kind: 'success' | 'error' }> = {
   verknuepft: { text: 'Dein Discord-Konto ist verknüpft. Deine Rollen kommen gleich.', kind: 'success' },
   belohnt: { text: 'Dein Discord-Konto ist verknüpft. Die Credits dafür sind schon auf deinem Konto.', kind: 'success' },
-  abgebrochen: { text: 'Du hast auf Discord abgebrochen. Dein Konto ist nicht verknüpft.', kind: 'error' },
+  erlaubt: { text: 'Danke! Der Bot holt dich zurück, falls unser Discord-Server umziehen muss.', kind: 'success' },
+  abgebrochen: { text: 'Du hast auf Discord abgebrochen. Es hat sich nichts geändert.', kind: 'error' },
   abgemeldet: { text: 'Melde dich hier an und versuche das Verknüpfen dann noch einmal.', kind: 'error' },
   server: { text: 'Du bist noch nicht auf unserem Discord-Server. Tritt ihm zuerst bei und verknüpfe dann noch einmal.', kind: 'error' },
+  anderes: { text: 'Auf Discord bist du gerade mit einem anderen Konto angemeldet. Deine Verknüpfung ist unverändert. Melde dich dort mit dem verknüpften Konto an und versuche es noch einmal.', kind: 'error' },
   fehler: { text: 'Das Verknüpfen hat nicht geklappt. Versuche es noch einmal oder nimm den Weg mit dem Code.', kind: 'error' },
 }
 /** Womit Discord den Spieler zurückgeschickt hat, steht in der Adresse. */
 export const discordResult = (search: string) => RESULTS[new URLSearchParams(search).get('discord') ?? '']
+
+/** Was die Seite von Discord außer dem Namen noch fragt. */
+export const RESTORE_HINT = 'Discord fragt dabei auch, ob wir dich einem Server hinzufügen dürfen. Das nutzen wir nur, um dich auf unseren neuen Server zu holen, falls der alte zerstört wird.'
 
 /** Meldung nach dem Verknüpfen. `before` ist der Stand davor. */
 export function linkedText(now: DiscordAccount, before?: DiscordAccount) {
@@ -97,5 +102,12 @@ export function useDiscordLink(changed: (now: DiscordAccount, before?: DiscordAc
     if (now) account.value = now
   }
 
-  return { account, code, busy, request, login, unlink, remind }
+  async function withdraw() {
+    busy.value = true
+    const now = await game.attempt(api.discordWithdraw)
+    busy.value = false
+    if (now) account.value = now
+  }
+
+  return { account, code, busy, request, login, unlink, remind, withdraw }
 }

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import logo from '@branding/logo.png'
 import { computed, ref } from 'vue'
-import { linkedText, useDiscordLink } from '@/discordLink'
+import { RESTORE_HINT, linkedText, useDiscordLink } from '@/discordLink'
 import { useGame } from '@/game'
 import { api } from '@/lib/api'
 import { formatClock, formatNumber } from '@/lib/format'
@@ -54,7 +54,7 @@ async function renew() {
       <li v-if="quick" :class="{ now: step === 2 }">
         <GuidePicture name="discordCode" />
         <h2><b>2</b> Konto verknüpfen</h2>
-        <p>Drücke auf den Knopf und bestätige auf der Seite von Discord. Danach öffnet sich das Spiel von selbst.</p>
+        <p>Drücke auf den Knopf und bestätige auf der Seite von Discord. Danach öffnet sich das Spiel von selbst. <template v-if="account?.restore === 'ASK'">{{ RESTORE_HINT }}</template></p>
         <button class="btn" :class="{ 'btn-primary glow': step === 2 }" :disabled="busy" @click="login">Mit Discord verknüpfen</button>
         <button class="link" @click="typing = true">Lieber mit einem Code</button>
       </li>

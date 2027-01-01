@@ -13,6 +13,8 @@ spring:
 app:
   # Die Tests legen viele Konten an, das wären lauter Meilensteine.
   milestones-pause: 86400000
+  # Mitglieder kommen ohne Pause zurück auf den Discord-Server.
+  discord-restore-pause: 0
   # Entlassungen und Verlegungen sollen sofort zu sehen sein.
   clinics-pause: 400
   # Laufen die Tests um den Jahreswechsel, ginge sonst bei jedem Spieler ein Pop-up auf.

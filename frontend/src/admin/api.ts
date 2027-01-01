@@ -4,7 +4,7 @@ import type { OwnMissionEntry, OwnVideos, AllianceBoard, EarnedMedal, ForumPost,
 import type { InsightChoices, Report } from './insights'
 import type {
   ForumBoardAdmin, ForumBody, ForumDraft, ForumState, WikiDraft, WikiHits, WikiState, DonationState, LegalDraft, LegalPreview, LegalState, NewsSiteState, PostCase, SubsiteState, AdminPopup, FeedbackResults, AllianceFilter, AllianceSearch, PlayerBalance, PlayerFilter, VideoState, VideoUsage, AdminOverview, AdminTask, PlayerSearch, SearchHit, OwnMissionWork,
-  Account, Address, AdminDevice, AdminSession, HolidayOverview, HolidayPlan, GlobalArea, GlobalSchoolDraft, AiAttempt, AiState, SpeechChoices, SpeechState, LoginsState, SiteState, MailState, MilestoneOverview, MilestonePlan, MedalOverview, QuestAdminOverview, QuestPlan, NewsletterAdmin, RadioLines, DiscordGiveaway, DiscordQuestion, QuestionTrial, DiscordMode, DiscordOptions, DiscordPortal, DiscordState, DiscordTikTok, DiscordAway, DiscordCodes, DiscordInstagram, ServerUsage, UsageSample, AllianceDetail, AllianceImage, AllianceRow, Announcement, AuditEntry, BoosterGrant, BoosterOverview, CreatorAdminCode, CreatorOverview, CreatorPlayer, BulkOverview, BulkRequest,
+  Account, Address, AdminDevice, AdminSession, HolidayOverview, HolidayPlan, GlobalArea, GlobalSchoolDraft, AiAttempt, AiState, SpeechChoices, SpeechState, LoginsState, SiteState, MailState, MilestoneOverview, MilestonePlan, MedalOverview, QuestAdminOverview, QuestPlan, NewsletterAdmin, RadioLines, DiscordGiveaway, DiscordQuestion, QuestionTrial, DiscordMode, DiscordOptions, DiscordPortal, DiscordState, DiscordTikTok, DiscordAway, DiscordRestore, DiscordCodes, DiscordInstagram, ServerUsage, UsageSample, AllianceDetail, AllianceImage, AllianceRow, Announcement, AuditEntry, BoosterGrant, BoosterOverview, CreatorAdminCode, CreatorOverview, CreatorPlayer, BulkOverview, BulkRequest,
   Callsigns, CallsignScheme, Choices, Communication, ContentData, ContentItem, ContentKind, ContentVersion, DashboardData,
   DeployRequest, Deployment, Economy, EventDraft, EventRow, EventTemplate, GraphicsWork, SoundsWork, Icon, IpBlock, Login, LoginKind,
   MeasureRequest, MessageCase, MissionContent, MissionDetail, ModerationWaiting, Named, Permission, PlayerDetail, PlayerRow,
@@ -402,6 +402,9 @@ export const adminApi = {
   discordTikTok: () => get<DiscordTikTok>('/discord/tiktok'),
   discordTikTokCheck: () => post<DiscordTikTok>('/discord/tiktok/check'),
   discordTikTokPost: (link: string) => post<DiscordTikTok>('/discord/tiktok/posts', { link }),
+  discordRestore: () => get<DiscordRestore>('/discord/restore'),
+  discordRestoreStart: (server: string) => post<DiscordRestore>('/discord/restore', { server }),
+  discordRestoreStop: () => remove<DiscordRestore>('/discord/restore'),
   discordAway: () => get<DiscordAway>('/discord/away'),
   discordAwayTest: () => post<void>('/discord/away/test'),
   discordCodes: () => get<DiscordCodes>('/discord/codes'),

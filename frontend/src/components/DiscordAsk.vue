@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { linkedText, useDiscordLink } from '@/discordLink'
+import { RESTORE_HINT, linkedText, useDiscordLink } from '@/discordLink'
 import { useGame } from '@/game'
 import { formatClock, formatNumber } from '@/lib/format'
 import BaseDialog from './BaseDialog.vue'
@@ -56,7 +56,7 @@ const GAINS = ['Deine Rolle passt sich deinem Rang an', 'Gewinnspiele, Quiz und 
           <a v-if="account?.invite" class="btn" :href="account.invite" target="_blank" rel="noopener noreferrer">Server beitreten</a>
           <button class="btn btn-quiet" @click="emit('close')">Später</button>
         </div>
-        <p class="muted">Du musst zuerst auf unserem Server sein. Verknüpfen geht auch jederzeit in den Einstellungen.</p>
+        <p class="muted">Du musst zuerst auf unserem Server sein. Verknüpfen geht auch jederzeit in den Einstellungen. <template v-if="account?.login && account.restore === 'ASK'">{{ RESTORE_HINT }}</template></p>
         <WeeklyCode v-if="weekly && !weekly.redeemed" asking class="weekly" />
       </div>
     </div>

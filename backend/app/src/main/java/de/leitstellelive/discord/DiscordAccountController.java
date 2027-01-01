@@ -41,8 +41,10 @@ class DiscordAccountController {
      * @param name      Name des verknüpften Discord-Kontos, {@code null} ohne
      * @param awayDays  nach so vielen Tagen ohne Spiel erinnert der Bot, 0 = nie
      * @param away      der Spieler will daran erinnert werden
+     * @param restore   ob der Bot ihn zurückholen darf: {@code ALLOWED}, {@code ASK} noch nicht, {@code OFF} danach fragt das Spiel nicht
      */
-    record State(boolean available, boolean required, boolean login, String invite, long reward, String alliance, String name, int awayDays, boolean away) {
+    record State(boolean available, boolean required, boolean login, String invite, long reward, String alliance, String name, int awayDays, boolean away,
+                 String restore) {
     }
 
     record AwayRequest(boolean on) {
@@ -64,9 +66,11 @@ class DiscordAccountController {
     private final WeeklyCodes codes;
     private final DiscordOffers offers;
     private final ExternalAuthController external;
+    private final DiscordRestore restore;
 
     DiscordAccountController(DiscordBot bot, DiscordSettings settings, DiscordLinks links, RateLimiter limiter,
-                             DiscordGate gate, DiscordLogin login, DiscordAway away, WeeklyCodes codes, DiscordOffers offers, ExternalAuthController external) {
+                             DiscordGate gate, DiscordLogin login, DiscordAway away, WeeklyCodes codes, DiscordOffers offers, ExternalAuthController external,
+                             DiscordRestore restore) {
         this.bot = bot;
         this.settings = settings;
         this.links = links;
@@ -77,6 +81,7 @@ class DiscordAccountController {
         this.codes = codes;
         this.offers = offers;
         this.external = external;
+        this.restore = restore;
     }
 
     @GetMapping
@@ -84,17 +89,19 @@ class DiscordAccountController {
         boolean online = bot.online();
         boolean available = online && settings.options().link().on();
         return new State(available, gate.active(), available && login.ready(), online ? settings.invite() : "", links.open(user.id()), bot.allianceUrl(user.id()),
-                links.ofUser(user.id()).map(DiscordLinks.Link::discordName).orElse(null), away.days(), away.wanted(user.id()));
+                links.ofUser(user.id()).map(DiscordLinks.Link::discordName).orElse(null), away.days(), away.wanted(user.id()), restore.consent(user.id()));
     }
 
-    record Reminder(boolean ask) {
+    /** @param restore stattdessen fragen, ob der Bot den Spieler zurückholen darf */
+    record Reminder(boolean ask, boolean restore) {
     }
 
     /** Ob das Spiel jetzt an das Verknüpfen erinnert. Bis zur nächsten Erinnerung vergehen einige Tage, auf allen Geräten zusammen. */
     @PostMapping("/reminder")
     Reminder remind(@AuthenticationPrincipal SessionUser user) {
         State state = state(user);
-        return new Reminder(state.available && !state.required && state.name == null && links.remind(user.id()));
+        return new Reminder(state.available && !state.required && state.name == null && links.remind(user.id()),
+                state.login && state.name != null && restore.ask(user.id()));
     }
 
     record CodeRequest(String code) {
@@ -176,12 +183,24 @@ class DiscordAccountController {
         if (account.isEmpty()) {
             return "fehler";
         }
+        long discordId = account.get().id();
+        Optional<DiscordLinks.Link> linked = links.ofUser(user.id());
+        if (linked.isPresent()) {
+            if (!linked.get().discordId().equals(String.valueOf(discordId))) {
+                // Der Browser ist auf Discord mit einem anderen Konto angemeldet. Umhängen soll das die Verknüpfung nicht.
+                return "anderes";
+            }
+            // Schon verknüpft, es geht nur um die Zustimmung.
+            restore.allow(discordId, account.get().refresh());
+            return account.get().refresh() == null ? "verknuepft" : "erlaubt";
+        }
         // Wie beim Code: Verknüpfen kann nur, wer auf dem Server ist.
-        if (!bot.isMember(account.get().id())) {
+        if (!bot.isMember(discordId)) {
             return "server";
         }
-        long credits = links.link(user.id(), account.get().id(), account.get().name());
-        bot.linked(account.get().id());
+        long credits = links.link(user.id(), discordId, account.get().name());
+        restore.allow(discordId, account.get().refresh());
+        bot.linked(discordId);
         return credits > 0 ? "belohnt" : "verknuepft";
     }
 
@@ -189,8 +208,16 @@ class DiscordAccountController {
         return ResponseEntity.status(HttpStatus.FOUND).location(URI.create("/?discord=" + result)).build();
     }
 
+    /** Der Bot darf diesen Spieler nicht mehr zurückholen. Die Verknüpfung bleibt. */
+    @DeleteMapping("/restore")
+    State withdraw(@AuthenticationPrincipal SessionUser user) {
+        restore.withdraw(user.id());
+        return state(user);
+    }
+
     @DeleteMapping
     State unlink(@AuthenticationPrincipal SessionUser user) {
+        restore.withdraw(user.id());
         if (links.unlink(user.id())) {
             bot.unlinked();
         }

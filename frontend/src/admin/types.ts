@@ -1234,6 +1234,19 @@ export interface DiscordCodes {
   codes: { id: number; code: string; credits: number; postedAt?: string; uses: number }[]
 }
 
+/** Mitglieder nach einem Angriff zurückholen. */
+export interface DiscordRestore {
+  /** Das Spiel fragt beim Verknüpfen nach der Erlaubnis. */
+  on: boolean
+  linked: number
+  allowed: number
+  /** Dorthin kämen sie jetzt. */
+  server?: string
+  /** Warum es gerade nicht geht. */
+  problem?: string
+  run?: { server: string; startedAt: string; finishedAt?: string; stopped: boolean; open: number; joined: number; present: number; revoked: number; banned: number; full: number; failed: number }
+}
+
 /** Was die Erinnerungen nach einer Pause bewirken. */
 export interface DiscordAway { waiting: number; reminded: number; back: number; closed: number; off: number }
 

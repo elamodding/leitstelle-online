@@ -2712,6 +2712,8 @@ export interface PublicConfig {
   passwordReset: ('DISCORD' | 'MAIL')[]
   /** Anbieter, mit denen man sich registrieren und anmelden kann. */
   logins: LoginProvider[]
+  /** Discord fragt beim Anmelden auch, ob der Bot den Spieler zurückholen darf. */
+  discordRestore: boolean
   /** Es gibt gültige Creator-Codes. */
   creatorCodes?: boolean
   /** Laufende und bald beginnende Feiertage. */
@@ -2891,6 +2893,8 @@ export interface DiscordAccount {
   name?: string
   /** Nach so vielen Tagen ohne Spiel erinnert der Bot per Direktnachricht, 0 = nie. */
   awayDays: number
+  /** Darf der Bot ihn auf einen neuen Server holen? `OFF`: danach fragt das Spiel nicht. */
+  restore?: 'OFF' | 'ASK' | 'ALLOWED'
   /** Der Spieler will daran erinnert werden. */
   away: boolean
 }

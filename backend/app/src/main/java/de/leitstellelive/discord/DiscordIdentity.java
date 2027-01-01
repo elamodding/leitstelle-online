@@ -3,7 +3,11 @@ package de.leitstellelive.discord;
 import de.leitstellelive.core.ApiException;
 import de.leitstellelive.users.IdentityProvider;
 import de.leitstellelive.users.LoginSettings;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.stereotype.Component;
 
@@ -12,16 +16,29 @@ import org.springframework.stereotype.Component;
 @ConditionalOnWebApplication
 class DiscordIdentity implements IdentityProvider {
 
+    private static final Duration WAIT = Duration.ofMinutes(30);
+
     private final DiscordLogin login;
     private final DiscordLinks links;
     private final DiscordBot bot;
     private final LoginSettings settings;
+    private final DiscordRestore restore;
+    /** Zustimmungen von Spielern, deren Konto gerade erst entsteht. */
+    private final Map<Long, Waiting> waiting = new ConcurrentHashMap<>();
 
-    DiscordIdentity(DiscordLogin login, DiscordLinks links, DiscordBot bot, LoginSettings settings) {
+    private record Waiting(String token, Instant until) {
+        @Override
+        public String toString() {
+            return "Waiting[]";
+        }
+    }
+
+    DiscordIdentity(DiscordLogin login, DiscordLinks links, DiscordBot bot, LoginSettings settings, DiscordRestore restore) {
         this.login = login;
         this.links = links;
         this.bot = bot;
         this.settings = settings;
+        this.restore = restore;
     }
 
     @Override
@@ -46,7 +63,15 @@ class DiscordIdentity implements IdentityProvider {
 
     @Override
     public Optional<Identity> identify(String code) {
-        return login.account(code).map(a -> new Identity(key(), String.valueOf(a.id()), a.name(), null));
+        Optional<DiscordLogin.Account> account = login.account(code);
+        account.filter(a -> a.refresh() != null).ifPresent(a -> {
+            restore.allowAgain(a.id(), a.refresh());
+            waiting.values().removeIf(w -> w.until.isBefore(Instant.now()));
+            if (links.ofMember(a.id()).isEmpty()) {
+                waiting.put(a.id(), new Waiting(a.refresh(), Instant.now().plus(WAIT)));
+            }
+        });
+        return account.map(a -> new Identity(key(), String.valueOf(a.id()), a.name(), null));
     }
 
     /**
@@ -65,8 +90,10 @@ class DiscordIdentity implements IdentityProvider {
     @Override
     public void registered(long userId, Identity identity) {
         long discordId = Long.parseLong(identity.subject());
+        Waiting consent = waiting.remove(discordId);
         if (links.on() && bot.isMember(discordId)) {
             links.link(userId, discordId, identity.name());
+            restore.allow(discordId, consent == null ? null : consent.token);
             bot.linked(discordId);
         }
     }

@@ -970,10 +970,23 @@ an den eingerichteten Anbieter, ohne Namen. **Wer eine Funktion ändert, die im 
 
 ## Verknüpfen über Discord
 
-`DiscordLogin` nutzt den Ablauf mit Autorisierungscode und nur den Bereich `identify`. Ein Zufallswert in der Sitzung ordnet Hin- und
-Rückweg einander zu und gilt einmal. Das Zugriffstoken dient einer einzigen Abfrage und wird nicht gespeichert, das Client-Secret
+`DiscordLogin` nutzt den Ablauf mit Autorisierungscode und die Bereiche `identify` und, mit `discord.restore`, `guilds.join`. Ein Zufallswert in der Sitzung ordnet Hin- und
+Rückweg einander zu und gilt einmal. Das Zugriffstoken dient einer einzigen Abfrage und wird nicht gespeichert, nur das Token zum Erneuern bleibt (siehe unten). Das Client-Secret
 verlässt das Backend nur in Richtung Discord. Der Rückweg endet immer mit einer Weiterleitung ins Spiel.
 Wie beim Code muss der Spieler auf dem Discord-Server sein.
+
+## Mitglieder auf Discord zurückholen
+
+Stimmt der Spieler `guilds.join` zu, steht das Token zum Erneuern in `discord_links.refresh_token`. Es gilt nur einmal, deshalb läuft in `DiscordRestore`
+alles, was eins verbraucht, auf einem einzigen Faden, und das neue ist gespeichert, bevor das Zugriffstoken benutzt wird. Alle 14 Tage erneuert der
+Takt jedes Token, `invalid_grant` löscht es. Das Token einer anderen Anwendung (`restore_app`) rührt er nicht an, sonst wäre es damit verloren. Beim
+Beenden wartet der Server auf die laufende Anfrage. Hat der Spieler die Erlaubnis zurückgezogen (`restore_declined`), gibt eine Anmeldung mit Discord sie nicht wieder. Ein Lauf ist eine Zeile in `discord_restores`, sein Stand steht je Mitglied in `restore_id` und
+`restore_result`, so geht es nach einem Neustart weiter. Kein Endpunkt gibt ein Token heraus.
+
+Verlässt jemand den Server, setzt `DiscordBot` `left_at`. Erst zehn Minuten später löst der Takt die Verknüpfung, vorher prüft er den Audit-Log. Bei Rauswurf,
+Bann, Bereinigung oder mindestens `discord.attackLeaves` Abgängen in der Stunde davor oder danach setzt er stattdessen `left_kept`, ab einem Drittel davon entscheidet er erst nach einer Stunde. Gezählt wird in `discord_departures`, denn die Zeilen in
+`discord_links` sind nach dem Lösen weg. Der Zeitraum richtet sich nach `left_at` und nicht nach jetzt, sonst wirkte ein Angriff vor einem langen Ausfall harmlos. Ereignisse von JDA kommen auf mehreren Fäden
+und damit auch einmal in falscher Reihenfolge, deshalb fragt er vor dem Lösen noch einmal nach, ob das Mitglied wirklich fehlt.
 
 ## Pflicht zur Verknüpfung mit Discord
 
