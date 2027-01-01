@@ -1199,6 +1199,10 @@ Gebäude nimmt die Bank nie.
 Schlauch- und Atemschutzwerkstatt. Die Preisklasse jedes Bereichs findest du unter „Wirtschaft“ → „Kosten“. Der Preis steigt mit jedem Prozent. Eigene Höchstwerte je Fahrzeugtyp stehen unter „Inhalte“ → „Fahrzeuge“ bei den
 Fähigkeiten. Die Umrüstung eines einzelnen Fahrzeugs änderst du beim Gebäude des Spielers unter „Umrüstungen“. Ist es gerade in der Werkstatt, fährt es dann heim.
 
+### Brandwache und Nachschau
+
+„System“ → „Brandwache und Nachschau“ regelt, was nach größeren Bränden passiert: ab welcher Einsatzdauer ein Brand als größer gilt, wie lange eine Brandwache bleibt, wie oft und wann ohne sie eine Nachschau ansteht und wie oft das Feuer dabei wieder aufflammt. Dazu kommen Dauer und Credits. Mit 0 Prozent gibt es keine Nachschau oder kein neues Feuer. Ganz abschalten lässt sich beides unter „System“ → „Funktionen“. Laufende Brandwachen enden dann wie geplant.
+
 ### Einsatzbereitschaft nach dem Einsatz
 
 „System“ → „Einsatzbereitschaft“ regelt, wie lange Fahrzeuge nach einem Einsatz auf der Wache im Status 6 bleiben: Minuten für Wasser, Schläuche, Atemschutzgeräte und Desinfektion. 0 Minuten lassen einen Schritt weg. Dazu gehören die

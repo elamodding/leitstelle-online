@@ -38,6 +38,10 @@ Unter „Planung“, „Mögliche Einsätze“ steht jeder Einsatz mit dem, was 
 ## Einsatzbericht, Zeitstrahl, Ablauf eines beendeten Einsatzes, Hilfsfrist nachsehen | Einsätze | Einsatzberichte
 Unter „Planung“, „Einsatzberichte“ steht jeder beendete Einsatz, an dem du beteiligt warst, mit seinem Ablauf: Eingang, Alarm, Ausrücken, Eintreffen, Nachforderungen und Ende. Du siehst auch, ob die Hilfsfrist eingehalten wurde und was du verdient hast. Dorthin führen auch der Knopf „Bericht“ in der Meldung am Ende eines Einsatzes und „Letzte Einsätze“ beim Fahrzeug.
 
+## Brandwache, Nachschau, Glutnester, Feuer flammt wieder auf | Einsätze | Brandwache und Nachschau
+Bei größeren Bränden gibt es im Einsatzfenster unter „Nach dem Brand“ den Schalter „Brandwache stellen“. Dann bleibt das kleinste eigene Löschfahrzeug {watch.minutes} Minuten vor Ort und bekommt dafür Credits. „Immer so machen“ stellt das für alle größeren Brände ein, auch in den Einstellungen.
+Ohne Brandwache steht manchmal {watch.checkMinMinutes} bis {watch.checkMaxMinutes} Minuten später eine Nachschau an, für die ein Löschfahrzeug reicht. Selten flammt das Feuer dabei wieder auf, dann wird aus ihr ein neuer Brand. Fährt niemand hin, erledigt sie sich nach {watch.patienceMinutes} Minuten meist von selbst. Großlagen und Übungen haben keine Brandwache.
+
 ## Fahrzeug steht nach dem Einsatz auf Status 6: Wasser auffüllen, Schläuche, Atemschutz, Desinfektion | Wachen und Fahrzeuge | Einsatzbereitschaft nach dem Einsatz
 Nach größeren Bränden füllen Löschfahrzeuge auf der Wache Wasser auf ({restock.waterMinutes} Min.) und tauschen Schläuche ({restock.hoseMinutes} Min.). War Atemschutz nötig, kommen neue Atemschutzgeräte an Bord ({restock.breathingMinutes} Min.). Nach einem ansteckenden Patienten wird das Fahrzeug desinfiziert ({restock.disinfectionMinutes} Min.). So lange steht es auf Status 6, danach ist es von selbst wieder bereit. Auf dem Heimweg lässt es sich trotzdem alarmieren. Ein FTZ mit Schlauch- oder Atemschutzwerkstatt in der Umgebung oder ein eigener GW-Atemschutz macht es schneller.
 

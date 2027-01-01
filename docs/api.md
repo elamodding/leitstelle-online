@@ -225,6 +225,7 @@ Speichert die persönlichen Einstellungen. Antwort: Profil.
 | `callsignScheme` | Funkrufnamen-Schema für neue Fahrzeuge, leer = nach dem Bundesland der Wache | `""` oder zwei Großbuchstaben aus `world.callsignSchemes` | `""` |
 | `calls` | welche neuen Einsätze als [Notruf](#notruf) hereinkommen: keine, ein Teil (`calls.share`) oder alle, für deren Vorlage es ein Meldebild gibt | `NONE`, `SOME`, `ALL` | `SOME` |
 | `situationReports` | Fahrzeuge melden sich an jedem Einsatz mit einem Sprechwunsch zur [Lage](#lagemeldungen) | `true`, `false` | `false` |
+| `fireWatch` | Nach größeren Bränden bleibt ein Löschfahrzeug als Brandwache | `true`, `false` | `false` |
 | `autoTransport` | Leichtverletzte und Krankentransporte fahren ohne Sprechwunsch ins nächste passende Krankenhaus mit freiem Bett | `true`, `false` | `false` |
 | `showOnline` | steht namentlich in der [Liste, wer gerade spielt](#wer-gerade-spielt) | `true`, `false` | `true` |
 | `tutorial` | die Einführung läuft; solange kommen keine Notrufe. Neue Konten beginnen mit `true` | `true`, `false` | `false` |

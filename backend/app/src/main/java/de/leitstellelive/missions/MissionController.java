@@ -159,6 +159,17 @@ class MissionController {
         return new Recalled(missions.recallSurplus(user.id(), id));
     }
 
+    record FireWatchRequest(boolean on) {
+    }
+
+    /** Ob nach diesem Brand ein Löschfahrzeug als Brandwache bleibt. */
+    @PutMapping("/fire-watch")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void fireWatch(@AuthenticationPrincipal SessionUser user, @PathVariable long id, @RequestBody FireWatchRequest body) {
+        limiter.check("fire-watch:" + user.id(), 60, Duration.ofMinutes(1));
+        missions.setFireWatch(user.id(), id, body.on);
+    }
+
     @PostMapping("/reports")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void report(@AuthenticationPrincipal SessionUser user, @PathVariable long id,

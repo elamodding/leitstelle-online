@@ -2,6 +2,12 @@
 
 Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 
+## 0.139.0
+
+- **Brandwache und Nachschau:** Beides lässt sich unter „System“ → „Funktionen“ zusammen abschalten (`feature.fireWatch`). Zeiten, Häufigkeit und Credits stehen unter „System“ → „Brandwache und Nachschau“. Als größerer Brand gilt ein Feuer ab 420 Sekunden Einsatzdauer (`watch.minSeconds`)
+- **Wie oft:** Nach 30 % der größeren Brände ohne Brandwache steht eine Nachschau an (`watch.checkPercent`), bei 12 % davon flammt das Feuer wieder auf (`watch.flarePercent`). Mit 0 kommt das jeweils nie vor. Wer gerade nicht spielt, bekommt keine Nachschau
+- **Migration V202** läuft automatisch
+
 ## 0.138.0
 
 - **Voranmeldung und Abmeldung:** Beides lässt sich unter „System“ → „Funktionen“ zusammen abschalten (`feature.preannounce`) und braucht den Klinikbetrieb. Unter „System“ → „Klinikbetrieb“ stehen die Dauer der Übergabe bei freiem Bereich (`announce.handoverPercent`, 50 %) und in einer abgemeldeten Klinik (`announce.forcedPercent`, 200 %) sowie der Aufschlag (`announce.bonusPercent`, 5 %)

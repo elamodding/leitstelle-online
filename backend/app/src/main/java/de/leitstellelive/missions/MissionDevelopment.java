@@ -26,6 +26,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.function.Function;
 import java.util.function.ToDoubleFunction;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -139,13 +140,23 @@ public class MissionDevelopment {
     /** Sofortige Eskalation durch das Team, auch während der Abarbeitung. Danach folgt keine weitere von selbst. */
     @Transactional
     public void force(long missionId, String key) {
+        turn(missionId, mission -> Stream.concat(catalog.missionTemplates().stream(), catalog.majorTemplates().stream())
+                .filter(t -> t.key().equals(key)).findFirst()
+                .map(t -> GlobalMissions.scaled(t, mission.scale())).orElseThrow(() -> ApiException.badRequest("Diese Vorlage gibt es nicht.")));
+    }
+
+    /** Aus einer Nachschau wird ein neuer Brand. */
+    @Transactional
+    public void flareUp(long missionId, MissionTemplate target) {
+        missions.setFlares(missionId, false);
+        turn(missionId, mission -> target);
+    }
+
+    private void turn(long missionId, Function<Mission, MissionTemplate> choose) {
         missions.find(missionId).filter(m -> !m.major()).ifPresent(m -> memberships.hold(m.userId()));
         Mission mission = missions.lock(missionId).filter(m -> m.state() == State.OPEN)
                 .orElseThrow(() -> ApiException.notFound("Einsatz nicht gefunden."));
-        int scale = mission.scale();
-        MissionTemplate target = Stream.concat(catalog.missionTemplates().stream(), catalog.majorTemplates().stream())
-                .filter(t -> t.key().equals(key)).findFirst()
-                .map(t -> GlobalMissions.scaled(t, scale)).orElseThrow(() -> ApiException.badRequest("Diese Vorlage gibt es nicht."));
+        MissionTemplate target = choose.apply(mission);
         Instant now = Sql.now();
         if (mission.workEndsAt() != null) {
             missions.pauseWork(missionId, mission.remainingAt(now));

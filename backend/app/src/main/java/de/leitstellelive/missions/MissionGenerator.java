@@ -215,16 +215,28 @@ public class MissionGenerator implements JobHandler {
         return JOB;
     }
 
+    private Optional<Player> player(long userId) {
+        return db.sql("SELECT game_speed, last_seen, pause_away FROM users WHERE id = :id").param("id", userId)
+                .query((rs, i) -> new Player(rs.getDouble(1), Sql.instant(rs, "last_seen"), rs.getBoolean(3))).optional();
+    }
+
+    /** Ist der Spieler da und nicht in der Pause? Nur dann entstehen Einsätze von selbst. */
+    boolean isPlaying(long userId) {
+        return player(userId).filter(this::isPlaying).isPresent();
+    }
+
+    private boolean isPlaying(Player player) {
+        long patience = 60 * settings.getLong("missions.activeMinutes");
+        return player.speed > 0 && !player.lastSeen.isBefore(Sql.now().minusSeconds(player.pauseAway ? Math.min(AWAY_SECONDS, patience) : patience));
+    }
+
     @Override
     public Instant run(long userId) {
-        Player player = db.sql("SELECT game_speed, last_seen, pause_away FROM users WHERE id = :id").param("id", userId)
-                .query((rs, i) -> new Player(rs.getDouble(1), Sql.instant(rs, "last_seen"), rs.getBoolean(3))).optional().orElse(null);
+        Player player = player(userId).filter(this::isPlaying).orElse(null);
         // Krankenhäuser ohne Stellplätze erhöhen weder die Zahl der Einsätze noch ziehen sie welche an.
         List<Building> all = buildings.usableBy(userId);
         List<Building> own = generating(userId, all);
-        long patience = 60 * settings.getLong("missions.activeMinutes");
-        if (player == null || player.speed == 0 || own.isEmpty() || player.lastSeen.isBefore(
-                Sql.now().minusSeconds(player.pauseAway ? Math.min(AWAY_SECONDS, patience) : patience))) {
+        if (player == null || own.isEmpty()) {
             return null;
         }
         create(userId, all, own, v -> true, Set.of(), random -> random < callShare(userId));

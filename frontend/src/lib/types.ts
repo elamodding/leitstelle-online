@@ -89,6 +89,8 @@ export interface PlayerSettings {
   situationReports: boolean
   /** Leichtverletzte bringt die Besatzung selbst ins nächste passende Krankenhaus. */
   autoTransport: boolean
+  /** Nach größeren Bränden bleibt ein Löschfahrzeug als Brandwache. */
+  fireWatch: boolean
   /** Wer im Verbund das Recht dazu hat, darf meine Sprechwünsche beantworten. */
   leaderRadio?: boolean
   /** Steht namentlich in der Liste, wer gerade spielt. */
@@ -1275,6 +1277,8 @@ export interface Mission {
   guard: boolean
   /** Weg des flüchtenden Wagens, solange er fährt. `lat` und `lon` zeigen dann, wo er zuletzt war. */
   flight?: { route: Route; departAt: string; arriveAt: string }
+  /** Ob danach eine Brandwache bleibt, `DEFAULT` folgt den Einstellungen. Fehlt, wenn es hier keine gibt. */
+  fireWatch?: 'DEFAULT' | 'ON' | 'OFF'
   /** Hilfe, die zusätzliche Credits bringt. */
   extras: { kind: 'TOW' | 'PSNV' | 'CARE' | 'BREATHING'; label: string; there: boolean; enroute: boolean; types: number[] }[]
   /** Zugeordnete Fahrzeuge aller Beteiligten. */
@@ -2316,7 +2320,7 @@ export interface ApplicationView {
   keepDays: number
 }
 
-export type Feature = 'preannounce' | 'teamApplications' | 'deviceData' | 'streamDeck' | 'map3d' | 'chat' | 'allianceBuildings' | 'allianceMap' | 'majorMissions' | 'allianceEvents' | 'globalMissions' | 'allianceAds' | 'tickets' | 'emergencyCalls' | 'graphicPacks' | 'graphicGallery' | 'imageSearch' | 'videoWindow' | 'playerVideos' | 'youtubeVideos' | 'runGame' | 'soundPacks' | 'phoneVoice' | 'realVoices' | 'soundGallery' | 'callTalk' | 'aiRating' | 'ticketAi' | 'dailyRewards' | 'boosters' | 'dispatchCenter' | 'practice' | 'radioVoice' | 'onlineList' | 'quests' | 'staging' | 'weather' | 'checkpoints' | 'exercises' | 'patrols' | 'traffic' | 'allianceBoard' | 'medals' | 'friends' | 'sitePlans' | 'blueprints' | 'vehicleTrade' | 'bank' | 'refits' | 'staffMoves' | 'ownMissions' | 'clinics' | 'treatmentPosts' | 'missionPlans' | 'missionBoards' | 'allianceFunds' | 'ticketRating' | 'stationCover'
+export type Feature = 'fireWatch' | 'preannounce' | 'teamApplications' | 'deviceData' | 'streamDeck' | 'map3d' | 'chat' | 'allianceBuildings' | 'allianceMap' | 'majorMissions' | 'allianceEvents' | 'globalMissions' | 'allianceAds' | 'tickets' | 'emergencyCalls' | 'graphicPacks' | 'graphicGallery' | 'imageSearch' | 'videoWindow' | 'playerVideos' | 'youtubeVideos' | 'runGame' | 'soundPacks' | 'phoneVoice' | 'realVoices' | 'soundGallery' | 'callTalk' | 'aiRating' | 'ticketAi' | 'dailyRewards' | 'boosters' | 'dispatchCenter' | 'practice' | 'radioVoice' | 'onlineList' | 'quests' | 'staging' | 'weather' | 'checkpoints' | 'exercises' | 'patrols' | 'traffic' | 'allianceBoard' | 'medals' | 'friends' | 'sitePlans' | 'blueprints' | 'vehicleTrade' | 'bank' | 'refits' | 'staffMoves' | 'ownMissions' | 'clinics' | 'treatmentPosts' | 'missionPlans' | 'missionBoards' | 'allianceFunds' | 'ticketRating' | 'stationCover'
 
 export type BoosterKind = 'SPEED' | 'WORK' | 'CREDITS' | 'BUILD' | 'TRAINING' | 'STAFF'
 

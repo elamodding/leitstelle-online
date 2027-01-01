@@ -143,6 +143,7 @@ public class MissionService {
     private final FireDepot depot;
     private final MissionBoards boards;
     private final Restocking restocking;
+    private final FireWatch fireWatch;
 
     MissionService(MissionRepository missions, DroppedContainers containers, StagingAreas staging, VehicleRepository vehicles, VehicleService vehicleService,
                           RequirementRules rules, PersonCare care, EmergencyCalls calls, PersonRepository persons, PatientConditions conditions, Catalog catalog,
@@ -150,7 +151,8 @@ public class MissionService {
                    PersonnelService personnel, BuildingService buildings, TreasuryService treasury, Memberships memberships,
                           RadioService radio, GameSettings settings, JobService jobs, BoosterService boosters, UserService users, EventService gameEvents,
                    ApplicationEventPublisher events, TransactionTemplate tx, Phases phases, MilitaryAid aid, Surprises surprises, Chases chases, LocationFinder locations, FireDepot depot, MissionBoards boards,
-                   Restocking restocking) {
+                   Restocking restocking, FireWatch fireWatch) {
+        this.fireWatch = fireWatch;
         this.restocking = restocking;
         this.boards = boards;
         this.depot = depot;
@@ -1029,7 +1031,9 @@ public class MissionService {
         // Der Job mission.finish kann sich verspäten. Dann ist die Arbeit trotzdem getan und ruht nicht mit Rest 0.
         boolean due = mission.workEndsAt() != null && !mission.workEndsAt().isAfter(now);
         if (due || isWorkDone(mission)) {
-            if (!care.anyAtScene(missionId) && !extraEnroute(mission)) {
+            if (mission.flares()) {
+                fireWatch.flareUp(missionId, now);
+            } else if (!care.anyAtScene(missionId) && !extraEnroute(mission)) {
                 complete(mission, now);
                 return;
             }
@@ -1143,7 +1147,10 @@ public class MissionService {
                 || mission.workEndsAt().isAfter(now)) {
             return;
         }
-        if (care.anyAtScene(missionId) || extraEnroute(mission)) {
+        if (mission.flares()) {
+            fireWatch.flareUp(missionId, now);
+        }
+        if (mission.flares() || care.anyAtScene(missionId) || extraEnroute(mission)) {
             missions.finishWork(missionId);
             events.publishEvent(new MissionUpdated(mission.userId(), missionId));
         } else {
@@ -1240,9 +1247,14 @@ public class MissionService {
         long bonus = led + extraCredits(mission) + depot.credits(mission) + (part < 1 ? 0 : seizure(mission, now)) + boards.bonus(mission, now);
         Map<Long, Long> shares = boosters.boosted(shares(mission, Math.round((mission.credits() + bonus) * part), led > 0, early));
         int before = 0;
-        for (Vehicle vehicle : vehicles.ofMission(missionId)) {
+        List<Vehicle> there = vehicles.ofMission(missionId);
+        Vehicle guard = part < 1 ? null : fireWatch.guard(mission, there).orElse(null);
+        for (Vehicle vehicle : there) {
             restocking.used(mission, vehicle);
             missions.setVehicleState(missionId, vehicle.id(), "RELEASED");
+            if (guard != null && vehicle.id() == guard.id()) {
+                continue;
+            }
             if (vehicleService.release(vehicle, now, before)) {
                 before++;
             }
@@ -1250,10 +1262,45 @@ public class MissionService {
         }
         dropFollowers(missionId, v -> true);
         missions.close(missionId, State.DONE, now);
+        if (guard != null) {
+            keepWatch(mission, guard, now);
+        } else if (part == 1) {
+            fireWatch.later(mission, now);
+        }
         treasury.income(shares, (mission.global() ? "Globale Großschadenslage: " : mission.isAllianceEvent() ? "Verbandsevent: " : mission.major() ? "Großlage: " : "Einsatz: ") + mission.keyword()
                         + (part < 1 ? " (Update, " + Math.round(100 * part) + " %)" : ""), "mission",
                 missionId);
         events.publishEvent(new MissionFinished(mission.userId(), mission.allianceId(), mission.global(), missionId, true, shares));
+    }
+
+    /** Ein Löschfahrzeug bleibt nach dem Brand stehen und hat damit gleich den nächsten Auftrag. */
+    private void keepWatch(Mission fire, Vehicle vehicle, Instant now) {
+        MissionTemplate template = fireWatch.watch();
+        long credits = reward(template.credits());
+        // Patienten gibt es hier nicht, darum muss anders als bei create kein Austritt aus dem Verbund warten.
+        long id = missions.insert(fire.userId(), template, credits, fire.position(), fire.address(), now, null, null, null);
+        missions.bind(id, template.durationSeconds(), credits);
+        missions.followStation(id, fire.id());
+        missions.assign(id, vehicle.id(), now, now);
+        missions.arrived(id, vehicle.id(), now, now);
+        vehicles.update(vehicle, 4, id, vehicle.positionAt(now), null, null, null);
+        missions.addReport(id, null, "Brandwache nach dem Einsatz „" + fire.keyword() + "“.", now);
+        jobs.schedule(EXPIRE_JOB, id, now.plus(EXPIRE_CHECK));
+        events.publishEvent(new MissionCreated(fire.userId(), id));
+        events.publishEvent(new VehicleChanged(vehicle.userId(), vehicle.id()));
+        evaluate(id, now);
+    }
+
+    /** Legt fest, ob nach diesem Brand ein Löschfahrzeug als Brandwache bleibt. */
+    @Transactional
+    public void setFireWatch(long userId, long missionId, boolean on) {
+        Mission mission = missions.lock(missionId).filter(m -> m.state() == State.OPEN && m.userId() == userId)
+                .orElseThrow(() -> ApiException.notFound("Einsatz nicht gefunden."));
+        if (!fireWatch.applies(mission)) {
+            throw ApiException.conflict("Nach diesem Einsatz gibt es keine Brandwache.");
+        }
+        missions.setFireWatch(missionId, on);
+        events.publishEvent(new MissionUpdated(userId, missionId));
     }
 
     /**
@@ -1534,7 +1581,7 @@ public class MissionService {
                 rules.helpfulEquipment(requirements, catalog.equipmentTypes()), List.of(), missions.reports(m.id()),
                 m.userId(), m.ownerName(), m.allianceId(), m.major(), false, null, Map.of(), m.special(),
                 assigned.stream().map(Vehicle::id).toList(), queued(followers), EmergencyCalls.view(m),
-                m.call().protocol(), m.dispatcher(), List.of(), m.aidUntil(), List.of(), List.of(), false, null);
+                m.call().protocol(), m.dispatcher(), List.of(), m.aidUntil(), List.of(), List.of(), false, null, null);
     }
 
     private MissionView toFullView(Mission m) {
@@ -1571,7 +1618,7 @@ public class MissionService {
                 m.call() == null ? Map.of() : m.call().protocol(), m.dispatcher(),
                 dropped.stream().map(c -> new MissionView.Container(c.id(), c.userId(), c.typeId())).toList(),
                 m.aidUntil(), m.phases(), extras(m, assigned, transported), m.guard(),
-                m.flight() == null || m.flight().over() ? null : m.flight());
+                m.flight() == null || m.flight().over() ? null : m.flight(), fireWatch.choice(m));
     }
 
     private List<MissionView.Help> extras(Mission mission, List<Vehicle> assigned, List<Vehicle> transported) {
