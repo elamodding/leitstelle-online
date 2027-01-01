@@ -128,6 +128,9 @@ final class DiscordSetup {
         NEEDED.addAll(TALK);
         INVITED.addAll(NEEDED);
         INVITED.add(Permission.MANAGE_SERVER);
+        // Emojis und Sticker, siehe DiscordArt.
+        INVITED.add(Permission.CREATE_GUILD_EXPRESSIONS);
+        INVITED.add(Permission.MANAGE_GUILD_EXPRESSIONS);
         // Nur damit kann er sich die eigene Rolle geben, siehe DiscordBase.
         INVITED.add(Permission.ADMINISTRATOR);
     }

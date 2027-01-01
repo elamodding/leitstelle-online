@@ -788,6 +788,53 @@ class DiscordTest extends AdminFixtures {
         eventually().until(() -> !discord.channels.containsKey(channel));
     }
 
+    private JsonNode paint() {
+        ok(owner.post(PATH + "/art", Map.of()));
+        eventually().atMost(Duration.ofSeconds(60)).until(() -> !owner.get(PATH + "/art").body().get("working").asBoolean());
+        return owner.get(PATH + "/art").body();
+    }
+
+    @Test
+    void emojisStickersAndTheProfileAreFilledIn() throws Exception {
+        connect();
+        discord.emojiSlots = 120;
+        discord.emojis.add((ObjectNode) new com.fasterxml.jackson.databind.ObjectMapper().readTree("{\"id\": \"270000000000000001\", \"name\": \"eigenes\", "
+                + "\"animated\": false, \"available\": true, \"managed\": false, \"require_colons\": true, \"roles\": []}"));
+
+        JsonNode art = paint();
+
+        // 119 freie Plätze für normale Emojis, für die animierten reicht es.
+        assertThat(art.at("/emojis/done").asInt()).as(art.toString()).isEqualTo(169);
+        assertThat(art.at("/emojis/all").asInt()).isEqualTo(250);
+        assertThat(art.at("/emojis/full").asBoolean()).isTrue();
+        assertThat(art.at("/stickers/done").asInt()).isEqualTo(29);
+        assertThat(discord.stickers.get(0).get("tags").asText()).isEqualTo("wave");
+        assertThat(discord.guildChanges.path("description").asText()).contains("Browserspiel");
+        assertThat(discord.profile.at("/traits/0/label").asText()).isEqualTo("Blaulicht-Browserspiel");
+        assertThat(art.get("notes").toString()).contains("Beschreibung des Servers gesetzt", "Eigenschaften des Servers gesetzt");
+
+        // Von Hand gelöscht bleibt gelöscht, neue Plätze füllt der Bot.
+        discord.emojiSlots = 250;
+        String removed = discord.emojis.remove(1).get("name").asText();
+        ObjectNode options = state().get("options").deepCopy();
+        ((ObjectNode) options.get("look")).put("botText", "Neu");
+        ok(owner.send("PUT", PATH + "/options", options, true));
+        eventually().atMost(Duration.ofSeconds(60)).until(() -> owner.get(PATH + "/art").body().at("/emojis/done").asInt() == 249);
+        eventually().until(() -> !owner.get(PATH + "/art").body().get("working").asBoolean());
+        assertThat(owner.get(PATH + "/art").body().at("/emojis/missing").asInt()).isEqualTo(1);
+        assertThat(discord.emojis).noneMatch(e -> e.get("name").asText().equals(removed)).anyMatch(e -> e.get("name").asText().equals("eigenes"));
+
+        // Auch ein Neuaufbau löscht keine Emojis und vergisst nicht, was weg soll.
+        rebuild();
+        assertThat(db.sql("SELECT count(*) FROM discord_objects WHERE key LIKE 'emoji:%'").query(Long.class).single()).isEqualTo(250);
+
+        // Erst der Knopf holt es zurück. Lässt Discord das Profil nicht zu, steht da, was zu tun ist.
+        discord.profileClosed = true;
+        assertThat(paint().get("notes").toString()).contains("von Hand");
+        assertThat(discord.emojis).hasSize(251).anyMatch(e -> e.get("name").asText().equals(removed));
+        assertThat(discord.stickers).hasSize(29);
+    }
+
     @Test
     void optionsAreChecked() {
         ObjectNode options = (ObjectNode) state().get("options");
@@ -1893,7 +1940,7 @@ class DiscordTest extends AdminFixtures {
         build("STYLE");
 
         String progress = state().get("bot").get("progress").toString();
-        assertThat(progress).endsWith("\"Fertig.\"]").contains("Banner fehlt noch", "Community-Funktion", "Rollen sortiert");
+        assertThat(progress).endsWith("\"Fertig.\"]").contains("Banner fehlt noch", "Beschreibung des Servers gesetzt", "Rollen sortiert");
         assertThat(roleId("Moderator")).isEqualTo(old);
         assertThat(discord.role("Moderator").get("permissions").asLong()).isEqualTo(1L << 40);
         assertThat(roleId("Angeschlossen")).isEqualTo(linkedRole);

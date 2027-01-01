@@ -13,6 +13,7 @@ import de.leitstellelive.core.ApiException;
 import com.fasterxml.jackson.databind.JsonNode;
 import de.leitstellelive.admin.AuditService.Target;
 import de.leitstellelive.discord.DiscordAway;
+import de.leitstellelive.discord.DiscordArt;
 import de.leitstellelive.discord.DiscordBot;
 import de.leitstellelive.discord.DiscordRestore;
 import de.leitstellelive.discord.DiscordSettings;
@@ -267,6 +268,20 @@ class DiscordController {
         DiscordInstagram.State state = bot.instagramPost(body.id);
         tx.executeWithoutResult(s -> audit.log(admin, "Instagram-Beitrag auf Discord gemeldet", TARGET, null, null, Map.of("id", body.id)));
         return state;
+    }
+
+    /** Wie weit der Bot mit Emojis, Stickern und Serverprofil ist. */
+    @GetMapping("/art")
+    DiscordArt.State art() {
+        return bot.art();
+    }
+
+    /** Lädt alles Fehlende hoch, auch was jemand auf dem Server gelöscht hat. */
+    @PostMapping("/art")
+    DiscordArt.State paint(@AuthenticationPrincipal SessionUser admin) {
+        bot.repaint();
+        tx.executeWithoutResult(s -> audit.log(admin, "Emojis und Sticker auf Discord hochgeladen", TARGET, null, null, null));
+        return bot.art();
     }
 
     /** Mitglieder nach einem Angriff zurückholen: wer zugestimmt hat und wie der letzte Lauf ausging. */

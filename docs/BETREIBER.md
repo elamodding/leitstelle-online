@@ -2,6 +2,15 @@
 
 Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 
+## 0.148.0
+
+- **Emojis und Sticker für Discord:** Der Bot lädt 250 Emojis (200 feste, 50 bewegte) und 29 Sticker selbst hoch. Für alle braucht der Server Boost-Stufe 3, sonst kommen nur so viele, wie Plätze frei sind. Discord bremst das Hochladen, es kann einige Stunden dauern. Es läuft im Hintergrund, Tickets und Rollen warten nicht darauf
+- **Rechte des Bots:** Er braucht „Ausdrücke erstellen“. Als Administrator hat er es schon, sonst lade ihn über den Einladungslink noch einmal ein
+- **Beschreibung, Banner und Bild hinter der Einladung:** Sind sie auf dem Server noch leer, füllt der Bot sie jetzt von selbst, sofern „Der Bot stellt Aussehen und Einstellungen des Servers ein“ an ist. Was schon dasteht, bleibt
+- **Servereigenschaften:** Der Bot versucht, fünf Eigenschaften ins Serverprofil einzutragen. Discord beschreibt dafür keinen Weg für Bots, deshalb kann es abgelehnt werden. Dann steht im Admin-Bereich ein Hinweis, und die fertigen Texte lassen sich dort kopieren
+- **Abschalten:** Im Admin-Bereich bei Discord unter „Aussehen“
+- Eine Datenbankmigration gibt es nicht
+
 ## 0.147.0
 
 - **Chemieparks und große Flüsse:** Dafür liest der Server beim Update die Kartendaten einmal neu ein, so wie bei früheren neuen Ortsarten. Das dauert länger als ein gewöhnliches Update und lädt die Deutschlandkarte noch einmal herunter. Klappt das nicht, läuft das Spiel mit den bisherigen Orten weiter, und das nächste Update versucht es erneut. Solange die neuen Orte fehlen, entstehen die neuen Einsätze dort noch nicht

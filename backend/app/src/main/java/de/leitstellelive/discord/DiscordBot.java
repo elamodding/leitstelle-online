@@ -243,6 +243,7 @@ public class DiscordBot extends ListenerAdapter {
     private final DiscordForum forum;
     private final ForumClosing closing;
     private final DiscordWiki wiki;
+    private final DiscordArt art;
     private final PressReader press;
     private final AtomicBoolean foruming = new AtomicBoolean();
     private final GameAddress address;
@@ -269,6 +270,7 @@ public class DiscordBot extends ListenerAdapter {
     private final ExecutorService clips = Executors.newSingleThreadExecutor(r -> daemon(r, "discord-tiktok"));
     /** Nachrichten in Tickets nacheinander: Bilder zu laden dauert, und die Reihenfolge muss stimmen. */
     private final ExecutorService incoming = Executors.newSingleThreadExecutor(r -> daemon(r, "discord-tickets"));
+    private final ExecutorService painter = Executors.newSingleThreadExecutor(r -> daemon(r, "discord-bilder"));
     private final ReentrantLock clipLock = new ReentrantLock();
     private final ReentrantLock postLock = new ReentrantLock();
     /** Zählt hoch, sobald eine laufende Suche veraltet ist. */
@@ -304,7 +306,7 @@ public class DiscordBot extends ListenerAdapter {
     DiscordBot(DiscordSettings settings, DiscordCrew crew, DiscordTickets tickets, DiscordTicketHelp ticketHelp, DiscordLinks links, DiscordRanks ranks, DiscordMirror mirror,
                DiscordModeration moderation, DiscordBase base, DiscordRooms rooms, DiscordLevels levels, DiscordGames games,
                DiscordGiveaways giveaways, DiscordPulse pulse, DiscordCreators creatorList, DiscordSites siteList, WeeklyCodes codes, DiscordFeedback feedback, DiscordTicketBoard ticketBoard, DiscordStaffRoom staffRoom, DiscordQuestions questions, DiscordAway away, DiscordAlliances alliances, DiscordAllianceChat allianceChat, DiscordForum forum, ForumClosing closing, DiscordWiki wiki, PressReader press, GameAddress address, ModerationNews moderationNews, TeamApplications applications, AllianceAds ads, MilestoneService milestones, RewardService rewards, TikTokFeed tiktok, DiscordClips feeds, DiscordInstagram instagram, JdbcClient db, Presence presence,
-               ObjectMapper mapper, @Value("${app.discord-url}") String url,
+               DiscordArt art, ObjectMapper mapper, @Value("${app.discord-url}") String url,
                @Value("${app.discord-gateway}") String gateway, @Value("${app.version}") String version) {
         this.settings = settings;
         this.crew = crew;
@@ -314,6 +316,7 @@ public class DiscordBot extends ListenerAdapter {
         this.ranks = ranks;
         this.mirror = mirror;
         this.wiki = wiki;
+        this.art = art;
         this.press = press;
         this.moderation = moderation;
         this.base = base;
@@ -487,6 +490,11 @@ public class DiscordBot extends ListenerAdapter {
         instagram.reset();
         base.restart();
         alliances.changed();
+        if (!settings.options().look().equals(before.look())) {
+            // Läuft gerade einer, folgt der nächste gleich danach.
+            art.again();
+            paint(false);
+        }
         worker.execute(() -> {
             mirror();
             base();
@@ -591,6 +599,7 @@ public class DiscordBot extends ListenerAdapter {
     void stop() {
         worker.shutdownNow();
         clips.shutdownNow();
+        painter.shutdownNow();
         incoming.shutdownNow();
         try {
             worker.awaitTermination(2, TimeUnit.SECONDS);
@@ -678,7 +687,7 @@ public class DiscordBot extends ListenerAdapter {
         settings.saveGuild(guild.getIdLong());
         worker.execute(() -> {
             try {
-                new DiscordSetup(guild, settings, settings.current().options(), mode, new DiscordLook(this::patch), ranks, crew, address.url(), progress::add).run();
+                new DiscordSetup(guild, settings, settings.current().options(), mode, new DiscordLook(this::call), ranks, crew, address.url(), progress::add).run();
                 if (reset) {
                     links.refresh();
                 }
@@ -704,11 +713,60 @@ public class DiscordBot extends ListenerAdapter {
         });
     }
 
-    /** Für das, was die Bibliothek nicht anbietet. */
-    private void patch(String path, Map<String, ?> body) {
-        call("PATCH", path, body);
+    /**
+     * Emojis, Sticker und leere Felder im Serverprofil. Discord bremst das Hochladen stark, deshalb im eigenen Faden.
+     *
+     * @return falsch, wenn noch ein Lauf unterwegs ist
+     */
+    private boolean paint(boolean all) {
+        JDA now = jda;
+        if (now == null || status != Status.ONLINE || !art.begin()) {
+            return false;
+        }
+        try {
+            painter.execute(() -> {
+                try {
+                    guild().ifPresent(g -> art.sync(g, new DiscordLook(this::call), all,
+                            () -> now == jda && !running.get() && guild().filter(chosen -> chosen.getIdLong() == g.getIdLong()).isPresent()));
+                } catch (RuntimeException e) {
+                    LOG.warn("Serverprofil auf Discord nicht abgeglichen: {}", e.toString());
+                } finally {
+                    art.end();
+                }
+            });
+            return true;
+        } catch (RuntimeException e) {
+            art.end();
+            throw e;
+        }
     }
 
+    @Scheduled(fixedDelay = 60_000, initialDelay = 180_000)
+    void paintMissing() {
+        if (status == Status.ONLINE && !running.get() && guild().filter(g -> art.due(g.getIdLong())).isPresent()) {
+            paint(false);
+        }
+    }
+
+    public DiscordArt.State art() {
+        return art.state(guild().map(Guild::getIdLong).orElse(null));
+    }
+
+    /** Auf Knopfdruck auch das, was jemand gelöscht hat. */
+    public void repaint() {
+        if (status != Status.ONLINE || guild().isEmpty()) {
+            throw ApiException.conflict("Der Bot ist gerade nicht mit einem Server verbunden.");
+        }
+        DiscordSettings.Look look = settings.options().look();
+        if (!look.emojis() && !look.stickers()) {
+            throw ApiException.conflict("Schalte zuerst Emojis oder Sticker ein und speichere.");
+        }
+        if (running.get() || !paint(true)) {
+            throw ApiException.conflict("Der Bot ist noch beschäftigt. Bitte versuch es später noch einmal.");
+        }
+    }
+
+    /** Für das, was die Bibliothek nicht anbietet. */
     private JsonNode call(String method, String path, Map<String, ?> body) {
         try {
             HttpResponse<String> answer = http.send(HttpRequest.newBuilder(URI.create(url + "/v10" + path)).timeout(Duration.ofSeconds(10))

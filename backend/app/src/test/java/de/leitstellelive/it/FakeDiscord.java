@@ -72,6 +72,13 @@ final class FakeDiscord implements AutoCloseable {
     final Map<String, List<String>> memberRoles = new ConcurrentHashMap<>();
     /** Beiträge in Forenkanälen, ihre Nachrichten stehen unter derselben Kennung in {@link #messages}. */
     final Map<String, ObjectNode> threads = new ConcurrentHashMap<>();
+    /** Serverprofil, Emojis und Sticker. */
+    final ObjectNode profile = mapper.createObjectNode();
+    volatile boolean profileClosed;
+    final List<ObjectNode> emojis = new CopyOnWriteArrayList<>();
+    final List<ObjectNode> stickers = new CopyOnWriteArrayList<>();
+    /** Plätze je für normale und animierte Emojis. */
+    volatile int emojiSlots = 250;
     volatile boolean keepChannels;
     volatile boolean community;
     volatile boolean invitesGone;
@@ -181,7 +188,43 @@ final class FakeDiscord implements AutoCloseable {
         }
         if (method.equals("PATCH") && path.equals("/guilds/" + GUILD)) {
             guildChanges.setAll((ObjectNode) mapper.readTree(body));
-            return null;
+            return mapper.createObjectNode().put("id", GUILD).setAll((ObjectNode) mapper.readTree(body));
+        }
+        if (path.equals("/guilds/" + GUILD + "/profile")) {
+            if (profileClosed) {
+                return mapper.createObjectNode().put("message", "Missing Access").put("code", 50001);
+            }
+            if (method.equals("PATCH")) {
+                profile.setAll((ObjectNode) mapper.readTree(body));
+            }
+            return profile;
+        }
+        if (path.equals("/guilds/" + GUILD + "/emojis")) {
+            if (method.equals("GET")) {
+                return mapper.valueToTree(emojis);
+            }
+            JsonNode sent = mapper.readTree(body);
+            boolean moving = sent.get("image").asText().startsWith("data:image/gif");
+            if (emojis.stream().filter(e -> e.get("animated").asBoolean() == moving).count() >= emojiSlots) {
+                return mapper.createObjectNode().put("message", "Maximum number of emojis reached").put("code", moving ? 30018 : 30008);
+            }
+            ObjectNode emoji = mapper.createObjectNode().put("id", id()).put("name", sent.get("name").asText()).put("animated", moving)
+                    .put("available", true).put("managed", false).put("require_colons", true);
+            emoji.putArray("roles");
+            emojis.add(emoji);
+            return emoji;
+        }
+        if (path.equals("/guilds/" + GUILD + "/stickers")) {
+            if (method.equals("GET")) {
+                return mapper.valueToTree(stickers);
+            }
+            ObjectNode sticker = mapper.createObjectNode().put("id", id()).put("type", 2).put("format_type", 1).put("available", true).put("guild_id", GUILD);
+            for (String field : List.of("name", "description", "tags")) {
+                int start = body.indexOf("\r\n\r\n", body.indexOf("name=\"" + field + "\"")) + 4;
+                sticker.put(field, body.substring(start, body.indexOf("\r\n--", start)));
+            }
+            stickers.add(sticker);
+            return sticker;
         }
         if (parts[0].equals("guilds") && parts.length == 3 && parts[2].equals("audit-logs")) {
             ObjectNode log = mapper.createObjectNode();
