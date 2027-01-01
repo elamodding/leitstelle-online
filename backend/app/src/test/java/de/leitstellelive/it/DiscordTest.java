@@ -1474,6 +1474,36 @@ class DiscordTest extends AdminFixtures {
                 .doesNotContain(roleId("Content-Team"));
     }
 
+    /** Verliert ein Test-Moderator die Tickets, bleibt in den Protokollen auch stehen, was jemand von Hand eingestellt hat. */
+    @Test
+    void aTrialModeratorWithoutTicketsKeepsTheLogs() {
+        db.sql("INSERT INTO role_permissions (role, permission) VALUES ('TRIAL_MODERATOR', 'TICKETS') ON CONFLICT DO NOTHING").update();
+        try {
+            connect();
+            setup();
+            teamReady();
+            String trial = roleId("Test-Moderator");
+            String tickets = discord.channels.values().stream().filter(c -> c.get("name").asText().contains("Tickets") && c.get("type").asInt() == 4)
+                    .findFirst().orElseThrow().get("id").asText();
+            eventually().untilAsserted(() -> assertThat(discord.channels.get(tickets).get("permission_overwrites").toString()).contains(trial));
+            for (JsonNode o : discord.channel("moderation").get("permission_overwrites")) {
+                if (o.get("id").asText().equals(trial)) {
+                    ((ObjectNode) o).put("allow", "1024").put("deny", "2048");
+                }
+            }
+            db.sql("DELETE FROM role_permissions WHERE role = 'TRIAL_MODERATOR' AND permission = 'TICKETS'").update();
+            reconnect();
+            eventually().untilAsserted(() -> assertThat(discord.channels.get(tickets).get("permission_overwrites").toString()).doesNotContain(trial));
+            assertThat(discord.channel("moderation").get("permission_overwrites")).anySatisfy(o -> {
+                assertThat(o.get("id").asText()).isEqualTo(trial);
+                assertThat(o.get("deny").asText()).isEqualTo("2048");
+            });
+            assertThat(discord.channel("ticket-protokoll").get("permission_overwrites").toString()).contains(trial);
+        } finally {
+            db.sql("DELETE FROM role_permissions WHERE role = 'TRIAL_MODERATOR' AND permission = 'TICKETS'").update();
+        }
+    }
+
     private void drop(JsonNode channel, String role) {
         ArrayNode rights = (ArrayNode) channel.get("permission_overwrites");
         for (int i = rights.size() - 1; i >= 0; i--) {

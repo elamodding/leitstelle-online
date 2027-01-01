@@ -21,6 +21,7 @@ import net.dv8tion.jda.api.entities.Guild;
 import net.dv8tion.jda.api.entities.Member;
 import net.dv8tion.jda.api.entities.PermissionOverride;
 import net.dv8tion.jda.api.entities.Role;
+import net.dv8tion.jda.api.entities.channel.attribute.ICategorizableChannel;
 import net.dv8tion.jda.api.entities.channel.attribute.IPermissionContainer;
 import net.dv8tion.jda.api.entities.channel.concrete.Category;
 import net.dv8tion.jda.api.entities.channel.middleman.AudioChannel;
@@ -275,9 +276,16 @@ class DiscordCrew {
         Map<String, Long> known = settings.objects(id, "");
         rooms().stream().map(known::get).filter(Objects::nonNull).forEach(rooms::add);
         List<Role> outside = leaving.stream().filter(r -> !team(guild).contains(r)).toList();
+        // Test-Moderatoren behalten die Protokolle, auch wenn sie keine Tickets mehr bearbeiten.
+        List<Role> strangers = leaving.stream().filter(r -> !readers(guild).contains(r)).toList();
+        Long area = known.get(DiscordSetup.LOG_AREA);
+        Set<Long> logs = new HashSet<>();
+        DiscordSetup.LOGS.stream().map(known::get).filter(Objects::nonNull).forEach(logs::add);
         boolean complete = true;
         for (GuildChannel channel : guild.getChannels()) {
-            complete &= !(channel instanceof IPermissionContainer container) || move(guild, container, heirs, rooms.contains(channel.getIdLong()) ? outside : leaving, old, done);
+            boolean log = logs.contains(channel.getIdLong()) || area != null && channel instanceof ICategorizableChannel c && c.getParentCategoryIdLong() == area;
+            List<Role> out = rooms.contains(channel.getIdLong()) ? outside : log ? strangers : leaving;
+            complete &= !(channel instanceof IPermissionContainer container) || move(guild, container, heirs, out, old, done);
         }
         added.forEach((key, role) -> settings.remember(id, key, role.getIdLong()));
         if (!complete) {
