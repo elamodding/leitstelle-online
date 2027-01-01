@@ -24,6 +24,7 @@ import net.dv8tion.jda.api.entities.channel.concrete.Category;
 import net.dv8tion.jda.api.entities.channel.middleman.AudioChannel;
 import net.dv8tion.jda.api.entities.channel.middleman.GuildChannel;
 import net.dv8tion.jda.api.exceptions.ErrorResponseException;
+import net.dv8tion.jda.api.exceptions.InsufficientPermissionException;
 import net.dv8tion.jda.api.managers.channel.attribute.IPermissionContainerManager;
 import net.dv8tion.jda.api.requests.ErrorResponse;
 import org.slf4j.Logger;
@@ -128,6 +129,18 @@ class DiscordCrew {
     /** Fehlt einem Teamrang der Zugang zu den Räumen des Teams, bekommt er ihn. Eine ausdrückliche Einstellung in Discord bleibt. */
     private void open(Guild guild) {
         Map<String, Long> known = settings.objects(guild.getIdLong(), "");
+        let(guild, known, rooms(), team(guild));
+        List<Role> desk = roles(guild);
+        let(guild, known, DiscordSetup.DESK, desk);
+        // Auch in den offenen Tickets, falls jemand die alten Rollen selbst gelöscht hat.
+        Category tickets = known.containsKey(DiscordSetup.TICKETS) ? guild.getCategoryById(known.get(DiscordSetup.TICKETS)) : null;
+        if (tickets != null) {
+            tickets.getChannels().forEach(channel -> let(guild, (IPermissionContainer) channel, desk));
+        }
+    }
+
+    /** Schlüssel aller Bereiche und Kanäle, in die jeder Teamrang kommt. */
+    private Set<String> rooms() {
         Set<String> rooms = new HashSet<>(List.of(DiscordStaffRoom.AREA));
         DiscordStaffRoom.PLACES.forEach(p -> rooms.add(p.key()));
         for (DiscordLayout.Section section : DiscordLayout.parse(settings.options().layout()).sections()) {
@@ -137,14 +150,7 @@ class DiscordCrew {
             }
             section.channels().stream().filter(c -> c.access() == DiscordLayout.Access.TEAM).forEach(c -> rooms.add(DiscordSetup.key(area, c)));
         }
-        let(guild, known, rooms, team(guild));
-        List<Role> desk = roles(guild);
-        let(guild, known, DiscordSetup.DESK, desk);
-        // Auch in den offenen Tickets, falls jemand die alten Rollen selbst gelöscht hat.
-        Category tickets = known.containsKey(DiscordSetup.TICKETS) ? guild.getCategoryById(known.get(DiscordSetup.TICKETS)) : null;
-        if (tickets != null) {
-            tickets.getChannels().forEach(channel -> let(guild, (IPermissionContainer) channel, desk));
-        }
+        return rooms;
     }
 
     private void let(Guild guild, Map<String, Long> known, Collection<String> keys, List<Role> roles) {
@@ -160,11 +166,24 @@ class DiscordCrew {
         if (missing.isEmpty() || !editable(guild, channel)) {
             return;
         }
-        IPermissionContainerManager<?, ?> manager = channel.getManager();
-        for (Role role : missing) {
-            manager = manager.putRolePermissionOverride(role.getIdLong(), DiscordSetup.allowed(), Set.of());
+        attempt(channel, () -> {
+            IPermissionContainerManager<?, ?> manager = channel.getManager();
+            for (Role role : missing) {
+                manager = manager.putRolePermissionOverride(role.getIdLong(), DiscordSetup.allowed(), Set.of());
+            }
+            manager.complete();
+        });
+    }
+
+    /** Ohne „Administrator“ vergibt der Bot nur Rechte, die er in dem Kanal selbst hat. Ein Kanal, in dem das nicht reicht, hält die anderen nicht auf. */
+    private static boolean attempt(IPermissionContainer channel, Runnable change) {
+        try {
+            change.run();
+            return true;
+        } catch (InsufficientPermissionException e) {
+            LOG.warn("Rechte im Discord-Kanal {} nicht geändert, dem Bot fehlt dort {}", channel.getName(), e.getPermission().getName());
+            return false;
         }
-        manager.complete();
     }
 
     private static boolean editable(Guild guild, IPermissionContainer channel) {
@@ -218,13 +237,18 @@ class DiscordCrew {
                 role.getManager().setPermissions(Set.of()).complete();
             }
         }
+        // Solange eine alte Rolle da ist, holt jeder Abgleich nach, was in einem gesperrten Kanal noch fehlt.
+        Map<String, Role> heirs = old.isEmpty() ? added : wanted;
+        // In den Räumen des Teams bleibt auch, wer keine Tickets mehr bearbeitet, solange er noch einen Teamrang hat.
+        Set<Long> rooms = new HashSet<>();
+        Map<String, Long> known = settings.objects(id, "");
+        rooms().stream().map(known::get).filter(Objects::nonNull).forEach(rooms::add);
+        List<Role> outside = leaving.stream().filter(r -> !team(guild).contains(r)).toList();
         boolean complete = true;
         for (GuildChannel channel : guild.getChannels()) {
-            complete &= !(channel instanceof IPermissionContainer container) || move(guild, container, added, leaving, old, done);
+            complete &= !(channel instanceof IPermissionContainer container) || move(guild, container, heirs, rooms.contains(channel.getIdLong()) ? outside : leaving, old, done);
         }
-        if (complete || old.isEmpty()) {
-            added.forEach((key, role) -> settings.remember(id, key, role.getIdLong()));
-        }
+        added.forEach((key, role) -> settings.remember(id, key, role.getIdLong()));
         if (!complete) {
             // Ein Kanal ist für den Bot gesperrt. Die alten Rollen bleiben, sonst wäre das Team dort ausgesperrt, und der nächste Abgleich versucht es neu.
             return;
@@ -275,15 +299,16 @@ class DiscordCrew {
         if (!editable(guild, channel)) {
             return false;
         }
-        IPermissionContainerManager<?, ?> manager = channel.getManager();
-        for (Map.Entry<Role, PermissionOverride> e : copies.entrySet()) {
-            manager = manager.putRolePermissionOverride(e.getKey().getIdLong(), e.getValue().getAllowed(), e.getValue().getDenied());
-        }
-        for (Role role : closed) {
-            manager = manager.removePermissionOverride(role.getIdLong());
-        }
-        manager.complete();
-        return true;
+        return attempt(channel, () -> {
+            IPermissionContainerManager<?, ?> manager = channel.getManager();
+            for (Map.Entry<Role, PermissionOverride> e : copies.entrySet()) {
+                manager = manager.putRolePermissionOverride(e.getKey().getIdLong(), e.getValue().getAllowed(), e.getValue().getDenied());
+            }
+            for (Role role : closed) {
+                manager = manager.removePermissionOverride(role.getIdLong());
+            }
+            manager.complete();
+        });
     }
 
     /**
@@ -291,11 +316,11 @@ class DiscordCrew {
      * einzelnen Rang eingestellt ist, geht nicht auf andere über.
      */
     private static PermissionOverride model(Guild guild, IPermissionContainer channel, String group, Map<String, Role> old, Map<String, Long> done) {
-        if (!old.isEmpty()) {
-            Role role = old.getOrDefault(group, old.get(SUPPORT));
-            return role == null ? null : channel.getPermissionOverride(role);
+        Role before = old.getOrDefault(group, old.get(SUPPORT));
+        if (before != null) {
+            return channel.getPermissionOverride(before);
         }
-        for (String from : List.of(group, SUPPORT, MOD, LEAD)) {
+        for (String from : List.of(group, SUPPORT)) {
             List<Role> roles = done.entrySet().stream().filter(e -> part(e.getKey()).equals(from)).map(e -> guild.getRoleById(e.getValue()))
                     .filter(Objects::nonNull).toList();
             if (!roles.isEmpty()) {
