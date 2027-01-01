@@ -331,6 +331,7 @@ export const api = {
   patientMeasures: (personId: number, measures: string[]) => request<void>('POST', `/api/v1/persons/${personId}/measures`, { measures }),
   patientCourse: (personId: number, course: CareCourse) => request<void>('POST', `/api/v1/persons/${personId}/course`, { course }),
   patientDestination: (personId: number, buildingId?: number) => request<void>('PUT', `/api/v1/persons/${personId}/destination`, { buildingId }),
+  patientRendezvous: (personId: number, buildingId: number) => request<void>('POST', `/api/v1/persons/${personId}/rendezvous`, { buildingId }),
   patientUrgent: (personId: number) => request<void>('POST', `/api/v1/persons/${personId}/urgent`, {}),
   patientTeleDoctor: (personId: number) => request<void>('POST', `/api/v1/persons/${personId}/tele-doctor`, {}),
   inmates: (buildingId: number) => request<Inmate[]>('GET', `/api/v1/buildings/${buildingId}/persons`),

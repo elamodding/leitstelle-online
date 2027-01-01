@@ -79,6 +79,7 @@ async function answer(action: () => Promise<void>) {
         <template v-else><SeverityTag :person="options.person" /> <strong>{{ options.person.name }}</strong><template v-if="options.person.age !== undefined"> ({{ ageText(options.person.age) }})</template><template v-if="options.person.condition">, {{ options.person.condition }}</template><template v-if="wanted">, benötigt wird {{ wanted }}</template>.</template>
       </p>
       <p v-if="options?.escort" class="person">Wegen der schweren Verletzungen begleitet <strong>{{ options.escort }}</strong> den Transport und ist nach der Übergabe wieder frei.</p>
+      <p v-if="options?.persons.some((p) => p.rendezvous)" class="person">Der Notarzt ist noch nicht da. Er kommt dem Rettungswagen entgegen und steigt unterwegs zu, die Fahrt dauert deshalb etwas länger als hier angegeben.</p>
       <p v-if="failed && !options" class="empty">Die Ziele konnten nicht geladen werden. <button class="btn btn-small" @click="load">Erneut versuchen</button></p>
       <p v-else-if="!options" class="empty">Ziele und Fahrzeiten werden geladen …</p>
       <ul v-if="options?.posts.length" class="posts">

@@ -834,8 +834,11 @@ public class MissionService {
         JsonNode requirements = PersonCare.withNeeds(mission.requirements(), needs);
         List<Vehicle> transported = people.isEmpty() ? List.of() : vehicles.transportedFrom(mission.id());
         List<Vehicle> staying = new ArrayList<>(vehicles.briefOfMission(mission.id()).stream().filter(v -> v.status() == 3 || v.atScene()).toList());
+        // Der Notarzt, dem ein Rettungswagen entgegenfährt, steht nicht mehr im Bedarf und wird doch gebraucht.
+        boolean meeting = atScene.stream().anyMatch(PersonRepository.Person::rendezvous);
         // Wer noch am längsten fährt, dreht zuerst um. Vor Ort gehen die zuletzt gekauften zuerst.
-        List<Vehicle> candidates = staying.stream().filter(v -> v.userId() == userId && v.status() != 5 && v.postAt() == null && !caring.contains(v.id()))
+        List<Vehicle> candidates = staying.stream().filter(v -> v.userId() == userId && v.status() != 5 && v.postAt() == null && !caring.contains(v.id())
+                        && !(meeting && v.status() == 3 && catalog.vehicleType(v.typeId()).hasRole(PersonCare.DOCTOR)))
                 .sorted(Comparator.comparing((Vehicle v) -> v.status() != 3)
                         .thenComparing(v -> v.arriveAt() == null ? Instant.EPOCH : v.arriveAt(), Comparator.reverseOrder())
                         .thenComparing(Vehicle::id, Comparator.reverseOrder())).toList();

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useGame } from '@/game'
-import { ageText, DOCTOR, isAtScene, openDecisions, personStatus, treatmentProgress } from '@/lib/persons'
+import { ageText, DOCTOR, isAtScene, mayMeetDoctor, openDecisions, personStatus, treatmentProgress } from '@/lib/persons'
 import type { Mission, Person, Vehicle } from '@/lib/types'
 import SeverityTag from './SeverityTag.vue'
 
@@ -18,6 +18,10 @@ const persons = computed(() => props.mission.persons.filter((p) => props.all || 
 const hasRole = (vehicle: Vehicle, role: string) => game.typeOf(vehicle)?.capabilities.roles?.includes(role) ?? false
 const onSite = computed(() => game.vehiclesAt(props.mission).filter((v) => v.status === 4))
 const doctorOnSite = computed(() => onSite.value.some((v) => hasRole(v, DOCTOR)))
+
+const doctorsComing = computed(() => game.vehiclesAt(props.mission).filter((v) => game.isMine(v) && hasRole(v, DOCTOR) && !game.typeOf(v)?.capabilities.air))
+const meets = (person: Person) => onSite.value.some((v) => game.isMine(v) && hasRole(v, person.role) && !props.mission.persons.some((p) => p.vehicleId === v.id))
+  && mayMeetDoctor(person, props.mission.persons, doctorOnSite.value, doctorsComing.value, game.limits?.rendezvousSeconds ?? 0, game.now)
 
 /** Wartende, für die schon ein freies Fahrzeug vor Ort steht. Ihnen fehlt höchstens der Notarzt. */
 const served = computed(() => {
@@ -56,6 +60,7 @@ const served = computed(() => {
       >
         Ziel wählen
       </button>
+      <button v-else-if="meets(person)" class="btn btn-small btn-primary" title="Losfahren und den Notarzt unterwegs treffen" @click="game.openPatient(mission.id, person.id)">Rendezvous</button>
       <button v-else-if="decide(person)" class="btn btn-small btn-primary" @click="game.openPatient(mission.id, person.id)">{{ person.condition && (!person.measures || (person.needsTransport && !person.course)) ? 'Behandeln' : 'Ziel anmelden' }}</button>
       <span v-else class="state" :class="{ wanted: person.state === 'WAITING' }">{{ personStatus(person, doctorOnSite, served.has(person.id)) }}</span>
     </li>

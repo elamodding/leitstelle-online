@@ -71,11 +71,13 @@ class PersonCare {
     private final JobService jobs;
     private final Json json;
     private final ApplicationEventPublisher events;
+    private final Rendezvous rendezvous;
 
     PersonCare(PersonRepository persons, MissionRepository missions, VehicleRepository vehicles, BuildingService buildings, Catalog catalog,
                GameSettings settings, RadioService radio, PatientConditions conditions, PatientDetails details, UserService users,
                JobService jobs, Json json,
-               ApplicationEventPublisher events) {
+               ApplicationEventPublisher events, Rendezvous rendezvous) {
+        this.rendezvous = rendezvous;
         this.persons = persons;
         this.missions = missions;
         this.vehicles = vehicles;
@@ -247,6 +249,13 @@ class PersonCare {
         if (triage(missionId, list, present)) {
             list = persons.atScene(missionId);
         }
+        if (doctor && list.stream().anyMatch(Person::rendezvous)) {
+            persons.cancelRendezvous(missionId);
+            list = persons.atScene(missionId);
+        }
+        // Je Spieler, wie viele Notärzte noch kommen. Jeder reicht für ein Rendezvous.
+        Map<Long, Integer> coming = new HashMap<>();
+        boolean abandoned = false;
         Map<Long, Integer> occupied = persons.atPosts(missionId);
         Set<Long> grounded = grounded(present, list.get(0));
         List<Person> waiting = new ArrayList<>();
@@ -254,6 +263,9 @@ class PersonCare {
         for (Person p : list) {
             if (p.state() == State.WAITING) {
                 waiting.add(p);
+            } else if (p.rendezvous() && !doctor && presentIds.contains(p.vehicleId()) && !doctorComing(p, coming)) {
+                abandonRendezvous(p, now);
+                abandoned = true;
             } else if (!presentIds.contains(p.vehicleId()) || p.waitsForDoctor() && !doctor) {
                 if (p.state() == State.READY) {
                     radio.markHandled(p.vehicleId());
@@ -268,6 +280,11 @@ class PersonCare {
                     stuck.add(p);
                 }
             }
+        }
+        if (abandoned) {
+            // Die Fahrzeuge sind wieder frei und stehen gleich anderen zur Verfügung.
+            update(missionId, now);
+            return;
         }
         // Schwere Fälle zuerst, außer der Spieler zieht jemanden vor.
         Comparator<Person> order = Comparator.comparing((Person p) -> !p.urgent()).thenComparing(Person::severity).thenComparing(Person::id);
@@ -319,9 +336,28 @@ class PersonCare {
         return result;
     }
 
-    private void treat(Person person, Vehicle vehicle, Instant until) {
+    void treat(Person person, Vehicle vehicle, Instant until) {
         persons.treat(person.id(), vehicle.id(), until);
         jobs.schedule(TREATED_JOB, person.id(), until);
+    }
+
+    private boolean doctorComing(Person person, Map<Long, Integer> left) {
+        long owner = vehicles.find(person.vehicleId()).orElseThrow().userId();
+        left.computeIfAbsent(owner, id -> rendezvous.coming(person.missionId(), id).size());
+        return left.merge(owner, -1, Integer::sum) >= 0;
+    }
+
+    /** Der Notarzt kommt nicht mehr. Ohne ihn fährt niemand los, ein neuer muss zur Einsatzstelle oder zu einem neuen Treffpunkt. */
+    private void abandonRendezvous(Person person, Instant now) {
+        Vehicle carrier = vehicles.find(person.vehicleId()).orElseThrow();
+        long left = person.treatedUntil() == null ? 0 : Duration.between(now, person.treatedUntil()).toMillis();
+        persons.interrupt(person.id(), Math.max(0, left));
+        radio.markHandled(carrier.id());
+        if (carrier.status() == 5) {
+            vehicles.update(carrier, 4, carrier.missionId(), carrier.positionAt(now), null, null, null);
+            events.publishEvent(new VehicleChanged(carrier.userId(), carrier.id()));
+        }
+        radio.send(carrier.userId(), carrier.id(), person.missionId(), 4, "Das Rendezvous fällt aus, der Notarzt ist nicht mehr unterwegs. Wir brauchen einen neuen");
     }
 
     /** Ein RTW ist da: Der wartende Hubschrauber gibt ihm den Patienten und ist wieder frei. */

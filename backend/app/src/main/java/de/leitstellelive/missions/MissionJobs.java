@@ -230,7 +230,10 @@ final class MissionJobs {
 
         private final MissionService missions;
 
-        DoctorHandler(MissionService missions) {
+        private final RendezvousService rendezvous;
+
+        DoctorHandler(MissionService missions, RendezvousService rendezvous) {
+            this.rendezvous = rendezvous;
             this.missions = missions;
         }
 
@@ -242,6 +245,7 @@ final class MissionJobs {
         @Override
         public Instant run(long vehicleId) {
             missions.pickUpDoctor(vehicleId);
+            rendezvous.boarded(vehicleId);
             return null;
         }
     }

@@ -38,13 +38,14 @@ public class PersonRepository {
      * @param postPaid    die Übergabe an einem Behandlungsplatz ist schon vergütet
      * @param age         in Jahren, {@code null} bei Gefangenen und Einträgen aus älteren Versionen
      * @param targetId    vorab angemeldetes Ziel
+     * @param rendezvous  der Notarzt steigt erst auf dem Weg in die Klinik zu
      */
     public record Person(long id, long userId, long missionId, Kind kind, String name, String department,
                          boolean needsDoctor, boolean needsTransport, String role, State state, long treatmentMs,
                          long remainingMs, Instant treatedUntil, Long vehicleId, Long buildingId, String condition,
                          Integer severity, boolean assessed, String measures, PatientConditions.Course course, int score,
                          boolean urgent, int worsened, Instant worsensAt, Long targetId, boolean detained,
-                         Long postId, boolean postPaid, Integer age) {
+                         Long postId, boolean postPaid, Integer age, boolean rendezvous) {
 
         /** Vor der Sichtung weiß niemand, was der Person fehlt. */
         Person visible(PatientConditions conditions) {
@@ -52,19 +53,19 @@ public class PersonRepository {
             // Auch die Fachabteilung ließe auf das Krankheitsbild schließen.
             return new Person(id, userId, missionId, kind, name, assessed || c == null ? department : null, needsDoctor, needsTransport, role, state,
                     treatmentMs, remainingMs, treatedUntil, vehicleId, buildingId, assessed && c != null ? c.name() : null,
-                    assessed && c != null ? severity : null, assessed, measures, course, score, urgent, worsened, worsensAt, targetId, detained, postId, postPaid, age);
+                    assessed && c != null ? severity : null, assessed, measures, course, score, urgent, worsened, worsensAt, targetId, detained, postId, postPaid, age, rendezvous);
         }
 
         /** Ein Notarzt ist nur bis zum Ende der Versorgung nötig. */
         boolean waitsForDoctor() {
-            return needsDoctor && state != State.READY && remainingMs > 0;
+            return needsDoctor && !rendezvous && state != State.READY && remainingMs > 0;
         }
     }
 
     private static final String SELECT = """
             SELECT id, user_id, mission_id, kind, name, department, needs_doctor, needs_transport, role, state,
                    treatment_ms, remaining_ms, treated_until, vehicle_id, building_id, condition_key, severity, assessed,
-                   measures, course, score, urgent, worsened, worsens_at, target_building_id, detained, post_id, post_paid, age FROM mission_persons
+                   measures, course, score, urgent, worsened, worsens_at, target_building_id, detained, post_id, post_paid, age, rendezvous FROM mission_persons
             """;
     private static final String AT_SCENE = " AND state IN ('WAITING', 'TREATING', 'READY') ";
 
@@ -125,11 +126,19 @@ public class PersonRepository {
                 .param("vehicle", vehicleId).param("until", ts(until)).param("id", id).update();
     }
 
-    /** Das Fahrzeug oder der Notarzt fehlt: Die Person wartet wieder, die Versorgungszeit läuft später weiter. */
+    /**
+     * Das Fahrzeug oder der Notarzt fehlt: Die Person wartet wieder, die Versorgungszeit läuft später weiter. Wer noch keinen Notarzt
+     * gesehen hat, ist ohne ihn nie fertig versorgt.
+     */
     void interrupt(long id, long remainingMs) {
         db.sql("UPDATE mission_persons SET state = 'WAITING', vehicle_id = NULL, treated_until = NULL, "
-                        + "remaining_ms = :remaining, target_building_id = NULL WHERE id = :id")
+                        + "remaining_ms = CASE WHEN rendezvous THEN GREATEST(:remaining, treatment_ms / 2) ELSE :remaining END, target_building_id = NULL, rendezvous = false WHERE id = :id")
                 .param("remaining", remainingMs).param("id", id).update();
+    }
+
+    /** Ein Notarzt ist vor Ort, ein Treffen unterwegs braucht niemand mehr. */
+    void cancelRendezvous(long missionId) {
+        db.sql("UPDATE mission_persons SET rendezvous = false WHERE mission_id = :id AND rendezvous" + AT_SCENE).param("id", missionId).update();
     }
 
     void ready(long id) {
@@ -173,6 +182,11 @@ public class PersonRepository {
     void addScore(long id, int score) {
         db.sql("UPDATE mission_persons SET score = greatest(-:max, score + :score) WHERE id = :id")
                 .param("max", PatientService.MAX_SCORE).param("score", score).param("id", id).update();
+    }
+
+    /** Die Besatzung versorgt allein, der Notarzt kommt ihr auf dem Weg in die Klinik entgegen. */
+    void meetDoctor(long id) {
+        db.sql("UPDATE mission_persons SET rendezvous = true WHERE id = :id").param("id", id).update();
     }
 
     void dropDoctor(long id) {
@@ -310,6 +324,6 @@ public class PersonRepository {
                 rs.getString("course") == null ? null : PatientConditions.Course.valueOf(rs.getString("course")),
                 rs.getInt("score"), rs.getBoolean("urgent"), rs.getInt("worsened"), Sql.instant(rs, "worsens_at"),
                 Sql.nullableLong(rs, "target_building_id"), rs.getBoolean("detained"),
-                Sql.nullableLong(rs, "post_id"), rs.getBoolean("post_paid"), rs.getObject("age", Integer.class));
+                Sql.nullableLong(rs, "post_id"), rs.getBoolean("post_paid"), rs.getObject("age", Integer.class), rs.getBoolean("rendezvous"));
     }
 }

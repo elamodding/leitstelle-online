@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.142.0
+
+Ist der Notarzt noch weit weg, muss dein Rettungswagen nicht mehr auf ihn warten. Er fährt ihm jetzt entgegen und nimmt ihn unterwegs auf.
+
+Stand 2027-01-01.
+
+### Für Spieler
+
+- **Notarzt-Rendezvous:** Bisher stand der RTW beim Patienten, bis der Notarzt da war, und fuhr erst danach los. Jetzt kann die Besatzung den Patienten schon versorgen und sich auf den Weg in die Klinik machen, während das NEF ihr entgegenkommt. Unterwegs halten beide kurz an, der Notarzt steigt in den RTW um und fährt beim Patienten mit. Das NEF folgt bis zur Klinik und holt ihn dort wieder ab
+- **So vereinbarst du es:** Braucht ein Patient einen Notarzt und ist dein NEF noch mindestens 4 Minuten entfernt, steht beim Patienten im Einsatz der Knopf „Rendezvous“. In der Patientenakte siehst du dann den Treffpunkt, die vorgeschlagene Klinik und wie viel Zeit ihr spart. Ein Klick auf „Rendezvous vereinbaren“ genügt, danach fährt der RTW nach der Versorgung von selbst los. Eine andere Klinik kannst du vorher noch in der Akte anmelden
+- **Lohnt sich vor allem auf dem Land:** Das Spiel sucht die Stelle auf der Strecke, an der möglichst niemand warten muss, und bietet das Rendezvous nur an, wenn es mindestens eine Minute spart. Bringt es nichts, steht auch das in der Akte
+- **Auf der Karte zu sehen:** Klickst du den RTW an, zeigt die Karte seine Strecke und darauf den Treffpunkt. Im Fahrzeugfenster steht, wie lange es bis dahin noch dauert
+- **Wenn etwas dazwischenkommt:** Rufst du das NEF zurück, fällt das Rendezvous aus. Der RTW bleibt dann beim Patienten und meldet sich über Funk, bis ein neuer Notarzt unterwegs ist. Wartet an der Einsatzstelle noch jemand auf deinen einzigen Notarzt, bietet das Spiel kein Rendezvous an
+
 ## 0.140.0
 
 Fahrzeuge sammeln jetzt Kilometer, müssen ab und zu in die Werkstatt und bleiben ganz selten auch mal liegen. Dafür springen deine Reservefahrzeuge von selbst ein.

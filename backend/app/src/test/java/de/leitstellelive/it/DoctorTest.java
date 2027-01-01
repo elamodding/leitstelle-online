@@ -258,4 +258,115 @@ class DoctorTest extends StaffFixtures {
         assertThat(depart(player, rtw, hospital).status()).isEqualTo(204);
         assertThat(status(nef)).isEqualTo(4);
     }
+
+    private record Trip(Client player, long rtw, long nef, long mission, long person) {
+    }
+
+    /** Der RTW steht beim Patienten, das NEF braucht noch zehn Minuten. */
+    private Trip farDoctor(int treatmentMillis) {
+        routing.matrices = (from, to) -> from.stream().map(f -> new de.leitstellelive.routing.RoutingClient.TravelTime(1000, travelMillis)).toList();
+        settings.set("transport.rendezvousSeconds", 1);
+        Client player = rich();
+        long station = building(player, "rettungswache", "Wache");
+        long rtw = vehicle(player, station, "rtw");
+        long nef = vehicle(player, station, "nef");
+        building(player, "krankenhaus", "Klinik");
+        long mission = mission(player, NONE_REQUIRED, 1, 100, patient("Chirurgie", 1, 1, 0), PersonGroup.NONE);
+        db.sql("UPDATE mission_persons SET treatment_ms = :ms, remaining_ms = :ms WHERE mission_id = :id").param("ms", treatmentMillis).param("id", mission).update();
+        player.alarm(mission, rtw);
+        awaitStatus(rtw, 4);
+        travelMillis = 600_000;
+        player.alarm(mission, nef);
+        travelMillis = 2_000;
+        return new Trip(player, rtw, nef, mission, value("SELECT id FROM mission_persons WHERE mission_id = :id", mission, Long.class));
+    }
+
+    private com.fasterxml.jackson.databind.JsonNode offer(Trip trip) {
+        return trip.player.get("/api/v1/persons/" + trip.person).body().path("rendezvous");
+    }
+
+    private int agree(Trip trip, com.fasterxml.jackson.databind.JsonNode offer) {
+        return trip.player.post("/api/v1/persons/" + trip.person + "/rendezvous", Map.of("buildingId", offer.get("clinicId").asLong())).status();
+    }
+
+    private String state(Trip trip) {
+        return value("SELECT state FROM mission_persons WHERE id = :id", trip.person, String.class);
+    }
+
+    @AfterEach
+    void usualRendezvous() {
+        settings.set("transport.rendezvousSeconds", 45);
+    }
+
+    @Test
+    void theAmbulanceMeetsTheDoctorOnTheWayToTheHospital() {
+        Trip trip = farDoctor(500);
+        assertThat(state(trip)).as("ohne Notarzt fängt niemand an").isEqualTo("WAITING");
+        var offer = offer(trip);
+        assertThat(offer.get("savedSeconds").asLong()).as(offer.toString()).isBetween(200L, 600L);
+        assertThat(offer.get("place").asText()).isNotBlank();
+        assertThat(offer.get("clinic").asText()).isEqualTo("Klinik");
+
+        assertThat(agree(trip, offer)).isEqualTo(204);
+        assertThat(agree(trip, offer)).as("nur einmal").isEqualTo(409);
+        awaitStatus(trip.rtw, 7);
+        assertThat(status(trip.nef)).isEqualTo(7);
+        assertThat(value("SELECT doctor_due IS NOT NULL FROM vehicles WHERE id = :id", trip.rtw, Boolean.class)).isTrue();
+        eventually().until(() -> value("SELECT doctor_due IS NULL FROM vehicles WHERE id = :id", trip.rtw, Boolean.class));
+        awaitStatus(trip.rtw, 8);
+        awaitStatus(trip.nef, 8);
+        eventually().until(vehicleStatus(trip.nef), s -> s == 1 || s == 2);
+        eventually().until(() -> missionState(trip.mission).equals("DONE"));
+    }
+
+    @Test
+    void withoutTheDoctorTheRendezvousIsOff() {
+        Trip trip = farDoctor(60_000);
+        assertThat(agree(trip, offer(trip))).isEqualTo(204);
+        assertThat(state(trip)).isEqualTo("TREATING");
+        trip.player.post("/api/v1/missions/" + trip.mission + "/recall", Map.of("vehicleIds", java.util.List.of(trip.nef)));
+        assertThat(state(trip)).isEqualTo("WAITING");
+        assertThat(value("SELECT rendezvous FROM mission_persons WHERE id = :id", trip.person, Boolean.class)).isFalse();
+        assertThat(status(trip.rtw)).isEqualTo(4);
+        assertThat(offer(trip).isMissingNode() || offer(trip).isNull()).isTrue();
+    }
+
+    @Test
+    void surplusAndPostsRespectTheRendezvous() {
+        Trip trip = farDoctor(60_000);
+        assertThat(agree(trip, offer(trip))).isEqualTo(204);
+        trip.player.post("/api/v1/missions/" + trip.mission + "/recall-surplus", Map.of());
+        assertThat(status(trip.nef)).as("wird unterwegs gebraucht").isEqualTo(3);
+        assertThat(state(trip)).isEqualTo("TREATING");
+
+        // Der Rettungswagen muss weg: Ohne Notarzt ist niemand fertig versorgt.
+        db.sql("UPDATE mission_persons SET treated_until = now() WHERE id = :id").param("id", trip.person).update();
+        trip.player.post("/api/v1/missions/" + trip.mission + "/recall", Map.of("vehicleIds", java.util.List.of(trip.rtw)));
+        assertThat(state(trip)).isEqualTo("WAITING");
+        assertThat(value("SELECT remaining_ms FROM mission_persons WHERE id = :id", trip.person, Long.class)).isPositive();
+    }
+
+    @Test
+    void everyDoctorIsPromisedOnlyOnce() {
+        Trip trip = farDoctor(60_000);
+        db.sql("INSERT INTO mission_persons (user_id, mission_id, kind, name, department, needs_doctor, needs_transport, role, treatment_ms, remaining_ms, assessed) "
+                + "SELECT user_id, mission_id, kind, 'Zweiter', department, true, true, role, 60000, 60000, true FROM mission_persons WHERE id = :id").param("id", trip.person).update();
+        assertThat(offer(trip).path("clinicId").isNumber()).as("auf den einzigen wartet noch jemand").isFalse();
+        db.sql("UPDATE mission_persons SET rendezvous = true, state = 'TREATING' WHERE name = 'Zweiter' AND mission_id = :id").param("id", trip.mission).update();
+        assertThat(offer(trip).path("clinicId").isNumber()).as("der einzige ist versprochen").isFalse();
+    }
+
+    @Test
+    void noRendezvousWhenItIsSwitchedOffOrTheDoctorIsNear() {
+        Trip trip = farDoctor(500);
+        settings.set("transport.rendezvous", false);
+        try {
+            assertThat(offer(trip).path("clinicId").isNumber()).isFalse();
+        } finally {
+            settings.set("transport.rendezvous", true);
+        }
+        assertThat(offer(trip).path("clinicId").isNumber()).isTrue();
+        db.sql("UPDATE vehicles SET arrive_at = now() + interval '3 minutes' WHERE id = :id").param("id", trip.nef).update();
+        assertThat(offer(trip).path("clinicId").isNumber()).isFalse();
+    }
 }

@@ -2,6 +2,12 @@
 
 Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 
+## 0.142.0
+
+- **Notarzt-Rendezvous:** Unter „System“ → „Transport“ lässt es sich abschalten (`transport.rendezvous`). Dort stehen auch, wie viele Minuten der Notarzt mindestens noch brauchen muss (`transport.rendezvousMinutes`, Vorgabe 4), und die Dauer des Umsteigens (`transport.rendezvousSeconds`, Vorgabe 45)
+- **Last:** Für einen Vorschlag fragt der Server den Routing-Dienst bis zu 25-mal. Das geschieht nur, wenn jemand die Akte eines passenden Patienten öffnet
+- **Migration V205** läuft automatisch
+
 ## 0.140.0
 
 - **Wartung und Pannen:** Beides lässt sich unter „System“ → „Funktionen“ zusammen abschalten (`feature.maintenance`). Kilometer, Dauer und Häufigkeit stehen unter „System“ → „Wartung und Pannen“ (`maintenance.*`)

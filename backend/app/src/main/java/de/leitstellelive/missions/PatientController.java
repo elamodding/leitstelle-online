@@ -37,8 +37,11 @@ class PatientController {
 
     private final PatientService patients;
 
-    PatientController(PatientService patients) {
+    private final RendezvousService rendezvous;
+
+    PatientController(PatientService patients, RendezvousService rendezvous) {
         this.patients = patients;
+        this.rendezvous = rendezvous;
     }
 
     @GetMapping("/persons/{id}")
@@ -74,6 +77,16 @@ class PatientController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void teleDoctor(@AuthenticationPrincipal SessionUser user, @PathVariable long id) {
         patients.teleDoctor(user.id(), id);
+    }
+
+    record RendezvousRequest(long buildingId) {
+    }
+
+    /** Die Besatzung versorgt ohne Notarzt und fährt ihm auf dem Weg in diese Klinik entgegen. */
+    @PostMapping("/persons/{id}/rendezvous")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void rendezvous(@AuthenticationPrincipal SessionUser user, @PathVariable long id, @RequestBody RendezvousRequest body) {
+        rendezvous.agree(user.id(), id, body.buildingId);
     }
 
     @GetMapping("/buildings/{id}/persons")

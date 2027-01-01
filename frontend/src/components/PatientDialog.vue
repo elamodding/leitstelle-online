@@ -4,7 +4,7 @@ import { useClinics } from '@/lists'
 import { useGame } from '@/game'
 import { api, viewedPlayer } from '@/lib/api'
 import { formatDuration, formatNumber } from '@/lib/format'
-import { ageText, DOCTOR, SEVERITY_TEXT, isAtScene, personStatus, treatmentProgress } from '@/lib/persons'
+import { ageText, DOCTOR, SEVERITY_TEXT, isAtScene, mayMeetDoctor, personStatus, treatmentProgress } from '@/lib/persons'
 import type { CareCourse, PatientFile, TransportDestination } from '@/lib/types'
 import BaseDialog from './BaseDialog.vue'
 import DestinationTable from './DestinationTable.vue'
@@ -29,6 +29,8 @@ const person = computed(() => mission.value?.persons.find((p) => p.id === props.
 const patient = computed(() => person.value?.kind !== 'PRISONER')
 const onSite = computed(() => (mission.value ? game.vehiclesAt(mission.value) : []).filter((v) => v.status === 4))
 const doctorOnSite = computed(() => onSite.value.some((v) => game.typeOf(v)?.capabilities.roles?.includes(DOCTOR)))
+const doctorsComing = computed(() => (mission.value ? game.vehiclesAt(mission.value) : []).filter((v) => v.status === 3 && game.isMine(v) && !game.typeOf(v)?.capabilities.air && game.typeOf(v)?.capabilities.roles?.includes(DOCTOR)))
+const meets = computed(() => !!person.value && onSite.value.some((v) => game.isMine(v) && game.typeOf(v)?.capabilities.roles?.includes(person.value!.role) && !mission.value!.persons.some((p) => p.vehicleId === v.id)) && mayMeetDoctor(person.value, mission.value!.persons, doctorOnSite.value, doctorsComing.value, game.limits?.rendezvousSeconds ?? 0, game.now))
 const vehicle = computed(() => (person.value?.vehicleId ? game.vehicles.get(person.value.vehicleId) : undefined))
 const worsensIn = computed(() => (person.value?.worsensAt ? Math.max(0, Math.round((new Date(person.value.worsensAt).getTime() - game.now) / 1000)) : undefined))
 const taken = computed(() => person.value?.measures?.split(',') ?? [])
@@ -51,7 +53,7 @@ async function load() {
   if (result) file.value = result
 }
 /** Was sich an der Akte ändert, ohne die laufende Zeit. */
-const version = computed(() => person.value && JSON.stringify([person.value.state, person.value.severity, person.value.measures, person.value.course, person.value.targetId, person.value.urgent, person.value.needsDoctor, person.value.vehicleId, onSite.value.length]))
+const version = computed(() => person.value && JSON.stringify([person.value.state, person.value.severity, person.value.measures, person.value.course, person.value.targetId, person.value.urgent, person.value.needsDoctor, person.value.vehicleId, person.value.rendezvous, onSite.value.length, doctorsComing.value.map((v) => v.arriveAt)]))
 watch(version, () => person.value && void load(), { immediate: true })
 // Abmeldungen und die Belegung der Bereiche. In einer vollen Klinik ändert sich ständig etwas.
 let timer: ReturnType<typeof setTimeout> | undefined
@@ -104,6 +106,14 @@ const announce = (d?: TransportDestination) => act(() => api.patientDestination(
         <button v-if="file.mayHurry" class="btn" :disabled="busy" @click="act(() => api.patientUrgent(id))">Als Nächstes versorgen</button>
         <button v-if="file.teleDoctor !== undefined" class="btn btn-primary" :disabled="busy" @click="act(() => api.patientTeleDoctor(id))">Telenotarzt zuschalten ({{ formatNumber(file.teleDoctor) }} Credits)</button>
       </div>
+      <section v-if="file?.rendezvous && person.state === 'WAITING'" class="meet">
+        <h3>Notarzt-Rendezvous <span class="saved">spart etwa {{ formatDuration(file.rendezvous.savedSeconds) }}</span></h3>
+        <p>{{ file.rendezvous.doctor }} braucht noch {{ formatDuration(file.rendezvous.doctorIn) }} bis zur Einsatzstelle. {{ file.rendezvous.carrier }} kann den Patienten schon versorgen<template v-if="file.rendezvous.place"> und ihm Richtung {{ file.rendezvous.clinic }} entgegenfahren. Unterwegs steigt der Notarzt um.</template><template v-else>, der Notarzt kommt dann gerade rechtzeitig dazu. Danach geht es ins {{ file.rendezvous.clinic }}.</template></p>
+        <p v-if="file.rendezvous.place" class="muted">Treffpunkt: <strong>{{ file.rendezvous.place }}</strong><template v-if="file.rendezvous.meetIn">, in etwa {{ formatDuration(file.rendezvous.meetIn) }}</template></p>
+        <button class="btn btn-primary" :disabled="busy" @click="act(() => api.patientRendezvous(id, file!.rendezvous!.clinicId))">Rendezvous vereinbaren</button>
+      </section>
+      <p v-else-if="file && meets" class="note">Ein Rendezvous mit dem Notarzt würde hier gerade keine Zeit sparen.</p>
+      <p v-if="person.rendezvous" class="note">Rendezvous vereinbart: Nach der Versorgung fährt {{ vehicle?.callsign ?? 'der Rettungswagen' }} los und trifft den Notarzt unterwegs.</p>
       <p v-if="person.urgent" class="note">Vorgezogen: Das nächste freie Fahrzeug kümmert sich zuerst um diesen Patienten.</p>
 
       <template v-if="file?.findings">
@@ -168,6 +178,9 @@ const announce = (d?: TransportDestination) => act(() => api.patientDestination(
 .note { padding: 8px 12px; border-radius: var(--radius); background: var(--surface-3); }
 .warn { background: #54262f; color: #fff; }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.meet { display: grid; gap: 8px; justify-items: start; padding: 12px 14px; border-left: 5px solid var(--brand-red); border-radius: var(--radius); background: var(--surface-3); }
+.meet > * { margin: 0; }
+.saved { color: #7bd88f; font-size: 14px; font-weight: 600; }
 h3 { margin: 0 0 6px; }
 h3 .muted { font-size: 13px; font-weight: 400; }
 .vitals { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; margin: 10px 0 0; }

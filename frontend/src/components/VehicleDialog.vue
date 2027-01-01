@@ -162,7 +162,7 @@ const STATES: Record<VehicleMission['state'], string> = { OPEN: 'läuft', DONE: 
       <span v-if="reason || vehicle.offDuty" class="note">{{ reason || offDutyText(vehicle) }}</span>
       <span v-if="vehicle.restock && !vehicle.restock.until && !vehicle.schoolTrip" class="note">{{ restockText(vehicle) }}</span>
       <span v-if="followUp" class="muted follow-up">Nach dem Lehrgang geht es dort weiter mit: {{ followUp }}</span>
-      <span v-if="vehicle.doctorDue" class="note">holt am Krankenhaus einen Notarzt ab, noch {{ formatDuration(Math.max(0, (new Date(vehicle.doctorDue).getTime() - game.now) / 1000)) }}</span>
+      <span v-if="vehicle.doctorDue" class="note">{{ vehicle.status === 7 ? 'trifft unterwegs den Notarzt' : 'holt am Krankenhaus einen Notarzt ab' }}, noch {{ formatDuration(Math.max(0, (new Date(vehicle.doctorDue).getTime() - game.now) / 1000)) }}</span>
       <span v-else-if="vehicle.doctorAboard" class="note">Notarzt vom Krankenhaus an Bord</span>
     </p>
     <div v-if="area" class="bar area">

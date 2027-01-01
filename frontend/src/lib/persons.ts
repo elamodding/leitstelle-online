@@ -1,4 +1,4 @@
-import type { Mission, Person, PersonKind, Severity, TransportDestination } from './types'
+import type { Mission, Person, PersonKind, Severity, TransportDestination, Vehicle } from './types'
 
 const AT_SCENE = new Set<Person['state']>(['WAITING', 'TREATING', 'READY'])
 /** Kurznamen der Fahrzeuge, die Personen versorgen. Unbekannte Funktionen erscheinen mit ihrem Schlüssel. */
@@ -30,6 +30,17 @@ export function treatmentProgress(person: Person, now: number): number {
   return Math.min(1, Math.max(0, 1 - remaining / person.treatmentMs))
 }
 
+/** Könnte der Rettungswagen mit diesem Patienten schon losfahren und dem Notarzt entgegenkommen? Ob es Zeit spart, steht in der Akte. */
+export function mayMeetDoctor(person: Person, persons: Person[], doctorOnSite: boolean, doctors: Vehicle[], leastSeconds: number, now: number) {
+  const others = persons.filter((p) => p.id !== person.id && isAtScene(p))
+  const coming = doctors.filter((v) => v.status === 3 && !v.doctorDue && v.arriveAt).map((v) => new Date(v.arriveAt!).getTime()).sort((a, b) => a - b)
+    .slice(others.filter((p) => p.rendezvous).length)
+  // Auf den einzigen Notarzt wartet vielleicht noch jemand.
+  const enough = coming.length > 1 || !others.some((p) => p.needsDoctor && !p.rendezvous && p.state !== 'READY' && p.remainingMs > 0)
+  return leastSeconds > 0 && enough && !doctorOnSite && coming.length > 0 && coming[0]! - now >= leastSeconds * 1000
+    && person.state === 'WAITING' && person.assessed && person.needsDoctor && person.needsTransport && !person.rendezvous && person.remainingMs > 0
+}
+
 /** Beschreibt, was gerade geschieht oder fehlt, z. B. „Wir benötigen: RTW, NEF“. */
 export function personStatus(person: Person, doctorOnSite: boolean, vehicleOnSite = false): string {
   const patient = person.kind === 'PATIENT'
@@ -40,7 +51,7 @@ export function personStatus(person: Person, doctorOnSite: boolean, vehicleOnSit
       return wanted.length ? `Wir benötigen: ${wanted.join(', ')}` : 'Wartet auf Versorgung'
     }
     case 'TREATING':
-      return person.targetId ? 'Ziel angemeldet' : patient ? 'Wird versorgt' : 'Wird festgenommen'
+      return person.rendezvous ? 'Wird versorgt, dann Rendezvous' : person.targetId ? 'Ziel angemeldet' : patient ? 'Wird versorgt' : 'Wird festgenommen'
     case 'READY':
       return person.targetId ? 'Fährt gleich los' : 'Wartet auf Transportziel'
     case 'TRANSPORT':
