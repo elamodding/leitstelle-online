@@ -63,20 +63,21 @@ const advice = computed(() => {
 })
 const extras = computed(() => (data.value ? [
   data.value.speed && `Behandlung ${data.value.speed} % schneller`, data.value.walkIns && `${data.value.walkIns} % mehr Patienten von selbst`,
+  data.value.income && `${data.value.income} % mehr Credits für sie und die Reha`,
   data.value.ambulances && `${data.value.ambulances} Krankenwagen für Verlegungen`,
 ].filter(Boolean).join(' · ') : ''))
 const METRICS = [
-  { key: 'patients', label: 'Patienten', unit: 'Patienten', of: (d: ClinicDetail['days'][number]) => d.rescue + d.walkIns + d.transfersIn },
+  { key: 'patients', label: 'Patienten', unit: 'Patienten', of: (d: ClinicDetail['days'][number]) => d.rescue + d.walkIns + d.transfersIn + d.rehab },
   { key: 'credits', label: 'Einnahmen', unit: 'Credits', of: (d: ClinicDetail['days'][number]) => d.credits },
   { key: 'waited', label: 'Wartezeit', unit: 'Minuten je Patient', of: (d: ClinicDetail['days'][number]) => (d.discharged ? Math.round(d.waited / d.discharged / 6) / 10 : 0) },
 ] as const
 const metric = ref<(typeof METRICS)[number]['key']>('patients')
 const chosen = computed(() => METRICS.find((m) => m.key === metric.value)!)
 const bars = computed(() => (data.value ? lastDays(data.value, game.now, chosen.value.of) : []))
-const sum = (key: 'rescue' | 'walkIns' | 'transfersIn' | 'transfersOut' | 'operations' | 'births') => (data.value?.days ?? []).reduce((s, d) => s + d[key], 0)
+const sum = (key: 'rescue' | 'walkIns' | 'transfersIn' | 'transfersOut' | 'operations' | 'births' | 'rehab') => (data.value?.days ?? []).reduce((s, d) => s + d[key], 0)
 const totals = computed(() => [
   { name: 'Mit dem Rettungsdienst', count: sum('rescue') }, { name: 'Von selbst gekommen', count: sum('walkIns') }, { name: 'Aus anderen Kliniken übernommen', count: sum('transfersIn') },
-  { name: 'In andere Kliniken verlegt', count: sum('transfersOut') }, { name: 'Operationen', count: sum('operations') }, { name: 'Geburten', count: sum('births') },
+  { name: 'In andere Kliniken verlegt', count: sum('transfersOut') }, { name: 'In der Reha', count: sum('rehab') }, { name: 'Operationen', count: sum('operations') }, { name: 'Geburten', count: sum('births') },
 ].filter((t) => t.count))
 const until = (iso?: string) => (iso ? formatDuration(Math.max(0, (new Date(iso).getTime() - game.now) / 1000)) : '')
 const showLeft = ref(false)
@@ -102,6 +103,7 @@ async function setClosure(minutes?: number) {
         <div><dt>Betten für Einsätze</dt><dd>{{ overview.occupied }} <small>von {{ overview.beds }} belegt</small></dd></div>
         <div><dt>Nächste Abrechnung</dt><dd>{{ formatNumber(overview.pending) }} <small>{{ overview.settleAt ? `Credits in ${until(overview.settleAt)}` : 'Credits' }}</small></dd></div>
       </dl>
+      <p v-if="overview.group">Gehört zur Klinikgruppe <strong>{{ overview.group }}</strong>.</p>
       <p v-if="extras" class="muted">{{ extras }}</p>
       <ul v-if="advice.length" class="advice"><li v-for="a in advice" :key="a">{{ a }}</li></ul>
 
@@ -157,7 +159,7 @@ async function setClosure(minutes?: number) {
         <BarList title="Häufigste Diagnosen" :rows="data.diagnoses" empty="Noch keine Diagnosen." />
         <BarList v-if="data.missing.length" title="Diese Fachabteilungen fehlten" :rows="data.missing" empty="" />
       </div>
-      <p class="muted">Schwere Fälle kommen zuerst an die Reihe. Kurze Wartezeiten und passende Fachabteilungen verbessern den Ruf, und mit besserem Ruf kommen mehr Patienten von selbst. Sie belegen keine Betten für deine Einsätze.</p>
+      <p class="muted">Schwere Fälle kommen zuerst an die Reihe. Kurze Wartezeiten und passende Fachabteilungen verbessern den Ruf, und mit besserem Ruf kommen mehr Patienten von selbst. Sie belegen keine Betten für deine Einsätze. Nach schweren Krankheiten und Verletzungen geht es oft in die Reha, hier im Haus oder mit dem Krankenwagen in eine deiner anderen Kliniken.</p>
     </template>
   </div>
 </template>

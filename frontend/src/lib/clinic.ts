@@ -12,6 +12,12 @@ export const STATIONS: Record<Exclude<Station, 'WARD'>, [string, string]> = {
   STROKE: ['Platz in der Stroke Unit', 'Plätze in der Stroke Unit'],
   DELIVERY: ['Kreißsaal', 'Kreißsäle'],
   THERAPY: ['Therapieraum', 'Therapieräume'],
+  ENDOSCOPY: ['Platz in der Endoskopie', 'Plätze in der Endoskopie'],
+  DIALYSIS: ['Dialyseplatz', 'Dialyseplätze'],
+  INFUSION: ['Platz in der Infusionsambulanz', 'Plätze in der Infusionsambulanz'],
+  BURN: ['Bett für Brandverletzte', 'Betten für Brandverletzte'],
+  ISOLATION: ['Isolierzimmer', 'Isolierzimmer'],
+  REHAB: ['Rehaplatz', 'Rehaplätze'],
 }
 
 /** Was eine Erweiterung zum Klinikbetrieb beiträgt, als kurze Schilder. */
@@ -19,6 +25,7 @@ export function clinicGains(part?: ClinicPart): string[] {
   if (!part) return []
   const stations = Object.entries(part.stations ?? {}).filter(([, n]) => n).map(([key, n]) => `+${n} ${STATIONS[key as keyof typeof STATIONS][n === 1 ? 0 : 1]}`)
   return [...stations, part.speed && `Behandlung ${part.speed} % schneller`, part.walkIns && `+${part.walkIns} % Patienten, die von selbst kommen`,
+    part.income && `+${part.income} % Credits für sie und für die Reha`,
     part.ambulances && `${formatNumber(part.ambulances)} Krankenwagen für Verlegungen`].filter((t) => !!t) as string[]
 }
 

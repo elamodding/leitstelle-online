@@ -18,7 +18,7 @@ const status = computed(() => {
   if (!step) return 'wird entlassen'
   return place.value.waiting ? `wartet auf ${step.room ?? step.station}, noch ${formatDuration(seconds(step.start))}` : step.text
 })
-const from = computed(() => (props.patient.transferred ? 'verlegt aus einer anderen Klinik' : props.patient.origin === 'RESCUE' ? 'mit dem Rettungsdienst' : 'von selbst gekommen'))
+const from = computed(() => (props.patient.transferred ? `${props.patient.origin === 'REHAB' ? 'zur Reha' : 'verlegt'} aus einer anderen Klinik` : props.patient.origin === 'RESCUE' ? 'mit dem Rettungsdienst' : props.patient.origin === 'REHAB' ? 'Anschlussreha nach der Behandlung' : 'von selbst gekommen'))
 </script>
 
 <template>

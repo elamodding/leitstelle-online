@@ -306,6 +306,11 @@ class SeedDataTest {
         file.findValues("share").forEach(s -> assertThat(s.asInt()).isPositive());
         Stream.concat(Stream.of(file.get("general")), Stream.concat(stream(file.get("paths")), stream(file.get("walkIns")).map(w -> w.get("steps"))))
                 .forEach(steps -> assertThat(steps.size()).isBetween(2, 6));
+        file.findValues("prefer").forEach(s -> assertThat(stations).contains(s.asText()));
+        file.get("rehab").fields().forEachRemaining(e -> {
+            assertThat(conditions).contains(e.getKey());
+            e.getValue().get("after").forEach(a -> assertThat(conditions.contains(a.asText()) || names.contains(a.asText())).as(a.asText()).isTrue());
+        });
     }
 
     private static Stream<JsonNode> stream(JsonNode node) {

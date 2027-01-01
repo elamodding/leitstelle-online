@@ -3,6 +3,7 @@ package de.leitstellelive.admin;
 import de.leitstellelive.admin.AuditService.Target;
 import de.leitstellelive.admin.ModerationService.Measure;
 import de.leitstellelive.admin.PlayerService.Account;
+import de.leitstellelive.clinics.ClinicGroups;
 import de.leitstellelive.core.ApiException;
 import de.leitstellelive.core.GameSettings;
 import de.leitstellelive.forum.ForumWriter;
@@ -58,6 +59,9 @@ public class ModerationController {
                         @Size(max = 40, message = "Ein Eintrag darf höchstens 40 Zeichen haben.") String> words) {
     }
 
+    record GroupName(@NotNull(message = "Der Name fehlt.") @Size(min = 3, max = 50, message = "Der Name braucht 3 bis 50 Zeichen.") String name) {
+    }
+
     private final ModerationService moderation;
     private final PlayerService players;
     private final GameSettings settings;
@@ -68,10 +72,12 @@ public class ModerationController {
     private final ModerationNews news;
     private final ForumWriter forum;
     private final AdminAccess access;
+    private final ClinicGroups clinics;
 
     ModerationController(ModerationService moderation, PlayerService players, GameSettings settings,
                          AuditService audit, GalleryService gallery, ModerationNews news, OwnMissions ownMissions,
-                         SoundGallery sounds, ForumWriter forum, AdminAccess access) {
+                         SoundGallery sounds, ForumWriter forum, AdminAccess access, ClinicGroups clinics) {
+        this.clinics = clinics;
         this.access = access;
         this.forum = forum;
         this.sounds = sounds;
@@ -210,6 +216,29 @@ public class ModerationController {
         requireOther(admin, userId);
         String reason = moderation.deleteWarning(userId, id);
         audit.log(admin, "Verwarnung zurückgenommen", PlayerController.target(account), null, reason, null);
+    }
+
+    @GetMapping("/clinic-groups")
+    public List<ClinicGroups.Listed> clinicGroups() {
+        return clinics.all();
+    }
+
+    @PutMapping("/clinic-groups/{id}")
+    @Requires(Permission.MODERATION_REPORTS)
+    @Transactional
+    public List<ClinicGroups.Listed> renameClinicGroup(@AuthenticationPrincipal SessionUser admin, @PathVariable long id, @Valid @RequestBody GroupName body) {
+        String before = clinics.rename(id, body.name);
+        audit.log(admin, "Klinikgruppe umbenannt", new Target("clinic_group", String.valueOf(id), body.name), null, before, body.name);
+        return clinics.all();
+    }
+
+    @DeleteMapping("/clinic-groups/{id}")
+    @Requires(Permission.MODERATION_REPORTS)
+    @Transactional
+    public List<ClinicGroups.Listed> dissolveClinicGroup(@AuthenticationPrincipal SessionUser admin, @PathVariable long id) {
+        String name = clinics.dissolve(id);
+        audit.log(admin, "Klinikgruppe aufgelöst", new Target("clinic_group", String.valueOf(id), name), null, name, null);
+        return clinics.all();
     }
 
     @GetMapping("/words")

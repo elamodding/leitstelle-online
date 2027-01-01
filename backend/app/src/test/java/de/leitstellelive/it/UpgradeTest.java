@@ -104,9 +104,13 @@ class UpgradeTest extends StaffFixtures {
                 .param("table", schema + "." + table).query(Long.class).single();
     }
 
-    /** Die Erweiterungen aus V118 und V198 hängt jede Aktualisierung hinten an, hier geht es um die davor. */
+    /** Die Erweiterungen aus V118, V198 und V207 hängt jede Aktualisierung hinten an, hier geht es um die davor. */
     private static final String NOT_CLINIC = " AND e ->> 'key' NOT IN ('zentrale-notaufnahme', 'op-trakt', 'radiologie', 'zentrallabor', 'herzkatheterlabor', "
-            + "'stroke-unit', 'kreisssaal', 'ambulanzzentrum', 'verlegungsdienst', 'psychiatrie', 'psychiatrie-station', 'tagesklinik')";
+            + "'stroke-unit', 'kreisssaal', 'ambulanzzentrum', 'verlegungsdienst', 'psychiatrie', 'psychiatrie-station', 'tagesklinik', "
+            + "'hno', 'augenheilkunde', 'gastroenterologie', 'pneumologie', 'nephrologie', 'onkologie', 'orthopaedie', 'geriatrie', "
+            + "'verbrennungsmedizin', 'infektiologie', 'palliativmedizin', 'rehaklinik', 'rehaklinik-2', 'rehaklinik-3', 'endoskopiezentrum', 'dialysezentrum', "
+            + "'infusionsambulanz', 'verbrennungszentrum', 'infektionsstation', 'intensivstation-2', 'neonatologie', 'hybrid-op', 'ambulantes-op-zentrum', 'blutbank', "
+            + "'apotheke', 'komfortstation', 'lehrkrankenhaus', 'verlegungsdienst-2')";
 
     /** V15 überschreibt ein bearbeitetes Krankenhaus nicht, ergänzt aber die neuen Abteilungen. */
     @Test
@@ -508,7 +512,7 @@ class UpgradeTest extends StaffFixtures {
             old.sql("UPDATE mission_templates SET patients_json = jsonb_set(patients_json, '{departments}', '[\"Neurologie\"]'), "
                     + "unlock_json = '{\"buildings\": {\"rettungswache\": 1}}' WHERE key = 'rd64-kt-psychiatrie'").update();
 
-            Flyway.configure().dataSource(source).schemas(schema).load().migrate();
+            Flyway.configure().dataSource(source).schemas(schema).target("206").load().migrate();
 
             assertThat(old.sql("SELECT string_agg(e ->> 'key' || coalesce(e ->> 'cost', ''), ' ' ORDER BY o) FROM building_types, "
                     + "jsonb_array_elements(extensions_json) WITH ORDINALITY AS x (e, o) WHERE key = 'krankenhaus'").query(String.class).single())
@@ -550,6 +554,29 @@ class UpgradeTest extends StaffFixtures {
             assertThat(old.sql("SELECT string_agg(requirements_json -> 0 ->> 'role', ' ' ORDER BY key) FROM mission_templates WHERE key IN ('h2-baum-wohnhaus', 'h3-lkw-bergung')")
                     .query(String.class).single()).isEqualTo("FWLADEKRAN KRAN");
             assertThat(old.sql("SELECT codes_json ->> 'wlf-k' FROM callsign_schemes WHERE key = 'BY'").query(String.class).single()).isEqualTo("35");
+        } finally {
+            JdbcClient.create(source).sql("DROP SCHEMA IF EXISTS " + schema + " CASCADE").update();
+        }
+    }
+
+    /** V207 ergänzt die neuen Fachabteilungen nur, wo ihre Voraussetzung steht, und lässt laufende Behandlungen stehen. */
+    @Test
+    void migrationAddsTheNewDepartments() {
+        String schema = "upgrade_" + uniqueName();
+        var source = new DriverManagerDataSource(url + "?currentSchema=" + schema + ",public", username, password);
+        try {
+            Flyway.configure().dataSource(source).schemas(schema).target("206").load().migrate();
+            JdbcClient old = JdbcClient.create(source);
+            copyFromPublic(old, schema, "building_types");
+            old.sql("UPDATE building_types SET extensions_json = '[{\"key\": \"eigene\"}, {\"key\": \"hno\", \"cost\": 7}]' WHERE key = 'krankenhaus'").update();
+
+            Flyway.configure().dataSource(source).schemas(schema).load().migrate();
+
+            String keys = old.sql("SELECT string_agg((e ->> 'key') || CASE WHEN e ->> 'key' = 'hno' THEN e ->> 'cost' ELSE '' END, ' ' ORDER BY n) FROM building_types, "
+                    + "jsonb_array_elements(extensions_json) WITH ORDINALITY x(e, n) WHERE key = 'krankenhaus'").query(String.class).single();
+            assertThat(keys).startsWith("eigene hno7 augenheilkunde ").contains(" rehaklinik rehaklinik-2 rehaklinik-3 ", " dialysezentrum ", " lehrkrankenhaus");
+            assertThat(keys).as("ohne Intensivstation keine Verbrennungsmedizin und damit kein Verbrennungszentrum")
+                    .doesNotContain("verbrennung", "intensivstation-2", "neonatologie", "hybrid-op", "verlegungsdienst-2");
         } finally {
             JdbcClient.create(source).sql("DROP SCHEMA IF EXISTS " + schema + " CASCADE").update();
         }

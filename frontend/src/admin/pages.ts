@@ -79,7 +79,7 @@ export interface TabDef { key: string; label: string; words?: string; owner?: bo
 export const TABS = {
   moderation: [
     { key: 'meldungen', label: 'Meldungen' }, { key: 'grafiken', label: 'Grafiken', words: 'grafikpacks' }, { key: 'toene', label: 'Töne', words: 'soundpacks' },
-    { key: 'einsaetze', label: 'Einsätze', words: 'eigene einsätze creator' }, { key: 'wortfilter', label: 'Wortfilter', words: 'schimpfwörter' },
+    { key: 'einsaetze', label: 'Einsätze', words: 'eigene einsätze creator' }, { key: 'kliniken', label: 'Klinikgruppen', words: 'krankenhaus klinik umbenennen auflösen' }, { key: 'wortfilter', label: 'Wortfilter', words: 'schimpfwörter' },
   ],
   kommunikation: [
     { key: 'ankuendigungen', label: 'Ankündigungen' }, { key: 'popups', label: 'Pop-ups', words: 'popup fenster nachricht an alle spieler' }, { key: 'neuigkeiten', label: 'Neuigkeiten', words: 'news website artikel bild anheften adresse subdomain feed' }, { key: 'nachrichten', label: 'Nachrichten' }, { key: 'newsletter', label: 'Newsletter' },

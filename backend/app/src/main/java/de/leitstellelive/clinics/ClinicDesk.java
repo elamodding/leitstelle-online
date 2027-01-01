@@ -1,8 +1,5 @@
 package de.leitstellelive.clinics;
 
-import de.leitstellelive.alliances.Memberships;
-import de.leitstellelive.alliances.Memberships.Membership;
-import de.leitstellelive.alliances.Rank.Right;
 import de.leitstellelive.buildings.BuildingService;
 import de.leitstellelive.buildings.BuildingService.Building;
 import de.leitstellelive.clinics.ClinicPlan.Step;
@@ -20,7 +17,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-import java.util.stream.Collectors;
 import org.springframework.jdbc.core.RowCallbackHandler;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
@@ -56,15 +52,15 @@ public class ClinicDesk {
     private final JdbcClient db;
     private final GameSettings settings;
     private final BuildingService buildings;
-    private final Memberships memberships;
+    private final ClinicGroups groups;
     private final ClinicService clinics;
     private final ClinicCases cases;
 
-    ClinicDesk(JdbcClient db, GameSettings settings, BuildingService buildings, Memberships memberships, ClinicService clinics, ClinicCases cases) {
+    ClinicDesk(JdbcClient db, GameSettings settings, BuildingService buildings, ClinicGroups groups, ClinicService clinics, ClinicCases cases) {
         this.db = db;
         this.settings = settings;
         this.buildings = buildings;
-        this.memberships = memberships;
+        this.groups = groups;
         this.clinics = clinics;
         this.cases = cases;
     }
@@ -97,7 +93,7 @@ public class ClinicDesk {
         if (!enabled() || patient.condition == null || patient.severity == null || patient.severity == 3) {
             return Optional.empty();
         }
-        return cases.steps(patient.condition, null, 60).stream().map(Step::station).filter(PREPARED::contains).findFirst()
+        return cases.steps(patient.condition, null, 60, Set.of()).stream().map(Step::station).filter(PREPARED::contains).findFirst()
                 .filter(s -> clinics.equipment(clinic).stations().getOrDefault(s, 0) > 0).map(s -> new Need(patient.condition, s));
     }
 
@@ -155,11 +151,7 @@ public class ClinicDesk {
 
     /** Diese Kliniken darf der Spieler ab- und anmelden. Beim Verbund dürfen es alle, die dort bauen dürfen. */
     Set<Long> closable(long userId, List<Building> found) {
-        if (!enabled()) {
-            return Set.of();
-        }
-        Long alliance = memberships.of(userId).filter(m -> m.rank().has(Right.FINANCE)).map(Membership::allianceId).orElse(null);
-        return found.stream().filter(b -> b.allianceId() == null ? b.userId() == userId : b.allianceId().equals(alliance)).map(Building::id).collect(Collectors.toSet());
+        return enabled() ? groups.manageable(userId, found) : Set.of();
     }
 
     /** @param minutes {@code null} meldet die Klinik wieder an */

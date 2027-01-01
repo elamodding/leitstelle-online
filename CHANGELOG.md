@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.143.0
+
+Das große Krankenhaus-Update: Deine Klinik bekommt eine Rehaklinik, elf weitere Fachabteilungen und viele neue Bereiche. Und aus mehreren Häusern machst du eine Klinikgruppe mit eigenem Namen.
+
+Stand 2027-01-01.
+
+### Für Spieler
+
+- **Rehaklinik:** Im Krankenhaus und im Bundeswehrkrankenhaus baust du unter „Ausbau“ jetzt eine Rehaklinik. Sie beginnt mit 12 Plätzen und lässt sich in zwei Stufen auf 32 erweitern, zuletzt mit Bewegungsbad und Trainingshalle. Hier lernen Patienten nach einer neuen Hüfte wieder Treppensteigen, trainieren nach einem Herzinfarkt ihre Ausdauer oder üben nach einem Schlaganfall das Sprechen
+- **Nach der Behandlung in die Reha:** Ist ein Erwachsener nach einem Knochenbruch, Herzinfarkt, Schlaganfall oder einer anderen schweren Krankheit fertig behandelt, geht es für ihn oft mit der Reha weiter. Das läuft von selbst und bringt zusätzliche Credits. Ein Bett für deine Einsätze belegt er dabei nicht mehr
+- **Mit dem Krankenwagen in die Reha:** Hat das Haus keine eigene Rehaklinik, bringt dein Verlegungsdienst den Patienten in eine andere Klinik von dir oder deinem Verbund, in der ein Platz frei ist. Die Fahrt siehst du auf der Karte. Ohne Verlegungsdienst geht der Patient einfach nach Hause
+- **Elf weitere Fachabteilungen:** Hals-Nasen-Ohren-Heilkunde, Augenheilkunde, Gastroenterologie, Pneumologie, Nephrologie, Onkologie, Orthopädie, Geriatrie, Verbrennungsmedizin, Infektiologie und Palliativmedizin. Jede bringt eigene Betten, eigene Krankheitsbilder und Patienten mit, die von selbst kommen. Das Bundeswehrkrankenhaus bekommt davon die sieben, die zu ihm passen
+- **25 neue Einsätze:** Von der Fischgräte im Hals über die Stichflamme am Grill bis zur Fahrt in die Herz-Reha. Sie kommen erst, wenn du die passende Abteilung gebaut hast. Darunter sind auch sechs neue Krankentransporte für den KTW
+- **Neue Bereiche in der Klinik:** Endoskopie, Dialyse, Infusionsambulanz, Verbrennungseinheit, Isolierzimmer und Rehabilitation. Fehlt ein Bereich, springt wie bisher ein anderer ein, dann dauert es länger. Für deine bisherigen Patienten ändert sich dadurch nichts, mit dem neuen Bereich werden manche aber passender behandelt, zum Beispiel Brandverletzte
+- **Weiterer Ausbau:** Endoskopiezentrum, Dialysezentrum, onkologische Tagesklinik, Verbrennungszentrum, Infektionsstation, zweite Intensivstation, Station für Frühgeborene, Hybrid-OP, ambulantes OP-Zentrum, Blutbank, Krankenhausapotheke und zwei weitere Krankenwagen für Verlegungen
+- **Komfortstation und Lehrkrankenhaus:** Beide erhöhen, was Patienten bringen, die von selbst kommen oder in der Reha sind, zusammen um 25 %. Zum akademischen Lehrkrankenhaus kann dein Haus ab 40 Betten werden
+- **Klinikgruppe gründen:** Verbinde zwei oder mehr Kliniken unter einem gemeinsamen Namen, wie es die großen Klinikbetreiber machen. Den Namen wählst du selbst. Du findest das unter „Wachen“ → „Kliniken“ gleich oben, es kostet nichts und lässt sich jederzeit ändern oder auflösen. Im Verbund geht das auch mit den gemeinsamen Kliniken, wenn du dort bauen darfst
+- **Das bringt eine Klinikgruppe:** Die Häuser leihen sich gegenseitig ihre Krankenwagen und verlegen Patienten zuerst untereinander. Jedes weitere Haus bringt 5 % mehr Patienten, die von selbst kommen, und 2 % schnellere Behandlung, gezählt werden bis zu fünf weitere Häuser
+- **Erweiterungen suchen:** Bei Gebäuden mit vielen Erweiterungen gibt es auf der Seite „Ausbau“ jetzt ein Suchfeld. Gib zum Beispiel „Reha“, „OP“ oder „Betten“ ein
+
+### Für das Team
+
+- **Klinikgruppen prüfen:** Unter „Moderation“ → „Klinikgruppen“ stehen alle Gruppen mit Besitzer und Häusern. Passt ein Name nicht, kannst du ihn ändern oder die Gruppe auflösen, die Kliniken bleiben
+- **Alles einstellbar:** Wie viele Patienten in die Reha gehen, wie lange sie dauert und was eine Klinikgruppe bringt, steht unter „System“ → „Klinikbetrieb“, die Credits dafür unter „Wirtschaft“ → „Einnahmen“. Die Plätze der neuen Bereiche änderst du wie gewohnt am Gebäude
+
 ## 0.142.0
 
 Ist der Notarzt noch weit weg, muss dein Rettungswagen nicht mehr auf ihn warten. Er fährt ihm jetzt entgegen und nimmt ihn unterwegs auf. Außerdem bekommt die Feuerwehr ein Wechselladerfahrzeug mit Kran.

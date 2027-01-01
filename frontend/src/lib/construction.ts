@@ -1,4 +1,4 @@
-import type { Building, BuildingExtension, BuildingType, Construction, World } from './types'
+import type { Building, BuildingExtension, BuildingType, ClinicPart, Construction, World } from './types'
 
 /** So viele Bauarbeiten laufen in einem Gebäude höchstens gleichzeitig. */
 export const PARALLEL_WORKS = 2
@@ -111,12 +111,19 @@ const NUMBERS = ['slots', 'beds', 'cells', 'personnel', 'staff', 'classrooms', '
 /** Was mehrere Stufen zusammen an Zahlen bringen. Gleiche Plätze zählen als einer. */
 export function together(stages: BuildingExtension[]): BuildingExtension | undefined {
   if (!stages.length) return undefined
-  const sum = { ...stages[0]!, bays: [] as BuildingExtension['bays'], clinic: undefined, bonus: 0 }
+  const sum = { ...stages[0]!, bays: [] as BuildingExtension['bays'], clinic: undefined as ClinicPart | undefined, bonus: 0 }
   for (const n of NUMBERS) sum[n] = stages.reduce((all, e) => all + (e[n] ?? 0), 0)
   for (const bay of stages.flatMap((e) => e.bays)) {
     const same = sum.bays.find((b) => b.types.join() === bay.types.join())
     if (same) same.count += bay.count
     else sum.bays.push({ ...bay })
+  }
+  const clinics = stages.flatMap((e) => e.clinic ?? [])
+  if (clinics.length) {
+    const places: NonNullable<ClinicPart['stations']> = {}
+    for (const [key, n] of clinics.flatMap((c) => Object.entries(c.stations ?? {}) as [keyof typeof places, number][])) places[key] = (places[key] ?? 0) + n
+    const all = (key: 'speed' | 'walkIns' | 'income' | 'ambulances') => clinics.reduce((n, c) => n + (c[key] ?? 0), 0)
+    sum.clinic = { stations: places, speed: all('speed'), walkIns: all('walkIns'), income: all('income'), ambulances: all('ambulances') }
   }
   const controls = stages.flatMap((e) => e.control ?? [])
   const add = (key: 'desks' | 'perDay' | 'speed' | 'credits' | 'training' | 'turnout') => controls.reduce((all, c) => all + (c[key] ?? 0), 0)
@@ -133,7 +140,7 @@ export function stageArt(e: BuildingExtension): StageArt {
   if (e.extraRadius) return 'radius'
   if (e.storage) return 'shelf'
   if (e.cells) return 'cell'
-  if (e.beds) return 'bed'
+  if (e.beds || e.clinic) return 'bed'
   if (e.classrooms) return 'class'
   if (e.control) return 'desk'
   if (e.refitPlaces) return 'lift'

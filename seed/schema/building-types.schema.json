@@ -290,6 +290,36 @@
                       "type": "integer",
                       "minimum": 0,
                       "maximum": 100
+                    },
+                    "ENDOSCOPY": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 100
+                    },
+                    "DIALYSIS": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 100
+                    },
+                    "INFUSION": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 100
+                    },
+                    "BURN": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 100
+                    },
+                    "ISOLATION": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 100
+                    },
+                    "REHAB": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 100
                     }
                   }
                 },
@@ -307,6 +337,11 @@
                   "type": "integer",
                   "minimum": 0,
                   "maximum": 500
+                },
+                "income": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 50
                 }
               }
             }
@@ -551,6 +586,36 @@
                     "type": "integer",
                     "minimum": 0,
                     "maximum": 100
+                  },
+                  "ENDOSCOPY": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 100
+                  },
+                  "DIALYSIS": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 100
+                  },
+                  "INFUSION": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 100
+                  },
+                  "BURN": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 100
+                  },
+                  "ISOLATION": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 100
+                  },
+                  "REHAB": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 100
                   }
                 }
               },
@@ -568,6 +633,11 @@
                 "type": "integer",
                 "minimum": 0,
                 "maximum": 500
+              },
+              "income": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 50
               }
             }
           }

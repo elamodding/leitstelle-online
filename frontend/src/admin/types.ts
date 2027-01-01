@@ -1446,3 +1446,12 @@ export interface OwnMissionWork {
   /** Verfasser darunter, die nichts mehr bauen dürfen. */
   blocked: number[]
 }
+
+/** Klinikgruppe eines Spielers oder Verbunds. */
+export interface ListedClinicGroup {
+  id: number
+  name: string
+  owner: string
+  alliance: boolean
+  clinics: string[]
+}
