@@ -66,7 +66,7 @@ const typeName = (id: number) => game.vehicleType.get(id)?.shortName ?? ''
           <div :class="detail.measured && arrival && (arrival.inTime ? 'good' : 'late')">
             <dt>Erstes Fahrzeug nach</dt><dd>{{ arrival ? formatSpan(arrival.seconds) : '–' }}</dd>
             <small v-if="!detail.measured">zählt nicht für die Hilfsfrist</small>
-            <small v-else-if="arrival">{{ arrival.inTime ? 'Hilfsfrist eingehalten' : 'Hilfsfrist überschritten' }} ({{ detail.limitMinutes }} Min.)</small>
+            <small v-else-if="arrival">{{ arrival.inTime ? 'Hilfsfrist eingehalten' : 'Hilfsfrist überschritten' }} ({{ detail.limitMinutes }}&nbsp;Min.)</small>
             <small v-else>niemand kam an</small>
           </div>
           <div><dt>Gesamte Dauer</dt><dd>{{ between(detail.mission.createdAt, detail.mission.finishedAt) }}</dd><small v-if="detail.startedAt">davon Arbeit: {{ between(detail.startedAt, detail.mission.finishedAt) }}</small></div>
@@ -108,7 +108,7 @@ const typeName = (id: number) => game.vehicleType.get(id)?.shortName ?? ''
           <button @click="open = r.id">
             <OrgIcon :org="r.org" :size="24" />
             <span><b>{{ r.keyword }}</b><small>{{ r.address }}</small></span>
-            <span class="end"><small>{{ formatDateTime(r.finishedAt) }}</small><small v-if="r.success">{{ r.credits > 0 ? `+${formatNumber(r.credits)} Credits` : 'abgeschlossen' }}</small><small v-else class="bad">ohne Erfolg</small></span>
+            <span class="when"><small>{{ formatDateTime(r.finishedAt) }}</small><small v-if="r.success">{{ r.credits > 0 ? `+${formatNumber(r.credits)} Credits` : 'abgeschlossen' }}</small><small v-else class="bad">ohne Erfolg</small></span>
           </button>
         </li>
       </ul>
@@ -140,16 +140,18 @@ ol .call::after, ol .alarm::after { border-color: var(--brand-red); }
 ol .alarm::after { background: var(--brand-red); }
 ol .arrive::after, ol .end::after { border-color: #69db7c; background: #69db7c; }
 ol .report::after { border-color: #ffb86b; background: #ffb86b; }
-time { display: grid; justify-items: end; font-variant-numeric: tabular-nums; }
+time { display: grid; align-content: start; justify-items: end; font-variant-numeric: tabular-nums; }
 ol p { overflow-wrap: anywhere; color: var(--text-muted); }
 .scroll { overflow-x: auto; }
+.scroll td:not(:first-child) { white-space: nowrap; }
+.scroll td:first-child { min-width: 150px; }
 .hint { padding: 12px 14px 4px; }
 ul { display: grid; gap: 6px; margin: 8px 14px 14px; padding: 0; list-style: none; }
 ul button { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; gap: 10px; align-items: center; width: 100%; padding: 9px 12px; background: var(--surface-2); border: 1px solid transparent; border-radius: var(--radius); color: inherit; text-align: left; }
 ul button:hover, ul button:focus-visible { border-color: var(--brand-red); }
 ul span { display: grid; gap: 2px; min-width: 0; }
-.end { justify-items: end; font-variant-numeric: tabular-nums; }
+.when { justify-items: end; font-variant-numeric: tabular-nums; }
 .bad { color: #ffb86b; }
 .more { display: block; margin: 0 auto 14px; }
-@media (max-width: 480px) { ul button { grid-template-columns: 26px minmax(0, 1fr); } .end { grid-column: 2; display: flex; gap: 10px; } }
+@media (max-width: 480px) { ul button { grid-template-columns: 26px minmax(0, 1fr); } .when { grid-column: 2; display: flex; gap: 10px; } }
 </style>
