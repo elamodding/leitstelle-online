@@ -65,7 +65,15 @@ public class ClinicGroups {
     }
 
     Benefit benefit(Building clinic) {
-        int others = (int) Math.min(partners(clinic).size(), settings.getLong("clinic.groupMax"));
+        if (!enabled()) {
+            return NONE;
+        }
+        // Wird oft gebraucht, deshalb nur gezählt und kein Haus geladen.
+        int others = db.sql("SELECT count(*) FROM (SELECT 1 FROM clinics c JOIN clinics o ON o.group_id = c.group_id AND o.building_id <> c.building_id "
+                        + "JOIN buildings me ON me.id = c.building_id JOIN buildings b ON b.id = o.building_id AND b.alliance_id IS NOT DISTINCT FROM me.alliance_id "
+                        + "AND (b.alliance_id IS NOT NULL OR b.user_id = me.user_id) "
+                        + "WHERE c.building_id = :id AND NOT EXISTS (SELECT 1 FROM constructions w WHERE w.building_id = b.id AND w.kind = 'BUILDING') LIMIT :max) x")
+                .param("id", clinic.id()).param("max", settings.getLong("clinic.groupMax")).query(Integer.class).single();
         return others == 0 ? NONE : new Benefit((int) (others * settings.getLong("clinic.groupWalkIns")), (int) (others * settings.getLong("clinic.groupSpeed")));
     }
 
@@ -91,6 +99,7 @@ public class ClinicGroups {
         if (!enabled()) {
             throw ApiException.conflict("Klinikgruppen gibt es zurzeit nicht.");
         }
+        String title = title(name);
         Set<Long> ids = new HashSet<>(chosen);
         if (ids.size() < MIN_CLINICS) {
             throw ApiException.badRequest("Eine Klinikgruppe braucht mindestens zwei Kliniken.");
@@ -106,10 +115,13 @@ public class ClinicGroups {
         if (!clinics.stream().allMatch(b -> sameOwner(b, first))) {
             throw ApiException.badRequest("Deine eigenen Kliniken und die des Verbunds können nicht in dieselbe Gruppe.");
         }
-        Set<Long> touched = new HashSet<>(ids);
+        // Auch die Häuser, deren Gruppe dadurch kleiner wird oder sich auflöst.
+        Set<Long> touched = new HashSet<>(db.sql("SELECT o.building_id FROM clinics c JOIN clinics o ON o.group_id = c.group_id WHERE c.building_id IN (:ids)")
+                .param("ids", ids).query(Long.class).list());
+        touched.addAll(ids);
         long id;
         if (groupId == null) {
-            id = db.sql("INSERT INTO clinic_groups (name, user_id, alliance_id) VALUES (:name, :user, :alliance) RETURNING id").param("name", name.strip())
+            id = db.sql("INSERT INTO clinic_groups (name, user_id, alliance_id) VALUES (:name, :user, :alliance) RETURNING id").param("name", title)
                     .param("user", first.allianceId() == null ? userId : null, Types.BIGINT).param("alliance", first.allianceId(), Types.BIGINT).query(Long.class).single();
         } else {
             Group old = owned(userId, groupId);
@@ -118,7 +130,7 @@ public class ClinicGroups {
             }
             id = groupId;
             touched.addAll(old.clinics);
-            db.sql("UPDATE clinic_groups SET name = :name WHERE id = :id").param("name", name.strip()).param("id", id).update();
+            db.sql("UPDATE clinic_groups SET name = :name WHERE id = :id").param("name", title).param("id", id).update();
             db.sql("UPDATE clinics SET group_id = NULL WHERE group_id = :id").param("id", id).update();
         }
         for (long clinic : ids.stream().sorted().toList()) {
@@ -155,7 +167,7 @@ public class ClinicGroups {
     @Transactional
     public String rename(long groupId, String name) {
         Group group = single(groupId);
-        db.sql("UPDATE clinic_groups SET name = :name WHERE id = :id").param("name", name.strip()).param("id", groupId).update();
+        db.sql("UPDATE clinic_groups SET name = :name WHERE id = :id").param("name", title(name)).param("id", groupId).update();
         changed(group.clinics);
         return group.name;
     }
@@ -180,6 +192,15 @@ public class ClinicGroups {
     /** Eine Gruppe aus weniger als zwei Häusern ist keine mehr. */
     void tidy() {
         db.sql("DELETE FROM clinic_groups g WHERE (SELECT count(*) FROM clinics c WHERE c.group_id = g.id) < :min").param("min", MIN_CLINICS).update();
+    }
+
+    /** Ohne Leerzeichen am Rand muss der Name immer noch lang genug sein. */
+    private static String title(String name) {
+        String title = name.strip();
+        if (title.length() < 3 || title.length() > 50) {
+            throw ApiException.badRequest("Der Name braucht 3 bis 50 Zeichen.");
+        }
+        return title;
     }
 
     private void changed(Collection<Long> ids) {

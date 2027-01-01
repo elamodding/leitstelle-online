@@ -119,9 +119,19 @@ public class ClinicService {
 
     /** Nur mit gesperrtem Gebäude. */
     Instant enter(Building clinic, Long person, String name, String diagnosis, String condition, int severity, String department, Integer age, Origin origin, Duration time) {
+        return enter(clinic, person, name, diagnosis, condition, severity, department, age, origin, isSuitable(clinic, department),
+                cases.steps(condition, diagnosis, seconds(clinic, time), equipment(clinic).present()));
+    }
+
+    /** Wartet hier nur auf den Krankenwagen in die Reha und braucht bis dahin keinen Bereich. */
+    void awaitRehab(Building clinic, String name, ClinicCases.Rehab rehab, int severity, Integer age, Duration time) {
+        enter(clinic, null, name, rehab.name(), rehab.condition(), severity, ClinicCases.REHABILITATION, age, Origin.REHAB, false,
+                List.of(Step.of(Station.WARD, "Wartet auf die Fahrt in die Reha", seconds(clinic, time))));
+    }
+
+    private Instant enter(Building clinic, Long person, String name, String diagnosis, String condition, int severity, String department, Integer age, Origin origin,
+                          boolean suitable, List<Step> steps) {
         Instant now = Sql.now();
-        List<Step> steps = cases.steps(condition, diagnosis, seconds(clinic, time), equipment(clinic).present());
-        boolean suitable = isSuitable(clinic, department);
         db.sql("INSERT INTO clinics (building_id) VALUES (:id) ON CONFLICT DO NOTHING").param("id", clinic.id()).update();
         long id = db.sql("""
                         INSERT INTO clinic_cases (building_id, person_id, name, diagnosis, condition_key, severity, department, age, origin, suitable, arrived_at, ends_at, steps_json)
@@ -134,8 +144,8 @@ public class ClinicService {
         }
         Case planned = replan(clinic, now).get(id);
         if (!suitable) {
-            // Erst untersuchen, dann verlegen.
-            db.sql("UPDATE clinic_cases SET transfer_due = :due WHERE id = :id").param("due", Sql.ts(planned.steps.get(0).end())).param("id", id).update();
+            // Erst untersuchen, dann verlegen. Vor der Reha ist das längst geschehen.
+            db.sql("UPDATE clinic_cases SET transfer_due = :due WHERE id = :id").param("due", Sql.ts(origin == Origin.REHAB ? now : planned.steps.get(0).end())).param("id", id).update();
         }
         changed(clinic, false);
         return planned.endsAt;
@@ -234,10 +244,10 @@ public class ClinicService {
         return Math.min(MAX_SPEED, equipment(clinic).speed + groups.benefit(clinic).speed());
     }
 
-    /** Freie Plätze in der Reha. Wer schon auf dem Weg dorthin ist, zählt mit. */
+    /** Freie Plätze in der Reha. Wer schon auf dem Weg dorthin ist, zählt mit, wer nur auf die Fahrt wartet, nicht. */
     int rehabPlaces(Building clinic) {
         int places = clinic.departments().contains(ClinicCases.REHABILITATION) ? equipment(clinic).stations.getOrDefault(Station.REHAB, 0) : 0;
-        return places == 0 ? 0 : places - db.sql("SELECT count(*) FROM clinic_cases c WHERE c.department = :rehab AND (c.building_id = :id AND c.state = 'STAY' "
+        return places == 0 ? 0 : places - db.sql("SELECT count(*) FROM clinic_cases c WHERE c.department = :rehab AND (c.building_id = :id AND c.state = 'STAY' AND c.suitable "
                         + "OR c.state = 'TRANSFER' AND EXISTS (SELECT 1 FROM clinic_trips t WHERE t.case_id = c.id AND t.target_id = :id AND NOT t.arrived))")
                 .param("rehab", ClinicCases.REHABILITATION).param("id", clinic.id()).query(Integer.class).single();
     }

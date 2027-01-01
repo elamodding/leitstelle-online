@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useGame } from '@/game'
 import { api } from '@/lib/api'
 import type { ClinicGroup, ClinicOverview } from '@/lib/types'
@@ -14,7 +14,9 @@ const busy = ref(false)
 const form = ref<{ id?: number; name: string; alliance: boolean; clinics: number[] }>()
 const leaving = ref<number>()
 
-onMounted(async () => { groups.value = (await game.attempt(api.clinicGroups)) ?? [] })
+const load = async () => { groups.value = (await game.attempt(api.clinicGroups)) ?? groups.value }
+// Auch wenn das Team oder jemand aus dem Verbund etwas ändert
+watch(() => props.clinics.map((c) => `${c.id}:${c.group ?? ''}`).join(), () => { if (!busy.value) void load() }, { immediate: true })
 
 /** Häuser, die der Spieler leiten darf, eigene oder die des Verbunds. */
 const mine = (alliance: boolean) => props.clinics.filter((c) => c.alliance === alliance && c.mayManage)
@@ -27,13 +29,13 @@ async function run(action: () => Promise<ClinicGroup[]>) {
   busy.value = true
   const result = await game.attempt(action)
   busy.value = false
-  if (!result) return
+  if (!result) return void load()
   groups.value = result
   form.value = undefined
   leaving.value = undefined
   emit('changed')
 }
-const save = () => run(() => api.saveClinicGroup(form.value!.id, form.value!.name, form.value!.clinics))
+const save = () => run(() => api.saveClinicGroup(form.value!.id, form.value!.name, form.value!.clinics.filter((id) => nameOf(id))))
 </script>
 
 <template>

@@ -201,20 +201,23 @@ public class ClinicOperations {
 
     /** Anschlussreha: im eigenen Haus oder in einer anderen Klinik, in die ein Krankenwagen fährt. Ohne freien Platz geht der Patient nach Hause. */
     private void rehab(Building clinic, Case c, ClinicCases.Rehab rehab) {
-        boolean here = clinics.rehabPlaces(clinic) > 0;
-        if (here || !lenders(clinic).isEmpty() && !targets(clinic, ClinicCases.REHABILITATION, b -> clinics.rehabPlaces(b) > 0).isEmpty()) {
-            clinics.enter(clinic, null, c.name(), rehab.name(), rehab.condition(), 3, ClinicCases.REHABILITATION, c.age(), Origin.REHAB,
-                    Duration.ofMinutes(settings.getLong("clinic.rehabMinutes")));
-            if (!here) {
-                // Untersucht ist er schon, es kann gleich losgehen.
-                db.sql("UPDATE clinic_cases SET transfer_due = now() WHERE building_id = :id AND origin = 'REHAB' AND NOT suitable AND state = 'STAY' AND transfer_due > now()")
-                        .param("id", clinic.id()).update();
-            }
+        Duration time = Duration.ofMinutes(settings.getLong("clinic.rehabMinutes"));
+        if (clinics.rehabPlaces(clinic) > 0) {
+            clinics.enter(clinic, null, c.name(), rehab.name(), rehab.condition(), 3, ClinicCases.REHABILITATION, c.age(), Origin.REHAB, time);
+            return;
+        }
+        List<Building> partners = groups.partners(clinic);
+        if (!lenders(clinic, partners).isEmpty() && !targets(clinic, partners, ClinicCases.REHABILITATION, b -> clinics.rehabPlaces(b) > 0).isEmpty()) {
+            clinics.awaitRehab(clinic, c.name(), rehab, 3, c.age(), time);
         }
     }
 
     /** Für Patienten aus Einsätzen ist die Vergütung schon mit der Übergabe geflossen. */
     private long credits(Building clinic, Case c) {
+        if (c.origin() == Origin.REHAB && !c.suitable()) {
+            // Die Reha hat nie begonnen.
+            return 0;
+        }
         double transferred = c.transferred() ? settings.getLong("clinic.transferCredits") : 0;
         if (c.origin() == Origin.RESCUE) {
             // Nach einem Testeinsatz oder einer Übung gibt es auch dafür nichts.
@@ -325,11 +328,11 @@ public class ClinicOperations {
     private void transfer(long caseId) {
         Case c = clinics.find(caseId).orElseThrow();
         Building from = buildings.find(c.buildingId()).orElseThrow();
-        List<Building> lenders = lenders(from);
-        List<Building> targets = lenders.isEmpty() ? List.of() : targets(from, c.department(), b -> hasRoom(b, c));
+        List<Building> partners = groups.partners(from);
+        List<Building> lenders = lenders(from, partners);
+        List<Building> targets = lenders.isEmpty() ? List.of() : targets(from, partners, c.department(), b -> hasRoom(b, c));
         if (targets.isEmpty() || Duration.between(Sql.now(), c.endsAt()).toSeconds() < 30) {
-            // Dann behandelt ihn die Klinik eben selbst.
-            db.sql("UPDATE clinic_cases SET transfer_due = NULL WHERE id = :id").param("id", caseId).update();
+            stay(c);
             return;
         }
         Building lender = lenders.stream().filter(b -> busy(b.id()) < clinics.equipment(b).ambulances()).findFirst().orElse(null);
@@ -346,22 +349,34 @@ public class ClinicOperations {
                 return;
             }
         }
-        db.sql("UPDATE clinic_cases SET transfer_due = NULL WHERE id = :id").param("id", caseId).update();
+        stay(c);
+    }
+
+    /** Ohne Verlegung behandelt ihn die Klinik eben selbst. Wer nur auf die Reha gewartet hat, geht nach Hause. */
+    private void stay(Case c) {
+        boolean waiting = c.origin() == Origin.REHAB && !c.suitable();
+        db.sql("UPDATE clinic_cases SET transfer_due = NULL, ends_at = CASE WHEN :waiting THEN now() ELSE ends_at END WHERE id = :id AND state = 'STAY'")
+                .param("waiting", waiting).param("id", c.id()).update();
+        if (waiting) {
+            discharge(c.buildingId());
+        }
     }
 
     private int busy(long buildingId) {
         return db.sql("SELECT count(*) FROM clinic_trips WHERE coalesce(lender_id, building_id) = :id").param("id", buildingId).query(Integer.class).single();
     }
 
-    /** Kliniken, deren Krankenwagen für diese fahren: zuerst sie selbst, dann die übrigen Häuser ihrer Gruppe. */
-    private List<Building> lenders(Building clinic) {
-        return Stream.concat(Stream.of(clinic), groups.partners(clinic).stream()).filter(b -> clinics.equipment(b).ambulances() > 0).toList();
+    /** Kliniken, deren Krankenwagen für diese fahren: zuerst sie selbst, dann die übrigen Häuser ihrer Gruppe in der Nähe. */
+    private List<Building> lenders(Building clinic, List<Building> partners) {
+        double reach = settings.getLong("clinic.transferKm") * 1000.0;
+        return Stream.concat(Stream.of(clinic), partners.stream().filter(b -> distance(clinic, b) <= reach).sorted(Comparator.comparingDouble(b -> distance(clinic, b))))
+                .filter(b -> clinics.equipment(b).ambulances() > 0).toList();
     }
 
     /** Die nächsten Kliniken desselben Besitzers und seines Verbunds mit Fachabteilung und freiem Platz, Häuser derselben Gruppe zuerst. */
-    private List<Building> targets(Building from, String department, Predicate<Building> free) {
+    private List<Building> targets(Building from, List<Building> group, String department, Predicate<Building> free) {
         double reach = settings.getLong("clinic.transferKm") * 1000.0;
-        Set<Long> partners = groups.partners(from).stream().map(Building::id).collect(Collectors.toSet());
+        Set<Long> partners = group.stream().map(Building::id).collect(Collectors.toSet());
         List<Building> found = neighbours(from).filter(b -> b.departments().contains(department) && distance(from, b) <= reach && free.test(b))
                 .sorted(Comparator.comparing((Building b) -> !partners.contains(b.id())).thenComparingDouble(b -> distance(from, b))).toList();
         Set<Long> closed = desk.closures(found.stream().map(Building::id).toList()).keySet();
@@ -384,13 +399,17 @@ public class ClinicOperations {
 
     /** @param lender die Klinik, deren Krankenwagen fährt */
     private boolean depart(Case known, Building from, Building to, Route route, Building lender) {
-        for (long id : Stream.of(from.id(), to.id()).sorted().toList()) {
+        for (long id : Stream.of(from.id(), to.id(), lender.id()).distinct().sorted().toList()) {
             if (buildings.lock(id).isEmpty()) {
                 return false;
             }
         }
         Building target = buildings.find(to.id()).orElseThrow();
         Case c = clinics.find(known.id()).filter(x -> x.state() == State.STAY && x.buildingId() == from.id()).orElse(null);
+        if (busy(lender.id()) >= clinics.equipment(buildings.find(lender.id()).orElseThrow()).ambulances()
+                || lender.id() != from.id() && groups.partners(from).stream().noneMatch(b -> b.id() == lender.id())) {
+            return false;
+        }
         if (c == null || !hasRoom(target, c) || !target.position().equals(to.position()) || !buildings.find(from.id()).orElseThrow().position().equals(from.position())) {
             return false;
         }

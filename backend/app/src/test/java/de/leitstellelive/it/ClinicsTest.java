@@ -318,6 +318,40 @@ class ClinicsTest extends AdminFixtures {
     }
 
     @Test
+    void aFullRehabSendsPatientsOnAndNobodyIsPaidForWaiting() {
+        settings.set("clinic.rehabPercent", 100);
+        Client player = rich();
+        long from = building(player, "krankenhaus", "Volle Klinik");
+        long to = building(player, "krankenhaus", "Freie Klinik");
+        db.sql("UPDATE buildings SET extensions_json = '[\"rehaklinik\", \"verlegungsdienst\"]' WHERE id = :id").param("id", from).update();
+        extend(player, to, "rehaklinik");
+        full(from);
+        patients(from, 1, "WALK_IN", "leg-fracture", "Chirurgie", -1);
+        eventually().until(() -> detail(player, to).get("patients").size() == 1);
+        assertThat(detail(player, to).get("patients").get(0).get("suitable").asBoolean()).isTrue();
+
+        // Ist überall voll, geht der Patient ohne Vergütung nach Hause.
+        full(to);
+        db.sql("DELETE FROM clinic_trips WHERE building_id = :id").param("id", from).update();
+        patients(from, 1, "WALK_IN", "leg-fracture", "Chirurgie", -1);
+        eventually().until(() -> value("SELECT count(*) FROM clinic_cases WHERE building_id = :id AND state = 'STAY' AND condition_key = 'leg-fracture'", from, Long.class) == 0);
+        assertThat(value("SELECT count(*) FROM clinic_cases WHERE building_id = :id AND origin = 'REHAB' AND NOT suitable AND (state <> 'LEFT' OR credits > 0)", from, Long.class)).isZero();
+    }
+
+    /** Belegt alle zwölf Rehaplätze für eine Stunde. */
+    private void full(long hospital) {
+        patients(hospital, 12, "REHAB", "rehab-joint", "Rehabilitation", 3600);
+    }
+
+    private void patients(long hospital, int count, String origin, String condition, String department, int seconds) {
+        db.sql("INSERT INTO clinics (building_id) VALUES (:id) ON CONFLICT DO NOTHING").param("id", hospital).update();
+        db.sql("INSERT INTO clinic_cases (building_id, name, diagnosis, condition_key, severity, department, age, origin, suitable, arrived_at, ends_at, steps_json) "
+                        + "SELECT :id, 'Probe', 'Probe', :condition, 3, :department, 50, :origin, true, now(), now() + :seconds * interval '1 second', "
+                        + "jsonb_build_array(jsonb_build_object('station', 'WARD', 'room', 'WARD', 'text', 'Probe', 'seconds', 3600, 'start', now(), 'end', now() + interval '1 hour')) FROM generate_series(1, :count)")
+                .param("id", hospital).param("condition", condition).param("department", department).param("origin", origin).param("seconds", seconds).param("count", count).update();
+    }
+
+    @Test
     void clinicsFormAGroup() {
         Client player = rich();
         long a = building(player, "krankenhaus", "Nord");
