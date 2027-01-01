@@ -43,6 +43,10 @@ class VehicleController {
                             @Min(value = 1, message = "Mindestens 1.") @Max(value = 20, message = "Höchstens 20 auf einmal.") Integer count) {
     }
 
+    /** @param equipment alles, was das Fahrzeug mitnimmt */
+    record ArrangeRequest(@NotNull @Size(max = 50) List<@NotNull Long> equipment) {
+    }
+
     /** @param vehicleId fehlt zum Abladen */
     record LoadRequest(Long vehicleId) {
     }
@@ -68,6 +72,11 @@ class VehicleController {
     @PutMapping("/api/v1/equipment/{id}/vehicle")
     Building load(@AuthenticationPrincipal SessionUser user, @PathVariable long id, @RequestBody LoadRequest body) {
         return equipment.load(user.id(), id, body.vehicleId);
+    }
+
+    @PutMapping("/api/v1/vehicles/{id}/equipment")
+    Building arrange(@AuthenticationPrincipal SessionUser user, @PathVariable long id, @Valid @RequestBody ArrangeRequest body) {
+        return equipment.arrange(user.id(), id, body.equipment);
     }
 
     @GetMapping("/api/v1/equipment/{id}/resale")

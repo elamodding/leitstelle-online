@@ -695,6 +695,7 @@ Antwort: Gebäude. Keine Spezialisierung oder nicht gebaut: 400.
 |---|---|
 | `POST /api/v1/buildings/{id}/equipment` | `{ "type": "ab-ruest" }` kauft Ausrüstung |
 | `PUT /api/v1/equipment/{id}/vehicle` | `{ "vehicleId": 11 }` verlädt sie, `{}` lädt sie ab |
+| `PUT /api/v1/vehicles/{id}/equipment` | `{ "equipment": [31, 32] }` legt auf einmal fest, was das Fahrzeug mitnimmt, alles andere lädt es ab. Was auf einem anderen Fahrzeug der Wache steht, wechselt herüber, Rollcontainer auf einem abgegebenen Behälter kommen dabei ins Lager. Antwort ist das Gebäude. Passt ein Teil nicht oder ist ein Fahrzeug nicht auf der Wache: 409, und es ändert sich nichts. Unbekannte oder fremde Ausrüstung: 404 |
 | `GET /api/v1/equipment/{id}/resale`, `GET /api/v1/vehicles/{id}/resale` | `{ "price": 50000, "paid": 100000, "boughtAt": "…" }`, was es beim Verkauf gibt |
 | `DELETE /api/v1/equipment/{id}?price=` | verkauft sie. Weicht `price` vom aktuellen Betrag ab: 409 |
 | `DELETE /api/v1/vehicles/{id}?price=` | verkauft ein Fahrzeug, das auf der Wache steht. Besatzung und Ausrüstung bleiben dort. Danach kommt `state.reset` |

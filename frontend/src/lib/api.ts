@@ -398,6 +398,8 @@ export const api = {
   /** Ohne Fahrzeug wird abgeladen. */
   loadEquipment: (id: number, vehicleId?: number) =>
     request<Building>('PUT', `/api/v1/equipment/${id}/vehicle`, { vehicleId }),
+  /** Legt auf einmal fest, was das Fahrzeug mitnimmt. Alles andere lädt es ab. */
+  arrangeEquipment: (vehicleId: number, equipment: number[]) => request<Building>('PUT', `/api/v1/vehicles/${vehicleId}/equipment`, { equipment }),
   equipmentResale: (id: number) => request<Resale>('GET', `/api/v1/equipment/${id}/resale`),
   /** `price`: Betrag, den der Spieler gesehen und bestätigt hat. */
   sellEquipment: (id: number, price: number) => request<Building>('DELETE', `/api/v1/equipment/${id}?price=${price}`),

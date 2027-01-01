@@ -60,6 +60,65 @@ class EquipmentTest extends StaffFixtures {
                 vehicle == null ? Map.of() : Map.of("vehicleId", vehicle), true);
     }
 
+    private Response arrange(Client player, long vehicle, Long... equipment) {
+        return player.send("PUT", "/api/v1/vehicles/" + vehicle + "/equipment", Map.of("equipment", List.of(equipment)), true);
+    }
+
+    /** Im Alarmierungsmenü wechselt ein WLF mit einem Griff seinen Behälter, auch wenn der noch auf einem anderen steht. */
+    @Test
+    void aVehicleSwapsItsWholeLoadAtOnce() {
+        Client player = rich();
+        long station = fireStation(player, "anhaenger-stellplatz-1", "abroll-stellplatz-1", "abroll-stellplatz-2");
+        db.sql("UPDATE buildings SET level = 5 WHERE id = :id").param("id", station).update();
+        long first = bought(player, station, "wlf");
+        long second = bought(player, station, "wlf");
+        long ruest = equipped(player, station, "ab-ruest");
+        long other = equipped(player, station, "ab-ruest");
+        assertThat(load(player, ruest, first).status()).isEqualTo(200);
+        assertThat(load(player, other, second).status()).isEqualTo(200);
+
+        assertThat(arrange(player, first, other).status()).isEqualTo(200);
+        assertThat(carrier(other)).isEqualTo(first);
+        assertThat(carrier(ruest)).isNull();
+
+        // Zwei Behälter passen nicht. Dann bleibt alles, wie es war.
+        assertThat(arrange(player, second, other, ruest).status()).isEqualTo(409);
+        assertThat(carrier(other)).isEqualTo(first);
+        assertThat(carrier(ruest)).isNull();
+
+        assertThat(arrange(player, first).status()).isEqualTo(200);
+        assertThat(carrier(other)).isNull();
+        assertThat(arrange(rich(), first, other).status()).isEqualTo(404);
+        db.sql("UPDATE vehicles SET status = 3 WHERE id = :id").param("id", first).update();
+        assertThat(arrange(player, first, other).status()).isEqualTo(409);
+    }
+
+    /** Rollcontainer brauchen die Ladefläche des Behälters, egal in welcher Reihenfolge sie genannt sind. Wer ihn abgibt, lädt auch sie ab. */
+    @Test
+    void modulesMoveTogetherWithTheContainerTheyStandOn() {
+        Client player = rich();
+        long station = fireStation(player, "lagerraum", "abroll-stellplatz-1", "abroll-stellplatz-2");
+        db.sql("UPDATE buildings SET level = 5 WHERE id = :id").param("id", station).update();
+        long first = bought(player, station, "wlf");
+        long second = bought(player, station, "wlf");
+        long module = equipped(player, station, "rc-schlauch");
+        long flat = equipped(player, station, "ab-l");
+        assertThat(arrange(player, first, module).status()).as("ohne Ladefläche").isEqualTo(409);
+        assertThat(arrange(player, first, module, flat).status()).isEqualTo(200);
+        assertThat(carrier(module)).isEqualTo(first);
+        assertThat(carrier(flat)).isEqualTo(first);
+
+        assertThat(arrange(player, second, flat).status()).isEqualTo(200);
+        assertThat(carrier(flat)).isEqualTo(second);
+        assertThat(carrier(module)).isNull();
+
+        // Was noch an einer Einsatzstelle steht, kann nicht mit.
+        assertThat(arrange(player, second).status()).isEqualTo(200);
+        db.sql("INSERT INTO dropped_containers (equipment_id, geom, address, usable_types, dropped_at) SELECT :id, geom, 'Hauptstraße 1', '{}', now() FROM buildings WHERE id = :station")
+                .param("id", flat).param("station", station).update();
+        assertThat(arrange(player, second, flat).status()).isEqualTo(409);
+    }
+
     private Long carrier(long equipment) {
         return db.sql("SELECT vehicle_id FROM equipment WHERE id = :id").param("id", equipment).query(Long.class)
                 .optional().orElse(null);

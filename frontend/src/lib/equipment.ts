@@ -1,8 +1,9 @@
 import { fittedType } from './drone'
 import { isHome } from './courses'
-import type { Bay, Building, BuildingExtension, BuildingType, EquipmentType, Vehicle, VehicleType } from './types'
+import type { Bay, Building, BuildingExtension, BuildingType, Equipment, EquipmentType, Vehicle, VehicleType } from './types'
 
 export const KIND_NAMES: Record<EquipmentType['kind'], string> = { TRAILER: 'Anhänger', CONTAINER: 'Abrollbehälter', MODULE: 'Rollcontainer' }
+export const LOAD_KINDS = ['CONTAINER', 'TRAILER', 'MODULE'] as const
 
 const builtExtensions = (building: Building, type?: BuildingType): BuildingExtension[] =>
   type?.extensions.filter((e) => building.extensions.includes(e.key)) ?? []
@@ -93,4 +94,42 @@ export function loadProblem(item: EquipmentType, carrier: VehicleType, loaded: E
   const space = [carrier, ...loaded.filter((l) => l.kind === 'CONTAINER')].reduce((sum, t) => sum + (t.capabilities.load ?? 0), 0)
   const used = loaded.filter((l) => l.kind === 'MODULE').reduce((sum, l) => sum + l.size, 0)
   return space - used < item.size ? 'Ladefläche zu klein' : ''
+}
+
+export interface LoadChoice { item: Equipment; type: EquipmentType; /** Steht gerade noch auf diesem Fahrzeug. */ from?: Vehicle }
+
+/** Was ein Fahrzeug auf seiner Wache gerade trägt und wogegen es sich tauschen lässt. */
+export interface LoadChoices {
+  loaded: LoadChoice[]
+  /** Je Art: was stattdessen oder zusätzlich mitkann. Gleiches steht nur einmal da, Freies vor dem, was ein anderes Fahrzeug abgeben müsste. */
+  options: Record<EquipmentType['kind'], LoadChoice[]>
+}
+
+/** @param stationed Fahrzeuge dieser Wache */
+export function loadChoices(vehicle: Vehicle, carrier: VehicleType, building: Building, stationed: Vehicle[], equipment: ReadonlyMap<number, EquipmentType>): LoadChoices {
+  const all = building.equipment.flatMap((item): LoadChoice[] => {
+    const type = equipment.get(item.typeId)
+    const from = item.vehicleId && item.vehicleId !== vehicle.id ? stationed.find((v) => v.id === item.vehicleId) : undefined
+    // Was unterwegs ist oder noch an einer Einsatzstelle steht, kann nicht mit.
+    if (!type || item.dropped || (item.vehicleId && item.vehicleId !== vehicle.id && !isHome(from))) return []
+    return [{ item, type, from }]
+  })
+  const loaded = all.filter((c) => c.item.vehicleId === vehicle.id)
+  const options: LoadChoices['options'] = { TRAILER: [], CONTAINER: [], MODULE: [] }
+  for (const choice of all.filter((c) => c.item.vehicleId !== vehicle.id).sort((a, b) => Number(!!a.from) - Number(!!b.from))) {
+    const { kind, id } = choice.type
+    const rest = loaded.filter((c) => kind === 'MODULE' || c.type.kind !== kind)
+    if (options[kind].some((c) => c.type.id === id) || (kind !== 'MODULE' && loaded.some((c) => c.type.id === id))) continue
+    if (!loadProblem(choice.type, carrier, rest.map((c) => c.type))) options[kind].push(choice)
+  }
+  return { loaded, options }
+}
+
+/** Tauscht Anhänger oder Abrollbehälter aus. Rollcontainer bleiben, soweit danach noch Platz für sie ist. */
+export function swapLoad(loaded: LoadChoice[], kind: 'TRAILER' | 'CONTAINER', next: LoadChoice | undefined, carrier: VehicleType): LoadChoice[] {
+  const result = [...loaded.filter((c) => c.type.kind !== kind && c.type.kind !== 'MODULE'), ...(next ? [next] : [])]
+  for (const module of loaded.filter((c) => c.type.kind === 'MODULE')) {
+    if (!loadProblem(module.type, carrier, result.map((c) => c.type))) result.push(module)
+  }
+  return result
 }
