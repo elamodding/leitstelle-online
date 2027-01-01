@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { looksOf, mergePacks } from '@/lib/graphics'
 import { RIDE_ZOOM, rigOf, type RigParts, vehicleScaleAt } from '@/lib/rig'
 import type { EquipmentLook, Picture } from '@/lib/types'
@@ -22,6 +22,8 @@ describe('Gespann aus dem Grafikpack', () => {
   })
 
   it('zeigt an Luftfahrzeugen kein Blaulicht, sondern Rot, Grün und einen Blitz', () => {
+    // Für das Blinken legt das Spiel Regeln im Kopf der Seite an, hier gibt es keine Seite.
+    vi.stubGlobal('document', { createElement: () => ({}), head: { appendChild: () => ({ sheet: { insertRule: () => 0 } }) } })
     const light = (color: string, when?: 'ALWAYS') => ({ x: 0.5, y: 0.5, size: 0.1, shape: 'ROUND' as const, color, pattern: '10', when })
     const heli = (...lights: ReturnType<typeof light>[]) => rigOf({ icon: 'helicopter', org: 'ems', air: true, look: { top: picture('rth', { lights }) } }).html
     expect(heli(light('#1e6bff'))).not.toContain('#1e6bff')
@@ -29,6 +31,7 @@ describe('Gespann aus dem Grafikpack', () => {
     expect(heli(light('#1e6bff'), light('#ff2a1f'))).toContain('#ff2a1f')
     expect(heli(light('#1e6bff', 'ALWAYS'))).not.toContain('air-light')
     expect(truck({ look: { top: picture('hlf', { lights: [light('#1e6bff')] }) } }).html).toContain('#1e6bff')
+    vi.unstubAllGlobals()
   })
 
   it('zeichnet ohne Pack die mitgelieferten Bilder', () => {
