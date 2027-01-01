@@ -127,7 +127,7 @@ public class VolunteerCrews {
         Collections.shuffle(pool);
         Set<Long> going = leaving.stream().map(Vehicle::id).collect(Collectors.toSet());
         List<TrainingNeed> own = leaving.stream().flatMap(v -> needs(v).stream()).toList();
-        List<TrainingNeed> home = vehicles.ofBuilding(buildingId).stream().filter(v -> v.atStation() && !going.contains(v.id()) && !v.outOfService() && v.refitUntil() == null)
+        List<TrainingNeed> home = vehicles.ofBuilding(buildingId).stream().filter(v -> v.atStation() && !going.contains(v.id()) && !v.outOfService() && !v.serviced())
                 .flatMap(v -> needs(v).stream()).toList();
         Set<String> alarmed = Specialists.rare(own);
         Set<String> needed = Specialists.rare(home);

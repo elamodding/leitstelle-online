@@ -739,6 +739,9 @@ public class VehicleService implements JobHandler, ApplicationRunner {
                 vehicles.update(vehicle, 2, null, home, null, null, null);
                 // Im Bereitstellungsraum bleibt die Besatzung an Bord.
                 personnel.refresh(vehicleId);
+                if (vehicle.restock() != null) {
+                    jobs.schedule("vehicle.restock", vehicleId, Sql.now());
+                }
             } else {
                 Instant depart = Sql.now();
                 Instant arrive = depart.plusMillis(route.get().timeMs());

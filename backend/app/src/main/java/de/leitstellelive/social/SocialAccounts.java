@@ -148,7 +148,7 @@ public class SocialAccounts {
                         CREATE TEMP TABLE copied_vehicles ON COMMIT DROP AS
                         SELECT v.id AS old, nextval(pg_get_serial_sequence('vehicles', 'id')) AS id,
                             v.status IN (2, 6) AND v.staging_id IS NULL AND v.unavailable_until IS NULL AND NOT v.doctor_pickup AND NOT v.doctor_aboard AND v.doctor_due IS NULL
-                                AND NOT EXISTS (SELECT 1 FROM refits r WHERE r.vehicle_id = v.id)
+                                AND NOT EXISTS (SELECT 1 FROM refits r WHERE r.vehicle_id = v.id) AND NOT EXISTS (SELECT 1 FROM restocks r WHERE r.vehicle_id = v.id)
                                 AND NOT v.school_trip AND v.course_id IS NULL AND NOT EXISTS (SELECT 1 FROM personnel p WHERE p.vehicle_id = v.id
                                     AND (p.course_id IS NOT NULL OR p.trip_vehicle_id IS NOT NULL)) AS settled
                         FROM vehicles v JOIN copied_buildings b ON b.old = v.building_id WHERE v.user_id = CAST(%d AS bigint)""".formatted(sourceId)).update();

@@ -776,6 +776,46 @@ export interface AaoPreset {
   direct: boolean
 }
 
+export type RestockWork = 'WATER' | 'HOSES' | 'BREATHING' | 'DISINFECTION'
+
+/** Beendeter Einsatz in der Liste der Einsatzberichte. */
+export interface MissionRecord {
+  id: number
+  org: Org
+  keyword: string
+  address: string
+  success: boolean
+  createdAt: string
+  firstArrivalAt?: string
+  finishedAt: string
+  credits: number
+}
+
+export interface RecordUnit {
+  vehicleId: number
+  callsign: string
+  typeId: number
+  /** Besitzer, wenn es ein anderer Spieler ist. */
+  owner?: string
+  alarmedAt: string
+  departedAt?: string
+  arrivedAt?: string
+  releasedAt?: string
+  transported: boolean
+}
+
+export interface MissionRecordDetail {
+  mission: MissionRecord
+  /** Zählt für die Hilfsfrist, Großlagen nicht. */
+  measured: boolean
+  limitMinutes: number
+  startedAt?: string
+  patients: number
+  prisoners: number
+  units: RecordUnit[]
+  reports: { id: number; author?: string; text: string; createdAt: string }[]
+}
+
 export interface VehicleMission {
   missionId: number
   keyword: string
@@ -859,6 +899,8 @@ export interface Vehicle {
   refits?: Partial<Record<RefitKind, number>>
   /** So lange wird es gerade umgerüstet. */
   refitUntil?: string
+  /** Was es nach einem Einsatz auf der Wache nachholt. Ohne `until` ist es noch nicht zurück. */
+  restock?: { work: RestockWork[]; until?: string }
   /** Ab dann steht sein Behandlungsplatz an der Einsatzstelle. */
   postAt?: string
   /** Bringt Leute zu einem Lehrgang, wartet dort oder fährt sie heim, die ganze Zeit im Status 6. */

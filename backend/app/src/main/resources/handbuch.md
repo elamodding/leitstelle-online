@@ -35,8 +35,14 @@ Einsätze entstehen im Umkreis von {missions.radiusMeters} Metern um deine Wache
 ## Welche Einsätze kann ich schaffen? Mögliche Einsätze, was fehlt mir | Einsätze | Welche Einsätze kann ich schaffen?
 Unter „Planung“, „Mögliche Einsätze“ steht jeder Einsatz mit dem, was du dafür brauchst und was dir noch fehlt. Es gibt die Reiter „Schon möglich“, „Fast geschafft“ und „Alle“ und eine Suche.
 
+## Einsatzbericht, Zeitstrahl, Ablauf eines beendeten Einsatzes, Hilfsfrist nachsehen | Einsätze | Einsatzberichte
+Unter „Planung“, „Einsatzberichte“ steht jeder beendete Einsatz, an dem du beteiligt warst, mit seinem Ablauf: Eingang, Alarm, Ausrücken, Eintreffen, Nachforderungen und Ende. Du siehst auch, ob die Hilfsfrist eingehalten wurde und was du verdient hast. Dorthin führen auch der Knopf „Bericht“ in der Meldung am Ende eines Einsatzes und „Letzte Einsätze“ beim Fahrzeug.
+
+## Fahrzeug steht nach dem Einsatz auf Status 6: Wasser auffüllen, Schläuche, Atemschutz, Desinfektion | Wachen und Fahrzeuge | Einsatzbereitschaft nach dem Einsatz
+Nach größeren Bränden füllen Löschfahrzeuge auf der Wache Wasser auf ({restock.waterMinutes} Min.) und tauschen Schläuche ({restock.hoseMinutes} Min.). War Atemschutz nötig, kommen neue Atemschutzgeräte an Bord ({restock.breathingMinutes} Min.). Nach einem ansteckenden Patienten wird das Fahrzeug desinfiziert ({restock.disinfectionMinutes} Min.). So lange steht es auf Status 6, danach ist es von selbst wieder bereit. Auf dem Heimweg lässt es sich trotzdem alarmieren. Ein FTZ mit Schlauch- oder Atemschutzwerkstatt in der Umgebung oder ein eigener GW-Atemschutz macht es schneller.
+
 ## Was bedeuten die Statuszahlen? FMS, Status 1 bis 8 | Einsätze | Was bedeuten die Statuszahlen?
-Status 1: frei und über Funk erreichbar. Status 2: einsatzbereit auf der Wache. Status 3: auf der Fahrt zum Einsatz. Status 4: am Einsatzort. Status 5: Sprechwunsch, das Fahrzeug braucht eine Antwort von dir. Status 6: außer Dienst oder nicht besetzt. Status 7: Patient oder Gefangener an Bord. Status 8: am Krankenhaus oder an der Zelle.
+Status 1: frei und über Funk erreichbar. Status 2: einsatzbereit auf der Wache. Status 3: auf der Fahrt zum Einsatz. Status 4: am Einsatzort. Status 5: Sprechwunsch, das Fahrzeug braucht eine Antwort von dir. Status 6: außer Dienst, nicht besetzt oder wird gerade nach einem Einsatz aufgefüllt oder desinfiziert. Status 7: Patient oder Gefangener an Bord. Status 8: am Krankenhaus oder an der Zelle.
 
 ## Sprechwunsch, Status 5, Funk, Lagemeldung | Einsätze | Sprechwunsch und Funk
 Bei Status 5 will das Fahrzeug mit dir sprechen. Öffne im Fenster „Funk“ den Sprechwunsch: Bei einem Transport wählst du das Krankenhaus oder die Zellen, bei einer Lagemeldung hörst du zu und bestätigst. Mit einem Leitstellengebäude übernehmen Disponenten einen Teil. Im Verbund darf auch die Leitung für dich antworten, wenn du das in den Einstellungen erlaubst.

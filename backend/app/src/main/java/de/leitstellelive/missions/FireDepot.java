@@ -7,6 +7,7 @@ import de.leitstellelive.content.Catalog.BuildingType;
 import de.leitstellelive.content.Catalog.Care;
 import de.leitstellelive.core.GameSettings;
 import de.leitstellelive.missions.MissionRepository.Mission;
+import de.leitstellelive.routing.LatLon;
 import java.util.List;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
@@ -41,12 +42,17 @@ class FireDepot {
 
     private long percent(Mission mission, Care care, String setting) {
         long percent = mission.global() || !mission.org().equals(ORG) ? 0 : settings.getLong(setting);
+        return percent > 0 && near(mission.userId(), mission.position(), care) ? percent : 0;
+    }
+
+    /** Gibt es im Umkreis ein eigenes Zentrum mit dieser Werkstatt? */
+    boolean near(long userId, LatLon position, Care care) {
         double radius = settings.getDouble("ftz.radiusKm") * 1000;
         List<Long> types = catalog.buildingTypes().stream().filter(t -> t.extensions().stream().anyMatch(e -> e.care() == care)).map(BuildingType::id).toList();
-        return percent > 0 && !types.isEmpty() && db.sql("SELECT id FROM buildings WHERE user_id = :user AND type_id IN (:types) "
+        return !types.isEmpty() && db.sql("SELECT id FROM buildings WHERE user_id = :user AND type_id IN (:types) "
                         + "AND ST_DWithin(geom, ST_SetSRID(ST_MakePoint(:lon, :lat), 4326)::geography, :radius)")
-                .param("user", mission.userId()).param("types", types).param("lat", mission.position().lat()).param("lon", mission.position().lon()).param("radius", radius)
-                .query(Long.class).list().stream().flatMap(id -> buildings.find(id).stream()).anyMatch(b -> offers(b, care)) ? percent : 0;
+                .param("user", userId).param("types", types).param("lat", position.lat()).param("lon", position.lon()).param("radius", radius)
+                .query(Long.class).list().stream().flatMap(id -> buildings.find(id).stream()).anyMatch(b -> offers(b, care));
     }
 
     private boolean offers(Building building, Care care) {

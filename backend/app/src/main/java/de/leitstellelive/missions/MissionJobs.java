@@ -42,10 +42,12 @@ final class MissionJobs {
         private final ApplicationEventPublisher events;
         private final ContainerService containers;
         private final TransactionTemplate tx;
+        private final Restocking restocking;
 
         VehicleArrivalHandler(VehicleRepository vehicles, VehicleService service, BuildingService buildings, StagingAreas staging, MissionService missions,
                               TransportService transports, PersonnelService personnel, CourseService courses, RefitService refits, StaffMoves staffMoves,
-                              ContainerService containers, ApplicationEventPublisher events, TransactionTemplate tx) {
+                              ContainerService containers, ApplicationEventPublisher events, TransactionTemplate tx, Restocking restocking) {
+            this.restocking = restocking;
             this.vehicles = vehicles;
             this.service = service;
             this.buildings = buildings;
@@ -94,6 +96,7 @@ final class MissionJobs {
                         : buildings.find(vehicle.buildingId()).orElseThrow().position();
                 tx.executeWithoutResult(status -> {
                     vehicles.update(vehicle, 2, null, home, null, null, null);
+                    restocking.begin(vehicleId);
                     personnel.refresh(vehicleId);
                     events.publishEvent(new VehicleChanged(vehicle.userId(), vehicleId));
                 });

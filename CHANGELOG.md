@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.136.0
+
+Nach einem großen Brand oder einem ansteckenden Patienten macht sich dein Fahrzeug erst wieder einsatzbereit, und zu jedem beendeten Einsatz gibt es jetzt einen Bericht mit dem ganzen Ablauf.
+
+Stand 2027-01-01.
+
+### Für Spieler
+
+- **Wieder einsatzbereit machen nach einem Brand:** Kommt ein Löschfahrzeug von einem größeren Brand zurück, füllt es auf der Wache Wasser auf und tauscht die benutzten Schläuche. War die Mannschaft unter Atemschutz im Einsatz, kommen auch frische Atemschutzgeräte an Bord. So lange steht das Fahrzeug auf Status 6, zusammen meist 3 bis 5 Minuten. Das gilt auch für andere größere Feuerwehreinsätze, bei denen Atemschutz nötig war
+- **Kleine Einsätze kosten keine Zeit:** Nach einem Mülleimerbrand oder einer Ölspur ist dein Fahrzeug sofort wieder bereit. Auch auf dem Heimweg kannst du es wie bisher zum nächsten Einsatz schicken. Was noch zu tun ist, holt es danach auf der Wache nach
+- **So geht es schneller:** Ein Feuerwehrtechnisches Zentrum mit Schlauchwerkstatt oder Atemschutzwerkstatt in der Umgebung halbiert die jeweilige Zeit. Für die Atemschutzgeräte reicht auch ein eigener GW-Atemschutz, der einsatzbereit auf einer Wache in der Nähe steht
+- **Desinfektion nach ansteckenden Patienten:** Hat dein Rettungswagen jemanden mit einer ansteckenden Krankheit gefahren, wird er auf der Wache 4 Minuten lang desinfiziert. Ob ein Patient ansteckend ist, liest du im Befund
+- **Immer sichtbar, was gerade passiert:** Auf der Wache und beim Fahrzeug steht, woran gearbeitet wird und bis wann. Ist das Fahrzeug noch unterwegs, siehst du beim Fahrzeug schon, was nach der Rückkehr ansteht
+- **Einsatzberichte:** Zu jedem beendeten Einsatz gibt es jetzt einen Zeitstrahl: Eingang, Alarm, Ausrücken, Eintreffen, Beginn der Arbeit, Nachforderungen, Abfahrten und Ende. Du siehst, ob die Hilfsfrist eingehalten wurde, was du verdient hast und wie lange jedes Fahrzeug gebraucht hat. Auch bei Einsätzen anderer, an denen deine Fahrzeuge beteiligt waren, kannst du nachlesen, wie es lief
+- **Hier findest du die Berichte:** Links unter „Planung“ → „Einsatzberichte“, mit dem Knopf „Bericht“ in der Meldung am Ende eines Einsatzes und beim Fahrzeug unter „Letzte Einsätze“. Bei älteren Einsätzen fehlt die Uhrzeit des Ausrückens
+- **Drei neue Einsätze für den Rettungsdienst:** ein Mann mit Grippe und über 40 Grad Fieber, ein Magen-Darm-Infekt im Pflegeheim mit zwei Patienten und eine Studentin mit Verdacht auf Hirnhautentzündung. Grippe, Magen-Darm-Infekt, Hirnhautentzündung und resistente Keime haben eigene Befunde und einen eigenen Weg durch deine Klinik
+
 ## 0.135.1
 
 Eine neue Leitstelle ist jetzt sofort für die Wachen in ihrer Nähe zuständig, und das Team bekommt auf Discord eigene Sprachkanäle.
