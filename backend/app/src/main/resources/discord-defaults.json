@@ -93,6 +93,7 @@
       "VOICE_MOVE_OTHERS"
     ]
   },
+  "rightRoles": true,
   "look": {
     "on": true,
     "name": "",
@@ -147,6 +148,7 @@
   "roleNames": {
     "bot": "🤖 Leitstellen-Bot #E3141B",
     "sep:team": "━━━━ 👑 TEAM ━━━━ #2B2D31",
+    "sep:rights": "━━━━ 🔐 RECHTE ━━━━ #2B2D31",
     "sep:game": "━━━━ 🚨 LEITSTELLE ━━━━ #2B2D31",
     "linked": "🔗 Verknüpft #B0BEC5",
     "unlinked": "🔓 Nicht verknüpft #78909C",

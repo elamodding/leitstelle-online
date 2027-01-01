@@ -2739,7 +2739,7 @@ Nur der Owner. Die Aufträge (`POST /server/…`) verhalten sich wie die unter [
 | `DELETE /speech` | abschalten und Schlüssel löschen |
 | `DELETE /speech/clips` | gespeicherte Aufnahmen löschen |
 | `POST /ai/test` | `{ "text" }`, Antwort `{ "at", "rating": { "strength", "reason", "source", "questions" } }` oder `{ "at", "error" }` |
-| `GET /discord` | `bot`, `login` (`secret` hinterlegt, `redirect` für das Entwicklerportal), `options`, `defaults`, `rights` (vergebbare Rechte: `key`, `label`, `team`), `tickets` (offene) |
+| `GET /discord` | `bot`, `login` (`secret` hinterlegt, `redirect` für das Entwicklerportal), `options`, `defaults`, `rights` (vergebbare Rechte: `key`, `label`, `team`), `grants` (Namen der Rollen für einzelne Rechte, `options.rightRoles` legt sie an), `tickets` (offene) |
 | `PUT /discord/token` | `{ "token" }`: prüft den Token bei Discord, speichert ihn und verbindet den Bot |
 | `PUT /discord/secret` | `{ "secret" }`: Client-Secret für das Verknüpfen mit einem Klick, leer schaltet es ab. Falsche Form: 400, ohne Bot: 409. Es wird nie zurückgegeben |
 | `DELETE /discord` | Bot abschalten und Token löschen, die Einstellungen bleiben |

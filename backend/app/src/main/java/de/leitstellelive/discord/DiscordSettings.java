@@ -119,11 +119,12 @@ public class DiscordSettings {
      * @param categoryStyle Muster für die Namen der Bereiche, {@code {name}} ist der Name
      * @param roleNames Namen und Farben der festen Rollen, geschrieben wie {@code roles}, siehe {@link DiscordSetup#OWN_ROLES}
      * @param rights  Rechte für {@code everyone} und die Rollen des Teams, siehe {@link DiscordRights}
+     * @param rightRoles je Recht eine eigene Rolle anlegen, siehe {@link DiscordGrants}
      */
     public record Options(boolean tickets, int maxOpen, List<Topic> topics, boolean news, boolean releases, boolean events, boolean globals, boolean ads, boolean signups, boolean feedback, boolean moderation, boolean team,
                           List<String> roles, String layout, String welcome, String rules, String roleText,
                           String ticketIntro, String ticketReply, String color, boolean images, String categoryStyle,
-                          Map<String, String> roleNames, Map<String, List<String>> rights, Look look, Link link, Join join, Guard guard,
+                          Map<String, String> roleNames, Map<String, List<String>> rights, boolean rightRoles, Look look, Link link, Join join, Guard guard,
                           TikTok tiktok, Instagram instagram, DiscordLife life, Alliances alliances, String gameUrl) {
 
         int rgb() {

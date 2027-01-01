@@ -2,6 +2,15 @@
 
 Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 
+## 0.149.0
+
+- **Rollen für einzelne Rechte:** Der Bot legt nach dem Update von selbst 34 Rollen und die Überschrift „RECHTE“ an, je Abgleich höchstens zehn. Niemand bekommt sie automatisch
+- **Vorsicht bei zwei Rollen:** „Alle Rechte“ ist der volle Administrator, und mit „Rollen verwalten“ kann jemand alle darunter vergeben
+- **Platz:** Discord erlaubt 250 Rollen je Server. Ab 235 legt der Bot keine weiteren für Rechte und Verbünde an
+- **Rechte des Bots:** Er kann nur vergeben, was er selbst hat. Als Administrator hat er alles, sonst fehlen einzelne Rollen
+- **Abschalten:** Im Admin-Bereich bei Discord unter „Rollen und Rechte“
+- Eine Datenbankmigration gibt es nicht
+
 ## 0.148.0
 
 - **Emojis und Sticker für Discord:** Der Bot lädt 250 Emojis (200 feste, 50 bewegte) und 29 Sticker selbst hoch. Für alle braucht der Server Boost-Stufe 3, sonst kommen nur so viele, wie Plätze frei sind. Discord bremst das Hochladen, es kann einige Stunden dauern. Es läuft im Hintergrund, Tickets und Rollen warten nicht darauf

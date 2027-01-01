@@ -12,6 +12,7 @@ import net.dv8tion.jda.api.Permission;
 /**
  * Rechte, die das Team im Admin-Bereich vergeben kann. „Administrator“ und das Verwalten von Rollen, Kanälen und Server fehlen mit
  * Absicht: Wer sie bekommt, könnte sich alles andere selbst nehmen.
+ * Dafür gibt es {@link DiscordGrants}, Rollen, die jemand mit Absicht von Hand vergibt.
  */
 public final class DiscordRights {
 

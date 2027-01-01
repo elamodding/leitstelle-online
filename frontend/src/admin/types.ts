@@ -1160,6 +1160,8 @@ export interface DiscordOptions {
   roleNames: Record<string, string>
   /** Rechte für everyone, support, mod und lead. */
   rights: Record<string, string[]>
+  /** Je Recht eine eigene Rolle anlegen. */
+  rightRoles: boolean
   look: {
     on: boolean; name: string; description: string; icon: boolean; banner: boolean; verification: string; notifications: string
     filter: string; afkMinutes: number; botName: string; botText: string; activity: string
@@ -1321,6 +1323,8 @@ export interface DiscordState {
   defaults: DiscordOptions
   /** Vergebbare Rechte, team nur für Rollen des Teams. */
   rights: { key: string; label: string; team: boolean }[]
+  /** Namen der Rollen für einzelne Rechte. */
+  grants: string[]
   tickets: {
     id: number
     guildId: string

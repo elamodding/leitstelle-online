@@ -5,6 +5,7 @@ import de.leitstellelive.discord.DiscordInstagram;
 import de.leitstellelive.discord.DiscordGiveaways;
 import org.springframework.web.bind.annotation.PathVariable;
 import de.leitstellelive.discord.DiscordQuestions;
+import de.leitstellelive.discord.DiscordGrants;
 import de.leitstellelive.discord.DiscordRights;
 import de.leitstellelive.discord.DiscordModeration;
 import de.leitstellelive.discord.DiscordLinks;
@@ -40,9 +41,10 @@ import org.springframework.web.bind.annotation.RestController;
 @Requires
 class DiscordController {
 
-    /** @param rights vergebbare Rechte mit ihren deutschen Namen */
+    /** @param rights vergebbare Rechte mit ihren deutschen Namen
+     *  @param grants Namen der Rollen für einzelne Rechte */
     record State(DiscordBot.State bot, DiscordLogin.State login, DiscordSettings.Options options, DiscordSettings.Options defaults,
-                 List<DiscordTickets.Ticket> tickets, List<DiscordRights.Right> rights) {
+                 List<DiscordTickets.Ticket> tickets, List<DiscordRights.Right> rights, List<String> grants) {
     }
 
     record TrialRequest(String question) {
@@ -121,7 +123,7 @@ class DiscordController {
 
     @GetMapping
     State state() {
-        return new State(bot.state(), login.state(), settings.options(), settings.defaults(), tickets.open(), DiscordRights.all());
+        return new State(bot.state(), login.state(), settings.options(), settings.defaults(), tickets.open(), DiscordRights.all(), DiscordGrants.names());
     }
 
     /** Prüft den Token bei Discord, speichert ihn und verbindet den Bot. */

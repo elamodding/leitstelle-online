@@ -656,7 +656,7 @@ class DiscordTest extends AdminFixtures {
         connect();
         assertThat(refusedRebuild()).contains("nichts gelöscht", "verborgen", "Administrator");
         discord.channels.remove("270000000000000002");
-        discord.roles.put("260000000000000001", foreignRole("260000000000000001", "Chef").put("position", 95));
+        discord.roles.put("260000000000000001", foreignRole("260000000000000001", "Chef").put("position", 205));
         reconnect();
         assertThat(refusedRebuild()).contains("nichts gelöscht", "Chef", "ganz nach oben");
         discord.community = true;
@@ -1934,7 +1934,7 @@ class DiscordTest extends AdminFixtures {
         ((ObjectNode) options.get("roleNames")).put("ping:news", "N".repeat(95));
         ok(owner.send("PUT", PATH + "/options", options, true));
         // Erst jetzt, sonst sortiert der Bot im Hintergrund nach der Einrichtung noch darüber.
-        discord.role("Verknüpft").put("position", 80);
+        discord.role("Verknüpft").put("position", 190);
         reconnect();
 
         build("STYLE");
@@ -1982,7 +1982,7 @@ class DiscordTest extends AdminFixtures {
         assertThat(options.get("maxOpen").asInt()).isEqualTo(4);
         assertThat(options.get("guard").get("strikes").asInt()).isEqualTo(9);
         assertThat(options.get("guard").get("messages").asInt()).isEqualTo(6);
-        assertThat(options.get("roleNames")).hasSize(16);
+        assertThat(options.get("roleNames")).hasSize(17);
         assertThat(options.get("life").get("quiz").get("questions")).isNotEmpty();
         ObjectNode incomplete = options.deepCopy();
         incomplete.remove("link");
@@ -2610,7 +2610,10 @@ class DiscordTest extends AdminFixtures {
         String crest = roleId("Leitstellen-Bot");
         assertThat(discord.role("Leitstellen-Bot").get("permissions").asLong()).isEqualTo(8);
         eventually().untilAsserted(() -> assertThat(discord.memberRoles.get(FakeDiscord.BOT)).containsExactly(crest));
-        assertThat(discord.roles.values()).filteredOn(r -> !r.get("id").asText().equals(crest))
+        // „Alle Rechte“ gibt es als Rolle, aber der Bot gibt sie niemandem.
+        String all = object("right:ADMINISTRATOR");
+        assertThat(discord.memberRoles.values()).noneMatch(roles -> roles.contains(all));
+        assertThat(discord.roles.values()).filteredOn(r -> !r.get("id").asText().equals(crest) && !r.get("id").asText().equals(all))
                 .allMatch(r -> (r.path("permissions").asLong() & 8) == 0);
 
         discord.join(LENA);
@@ -2680,6 +2683,76 @@ class DiscordTest extends AdminFixtures {
     private void fill(String room, String form, String field, String value) throws Exception {
         discord.interact(5, LENA, List.of(), room, "{\"custom_id\": \"" + form + "\", \"components\": [{\"type\": 18, \"id\": 1, \"component\": "
                 + "{\"type\": 4, \"id\": 2, \"custom_id\": \"" + field + "\", \"value\": \"" + value + "\"}}]}");
+    }
+
+    @Test
+    void everyRightHasItsOwnRoleBetweenTheTeamAndThePlayers() throws Exception {
+        discord.roles.put("260000000000000001", foreignRole("260000000000000001", "🔨 Bannen"));
+        discord.botPermissions = ~0L >>> 10;
+        connect();
+        setup();
+        minute();
+        assertThat(db.sql("SELECT count(*) FROM discord_objects WHERE key LIKE 'right:%'").query(Integer.class).single())
+                .isEqualTo(state().get("grants").size());
+        assertThat(discord.roles.get(object("right:BAN_MEMBERS")).get("permissions").asLong()).isEqualTo(1L << 2);
+        assertThat(discord.roles.get(object("right:ADMINISTRATOR")).get("permissions").asLong()).isEqualTo(1L << 3);
+        // Wer schon eine gleichnamige Rolle hatte, bekommt das Recht nicht ungefragt.
+        assertThat(object("right:BAN_MEMBERS")).isNotEqualTo("260000000000000001");
+        assertThat(discord.roles.get("260000000000000001").get("permissions").asLong()).isZero();
+        // „Alle Rechte“ steht über „Rollen verwalten“, alles zusammen unter dem niedrigsten Teamrang und über den Spielern.
+        int lowest = db.sql("SELECT key FROM discord_objects WHERE key LIKE 'team:%'").query(String.class).list().stream().mapToInt(this::position).min().orElseThrow();
+        assertThat(List.of(lowest, position("sep:rights"), position("right:ADMINISTRATOR"), position("right:MANAGE_ROLES"), position("right:BAN_MEMBERS"),
+                position("sep:game"))).isSortedAccordingTo(java.util.Comparator.reverseOrder()).doesNotHaveDuplicates();
+
+        // Die Überschrift trägt nur, wer eine der Rollen hat.
+        assertThat(discord.memberRoles.getOrDefault(LENA, List.of())).doesNotContain(object("sep:rights"));
+        discord.setRoles(LENA, List.of(object("right:BAN_MEMBERS")));
+        eventually().until(() -> discord.memberRoles.get(LENA).contains(object("sep:rights")));
+        assertThat(discord.memberRoles.get(LENA)).contains(object("right:BAN_MEMBERS"));
+
+        // Was das Team ändert oder löscht, bleibt so, bis jemand die Gestaltung anwendet.
+        String kick = object("right:KICK_MEMBERS");
+        discord.removeRole(kick);
+        String mute = object("right:MODERATE_MEMBERS");
+        discord.roles.get(mute).put("permissions", "0");
+        reconnect();
+        minute();
+        assertThat(object("right:KICK_MEMBERS")).isEqualTo(kick);
+        assertThat(discord.roles.get(mute).get("permissions").asLong()).isZero();
+        build("STYLE");
+        eventually().until(() -> db.sql("SELECT count(*) FROM discord_objects WHERE key = 'right:KICK_MEMBERS' AND discord_id::text <> :old")
+                .param("old", kick).query(Integer.class).single() == 1);
+        assertThat(discord.roles.get(object("right:KICK_MEMBERS")).get("permissions").asLong()).isEqualTo(1L << 1);
+        assertThat(discord.roles.get(mute).get("permissions").asLong()).isEqualTo(1L << 40);
+
+        // Nach einem Hard-Reset findet der Bot seine Rollen wieder, statt sie doppelt anzulegen.
+        int roles = discord.roles.size();
+        String ban = object("right:BAN_MEMBERS");
+        db.sql("DELETE FROM discord_objects WHERE key LIKE 'right:%' OR key = 'sep:rights'").update();
+        reconnect();
+        minute();
+        assertThat(object("right:BAN_MEMBERS")).isEqualTo(ban);
+        assertThat(discord.roles).hasSize(roles);
+
+        // Abgeschaltet behalten sie ihren Platz über den Spielern.
+        ObjectNode options = state().get("options").deepCopy();
+        options.put("rightRoles", false);
+        ok(owner.send("PUT", PATH + "/options", options, true));
+        build("STYLE");
+        assertThat(discord.roles).hasSize(roles);
+        assertThat(position("right:BAN_MEMBERS")).isGreaterThan(position("sep:game"));
+    }
+
+    @Test
+    void withoutTheSwitchThereAreNoRolesForSingleRights() {
+        connect();
+        ObjectNode options = state().get("options").deepCopy();
+        options.put("rightRoles", false);
+        ok(owner.send("PUT", PATH + "/options", options, true));
+        setup();
+        minute();
+        assertThat(db.sql("SELECT count(*) FROM discord_objects WHERE key LIKE 'right:%' OR key = 'sep:rights'").query(Integer.class).single()).isZero();
+        assertThat(discord.role("Supporter").get("permissions").asLong()).as("Teamränge gibt es trotzdem").isNotZero();
     }
 
     @Test

@@ -785,7 +785,7 @@ final class FakeDiscord implements AutoCloseable {
         all.add(mapper.readTree("{\"id\": \"" + id + "\", \"name\": \"@everyone\", \"permissions\": \"1024\", \"position\": 0, "
                 + "\"color\": 0, \"colors\": {\"primary_color\": 0}, \"hoist\": false, \"managed\": false, \"mentionable\": false}"));
         all.add(mapper.readTree("{\"id\": \"250000000000000001\", \"name\": \"Funkbot\", \"permissions\": \"" + botPermissions
-                + "\", \"position\": 90, \"color\": 0, \"colors\": {\"primary_color\": 0}, \"hoist\": false, \"managed\": true, \"mentionable\": false}"));
+                + "\", \"position\": 200, \"color\": 0, \"colors\": {\"primary_color\": 0}, \"hoist\": false, \"managed\": true, \"mentionable\": false}"));
         guild.set("roles", mapper.valueToTree(all));
         guild.set("channels", mapper.valueToTree(channels));
         guild.set("threads", id.equals(GUILD) ? mapper.valueToTree(threads.values().stream().filter(t -> !t.at("/thread_metadata/archived").asBoolean()).toList())

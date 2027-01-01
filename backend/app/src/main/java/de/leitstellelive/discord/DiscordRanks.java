@@ -13,6 +13,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.OptionalLong;
 import java.util.Set;
+import net.dv8tion.jda.api.Permission;
 import net.dv8tion.jda.api.entities.Guild;
 import net.dv8tion.jda.api.entities.Role;
 import net.dv8tion.jda.api.exceptions.ErrorResponseException;
@@ -43,6 +44,8 @@ class DiscordRanks {
     private final RankService ranks;
     /** Neue Rollen stehen noch unten und sind noch nicht verteilt. */
     private boolean unsorted;
+    /** Neue Rollen für einzelne Rechte stehen noch unten. Der Bot verteilt sie nicht. */
+    private boolean loose;
 
     DiscordRanks(JdbcClient db, DiscordSettings settings, DiscordCrew crew, RankService ranks) {
         this.db = db;
@@ -99,9 +102,18 @@ class DiscordRanks {
         if (section == null || !guild.getSelfMember().canInteract(section)) {
             return true;
         }
+        int changes = 0;
+        try {
+            changes = grants(guild);
+        } catch (RuntimeException e) {
+            // Die Ränge warten nicht darauf.
+            log.warn("Rollen für einzelne Rechte auf Discord nicht angelegt: {}", e.getMessage());
+        }
+        if (changes > BATCH) {
+            return false;
+        }
         Map<String, Pick> wanted = team();
         wanted.putAll(players());
-        int changes = 0;
         for (Map.Entry<String, Pick> e : wanted.entrySet()) {
             Role role = known(guild, e.getKey(), e.getValue());
             Pick look = e.getValue();
@@ -124,8 +136,8 @@ class DiscordRanks {
             }
         }
         cleanUp(guild, wanted.keySet());
-        if (unsorted || !sorted(guild)) {
-            arrange(guild, wanted);
+        if (unsorted || loose || sunk(guild, section) || !sorted(guild)) {
+            loose = !arrange(guild, wanted);
         }
         crew.sync(guild);
         if (unsorted) {
@@ -134,6 +146,49 @@ class DiscordRanks {
             unsorted = false;
         }
         return true;
+    }
+
+    /**
+     * Legt die Rollen für einzelne Rechte an. Was das Team daran in Discord ändert oder löscht, bleibt so bis zu „Gestaltung und Rechte
+     * anwenden“. Eine gleichnamige Rolle ohne das Recht übernimmt der Bot nie, ihre Träger bekämen es sonst ungefragt.
+     *
+     * @return Zahl der Änderungen, über {@link #BATCH}, wenn noch welche fehlen
+     */
+    private int grants(Guild guild) {
+        if (!settings.options().rightRoles()) {
+            return 0;
+        }
+        long id = guild.getIdLong();
+        Map<String, Long> known = settings.objects(id, "");
+        int changes = 0;
+        if (!known.containsKey(DiscordGrants.HEAD)) {
+            Pick look = settings.options().role(DiscordGrants.HEAD);
+            changes++;
+            if (known(guild, DiscordGrants.HEAD, look) == null) {
+                settings.remember(id, DiscordGrants.HEAD, guild.createRole().setName(look.name()).setColor(look.color()).setHoisted(false)
+                        .setPermissions(Set.of()).complete().getIdLong());
+            }
+            loose = true;
+        }
+        for (Map.Entry<String, Permission> e : DiscordGrants.all().entrySet()) {
+            // Mehr, als er selbst darf, kann der Bot nicht vergeben.
+            if (known.containsKey(e.getKey()) || guild.getRoles().size() >= DiscordAlliances.MAX_ROLES || !guild.getSelfMember().hasPermission(e.getValue())) {
+                continue;
+            }
+            if (++changes > BATCH) {
+                return changes;
+            }
+            loose = true;
+            Role found = DiscordGrants.find(guild, e.getKey());
+            if (found != null) {
+                settings.remember(id, e.getKey(), found.getIdLong());
+                continue;
+            }
+            Pick look = DiscordGrants.look(e.getKey());
+            settings.remember(id, e.getKey(), guild.createRole().setName(look.name()).setColor(look.color()).setHoisted(false)
+                    .setPermissions(e.getValue()).complete().getIdLong());
+        }
+        return changes;
     }
 
     /** Nach einem Hard-Reset kennt der Bot seine Rollen nicht mehr. Eine gleichnamige ohne Rechte übernimmt er, statt sie doppelt anzulegen. Nur Teamränge nie, denn ihre Träger sähen die Räume des Teams. */
@@ -183,6 +238,12 @@ class DiscordRanks {
         }
     }
 
+    /** Steht eine Rolle für ein einzelnes Recht unter den Spielern? Dort wirkt „Bannen“ gegen niemanden. */
+    private boolean sunk(Guild guild, Role section) {
+        return settings.objects(guild.getIdLong(), DiscordGrants.PREFIX).values().stream().map(guild::getRoleById)
+                .anyMatch(r -> r != null && r.getPosition() < section.getPosition());
+    }
+
     private boolean sorted(Guild guild) {
         return sorted(guild, players().keySet()) && sorted(guild, team().keySet());
     }
@@ -197,13 +258,16 @@ class DiscordRanks {
 
     /**
      * Neue Rollen stehen auf Discord ganz unten. Teamränge gehören über die Überschrift „Leitstelle“, denn wer höher steht, kann
-     * dort die Mitglieder darunter moderieren, die Ränge der Spieler unter sie.
+     * dort die Mitglieder darunter moderieren, die Ränge der Spieler unter sie. Die Rollen für einzelne Rechte stehen dazwischen: So
+     * wirkt „Bannen“ gegen Spieler, aber nicht gegen das Team.
      */
-    private void arrange(Guild guild, Map<String, Pick> wanted) {
+    private boolean arrange(Guild guild, Map<String, Pick> wanted) {
         List<Role> movable = guild.getRoles().stream().filter(r -> !r.isPublicRole() && guild.getSelfMember().canInteract(r)).toList();
         Set<Long> ranked = new HashSet<>();
         List<Role> team = pick(guild, wanted.keySet(), TEAM, ranked);
         List<Role> players = pick(guild, wanted.keySet(), PLAYER, ranked);
+        List<Role> grants = pick(guild, List.of(DiscordGrants.HEAD), DiscordGrants.HEAD, ranked);
+        grants.addAll(pick(guild, DiscordGrants.all().keySet(), DiscordGrants.PREFIX, ranked));
         List<Role> order = new ArrayList<>(guild.getRoles().stream().filter(r -> !r.isPublicRole() && !movable.contains(r)).toList());
         long gameHead = settings.object(guild.getIdLong(), "sep:game").orElse(0);
         for (Role role : movable) {
@@ -212,6 +276,7 @@ class DiscordRanks {
             }
             if (role.getIdLong() == gameHead) {
                 order.addAll(team);
+                order.addAll(grants);
                 order.add(role);
                 order.addAll(players);
             } else {
@@ -221,12 +286,14 @@ class DiscordRanks {
         movable.stream().filter(r -> !order.contains(r)).forEach(order::add);
         try {
             DiscordSetup.order(guild, order);
+            return true;
         } catch (RuntimeException e) {
             log.warn("Reihenfolge der Ränge auf Discord nicht geändert: {}", e.getMessage());
+            return false;
         }
     }
 
-    private List<Role> pick(Guild guild, Set<String> keys, String prefix, Set<Long> ranked) {
+    private List<Role> pick(Guild guild, Collection<String> keys, String prefix, Set<Long> ranked) {
         List<Role> result = new ArrayList<>();
         for (String key : keys) {
             Role role = key.startsWith(prefix) ? role(guild, key) : null;

@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.149.0
+
+Auf Discord gibt es jetzt für jedes einzelne Recht eine eigene Rolle.
+
+Stand 2027-01-01.
+
+### Für das Team
+
+- **Rollen für einzelne Rechte:** In der Rollenliste auf Discord steht ein neuer Abschnitt „RECHTE“ mit 34 Rollen, von „Alle Rechte“ über „Bannen“, „Kicken“, „Muten“ und „Nachrichten löschen“ bis „Umfragen starten“. Jede gibt genau ein Recht. So bekommt jemand zum Beispiel nur das Bannen dazu, ohne gleich einen höheren Teamrang zu brauchen. Ihr vergebt sie in Discord direkt am Mitglied, der Bot verteilt sie nicht von selbst
+- **Das Team bleibt geschützt:** Die neuen Rollen stehen unter den Teamrängen und über den Spielern. Wer nur „Bannen“ hat, kann Spieler sperren, aber niemanden aus dem Team
+- **An- und abschalten:** Den Schalter und die Liste aller Rollen findet ihr im Admin-Bereich bei Discord unter „Rollen und Rechte“. Löscht ihr eine Rolle auf Discord, bleibt sie weg, bis jemand „Gestaltung und Rechte anwenden“ startet
+
 ## 0.148.0
 
 Unser Discord bekommt 250 eigene Emojis und 29 Sticker rund um Leitstelle-Live.
