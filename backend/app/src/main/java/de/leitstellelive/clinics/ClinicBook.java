@@ -1,7 +1,8 @@
 package de.leitstellelive.clinics;
 
-import de.leitstellelive.buildings.BuildingService;
 import de.leitstellelive.buildings.BuildingService.Building;
+import de.leitstellelive.buildings.BuildingService;
+import de.leitstellelive.clinics.ClinicDesk.Closure;
 import de.leitstellelive.clinics.ClinicPlan.Step;
 import de.leitstellelive.clinics.ClinicService.Case;
 import de.leitstellelive.clinics.ClinicService.Equipment;
@@ -19,6 +20,7 @@ import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -41,9 +43,11 @@ class ClinicBook {
      * @param shortages Bereiche, vor denen es sich staut
      * @param pending   Einnahmen bis zur nächsten Abrechnung
      * @param trips     unterwegs für diese Klinik
+     * @param closure   {@code null}, solange die Klinik Notfälle annimmt
+     * @param mayClose  darf der Spieler sie ab- und anmelden?
      */
     record Overview(long id, String name, boolean alliance, int rating, int beds, int occupied, int patients, int waiting, List<Station> shortages, long pending,
-                    Instant settleAt, List<Trip> trips) {
+                    Instant settleAt, List<Trip> trips, Closure closure, boolean mayClose) {
     }
 
     /** @param back Rückfahrt ohne Patient */
@@ -62,8 +66,8 @@ class ClinicBook {
                    Instant endsAt, long waited, long credits, List<View> steps, Integer age) {
     }
 
-    /** @param vehicle Rufname des Rettungsmittels */
-    record Incoming(long id, String name, Integer severity, String department, String vehicle, Instant arriveAt, Integer age) {
+    /** @param vehicle Rufname des Rettungsmittels @param room angemeldet und frei gehalten */
+    record Incoming(long id, String name, Integer severity, String department, String vehicle, Instant arriveAt, Integer age, String room) {
     }
 
     record Day(LocalDate day, int rescue, int walkIns, int transfersIn, int transfersOut, int discharged, int operations, int births, long waited, long credits) {
@@ -81,8 +85,10 @@ class ClinicBook {
     private final Json json;
     private final BuildingService buildings;
     private final ClinicService clinics;
+    private final ClinicDesk desk;
 
-    ClinicBook(JdbcClient db, Json json, BuildingService buildings, ClinicService clinics) {
+    ClinicBook(JdbcClient db, Json json, BuildingService buildings, ClinicService clinics, ClinicDesk desk) {
+        this.desk = desk;
         this.db = db;
         this.json = json;
         this.buildings = buildings;
@@ -101,7 +107,9 @@ class ClinicBook {
                 .stream().collect(Collectors.groupingBy(Case::buildingId));
         List<Trip> trips = trips(ids);
         Map<Long, Row> rows = rows(ids);
-        return found.stream().map(b -> overview(b, rows.get(b.id()), cases.getOrDefault(b.id(), List.of()), trips.stream().filter(t -> t.from == b.id() || t.to == b.id() && !t.back).toList(), now)).toList();
+        Map<Long, Closure> closed = desk.closures(ids);
+        Set<Long> closable = desk.closable(userId, found);
+        return found.stream().map(b -> overview(closable.contains(b.id()), closed.get(b.id()), b, rows.get(b.id()), cases.getOrDefault(b.id(), List.of()), trips.stream().filter(t -> t.from == b.id() || t.to == b.id() && !t.back).toList(), now)).toList();
     }
 
     Detail detail(long userId, long buildingId) {
@@ -111,7 +119,7 @@ class ClinicBook {
         Equipment equipment = clinics.equipment(clinic);
         List<Patient> discharged = db.sql("SELECT * FROM clinic_cases WHERE building_id = :id AND state = 'LEFT' ORDER BY ends_at DESC, id DESC LIMIT :limit")
                 .param("id", buildingId).param("limit", DISCHARGED).query(clinics::map).list().stream().map(ClinicBook::patient).toList();
-        return new Detail(overview(clinic, rows(List.of(buildingId)).get(buildingId), cases, trips(List.of(buildingId)).stream().filter(t -> t.from == buildingId || !t.back).toList(), now), equipment.ambulances(), equipment.speed(),
+        return new Detail(overview(!desk.closable(userId, List.of(clinic)).isEmpty(), desk.closures(List.of(buildingId)).get(buildingId), clinic, rows(List.of(buildingId)).get(buildingId), cases, trips(List.of(buildingId)).stream().filter(t -> t.from == buildingId || !t.back).toList(), now), equipment.ambulances(), equipment.speed(),
                 equipment.walkIns(), rooms(equipment, cases, now), incoming(buildingId), cases.stream().map(ClinicBook::patient).toList(), discharged, days(buildingId),
                 counted("diagnosis", "", buildingId), counted("department", " AND NOT suitable", buildingId));
     }
@@ -132,11 +140,11 @@ class ClinicBook {
         return result;
     }
 
-    private Overview overview(Building b, Row known, List<Case> cases, List<Trip> trips, Instant now) {
+    private Overview overview(boolean mayClose, Closure closure, Building b, Row known, List<Case> cases, List<Trip> trips, Instant now) {
         Row row = known == null ? new Row(70, 0, null) : known;
         List<Room> rooms = rooms(clinics.equipment(b), cases, now);
         return new Overview(b.id(), b.name(), b.allianceId() != null, (int) Math.round(row.rating), b.beds(), b.occupied(), cases.size(), rooms.stream().mapToInt(Room::waiting).sum(),
-                rooms.stream().filter(r -> r.waiting >= QUEUE && r.waiting > r.places / 2).map(Room::station).toList(), row.pending, row.settleAt, trips);
+                rooms.stream().filter(r -> r.waiting >= QUEUE && r.waiting > r.places / 2).map(Room::station).toList(), row.pending, row.settleAt, trips, closure, mayClose);
     }
 
     /** Bereiche ohne Plätze fehlen, sie werden von anderen vertreten. */
@@ -181,10 +189,11 @@ class ClinicBook {
 
     private List<Incoming> incoming(long buildingId) {
         return db.sql("""
-                        SELECT p.id, p.name, p.age, p.severity, p.department, v.callsign AS vehicle, v.arrive_at FROM mission_persons p LEFT JOIN vehicles v ON v.id = p.vehicle_id
+                        SELECT p.id, p.name, p.age, p.severity, p.department, p.announced_station, v.callsign AS vehicle, v.arrive_at FROM mission_persons p LEFT JOIN vehicles v ON v.id = p.vehicle_id
                         WHERE p.building_id = :id AND p.state IN ('TRANSPORT', 'HANDOVER') ORDER BY v.arrive_at NULLS FIRST, p.id""").param("id", buildingId)
                 .query((rs, i) -> new Incoming(rs.getLong("id"), rs.getString("name"), rs.getObject("severity", Integer.class), rs.getString("department"), rs.getString("vehicle"),
-                        Sql.instant(rs, "arrive_at"), rs.getObject("age", Integer.class))).list();
+                        Sql.instant(rs, "arrive_at"), rs.getObject("age", Integer.class),
+                        rs.getString("announced_station") == null ? null : Station.valueOf(rs.getString("announced_station")).label())).list();
     }
 
     private List<Day> days(long buildingId) {

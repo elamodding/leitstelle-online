@@ -2,7 +2,7 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useGame } from '@/game'
 import { api } from '@/lib/api'
-import { lastDays, ratingText, roomStates, type RoomState } from '@/lib/clinic'
+import { closedFor, lastDays, ratingText, roomStates, type RoomState } from '@/lib/clinic'
 import { formatDuration, formatNumber } from '@/lib/format'
 import { ageText } from '@/lib/persons'
 import type { ClinicDetail } from '@/lib/types'
@@ -80,6 +80,15 @@ const totals = computed(() => [
 ].filter((t) => t.count))
 const until = (iso?: string) => (iso ? formatDuration(Math.max(0, (new Date(iso).getTime() - game.now) / 1000)) : '')
 const showLeft = ref(false)
+const closed = computed(() => closedFor(overview.value?.closure, game.now))
+const busy = ref(false)
+/** `undefined` meldet die Klinik wieder an. */
+async function setClosure(minutes?: number) {
+  busy.value = true
+  const result = await game.attempt(() => (minutes ? api.closeClinic(props.id, minutes) : api.openClinic(props.id)))
+  if (result) data.value = result
+  busy.value = false
+}
 </script>
 
 <template>
@@ -96,6 +105,16 @@ const showLeft = ref(false)
       <p v-if="extras" class="muted">{{ extras }}</p>
       <ul v-if="advice.length" class="advice"><li v-for="a in advice" :key="a">{{ a }}</li></ul>
 
+      <section v-if="closed || overview.mayClose" class="desk" :class="{ closed }">
+        <h3>Notfälle</h3>
+        <p v-if="closed"><strong>Abgemeldet, noch {{ closed }}</strong><br />{{ overview.closure!.reason }}. Der Rettungsdienst fährt möglichst ein anderes Haus an.</p>
+        <p v-else class="muted">Die Klinik nimmt Notfälle an. Wird es zu voll, kannst du sie eine Zeit lang abmelden. Dann fährt der Rettungsdienst möglichst ein anderes Haus an.</p>
+        <p v-if="overview.mayClose" class="choices">
+          <button v-if="closed" class="btn btn-small btn-primary" :disabled="busy" @click="setClosure()">Wieder anmelden</button>
+          <template v-else><button v-for="m in [30, 60, 120]" :key="m" class="btn btn-small" :disabled="busy" @click="setClosure(m)">{{ m === 30 ? '30 Minuten abmelden' : m === 60 ? '1 Stunde abmelden' : '2 Stunden abmelden' }}</button></template>
+        </p>
+      </section>
+
       <section>
         <h3>Bereiche</h3>
         <ul class="rooms">
@@ -111,7 +130,7 @@ const showLeft = ref(false)
       <section v-if="data.incoming.length">
         <h3>Unterwegs hierher</h3>
         <ul class="list">
-          <li v-for="p in data.incoming" :key="p.id" class="row"><SeverityTag :person="p" /><span class="who"><strong>{{ p.name }}</strong><small>{{ [ageText(p.age), p.vehicle, p.department].filter(Boolean).join(' · ') }}</small></span><span>{{ p.arriveAt ? `noch ${until(p.arriveAt)}` : 'wird übergeben' }}</span></li>
+          <li v-for="p in data.incoming" :key="p.id" class="row"><SeverityTag :person="p" /><span class="who"><strong>{{ p.name }}</strong><small>{{ [ageText(p.age), p.vehicle, p.department, p.room && `${p.room} steht bereit`].filter(Boolean).join(' · ') }}</small></span><span>{{ p.arriveAt ? `noch ${until(p.arriveAt)}` : 'wird übergeben' }}</span></li>
         </ul>
       </section>
       <section v-if="overview.trips.length">
@@ -161,6 +180,9 @@ ul { display: grid; gap: 5px; margin: 0; padding: 0; list-style: none; }
 .track { grid-column: 1 / -1; height: 6px; border-radius: var(--radius); background: var(--hover); overflow: hidden; }
 .track i { display: block; height: 100%; background: #b3aea4; }
 .track .full { background: var(--accent); }
+.desk { padding: 10px 12px; border-left: 3px solid var(--line); background: var(--surface-3); }
+.desk.closed { border-color: var(--brand-red); }
+.choices { display: flex; flex-wrap: wrap; gap: 6px; }
 .row { display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-radius: var(--radius); background: var(--surface-3); }
 .who { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .who small { display: block; color: var(--text-muted); font-size: 12px; }

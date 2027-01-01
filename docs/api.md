@@ -2061,6 +2061,13 @@ Ortsdaten noch eingelesen werden.
 `GET /api/v1/clinics/{id}` liefert dazu Bereiche, Anfahrende, Patienten mit allen Behandlungsschritten, zuletzt Entlassene, die letzten 14 Tage, häufige Diagnosen und fehlende Fachabteilungen. Fremde Häuser:
 404. Wer gerade behandelt wird und wer wartet, berechnet der Browser aus `start` und `end` der Schritte.
 
+`PUT /api/v1/clinics/{id}/closure` `{ "minutes" }` (30, 60 oder 120) meldet die Klinik für neue Notfälle ab, `DELETE` wieder an. Beides antwortet wie die Abfrage einer Klinik. `overview.closure` nennt Ende (`until`)
+und Grund (`reason`), `overview.mayClose`, ob der Spieler das darf. 400 bei anderen Minuten, 403 ohne das Recht im Verbund, 404 bei fremden Häusern, 409, wenn die Funktion aus ist. `incoming[].room` nennt den Bereich,
+der für einen angemeldeten Patienten frei gehalten wird.
+
+Bei den Zielen eines Sprechwunschs steht `room` (`label`, `free`), also der Bereich, in dem der Patient angemeldet wird, und `closure` wie oben, wenn sich das Haus abgemeldet hat. Dorthin fährt ein Fahrzeug nur mit
+`"forced": true` neben `buildingId`, sonst 409.
+
 ## Wiki
 
 Öffentlich, ohne Anmeldung. Ist das Wiki geschlossen, antwortet alles außer der Übersicht mit 403. Inhalte und Suche kommen aus einem Stand im Speicher, der höchstens eine Minute alt ist.

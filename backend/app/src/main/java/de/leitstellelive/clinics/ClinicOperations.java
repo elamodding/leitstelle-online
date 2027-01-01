@@ -27,6 +27,7 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.LongConsumer;
 import java.util.stream.Stream;
@@ -52,6 +53,11 @@ public class ClinicOperations {
     /** Ab dieser Auslastung nimmt die Klinik nur noch Notfälle auf. */
     static final double FULL = 0.9;
     private static final int MAX_CANDIDATES = 3;
+    /** Der Besitzer oder jemand aus dem Verbund hat seit {@code :since} gespielt. */
+    private static final String PLAYED = """
+            CASE WHEN b.alliance_id IS NULL
+                THEN EXISTS (SELECT 1 FROM users u WHERE u.id = b.user_id AND u.session_owner_id IS NULL AND u.practice_json IS NULL AND u.last_seen > :since)
+                ELSE EXISTS (SELECT 1 FROM alliance_members m JOIN users u ON u.id = m.user_id WHERE m.alliance_id = b.alliance_id AND u.last_seen > :since) END""";
 
     private final JdbcClient db;
     private final Json json;
@@ -67,9 +73,11 @@ public class ClinicOperations {
     private final BoosterService boosters;
     private final MissionService missions;
     private final TransactionTemplate tx;
+    private final ClinicDesk desk;
 
     ClinicOperations(JdbcClient db, Json json, Catalog catalog, GameSettings settings, BuildingService buildings, Memberships memberships, RoutingClient routing, Journeys journeys,
-                     ClinicService clinics, ClinicCases cases, TreasuryService treasury, BoosterService boosters, MissionService missions, TransactionTemplate tx) {
+                     ClinicService clinics, ClinicCases cases, TreasuryService treasury, BoosterService boosters, MissionService missions, TransactionTemplate tx, ClinicDesk desk) {
+        this.desk = desk;
         this.db = db;
         this.json = json;
         this.catalog = catalog;
@@ -108,6 +116,13 @@ public class ClinicOperations {
             db.sql("INSERT INTO clinics (building_id) SELECT b.id FROM buildings b WHERE b.type_id IN (:types) "
                     + "AND NOT EXISTS (SELECT 1 FROM clinics c WHERE c.building_id = b.id) ON CONFLICT DO NOTHING").param("types", types).update();
         }
+        double daily = settings.getDouble("announce.closuresPerDay");
+        if (daily > 0 && desk.enabled()) {
+            // Läuft einmal in der Minute. Betroffen sind nur Spieler, die da sind und ausweichen können.
+            attempt(db.sql("SELECT c.building_id FROM clinics c JOIN buildings b ON b.id = c.building_id WHERE random() < :chance AND (c.closed_until IS NULL OR c.closed_until <= now()) "
+                            + "AND " + PLAYED + " LIMIT :limit")
+                    .param("chance", daily / 1440).param("since", Sql.ts(Sql.now().minus(Duration.ofHours(settings.getLong("clinic.activeHours"))))).param("limit", BATCH).query(Long.class).list(), this::trouble);
+        }
         db.sql("DELETE FROM clinic_cases WHERE state = 'LEFT' AND ends_at < now() - make_interval(days => CAST(:days AS int))")
                 .param("days", settings.getLong("clinic.keepDays")).update();
         db.sql("DELETE FROM clinic_days WHERE day < now() - interval '60 days'").update();
@@ -115,8 +130,25 @@ public class ClinicOperations {
         each("SELECT id FROM clinic_cases c WHERE state = 'TRANSFER' AND NOT EXISTS (SELECT 1 FROM clinic_trips t WHERE t.case_id = c.id) LIMIT :limit", this::stranded);
     }
 
+    /** Die Klinik meldet sich von selbst ab, wenn in der Nähe eine andere des Besitzers weiter annimmt. */
+    public void trouble(long buildingId) {
+        Building clinic = buildings.find(buildingId).filter(b -> !b.unfinished() && b.beds() > 0).orElse(null);
+        if (clinic == null) {
+            return;
+        }
+        List<Building> near = neighbours(clinic).filter(b -> b.beds() > 0 && distance(clinic, b) <= settings.getLong("clinic.transferKm") * 1000.0).toList();
+        if (near.size() > desk.closures(near.stream().map(Building::id).toList()).size()) {
+            tx.executeWithoutResult(t -> buildings.lock(buildingId).ifPresent(b -> desk.close(b, new ClinicDesk.Closure(
+                    Sql.now().plus(Duration.ofMinutes(settings.getLong("announce.closureMinutes"))), ClinicDesk.REASONS.get(ThreadLocalRandom.current().nextInt(ClinicDesk.REASONS.size()))))));
+        }
+    }
+
     private void each(String sql, LongConsumer action) {
-        db.sql(sql).param("limit", BATCH).query(Long.class).list().forEach(id -> {
+        attempt(db.sql(sql).param("limit", BATCH).query(Long.class).list(), action);
+    }
+
+    private static void attempt(List<Long> ids, LongConsumer action) {
+        ids.forEach(id -> {
             try {
                 action.accept(id);
             } catch (RuntimeException e) {
@@ -212,10 +244,7 @@ public class ClinicOperations {
         // Nur solange jemand spielt. Danach geht es weiter, als wäre nichts gewesen, es sammelt sich nichts an.
         db.sql("""
                         SELECT c.building_id FROM clinics c JOIN buildings b ON b.id = c.building_id
-                        WHERE c.next_arrival <= now() AND CASE WHEN b.alliance_id IS NULL
-                            THEN EXISTS (SELECT 1 FROM users u WHERE u.id = b.user_id AND u.session_owner_id IS NULL AND u.practice_json IS NULL AND u.last_seen > :since)
-                            ELSE EXISTS (SELECT 1 FROM alliance_members m JOIN users u ON u.id = m.user_id WHERE m.alliance_id = b.alliance_id AND u.last_seen > :since) END
-                        ORDER BY c.next_arrival LIMIT :limit""")
+                        WHERE c.next_arrival <= now() AND\s""" + PLAYED + " ORDER BY c.next_arrival LIMIT :limit")
                 .param("since", Sql.ts(Sql.now().minus(Duration.ofHours(settings.getLong("clinic.activeHours"))))).param("limit", BATCH).query(Long.class).list().forEach(id -> {
                     try {
                         tx.executeWithoutResult(t -> walkIn(id));
@@ -300,12 +329,18 @@ public class ClinicOperations {
 
     /** Die nächsten Kliniken desselben Besitzers und seines Verbunds mit Fachabteilung und freiem Bett. */
     private List<Building> targets(Building from, Case c) {
+        double reach = settings.getLong("clinic.transferKm") * 1000.0;
+        List<Building> found = neighbours(from).filter(b -> b.departments().contains(c.department()) && hasRoom(b, c) && distance(from, b) <= reach)
+                .sorted(Comparator.comparingDouble(b -> distance(from, b))).toList();
+        Set<Long> closed = desk.closures(found.stream().map(Building::id).toList()).keySet();
+        return found.stream().filter(b -> !closed.contains(b.id())).limit(MAX_CANDIDATES).toList();
+    }
+
+    /** Alle anderen fertigen Gebäude desselben Besitzers und seines Verbunds. */
+    private Stream<Building> neighbours(Building from) {
         Stream<Building> own = from.allianceId() == null ? buildings.ofUser(from.userId()).stream() : Stream.empty();
         Long alliance = from.allianceId() != null ? from.allianceId() : memberships.of(from.userId()).map(Memberships.Membership::allianceId).orElse(null);
-        double reach = settings.getLong("clinic.transferKm") * 1000.0;
-        return Stream.concat(own, alliance == null ? Stream.empty() : buildings.ofAlliance(alliance).stream())
-                .filter(b -> b.id() != from.id() && !b.unfinished() && b.departments().contains(c.department()) && hasRoom(b, c) && distance(from, b) <= reach)
-                .sorted(Comparator.comparingDouble(b -> distance(from, b))).limit(MAX_CANDIDATES).toList();
+        return Stream.concat(own, alliance == null ? Stream.empty() : buildings.ofAlliance(alliance).stream()).filter(b -> b.id() != from.id() && !b.unfinished());
     }
 
     private boolean hasRoom(Building target, Case c) {

@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, onUnmounted, ref, watch } from 'vue'
+import { useClinics } from '@/lists'
 import { useGame } from '@/game'
 import { api, viewedPlayer } from '@/lib/api'
 import { formatDuration, formatNumber } from '@/lib/format'
@@ -13,6 +14,7 @@ import SeverityTag from './SeverityTag.vue'
 const props = defineProps<{ id: number; missionId: number }>()
 const emit = defineEmits<{ close: [] }>()
 const game = useGame()
+const clinics = useClinics()
 const file = ref<PatientFile>()
 const busy = ref(false)
 const chosen = ref<string[]>([])
@@ -51,6 +53,15 @@ async function load() {
 /** Was sich an der Akte ändert, ohne die laufende Zeit. */
 const version = computed(() => person.value && JSON.stringify([person.value.state, person.value.severity, person.value.measures, person.value.course, person.value.targetId, person.value.urgent, person.value.needsDoctor, person.value.vehicleId, onSite.value.length]))
 watch(version, () => person.value && void load(), { immediate: true })
+// Abmeldungen und die Belegung der Bereiche. In einer vollen Klinik ändert sich ständig etwas.
+let timer: ReturnType<typeof setTimeout> | undefined
+watch(() => file.value?.destinations?.map((d) => clinics.changes[d.buildingId]).join(), () => {
+  timer ??= setTimeout(() => {
+    timer = undefined
+    if (person.value && !busy.value) void load()
+  }, 1500)
+})
+onUnmounted(() => clearTimeout(timer))
 // Abtransportiert, vor Ort entlassen oder Einsatz beendet.
 watch(() => !person.value || !isAtScene(person.value), (gone) => gone && emit('close'), { immediate: true })
 

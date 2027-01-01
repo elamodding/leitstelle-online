@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useGame } from '@/game'
-import { ratingText } from '@/lib/clinic'
+import { closedFor, ratingText } from '@/lib/clinic'
 import { formatDuration, formatNumber } from '@/lib/format'
 import type { ClinicOverview } from '@/lib/types'
 import { useClinics } from '@/lists'
@@ -43,7 +43,7 @@ const state = (c: ClinicOverview) => [`${c.patients} in Behandlung`, c.waiting &
       <ul>
         <li v-for="c in list" :key="c.id">
           <button type="button" @click="chosen = c.id">
-            <span class="who"><strong>{{ c.name }}</strong><small>{{ c.alliance ? 'Verbund · ' : '' }}{{ state(c) }}</small></span>
+            <span class="who"><strong>{{ c.name }}</strong><small v-if="closedFor(c.closure, game.now)" class="closed">Abgemeldet, noch {{ closedFor(c.closure, game.now) }}: {{ c.closure!.reason }}</small><small>{{ c.alliance ? 'Verbund · ' : '' }}{{ state(c) }}</small></span>
             <span class="rating"><b>{{ c.rating }}</b><small>Ruf, {{ ratingText(c.rating) }}</small></span>
             <span class="rating"><b>{{ formatNumber(c.pending) }}</b><small>{{ c.settleAt ? `Credits in ${formatDuration(Math.max(0, (new Date(c.settleAt).getTime() - game.now) / 1000))}` : 'Credits offen' }}</small></span>
           </button>
@@ -62,6 +62,7 @@ li button { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; 
 li button:hover { background: var(--hover); }
 .who { flex: 1 1 220px; min-width: 0; overflow-wrap: anywhere; }
 small { display: block; color: var(--text-muted); font-size: 12px; }
+small.closed { color: #ff9d9d; }
 .rating { min-width: 90px; }
 .rating b { color: #fff; font-size: 18px; }
 </style>

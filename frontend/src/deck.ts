@@ -161,7 +161,9 @@ export const useDeck = defineStore('deck', () => {
     const options = await game.attempt(() => api.transportOptions(vehicleId))
     const target = options?.destinations.find((d) => d.free > 0 && d.seconds !== undefined && d.seconds !== null && d.suitable && !d.far)
     if (!target) return !options
-    if (await game.attempt(() => api.transport(vehicleId, target.buildingId).then(() => true))) game.toast(`${game.findVehicle(vehicleId)?.callsign ?? 'Fahrzeug'} fährt zu: ${target.name}`, 'success')
+    // In die Zwangsbelegung geht es nur von allein, wenn sonst nirgends Platz ist.
+    if (target.closure && options!.destinations.some((d) => !d.closure && d.free > 0 && d.seconds != null && d.suitable)) return false
+    if (await game.attempt(() => api.transport(vehicleId, target.buildingId, !!target.closure).then(() => true))) game.toast(`${game.findVehicle(vehicleId)?.callsign ?? 'Fahrzeug'} fährt zu: ${target.name}`, 'success')
     return true
   }
 
