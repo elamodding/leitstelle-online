@@ -33,7 +33,7 @@ describe('Disponenten', () => {
   })
   it('schaffen mit Leitung und Ausstattung mehr', () => {
     const chief = { ...person, experience: 50, lead: true }
-    const control = { kind: 'ILS' as const, dispatchers: [person, chief], gear, rules: { mode: 'AWAY' as const, waitMinutes: 5, orgs: [], reserve: 0, maxKm: 0, minCredits: 0, newMissions: true } }
+    const control = { kind: 'ILS' as const, dispatchers: [person, chief], gear, rules: { mode: 'AWAY' as const, waitMinutes: 5, orgs: [], reserve: 0, maxKm: 0, minCredits: 0, newMissions: true, cover: false } }
     expect(quotaOf(person, control, limits)).toBe(9)
     expect(quotaOf(chief, control, limits)).toBe(11)
     expect(shareOf({ ...chief, focus: 'fire' }, gear, limits, 'fire')).toBeCloseTo(0.74)

@@ -66,12 +66,12 @@ class DispatcherController {
     }
 
     record RulesRequest(@NotNull Mode mode, @Min(1) @Max(60) int waitMinutes, @NotNull @Size(max = 20) Set<@NotNull @Pattern(regexp = Organization.PATTERN) String> orgs,
-                        @Min(0) @Max(20) int reserve, @Min(0) @Max(500) int maxKm, @Min(0) @Max(1_000_000) long minCredits, boolean newMissions) {
+                        @Min(0) @Max(20) int reserve, @Min(0) @Max(500) int maxKm, @Min(0) @Max(1_000_000) long minCredits, boolean newMissions, boolean cover) {
     }
 
     @PutMapping("/buildings/{id}/control/rules")
     Building rules(@AuthenticationPrincipal SessionUser user, @PathVariable long id, @Valid @RequestBody RulesRequest body) {
-        return dispatchers.setRules(user.id(), id, new Rules(body.mode, body.waitMinutes, body.orgs, body.reserve, body.maxKm, body.minCredits, body.newMissions));
+        return dispatchers.setRules(user.id(), id, new Rules(body.mode, body.waitMinutes, body.orgs, body.reserve, body.maxKm, body.minCredits, body.newMissions, body.cover));
     }
 
     /** Statistik der eigenen Leitstellen. */

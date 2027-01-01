@@ -170,10 +170,31 @@ export function extentOf(picture: Picture, view: keyof VehicleLook, size?: { top
   return { width: width * cos + height * sin, height: width * sin + height * cos }
 }
 
-/** Fahrzeug auf der Karte. Von oben dreht es sich mit, von der Seite steht es aufrecht und wird nur gespiegelt. @param load Abrollbehälter darauf */
-export function packVehicleIcon(look: VehicleLook, load = ''): string {
-  if (look.top) return `<div class="pack">${pictureHtml(look.top, mapWidth(look.top, 'top'), load)}</div>`
-  const side = look.side!
+/** Blaulicht an einem Luftfahrzeug, das es dort nicht gibt. Andere Farben und Leuchten mit eigenem Anlass bleiben. */
+const isBlue = ({ color, when }: Light) => {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16)) as [number, number, number]
+  return !when && b > r + 60 && b > g + 30
+}
+const withoutBlue = (picture: Picture): Picture => ({ ...picture, lights: picture.lights.filter((l) => !isBlue(l)) })
+/** Lichter eines Luftfahrzeugs: links Rot, rechts Grün und ein weißer Blitz. Von der Seite ist nur die zugewandte zu sehen. */
+function airLights(picture: Picture, view: keyof VehicleLook): string {
+  if (picture.lights.length) return ''
+  return (view === 'top' ? '<i class="air-light red" style="left:30%"></i><i class="air-light green" style="left:70%"></i>'
+    : `<i class="air-light ${picture.right ? 'green' : 'red'}" style="left:50%"></i>`) + `<i class="air-light flash" style="top:${view === 'top' ? 92 : 20}%"></i>`
+}
+
+/**
+ * Fahrzeug auf der Karte. Von oben dreht es sich mit, von der Seite steht es aufrecht und wird nur gespiegelt.
+ *
+ * @param load Abrollbehälter darauf
+ * @param air  Luftfahrzeug, es hat kein Blaulicht
+ */
+export function packVehicleIcon(look: VehicleLook, load = '', air = false): string {
+  const view = look.top ? 'top' : 'side'
+  const picture = air ? withoutBlue(look[view]!) : look[view]!
+  if (air) load += airLights(picture, view)
+  if (look.top) return `<div class="pack">${pictureHtml(picture, mapWidth(picture, 'top'), load)}</div>`
+  const side = picture
   return `<div class="pack upright">${pictureHtml(side, mapWidth(side, 'side'), load)}</div>`
 }
 

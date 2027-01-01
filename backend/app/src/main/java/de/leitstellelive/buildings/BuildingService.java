@@ -108,9 +108,10 @@ public class BuildingService {
      * @param maxKm       weiter fährt niemand von seiner Wache, 0 = beliebig
      * @param minCredits  Einsätze mit weniger bleiben liegen
      * @param newMissions sind keine da, dürfen neue entstehen
+     * @param cover       leere Wachen mit einem Fahrzeug aus der Nachbarschaft besetzen
      */
-    public record Rules(Mode mode, int waitMinutes, Set<String> orgs, int reserve, int maxKm, long minCredits, boolean newMissions) {
-        public static final Rules DEFAULT = new Rules(Mode.AWAY, 5, Set.of(), 0, 0, 0, true);
+    public record Rules(Mode mode, int waitMinutes, Set<String> orgs, int reserve, int maxKm, long minCredits, boolean newMissions, boolean cover) {
+        public static final Rules DEFAULT = new Rules(Mode.AWAY, 5, Set.of(), 0, 0, 0, true, false);
 
         public Rules {
             mode = mode == null ? Mode.AWAY : mode;

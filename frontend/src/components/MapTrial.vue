@@ -46,6 +46,7 @@ const rig = computed(() => {
   const own = gear.value && { key: gear.value.type.key, look: original.value ? undefined : gear.value.look }
   return vehicle.value && rigOf({
     look: original.value ? undefined : vehicle.value.look, icon: vehicle.value.type.icon, org: vehicle.value.type.org,
+    air: !!vehicle.value.type.capabilities.air,
     ...(own && { [gear.value!.type.kind === 'TRAILER' ? 'trailer' : 'container']: own }),
   })
 })

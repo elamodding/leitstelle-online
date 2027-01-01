@@ -12,7 +12,7 @@ const busy = ref(false)
 const saved = computed(() => props.building.control!.rules)
 const copy = (): ControlRules => ({ ...saved.value, orgs: [...saved.value.orgs] })
 const rules = ref(copy())
-const text = (r: ControlRules) => JSON.stringify([r.mode, r.waitMinutes, [...r.orgs].sort(), r.reserve, r.maxKm, r.minCredits, r.newMissions])
+const text = (r: ControlRules) => JSON.stringify([r.mode, r.waitMinutes, [...r.orgs].sort(), r.reserve, r.maxKm, r.minCredits, r.newMissions, r.cover])
 const dirty = computed(() => text(rules.value) !== text(saved.value))
 // Kommt währenddessen eine andere Änderung am Gebäude an, bleibt die eigene Eingabe stehen.
 watch(() => text(saved.value), () => { rules.value = copy() })
@@ -54,6 +54,7 @@ async function save() {
       <legend>Welche Fahrzeuge?</legend>
       <label class="line"><input v-model.number="rules.reserve" class="input" type="number" min="0" max="20" required /> <span>freie Fahrzeuge bleiben je Wache zurück</span></label>
       <label class="line"><input v-model.number="rules.maxKm" class="input" type="number" min="0" max="500" required /> <span>km Luftlinie höchstens (0 = beliebig weit)</span></label>
+      <label v-if="game.has('stationCover')" class="line"><input v-model="rules.cover" type="checkbox" /> <span>Leere Wachen mit einem Fahrzeug aus der Nachbarschaft besetzen</span></label>
       <small>Braucht ein laufender Einsatz Verstärkung, schicken sie auch die zurückgehaltenen Fahrzeuge.</small>
     </fieldset>
     <p><button class="btn btn-primary" :disabled="busy || !dirty">Regeln speichern</button> <button v-if="dirty" type="button" class="btn" @click="rules = copy()">Verwerfen</button></p>

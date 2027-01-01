@@ -138,8 +138,8 @@ export function trailerIcon(key: string, org: Org): string {
     + '<path class="brake-lights" d="M8.2 21.4h2M13.8 21.4h2"/></svg></div>'
 }
 
-/** Lichtschein links und rechts, nur auf Blaulichtfahrten zu sehen. */
-const BEACONS = '<i class="beacon"></i><i class="beacon"></i>'
+/** Lichtschein links und rechts auf Blaulichtfahrten. Hubschrauber zeigen im Flug dort Rot und Grün, dazu hinten einen weißen Blitz. */
+const BEACONS = '<i class="beacon"></i><i class="beacon"></i><i class="strobe"></i>'
 
 /**
  * Hochgeladene Symbole drehen sich nicht mit, sie zeigen das Fahrzeug meist von der Seite.

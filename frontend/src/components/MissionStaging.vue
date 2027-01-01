@@ -14,7 +14,7 @@ const away = (area: StagingArea) => airlineMeters(area, props.mission)
 const areas = computed(() => [...game.stagingAreas.values()]
   .map((area) => ({ area, here: area.missionIds.includes(props.mission.id), meters: away(area), count: [...game.vehicles.values()].filter((v) => v.stagingId === area.id).length }))
   .sort((a, b) => Number(b.here) - Number(a.here) || a.meters - b.meters))
-const own = computed(() => areas.value.filter((a) => a.area.userId).length)
+const own = computed(() => areas.value.filter((a) => a.area.userId && !a.area.coversId).length)
 const full = computed(() => own.value >= game.limits.stagingAreas)
 const mayCreate = computed(() => game.has('staging') && game.buildings.size > 0 && !game.me?.practice)
 

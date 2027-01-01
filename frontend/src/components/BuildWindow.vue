@@ -102,7 +102,7 @@ function showStation(id: number) {
   game.dialog = { kind: 'building', id }
 }
 /** So viele eigene Räume gibt es schon. */
-const areas = computed(() => [...game.stagingAreas.values()].filter((a) => a.userId).length)
+const areas = computed(() => [...game.stagingAreas.values()].filter((a) => a.userId && !a.coversId).length)
 function chooseArea() {
   emit('close')
   game.placing = { kind: 'staging', name: 'Bereitstellungsraum' }

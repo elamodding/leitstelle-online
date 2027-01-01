@@ -37,6 +37,7 @@ import de.leitstellelive.vehicles.DroppedContainers.Dropped;
 import de.leitstellelive.vehicles.DroppedContainers;
 import de.leitstellelive.vehicles.Journeys;
 import de.leitstellelive.vehicles.Turnout;
+import de.leitstellelive.vehicles.StagingAreas;
 import de.leitstellelive.vehicles.VehicleRepository.Vehicle;
 import de.leitstellelive.vehicles.VehicleRepository;
 import de.leitstellelive.vehicles.VehicleService;
@@ -108,6 +109,7 @@ public class MissionService {
 
     private final MissionRepository missions;
     private final DroppedContainers containers;
+    private final StagingAreas staging;
     private final VehicleRepository vehicles;
     private final VehicleService vehicleService;
     private final RequirementRules rules;
@@ -142,7 +144,7 @@ public class MissionService {
     private final MissionBoards boards;
     private final Restocking restocking;
 
-    MissionService(MissionRepository missions, DroppedContainers containers, VehicleRepository vehicles, VehicleService vehicleService,
+    MissionService(MissionRepository missions, DroppedContainers containers, StagingAreas staging, VehicleRepository vehicles, VehicleService vehicleService,
                           RequirementRules rules, PersonCare care, EmergencyCalls calls, PersonRepository persons, PatientConditions conditions, Catalog catalog,
                    Journeys journeys, Turnout turnout, CrewReport crewReport, DoctorPickup doctors, VolunteerCrews crews,
                    PersonnelService personnel, BuildingService buildings, TreasuryService treasury, Memberships memberships,
@@ -159,6 +161,7 @@ public class MissionService {
         this.surprises = surprises;
         this.missions = missions;
         this.containers = containers;
+        this.staging = staging;
         this.vehicles = vehicles;
         this.vehicleService = vehicleService;
         this.rules = rules;
@@ -1643,19 +1646,23 @@ public class MissionService {
      */
     Stream<Long> coverable(long userId, List<Long> missionIds, Area area, Predicate<Mission> wanted) {
         List<Vehicle> fleet = vehicles.ofUser(userId).stream().filter(v -> area.stations.containsKey(v.buildingId())).toList();
-        // Die Reserve steht zwar bereit, zählt aber weder als Hilfe noch als freies Fahrzeug einer Wache.
+        // Die Reserve steht zwar bereit, zählt aber weder als Hilfe noch als freies Fahrzeug einer Wache. Wer eine andere besetzt, fehlt zu Hause schon.
         Map<Long, Long> spare = fleet.stream().filter(v -> v.isAvailable() && v.stagingId() == null && !v.reserve()).collect(Collectors.groupingBy(Vehicle::buildingId, Collectors.counting()));
         return missionIds.stream().filter(id -> missions.find(id).filter(m -> m.state() == State.OPEN && wanted.test(m)).map(m -> {
             List<Vehicle> there = join(vehicles.briefOfMission(id), vehicles.followersOf(id));
-            return lacking(m, there, List.of()) > 0 && lacking(m, there, inReach(fleet, m).stream().filter(v -> area.covers(v, m) && spare.getOrDefault(v.buildingId(), 0L) > area.reserve).toList()) == 0;
+            return lacking(m, there, List.of()) > 0 && lacking(m, there, inReach(fleet, m).stream().filter(v -> area.covers(v, m) && (v.stagingId() != null || spare.getOrDefault(v.buildingId(), 0L) > area.reserve)).toList()) == 0;
         }).orElse(false));
     }
 
-    /** Was in einem Bereitstellungsraum steht oder einen Abrollbehälter holt, hat der Spieler wie die Reserve für etwas anderes vorgesehen, Disponenten lassen es in Ruhe. */
+    /**
+     * Was in einem Bereitstellungsraum steht oder einen Abrollbehälter holt, hat der Spieler wie die Reserve für etwas anderes vorgesehen,
+     * Disponenten lassen es in Ruhe. Nur wer eine leere Wache besetzt, ist genau dafür dort.
+     */
     private List<Vehicle> inReach(List<Vehicle> fleet, Mission mission) {
         Instant now = Sql.now();
         Set<Long> fetching = fleet.isEmpty() ? Set.of() : containers.busyVehicles(fleet.get(0).userId());
-        return fleet.stream().filter(v -> v.isAvailable() && v.stagingId() == null && !v.reserve() && !fetching.contains(v.id()) && inReach(v, v.positionAt(now), mission)).toList();
+        Set<Long> covers = fleet.isEmpty() ? Set.of() : staging.covers(fleet.get(0).userId());
+        return fleet.stream().filter(v -> v.isAvailable() && (v.stagingId() == null || covers.contains(v.stagingId())) && !v.reserve() && !fetching.contains(v.id()) && inReach(v, v.positionAt(now), mission)).toList();
     }
 
     /**
@@ -1672,7 +1679,7 @@ public class MissionService {
         }
 
         private boolean covers(Vehicle vehicle, Mission mission) {
-            LatLon station = stations.get(vehicle.buildingId());
+            LatLon station = !stations.containsKey(vehicle.buildingId()) || vehicle.stagingId() == null ? stations.get(vehicle.buildingId()) : vehicle.position();
             return station != null && (maxKm == 0 || LocationFinder.distance(station, mission.position()) <= maxKm * 1000.0);
         }
     }
@@ -1708,19 +1715,22 @@ public class MissionService {
         // Zugesagte Verstärkung kommt immer, die Reserve gilt nur für neue Einsätze.
         Map<Long, Integer> spare = new HashMap<>();
         if (complete && area.reserve > 0) {
-            free.values().forEach(v -> spare.merge(v.buildingId(), 1, Integer::sum));
+            free.values().stream().filter(v -> v.stagingId() == null).forEach(v -> spare.merge(v.buildingId(), 1, Integer::sum));
         }
         List<Vehicle> chosen = new ArrayList<>();
         for (TravelTime time : travelTimes(userId, missionId, true)) {
             Vehicle vehicle = free.get(time.vehicleId());
-            if (vehicle == null || open == 0 || chosen.size() == MAX_VEHICLES_PER_ALARM || spare.getOrDefault(vehicle.buildingId(), Integer.MAX_VALUE) <= area.reserve) {
+            if (vehicle == null || open == 0 || chosen.size() == MAX_VEHICLES_PER_ALARM
+                    || vehicle.stagingId() == null && spare.getOrDefault(vehicle.buildingId(), Integer.MAX_VALUE) <= area.reserve) {
                 continue;
             }
             chosen.add(vehicle);
             double now = lacking(mission, scene, chosen);
             if (now < open) {
                 open = now;
-                spare.computeIfPresent(vehicle.buildingId(), (k, n) -> n - 1);
+                if (vehicle.stagingId() == null) {
+                    spare.computeIfPresent(vehicle.buildingId(), (k, n) -> n - 1);
+                }
             } else {
                 chosen.remove(vehicle);
             }

@@ -49,13 +49,18 @@ class StagingController {
     record VehiclesRequest(@NotNull(message = "Die Fahrzeuge fehlen.") Set<@NotNull Long> vehicleIds) {
     }
 
+    record CoverRequest(@NotNull(message = "Die Wache fehlt.") Long buildingId, @NotNull(message = "Das Fahrzeug fehlt.") Long vehicleId) {
+    }
+
     private final StagingService staging;
+    private final StationCover cover;
     private final TextFilter filter;
     private final RateLimiter limiter;
 
-    StagingController(StagingService staging, TextFilter filter, RateLimiter limiter) {
+    StagingController(StagingService staging, StationCover cover, TextFilter filter, RateLimiter limiter) {
         this.limiter = limiter;
         this.staging = staging;
+        this.cover = cover;
         this.filter = filter;
     }
 
@@ -81,6 +86,19 @@ class StagingController {
     @GetMapping("/{id}/vehicles")
     List<Guest> vehicles(@AuthenticationPrincipal SessionUser user, @PathVariable long id) {
         return staging.guests(user.id(), id);
+    }
+
+    /** Leere eigene Wachen und das Fahrzeug, das sich am besten dorthin verlegen lässt. */
+    @GetMapping("/gaps")
+    List<StationCover.Gap> gaps(@AuthenticationPrincipal SessionUser user) {
+        limiter.check("gaps:" + user.id(), 30, Duration.ofMinutes(1));
+        return cover.gaps(user.id());
+    }
+
+    @PostMapping("/covers")
+    Area cover(@AuthenticationPrincipal SessionUser user, @Valid @RequestBody CoverRequest body) {
+        limiter.check("staging:" + user.id(), 60, Duration.ofMinutes(1));
+        return cover.send(user.id(), body.buildingId, body.vehicleId);
     }
 
     @PostMapping("/{id}/send")
