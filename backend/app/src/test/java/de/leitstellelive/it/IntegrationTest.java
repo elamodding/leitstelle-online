@@ -116,6 +116,7 @@ abstract class IntegrationTest {
         settings.set("guard.longShare", 0);
         settings.set("customs.findShare", 0);
         settings.set("clinic.walkInsPerHour", 0);
+        settings.set("announce.closuresPerDay", 0);
         // Hauptamtliche rücken in den meisten Tests sofort aus.
         for (String org : List.of("fire", "ems", "police", "other", "bundeswehr", "standby")) {
             settings.set("turnout.containerSeconds", 0);

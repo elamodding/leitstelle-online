@@ -9,6 +9,7 @@ import de.leitstellelive.alliances.Memberships;
 import de.leitstellelive.alliances.TreasuryService;
 import de.leitstellelive.buildings.BuildingService.Building;
 import de.leitstellelive.buildings.BuildingService;
+import de.leitstellelive.clinics.ClinicDesk;
 import de.leitstellelive.clinics.ClinicService;
 import de.leitstellelive.content.Catalog;
 import de.leitstellelive.core.ApiException;
@@ -67,9 +68,11 @@ public class TransportService {
      * @param credits  Vergütung, mit Aufschlag der Fachabteilung oder Abzug, wenn sie fehlt
      * @param far      für einen rot eingestuften Patienten zu weit entfernt, das mindert die Vergütung
      * @param owner    eigenes Gebäude, Verbundsgebäude oder das des Einsatzbesitzers
+     * @param room     Bereich, in dem der Patient angemeldet wird, etwa der Schockraum
+     * @param closure  die Klinik hat sich abgemeldet, {@code null} = sie nimmt an
      */
     public record Destination(long buildingId, String name, boolean suitable, int free, int capacity, Long seconds,
-                              Long meters, long credits, boolean far, Owner owner) {
+                              Long meters, long credits, boolean far, Owner owner, ClinicDesk.Room room, ClinicDesk.Closure closure) {
     }
 
     public enum Owner { OWN, ALLIANCE, MISSION }
@@ -108,13 +111,15 @@ public class TransportService {
     private final ApplicationEventPublisher events;
     private final TransactionTemplate tx;
     private final Restocking restocking;
+    private final ClinicDesk desk;
 
     TransportService(PersonRepository persons, MissionRepository missions, MissionService missionService,
                      VehicleRepository vehicles, VehicleService vehicleService, BuildingService buildings, Memberships memberships,
                      PatientConditions conditions, PersonCare care,
                      Catalog catalog, Journeys journeys, TreasuryService treasury, RadioService radio,
                      GameSettings settings, JobService jobs, BoosterService boosters, ClinicService clinics, ApplicationEventPublisher events,
-                     TransactionTemplate tx, Restocking restocking) {
+                     TransactionTemplate tx, Restocking restocking, ClinicDesk desk) {
+        this.desk = desk;
         this.restocking = restocking;
         this.persons = persons;
         this.missions = missions;
@@ -256,10 +261,12 @@ public class TransportService {
         Person person = aboard.get(0);
         LatLon start = vehicle.positionAt(Sql.now());
         Catalog.VehicleType type = catalog.typeOf(vehicle);
-        return care.places(userId, person).stream()
-                .filter(b -> capacity(b, person.kind()) > 0 && reachable(b, vehicle, person.kind()))
+        List<Building> places = care.places(userId, person).stream().filter(b -> capacity(b, person.kind()) > 0 && reachable(b, vehicle, person.kind())).toList();
+        Map<Long, ClinicDesk.Closure> closed = person.kind() == Kind.PATIENT ? desk.closures(places.stream().map(Building::id).toList()) : Map.of();
+        return places.stream()
                 .sorted(Comparator.comparing((Building b) -> isFull(b, person.kind()))
                         .thenComparing(b -> !isSuitable(b, aboard))
+                        .thenComparing(b -> closed.containsKey(b.id()))
                         .thenComparingDouble(b -> airDistance(start, b.position())))
                 .limit(MAX_DESTINATIONS)
                 .map(b -> {
@@ -273,12 +280,20 @@ public class TransportService {
                             time == null ? null : time.meters(),
                             boarding(b, aboard).stream().mapToLong(p -> reward(b, p, far && isFar(p, time.seconds()) ? FAR_PENALTY : 0)).sum(), far,
                             b.allianceId() != null ? Owner.ALLIANCE : b.userId() == userId ? Owner.OWN
-                                    : Owner.MISSION);
+                                    : Owner.MISSION,
+                            time == null ? null : room(b, aboard, Sql.now().plusSeconds(time.seconds())), closed.get(b.id()));
                 })
                 .sorted(Comparator.comparing((Destination d) -> d.seconds() == null || d.free() == 0)
                         .thenComparing(d -> !d.suitable())
+                        .thenComparing(d -> d.closure() != null)
                         .thenComparing(Destination::seconds, Comparator.nullsLast(Comparator.naturalOrder())))
                 .toList();
+    }
+
+    /** Der Bereich, den der erste Patient mit einem solchen Bedarf braucht. Vor der Sichtung ist er nicht bekannt. */
+    private ClinicDesk.Room room(Building building, List<Person> aboard, Instant arrive) {
+        return aboard.stream().filter(p -> p.kind() == Kind.PATIENT && p.assessed()).flatMap(p -> desk.room(building, p.condition(), p.severity(), arrive).stream())
+                .findFirst().orElse(null);
     }
 
     /** Rot eingestufte Patienten müssen schnell in die Klinik. */
@@ -406,8 +421,12 @@ public class TransportService {
             Instant now = Sql.now();
             Instant arrive = now.plusMillis(route.timeMs());
             List<Person> leaving = boarding(building, aboard);
+            List<ClinicDesk.Announced> announced = new ArrayList<>();
             leaving.forEach(p -> {
                 persons.transport(p.id(), buildingId);
+                if (p.kind() == Kind.PATIENT) {
+                    announced.add(desk.announce(building, p.id(), p.condition(), p.severity(), arrive));
+                }
                 if (isFar(p, route.timeMs() / 1000)) {
                     persons.addScore(p.id(), FAR_PENALTY);
                 }
@@ -423,11 +442,20 @@ public class TransportService {
             radio.send(userId, vehicleId, null, 7, (leaving.size() > 1
                     ? leaving.size() + (person.kind() == Kind.PATIENT ? " Patienten" : " Gefangene")
                     : person.kind() == Kind.PATIENT ? "Patient" : "Gefangener")
-                    + " aufgenommen, Ziel: " + building.name());
+                    + " aufgenommen, Ziel: " + building.name() + answer(announced));
             events.publishEvent(new VehicleChanged(userId, vehicleId));
             buildings.changed(building);
             missionService.evaluate(person.missionId(), now);
         });
+    }
+
+    /** Was die Klinik auf die Voranmeldung geantwortet hat. */
+    private static String answer(List<ClinicDesk.Announced> announced) {
+        if (announced.stream().anyMatch(ClinicDesk.Announced::forced)) {
+            return ". Die Klinik ist abgemeldet, Zwangsbelegung";
+        }
+        return announced.stream().map(ClinicDesk.Announced::room).filter(Objects::nonNull).findFirst()
+                .map(r -> ". Voranmeldung: " + r.label() + (r.free() ? " steht bereit" : " ist belegt")).orElse("");
     }
 
     /**
@@ -507,7 +535,7 @@ public class TransportService {
         missions.lock(person.missionId());
         Building target = buildings.find(person.buildingId()).orElseThrow();
         vehicles.update(vehicle, 8, null, target.position(), null, null, null);
-        Instant handover = Sql.now().plusSeconds(settings.getLong("transport.handoverSeconds"));
+        Instant handover = Sql.now().plusMillis(settings.getLong("transport.handoverSeconds") * 10 * desk.handoverPercent(aboard.stream().map(Person::id).toList()));
         aboard.forEach(p -> {
             persons.setState(p.id(), State.HANDOVER);
             jobs.schedule(HANDOVER_JOB, p.id(), handover);
@@ -547,7 +575,7 @@ public class TransportService {
             vehicleService.release(vehicle, now);
         }
         treasury.income(boosters.boosted(Map.of(vehicle.userId(),
-                        Math.round(reward(target, person, 0) * share(mission)))),
+                        Math.round(reward(target, person, 0) * (1 + desk.bonus(personId) / 100.0) * share(mission)))),
                 (person.kind() == Kind.PATIENT ? "Patiententransport: " : "Gefangenentransport: ") + target.name(),
                 "person", personId);
         if (empty) {

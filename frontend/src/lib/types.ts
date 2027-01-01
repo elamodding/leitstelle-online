@@ -274,6 +274,9 @@ export interface ClinicOverview {
   pending: number
   settleAt?: string
   trips: ClinicTrip[]
+  closure?: ClinicClosure
+  /** Darf ich sie ab- und anmelden? */
+  mayClose: boolean
 }
 
 export interface ClinicStep {
@@ -312,7 +315,7 @@ export interface ClinicDetail {
   walkIns: number
   /** `places` fehlt, wo immer Platz ist. */
   rooms: { station: Station; label: string; places?: number }[]
-  incoming: { id: number; name: string; age?: number; severity?: Severity; department?: string; vehicle?: string; arriveAt?: string }[]
+  incoming: { id: number; name: string; age?: number; severity?: Severity; department?: string; vehicle?: string; arriveAt?: string; room?: string }[]
   patients: ClinicPatient[]
   discharged: ClinicPatient[]
   days: { day: string; rescue: number; walkIns: number; transfersIn: number; transfersOut: number; discharged: number; operations: number; births: number; waited: number; credits: number }[]
@@ -1135,6 +1138,15 @@ export interface TransportDestination {
   far: boolean
   /** Eigenes Gebäude, Verbundsgebäude oder das des Spielers, dem der Einsatz gehört. */
   owner: 'OWN' | 'ALLIANCE' | 'MISSION'
+  /** Bereich, in dem der Patient angemeldet wird, etwa der Schockraum. */
+  room?: { label: string; free: boolean }
+  /** Die Klinik hat sich bis dahin abgemeldet. */
+  closure?: ClinicClosure
+}
+
+export interface ClinicClosure {
+  until: string
+  reason: string
 }
 
 export interface TransportOptions {
@@ -2304,7 +2316,7 @@ export interface ApplicationView {
   keepDays: number
 }
 
-export type Feature = 'teamApplications' | 'deviceData' | 'streamDeck' | 'map3d' | 'chat' | 'allianceBuildings' | 'allianceMap' | 'majorMissions' | 'allianceEvents' | 'globalMissions' | 'allianceAds' | 'tickets' | 'emergencyCalls' | 'graphicPacks' | 'graphicGallery' | 'imageSearch' | 'videoWindow' | 'playerVideos' | 'youtubeVideos' | 'runGame' | 'soundPacks' | 'phoneVoice' | 'realVoices' | 'soundGallery' | 'callTalk' | 'aiRating' | 'ticketAi' | 'dailyRewards' | 'boosters' | 'dispatchCenter' | 'practice' | 'radioVoice' | 'onlineList' | 'quests' | 'staging' | 'weather' | 'checkpoints' | 'exercises' | 'patrols' | 'traffic' | 'allianceBoard' | 'medals' | 'friends' | 'sitePlans' | 'blueprints' | 'vehicleTrade' | 'bank' | 'refits' | 'staffMoves' | 'ownMissions' | 'clinics' | 'treatmentPosts' | 'missionPlans' | 'missionBoards' | 'allianceFunds' | 'ticketRating' | 'stationCover'
+export type Feature = 'preannounce' | 'teamApplications' | 'deviceData' | 'streamDeck' | 'map3d' | 'chat' | 'allianceBuildings' | 'allianceMap' | 'majorMissions' | 'allianceEvents' | 'globalMissions' | 'allianceAds' | 'tickets' | 'emergencyCalls' | 'graphicPacks' | 'graphicGallery' | 'imageSearch' | 'videoWindow' | 'playerVideos' | 'youtubeVideos' | 'runGame' | 'soundPacks' | 'phoneVoice' | 'realVoices' | 'soundGallery' | 'callTalk' | 'aiRating' | 'ticketAi' | 'dailyRewards' | 'boosters' | 'dispatchCenter' | 'practice' | 'radioVoice' | 'onlineList' | 'quests' | 'staging' | 'weather' | 'checkpoints' | 'exercises' | 'patrols' | 'traffic' | 'allianceBoard' | 'medals' | 'friends' | 'sitePlans' | 'blueprints' | 'vehicleTrade' | 'bank' | 'refits' | 'staffMoves' | 'ownMissions' | 'clinics' | 'treatmentPosts' | 'missionPlans' | 'missionBoards' | 'allianceFunds' | 'ticketRating' | 'stationCover'
 
 export type BoosterKind = 'SPEED' | 'WORK' | 'CREDITS' | 'BUILD' | 'TRAINING' | 'STAFF'
 

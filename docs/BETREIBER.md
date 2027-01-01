@@ -2,6 +2,12 @@
 
 Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 
+## 0.138.0
+
+- **Voranmeldung und Abmeldung:** Beides lässt sich unter „System“ → „Funktionen“ zusammen abschalten (`feature.preannounce`) und braucht den Klinikbetrieb. Unter „System“ → „Klinikbetrieb“ stehen die Dauer der Übergabe bei freiem Bereich (`announce.handoverPercent`, 50 %) und in einer abgemeldeten Klinik (`announce.forcedPercent`, 200 %) sowie der Aufschlag (`announce.bonusPercent`, 5 %)
+- **Häufigkeit der Abmeldungen:** Im Schnitt meldet sich jede Klinik 0,3-mal am Tag ab (`announce.closuresPerDay`), für 45 Minuten (`announce.closureMinutes`). Mit 0 melden sich Kliniken nie von selbst ab, von Hand geht es weiter. Es trifft nur Häuser, deren Besitzer oder Verbund zuletzt gespielt hat und in der Nähe ausweichen kann
+- **Migration V201** läuft automatisch
+
 ## 0.137.0
 
 - **Wachbesetzung:** Abschalten lässt sie sich unter „System“ → „Funktionen“ (`feature.stationCover`). Unter „System“ → „Spielablauf“ stehen die Minuten, nach denen eine Wache als leer gilt (`cover.minMinutes`, 5), und die größte Entfernung der aushelfenden Wache (`cover.maxKm`, 30). Nach dem Abschalten fahren die Fahrzeuge innerhalb einer halben Minute heim

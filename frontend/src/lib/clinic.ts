@@ -1,5 +1,5 @@
-import { formatNumber } from './format'
-import type { ClinicDetail, ClinicPart, ClinicPatient, ClinicStep, Station } from './types'
+import { formatDuration, formatNumber } from './format'
+import type { ClinicClosure, ClinicDetail, ClinicPart, ClinicPatient, ClinicStep, Station } from './types'
 
 /** Bereich in den Schildern der Ausbau-Seite, Einzahl und Mehrzahl. */
 export const STATIONS: Record<Exclude<Station, 'WARD'>, [string, string]> = {
@@ -23,6 +23,9 @@ export function clinicGains(part?: ClinicPart): string[] {
 }
 
 const at = (iso: string) => new Date(iso).getTime()
+
+/** So lange bleibt die Klinik noch abgemeldet, leer = sie nimmt Notfälle an. */
+export const closedFor = (closure: ClinicClosure | undefined, now: number) => (closure && at(closure.until) > now ? formatDuration((at(closure.until) - now) / 1000) : '')
 
 export interface Whereabouts {
   /** Laufender Schritt oder der, auf den der Patient wartet. */

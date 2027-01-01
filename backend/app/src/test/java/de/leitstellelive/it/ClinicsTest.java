@@ -14,6 +14,7 @@ class ClinicsTest extends AdminFixtures {
     @AfterEach
     void defaults() {
         settings.set("feature.clinics", true);
+        settings.set("feature.preannounce", true);
         settings.set("clinic.walkInMinutes", 15);
         settings.set("clinic.walkInsPerHour", 0);
     }
@@ -173,6 +174,82 @@ class ClinicsTest extends AdminFixtures {
         assertThat(detail(player, hospital).get("patients")).isEmpty();
         db.sql("UPDATE jobs SET run_at = now() WHERE type = 'person.leave' AND ref_id IN (SELECT id FROM mission_persons WHERE mission_id = :id)").param("id", mission).update();
         eventually().until(() -> occupied(hospital) == 0);
+    }
+
+    /** Ein RTW wartet mit einem Patienten, der den Schockraum braucht. */
+    private long waiting(Client player, long rtw) {
+        long mission = mission(player, NONE_REQUIRED, 600, 100, patient("Chirurgie", 0, 1, 0), PersonGroup.NONE);
+        db.sql("UPDATE mission_persons SET condition_key = 'polytrauma', severity = 1 WHERE mission_id = :id").param("id", mission).update();
+        player.alarm(mission, rtw);
+        awaitStatus(rtw, 5);
+        return mission;
+    }
+
+    private JsonNode destination(Client player, long rtw, long hospital) {
+        for (JsonNode d : options(player, rtw).body().get("destinations")) {
+            if (d.get("buildingId").asLong() == hospital) {
+                return d;
+            }
+        }
+        throw new AssertionError("Ziel fehlt");
+    }
+
+    @Test
+    void severePatientsAreAnnouncedAndTheRoomIsKept() {
+        Client player = rich();
+        long hospital = building(player, "krankenhaus", "Klinik");
+        long station = building(player, "rettungswache", "Wache");
+        long first = vehicle(player, station, "rtw");
+        long second = vehicle(player, station, "rtw");
+        long mission = waiting(player, first);
+        waiting(player, second);
+        JsonNode target = destination(player, first, hospital);
+        assertThat(target.get("room").get("label").asText()).isEqualTo("Schockraum");
+        assertThat(target.get("room").get("free").asBoolean()).isTrue();
+
+        travelMillis = 60_000;
+        assertThat(depart(player, first, hospital).status()).isEqualTo(204);
+        assertThat(detail(player, hospital).get("incoming").get(0).get("room").asText()).isEqualTo("Schockraum");
+        assertThat(player.get("/api/v1/state").body().get("radio").toString()).contains("Voranmeldung: Schockraum steht bereit");
+        assertThat(destination(player, second, hospital).get("room").get("free").asBoolean()).as("Das Haus hat nur einen Schockraum").isFalse();
+        settings.set("transport.handoverSeconds", 1000);
+        try {
+            db.sql("UPDATE jobs SET run_at = now() WHERE type = 'vehicle.arrive' AND ref_id = :id").param("id", first).update();
+            db.sql("UPDATE vehicles SET arrive_at = now() WHERE id = :id").param("id", first).update();
+            awaitStatus(first, 8);
+            assertThat(value("SELECT count(*) FROM jobs WHERE type = 'person.handover' AND run_at BETWEEN now() + interval '8 minutes' AND now() + interval '8 minutes 30 seconds' "
+                    + "AND ref_id IN (SELECT id FROM mission_persons WHERE mission_id = :id)", mission, Long.class)).as("halbe Zeit").isEqualTo(1);
+        } finally {
+            settings.set("transport.handoverSeconds", 0);
+        }
+    }
+
+    @Test
+    void closedClinicsComeLastButStillTakePatients() {
+        Client player = rich();
+        long near = building(player, "krankenhaus", "Nah");
+        long other = building(player, "krankenhaus", "Andere");
+        long rtw = vehicle(player, building(player, "rettungswache", "Wache"), "rtw");
+        waiting(player, rtw);
+        String path = "/api/v1/clinics/" + near + "/closure";
+        assertThat(player.send("PUT", path, Map.of("minutes", 45), true).status()).isEqualTo(400);
+        assertThat(rich().send("PUT", path, Map.of("minutes", 60), true).status()).isEqualTo(404);
+        Response closed = player.send("PUT", path, Map.of("minutes", 60), true);
+        assertThat(closed.status()).isEqualTo(200);
+        assertThat(closed.body().get("overview").get("closure").get("reason").asText()).isNotBlank();
+        assertThat(options(player, rtw).body().get("destinations")).extracting(d -> d.get("buildingId").asLong()).containsExactly(other, near);
+        clinics.trouble(other);
+        assertThat(detail(player, other).get("overview").hasNonNull("closure")).as("sonst wäre keine mehr offen").isFalse();
+
+        travelMillis = 60_000;
+        assertThat(depart(player, rtw, near).status()).isEqualTo(204);
+        assertThat(player.get("/api/v1/state").body().get("radio").toString()).contains("Zwangsbelegung");
+        assertThat(player.send("DELETE", path, null, true).body().get("overview").hasNonNull("closure")).isFalse();
+        clinics.trouble(other);
+        assertThat(detail(player, other).get("overview").hasNonNull("closure")).isTrue();
+        settings.set("feature.preannounce", false);
+        assertThat(detail(player, other).get("overview").hasNonNull("closure")).isFalse();
+        assertThat(player.send("PUT", path, Map.of("minutes", 60), true).status()).isEqualTo(409);
     }
 
     @org.springframework.beans.factory.annotation.Autowired
