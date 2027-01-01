@@ -46,7 +46,7 @@ export function tourChapters(org?: Org): TourChapter[] {
     },
     {
       key: 'dispatch', title: 'Schneller alarmieren', text: 'In der Alarm- und Ausrückeordnung (AAO) speicherst du, welche Fahrzeuge zu einem Stichwort gehören.',
-      points: ['Im Einsatzfenster wählen die Tasten 1 bis 9 deine Vorlagen aus, Enter alarmiert.', 'Unter „Weiteralarmieren“ merkst du beschäftigte Fahrzeuge für den nächsten Einsatz vor.', '„Passende auswählen“ oder die Taste 0 hakt die nächsten Fahrzeuge an, die noch gebraucht werden.'],
+      points: ['Im Einsatzfenster wählen die Tasten 1 bis 9 deine Vorlagen aus, Enter alarmiert.', 'Unter „Weiteralarmieren“ merkst du beschäftigte Fahrzeuge für den nächsten Einsatz vor.', '„Passende auswählen“ oder die Taste 0 hakt die nächsten Fahrzeuge an, die noch gebraucht werden. Sind zu wenige frei, kommen beschäftigte nach ihrem Einsatz dazu.'],
       picture: 'aao', lesson: 'aao', action: { label: 'AAO öffnen', open: 'aao' },
     },
     {

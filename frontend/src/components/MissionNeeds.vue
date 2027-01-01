@@ -42,7 +42,7 @@ const share = (part: number, whole: number) => `${(part / Math.max(1, whole)) * 
         <h3>{{ PHASE_LABEL[phase] }}</h3>
         <p>{{ advice }}</p>
       </div>
-      <button v-if="wanting" class="btn" :disabled="busy" title="Sucht deine nächsten freien Fahrzeuge heraus, die das Fehlende mitbringen" @click="emit('suggest')">Passende auswählen</button>
+      <button v-if="wanting" class="btn" :disabled="busy" title="Sucht deine nächsten freien Fahrzeuge heraus, die das Fehlende mitbringen. Reichen sie nicht, werden beschäftigte weiteralarmiert" @click="emit('suggest')">Passende auswählen</button>
     </div>
     <ul v-if="rows.length">
       <li v-for="row in rows" :key="`${row.need.type}-${row.need.key}`" :class="{ lacks: row.missing, full: row.here >= row.required }">

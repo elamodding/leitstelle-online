@@ -1025,6 +1025,7 @@ export const useGame = defineStore('game', () => {
         break
       case 'friends.changed':
         useFriends().renew()
+        aaoShared.value++
         if (event.data.request) toast(`${event.data.request} möchte mit dir befreundet sein. Antworten kannst du unter „Gemeinschaft“ → „Freunde“.`)
         break
       case 'medals.earned': {

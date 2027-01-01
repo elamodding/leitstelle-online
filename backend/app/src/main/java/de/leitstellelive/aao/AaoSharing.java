@@ -6,6 +6,8 @@ import de.leitstellelive.aao.AaoService.Kind;
 import de.leitstellelive.aao.AaoService.Preset;
 import de.leitstellelive.core.ApiException;
 import de.leitstellelive.core.GameEvents.AaoChanged;
+import de.leitstellelive.core.GameEvents.AllianceMembersRemoved;
+import de.leitstellelive.core.GameEvents.FriendsChanged;
 import de.leitstellelive.core.Json;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -15,6 +17,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.stream.IntStream;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.context.event.EventListener;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -109,12 +112,48 @@ public class AaoSharing {
 
     /** Gibt den neuen Stand an alle weiter, die der Vorlage folgen. Wer sie nicht mehr sehen darf, behält seinen Stand als eigene Vorlage. */
     static List<Long> passOn(JdbcClient db, Json json, long id, List<Item> items) {
+        lockFollowers(db, id);
         List<Long> changed = new ArrayList<>(db.sql("UPDATE aao_presets c SET name = p.name, color = p.color, requirements_json = :items::jsonb, words = p.words, orgs = p.orgs "
                         + "FROM aao_presets p WHERE p.id = :id AND c.source_id = p.id AND " + VISIBLE.formatted("c.user_id") + " RETURNING c.user_id")
                 .param("items", json.write(withoutStations(items))).param("id", id).query(Long.class).list());
         changed.addAll(db.sql("UPDATE aao_presets c SET source_id = NULL FROM aao_presets p WHERE p.id = :id AND c.source_id = p.id AND NOT " + VISIBLE.formatted("c.user_id")
                 + " RETURNING c.user_id").param("id", id).query(Long.class).list());
         return changed;
+    }
+
+    /** Überall in derselben Reihenfolge, sonst warten zwei Änderungen aufeinander. @return die Spieler, die der Vorlage folgen */
+    static List<Long> lockFollowers(JdbcClient db, long id) {
+        return db.sql("SELECT user_id FROM aao_presets WHERE source_id = :id ORDER BY id FOR UPDATE").param("id", id).query(Long.class).list();
+    }
+
+    @EventListener
+    void on(AllianceMembersRemoved e) {
+        detach(e.userIds());
+    }
+
+    @EventListener
+    void on(FriendsChanged e) {
+        detach(Set.of(e.userId()));
+    }
+
+    /** Wer eine Vorlage nicht mehr sehen darf, behält seinen Stand als eigene. */
+    private void detach(Set<Long> users) {
+        // Immer in derselben Reihenfolge sperren, sonst warten zwei Austritte aufeinander.
+        if (db.sql("SELECT c.id FROM aao_presets c JOIN aao_presets p ON p.id = c.source_id WHERE c.user_id IN (:users) OR p.user_id IN (:users) ORDER BY c.id FOR UPDATE OF c")
+                .param("users", users).query(Long.class).list().isEmpty()) {
+            return;
+        }
+        db.sql("UPDATE aao_presets c SET source_id = NULL FROM aao_presets p WHERE c.source_id = p.id AND (c.user_id IN (:users) OR p.user_id IN (:users)) AND NOT "
+                        + VISIBLE.formatted("c.user_id") + " RETURNING c.user_id").param("users", users).query(Long.class).list().stream().distinct()
+                .forEach(u -> events.publishEvent(new AaoChanged(u)));
+    }
+
+    /** Vor dem Löschen eines Kontos. @return wer seinen Vorlagen gefolgt ist */
+    public static List<Long> release(JdbcClient db, long owner) {
+        db.sql("SELECT c.id FROM aao_presets c JOIN aao_presets p ON p.id = c.source_id WHERE p.user_id = :owner ORDER BY c.id FOR UPDATE OF c")
+                .param("owner", owner).query(Long.class).list();
+        return db.sql("UPDATE aao_presets c SET source_id = NULL FROM aao_presets p WHERE c.source_id = p.id AND p.user_id = :owner RETURNING c.user_id")
+                .param("owner", owner).query(Long.class).list().stream().distinct().toList();
     }
 
     /** Die Wachen des Besitzers haben andere nicht. Was sich nur darin unterschied, wird zusammengezählt. */

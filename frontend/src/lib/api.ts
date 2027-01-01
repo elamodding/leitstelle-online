@@ -22,6 +22,7 @@ import type { OwnMissionChoices, OwnMissionEntry, OwnMissionOverview, OwnMission
   OpenCourse, School,
   AdOffer,
   AaoPreset,
+  AaoShare,
   SharedAao,
   Alliance,
   AllianceImageKind,
@@ -451,6 +452,7 @@ export const api = {
     request<AaoPreset[]>(id ? 'PUT' : 'POST', `/api/v1/aao${id ? `/${id}` : ''}`, preset),
   deleteAao: (id: number) => request<AaoPreset[]>('DELETE', `/api/v1/aao/${id}`),
   /** Was Verbund und Freunde freigegeben haben. */
+  shareAao: (id: number, share: AaoShare) => request<AaoPreset[]>('PUT', `/api/v1/aao/${id}/share`, { share }),
   sharedAao: () => request<SharedAao[]>('GET', '/api/v1/aao/shared'),
   adoptAao: (ids: number[], follow: boolean) => request<AaoPreset[]>('POST', '/api/v1/aao/shared/adopt', { ids, follow }),
   orderAao: (ids: number[]) => request<AaoPreset[]>('PUT', '/api/v1/aao/order', { ids }),

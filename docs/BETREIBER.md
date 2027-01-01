@@ -5,6 +5,7 @@ Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 ## 0.144.0
 
 - **Freigegebene AAO-Vorlagen:** Name, Gruppe und Stichworte laufen beim Freigeben durch den Wortfilter. Freunde stehen nur zur Auswahl, wenn die Freundesliste eingeschaltet ist (`feature.friends`)
+- **Ausbildungen vergeben:** `POST /api/v1/admin/players/{id}/trainings` nimmt jetzt eine Liste `trainings` statt einer einzelnen `training` an. Personal hinzufügen geht bis 500 Leute auf einmal
 - **Migration V208** läuft automatisch
 
 ## 0.143.0

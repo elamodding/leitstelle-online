@@ -1,5 +1,7 @@
 package de.leitstellelive.admin;
 
+import de.leitstellelive.aao.AaoSharing;
+import de.leitstellelive.core.GameEvents.AaoChanged;
 import de.leitstellelive.core.GameEvents.AllianceChanged;
 import de.leitstellelive.forum.ForumWriter;
 import de.leitstellelive.missions.GlobalMissions;
@@ -329,6 +331,7 @@ public class PlayerService {
                     + "es in ein paar Minuten noch einmal.");
         }
         forum.forget(id);
+        AaoSharing.release(db, id).forEach(follower -> events.publishEvent(new AaoChanged(follower)));
         db.sql("DELETE FROM users WHERE id = :id").param("id", id).update();
         open.forEach(mission -> events.publishEvent(new MissionDeleted(Set.of(id), mission)));
     }

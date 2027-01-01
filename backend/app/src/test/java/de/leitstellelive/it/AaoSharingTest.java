@@ -76,9 +76,9 @@ class AaoSharingTest extends AllianceFixtures {
         // Nach dem Ende der Freundschaft bleibt der letzte Stand als eigene Vorlage.
         ok(delete(friend, "/api/v1/friends/" + owner.id));
         assertThat(shared(friend)).isEmpty();
+        assertThat(own(friend).get(0).has("source")).isFalse();
         ok(put(owner, "/api/v1/aao/" + id, preset("Neu", "friends")));
         assertThat(own(friend).at("/0/name").asText()).isEqualTo("Freunde");
-        assertThat(own(friend).get(0).has("source")).isFalse();
     }
 
     @Test
@@ -142,6 +142,38 @@ class AaoSharingTest extends AllianceFixtures {
         assertThat(mine).extracting(p -> p.get("name").asText()).containsExactly("A", "Gelöst", "B");
         assertThat(mine).noneMatch(p -> p.has("source"));
         assertThat(shared(owner)).extracting(p -> p.get("name").asText()).containsExactly("Gelöst");
+    }
+
+    @Test
+    void leavingTheAllianceOrDemolishingAStationKeepsEverythingUsable() {
+        List<Client> members = alliance(3);
+        Client owner = members.get(0);
+        Map<String, Object> here = new HashMap<>(item("LF", 1));
+        here.put("buildingId", 999_999_999L);
+        long id = create(owner, preset("B2", "none"));
+        // So sieht die Vorlage nach dem Abriss der Wache aus.
+        db.sql("UPDATE aao_presets SET requirements_json = :items::jsonb WHERE id = :id").param("items", mapper.valueToTree(List.of(here)).toString()).param("id", id).update();
+        ok(put(owner, "/api/v1/aao/" + id + "/share", Map.of("share", "alliance")));
+        ok(adopt(members.get(1), true, id));
+        ok(adopt(members.get(2), true, id));
+        assertThat(put(members.get(1), "/api/v1/aao/" + own(members.get(1)).at("/0/id").asLong() + "/share", Map.of("share", "alliance")).status()).isEqualTo(409);
+        assertThat(put(members.get(1), "/api/v1/aao/" + id + "/share", Map.of("share", "none")).status()).isEqualTo(404);
+
+        ok(delete(members.get(1), "/api/v1/alliance/members/" + members.get(1).id));
+        assertThat(own(members.get(1)).at("/0/name").asText()).isEqualTo("B2");
+        assertThat(own(members.get(1)).get(0).has("source")).isFalse();
+        assertThat(own(members.get(2)).get(0).has("source")).isTrue();
+
+        ok(put(owner, "/api/v1/aao/" + id + "/share", Map.of("share", "none")));
+        assertThat(own(members.get(2)).get(0).has("source")).isFalse();
+    }
+
+    @Test
+    void theWordFilterAlsoReadsGroupsOfSharedPresets() {
+        Client owner = alliance(1).get(0);
+        long id = create(owner, preset("A", "alliance"));
+        settings.set("moderation.words", List.of("Blödwort"));
+        assertThat(put(owner, "/api/v1/aao/" + id, preset("A", "none", "follow", true, "folder", "Blödwort")).status()).isEqualTo(400);
     }
 
     @Test

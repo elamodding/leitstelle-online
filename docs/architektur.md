@@ -419,7 +419,7 @@ die Vorschläge für den Anfang (`STARTERS`).
 
 `aao/AaoSharing` kennt die freigegebenen Vorlagen. Wer einer folgt, hat eine eigene Zeile mit `source_id`. Deshalb wissen Einsatzfenster,
 Reihenfolge und Stream Deck nichts davon. Speichert der Besitzer, schreibt `passOn` den neuen Stand in alle diese Zeilen und löst die,
-deren Spieler die Vorlage nicht mehr sehen dürfen.
+deren Spieler die Vorlage nicht mehr sehen dürfen. Nach einem Austritt oder dem Ende einer Freundschaft erledigt `detach` das sofort.
 
 ## Verbünde
 

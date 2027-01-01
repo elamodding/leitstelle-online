@@ -80,7 +80,7 @@ public class AaoService {
 
     /**
      * @param draft Nummer 0 legt eine neue Vorlage an
-     * @param follow folgt die Vorlage der eines anderen Spielers, bleibt das so, und nur Taste, Gruppe und Verhalten ändern sich.
+     * @param follow nur Taste, Gruppe und Verhalten ändern sich, den Rest bestimmt der Spieler, dessen Vorlage sie folgt.
      *     Ohne {@code follow} wird daraus eine eigene Vorlage.
      */
     @Transactional
@@ -111,7 +111,7 @@ public class AaoService {
                     + "VALUES (:user, :name, :hotkey, :color, :items::jsonb, :folder, :words, :orgs, :fillUp, :direct, :share, "
                     + "(SELECT coalesce(max(sort), 0) + 1 FROM aao_presets WHERE user_id = :user))"), userId, draft).update();
         } else if (follow && db.sql("UPDATE aao_presets SET hotkey = :hotkey, folder = :folder, fill_up = :fillUp, direct = :direct "
-                + "WHERE id = :id AND user_id = :user AND source_id IS NOT NULL").param("hotkey", hotkey).param("folder", draft.folder().trim())
+                + "WHERE id = :id AND user_id = :user").param("hotkey", hotkey).param("folder", draft.folder().trim())
                 .param("fillUp", draft.fillUp()).param("direct", draft.direct()).param("id", id).param("user", userId).update() > 0) {
             return changed(userId);
         } else if (fill(db.sql("UPDATE aao_presets SET name = :name, hotkey = :hotkey, color = :color, requirements_json = :items::jsonb, "
@@ -130,6 +130,24 @@ public class AaoService {
         return changed(userId);
     }
 
+    /** Ändert nur die Freigabe. Das geht auch, wenn eine Wache aus der Vorlage inzwischen abgerissen ist. */
+    @Transactional
+    public List<Preset> share(long userId, long id, String share) {
+        lock(userId);
+        Preset preset = find(userId, id);
+        if (preset.source() != null) {
+            throw ApiException.conflict("Diese Vorlage folgt der von " + preset.source().owner() + ". Löse sie zuerst, dann kannst du sie freigeben.");
+        }
+        db.sql("UPDATE aao_presets SET share = :share WHERE id = :id").param("share", share).param("id", id).update();
+        AaoSharing.passOn(db, json, id, preset.items()).forEach(u -> events.publishEvent(new AaoChanged(u)));
+        events.publishEvent(new AaoShared(userId));
+        return changed(userId);
+    }
+
+    Preset find(long userId, long id) {
+        return ofUser(userId).stream().filter(p -> p.id() == id).findFirst().orElseThrow(() -> ApiException.notFound("Diese Vorlage gibt es nicht mehr."));
+    }
+
     private JdbcClient.StatementSpec fill(JdbcClient.StatementSpec sql, long userId, Preset draft) {
         return sql.param("user", userId).param("name", draft.name().trim()).param("hotkey", draft.hotkey()).param("color", draft.color())
                 .param("items", json.write(draft.items())).param("folder", draft.folder().trim())
@@ -141,9 +159,8 @@ public class AaoService {
     @Transactional
     public List<Preset> delete(long userId, long id) {
         lock(userId);
-        List<Long> followers = db.sql("SELECT c.user_id FROM aao_presets c JOIN aao_presets p ON p.id = c.source_id WHERE p.id = :id AND p.user_id = :user")
-                .param("id", id).param("user", userId).query(Long.class).list();
-        boolean shared = ofUser(userId).stream().anyMatch(p -> p.id() == id && !p.share().equals("none"));
+        boolean shared = !find(userId, id).share().equals("none");
+        List<Long> followers = AaoSharing.lockFollowers(db, id);
         if (db.sql("DELETE FROM aao_presets WHERE id = :id AND user_id = :user").param("id", id)
                 .param("user", userId).update() == 0) {
             throw ApiException.notFound("Diese Vorlage gibt es nicht mehr.");
@@ -164,6 +181,8 @@ public class AaoService {
         if (ids.size() != known.size() || !known.equals(Set.copyOf(ids))) {
             throw ApiException.conflict("Die Vorlagen haben sich inzwischen geändert.");
         }
+        // Wer gerade mehrere davon übernimmt, sperrt sie in derselben Reihenfolge.
+        db.sql("SELECT id FROM aao_presets WHERE user_id = :user ORDER BY id FOR UPDATE").param("user", userId).query(Long.class).list();
         for (int i = 0; i < ids.size(); i++) {
             db.sql("UPDATE aao_presets SET sort = :sort WHERE id = :id").param("sort", i + 1).param("id", ids.get(i))
                     .update();

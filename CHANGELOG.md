@@ -2,7 +2,7 @@
 
 ## 0.144.0
 
-Gute Alarmvorlagen musst du nicht mehr für dich behalten: Gib deine AAO für deinen Verbund und deine Freunde frei und nutze, was andere schon gebaut haben.
+Gute Alarmvorlagen musst du nicht mehr für dich behalten: Gib deine AAO für deinen Verbund und deine Freunde frei und nutze, was andere schon gebaut haben. Dazu alarmiert „Passende auswählen“ jetzt auch weiter, wenn zu wenige Fahrzeuge frei sind.
 
 Stand 2027-01-01.
 
@@ -15,6 +15,13 @@ Stand 2027-01-01.
 - **Kopieren:** Möchtest du etwas anpassen, kopierst du die Vorlage. Dann gehört sie dir, und spätere Änderungen des anderen Spielers kommen nicht mehr an. Auch eine Vorlage, der du folgst, kannst du jederzeit lösen und selbst ändern
 - **Nichts geht verloren:** Nimmt jemand die Freigabe zurück, löscht die Vorlage oder verlässt den Verbund, behältst du deinen letzten Stand als eigene Vorlage
 - **Deine Wachen bleiben unter dir:** Hast du bei einer Vorlage „nur von dieser Wache“ gewählt, gilt das nur bei dir. Bei anderen zählen an der Stelle alle ihre Wachen
+- **„Passende auswählen“ alarmiert weiter:** Der Knopf im Alarmierungsmenü (Taste 0) nimmt zuerst wie bisher deine nächsten freien Fahrzeuge. Reichen sie nicht, wählt er jetzt zusätzlich passende Fahrzeuge aus, die gerade bei einem anderen Einsatz sind. Sie bringen diesen Einsatz zu Ende und fahren danach direkt weiter. In der Auswahl unten sind sie mit „danach“ markiert, und du kannst sie vor dem Alarmieren wieder abwählen. Niemand wird von selbst aus einem laufenden Einsatz abgezogen, und Fahrzeuge von Einsätzen, bei denen noch etwas fehlt, bleiben dort
+
+### Für das Team
+
+- **Personal eines Spielers übersichtlicher:** Der Reiter „Personal“ zeigt jetzt eine kurze Liste aller Wachen mit Personal, freien Plätzen und laufenden Lehrgängen. Du suchst nach Wache, Name oder Ausbildung, filterst nach Organisation und sortierst mit einem Klick auf die Spalte. Das lange Scrollen ist vorbei
+- **Jede Wache in einem eigenen Fenster:** Ein Klick auf die Wache öffnet sie. Mit „Vorige Wache“ und „Nächste Wache“ blätterst du weiter, ohne zur Liste zurückzugehen
+- **Viele Leute auf einmal:** In jedem Fenster klickst du zuerst die Ausbildungen an und fügst dann mit einem Knopf bis zu 500 Leute damit hinzu oder füllst alle freien Plätze. Vorhandene Leute bildest du genauso mit mehreren Ausbildungen zugleich aus, alle oder nur ausgewählte
 
 ## 0.143.0
 

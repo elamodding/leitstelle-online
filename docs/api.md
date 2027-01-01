@@ -1037,6 +1037,8 @@ Fahrzeuge frei sind und vorher nichts ausgewählt war.
 | `PUT /api/v1/aao/{id}` | Vorlage ersetzen |
 | `DELETE /api/v1/aao/{id}` | Vorlage löschen |
 | `PUT /api/v1/aao/order` | Reihenfolge setzen: `{ "ids": [3, 2] }` mit allen eigenen Vorlagen |
+| `PUT /api/v1/aao/{id}/share` | nur die Freigabe ändern: `{ "share": "alliance" }`. Folgt die Vorlage einer anderen: 409 |
+| `GET /api/v1/aao/shared` | was Verbund und Freunde freigegeben haben |
 | `POST /api/v1/aao/shared/adopt` | freigegebene Vorlagen übernehmen: `{ "ids": [7, 8], "follow": true }` |
 
 **Freigabe:** `share` ist `none` (Vorgabe, auch wenn das Feld beim Ändern fehlt), `alliance` oder `friends` (Verbund und Freunde).

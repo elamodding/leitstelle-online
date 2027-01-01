@@ -524,7 +524,9 @@ class LiveUpdates {
 
     @TransactionalEventListener(fallbackExecution = true)
     void on(AaoChanged e) {
-        send(e.userId(), "aao.updated", aao.ofUser(e.userId()));
+        if (registry.getUser(Long.toString(e.userId())) != null) {
+            send(e.userId(), "aao.updated", aao.ofUser(e.userId()));
+        }
     }
 
     /** Ob er folgt, steht bei jedem anders in der Liste. Wer sie offen hat, lädt sie selbst neu. */

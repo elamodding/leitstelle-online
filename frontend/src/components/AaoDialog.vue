@@ -107,8 +107,9 @@ async function save() {
 
 /** Freigabe direkt in der Liste ändern. */
 async function share(preset: AaoPreset, value: AaoShare) {
-  const shared = { ...preset, source: undefined, share: value }
-  if (await run(() => api.saveAao(preset.id, shared))) {
+  if (await run(() => api.shareAao(preset.id, value))) {
+    // Sonst macht das offene Formular die Änderung beim Speichern rückgängig.
+    if (draft.value?.id === preset.id) draft.value.share = value
     game.toast(value === 'none' ? `„${preset.name}“ siehst nur noch du.` : `„${preset.name}“ ist freigegeben: ${SHARES[value]}.`, 'success')
   }
 }

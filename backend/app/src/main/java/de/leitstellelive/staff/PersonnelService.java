@@ -280,7 +280,8 @@ public class PersonnelService implements ApplicationRunner {
                 .orElseThrow(() -> ApiException.badRequest("Unbekannter Lehrgang."));
         int count = 0;
         for (Building listed : buildings.ofUser(userId)) {
-            if (!catalog.isUseful(wanted, catalog.buildingType(listed.typeId()))) {
+            if (!catalog.isUseful(wanted, catalog.buildingType(listed.typeId()))
+                    || ids != null && personnel.ofBuilding(listed.id()).stream().noneMatch(m -> ids.contains(m.id()))) {
                 continue;
             }
             buildings.lock(listed.id());

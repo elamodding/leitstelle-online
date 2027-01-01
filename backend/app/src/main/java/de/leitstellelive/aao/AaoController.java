@@ -76,6 +76,9 @@ class AaoController {
                         List<@NotNull(message = "Ungültige Vorlage.") Long> ids) {
     }
 
+    record ShareRequest(@NotNull(message = "Die Freigabe fehlt.") @Pattern(regexp = "none|alliance|friends", message = "Ungültige Freigabe.") String share) {
+    }
+
     /** @param follow spätere Änderungen übernehmen */
     record AdoptRequest(@NotNull(message = "Die Vorlagen fehlen.")
                         @Size(min = 1, max = AaoService.MAX_PRESETS, message = "Bitte wähle 1 bis 50 Vorlagen.")
@@ -95,10 +98,15 @@ class AaoController {
     /** Was jemand freigibt, lesen auch andere. Deshalb gilt dann der Wortfilter. */
     private List<Preset> save(long userId, long id, PresetRequest body) {
         Preset preset = body.toPreset(id);
-        if (!preset.share().equals("none")) {
+        // Mit „follow“ bleibt die gespeicherte Freigabe, was auch immer die Anfrage dazu sagt.
+        requireClean(preset, body.follow && id != 0 ? aao.find(userId, id).share() : preset.share());
+        return aao.save(userId, preset, body.follow);
+    }
+
+    private void requireClean(Preset preset, String share) {
+        if (!share.equals("none")) {
             filter.requireClean(preset.name(), preset.folder(), String.join(" ", preset.words()));
         }
-        return aao.save(userId, preset, body.follow);
     }
 
     /** Vorlagen aus dem Verbund und von Freunden. */
@@ -121,6 +129,12 @@ class AaoController {
     List<Preset> update(@AuthenticationPrincipal SessionUser user, @PathVariable long id,
                         @Valid @RequestBody PresetRequest body) {
         return save(user.id(), id, body);
+    }
+
+    @PutMapping("/{id}/share")
+    List<Preset> share(@AuthenticationPrincipal SessionUser user, @PathVariable long id, @Valid @RequestBody ShareRequest body) {
+        requireClean(aao.find(user.id(), id), body.share);
+        return aao.share(user.id(), id, body.share);
     }
 
     @DeleteMapping("/{id}")

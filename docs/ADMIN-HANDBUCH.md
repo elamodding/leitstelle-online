@@ -382,7 +382,7 @@ Reiter der Spielerakte. Wofür dir das Recht fehlt, fehlt auch der Reiter:
 | Konto | Credits und Rangpunkte buchen, Name, E-Mail-Adresse und Passwort, Social-Media-Account, Konto löschen |
 | Moderation | Verwarnungen, Maßnahme ohne vorherige Meldung (Recht „Meldungen bearbeiten“), Sperre, Stummschaltung, Nachricht. Übliche Zeiträume setzt ein Klick |
 | Gebäude und Fahrzeuge | Beide Listen mit Suche. Ein Klick öffnet das Gebäude darunter, bei einem Fahrzeug dessen Wache |
-| Personal | Nach Wache, mit Suche nach Name, Ausbildung oder Wache |
+| Personal | Kurze Liste aller Wachen mit Personal, freien Plätzen und laufenden Lehrgängen, sortierbar, mit Suche nach Wache, Name oder Ausbildung und Auswahl der Organisation. Jede Wache öffnet sich in einem eigenen Fenster |
 | Einsätze | Offene Einsätze, mit oder ohne Belohnung beenden |
 | Kontobewegungen | Einnahmen und Ausgaben in 24 Stunden, 7 und 30 Tagen, die Herkunft in den letzten 30 Tagen, darunter alle Buchungen mit Suche |
 | Tickets | Alle Anfragen des Spielers, auch erledigte |
@@ -400,7 +400,7 @@ Reiter der Spielerakte. Wofür dir das Recht fehlt, fehlt auch der Reiter:
 | Gebäude | anlegen, Name, Ausbaustufe (0 bis 20) und Erweiterungen setzen, verschieben, löschen, alles ohne Kosten |
 | Fahrzeuge | hinzufügen, umbenennen, Dienstzeit festlegen (unter „Dienst: …“), versetzen (nur Status 2), zurückrufen, zurücksetzen, löschen |
 | Ausrüstung | Anhänger, Abrollbehälter und Rollcontainer hinzufügen, verladen, entfernen, alles ohne Kosten |
-| Personal | Personal ohne Werbung einstellen, Ausbildungen ohne Lehrgang vergeben, laufende Lehrgänge sofort beenden |
+| Personal | Im Fenster der Wache: Ausbildungen anklicken, dann bis zu 500 Leute auf einmal damit hinzufügen oder vorhandene ausbilden (alle oder ausgewählte). „Vorige Wache“ und „Nächste Wache“ blättern weiter. Unter der Liste: eine Ausbildung an alle Wachen vergeben, laufende Lehrgänge sofort beenden |
 | Konto löschen | endgültig, Bestätigung durch Eingabe des Namens |
 
 Einschränkungen:

@@ -26,7 +26,7 @@ async function load() {
   }
 }
 onMounted(load)
-watch([() => game.aaoShared, () => game.connected, () => game.alliance?.id], () => void load())
+watch([() => game.aaoShared, () => game.connected, () => game.aao, () => game.alliance?.members.map((m) => m.id).join()], () => void load())
 
 const describe = (p: SharedAao) => describePreset(p.items, game.vehicleRoles, game.vehicleTypes)
 const found = computed(() => {
@@ -50,14 +50,14 @@ async function adopt(presets: SharedAao[], follow: boolean) {
     const what = presets.length === 1 ? `„${presets[0]!.name}“` : `${presets.length} Vorlagen`
     game.toast(follow ? `Du folgst jetzt ${what} von ${presets[0]!.owner}.` : `${what} ${presets.length === 1 ? 'steht' : 'stehen'} jetzt bei deinen Vorlagen.`, 'success')
   }
-  await load()
+  if (!result) await load()
 }
 </script>
 
 <template>
   <p class="text muted">
-    Mit „Folgen“ bleibt die Vorlage auf dem Stand des Besitzers: Ändert sich dort etwas, ändert es sich auch bei dir. Taste, Gruppe und sofortiges Alarmieren stellst du
-    selbst ein. Mit „Kopieren“ gehört die Vorlage dir, und du kannst alles ändern.
+    Mit „Folgen“ bleibt die Vorlage auf dem Stand des Besitzers: Ändert sich dort etwas, ändert es sich auch bei dir. Taste, Gruppe, „Nur auffüllen“ und
+    „Sofort alarmieren“ stellst du selbst ein. Mit „Kopieren“ gehört die Vorlage dir, und du kannst alles ändern.
   </p>
   <p v-if="failed" class="empty">Die Vorlagen lassen sich gerade nicht laden. <button class="btn btn-small" @click="load">Noch einmal versuchen</button></p>
   <p v-else-if="!list" class="empty">Wird geladen …</p>
