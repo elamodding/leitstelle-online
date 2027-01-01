@@ -2,6 +2,13 @@
 
 Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 
+## 0.135.1
+
+- **Sprachkanäle fürs Team auf Discord:** Der Bot legt in der Teamzentrale vier Sprachkanäle an, die nur Leitung, Moderation und Support sehen und betreten. Auf eingerichteten Servern kommen sie wenige Minuten nach dem Update von selbst dazu, wenn er Kanäle und Rollen verwalten und Sprachkanäle betreten darf. Kanäle, die ihr löscht, bleiben weg, bis ihr unter „Bot und Aufbau“ die Einrichtung noch einmal startet, etwa mit „Nur ergänzen“. Wurde die Teamzentrale selbst gelöscht, kommen sie ebenfalls erst damit
+- **Zuständige Leitstelle:** Bei „Automatisch die nächste“ zählt eine neue Leitstelle ab ihrer Fertigstellung, nicht erst mit dem ersten ausgebildeten Disponenten. Bis dahin übernimmt die nächste besetzte Leitstelle die Arbeit
+- **Keine Punkte für Gespräche im Team:** Vom Bot angelegte Sprachkanäle, die nur das Team sieht, zählen nicht mehr für die Stufen auf Discord. Bei Nachrichten war das schon so
+- Eine Datenbankmigration gibt es nicht
+
 ## 0.135.0
 
 - **Psychiatrie und Kinderstation:** Das Update ergänzt die neuen Erweiterungen in eurem bestehenden Krankenhaus. Eigene Erweiterungen mit demselben Schlüssel bleiben, wie sie sind. Ohne die Erweiterung Pädiatrie kommen Kinderstation und Kinder- und Jugendpsychiatrie nicht dazu

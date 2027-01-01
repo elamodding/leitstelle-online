@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue'
 import { useGame } from '@/game'
 import { api } from '@/lib/api'
-import { centerOf, centersOf } from '@/lib/dispatchers'
+import { centerOf, centersOf, standInOf } from '@/lib/dispatchers'
 import type { Building } from '@/lib/types'
 
 /** Wachen, um die sich eine Leitstelle kümmert, und die Zuordnung mehrerer Wachen auf einmal. */
@@ -15,9 +15,13 @@ const picked = ref(new Set<number>())
 
 const centers = computed(() => centersOf(game.buildings.values(), props.building.userId))
 const stations = computed(() => [...game.buildings.values()].filter((b) => b.userId === props.building.userId && b.slots > 0)
-  .map((station) => ({ station, center: centerOf(station, centers.value)!, fixed: centers.value.some((c) => c.id === station.centerId) }))
+  .map((station) => ({ station, center: centerOf(station, centers.value)!, standIn: standInOf(station, centers.value, game.now), fixed: centers.value.some((c) => c.id === station.centerId) }))
   .sort((a, b) => a.station.name.localeCompare(b.station.name, 'de')))
 const mine = computed(() => stations.value.filter((s) => s.center.id === props.building.id))
+/** Wachen anderer Leitstellen, um die man sich hier vorübergehend kümmert, und eigene, um die sich gerade andere kümmern. */
+const covering = computed(() => stations.value.filter((s) => s.standIn?.id === props.building.id))
+const covered = computed(() => mine.value.filter((s) => s.standIn))
+const helpers = computed(() => [...new Map(covered.value.map((s) => [s.standIn!.id, `„${s.standIn!.name}“`])).values()])
 const shown = computed(() => {
   const words = query.value.toLowerCase().split(/\s+/).filter(Boolean)
   return stations.value.filter((s) => words.every((w) => `${s.station.name} ${s.station.place} ${game.buildingType.get(s.station.typeId)?.name}`.toLowerCase().includes(w)))
@@ -44,8 +48,10 @@ async function assign(centerId?: number) {
 <template>
   <section class="stations">
     <h3>Zugeordnete Wachen <span class="muted">{{ mine.length }} von {{ stations.length }}</span></h3>
-    <p v-if="stations.length && !mine.length" class="warn" role="status">Dieser Leitstelle ist keine Wache zugeordnet, ihre Disponenten haben also nichts zu tun.</p>
-    <p v-else class="muted">Die Disponenten hier alarmieren nur Fahrzeuge dieser Wachen.<template v-if="centers.length > 1"> Ohne Festlegung gehört jede Wache zur nächsten Leitstelle, in der jemand arbeitet.</template></p>
+    <p v-if="stations.length && !mine.length && !covering.length" class="warn" role="status">Dieser Leitstelle ist keine Wache zugeordnet, ihre Disponenten haben also nichts zu tun.</p>
+    <p v-else class="muted">Die Disponenten hier alarmieren nur Fahrzeuge dieser Wachen.<template v-if="centers.length > 1"> Ohne Festlegung gehört jede Wache zur nächsten Leitstelle, auch zu einer gerade erst gebauten.</template></p>
+    <p v-if="covered.length" class="warn" role="status">Hier ist noch niemand fertig ausgebildet. Bis dahin {{ helpers.length > 1 ? 'kümmern' : 'kümmert' }} sich {{ helpers.join(' und ') }} um die automatisch zugeordneten Wachen.</p>
+    <p v-if="covering.length" class="muted">Vertritt gerade auch {{ covering.length === 1 ? 'eine Wache' : `${covering.length} Wachen` }} anderer Leitstellen, bis dort jemand fertig ausgebildet ist.</p>
     <button v-if="editable && centers.length > 1" class="btn btn-small" :aria-expanded="open" @click="open = !open">{{ open ? 'Zuordnung schließen' : 'Wachen zuordnen' }}</button>
     <template v-if="open && centers.length > 1">
       <input v-if="stations.length > 8" v-model="query" class="input" type="search" placeholder="Wache suchen" aria-label="Wache suchen" />

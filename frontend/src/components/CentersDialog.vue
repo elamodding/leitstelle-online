@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useGame } from '@/game'
-import { centerOf, centersOf, handledToday, inTraining, onCourse, onShift, quotaOf } from '@/lib/dispatchers'
+import { centerOf, centersOf, handledToday, inTraining, onCourse, onShift, quotaOf, standInOf } from '@/lib/dispatchers'
 import type { Building, ControlMode } from '@/lib/types'
 import BaseDialog from './BaseDialog.vue'
 import DispatcherSection from './DispatcherSection.vue'
@@ -16,7 +16,7 @@ const MODES: Record<ControlMode, string> = { AWAY: 'arbeitet, wenn du weg bist',
 
 /** Wachen und Fahrzeuge je Leitstelle, einmal für alle gezählt. */
 const lage = computed(() => {
-  const result = new Map(centers.value.map((c) => [c.id, { stations: 0, ready: 0, out: 0, off: 0 }]))
+  const result = new Map(centers.value.map((c) => [c.id, { stations: 0, covered: 0, covering: 0, ready: 0, out: 0, off: 0 }]))
   const inCharge = new Map<number, number>()
   for (const b of game.buildings.values()) {
     if (b.userId !== game.me!.id || !(b.slots > 0)) continue
@@ -24,6 +24,11 @@ const lage = computed(() => {
     if (!center) continue
     inCharge.set(b.id, center.id)
     result.get(center.id)!.stations++
+    const standIn = standInOf(b, centers.value, game.now)
+    if (standIn) {
+      result.get(center.id)!.covered++
+      result.get(standIn.id)!.covering++
+    }
   }
   for (const v of game.vehicles.values()) {
     const counts = result.get(inCharge.get(v.buildingId) ?? 0)
@@ -62,7 +67,7 @@ function staff(c: Building) {
             <span class="who"><strong>{{ c.name }}</strong><small>{{ c.control!.kind }}, {{ MODES[c.control!.rules.mode] }}</small></span>
             <span class="number"><b>{{ staff(c).duty }}</b><small>im Dienst, {{ staff(c).total }} von {{ staff(c).desks }} Plätzen besetzt</small></span>
             <span class="number"><b>{{ staff(c).done }}<i>/{{ staff(c).quota }}</i></b><small>Einsätze heute</small></span>
-            <span class="number"><b>{{ lage.get(c.id)!.stations }}</b><small>{{ lage.get(c.id)!.stations === 1 ? 'Wache' : 'Wachen' }}</small></span>
+            <span class="number"><b>{{ lage.get(c.id)!.stations }}</b><small>{{ lage.get(c.id)!.stations === 1 ? 'Wache' : 'Wachen' }}<template v-if="lage.get(c.id)!.covered">, noch vertreten</template><template v-if="lage.get(c.id)!.covering">, vertritt {{ lage.get(c.id)!.covering }} weitere</template></small></span>
             <span class="number vehicles"><b>{{ lage.get(c.id)!.ready }}</b><small>Fahrzeuge frei, {{ lage.get(c.id)!.out }} unterwegs, {{ lage.get(c.id)!.off }} nicht einsatzbereit</small></span>
           </button>
         </li>

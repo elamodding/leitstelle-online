@@ -41,7 +41,6 @@ import net.dv8tion.jda.api.entities.Guild;
 import net.dv8tion.jda.api.entities.Member;
 import net.dv8tion.jda.api.entities.Message;
 import net.dv8tion.jda.api.entities.channel.concrete.Category;
-import net.dv8tion.jda.api.entities.channel.concrete.TextChannel;
 import net.dv8tion.jda.api.entities.channel.middleman.GuildChannel;
 import net.dv8tion.jda.api.entities.channel.middleman.StandardGuildMessageChannel;
 import net.dv8tion.jda.api.exceptions.ErrorResponseException;
@@ -54,12 +53,16 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplicat
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
-/** Eigener Bereich für das Team: Übersicht, Ankündigungen, Aufgaben, Bewerbungen und Abwesenheiten. */
+/** Eigener Bereich für das Team: Übersicht, Ankündigungen, Aufgaben, Bewerbungen, Abwesenheiten und Sprachkanäle. */
 @Component
 @ConditionalOnWebApplication
 class DiscordStaffRoom {
 
+    /** @param topic {@code null} bei Sprachkanälen */
     record Place(String key, String name, String topic) {
+        boolean voice() {
+            return topic == null;
+        }
     }
 
     private record Task(long id, String title, String details, LocalDate due, String author, Long assigneeId, String assignee, Long channelId, Long messageId, boolean done) {
@@ -80,12 +83,17 @@ class DiscordStaffRoom {
     private static final String NEWS = "channel:staff-news";
     private static final String TASKS = "channel:staff-tasks";
     private static final String AWAY = "channel:staff-away";
+    static final String VOICE = "voice:staff-";
     static final List<Place> PLACES = List.of(
             new Place(BOARD, "📌┃team-übersicht", "Was gerade ansteht und wer da ist. Aktualisiert sich von selbst."),
             new Place(NEWS, "📣┃team-ankündigungen", "Wichtiges für das ganze Team"),
             new Place(TASKS, "✅┃aufgaben", "Wer kümmert sich worum?"),
             new Place(APPLICATIONS, "📝┃bewerbungen", "Neue Bewerbungen für das Team"),
-            new Place(AWAY, "🌴┃abwesenheiten", "Wer wann nicht da ist"));
+            new Place(AWAY, "🌴┃abwesenheiten", "Wer wann nicht da ist"),
+            new Place(VOICE + "radio-1", "🎧 Team-Funk 1", null),
+            new Place(VOICE + "radio-2", "🎧 Team-Funk 2", null),
+            new Place(VOICE + "meeting", "🗣️ Teambesprechung", null),
+            new Place(VOICE + "players", "🤝 Gespräch mit Spielern", null));
 
     private static final String TASK_NEW = "staff:task:new";
     private static final String AWAY_NEW = "staff:away:new";
@@ -141,7 +149,12 @@ class DiscordStaffRoom {
         if (!settings.options().team()) {
             return;
         }
-        settle(guild);
+        try {
+            settle(guild);
+        } catch (RuntimeException e) {
+            // Etwa weil der Server schon die Höchstzahl an Kanälen hat. Die vorhandenen Kanäle laufen trotzdem weiter.
+            LOG.warn("Teamzentrale auf Discord nicht ergänzt", e);
+        }
         post(guild, NEWS, "📣 Ankündigungen für das Team", "Mit dem Knopf schreibst du allen im Team. Der Bot erwähnt dabei Leitung, Moderation und Support.",
                 ActionRow.of(Button.primary(NEWS_NEW, "Neue Ankündigung")));
         post(guild, TASKS, "✅ Aufgaben", "Leg an, was zu tun ist. Jede Aufgabe bekommt eine eigene Nachricht, dort übernimmst du sie oder hakst sie ab.\n\n"
@@ -160,7 +173,7 @@ class DiscordStaffRoom {
         long id = guild.getIdLong();
         List<Place> missing = PLACES.stream().filter(p -> settings.object(id, p.key).isEmpty()).toList();
         OptionalLong logs = settings.object(id, "category:log");
-        if (missing.isEmpty() || logs.isEmpty() || !guild.getSelfMember().hasPermission(Permission.MANAGE_CHANNEL, Permission.MANAGE_ROLES)) {
+        if (missing.isEmpty() || logs.isEmpty() || !guild.getSelfMember().hasPermission(Permission.MANAGE_CHANNEL, Permission.MANAGE_ROLES, Permission.VOICE_CONNECT)) {
             return;
         }
         OptionalLong known = settings.object(id, AREA);
@@ -180,9 +193,18 @@ class DiscordStaffRoom {
             settings.remember(id, AREA, area.getIdLong());
         }
         for (Place place : missing) {
-            TextChannel channel = closed(guild.createTextChannel(place.name, area).setTopic(place.topic), guild).complete();
+            GuildChannel channel = place.voice() ? voice(guild.createVoiceChannel(place.name, area), guild).complete()
+                    : closed(guild.createTextChannel(place.name, area).setTopic(place.topic), guild).complete();
             settings.remember(id, place.key, channel.getIdLong());
         }
+    }
+
+    /** Im Sprachkanal muss das Team auch eintreten dürfen, alle anderen nicht einmal dann, wenn sie ihn sehen. */
+    private <T extends GuildChannel> ChannelAction<T> voice(ChannelAction<T> action, Guild guild) {
+        action.addPermissionOverride(guild.getPublicRole(), Set.of(), DiscordSetup.SEE)
+                .addPermissionOverride(guild.getSelfMember(), DiscordSetup.allowed(), Set.of());
+        tickets.allowStaff(action, guild, DiscordSetup.allowed());
+        return action;
     }
 
     private <T extends GuildChannel> ChannelAction<T> closed(ChannelAction<T> action, Guild guild) {

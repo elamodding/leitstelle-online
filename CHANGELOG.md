@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.135.1
+
+Eine neue Leitstelle ist jetzt sofort für die Wachen in ihrer Nähe zuständig, und das Team bekommt auf Discord eigene Sprachkanäle.
+
+Stand 2027-01-01.
+
+### Für Spieler
+
+- **Neue Leitstelle ist sofort zuständig:** Steht bei einer Wache „Automatisch die nächste“, gehört sie jetzt zur neuen Leitstelle, sobald diese fertig gebaut ist und näher liegt. Bisher blieb sie bei der alten, bis in der neuen ein Disponent fertig ausgebildet war. Wachen, denen du selbst eine Leitstelle gegeben hast, bleiben dort
+- **Vertretung, damit nichts liegen bleibt:** Solange in der neuen Leitstelle noch niemand fertig ausgebildet ist, alarmieren die Disponenten der bisherigen weiter. Das steht bei der Wache, in der Übersicht und in beiden Leitstellen dabei und endet von selbst. Hast du eine Wache selbst zugeordnet, gibt es keine Vertretung: Dann alarmiert nur die gewählte Leitstelle, sobald dort jemand arbeitet
+
+### Für das Team
+
+- **Sprachkanäle in der Teamzentrale:** Auf Discord gab es für das Team bisher fast nur Textkanäle. Jetzt kommen „Team-Funk 1“, „Team-Funk 2“, „Teambesprechung“ und „Gespräch mit Spielern“ dazu. Nur Leitung, Moderation und Support sehen und betreten sie. Nach dem Update legt der Bot sie von selbst an
+- **Mit einem Spieler in Ruhe reden:** In „Gespräch mit Spielern“ holst du jemanden, der gerade in einem anderen Sprachkanal ist. Klick auf seinen Namen mit der rechten Maustaste und wähle „Verschieben nach“. Deine Rolle braucht dafür das Recht „In andere Sprachkanäle verschieben“, ab Werk haben es alle drei Teamrollen. Von selbst kommt dort kein Spieler hinein
+- **Punkte für Stufen:** Gespräche in den Sprachkanälen des Teams zählen nicht für die Stufen auf Discord. So war es bei Nachrichten im Team auch schon
+
 ## 0.135.0
 
 Dein Krankenhaus bekommt eine Psychiatrie, Patienten können jetzt auch Kinder und Jugendliche sein, und die Feuerwehr bekommt vier neue Anhänger.
