@@ -1386,7 +1386,7 @@ sieht die Kanäle des Teams. Aus den Einstellungen entfernte Kanäle und Rollen 
 |---|---|
 | Überblick | Mitglieder, Verzögerung, Nachricht als Bot schreiben, Eingriffe der Moderation, verknüpfte Konten |
 | Kanäle und Texte | Bereiche und Kanäle, Muster für deren Namen, Themen und Zahl der Tickets, alle Texte |
-| Rollen und Rechte | Namen und Farben der Rollen, Rollen zur Wahl, Rechte für alle Mitglieder und für die Teamränge: Leitung und Admins, Moderatoren, übrige Ränge mit Ticketrecht |
+| Rollen und Rechte | Namen und Farben der Rollen, Rollen zur Wahl, Rechte für alle Mitglieder und für die Teamränge: Leitung und Admins, Moderatoren, übrige Ränge mit Ticketrecht, dazu Rollen für einzelne Rechte |
 | Aussehen | Name, Beschreibung, Servereigenschaften, Bild, Banner und Schutz des Servers, Emojis und Sticker des Spiels hochladen und ihr Stand, Name und Profil des Bots, Farbe und Titelbilder der Nachrichten |
 | Verknüpfen und Begrüßen | Verknüpfung und ob sie Pflicht ist, Tickets aus dem Spiel, Begrüßung im Kanal und per Direktnachricht |
 | Leben und Spiele | eigene Sprachkanäle, Stufen und ihre Rollen, Tagesquiz, Blitzalarm, Wochenbeste, Adresse des Spiels und Zahlen ganz oben in der Kanalliste, Vorschläge, Umfragen, Kanal mit allen Creator-Codes, Kanal mit allen Links zum Spiel und eigenen Links dazu |
@@ -1398,7 +1398,18 @@ sieht die Kanäle des Teams. Aus den Einstellungen entfernte Kanäle und Rollen 
 
 Manches erlaubt Discord erst unter Bedingungen. Der Ablauf nennt dann den Grund: Das Bild hinter der Einladung braucht Boost-Stufe 1, das Banner
 Stufe 2. Nimmt Discord die Beschreibung nicht an, schalte die Community-Funktion ein. Die Rechte „Administrator“, „Rollen verwalten“ und „Kanäle verwalten“ gibt
-der Bot niemandem außer sich selbst.
+der Bot von sich aus niemandem außer sich selbst.
+
+**Rollen für einzelne Rechte:** Im Abschnitt „RECHTE“ der Rollenliste hat jedes Recht eine eigene Rolle, von „Alle Rechte“ über „Bannen“, „Kicken“ und
+„Muten“ bis „Soundboard nutzen“. Der Bot legt sie an, sobald „Je Recht eine eigene Rolle anlegen“ unter „Rollen und Rechte“ an ist (Vorgabe).
+
+- Vergeben: in Discord das Mitglied anklicken und die Rolle hinzufügen. Der Bot gibt sie niemandem von selbst und nimmt sie auch niemandem weg, auch nicht, wenn jemand das Team verlässt
+- Sie stehen unter den Teamrängen und über den Spielern. „Bannen“, „Kicken“ und „Muten“ wirken deshalb gegen Spieler, nicht gegen das Team
+- „Alle Rechte“ ist der volle Administrator. Mit „Rollen verwalten“ kann jemand alle Rollen vergeben, die darunter stehen, auch „Bannen“
+- Mit „Kanäle verwalten“ gilt jemand für den Bot als Teil des Teams: Die automatische Moderation greift nicht mehr, und sichtbare Tickets lassen sich übernehmen und schließen. Auch „Nachrichten löschen“ nimmt von der automatischen Moderation aus
+- Was ohnehin alle dürfen, zum Beispiel Nachrichten schreiben, hat keine eigene Rolle
+- Name und Farbe kannst du in Discord ändern. Gelöschte Rollen bleiben weg. „Gestaltung und Rechte anwenden“ stellt beides wieder her
+- Ein vollständiger Neuaufbau löscht alle Rollen und legt sie neu an, danach vergibst du diese noch einmal
 
 **Emojis, Sticker und Serverprofil:** Der Bot bringt 250 Emojis (50 davon bewegt) und 29 Sticker mit und lädt sie selbst hoch, das Wichtigste zuerst. Er
 beginnt wenige Minuten nach dem Start und sieht danach jede Stunde nach, ob etwas fehlt. Den Stand siehst du unter „Aussehen“.

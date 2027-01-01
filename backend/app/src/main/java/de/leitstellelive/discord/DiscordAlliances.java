@@ -128,7 +128,7 @@ class DiscordAlliances {
     private static final int OPEN_REQUESTS = 30;
     /** Discord erlaubt 500 Kanäle und 250 Rollen, etwas Luft bleibt für den übrigen Server. */
     private static final int MAX_CHANNELS = 480;
-    private static final int MAX_ROLES = 235;
+    static final int MAX_ROLES = 235;
     private static final int SPARE = 40;
     private static final Duration EMPTY = Duration.ofDays(7);
     /** So lange muss ein Bereich leer sein, bevor er einem anderen weicht. */

@@ -21,6 +21,7 @@ export const ROLE_GROUPS = [
   { label: 'Team', roles: [
     { key: 'sep:team', label: 'Überschrift' },
   ] },
+  { label: 'Rollen für einzelne Rechte', roles: [{ key: 'sep:rights', label: 'Überschrift der Rechte' }] },
   { label: 'Spielkonto', roles: [
     { key: 'sep:game', label: 'Überschrift' }, { key: 'linked', label: 'Verknüpft' }, { key: 'unlinked', label: 'Nicht verknüpft' },
     { key: 'sep:levels', label: 'Überschrift der Stufen' },

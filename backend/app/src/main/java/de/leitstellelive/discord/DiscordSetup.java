@@ -74,7 +74,7 @@ final class DiscordSetup {
     /** Benachrichtigungen, die sich jeder selbst ein- und ausschaltet. */
     static final List<String> PINGS = List.of(PING_NEWS, PING_UPDATES, PING_EVENTS, PING_GLOBALS, PING_TIKTOK, PING_INSTAGRAM);
     /** Rollen, die der Bot immer anlegt, von oben nach unten. Die Rollen zur Wahl folgen auf {@code sep:picks}, die für Stufen auf {@code sep:levels}. */
-    static final List<String> OWN_ROLES = List.of(BOT, "sep:team", "sep:game",
+    static final List<String> OWN_ROLES = List.of(BOT, "sep:team", DiscordGrants.HEAD, "sep:game",
             LINKED, UNLINKED, DiscordAllianceRanks.AREAS_HEAD, DiscordAllianceRanks.RANKS_HEAD, LEVELS_HEAD, "sep:picks", "sep:pings", PING_NEWS, PING_UPDATES, PING_EVENTS,
             PING_GLOBALS, PING_TIKTOK, PING_INSTAGRAM);
 
@@ -260,11 +260,17 @@ final class DiscordSetup {
                 own(options.role(key));
                 continue;
             }
-            if (key.equals("sep:game")) {
+            if (key.equals(DiscordGrants.HEAD)) {
                 // Auch beim bloßen Ergänzen, denn die Kanäle für das Team brauchen sie gleich.
                 team();
+                if (!options.rightRoles() && settings.object(guild.getIdLong(), key).isEmpty()) {
+                    continue;
+                }
             }
             roles.add(role(key, options.role(key), Set.of()));
+            if (style && key.equals(DiscordGrants.HEAD)) {
+                grants();
+            }
             // Beim bloßen Ergänzen legt sie der nächste Abgleich an und sortiert sie gleich ein.
             if (style && key.equals("sep:game")) {
                 ranks.players().forEach((rank, look) -> roles.add(role(rank, look, Set.of())));
@@ -275,6 +281,46 @@ final class DiscordSetup {
             if (key.equals("sep:picks")) {
                 options.picks().forEach(p -> roles.add(role("role:" + p.key(), p, Set.of())));
             }
+        }
+    }
+
+    /**
+     * Legt fehlende Rollen für einzelne Rechte an und bringt vorhandene auf den Stand der Vorlage. Sind sie abgeschaltet, behalten
+     * vorhandene nur ihren Platz, sonst rutschten sie unter die Spieler und wirkten nicht mehr.
+     */
+    private void grants() {
+        List<String> missing = new ArrayList<>();
+        DiscordGrants.all().forEach((key, permission) -> {
+            Pick look = DiscordGrants.look(key);
+            OptionalLong known = settings.object(guild.getIdLong(), key);
+            Role role = known.isPresent() ? guild.getRoleById(known.getAsLong()) : null;
+            if (role == null && !reset) {
+                role = DiscordGrants.find(guild, key);
+                if (role != null) {
+                    settings.remember(guild.getIdLong(), key, role.getIdLong());
+                }
+            }
+            // Beim Neuaufbau kennt die Bibliothek gelöschte Rollen des Bots noch kurz.
+            boolean able = own.contains(Permission.ADMINISTRATOR) || own.contains(permission);
+            if (role == null && !options.rightRoles()) {
+                return;
+            }
+            if (role != null) {
+                if (able && options.rightRoles()) {
+                    restyle(role, look, false, Set.of(permission));
+                }
+            } else if (able && guild.getRoles().size() < DiscordAlliances.MAX_ROLES) {
+                role = guild.createRole().setName(look.name()).setColor(look.color()).setHoisted(false).setPermissions(permission).complete();
+                settings.remember(guild.getIdLong(), key, role.getIdLong());
+                log.accept("Rolle " + look.name() + " angelegt");
+            } else {
+                missing.add(look.name());
+                return;
+            }
+            roles.add(role);
+        });
+        if (!missing.isEmpty()) {
+            log.accept("Nicht angelegt, weil dem Bot das Recht oder auf dem Server der Platz fehlt: " + names(missing));
         }
     }
 
@@ -694,8 +740,17 @@ final class DiscordSetup {
         guild.modifyRolePositions(false).sortOrder(Comparator.comparingInt(wanted::indexOf)).complete();
         // Die neue Reihenfolge meldet Discord erst danach. Wer vorher weitersortiert, geht noch von der alten aus und wirft alles durcheinander.
         Instant end = Instant.now().plusSeconds(5);
-        while (!guild.getRoles().stream().filter(r -> !r.isPublicRole()).toList().equals(wanted) && Instant.now().isBefore(end)) {
+        while (!arrived(guild, wanted) && Instant.now().isBefore(end)) {
             LockSupport.parkNanos(20_000_000);
+        }
+    }
+
+    private static boolean arrived(Guild guild, List<Role> wanted) {
+        try {
+            return guild.getRoles().stream().filter(r -> !r.isPublicRole()).toList().equals(wanted);
+        } catch (IllegalArgumentException e) {
+            // Die Bibliothek sortiert beim Lesen. Treffen dabei gerade neue Plätze ein, gibt sie auf.
+            return false;
         }
     }
 

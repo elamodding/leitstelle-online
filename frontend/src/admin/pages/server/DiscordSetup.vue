@@ -106,7 +106,7 @@ async function save() {
     <DiscordGiveaways v-else-if="page === 'gewinne'" />
     <form v-else class="settings" @submit.prevent="save">
       <DiscordStructure v-if="page === 'struktur'" v-model="form" />
-      <DiscordRights v-else-if="page === 'rechte'" v-model="form" :rights="state.rights" />
+      <DiscordRights v-else-if="page === 'rechte'" v-model="form" :rights="state.rights" :grants="state.grants" />
       <DiscordLook v-else-if="page === 'aussehen'" v-model="form" />
       <DiscordMembers v-else-if="page === 'mitglieder'" v-model="form" :members="!active || bot.members" />
       <DiscordLife v-else-if="page === 'leben'" v-model="form" />
