@@ -21,6 +21,7 @@ import java.util.Base64;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.Executors;
@@ -39,6 +40,15 @@ final class FakeDiscord implements AutoCloseable {
     static final String OAUTH = "310000000000000009";
     /** Wer beim Verknüpfen zustimmt. */
     volatile String account = OAUTH;
+    /** Erlaubt er dabei auch, dass der Bot ihn auf einen Server holt? */
+    volatile boolean joins = true;
+    /** Das gerade gültige Token zum Erneuern, {@code null} nach dem Zurückziehen. */
+    volatile String consent;
+    private final AtomicLong tokens = new AtomicLong();
+    /** Haben den Server verlassen. */
+    final Set<String> gone = ConcurrentHashMap.newKeySet();
+    /** Vom Server geworfen. */
+    final Set<String> kicked = ConcurrentHashMap.newKeySet();
     static final String GUILD = "200000000000000001";
     /** Nicht auf dem Server. */
     static final String ABSENT = "390000000000000001";
@@ -114,9 +124,20 @@ final class FakeDiscord implements AutoCloseable {
         int status = 200;
         if (path.equals("/oauth2/token")) {
             calls.add(new Call(method, path, raw));
-            boolean fits = body.contains("client_secret=" + SECRET) && body.contains("code=gut") && body.contains("client_id=" + BOT);
+            boolean renewal = body.contains("grant_type=refresh_token");
+            boolean fits = body.contains("client_secret=" + SECRET) && body.contains("client_id=" + BOT)
+                    && (renewal ? consent != null && ("&" + body + "&").contains("&refresh_token=" + consent + "&") : body.contains("code=gut"));
             status = fits ? 200 : 400;
-            answer = fits ? "{\"access_token\": \"nur-kurz\", \"token_type\": \"Bearer\"}" : "{\"error\": \"invalid_grant\"}";
+            if (fits) {
+                // Jedes Token zum Erneuern gilt nur einmal.
+                consent = "dauer-" + tokens.incrementAndGet();
+            }
+            answer = fits ? "{\"access_token\": \"" + (renewal ? "mitnehmen" : "nur-kurz") + "\", \"token_type\": \"Bearer\", \"refresh_token\": \"" + consent
+                    + "\", \"scope\": \"" + (joins ? "guilds.join identify" : "identify") + "\"}" : "{\"error\": \"invalid_grant\"}";
+        } else if (path.equals("/oauth2/token/revoke")) {
+            calls.add(new Call(method, path, raw));
+            consent = null;
+            answer = "{}";
         } else if ("Bearer nur-kurz".equals(exchange.getRequestHeaders().getFirst("Authorization"))) {
             answer = user(account, "lena.funk", false).toString();
         } else if (!("Bot " + TOKEN).equals(exchange.getRequestHeaders().getFirst("Authorization"))
@@ -129,7 +150,7 @@ final class FakeDiscord implements AutoCloseable {
             try {
                 // Der Verlauf passt immer auf die erste Seite.
                 String query = exchange.getRequestURI().getQuery();
-                result = query != null && !path.contains("/threads/") && query.contains("before=") && !query.contains("before=0") ? mapper.createArrayNode()
+                result = query != null && !path.contains("/threads/") && !path.contains("/audit-logs") && query.contains("before=") && !query.contains("before=0") ? mapper.createArrayNode()
                         : answer(method, path, query, body);
             } catch (RuntimeException e) {
                 e.printStackTrace();
@@ -162,6 +183,17 @@ final class FakeDiscord implements AutoCloseable {
             guildChanges.setAll((ObjectNode) mapper.readTree(body));
             return null;
         }
+        if (parts[0].equals("guilds") && parts.length == 3 && parts[2].equals("audit-logs")) {
+            ObjectNode log = mapper.createObjectNode();
+            for (String empty : List.of("users", "webhooks", "integrations", "threads", "application_commands", "guild_scheduled_events", "auto_moderation_rules")) {
+                log.putArray(empty);
+            }
+            ArrayNode entries = log.putArray("audit_log_entries");
+            if (query.contains("action_type=20") && !query.matches(".*before=[1-9].*")) {
+                kicked.forEach(k -> entries.addObject().put("id", id()).put("target_id", k).put("user_id", OWNER).put("action_type", 20));
+            }
+            return log;
+        }
         if (parts[0].equals("guilds") && parts.length >= 4 && parts[2].equals("members")) {
             if (method.equals("PATCH")) {
                 ObjectNode change = (ObjectNode) mapper.readTree(body);
@@ -178,6 +210,16 @@ final class FakeDiscord implements AutoCloseable {
                 }
                 return null;
             }
+            if (parts.length == 4 && method.equals("PUT")) {
+                if (!gone.contains(parts[3])) {
+                    return null;
+                }
+                if (!mapper.readTree(body).path("access_token").asText().equals("mitnehmen")) {
+                    return mapper.createObjectNode().put("message", "Invalid OAuth2 access token").put("code", 50025);
+                }
+                join(parts[3]);
+                return member(parts[3]);
+            }
             if (parts.length == 6) {
                 List<String> own = memberRoles.computeIfAbsent(parts[3], k -> new CopyOnWriteArrayList<>());
                 own.remove(parts[5]);
@@ -186,7 +228,7 @@ final class FakeDiscord implements AutoCloseable {
                 }
                 return null;
             }
-            return parts[3].equals(ABSENT) ? mapper.createObjectNode().put("message", "Unknown Member").put("code", 10007) : member(parts[3]);
+            return parts[3].equals(ABSENT) || gone.contains(parts[3]) ? mapper.createObjectNode().put("message", "Unknown Member").put("code", 10007) : member(parts[3]);
         }
         if (method.equals("PATCH") && parts[0].equals("guilds") && parts.length == 4 && parts[2].equals("roles")) {
             if (roles.containsKey(parts[3])) {
@@ -535,8 +577,18 @@ final class FakeDiscord implements AutoCloseable {
         dispatch("MESSAGE_UPDATE", message);
     }
 
+    /** @param kick jemand hat ihn hinausgeworfen */
+    void leave(String user, boolean kick) throws IOException {
+        gone.add(user);
+        if (kick) {
+            kicked.add(user);
+        }
+        dispatch("GUILD_MEMBER_REMOVE", mapper.createObjectNode().put("guild_id", GUILD).set("user", user(user, "weg", false)));
+    }
+
     /** Jemand tritt dem Server bei. */
     void join(String user) throws IOException {
+        gone.remove(user);
         dispatch("GUILD_MEMBER_ADD", ((ObjectNode) member(user)).put("guild_id", GUILD));
     }
 

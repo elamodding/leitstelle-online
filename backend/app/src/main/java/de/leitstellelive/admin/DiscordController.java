@@ -14,6 +14,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import de.leitstellelive.admin.AuditService.Target;
 import de.leitstellelive.discord.DiscordAway;
 import de.leitstellelive.discord.DiscordBot;
+import de.leitstellelive.discord.DiscordRestore;
 import de.leitstellelive.discord.DiscordSettings;
 import de.leitstellelive.discord.DiscordTickets;
 import de.leitstellelive.discord.WeeklyCodes;
@@ -95,11 +96,12 @@ class DiscordController {
     private final DiscordQuestions questions;
     private final DiscordInstagram instagram;
     private final DiscordAway away;
+    private final DiscordRestore restore;
     private final AuditService audit;
     private final TransactionTemplate tx;
 
     DiscordController(DiscordBot bot, DiscordSettings settings, DiscordTickets tickets, DiscordLinks links,
-                      DiscordModeration moderation, DiscordGate gate, DiscordLogin login, DiscordGiveaways giveaways, DiscordQuestions questions, DiscordInstagram instagram, DiscordAway away, AuditService audit, TransactionTemplate tx) {
+                      DiscordModeration moderation, DiscordGate gate, DiscordLogin login, DiscordGiveaways giveaways, DiscordQuestions questions, DiscordInstagram instagram, DiscordAway away, DiscordRestore restore, AuditService audit, TransactionTemplate tx) {
         this.bot = bot;
         this.settings = settings;
         this.tickets = tickets;
@@ -111,6 +113,7 @@ class DiscordController {
         this.questions = questions;
         this.instagram = instagram;
         this.away = away;
+        this.restore = restore;
         this.audit = audit;
         this.tx = tx;
     }
@@ -264,6 +267,28 @@ class DiscordController {
         DiscordInstagram.State state = bot.instagramPost(body.id);
         tx.executeWithoutResult(s -> audit.log(admin, "Instagram-Beitrag auf Discord gemeldet", TARGET, null, null, Map.of("id", body.id)));
         return state;
+    }
+
+    /** Mitglieder nach einem Angriff zurückholen: wer zugestimmt hat und wie der letzte Lauf ausging. */
+    @GetMapping("/restore")
+    DiscordRestore.State restore() {
+        return restore.state();
+    }
+
+    /** Holt alle, die zugestimmt haben, auf den gewählten Server. {@code server} ist sein Name aus der Sicherheitsabfrage. */
+    @PostMapping("/restore")
+    DiscordRestore.State startRestore(@AuthenticationPrincipal SessionUser admin, @RequestBody ServerRequest body) {
+        restore.start(body.server, name -> audit.log(admin, "Mitglieder auf den Discord-Server zurückgeholt", TARGET, null, null, Map.of("server", name)));
+        return restore.state();
+    }
+
+    @DeleteMapping("/restore")
+    DiscordRestore.State cancelRestore(@AuthenticationPrincipal SessionUser admin) {
+        tx.executeWithoutResult(s -> {
+            restore.cancel();
+            audit.log(admin, "Zurückholen auf den Discord-Server angehalten", TARGET, null, null, null);
+        });
+        return restore.state();
     }
 
     /** Was die Erinnerungen nach einer Pause bewirken. */

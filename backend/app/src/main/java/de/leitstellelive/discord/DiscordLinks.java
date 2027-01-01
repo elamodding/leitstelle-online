@@ -163,6 +163,36 @@ public class DiscordLinks {
         db.sql("UPDATE discord_links SET level = NULL").update();
     }
 
+    /** Ein Mitglied hat den Server verlassen. Was mit der Verknüpfung geschieht, entscheidet {@link DiscordRestore} etwas später. */
+    void left(long discordId, long guildId) {
+        db.sql("WITH gone AS (UPDATE discord_links SET left_at = now(), left_guild = :guild, left_kept = false WHERE discord_id = :id RETURNING left_at) "
+                + "INSERT INTO discord_departures (guild_id, left_at) SELECT :guild, left_at FROM gone").param("guild", guildId).param("id", discordId).update();
+    }
+
+    void returned(long discordId) {
+        // Wen der Bot zurückholt, der zählt bei einem Angriff weiter mit.
+        if (!broughtBack(discordId)) {
+            db.sql("DELETE FROM discord_departures d USING discord_links l WHERE l.discord_id = :id AND d.guild_id = l.left_guild AND d.left_at = l.left_at")
+                    .param("id", discordId).update();
+        }
+        db.sql("UPDATE discord_links SET left_at = NULL, left_guild = NULL, left_kept = false WHERE discord_id = :id AND left_at IS NOT NULL")
+                .param("id", discordId).update();
+    }
+
+    /** Nur, wer in der Zwischenzeit nicht zurückgekommen ist. */
+    boolean unlinkLeft(long discordId) {
+        Optional<Long> user = db.sql("DELETE FROM discord_links WHERE discord_id = :id AND left_at IS NOT NULL AND NOT left_kept RETURNING user_id")
+                .param("id", discordId).query(Long.class).optional();
+        user.ifPresent(id -> events.publishEvent(new DiscordLinkChanged(id)));
+        return user.isPresent();
+    }
+
+    /** Ob der Bot dieses Mitglied gerade zurückholt. */
+    boolean broughtBack(long discordId) {
+        return db.sql("SELECT EXISTS (SELECT 1 FROM discord_links l JOIN discord_restores r ON r.id = l.restore_id WHERE l.discord_id = :id AND r.finished_at IS NULL)")
+                .param("id", discordId).query(Boolean.class).single();
+    }
+
     void refresh(long discordId) {
         db.sql("UPDATE discord_links SET level = NULL WHERE discord_id = :id").param("id", discordId).update();
     }
@@ -197,6 +227,13 @@ public class DiscordLinks {
      */
     @Transactional
     public long link(long userId, long discordId, String discordName) {
+        // Dieselben beiden Konten: Die Zustimmung zum Zurückholen bleibt, nur die Rollen kommen neu.
+        if (db.sql("UPDATE discord_links SET discord_name = :name, level = NULL, linked_at = now(), left_at = NULL, left_guild = NULL, left_kept = false "
+                + "WHERE user_id = :user AND discord_id = :discord").param("name", discordName).param("user", userId).param("discord", discordId).update() > 0) {
+            db.sql("DELETE FROM discord_link_codes WHERE user_id = :user").param("user", userId).update();
+            events.publishEvent(new DiscordLinkChanged(userId));
+            return reward(userId, discordId);
+        }
         // Hat der Bot diesem Discord-Konto die Rolle „Support“ gegeben, muss er das auch nach dem Neuverknüpfen noch wissen.
         boolean support = db.sql("SELECT EXISTS (SELECT 1 FROM discord_links WHERE discord_id = :discord AND support) OR EXISTS (SELECT 1 FROM discord_leftovers "
                 + "WHERE kind = 'MEMBER' AND discord_id = :discord AND support)").param("discord", discordId).query(Boolean.class).single();

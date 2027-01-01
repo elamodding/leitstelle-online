@@ -1318,6 +1318,35 @@ Discord, begrüßt neue Mitglieder, moderiert und meldet Neuigkeiten.
 **Von einer früheren Version kommend:** den „Server Members Intent“ einschalten, den Bot über den Einladungslink noch einmal einladen
 (er braucht mehr Rechte, es bleibt alles erhalten) und „Neu verbinden“. Dann „Leeren und neu aufbauen“ oder „Gestaltung und Rechte anwenden“.
 
+#### Nach einem Angriff wiederherstellen
+
+Wer sich mit „Mit Discord verknüpfen“ verknüpft und zustimmt, den darf der Bot auf einen anderen Server holen. Wie viele das sind, steht unter
+„Wiederherstellen“.
+
+1. Auf Discord einen neuen Server anlegen. Steht der alte noch, geht es auch dort
+2. Hatte jemand Zugriff auf den Bot, zuerst im Entwicklerportal seinen Token zurücksetzen und den neuen eintragen. Keine neue Anwendung anlegen,
+   die Zustimmungen gelten nur für diese
+3. Den Bot einladen, unter „Bot und Aufbau“ den neuen Server wählen und „Leeren und neu aufbauen“
+4. Unter „Wiederherstellen“ auf „Mitglieder zurückholen“ drücken und den Namen des Servers eingeben
+
+Der Bot holt etwa 50 Mitglieder in der Minute. Nach einem Neustart macht er weiter, wo er war. Jeder bekommt seine Rollen von selbst, eine Begrüßung
+schreibt der Bot dabei nicht. Wechselst du währenddessen den Server, hält er an.
+
+Ist Discord gestört, wartet der Lauf und versucht es jede Minute wieder. Fehlt dem Bot das Recht „Einladung erstellen“, hält er an. Zugestimmt haben die
+Spieler genau dieser Bot-Anwendung. Trägst du den Token einer anderen ein, bleiben die Zustimmungen gespeichert, holen kann aber nur die bisherige.
+
+| Ergebnis | Bedeutung |
+|---|---|
+| Waren schon da | auf dem Server schon Mitglied |
+| Erlaubnis zurückgezogen | auf Discord unter „Autorisierte Apps“ entfernt |
+| Auf dem Server gebannt | erst den Bann aufheben, dann noch einmal starten |
+| Schon auf zu vielen Servern | Discord erlaubt nur eine begrenzte Zahl je Konto |
+
+**Wer den Server verlässt,** verliert nach zehn Minuten seine Verknüpfung und damit die Zustimmung. Nach einem Rauswurf oder Bann bleibt beides, ebenso
+wenn in der Stunde davor oder danach 15 oder mehr Verknüpfte gegangen sind oder jemand 500 hinausgeworfen hat. Ab einem Drittel dieser Zahl wartet der Bot eine volle Stunde, bevor er entscheidet. War der Bot währenddessen weg, holt er
+diese Prüfung nach. Ändern und abschalten lässt sich das unter „System“ → „Discord“. Ist die Verknüpfung Pflicht, muss
+sich jemand, der gegangen ist, vor dem Weiterspielen neu verknüpfen.
+
 **Leeren und neu aufbauen** löscht zuerst alle Kanäle samt Nachrichten und alle Rollen, auch die von anderen angelegten, und baut den
 Server danach neu auf. Offene Tickets gehen ohne Verlauf verloren, Einladungslinks gelten nicht mehr, Mitglieder bleiben. Rückgängig
 machen lässt es sich nicht. Rollen anderer Bots kann nur Discord löschen, sie bleiben. Könnte der Bot etwas nicht löschen, löscht er
@@ -1533,7 +1562,8 @@ eine Version, die nicht startet, nicht endlos neu versucht.
 
 ### Discord
 
-- Verknüpfung: Kennung und Name bei Discord zum Spielkonto. Gelöscht, sobald der Spieler sie löst oder das Konto gelöscht wird
+- Verknüpfung: Kennung und Name bei Discord zum Spielkonto, mit Zustimmung auch ein Schlüssel zum Zurückholen. Gelöscht, sobald der Spieler sie löst,
+  den Server verlässt oder das Konto gelöscht wird. Den Schlüssel löscht auch, wer nur die Erlaubnis zurückzieht
 - Moderation: Name und Kennung bei Discord, Art, Grund und wer eingegriffen hat, gelöscht nach 180 Tagen oder einzeln im „Überblick“.
   Der Wortlaut gelöschter Nachrichten steht nur in Discord, im Team-Kanal „moderation“
 - Registrierungen: Name und Zeitpunkt stehen im Team-Kanal „registrierungen“, E-Mail- und IP-Adressen nie. Löschst du ein Konto, bleibt die

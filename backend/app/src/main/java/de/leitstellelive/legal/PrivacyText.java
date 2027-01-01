@@ -18,6 +18,7 @@ import java.net.URI;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
 /**
@@ -62,8 +63,11 @@ class PrivacyText {
     private final LoginSettings login;
     private final PayPal paypal;
     private final DeviceData devices;
+    private final JdbcClient db;
 
-    PrivacyText(GameSettings settings, Mailer mailer, DiscordSettings discord, AiSettings ai, SpeechSettings speech, List<IdentityProvider> providers, LoginSettings login, PayPal paypal, DeviceData devices) {
+    PrivacyText(GameSettings settings, Mailer mailer, DiscordSettings discord, AiSettings ai, SpeechSettings speech, List<IdentityProvider> providers, LoginSettings login, PayPal paypal, DeviceData devices,
+                JdbcClient db) {
+        this.db = db;
         this.settings = settings;
         this.mailer = mailer;
         this.discord = discord;
@@ -73,6 +77,12 @@ class PrivacyText {
         this.login = login;
         this.paypal = paypal;
         this.devices = devices;
+    }
+
+    /** Auch wenn das Spiel nicht mehr fragt, sind frühere Zustimmungen noch gespeichert. */
+    private boolean consents() {
+        return settings.getBoolean("discord.restore")
+                || db.sql("SELECT EXISTS (SELECT 1 FROM discord_links WHERE refresh_token IS NOT NULL)").query(Boolean.class).single();
     }
 
     Services services() {
@@ -193,12 +203,13 @@ class PrivacyText {
         if (on.discord) {
             DiscordSettings.Link link = discord.options().link();
             part(text, "Discord", """
-                    Wir betreiben einen Server bei Discord und verbinden ihn mit dem Spiel. Verknüpfst du dein Konto, speichern wir deine Kennung und deinen Namen bei Discord, bis du die Verknüpfung löst oder dein Konto gelöscht wird. %s Hast du für das Verknüpfen Credits bekommen, behalten wir die Kennung auch danach, damit es sie nicht mehrfach gibt. Auf unserem Server speichert der Bot je Mitglied Kennung, Name, Punkte, Zahl der Nachrichten und Minuten im Gespräch, aber keine Inhalte. Das bleibt gespeichert, bis du uns um die Löschung bittest.%s Antworten im Quiz löschen wir nach 30 Tagen, Tickets ohne Spielkonto 90 Tage nach dem Schließen, Eingriffe der Moderation nach 180 Tagen.
+                    Wir betreiben einen Server bei Discord und verbinden ihn mit dem Spiel. Verknüpfst du dein Konto, speichern wir deine Kennung und deinen Namen bei Discord, bis du die Verknüpfung löst%s oder dein Konto gelöscht wird. %s%s Hast du für das Verknüpfen Credits bekommen, behalten wir die Kennung auch danach, damit es sie nicht mehrfach gibt. Auf unserem Server speichert der Bot je Mitglied Kennung, Name, Punkte, Zahl der Nachrichten und Minuten im Gespräch, aber keine Inhalte. Das bleibt gespeichert, bis du uns um die Löschung bittest.%s Antworten im Quiz löschen wir nach 30 Tagen, Tickets ohne Spielkonto 90 Tage nach dem Schließen, Eingriffe der Moderation nach 180 Tagen.
 
                     Aus dem Spiel gehen unter anderem Spielernamen, Namen und Nachrichten der Verbünde, neue Registrierungen und Tickets an unseren Server bei Discord, je nachdem, was eingeschaltet ist. Das kann auch dich betreffen, wenn du Discord selbst nicht nutzt. E-Mail- und IP-Adressen geben wir nie weiter.
 
-                    Rechtsgrundlage ist Art. 6 Abs. 1 Buchst. b DSGVO, wenn du dein Konto verknüpfst, sonst Art. 6 Abs. 1 Buchst. f DSGVO. Unser berechtigtes Interesse ist der Austausch in der Gemeinschaft. Für alles, was du auf Discord selbst tust, gilt die Datenschutzerklärung von Discord: https://discord.com/privacy""".formatted(!link.on() ? "Neue Verknüpfungen sind zurzeit abgeschaltet."
+                    Rechtsgrundlage ist Art. 6 Abs. 1 Buchst. b DSGVO, wenn du dein Konto verknüpfst, sonst Art. 6 Abs. 1 Buchst. f DSGVO. Unser berechtigtes Interesse ist der Austausch in der Gemeinschaft. Für alles, was du auf Discord selbst tust, gilt die Datenschutzerklärung von Discord: https://discord.com/privacy""".formatted(settings.getBoolean("discord.unlinkOnLeave") ? ", unseren Server verlässt" : "", !link.on() ? "Neue Verknüpfungen sind zurzeit abgeschaltet."
                     : link.required() ? "Zum Spielen ist die Verknüpfung zurzeit nötig. Ohne sie kommst du nicht ins Spiel, solange die Verbindung zu Discord besteht." : "Die Verknüpfung ist freiwillig.",
+                    consents() ? " Verknüpfst du dich, meldest du dich an oder registrierst du dich über die Seite von Discord, fragt Discord dich auch, ob wir dich einem Server hinzufügen dürfen. Das nutzen wir nur, um dich auf unseren eigenen Server zurückzuholen, falls er zerstört wird oder umzieht. Dafür speichern wir einen Schlüssel von Discord und beim Verlassen unseres Servers den Zeitpunkt, bis du die Erlaubnis in den Einstellungen des Spiels oder auf Discord zurückziehst oder die Verknüpfung endet. Mit einem Code verknüpfst du dich ohne diese Erlaubnis. Rechtsgrundlage dafür ist deine Einwilligung nach Art. 6 Abs. 1 Buchst. a DSGVO." : "",
                     discord.options().life().away().on() ? " Hast du dein Konto verknüpft und länger nicht gespielt, erinnert dich der Bot je Pause einmal mit einer Direktnachricht. Wir speichern dafür, wann er dir zuletzt geschrieben hat. Du kannst das jederzeit mit dem Knopf unter der Nachricht oder im Spiel in den Einstellungen abschalten." : ""));
         }
         if (on.forum) {

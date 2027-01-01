@@ -200,7 +200,7 @@ export const api = {
   /** Mit `false` löscht der Server auch alles, was schon gespeichert ist. */
   allowDeviceData: (allowed: boolean) => request<DeviceState>('PUT', '/api/v1/me/device-data', { allowed, personal: true }),
   reportDevice: (id: string, report: DeviceReport) => request<void>('PUT', `/api/v1/me/device-data/${id}`, report),
-  askDiscord: () => request<{ ask: boolean }>('POST', '/api/v1/discord/reminder'),
+  askDiscord: () => request<{ ask: boolean; restore: boolean }>('POST', '/api/v1/discord/reminder'),
   askCreator: () => request<{ ask: boolean }>('POST', '/api/v1/creator/ask'),
   declineCreator: () => request<void>('DELETE', '/api/v1/creator/ask'),
   redeemCreator: (code: string) => request<CreatorReward>('POST', '/api/v1/creator/redeem', { code }),
@@ -257,6 +257,7 @@ export const api = {
   redeemWeeklyCode: (code: string) => request<{ credits: number; offer?: DiscordOffer }>('POST', '/api/v1/discord/weekly-code', { code }),
   discordLogin: () => request<{ url: string }>('POST', '/api/v1/discord/login'),
   discordAway: (on: boolean) => request<DiscordAccount>('PUT', '/api/v1/discord/away', { on }),
+  discordWithdraw: () => request<DiscordAccount>('DELETE', '/api/v1/discord/restore'),
   discordUnlink: () => request<DiscordAccount>('DELETE', '/api/v1/discord'),
   tickets: () => request<Ticket[]>('GET', '/api/v1/tickets'),
   ticket: (id: number) => request<TicketThread>('GET', `/api/v1/tickets/${id}`),

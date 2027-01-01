@@ -599,7 +599,11 @@ public class DiscordBot extends ListenerAdapter {
         events.shutdownNow();
     }
 
-    /** Der gewählte Server, ohne Wahl der einzige. */
+    /** Der gewählte Server, ohne Wahl der einzige. Leer ohne Verbindung. */
+    Optional<Guild> server() {
+        return guild();
+    }
+
     private Optional<Guild> guild() {
         JDA now = jda;
         if (now == null) {
@@ -1229,6 +1233,7 @@ public class DiscordBot extends ListenerAdapter {
             return;
         }
         links.refresh(member.getIdLong());
+        links.returned(member.getIdLong());
         base.touch(member.getIdLong());
         mirror.joined(member.getIdLong());
         alliances.joined(member.getIdLong());
@@ -1237,6 +1242,10 @@ public class DiscordBot extends ListenerAdapter {
             roles();
         });
         alliances(null);
+        if (links.broughtBack(member.getIdLong())) {
+            // Hunderte Begrüßungen auf einmal hielte Discord für Werbung.
+            return;
+        }
         Options options = settings.options();
         Join join = options.join();
         if (join.on()) {
@@ -1257,6 +1266,7 @@ public class DiscordBot extends ListenerAdapter {
         Join join = settings.options().join();
         if (ours(event.getGuild())) {
             alliances.left(event.getUser().getIdLong());
+            links.left(event.getUser().getIdLong(), event.getGuild().getIdLong());
         }
         if (ours(event.getGuild()) && join.leave() && !event.getUser().isBot()) {
             target(event.getGuild(), DiscordSetup.JOINS).ifPresent(channel -> channel.sendMessageEmbeds(new EmbedBuilder()

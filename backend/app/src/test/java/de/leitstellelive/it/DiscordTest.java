@@ -82,7 +82,7 @@ class DiscordTest extends AdminFixtures {
         // Eine offene globale Lage stünde auch in den Einsatzlisten anderer Tests.
         db.sql("UPDATE missions SET state = 'EXPIRED', finished_at = now() WHERE global AND state = 'OPEN'").update();
         for (String table : List.of("discord_tasks", "discord_absences", "moderation_news", "team_applications", "discord_alliance_members", "discord_alliances", "discord_settings", "discord_objects", "discord_tickets", "discord_posts",
-                "discord_links", "discord_link_codes", "discord_game_tickets", "discord_incidents", "tickets", "discord_leftovers",
+                "discord_links", "discord_restores", "discord_link_codes", "discord_game_tickets", "discord_incidents", "tickets", "discord_leftovers",
                 "discord_members", "discord_rooms", "discord_quiz", "discord_alarms", "discord_giveaways", "discord_questions", "discord_link_rewards", "weekly_codes", "external_logins", "email_bonus_subjects")) {
             db.sql("DELETE FROM " + table).update();
         }
@@ -857,6 +857,152 @@ class DiscordTest extends AdminFixtures {
         assertThat(client.get("/api/v1/discord").body().get("login").asBoolean()).isFalse();
         // Der Weg mit dem Code bleibt.
         assertThat(client.post("/api/v1/discord/code", Map.of()).body().get("code").asText()).hasSize(8);
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    de.leitstellelive.discord.DiscordRestore restore;
+
+    /** Wer zustimmt, kommt nach einem Angriff auf Knopfdruck zurück, und die Zustimmung lässt sich überall zurückziehen. */
+    @Test
+    void membersWhoAgreedComeBackAtThePushOfAButton() throws Exception {
+        connect();
+        ObjectNode options = (ObjectNode) state().get("options");
+        options.put("gameUrl", "https://spiel.example.org");
+        ok(owner.send("PUT", PATH + "/options", options, true));
+        assertThat(owner.get(PATH + "/restore").body().get("problem").asText()).contains("Client-Secret");
+        ok(owner.send("PUT", PATH + "/secret", Map.of("secret", FakeDiscord.SECRET), true));
+        assertThat(owner.get(PATH + "/restore").body().get("problem").asText()).contains("niemand zugestimmt");
+
+        Client client = player();
+        discord.joins = false;
+        assertThat(link(client)).as("ohne Zustimmung").isEqualTo("/?discord=belohnt");
+        assertThat(client.get("/api/v1/discord").body().get("restore").asText()).isEqualTo("ASK");
+        assertThat(client.post("/api/v1/discord/reminder", null).body().get("restore").asBoolean()).isTrue();
+        assertThat(client.post("/api/v1/discord/reminder", null).body().get("restore").asBoolean()).as("nicht gleich wieder").isFalse();
+        discord.joins = true;
+        assertThat(link(client)).isEqualTo("/?discord=erlaubt");
+        Response account = client.get("/api/v1/discord");
+        assertThat(account.body().get("restore").asText()).isEqualTo("ALLOWED");
+        assertThat(account.body().toString() + owner.get(PATH + "/restore").body()).doesNotContain("dauer-");
+
+        assertThat(admin(Role.ADMIN).send("POST", PATH + "/restore", Map.of("server", "Testleitstelle"), true).status()).isEqualTo(403);
+        assertThat(owner.send("POST", PATH + "/restore", Map.of("server", "Anderer"), true).status()).isEqualTo(400);
+        discord.leave(FakeDiscord.OAUTH, true);
+        eventually().until(() -> db.sql("SELECT count(*) FROM discord_links WHERE left_at IS NOT NULL").query(Long.class).single() == 1);
+        ok(owner.send("POST", PATH + "/restore", Map.of("server", "Testleitstelle"), true));
+        JsonNode run = finished();
+        assertThat(run.get("joined").asLong()).as(run.toString()).isEqualTo(1);
+        assertThat(discord.gone).isEmpty();
+        eventually().until(() -> db.sql("SELECT count(*) FROM discord_links WHERE left_at IS NULL").query(Long.class).single() == 1);
+        assertThat(db.sql("SELECT refresh_token FROM discord_links").query(String.class).single()).isEqualTo(discord.consent);
+
+        ok(owner.send("POST", PATH + "/restore", Map.of("server", "Testleitstelle"), true));
+        assertThat(finished().get("present").asLong()).as("ist schon da").isEqualTo(1);
+
+        discord.leave(FakeDiscord.OAUTH, false);
+        discord.consent = null;
+        ok(owner.send("POST", PATH + "/restore", Map.of("server", "Testleitstelle"), true));
+        assertThat(finished().get("revoked").asLong()).as("auf Discord zurückgezogen").isEqualTo(1);
+        assertThat(client.get("/api/v1/discord").body().get("restore").asText()).isEqualTo("ASK");
+
+        assertThat(link(client)).isEqualTo("/?discord=erlaubt");
+        db.sql("UPDATE discord_links SET restore_app = 'andere'").update();
+        assertThat(owner.get(PATH + "/restore").body().get("problem").asText()).contains("anderen Bot-Anwendung");
+        assertThat(client.get("/api/v1/discord").body().get("restore").asText()).as("fragt neu").isEqualTo("ASK");
+        assertThat(owner.send("POST", PATH + "/restore", Map.of("server", "Testleitstelle"), true).status()).isEqualTo(409);
+        assertThat(link(client)).isEqualTo("/?discord=erlaubt");
+
+        db.sql("UPDATE discord_links SET discord_id = 310000000000000077").update();
+        assertThat(link(client)).as("auf Discord mit einem anderen Konto angemeldet").isEqualTo("/?discord=anderes");
+        assertThat(db.sql("SELECT discord_id FROM discord_links").query(Long.class).single()).isEqualTo(310000000000000077L);
+        db.sql("UPDATE discord_links SET discord_id = :id").param("id", Long.parseLong(FakeDiscord.OAUTH)).update();
+
+        Response withdrawn = client.send("DELETE", "/api/v1/discord/restore", null, true);
+        assertThat(withdrawn.body().get("restore").asText()).isEqualTo("ASK");
+        assertThat(withdrawn.body().get("name").asText()).as("bleibt verknüpft").isEqualTo("lena.funk");
+        eventually().until(() -> discord.consent == null);
+
+        settings.set("discord.restore", false);
+        try {
+            assertThat(client.post("/api/v1/discord/login", null).body().get("url").asText()).doesNotContain("guilds.join");
+            assertThat(client.get("/api/v1/discord").body().get("restore").asText()).isEqualTo("OFF");
+        } finally {
+            settings.set("discord.restore", true);
+        }
+    }
+
+    private String link(Client client) throws Exception {
+        String page = client.post("/api/v1/discord/login", null).body().get("url").asText();
+        assertThat(page).contains("scope=identify+guilds.join");
+        return location(client, "/api/v1/discord/callback?code=gut&state=" + page.replaceAll(".*[?&]state=([^&]+).*", "$1"));
+    }
+
+    private JsonNode finished() {
+        eventually().until(() -> owner.get(PATH + "/restore").body().at("/run/finishedAt").isTextual());
+        return owner.get(PATH + "/restore").body().get("run");
+    }
+
+    /** Wer selbst geht, ist nicht mehr verknüpft. Nach einem Rauswurf oder wenn viele auf einmal fehlen, bleibt alles, wie es war. */
+    @Test
+    void leavingTheServerEndsTheLinkButAnAttackDoesNot() throws Exception {
+        connect();
+        setup();
+        String kim = "310000000000000021";
+        String max = "310000000000000022";
+        Client lena = linked(LENA);
+        Client second = linked(kim);
+        Client third = linked(max);
+
+        discord.leave(LENA, false);
+        discord.leave(kim, true);
+        discord.leave(max, false);
+        eventually().until(() -> db.sql("SELECT count(*) FROM discord_links WHERE left_at IS NOT NULL").query(Long.class).single() == 3);
+        discord.join(max);
+        eventually().until(() -> db.sql("SELECT count(*) FROM discord_links WHERE left_at IS NOT NULL").query(Long.class).single() == 2);
+        restore.tick();
+        Thread.sleep(300);
+        assertThat(isLinked(lena)).as("erst nach zehn Minuten").isTrue();
+        db.sql("UPDATE discord_links SET left_at = left_at - interval '11 minutes' WHERE left_at IS NOT NULL").update();
+        settings.set("discord.attackLeaves", 4);
+        db.sql("UPDATE discord_departures SET left_at = now() - interval '11 minutes'").update();
+        restore.tick();
+        Thread.sleep(1000);
+        assertThat(isLinked(lena)).as("zwei von vier, das könnte erst der Anfang sein").isTrue();
+        settings.set("discord.attackLeaves", 15);
+        settle();
+        assertThat(isLinked(lena)).as("selbst gegangen").isFalse();
+        assertThat(isLinked(second)).as("hinausgeworfen").isTrue();
+        assertThat(isLinked(third)).as("wieder da").isTrue();
+
+        settings.set("discord.attackLeaves", 3);
+        try {
+            Client fourth = linked(LENA);
+            discord.join(LENA);
+            // Ereignisse laufen im Bot nebeneinander, das Kommen muss vor dem Gehen verarbeitet sein.
+            Thread.sleep(1000);
+            discord.leave(max, false);
+            discord.leave(LENA, false);
+            eventually().until(() -> db.sql("SELECT count(*) FROM discord_links WHERE left_at IS NOT NULL").query(Long.class).single() == 3);
+            // Der Bot war danach stundenlang weg. Mitgezählt hat auch, wessen Verknüpfung schon gelöst ist.
+            db.sql("UPDATE discord_links SET left_at = now() - interval '5 hours' WHERE NOT left_kept").update();
+            db.sql("UPDATE discord_departures SET left_at = now() - interval '5 hours 20 minutes'").update();
+            settle();
+            assertThat(isLinked(third)).as("Angriff").isTrue();
+            assertThat(isLinked(fourth)).isTrue();
+        } finally {
+            settings.set("discord.attackLeaves", 15);
+        }
+    }
+
+    private void settle() {
+        eventually().until(() -> {
+            restore.tick();
+            return db.sql("SELECT count(*) FROM discord_links WHERE left_at < now() - interval '10 minutes' AND NOT left_kept").query(Long.class).single() == 0;
+        });
+    }
+
+    private static boolean isLinked(Client client) {
+        return client.get("/api/v1/discord").body().path("name").isTextual();
     }
 
     /** Der Code kommt als Direktnachricht und setzt das Passwort genau einmal. */
