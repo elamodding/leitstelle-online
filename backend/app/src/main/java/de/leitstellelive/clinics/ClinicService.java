@@ -39,7 +39,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class ClinicService {
 
-    enum Origin { RESCUE, WALK_IN }
+    /** REHAB = Anschlussreha nach einer Behandlung. */
+    enum Origin { RESCUE, WALK_IN, REHAB }
 
     enum State { STAY, TRANSFER, LEFT }
 
@@ -55,7 +56,12 @@ public class ClinicService {
     }
 
     /** Was ein Gebäude mit allen Erweiterungen zum Klinikbetrieb beiträgt. */
-    record Equipment(Map<Station, Integer> stations, int ambulances, int speed, int walkIns) {
+    record Equipment(Map<Station, Integer> stations, int ambulances, int speed, int walkIns, int income) {
+
+        /** Bereiche mit mindestens einem Platz. */
+        Set<Station> present() {
+            return stations.entrySet().stream().filter(e -> e.getValue() > 0).map(Map.Entry::getKey).collect(Collectors.toSet());
+        }
     }
 
     /** Vor Rot, der höchsten Einstufung. */
@@ -64,6 +70,7 @@ public class ClinicService {
     private static final TypeReference<List<Step>> STEPS = new TypeReference<>() {
     };
     private static final int MAX_SPEED = 60;
+    private static final int MAX_INCOME = 50;
 
     private final JdbcClient db;
     private final Json json;
@@ -71,9 +78,11 @@ public class ClinicService {
     private final GameSettings settings;
     private final BuildingService buildings;
     private final ClinicCases cases;
+    private final ClinicGroups groups;
     private final ApplicationEventPublisher events;
 
-    ClinicService(JdbcClient db, Json json, Catalog catalog, GameSettings settings, BuildingService buildings, ClinicCases cases, ApplicationEventPublisher events) {
+    ClinicService(JdbcClient db, Json json, Catalog catalog, GameSettings settings, BuildingService buildings, ClinicCases cases, ClinicGroups groups, ApplicationEventPublisher events) {
+        this.groups = groups;
         this.db = db;
         this.json = json;
         this.catalog = catalog;
@@ -110,9 +119,19 @@ public class ClinicService {
 
     /** Nur mit gesperrtem Gebäude. */
     Instant enter(Building clinic, Long person, String name, String diagnosis, String condition, int severity, String department, Integer age, Origin origin, Duration time) {
+        return enter(clinic, person, name, diagnosis, condition, severity, department, age, origin, isSuitable(clinic, department),
+                cases.steps(condition, diagnosis, seconds(clinic, time), equipment(clinic).present()));
+    }
+
+    /** Wartet hier nur auf den Krankenwagen in die Reha und braucht bis dahin keinen Bereich. */
+    void awaitRehab(Building clinic, String name, ClinicCases.Rehab rehab, int severity, Integer age, Duration time) {
+        enter(clinic, null, name, rehab.name(), rehab.condition(), severity, ClinicCases.REHABILITATION, age, Origin.REHAB, false,
+                List.of(Step.of(Station.WARD, "Wartet auf die Fahrt in die Reha", seconds(clinic, time))));
+    }
+
+    private Instant enter(Building clinic, Long person, String name, String diagnosis, String condition, int severity, String department, Integer age, Origin origin,
+                          boolean suitable, List<Step> steps) {
         Instant now = Sql.now();
-        List<Step> steps = cases.steps(condition, diagnosis, seconds(clinic, time));
-        boolean suitable = isSuitable(clinic, department);
         db.sql("INSERT INTO clinics (building_id) VALUES (:id) ON CONFLICT DO NOTHING").param("id", clinic.id()).update();
         long id = db.sql("""
                         INSERT INTO clinic_cases (building_id, person_id, name, diagnosis, condition_key, severity, department, age, origin, suitable, arrived_at, ends_at, steps_json)
@@ -120,11 +139,13 @@ public class ClinicService {
                 .param("building", clinic.id()).param("person", person, Types.BIGINT).param("name", name).param("diagnosis", diagnosis)
                 .param("condition", condition, Types.VARCHAR).param("severity", severity).param("department", department, Types.VARCHAR).param("age", age, Types.INTEGER)
                 .param("origin", origin.name()).param("suitable", suitable).param("now", Sql.ts(now)).param("steps", json.write(steps)).query(Long.class).single();
-        count(clinic.id(), origin == Origin.RESCUE ? "rescue" : "walk_ins", 1);
+        if (origin != Origin.REHAB || suitable) {
+            count(clinic.id(), origin == Origin.RESCUE ? "rescue" : origin == Origin.REHAB ? "rehab" : "walk_ins", 1);
+        }
         Case planned = replan(clinic, now).get(id);
         if (!suitable) {
-            // Erst untersuchen, dann verlegen.
-            db.sql("UPDATE clinic_cases SET transfer_due = :due WHERE id = :id").param("due", Sql.ts(planned.steps.get(0).end())).param("id", id).update();
+            // Erst untersuchen, dann verlegen. Vor der Reha ist das längst geschehen.
+            db.sql("UPDATE clinic_cases SET transfer_due = :due WHERE id = :id").param("due", Sql.ts(origin == Origin.REHAB ? now : planned.steps.get(0).end())).param("id", id).update();
         }
         changed(clinic, false);
         return planned.endsAt;
@@ -162,7 +183,7 @@ public class ClinicService {
 
     private Patient expected(Building clinic, long id, int severity, String condition, Instant arrive, Instant now) {
         return new Patient(id, severity, arrive.isAfter(now) ? arrive : now,
-                cases.steps(condition, null, seconds(clinic, Duration.ofMinutes(settings.getLong("transport.bedMinutes")))));
+                cases.steps(condition, null, seconds(clinic, Duration.ofMinutes(settings.getLong("transport.bedMinutes"))), equipment(clinic).present()));
     }
 
     /**
@@ -211,11 +232,24 @@ public class ClinicService {
         Map<Station, Integer> stations = new EnumMap<>(Station.class);
         parts.forEach(p -> p.stations().forEach((station, places) -> stations.merge(station, places, Integer::sum)));
         return new Equipment(stations, parts.stream().mapToInt(Clinic::ambulances).sum(), Math.min(MAX_SPEED, parts.stream().mapToInt(Clinic::speed).sum()),
-                parts.stream().mapToInt(Clinic::walkIns).sum());
+                parts.stream().mapToInt(Clinic::walkIns).sum(), Math.min(MAX_INCOME, parts.stream().mapToInt(Clinic::income).sum()));
     }
 
     long seconds(Building clinic, Duration time) {
-        return Math.max(10, time.toSeconds() * (100 - equipment(clinic).speed) / 100);
+        return Math.max(10, time.toSeconds() * (100 - speed(clinic)) / 100);
+    }
+
+    /** Um so viel Prozent geht jede Behandlung schneller, mit dem Vorteil der Klinikgruppe. */
+    int speed(Building clinic) {
+        return Math.min(MAX_SPEED, equipment(clinic).speed + groups.benefit(clinic).speed());
+    }
+
+    /** Freie Plätze in der Reha. Wer schon auf dem Weg dorthin ist, zählt mit, wer nur auf die Fahrt wartet, nicht. */
+    int rehabPlaces(Building clinic) {
+        int places = clinic.departments().contains(ClinicCases.REHABILITATION) ? equipment(clinic).stations.getOrDefault(Station.REHAB, 0) : 0;
+        return places == 0 ? 0 : places - db.sql("SELECT count(*) FROM clinic_cases c WHERE c.department = :rehab AND (c.building_id = :id AND c.state = 'STAY' AND c.suitable "
+                        + "OR c.state = 'TRANSFER' AND EXISTS (SELECT 1 FROM clinic_trips t WHERE t.case_id = c.id AND t.target_id = :id AND NOT t.arrived))")
+                .param("rehab", ClinicCases.REHABILITATION).param("id", clinic.id()).query(Integer.class).single();
     }
 
     static boolean isSuitable(Building clinic, String department) {

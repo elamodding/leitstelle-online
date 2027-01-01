@@ -2072,6 +2072,10 @@ Ortsdaten noch eingelesen werden.
 und Grund (`reason`), `overview.mayClose`, ob der Spieler das darf. 400 bei anderen Minuten, 403 ohne das Recht im Verbund, 404 bei fremden Häusern, 409, wenn die Funktion aus ist. `incoming[].room` nennt den Bereich,
 der für einen angemeldeten Patienten frei gehalten wird.
 
+`GET /api/v1/clinics/groups` liefert die eigenen Klinikgruppen und die des Verbunds (`id`, `name`, `allianceId`, `clinics`). `POST` `{ "name", "clinics": [ ] }` gründet eine, `PUT /api/v1/clinics/groups/{id}` ändert sie,
+`DELETE` löst sie auf, alle antworten mit der Liste. Eine Gruppe braucht mindestens zwei Kliniken desselben Besitzers, beim Verbund das Recht zum Bauen. 400 bei zu wenigen oder gemischten, 404 bei fremden Kliniken, 409 ohne die Funktion.
+Ein Haus, das schon zu einer anderen Gruppe gehört, wechselt. `overview.group` nennt den Namen, `overview.mayManage`, ob der Spieler das Haus aufnehmen darf. `origin` eines Patienten ist `RESCUE`, `WALK_IN` oder `REHAB` (Anschlussreha).
+
 Bei den Zielen eines Sprechwunschs steht `room` (`label`, `free`), also der Bereich, in dem der Patient angemeldet wird, und `closure` wie oben, wenn sich das Haus abgemeldet hat. Dorthin fährt ein Fahrzeug nur mit
 `"forced": true` neben `buildingId`, sonst 409.
 
@@ -2572,6 +2576,9 @@ Lesen mit `MODERATION`, ändern je nach Aufruf mit `MODERATION_REPORTS`, `MODERA
 | `POST /moderation/own-missions/{id}/game` | `{ "base" }`: diese Fassung ins Spiel für alle übernehmen, dazu das Recht `CONTENT_EDIT` |
 | `DELETE /moderation/own-missions/{id}/reports` | Meldungen erledigen |
 | `PUT /moderation/own-missions/players/{id}/block` | `{ "blocked", "reason" }`: Bauen sperren oder erlauben |
+| `GET /moderation/clinic-groups` | Klinikgruppen mit Besitzer und Häusern |
+| `PUT /moderation/clinic-groups/{id}` | `{ "name" }`, 3 bis 50 Zeichen; Antwort: Liste |
+| `DELETE /moderation/clinic-groups/{id}` | löst die Gruppe auf; Antwort: Liste |
 | `GET /moderation/words` | Wortfilter als Liste |
 | `PUT /moderation/words` | `{ "words": [ ] }`, höchstens 1000 Einträge zu 2 bis 40 Zeichen; Antwort: Liste |
 

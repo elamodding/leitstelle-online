@@ -6,6 +6,7 @@ import { formatDuration, formatNumber } from '@/lib/format'
 import type { ClinicOverview } from '@/lib/types'
 import { useClinics } from '@/lists'
 import BaseDialog from './BaseDialog.vue'
+import ClinicGroups from './ClinicGroups.vue'
 import ClinicSection from './ClinicSection.vue'
 
 /** Alle eigenen Kliniken und die des Verbunds im Überblick. */
@@ -40,10 +41,11 @@ const state = (c: ClinicOverview) => [`${c.patients} in Behandlung`, c.waiting &
     <div v-else class="body">
       <p v-if="list.length" class="muted">Zusammen sind {{ total('patients') }} in Behandlung, {{ total('waiting') }} davon warten. Zur nächsten Abrechnung stehen {{ formatNumber(total('pending')) }} Credits an.</p>
       <p v-else class="muted">Du hast noch kein Krankenhaus.</p>
+      <ClinicGroups v-if="list.length" :clinics="list" @changed="clinics.load()" />
       <ul>
         <li v-for="c in list" :key="c.id">
           <button type="button" @click="chosen = c.id">
-            <span class="who"><strong>{{ c.name }}</strong><small v-if="closedFor(c.closure, game.now)" class="closed">Abgemeldet, noch {{ closedFor(c.closure, game.now) }}: {{ c.closure!.reason }}</small><small>{{ c.alliance ? 'Verbund · ' : '' }}{{ state(c) }}</small></span>
+            <span class="who"><strong>{{ c.name }}</strong><small v-if="closedFor(c.closure, game.now)" class="closed">Abgemeldet, noch {{ closedFor(c.closure, game.now) }}: {{ c.closure!.reason }}</small><small>{{ c.alliance ? 'Verbund · ' : '' }}{{ c.group ? `${c.group} · ` : '' }}{{ state(c) }}</small></span>
             <span class="rating"><b>{{ c.rating }}</b><small>Ruf, {{ ratingText(c.rating) }}</small></span>
             <span class="rating"><b>{{ formatNumber(c.pending) }}</b><small>{{ c.settleAt ? `Credits in ${formatDuration(Math.max(0, (new Date(c.settleAt).getTime() - game.now) / 1000))}` : 'Credits offen' }}</small></span>
           </button>

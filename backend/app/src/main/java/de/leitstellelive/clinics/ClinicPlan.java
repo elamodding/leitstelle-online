@@ -93,8 +93,8 @@ final class ClinicPlan {
         Station room = wanted;
         while (room != Station.WARD && places.getOrDefault(room, 0) == 0) {
             room = switch (room) {
-                case CATH, DELIVERY -> Station.THEATRE;
-                case STROKE -> Station.INTENSIVE;
+                case CATH, DELIVERY, ENDOSCOPY -> Station.THEATRE;
+                case STROKE, DIALYSIS, BURN -> Station.INTENSIVE;
                 case THEATRE, INTENSIVE -> Station.SHOCK;
                 case SHOCK, IMAGING -> Station.EMERGENCY;
                 default -> Station.WARD;

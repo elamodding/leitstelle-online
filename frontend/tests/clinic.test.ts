@@ -38,6 +38,7 @@ describe('Klinikbetrieb', () => {
   })
 
   it('nennt den Nutzen einer Erweiterung', () => {
+    expect(clinicGains({ stations: { REHAB: 12, ISOLATION: 1 }, income: 10 })).toEqual(['+12 Rehaplätze', '+1 Isolierzimmer', '+10 % Credits für sie und für die Reha'])
     expect(clinicGains({ stations: { THEATRE: 2, SHOCK: 1 }, walkIns: 30 })).toEqual(['+2 OP-Säle', '+1 Schockraum', '+30 % Patienten, die von selbst kommen'])
     expect(clinicGains()).toEqual([])
   })

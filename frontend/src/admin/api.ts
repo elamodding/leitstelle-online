@@ -3,7 +3,7 @@ import type { TeamDeviceState } from '@/lib/device'
 import type { OwnMissionEntry, OwnVideos, AllianceBoard, EarnedMedal, ForumPost, HolidayKey, Medal, AllianceAd, AllianceEvents, AllianceFunds, AllianceImageKind, AllianceProfile as OwnProfile, RankDraft as AllianceRankDraft, Article, Booster, Building, CreatorPlan, DutyHours, GalleryEntry, SoundGalleryEntry, GameEvent, GlobalSchool, Gift, PersonKind, ProjectKind, Ticket, TicketImage, TicketState, SpecialReward, StagingArea, TicketThread, Transaction, RefitKind, Vehicle } from '@/lib/types'
 import type { InsightChoices, Report } from './insights'
 import type {
-  ForumBoardAdmin, ForumBody, ForumDraft, ForumState, WikiDraft, WikiHits, WikiState, DonationState, LegalDraft, LegalPreview, LegalState, NewsSiteState, PostCase, SubsiteState, AdminPopup, FeedbackResults, AllianceFilter, AllianceSearch, PlayerBalance, PlayerFilter, VideoState, VideoUsage, AdminOverview, AdminTask, PlayerSearch, SearchHit, OwnMissionWork,
+  ListedClinicGroup, ForumBoardAdmin, ForumBody, ForumDraft, ForumState, WikiDraft, WikiHits, WikiState, DonationState, LegalDraft, LegalPreview, LegalState, NewsSiteState, PostCase, SubsiteState, AdminPopup, FeedbackResults, AllianceFilter, AllianceSearch, PlayerBalance, PlayerFilter, VideoState, VideoUsage, AdminOverview, AdminTask, PlayerSearch, SearchHit, OwnMissionWork,
   Account, Address, AdminDevice, AdminSession, HolidayOverview, HolidayPlan, GlobalArea, GlobalSchoolDraft, AiAttempt, AiState, SpeechChoices, SpeechState, LoginsState, SiteState, MailState, MilestoneOverview, MilestonePlan, MedalOverview, QuestAdminOverview, QuestPlan, NewsletterAdmin, RadioLines, DiscordGiveaway, DiscordQuestion, QuestionTrial, DiscordMode, DiscordOptions, DiscordPortal, DiscordState, DiscordTikTok, DiscordAway, DiscordRestore, DiscordCodes, DiscordInstagram, ServerUsage, UsageSample, AllianceDetail, AllianceImage, AllianceRow, Announcement, AuditEntry, BoosterGrant, BoosterOverview, CreatorAdminCode, CreatorOverview, CreatorPlayer, BulkOverview, BulkRequest,
   Callsigns, CallsignScheme, Choices, Communication, ContentData, ContentItem, ContentKind, ContentVersion, DashboardData,
   DeployRequest, Deployment, Economy, EventDraft, EventRow, EventTemplate, GraphicsWork, SoundsWork, Icon, IpBlock, Login, LoginKind,
@@ -246,6 +246,9 @@ export const adminApi = {
   blockDesigner: (id: number, blocked: boolean, reason: string) => put(`/moderation/graphics/players/${id}/block`, { blocked, reason }),
   closeGraphicsReport: ({ userId, packId }: { userId?: number | null; packId?: number | null }) =>
     remove(`/moderation/graphics/reports${query({ user: userId ?? undefined, pack: packId ?? undefined })}`),
+  clinicGroups: () => get<ListedClinicGroup[]>('/moderation/clinic-groups'),
+  renameClinicGroup: (id: number, name: string) => put<ListedClinicGroup[]>(`/moderation/clinic-groups/${id}`, { name }),
+  dissolveClinicGroup: (id: number) => remove<ListedClinicGroup[]>(`/moderation/clinic-groups/${id}`),
   words: () => get<string[]>('/moderation/words'),
   saveWords: (words: string[]) => put<string[]>('/moderation/words', { words }),
 

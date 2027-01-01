@@ -871,6 +871,9 @@ als eigene Route, etwas dahinter und bis zum Aufholen schneller. Browser und Ser
   Neustart holt Versäumtes nach
 - `ClinicDesk` ist die Anmeldung: Mit der Abfahrt reserviert `TransportService.depart` unter der Sperre des Gebäudes den nötigen Bereich (`mission_persons.announced_station`). `ClinicService.plan` nimmt Angemeldete schon unterwegs in den Belegungsplan auf und stellt sie allen anderen voran. Nach der Anmeldung richten sich Dauer der Übergabe und
   Aufschlag. Eine Abmeldung ist nur ein Zeitpunkt in `clinics.closed_until`, sie läuft ohne Job von selbst ab
+- Anschlussreha: Bei der Entlassung legt `ClinicOperations.rehab` einen neuen Fall mit der Herkunft `REHAB` an. Der alte bleibt abgeschlossen, das Bett aus `person.leave` wird also frei. Ohne eigene Rehaplätze wartet der neue Fall auf
+  eine gewöhnliche Verlegung. Plätze zählt `ClinicService.rehabPlaces`, wer unterwegs ist, belegt schon einen
+- `ClinicGroups` verbindet Häuser desselben Besitzers (`clinics.group_id`). Vorteile und gemeinsame Krankenwagen werden bei jeder Abfrage berechnet, nichts davon ist gespeichert. Wem ein Krankenwagen gehört, steht in `clinic_trips.lender_id`
 - Patienten, die von selbst kommen, belegen keine Betten aus `person.leave`, sondern nur Plätze in den Bereichen
 
 ## Kreisgrenzen

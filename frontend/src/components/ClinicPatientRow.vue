@@ -18,7 +18,7 @@ const status = computed(() => {
   if (!step) return 'wird entlassen'
   return place.value.waiting ? `wartet auf ${step.room ?? step.station}, noch ${formatDuration(seconds(step.start))}` : step.text
 })
-const from = computed(() => (props.patient.transferred ? 'verlegt aus einer anderen Klinik' : props.patient.origin === 'RESCUE' ? 'mit dem Rettungsdienst' : 'von selbst gekommen'))
+const from = computed(() => (props.patient.transferred ? `${props.patient.origin === 'REHAB' ? 'zur Reha' : 'verlegt'} aus einer anderen Klinik` : props.patient.origin === 'RESCUE' ? 'mit dem Rettungsdienst' : props.patient.origin === 'REHAB' ? 'Anschlussreha nach der Behandlung' : 'von selbst gekommen'))
 </script>
 
 <template>
@@ -32,7 +32,7 @@ const from = computed(() => (props.patient.transferred ? 'verlegt aus einer ande
       <span v-for="(s, i) in steps" :key="i" :style="{ left: `${s.left}%`, width: `calc(${s.width}% - 2px)` }"><i :style="{ width: `${s.done}%` }" /></span>
     </div>
     <div v-if="open" class="more">
-      <p class="muted">{{ [from, patient.department && `Fachabteilung ${patient.department}${patient.suitable ? '' : ' (fehlt hier)'}`, patient.waited >= 60 && `${formatDuration(patient.waited)} Wartezeit`].filter(Boolean).join(' · ') }}</p>
+      <p class="muted">{{ [from, patient.department && `Fachabteilung ${patient.department}${patient.suitable ? '' : patient.origin === 'REHAB' ? ' (Platz in einer anderen Klinik)' : ' (fehlt hier)'}`, patient.waited >= 60 && `${formatDuration(patient.waited)} Wartezeit`].filter(Boolean).join(' · ') }}</p>
       <ol>
         <li v-for="(s, i) in steps" :key="i" :class="{ done: s.done >= 100, now: s.done > 0 && s.done < 100 }">
           <time>{{ formatClock(s.step.start) }}</time>

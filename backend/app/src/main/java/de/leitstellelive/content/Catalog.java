@@ -227,8 +227,9 @@ public class Catalog {
      * @param ambulances eigene Krankenwagen für Verlegungen
      * @param speed      um so viel Prozent geht jede Behandlung schneller
      * @param walkIns    um so viel Prozent kommen mehr Patienten von selbst
+     * @param income     um so viel Prozent bringen Patienten, die von selbst kommen, und Rehabilitanden mehr Credits
      */
-    public record Clinic(Map<Station, Integer> stations, int ambulances, int speed, int walkIns) {
+    public record Clinic(Map<Station, Integer> stations, int ambulances, int speed, int walkIns, int income) {
         public Clinic {
             stations = stations == null ? Map.of() : stations;
         }
@@ -238,7 +239,8 @@ public class Catalog {
     public enum Station {
         EMERGENCY("Notaufnahme"), SHOCK("Schockraum"), IMAGING("Bildgebung"), THEATRE("Operationssaal"), CATH("Herzkatheterlabor"),
         INTENSIVE("Intensivstation"), STROKE("Stroke Unit"), DELIVERY("Kreißsaal"),
-        THERAPY("Therapieraum"), WARD("Normalstation");
+        THERAPY("Therapieraum"), ENDOSCOPY("Endoskopie"), DIALYSIS("Dialyse"), INFUSION("Infusionsambulanz"), BURN("Verbrennungseinheit"),
+        ISOLATION("Isolierzimmer"), REHAB("Rehabilitation"), WARD("Normalstation");
 
         private final String label;
 

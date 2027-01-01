@@ -233,7 +233,7 @@ export interface BuildingExtension {
 }
 
 /** Bereiche einer Klinik. Auf der Normalstation (WARD) ist immer Platz. */
-export type Station = 'EMERGENCY' | 'SHOCK' | 'IMAGING' | 'THEATRE' | 'CATH' | 'INTENSIVE' | 'STROKE' | 'DELIVERY' | 'THERAPY' | 'WARD'
+export type Station = 'EMERGENCY' | 'SHOCK' | 'IMAGING' | 'THEATRE' | 'CATH' | 'INTENSIVE' | 'STROKE' | 'DELIVERY' | 'THERAPY' | 'ENDOSCOPY' | 'DIALYSIS' | 'INFUSION' | 'BURN' | 'ISOLATION' | 'REHAB' | 'WARD'
 
 /** Beitrag eines Gebäudes oder einer Erweiterung zum Klinikbetrieb. */
 export interface ClinicPart {
@@ -244,6 +244,17 @@ export interface ClinicPart {
   speed?: number
   /** Um so viel Prozent kommen mehr Patienten von selbst. */
   walkIns?: number
+  /** Um so viel Prozent bringen sie und Patienten in der Reha mehr Credits. */
+  income?: number
+}
+
+/** Kliniken eines Spielers oder Verbunds, die unter einem Namen zusammenarbeiten. */
+export interface ClinicGroup {
+  id: number
+  name: string
+  /** Fehlt bei eigenen Kliniken. */
+  allianceId?: number
+  clinics: number[]
 }
 
 /** Verlegung zwischen zwei Kliniken. `back`: Der Krankenwagen fährt leer zurück. */
@@ -279,6 +290,10 @@ export interface ClinicOverview {
   closure?: ClinicClosure
   /** Darf ich sie ab- und anmelden? */
   mayClose: boolean
+  /** Darf ich sie in eine Klinikgruppe aufnehmen? */
+  mayManage: boolean
+  /** Name der Klinikgruppe. */
+  group?: string
 }
 
 export interface ClinicStep {
@@ -298,7 +313,7 @@ export interface ClinicPatient {
   diagnosis: string
   severity: Severity
   department?: string
-  origin: 'RESCUE' | 'WALK_IN'
+  origin: 'RESCUE' | 'WALK_IN' | 'REHAB'
   transferred: boolean
   /** Passende Fachabteilung vorhanden. */
   suitable: boolean
@@ -315,12 +330,13 @@ export interface ClinicDetail {
   ambulances: number
   speed: number
   walkIns: number
+  income: number
   /** `places` fehlt, wo immer Platz ist. */
   rooms: { station: Station; label: string; places?: number }[]
   incoming: { id: number; name: string; age?: number; severity?: Severity; department?: string; vehicle?: string; arriveAt?: string; room?: string }[]
   patients: ClinicPatient[]
   discharged: ClinicPatient[]
-  days: { day: string; rescue: number; walkIns: number; transfersIn: number; transfersOut: number; discharged: number; operations: number; births: number; waited: number; credits: number }[]
+  days: { day: string; rescue: number; walkIns: number; transfersIn: number; transfersOut: number; discharged: number; operations: number; births: number; waited: number; credits: number; rehab: number }[]
   diagnoses: { name: string; count: number }[]
   /** Fachabteilungen, die gefehlt haben. */
   missing: { name: string; count: number }[]
@@ -2104,6 +2120,10 @@ export interface Limits {
   videoLinks: number
   /** Bilder je Nachricht in einem Ticket. */
   ticketImages: number
+  /** Klinikgruppen: höchste Zahl weiterer Häuser, die zählen, und je Haus Prozent mehr Patienten und Tempo. */
+  clinicGroupMax: number
+  clinicGroupWalkIns: number
+  clinicGroupSpeed: number
   /** Längste Dauer einer Kontrollstelle. */
   checkpointMinutes: number
   /** Credits je Fahrzeug und Minute. */

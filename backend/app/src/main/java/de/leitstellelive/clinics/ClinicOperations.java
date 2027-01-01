@@ -30,6 +30,8 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.LongConsumer;
+import java.util.function.Predicate;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -74,9 +76,11 @@ public class ClinicOperations {
     private final MissionService missions;
     private final TransactionTemplate tx;
     private final ClinicDesk desk;
+    private final ClinicGroups groups;
 
     ClinicOperations(JdbcClient db, Json json, Catalog catalog, GameSettings settings, BuildingService buildings, Memberships memberships, RoutingClient routing, Journeys journeys,
-                     ClinicService clinics, ClinicCases cases, TreasuryService treasury, BoosterService boosters, MissionService missions, TransactionTemplate tx, ClinicDesk desk) {
+                     ClinicService clinics, ClinicCases cases, TreasuryService treasury, BoosterService boosters, MissionService missions, TransactionTemplate tx, ClinicDesk desk, ClinicGroups groups) {
+        this.groups = groups;
         this.desk = desk;
         this.db = db;
         this.json = json;
@@ -126,6 +130,7 @@ public class ClinicOperations {
         db.sql("DELETE FROM clinic_cases WHERE state = 'LEFT' AND ends_at < now() - make_interval(days => CAST(:days AS int))")
                 .param("days", settings.getLong("clinic.keepDays")).update();
         db.sql("DELETE FROM clinic_days WHERE day < now() - interval '60 days'").update();
+        groups.tidy();
         // Das Ziel wurde unterwegs abgerissen: Der Patient bleibt, wo er war.
         each("SELECT id FROM clinic_cases c WHERE state = 'TRANSFER' AND NOT EXISTS (SELECT 1 FROM clinic_trips t WHERE t.case_id = c.id) LIMIT :limit", this::stranded);
     }
@@ -177,20 +182,42 @@ public class ClinicOperations {
     private void discharge(Building clinic, Case c) {
         long credits = credits(clinic, c);
         db.sql("UPDATE clinic_cases SET state = 'LEFT', transfer_due = NULL, credits = :credits WHERE id = :id").param("credits", credits).param("id", c.id()).update();
-        // Der erste Betrag startet die Uhr für die nächste Abrechnung.
+        // Der erste Betrag startet die Uhr für die nächste Abrechnung. Wer nur auf die Fahrt in die Reha gewartet hat, bewertet die Klinik nicht.
+        boolean rated = c.origin() != Origin.REHAB || c.suitable();
         db.sql("UPDATE clinics SET rating = rating * (1 - :weight) + :score * :weight, pending = pending + :credits, pending_count = pending_count + :paid, "
                         + "settle_at = CASE WHEN :credits > 0 THEN coalesce(settle_at, :settle) ELSE settle_at END WHERE building_id = :id")
-                .param("weight", WEIGHT).param("score", score(c)).param("credits", credits).param("paid", credits > 0 ? 1 : 0)
+                .param("weight", rated ? WEIGHT : 0.0).param("score", score(c)).param("credits", credits).param("paid", credits > 0 ? 1 : 0)
                 .param("settle", Sql.ts(Sql.now().plus(SETTLE))).param("id", clinic.id()).update();
         clinics.count(clinic.id(), "discharged", 1);
         clinics.count(clinic.id(), "waited", c.waited());
         clinics.count(clinic.id(), "credits", credits);
         clinics.count(clinic.id(), "operations", c.steps().stream().filter(s -> s.station() == Station.THEATRE).count());
         clinics.count(clinic.id(), "births", c.steps().stream().anyMatch(s -> s.text().startsWith("Geburt") || s.text().equals("Kaiserschnitt")) ? 1 : 0);
+        if (c.paid() && c.origin() != Origin.REHAB && (c.age() == null || c.age() >= Age.ADULT) && settings.getBoolean(ClinicService.FEATURE)) {
+            cases.rehab(c.condition(), c.diagnosis()).filter(r -> ThreadLocalRandom.current().nextInt(100) < settings.getLong("clinic.rehabPercent"))
+                    .ifPresent(r -> rehab(clinic, c, r));
+        }
+    }
+
+    /** Anschlussreha: im eigenen Haus oder in einer anderen Klinik, in die ein Krankenwagen fährt. Ohne freien Platz geht der Patient nach Hause. */
+    private void rehab(Building clinic, Case c, ClinicCases.Rehab rehab) {
+        Duration time = Duration.ofMinutes(settings.getLong("clinic.rehabMinutes"));
+        if (clinics.rehabPlaces(clinic) > 0) {
+            clinics.enter(clinic, null, c.name(), rehab.name(), rehab.condition(), 3, ClinicCases.REHABILITATION, c.age(), Origin.REHAB, time);
+            return;
+        }
+        List<Building> partners = groups.partners(clinic);
+        if (!lenders(clinic, partners).isEmpty() && !targets(clinic, partners, ClinicCases.REHABILITATION, b -> clinics.rehabPlaces(b) > 0).isEmpty()) {
+            clinics.awaitRehab(clinic, c.name(), rehab, 3, c.age(), time);
+        }
     }
 
     /** Für Patienten aus Einsätzen ist die Vergütung schon mit der Übergabe geflossen. */
     private long credits(Building clinic, Case c) {
+        if (c.origin() == Origin.REHAB && !c.suitable()) {
+            // Die Reha hat nie begonnen.
+            return 0;
+        }
         double transferred = c.transferred() ? settings.getLong("clinic.transferCredits") : 0;
         if (c.origin() == Origin.RESCUE) {
             // Nach einem Testeinsatz oder einer Übung gibt es auch dafür nichts.
@@ -202,7 +229,8 @@ public class ClinicOperations {
             default -> 1;
         };
         double department = c.suitable() ? 1 + clinic.bonuses().getOrDefault(c.department(), 0) / 100.0 : settings.getDouble("economy.wrongDepartmentFactor");
-        return missions.reward(Math.round(settings.getLong("clinic.walkInCredits") * severity * department + transferred));
+        double basic = c.origin() == Origin.REHAB ? settings.getLong("clinic.rehabCredits") : settings.getLong("clinic.walkInCredits") * severity;
+        return missions.reward(Math.round(basic * department * (1 + clinics.equipment(clinic).income() / 100.0) + transferred));
     }
 
     /** Wie zufrieden ein Patient geht, 0 bis 100. */
@@ -279,7 +307,7 @@ public class ClinicOperations {
     double perHour(Building clinic, double rating, int hour) {
         double daytime = hour < 6 ? 0.3 : hour < 9 ? 0.8 : hour < 20 ? 1.2 : 0.7;
         return settings.getDouble("clinic.walkInsPerHour") * Math.min(4, Math.max(0.5, clinic.beds() / 10.0)) * (0.6 + 0.8 * rating / 100)
-                * (1 + clinics.equipment(clinic).walkIns() / 100.0) * daytime;
+                * (1 + (clinics.equipment(clinic).walkIns() + groups.benefit(clinic).walkIns()) / 100.0) * daytime;
     }
 
     int walkInsIn(long buildingId) {
@@ -300,38 +328,57 @@ public class ClinicOperations {
     private void transfer(long caseId) {
         Case c = clinics.find(caseId).orElseThrow();
         Building from = buildings.find(c.buildingId()).orElseThrow();
-        int ambulances = clinics.equipment(from).ambulances();
-        List<Building> targets = ambulances == 0 ? List.of() : targets(from, c);
+        List<Building> partners = groups.partners(from);
+        List<Building> lenders = lenders(from, partners);
+        List<Building> targets = lenders.isEmpty() ? List.of() : targets(from, partners, c.department(), b -> hasRoom(b, c));
         if (targets.isEmpty() || Duration.between(Sql.now(), c.endsAt()).toSeconds() < 30) {
-            // Dann behandelt ihn die Klinik eben selbst.
-            db.sql("UPDATE clinic_cases SET transfer_due = NULL WHERE id = :id").param("id", caseId).update();
+            stay(c);
             return;
         }
-        if (busy(from.id()) >= ambulances) {
+        Building lender = lenders.stream().filter(b -> busy(b.id()) < clinics.equipment(b).ambulances()).findFirst().orElse(null);
+        if (lender == null) {
             db.sql("UPDATE clinic_cases SET transfer_due = :due WHERE id = :id").param("due", Sql.ts(Sql.now().plusSeconds(60))).param("id", caseId).update();
             return;
         }
         for (Building target : targets) {
             Route route = routing.route(from.position(), target.position()).map(journeys::ordinary).orElse(null);
             if (route != null) {
-                if (!Boolean.TRUE.equals(tx.execute(t -> depart(c, from, target, route)))) {
+                if (!Boolean.TRUE.equals(tx.execute(t -> depart(c, from, target, route, lender)))) {
                     db.sql("UPDATE clinic_cases SET transfer_due = :due WHERE id = :id AND state = 'STAY'").param("due", Sql.ts(Sql.now().plusSeconds(60))).param("id", caseId).update();
                 }
                 return;
             }
         }
-        db.sql("UPDATE clinic_cases SET transfer_due = NULL WHERE id = :id").param("id", caseId).update();
+        stay(c);
+    }
+
+    /** Ohne Verlegung behandelt ihn die Klinik eben selbst. Wer nur auf die Reha gewartet hat, geht nach Hause. */
+    private void stay(Case c) {
+        boolean waiting = c.origin() == Origin.REHAB && !c.suitable();
+        db.sql("UPDATE clinic_cases SET transfer_due = NULL, ends_at = CASE WHEN :waiting THEN now() ELSE ends_at END WHERE id = :id AND state = 'STAY'")
+                .param("waiting", waiting).param("id", c.id()).update();
+        if (waiting) {
+            discharge(c.buildingId());
+        }
     }
 
     private int busy(long buildingId) {
-        return db.sql("SELECT count(*) FROM clinic_trips WHERE building_id = :id").param("id", buildingId).query(Integer.class).single();
+        return db.sql("SELECT count(*) FROM clinic_trips WHERE coalesce(lender_id, building_id) = :id").param("id", buildingId).query(Integer.class).single();
     }
 
-    /** Die nächsten Kliniken desselben Besitzers und seines Verbunds mit Fachabteilung und freiem Bett. */
-    private List<Building> targets(Building from, Case c) {
+    /** Kliniken, deren Krankenwagen für diese fahren: zuerst sie selbst, dann die übrigen Häuser ihrer Gruppe in der Nähe. */
+    private List<Building> lenders(Building clinic, List<Building> partners) {
         double reach = settings.getLong("clinic.transferKm") * 1000.0;
-        List<Building> found = neighbours(from).filter(b -> b.departments().contains(c.department()) && hasRoom(b, c) && distance(from, b) <= reach)
-                .sorted(Comparator.comparingDouble(b -> distance(from, b))).toList();
+        return Stream.concat(Stream.of(clinic), partners.stream().filter(b -> distance(clinic, b) <= reach).sorted(Comparator.comparingDouble(b -> distance(clinic, b))))
+                .filter(b -> clinics.equipment(b).ambulances() > 0).toList();
+    }
+
+    /** Die nächsten Kliniken desselben Besitzers und seines Verbunds mit Fachabteilung und freiem Platz, Häuser derselben Gruppe zuerst. */
+    private List<Building> targets(Building from, List<Building> group, String department, Predicate<Building> free) {
+        double reach = settings.getLong("clinic.transferKm") * 1000.0;
+        Set<Long> partners = group.stream().map(Building::id).collect(Collectors.toSet());
+        List<Building> found = neighbours(from).filter(b -> b.departments().contains(department) && distance(from, b) <= reach && free.test(b))
+                .sorted(Comparator.comparing((Building b) -> !partners.contains(b.id())).thenComparingDouble(b -> distance(from, b))).toList();
         Set<Long> closed = desk.closures(found.stream().map(Building::id).toList()).keySet();
         return found.stream().filter(b -> !closed.contains(b.id())).limit(MAX_CANDIDATES).toList();
     }
@@ -344,17 +391,25 @@ public class ClinicOperations {
     }
 
     private boolean hasRoom(Building target, Case c) {
+        if (c.origin() == Origin.REHAB) {
+            return clinics.rehabPlaces(target) > 0;
+        }
         return target.beds() > 0 && (c.person() == null ? !isFull(target) && walkInsIn(target.id()) < maxWalkIns(target) : target.occupied() < target.beds());
     }
 
-    private boolean depart(Case known, Building from, Building to, Route route) {
-        for (long id : Stream.of(from.id(), to.id()).sorted().toList()) {
+    /** @param lender die Klinik, deren Krankenwagen fährt */
+    private boolean depart(Case known, Building from, Building to, Route route, Building lender) {
+        for (long id : Stream.of(from.id(), to.id(), lender.id()).distinct().sorted().toList()) {
             if (buildings.lock(id).isEmpty()) {
                 return false;
             }
         }
         Building target = buildings.find(to.id()).orElseThrow();
         Case c = clinics.find(known.id()).filter(x -> x.state() == State.STAY && x.buildingId() == from.id()).orElse(null);
+        if (busy(lender.id()) >= clinics.equipment(buildings.find(lender.id()).orElseThrow()).ambulances()
+                || lender.id() != from.id() && groups.partners(from).stream().noneMatch(b -> b.id() == lender.id())) {
+            return false;
+        }
         if (c == null || !hasRoom(target, c) || !target.position().equals(to.position()) || !buildings.find(from.id()).orElseThrow().position().equals(from.position())) {
             return false;
         }
@@ -366,7 +421,8 @@ public class ClinicOperations {
         Instant now = Sql.now();
         Instant arrive = now.plusMillis(route.timeMs());
         db.sql("UPDATE clinic_cases SET state = 'TRANSFER', transfer_due = NULL, ends_at = :arrive WHERE id = :id").param("arrive", Sql.ts(arrive.plusSeconds(30))).param("id", c.id()).update();
-        db.sql("INSERT INTO clinic_trips (building_id, target_id, case_id, route_json, depart_at, arrive_at, back_at) VALUES (:from, :to, :case, :route, :depart, :arrive, :back)")
+        db.sql("INSERT INTO clinic_trips (building_id, target_id, case_id, route_json, depart_at, arrive_at, back_at, lender_id) "
+                        + "VALUES (:from, :to, :case, :route, :depart, :arrive, :back, :lender)").param("lender", lender.id())
                 .param("from", from.id()).param("to", to.id()).param("case", c.id()).param("route", json.write(route)).param("depart", Sql.ts(now))
                 .param("arrive", Sql.ts(arrive)).param("back", Sql.ts(arrive.plusMillis(route.timeMs()).plus(HANDOVER))).update();
         clinics.count(from.id(), "transfers_out", 1);
@@ -400,10 +456,10 @@ public class ClinicOperations {
             long seconds = clinics.seconds(target, Duration.ofSeconds(c.steps().stream().mapToLong(Step::seconds).sum()));
             db.sql("UPDATE clinic_cases SET building_id = :to, state = 'STAY', transferred = true, suitable = :suitable, arrived_at = :now, ends_at = :now, waited = 0, steps_json = :steps WHERE id = :id")
                     .param("to", target.id()).param("suitable", ClinicService.isSuitable(target, c.department())).param("now", Sql.ts(now))
-                    .param("steps", json.write(cases.afterTransfer(c.condition(), c.diagnosis(), from, seconds))).param("id", c.id()).update();
+                    .param("steps", json.write(cases.afterTransfer(c.condition(), c.diagnosis(), from, seconds, clinics.equipment(target).present()))).param("id", c.id()).update();
             db.sql("UPDATE clinic_trips SET arrived = true WHERE id = :id").param("id", tripId).update();
             db.sql("INSERT INTO clinics (building_id) VALUES (:id) ON CONFLICT DO NOTHING").param("id", target.id()).update();
-            clinics.count(target.id(), "transfers_in", 1);
+            clinics.count(target.id(), c.origin() == Origin.REHAB ? "rehab" : "transfers_in", 1);
             clinics.replan(target, now);
             clinics.changed(target, true);
         });

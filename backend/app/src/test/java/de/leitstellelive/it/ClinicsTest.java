@@ -17,6 +17,8 @@ class ClinicsTest extends AdminFixtures {
         settings.set("feature.preannounce", true);
         settings.set("clinic.walkInMinutes", 15);
         settings.set("clinic.walkInsPerHour", 0);
+        settings.set("clinic.rehabPercent", 60);
+        settings.set("clinic.groupMax", 5);
     }
 
     @Test
@@ -261,6 +263,158 @@ class ClinicsTest extends AdminFixtures {
         settings.set("feature.preannounce", false);
         assertThat(detail(player, other).get("overview").hasNonNull("closure")).isFalse();
         assertThat(player.send("PUT", path, Map.of("minutes", 60), true).status()).isEqualTo(409);
+    }
+
+    @Test
+    void afterTheTreatmentRehabFollows() {
+        settings.set("clinic.rehabPercent", 100);
+        Client player = rich();
+        long hospital = building(player, "krankenhaus", "Klinik");
+        db.sql("UPDATE buildings SET extensions_json = '[\"rehaklinik\"]' WHERE id = :id").param("id", hospital).update();
+        broken(hospital);
+        finish(hospital);
+        eventually().until(() -> detail(player, hospital).get("patients").findValuesAsText("origin").equals(java.util.List.of("REHAB")));
+        JsonNode detail = detail(player, hospital);
+        JsonNode patient = detail.get("patients").get(0);
+        assertThat(patient.get("origin").asText()).isEqualTo("REHAB");
+        assertThat(patient.get("suitable").asBoolean()).isTrue();
+        assertThat(patient.get("steps").get(0).get("station").asText()).isEqualTo("Rehabilitation");
+        assertThat(detail.get("days").get(0).get("rehab").asInt()).isEqualTo(1);
+        long before = detail.get("overview").get("pending").asLong();
+        finish(hospital);
+        eventually().until(() -> detail(player, hospital).get("patients").isEmpty());
+        assertThat(detail(player, hospital).get("overview").get("pending").asLong()).as("auch die Reha wird bezahlt").isGreaterThan(before);
+    }
+
+    @Test
+    void rehabElsewhereIsReachedByAmbulance() {
+        settings.set("clinic.rehabPercent", 100);
+        Client player = rich();
+        long from = building(player, "krankenhaus", "Akutklinik");
+        long to = building(player, "krankenhaus", "Rehaklinik");
+        extend(player, to, "rehaklinik");
+        broken(from);
+        finish(from);
+        eventually().until(() -> detail(player, from).get("patients").isEmpty());
+        assertThat(detail(player, to).get("patients")).as("ohne Krankenwagen geht es nach Hause").isEmpty();
+
+        // Der Krankenwagen darf auch aus einem anderen Haus der Klinikgruppe kommen.
+        long third = building(player, "krankenhaus", "Landklinik");
+        extend(player, third, "verlegungsdienst");
+        assertThat(group(player, "Gesundheit Nord", from, third).status()).isEqualTo(200);
+        db.sql("DELETE FROM clinic_cases WHERE building_id = :id").param("id", from).update();
+        travelMillis = 2_000;
+        broken(from);
+        finish(from);
+        eventually().until(() -> detail(player, to).get("patients").size() == 1);
+        JsonNode patient = detail(player, to).get("patients").get(0);
+        assertThat(patient.get("origin").asText()).isEqualTo("REHAB");
+        assertThat(patient.get("suitable").asBoolean()).isTrue();
+        assertThat(patient.get("steps").get(0).get("text").asText()).isEqualTo("Übernahme aus: Akutklinik");
+        assertThat(patient.get("steps").get(0).get("station").asText()).isEqualTo("Rehabilitation");
+        assertThat(value("SELECT lender_id FROM clinic_trips WHERE building_id = :id", from, Long.class)).isEqualTo(third);
+        assertThat(detail(player, to).get("days").get(0).get("rehab").asInt()).isEqualTo(1);
+        assertThat(detail(player, from).get("days").get(0).get("rehab").asInt()).isZero();
+    }
+
+    @Test
+    void aFullRehabSendsPatientsOnAndNobodyIsPaidForWaiting() {
+        settings.set("clinic.rehabPercent", 100);
+        Client player = rich();
+        long from = building(player, "krankenhaus", "Volle Klinik");
+        long to = building(player, "krankenhaus", "Freie Klinik");
+        db.sql("UPDATE buildings SET extensions_json = '[\"rehaklinik\", \"verlegungsdienst\"]' WHERE id = :id").param("id", from).update();
+        extend(player, to, "rehaklinik");
+        full(from);
+        patients(from, 1, "WALK_IN", "leg-fracture", "Chirurgie", -1);
+        eventually().until(() -> detail(player, to).get("patients").size() == 1);
+        assertThat(detail(player, to).get("patients").get(0).get("suitable").asBoolean()).isTrue();
+
+        // Ist überall voll, geht der Patient ohne Vergütung nach Hause.
+        full(to);
+        db.sql("DELETE FROM clinic_trips WHERE building_id = :id").param("id", from).update();
+        patients(from, 1, "WALK_IN", "leg-fracture", "Chirurgie", -1);
+        eventually().until(() -> value("SELECT count(*) FROM clinic_cases WHERE building_id = :id AND state = 'STAY' AND condition_key = 'leg-fracture'", from, Long.class) == 0);
+        assertThat(value("SELECT count(*) FROM clinic_cases WHERE building_id = :id AND origin = 'REHAB' AND NOT suitable AND (state <> 'LEFT' OR credits > 0)", from, Long.class)).isZero();
+    }
+
+    /** Belegt alle zwölf Rehaplätze für eine Stunde. */
+    private void full(long hospital) {
+        patients(hospital, 12, "REHAB", "rehab-joint", "Rehabilitation", 3600);
+    }
+
+    private void patients(long hospital, int count, String origin, String condition, String department, int seconds) {
+        db.sql("INSERT INTO clinics (building_id) VALUES (:id) ON CONFLICT DO NOTHING").param("id", hospital).update();
+        db.sql("INSERT INTO clinic_cases (building_id, name, diagnosis, condition_key, severity, department, age, origin, suitable, arrived_at, ends_at, steps_json) "
+                        + "SELECT :id, 'Probe', 'Probe', :condition, 3, :department, 50, :origin, true, now(), now() + :seconds * interval '1 second', "
+                        + "jsonb_build_array(jsonb_build_object('station', 'WARD', 'room', 'WARD', 'text', 'Probe', 'seconds', 3600, 'start', now(), 'end', now() + interval '1 hour')) FROM generate_series(1, :count)")
+                .param("id", hospital).param("condition", condition).param("department", department).param("origin", origin).param("seconds", seconds).param("count", count).update();
+    }
+
+    @Test
+    void clinicsFormAGroup() {
+        Client player = rich();
+        long a = building(player, "krankenhaus", "Nord");
+        long b = building(player, "krankenhaus", "Süd");
+        long c = building(player, "krankenhaus", "West");
+        long station = building(player, "rettungswache", "Wache");
+        assertThat(group(player, "Allein", a).status()).isEqualTo(400);
+        assertThat(group(player, "Mit Wache", a, station).status()).isEqualTo(404);
+        assertThat(group(rich(), "Fremd", a, b).status()).isEqualTo(404);
+        JsonNode group = group(player, "Gesundheit Nord", a, b, c).body().get(0);
+        long id = group.get("id").asLong();
+        assertThat(group.get("clinics")).hasSize(3);
+        JsonNode detail = detail(player, a);
+        assertThat(detail.get("overview").get("group").asText()).isEqualTo("Gesundheit Nord");
+        assertThat(detail.get("speed").asInt()).isEqualTo(4);
+        assertThat(detail.get("walkIns").asInt()).isEqualTo(10);
+        assertThat(rich().send("DELETE", "/api/v1/clinics/groups/" + id, null, true).status()).isEqualTo(404);
+
+        assertThat(player.send("PUT", "/api/v1/clinics/groups/" + id, Map.of("name", "Gesundheit Süd", "clinics", java.util.List.of(b, c)), true).status()).isEqualTo(200);
+        assertThat(detail(player, a).get("speed").asInt()).isZero();
+        assertThat(detail(player, b).get("overview").get("group").asText()).isEqualTo("Gesundheit Süd");
+        // Eine zweite Gruppe nimmt der ersten ein Haus weg, aus einem allein wird keine Gruppe.
+        assertThat(group(player, "Neu", a, b).body()).hasSize(1);
+        settings.set("clinic.groupMax", 0);
+        assertThat(detail(player, a).get("speed").asInt()).isZero();
+        assertThat(group(player, "Aus", a, c).status()).isEqualTo(409);
+        settings.set("clinic.groupMax", 5);
+        long last = player.get("/api/v1/clinics/groups").body().get(0).get("id").asLong();
+        assertThat(player.send("DELETE", "/api/v1/clinics/groups/" + last, null, true).body()).isEmpty();
+        assertThat(detail(player, a).get("overview").hasNonNull("group")).isFalse();
+    }
+
+    @Test
+    void allianceGroupsNeedTheRightAndTheTeamCanStepIn() {
+        Client leader = rich();
+        building(leader, "rettungswache", "Wache");
+        found(leader);
+        long own = building(leader, "krankenhaus", "Eigene");
+        long a = allianceBuilding(leader, "krankenhaus");
+        long b = allianceBuilding(leader, "krankenhaus");
+        assertThat(group(leader, "Gemischt", own, a).status()).isEqualTo(400);
+        JsonNode group = group(leader, "Verbundkliniken", a, b).body().get(0);
+        assertThat(group.hasNonNull("allianceId")).isTrue();
+        String path = "/api/v1/admin/moderation/clinic-groups";
+        Client admin = admin(de.leitstellelive.users.Role.OWNER);
+        assertThat(admin.get(path).body()).anySatisfy(g -> assertThat(g.get("name").asText()).isEqualTo("Verbundkliniken"));
+        long id = group.get("id").asLong();
+        assertThat(leader.get(path).status()).isIn(403, 404);
+        assertThat(admin.send("PUT", path + "/" + id, Map.of("name", "Umbenannt"), true).status()).isEqualTo(200);
+        assertThat(detail(leader, a).get("overview").get("group").asText()).isEqualTo("Umbenannt");
+        assertThat(admin.send("DELETE", path + "/" + id, null, true).status()).isEqualTo(200);
+        assertThat(leader.get("/api/v1/clinics/groups").body()).isEmpty();
+    }
+
+    /** Ein Patient mit gebrochenem Bein, der gerade behandelt wird. */
+    private void broken(long hospital) {
+        walkIn(hospital);
+        db.sql("UPDATE clinic_cases SET condition_key = 'leg-fracture', age = 50, paid = true, suitable = true, transfer_due = NULL, department = 'Chirurgie' WHERE building_id = :id")
+                .param("id", hospital).update();
+    }
+
+    private Response group(Client player, String name, Long... clinics) {
+        return player.post("/api/v1/clinics/groups", Map.of("name", name, "clinics", java.util.List.of(clinics)));
     }
 
     @org.springframework.beans.factory.annotation.Autowired

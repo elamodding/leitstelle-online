@@ -217,6 +217,9 @@ public class WorldService {
         limits.put("dispatchFocusCredits", settings.getDouble("dispatch.focusCredits"));
         limits.put("dispatchFocusCost", settings.getLong("dispatch.focusCost"));
         limits.put("dispatchFocusMinutes", settings.getDouble("dispatch.focusMinutes") * settings.getDouble("trainings.durationFactor"));
+        limits.put("clinicGroupMax", settings.getBoolean("feature.clinics") ? settings.getLong("clinic.groupMax") : 0);
+        limits.put("clinicGroupWalkIns", settings.getLong("clinic.groupWalkIns"));
+        limits.put("clinicGroupSpeed", settings.getLong("clinic.groupSpeed"));
         limits.put("checkpointMinutes", settings.getLong("checkpoint.maxMinutes"));
         limits.put("checkpointCredits", settings.getDouble("checkpoint.creditsPerMinute") * settings.getDouble("economy.missionCreditsFactor"));
         limits.put("planBonus", settings.getLong("plans.bonusPercent"));

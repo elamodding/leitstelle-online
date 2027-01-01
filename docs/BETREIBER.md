@@ -2,6 +2,15 @@
 
 Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 
+## 0.143.0
+
+- **Reha:** Nach passenden Behandlungen gehen 60 % der Erwachsenen in die Reha (`clinic.rehabPercent`, 0 schaltet sie ab), sie dauert 60 Minuten (`clinic.rehabMinutes`) und bringt im Grundbetrag 120 Credits (`clinic.rehabCredits`), dazu kommen der Aufschlag der Fachabteilung und nach einer Fahrt `clinic.transferCredits`. Auf welche Krankheitsbilder und Diagnosen welche Reha folgt, steht in `seed/clinic-cases.json` unter `rehab`
+- **Klinikgruppen:** `clinic.groupMax` (5) begrenzt, wie viele weitere Häuser für die Vorteile zählen, 0 schaltet die Gruppen ganz ab. Je Haus gelten `clinic.groupWalkIns` (5 %) und `clinic.groupSpeed` (2 %). Die Namen laufen durch den Wortfilter
+- **Echte Marken:** Den Namen einer Klinikgruppe wählt der Spieler. Das Spiel selbst verwendet keine Namen oder Logos echter Klinikbetreiber
+- **Eigene Gebäude und Erweiterungen:** Der Abschnitt „Klinikbetrieb“ kennt sechs neue Bereiche und das Feld „Mehr Credits für sie und die Reha in Prozent“ (`income`)
+- **Vorhandene Häuser:** Die neuen Erweiterungen kommen bei `krankenhaus` und `bundeswehrkrankenhaus` dazu, soweit ihre Voraussetzung vorhanden ist. Was ihr geändert habt, bleibt
+- **Migration V207** läuft automatisch
+
 ## 0.142.0
 
 - **Notarzt-Rendezvous:** Unter „System“ → „Transport“ lässt es sich abschalten (`transport.rendezvous`). Dort stehen auch, wie viele Minuten der Notarzt mindestens noch brauchen muss (`transport.rendezvousMinutes`, Vorgabe 4), und die Dauer des Umsteigens (`transport.rendezvousSeconds`, Vorgabe 45)

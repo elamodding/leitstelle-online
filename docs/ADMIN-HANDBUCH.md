@@ -827,7 +827,7 @@ steht unter „System“. Abgeschaltet übernehmen sie nichts Neues, begonnene E
 
 ## Moderation
 
-Reiter „Meldungen“ (älteste zuerst), „Grafiken“ und „Wortfilter“.
+Reiter „Meldungen“ (älteste zuerst), „Grafiken“, „Töne“, „Einsätze“, „Klinikgruppen“ und „Wortfilter“.
 
 ### Meldung bearbeiten
 
@@ -901,6 +901,10 @@ unter „Inhalte“. „Bauen sperren“ nimmt nur das Bauen und Einreichen, spi
 
 Sie sind sofort für alle sichtbar. Jedes neue Bild erscheint als Hinweis für das Team, unter „Moderation“, „Grafiken“ stehen alle, die neuesten zuerst.
 „Entfernen“ verlangt eine Begründung, sie geht ins Postfach des Spielers, der das Bild hochgeladen hat. „Gestalten sperren“ gilt auch für diese Bilder. Es gelten dieselben Regeln wie bei Grafikpacks.
+
+### Klinikgruppen
+
+Alle Klinikgruppen mit Spieler oder Verbund und ihren Häusern, neueste zuerst und mit Suche. Mit dem Recht „Meldungen bearbeiten“ benennst du eine Gruppe um oder löst sie auf. Die Kliniken und ihre Patienten bleiben. Beides steht im Audit-Log.
 
 ### Wortfilter
 
@@ -1235,6 +1239,10 @@ Ebenfalls dort steht, in welchem Abstand mehrere Fahrzeuge nacheinander losfahre
 Krankenhäuser behandeln ihre Patienten von selbst Schritt für Schritt. „System“ → „Klinikbetrieb“ regelt, wie viele Patienten je Stunde von selbst kommen, welchen Anteil der Plätze sie höchstens belegen, wie
 lange jemand höchstens wartet, wie weit verlegt wird und wie viele Tage die Übersicht zurückreicht. Kliniken von Spielern, die lange nicht da waren, bekommen keine neuen Patienten. Die Credits stehen unter „Wirtschaft“ → „Einnahmen“,
 der Schalter unter „Funktionen“. Plätze je Bereich änderst du unter „Inhalte“ → „Gebäude“, am Gebäude selbst und an jeder Erweiterung.
+
+**Reha:** Nach schweren Krankheiten und Verletzungen geht ein Teil der Erwachsenen in die Reha, im selben Haus oder mit dem Krankenwagen in ein anderes. Anteil und Dauer stehen ebenfalls unter „Klinikbetrieb“, Anteil 0 schaltet die Anschlussreha ab. Plätze bringt der Bereich „Rehaplätze“, dazu braucht das Haus die Fachabteilung Rehabilitation.
+
+**Klinikgruppen:** Spieler und Verbünde verbinden mehrere Kliniken unter einem eigenen Namen. Wie viele Häuser zählen und was jedes bringt, steht unter „Klinikbetrieb“. Bei 0 Häusern gibt es keine Klinikgruppen, vorhandene ruhen dann. Unpassende Namen änderst du unter „Moderation“ → „Klinikgruppen“.
 
 ### Laufbahn des Personals
 

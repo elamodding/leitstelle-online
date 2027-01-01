@@ -202,7 +202,7 @@ const CLOCK_MS = 5_000
 /** Gilt, bis der Server seine Werte schickt, und für jeden, den eine andere Version nicht kennt. */
 const DEFAULT_LIMITS: World['limits'] = {
   videoFiles: 3, videoMegabytes: 40, videoLinks: 30,
-  checkpointMinutes: 120, ticketImages: 0, checkpointCredits: 0, exercisesPerDay: 0, planBonus: 0, reliefBonus: 0, rendezvousSeconds: 0, missionsPerStation: 0, vehiclesPerExtra: 0, salary: 0, salaryHours: 1, staffMoveFee: 0, campaignCost: 0, campaignPlanCost: 0, campaignHours: 0, doctorCost: 0, containerSeconds: 0, maxRoadKm: 0, campaignMembers: 0, turnoutMin: 0, turnoutMax: 0,
+  checkpointMinutes: 120, clinicGroupMax: 0, clinicGroupWalkIns: 0, clinicGroupSpeed: 0, ticketImages: 0, checkpointCredits: 0, exercisesPerDay: 0, planBonus: 0, reliefBonus: 0, rendezvousSeconds: 0, missionsPerStation: 0, vehiclesPerExtra: 0, salary: 0, salaryHours: 1, staffMoveFee: 0, campaignCost: 0, campaignPlanCost: 0, campaignHours: 0, doctorCost: 0, containerSeconds: 0, maxRoadKm: 0, campaignMembers: 0, turnoutMin: 0, turnoutMax: 0,
   fireTurnoutMin: 0, fireTurnoutMax: 0, emsTurnoutMin: 0, emsTurnoutMax: 0, policeTurnoutMin: 0, policeTurnoutMax: 0, otherTurnoutMin: 0, otherTurnoutMax: 0,
   minBreathing: 2, pauseMinutes: 5, switchHours: 0, buildTimeFactor: 1, buildMaxHours: 12, skipPerMinute: 0, followUps: 5, missionRadius: 3000, terrainRadius: 10000,
   pumpMaxFactor: 3, serviceKm: 1000, treatmentMinPatients: 5, refundHours: 24, demolitionPercent: 10, courseFactor: 1, courseSharing: 0, courseMaxFee: 0, allianceMissionKm: 0, thwMissionKm: 0, courseMaxWait: 0, leaderBonus: 0, extraBonus: 0, breathingSpeed: 0, standbyVehicles: 6, leaderVehicles: 0, dutyMin: 0, dutyMax: 0, foundingCost: 0, maxMembers: 0, ownerShare: 0,

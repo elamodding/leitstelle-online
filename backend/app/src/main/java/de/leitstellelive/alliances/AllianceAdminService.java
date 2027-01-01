@@ -262,6 +262,7 @@ public class AllianceAdminService {
         buildings.requireNoArrivals(source);
         List<Long> taken = db.sql("UPDATE buildings SET alliance_id = :target WHERE alliance_id = :source RETURNING id")
                 .param("target", target).param("source", source).query(Long.class).list();
+        db.sql("UPDATE clinic_groups SET alliance_id = :target WHERE alliance_id = :source").param("target", target).param("source", source).update();
         String name = db.sql("SELECT name FROM alliances WHERE id = :id").param("id", source).query(String.class)
                 .single();
         // Erst auflösen, denn dabei folgen die Einsatzsperren. Die Kassen kommen wie überall zuletzt.

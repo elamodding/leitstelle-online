@@ -72,9 +72,17 @@ const atLast = (b: ExtensionBlock) => gains(together(b.stages.map((s) => s.exten
 const isSeries = (b: ExtensionBlock) => b.stages.length > 1
 const stage = (b: ExtensionBlock, e: BuildingExtension) => b.stages.findIndex((s) => s.extension.key === e.key) + 1
 const only = ref<State | undefined>()
+/** Ab so vielen Karten hilft ein Suchfeld. */
+const MANY = 12
+const search = ref('')
+const matches = (b: ExtensionBlock, words: string[]) => {
+  const text = [b.title, ...b.stages.flatMap((s) => [s.extension.name, ...s.extension.departments, ...gains(s.extension)]), ...names(b.stages.flatMap((s) => s.extension.unlocks), 99)].join(' ').toLowerCase()
+  return words.every((w) => text.includes(w))
+}
 const shown = computed(() => {
   const chosen = groups.value.filter((g) => g.key === only.value)
-  return chosen.length ? chosen : groups.value
+  const words = cards.value.length > MANY ? search.value.toLowerCase().split(/\s+/).filter(Boolean) : []
+  return (chosen.length ? chosen : groups.value).map((g) => ({ ...g, items: words.length ? g.items.filter((b) => matches(b, words)) : g.items })).filter((g) => g.items.length)
 })
 const work = (e: BuildingExtension) => props.building.constructions.find((c) => c.key === e.key)
 const inWork = (b: ExtensionBlock) => b.stages.map((s) => s.extension).filter(work)
@@ -137,6 +145,8 @@ const specialize = (e: BuildingExtension) =>
         <button :aria-pressed="!only || !groups.some((g) => g.key === only)" @click="only = undefined">Alle <b>{{ cards.length }}</b></button>
         <button v-for="g in groups" :key="g.key" :aria-pressed="only === g.key" @click="only = g.key">{{ g.title }} <b>{{ g.items.length }}</b></button>
       </div>
+      <label v-if="cards.length > MANY" class="field">Erweiterung suchen <input v-model="search" type="search" class="input" placeholder="zum Beispiel Reha, OP oder Betten" /></label>
+      <p v-if="!shown.length" class="muted">Dazu gibt es keine Erweiterung.</p>
       <section v-for="g in shown" :key="g.key" :class="g.key">
         <h3>{{ g.title }} <span class="muted">{{ g.text }}</span></h3>
         <ul class="cards-grid">

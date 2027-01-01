@@ -13,6 +13,7 @@ import type { GraphicsWork, MessageCase, OwnMissionWork, PostCase, ProfileCase, 
 import GraphicsTab from './moderation/GraphicsTab.vue'
 import SoundsTab from './moderation/SoundsTab.vue'
 import MissionsTab from './moderation/MissionsTab.vue'
+import ClinicGroupsTab from './moderation/ClinicGroupsTab.vue'
 import WordsTab from './moderation/WordsTab.vue'
 
 const REFRESH_MS = 15_000
@@ -104,6 +105,7 @@ const history = (s: Subject) => [
       <EmptyNote v-if="messages && !messages.length && !profiles.length && !posts.length" icon="shield" title="Keine offenen Meldungen">Meldet ein Spieler eine Nachricht, ein Profil oder einen Beitrag, steht der Fall hier.</EmptyNote>
     </template>
 
+    <ClinicGroupsTab v-else-if="tab === 'kliniken'" />
     <WordsTab v-else />
   </section>
 </template>

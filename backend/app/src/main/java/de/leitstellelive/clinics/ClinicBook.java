@@ -45,9 +45,11 @@ class ClinicBook {
      * @param trips     unterwegs für diese Klinik
      * @param closure   {@code null}, solange die Klinik Notfälle annimmt
      * @param mayClose  darf der Spieler sie ab- und anmelden?
+     * @param group     Name der Klinikgruppe, {@code null} ohne
+     * @param mayManage darf der Spieler sie in eine Klinikgruppe aufnehmen?
      */
     record Overview(long id, String name, boolean alliance, int rating, int beds, int occupied, int patients, int waiting, List<Station> shortages, long pending,
-                    Instant settleAt, List<Trip> trips, Closure closure, boolean mayClose) {
+                    Instant settleAt, List<Trip> trips, Closure closure, boolean mayClose, String group, boolean mayManage) {
     }
 
     /** @param back Rückfahrt ohne Patient */
@@ -70,14 +72,14 @@ class ClinicBook {
     record Incoming(long id, String name, Integer severity, String department, String vehicle, Instant arriveAt, Integer age, String room) {
     }
 
-    record Day(LocalDate day, int rescue, int walkIns, int transfersIn, int transfersOut, int discharged, int operations, int births, long waited, long credits) {
+    record Day(LocalDate day, int rescue, int walkIns, int transfersIn, int transfersOut, int discharged, int operations, int births, long waited, long credits, int rehab) {
     }
 
     record Diagnosis(String name, int count) {
     }
 
     /** @param missing Fachabteilungen, die Patienten der letzten Tage gebraucht hätten */
-    record Detail(Overview overview, int ambulances, int speed, int walkIns, List<Room> rooms, List<Incoming> incoming, List<Patient> patients, List<Patient> discharged,
+    record Detail(Overview overview, int ambulances, int speed, int walkIns, int income, List<Room> rooms, List<Incoming> incoming, List<Patient> patients, List<Patient> discharged,
                   List<Day> days, List<Diagnosis> diagnoses, List<Diagnosis> missing) {
     }
 
@@ -86,8 +88,10 @@ class ClinicBook {
     private final BuildingService buildings;
     private final ClinicService clinics;
     private final ClinicDesk desk;
+    private final ClinicGroups groups;
 
-    ClinicBook(JdbcClient db, Json json, BuildingService buildings, ClinicService clinics, ClinicDesk desk) {
+    ClinicBook(JdbcClient db, Json json, BuildingService buildings, ClinicService clinics, ClinicDesk desk, ClinicGroups groups) {
+        this.groups = groups;
         this.desk = desk;
         this.db = db;
         this.json = json;
@@ -108,8 +112,8 @@ class ClinicBook {
         List<Trip> trips = trips(ids);
         Map<Long, Row> rows = rows(ids);
         Map<Long, Closure> closed = desk.closures(ids);
-        Set<Long> closable = desk.closable(userId, found);
-        return found.stream().map(b -> overview(closable.contains(b.id()), closed.get(b.id()), b, rows.get(b.id()), cases.getOrDefault(b.id(), List.of()), trips.stream().filter(t -> t.from == b.id() || t.to == b.id() && !t.back).toList(), now)).toList();
+        Set<Long> manageable = groups.manageable(userId, found);
+        return found.stream().map(b -> overview(manageable.contains(b.id()), closed.get(b.id()), b, rows.get(b.id()), cases.getOrDefault(b.id(), List.of()), trips.stream().filter(t -> t.from == b.id() || t.to == b.id() && !t.back).toList(), now)).toList();
     }
 
     Detail detail(long userId, long buildingId) {
@@ -119,8 +123,8 @@ class ClinicBook {
         Equipment equipment = clinics.equipment(clinic);
         List<Patient> discharged = db.sql("SELECT * FROM clinic_cases WHERE building_id = :id AND state = 'LEFT' ORDER BY ends_at DESC, id DESC LIMIT :limit")
                 .param("id", buildingId).param("limit", DISCHARGED).query(clinics::map).list().stream().map(ClinicBook::patient).toList();
-        return new Detail(overview(!desk.closable(userId, List.of(clinic)).isEmpty(), desk.closures(List.of(buildingId)).get(buildingId), clinic, rows(List.of(buildingId)).get(buildingId), cases, trips(List.of(buildingId)).stream().filter(t -> t.from == buildingId || !t.back).toList(), now), equipment.ambulances(), equipment.speed(),
-                equipment.walkIns(), rooms(equipment, cases, now), incoming(buildingId), cases.stream().map(ClinicBook::patient).toList(), discharged, days(buildingId),
+        return new Detail(overview(!groups.manageable(userId, List.of(clinic)).isEmpty(), desk.closures(List.of(buildingId)).get(buildingId), clinic, rows(List.of(buildingId)).get(buildingId), cases, trips(List.of(buildingId)).stream().filter(t -> t.from == buildingId || !t.back).toList(), now), equipment.ambulances(), clinics.speed(clinic),
+                equipment.walkIns() + groups.benefit(clinic).walkIns(), equipment.income(), rooms(equipment, cases, now), incoming(buildingId), cases.stream().map(ClinicBook::patient).toList(), discharged, days(buildingId),
                 counted("diagnosis", "", buildingId), counted("department", " AND NOT suitable", buildingId));
     }
 
@@ -128,23 +132,23 @@ class ClinicBook {
         return buildings.usableBy(userId).stream().filter(b -> b.beds() > 0).toList();
     }
 
-    private record Row(double rating, long pending, Instant settleAt) {
+    private record Row(double rating, long pending, Instant settleAt, String group) {
     }
 
     private Map<Long, Row> rows(List<Long> ids) {
         Map<Long, Row> result = new HashMap<>();
-        db.sql("SELECT building_id, rating, pending, settle_at FROM clinics WHERE building_id IN (:ids)").param("ids", ids)
+        db.sql("SELECT c.building_id, c.rating, c.pending, c.settle_at, g.name FROM clinics c LEFT JOIN clinic_groups g ON g.id = c.group_id WHERE c.building_id IN (:ids)").param("ids", ids)
                 .query(rs -> {
-                    result.put(rs.getLong(1), new Row(rs.getDouble(2), rs.getLong(3), Sql.instant(rs, "settle_at")));
+                    result.put(rs.getLong(1), new Row(rs.getDouble(2), rs.getLong(3), Sql.instant(rs, "settle_at"), rs.getString(5)));
                 });
         return result;
     }
 
-    private Overview overview(boolean mayClose, Closure closure, Building b, Row known, List<Case> cases, List<Trip> trips, Instant now) {
-        Row row = known == null ? new Row(70, 0, null) : known;
+    private Overview overview(boolean mayManage, Closure closure, Building b, Row known, List<Case> cases, List<Trip> trips, Instant now) {
+        Row row = known == null ? new Row(70, 0, null, null) : known;
         List<Room> rooms = rooms(clinics.equipment(b), cases, now);
         return new Overview(b.id(), b.name(), b.allianceId() != null, (int) Math.round(row.rating), b.beds(), b.occupied(), cases.size(), rooms.stream().mapToInt(Room::waiting).sum(),
-                rooms.stream().filter(r -> r.waiting >= QUEUE && r.waiting > r.places / 2).map(Room::station).toList(), row.pending, row.settleAt, trips, closure, mayClose);
+                rooms.stream().filter(r -> r.waiting >= QUEUE && r.waiting > r.places / 2).map(Room::station).toList(), row.pending, row.settleAt, trips, closure, mayManage && desk.enabled(), row.group, mayManage);
     }
 
     /** Bereiche ohne Plätze fehlen, sie werden von anderen vertreten. */
@@ -199,7 +203,7 @@ class ClinicBook {
     private List<Day> days(long buildingId) {
         return db.sql("SELECT * FROM clinic_days WHERE building_id = :id AND day > (now() AT TIME ZONE 'Europe/Berlin')::date - :days ORDER BY day").param("id", buildingId).param("days", DAYS)
                 .query((rs, i) -> new Day(rs.getObject("day", LocalDate.class), rs.getInt("rescue"), rs.getInt("walk_ins"), rs.getInt("transfers_in"), rs.getInt("transfers_out"),
-                        rs.getInt("discharged"), rs.getInt("operations"), rs.getInt("births"), rs.getLong("waited"), rs.getLong("credits"))).list();
+                        rs.getInt("discharged"), rs.getInt("operations"), rs.getInt("births"), rs.getLong("waited"), rs.getLong("credits"), rs.getInt("rehab"))).list();
     }
 
     private List<Diagnosis> counted(String column, String filter, long buildingId) {
