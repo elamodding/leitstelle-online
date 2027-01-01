@@ -206,6 +206,8 @@ export interface BuildingExtension {
   specialization?: string
   /** So viele Personen fangen an, sobald die Erweiterung fertig ist. */
   staff: number
+  /** So viele Leute der Wache haben dann mindestens diese Ausbildung. */
+  trained: { key: string; count: number }[]
   /** Eine Schule bietet damit auch die Lehrgänge dieses Gebäudetyps an. */
   teaches?: string
   /** Macht die Wache zur Leitstelle mit Disponenten. */

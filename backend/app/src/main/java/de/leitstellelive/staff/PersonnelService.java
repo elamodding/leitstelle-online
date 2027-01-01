@@ -115,6 +115,22 @@ public class PersonnelService implements ApplicationRunner {
         join(building, event.count());
         db.sql("UPDATE personnel SET starter_of = building_id WHERE building_id = :id AND id > :last")
                 .param("id", building.id()).param("last", last).update();
+        event.trained().forEach((training, count) -> train(building.id(), training, count));
+    }
+
+    /** Sorgt für so viele Leute mit der Ausbildung. Zuerst bekommt sie, wer gerade kein Fahrzeug besetzt. */
+    private void train(long buildingId, String training, int count) {
+        List<Member> staff = personnel.ofBuilding(buildingId);
+        long trained = staff.stream().filter(m -> !lacks(m, training)).count();
+        List<Member> chosen = staff.stream().filter(m -> lacks(m, training) && !m.isAway())
+                .sorted(Comparator.comparing(m -> m.vehicleId() != null)).limit(Math.max(0, count - trained)).toList();
+        if (chosen.isEmpty()) {
+            return;
+        }
+        personnel.addTraining(chosen.stream().map(Member::id).toList(), training);
+        chosen.stream().map(Member::vehicleId).filter(Objects::nonNull).distinct().sorted().forEach(this::refresh);
+        refreshVolunteers(buildingId);
+        crewWaiting(buildingId);
     }
 
     /** Bei Freiwilligen gehört niemand fest zu einem Fahrzeug, eine Berufsfeuerwehr teilt feste Besatzungen ein. */
@@ -404,6 +420,37 @@ public class PersonnelService implements ApplicationRunner {
                     .collect(Collectors.joining(", ", " Nötig sind mindestens ", "."))));
         }
         return after;
+    }
+
+    /**
+     * @param crewed so viele Fahrzeuge haben jetzt eine ausreichende Besatzung
+     * @param open   Kennungen der Fahrzeuge, für die freie Kräfte oder eine Ausbildung fehlen
+     */
+    public record Crewing(int crewed, List<Long> open) {
+    }
+
+    /** Besetzt alle Fahrzeuge der Wache, denen jemand fehlt, die Reserve zuletzt. Unterwegs und außer Dienst bleibt alles, wie es ist. */
+    @Transactional
+    public Crewing crewAll(long userId, long buildingId) {
+        lockOwn(userId, buildingId);
+        if (volunteers.isVolunteer(buildingId)) {
+            throw ApiException.conflict("Bei Ehrenamtlichen entscheidet sich erst beim Alarm, wer mitfährt.");
+        }
+        List<Long> waiting = vehicles.ofBuilding(buildingId).stream().filter(v -> v.atStation() && !v.outOfService() && !ready(v))
+                .sorted(Comparator.comparing(Vehicle::reserve).thenComparing(Vehicle::id)).map(Vehicle::id).toList();
+        waiting.forEach(this::crewNew);
+        List<Long> open = waiting.stream().filter(id -> !ready(vehicles.find(id).orElseThrow())).toList();
+        if (open.size() < waiting.size()) {
+            events.publishEvent(new BuildingChanged(userId, buildingId));
+        }
+        return new Crewing(waiting.size() - open.size(), open);
+    }
+
+    /** Reicht die Besatzung zum Ausrücken und für die Mindeststärke? */
+    private boolean ready(Vehicle vehicle) {
+        VehicleType type = catalog.vehicleType(vehicle.typeId(), vehicle.drone());
+        return vehicle.crew() >= type.minCrew() && type.canRespond(vehicle.crew(), vehicle.trainings())
+                || DoctorPickup.ready(vehicle, type, vehicle.crew(), vehicle.trainings());
     }
 
     private void requireProfessional(Vehicle vehicle) {

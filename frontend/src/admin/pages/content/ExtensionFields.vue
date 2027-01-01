@@ -7,6 +7,7 @@ import ControlFields from './ControlFields.vue'
 import KeyPicker from './KeyPicker.vue'
 import ListField from './ListField.vue'
 import NumberField from './NumberField.vue'
+import TrainingNeeds from './TrainingNeeds.vue'
 
 /** @param beds Das Gebäude hat Betten, dann können Erweiterungen zum Klinikbetrieb beitragen.
  * @param center Das Gebäude ist eine Leitstelle, dann können sie Disponenten ausstatten. */
@@ -88,6 +89,9 @@ const add = () => extensions.value.push({ key: '', name: '', cost: 0 })
       <NumberField v-model="bay.count" label="Eigene Plätze" :min="1" />
       <KeyPicker :model-value="bay.types" legend="nur für" :options="admin.offers.filter((o) => o.kind !== 'MODULE')" @update:model-value="bay.types = $event ?? []" />
       <button type="button" class="btn btn-small" @click="removeBay(extension, n)">Plätze entfernen</button>
+    </div>
+    <div class="full">
+      <TrainingNeeds :model-value="extension.trained ?? []" title="Leute der Wache, die damit eine Ausbildung bekommen" :trainings="admin.choices?.trainings ?? []" @update:model-value="extension.trained = $event" />
     </div>
     <div class="actions full"><button type="button" class="btn btn-small" @click="addBay(extension)">Eigene Plätze hinzufügen</button><button type="button" class="btn btn-small" @click="extensions.splice(i, 1)">Erweiterung entfernen</button></div>
   </fieldset>

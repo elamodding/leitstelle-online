@@ -674,6 +674,39 @@ class StationTest extends StaffFixtures {
         assertThat(build(player(), "notarztstandort", "nef", false).status()).isEqualTo(400);
     }
 
+    /** Zwei Notfallsanitäter bringt eine neue Rettungswache mit, für den dritten RTW braucht es einen Lehrgang. */
+    @Test
+    void everyAmbulanceNeedsAParamedic() {
+        Client player = player();
+        long station = build(player, "rettungswache", "rtw", false).body().get("id").asLong();
+        db.sql("UPDATE buildings SET bonus_slots = 5 WHERE id = :id").param("id", station).update();
+        db.sql("UPDATE users SET credits = 1000000 WHERE id = :id").param("id", player.id).update();
+        for (int i = 0; i < 2; i++) {
+            db.sql("INSERT INTO personnel (user_id, building_id, name) VALUES (:user, :building, 'Neu')").param("user", player.id)
+                    .param("building", station).update();
+        }
+        long second = player.buy(station, "rtw").body().get("id").asLong();
+        assertThat(status(second)).isEqualTo(2);
+        long third = player.buy(station, "rtw").body().get("id").asLong();
+        assertThat(status(third)).isEqualTo(6);
+        JsonNode nobody = player.post("/api/v1/buildings/" + station + "/crew/auto", Map.of()).body();
+        assertThat(nobody.get("crewed").asInt()).isZero();
+        assertThat(nobody.get("open").get(0).asLong()).isEqualTo(third);
+        Response refused = player.post("/api/v1/vehicles/" + third + "/crew/auto", Map.of());
+        assertThat(refused.status()).isEqualTo(409);
+        assertThat(refused.body().toString()).contains("Notfallsanitäter");
+        db.sql("UPDATE personnel SET trainings_json = '[\"notfallsanitaeter\"]' WHERE building_id = :id AND name = 'Neu'").param("id", station).update();
+        assertThat(player.post("/api/v1/vehicles/" + third + "/crew/auto", Map.of()).status()).isEqualTo(200);
+        assertThat(status(third)).isEqualTo(2);
+        db.sql("UPDATE personnel SET vehicle_id = NULL WHERE building_id = :id").param("id", station).update();
+        db.sql("UPDATE vehicles SET crew = 0, crew_trainings_json = '{}', status = 6 WHERE building_id = :id").param("id", station).update();
+        assertThat(player().post("/api/v1/buildings/" + station + "/crew/auto", Map.of()).status()).isEqualTo(404);
+        JsonNode all = player.post("/api/v1/buildings/" + station + "/crew/auto", Map.of()).body();
+        assertThat(all.get("crewed").asInt()).isEqualTo(3);
+        assertThat(all.get("open")).isEmpty();
+        assertThat(List.of(status(second), status(third))).containsOnly(2);
+    }
+
     /** Jeder Fachbereich muss einen neuen Spieler tragen: Fahrzeug einsatzbereit, bezahlbar und mit eigenen Einsätzen. */
     @Test
     void everyAreaOfTheThwIsAPlayableStart() {

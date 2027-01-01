@@ -2,6 +2,13 @@
 
 Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 
+## 0.151.0
+
+- **Pflichtausbildung am RTW:** Der Typ `rtw` verlangt einen Notfallsanitäter. Ändern lässt sich das im Admin-Bereich unter „Inhalte“ beim Fahrzeugtyp
+- **Grundpersonal:** Neue Rettungswachen bekommen zwei, neue Ortsverbände des Rettungsdienstes drei Notfallsanitäter, ebenso die Ausbauten „Rettungsdienst“ (drei) und „Rettungswache“ am Krankenhaus (zwei). Für jede Erweiterung lässt sich das jetzt im Admin-Bereich beim Gebäudetyp einstellen: „Leute der Wache, die damit eine Ausbildung bekommen“. Habt ihr das Grundpersonal im Admin-Bereich selbst geändert, bleibt eure Fassung
+- **Geschenkte Lehrgänge:** Die Migration gibt je vorhandenem RTW einem aus der Besatzung die Ausbildung, auf ehrenamtlichen Wachen zwei je RTW und einem dazu. Wachen ohne RTW haben danach so viele wie eine neue
+- **Migration V211** läuft automatisch
+
 ## 0.150.0
 
 - **500 Emojis und 59 Sticker:** Der Bot lädt 250 weitere Emojis (50 feste, 200 bewegte) und 30 weitere Sticker hoch. Damit sind bei Boost-Stufe 3 alle 500 Emoji-Plätze und 59 von 60 Sticker-Plätzen belegt. Habt ihr eigene, bleiben entsprechend viele vom Bot draußen. Discord bremst das Hochladen, es kann viele Stunden dauern und läuft im Hintergrund

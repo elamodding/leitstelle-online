@@ -57,8 +57,12 @@ public final class GameEvents {
     public record BuildingBuilt(long userId, long buildingId) {
     }
 
-    /** Mit einer fertigen Erweiterung fangen neue Leute an, noch in derselben Transaktion. */
-    public record StaffArrived(long buildingId, int count) {
+    /**
+     * Mit einer fertigen Erweiterung fangen neue Leute an, noch in derselben Transaktion.
+     *
+     * @param trained so viele Leute der Wache haben danach mindestens diese Ausbildung
+     */
+    public record StaffArrived(long buildingId, int count, Map<String, Integer> trained) {
     }
 
     /** Wechsel zwischen Freiwilliger Feuerwehr und Berufsfeuerwehr, noch in derselben Transaktion. */

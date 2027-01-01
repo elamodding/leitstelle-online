@@ -9,7 +9,7 @@ import { baysOf } from '@/lib/equipment'
 import { formatDuration, formatNumber } from '@/lib/format'
 import { dutyText } from '@/lib/duty'
 import { imageUrl, pictureOf as packPicture } from '@/lib/graphics'
-import { crewText, notReadyReason, understaffed, wantsCrew } from '@/lib/staff'
+import { crewText, lacksCrew, notReadyReason, understaffed, wantsCrew } from '@/lib/staff'
 import type { Vehicle } from '@/lib/types'
 import { useStaff } from '@/staff'
 import BaseDialog from './BaseDialog.vue'
@@ -110,6 +110,22 @@ async function fill(vehicle: Vehicle) {
   if (result) game.apply({ type: 'vehicle.status', at: '', data: result })
   busy.value = false
 }
+/** Fahrzeuge, die ein Klick auf „Alle besetzen“ versorgt. */
+const uncrewed = computed(() => (building.value?.volunteer || building.value?.userId !== game.me?.id || viewedPlayer ? []
+  : vehicles.value.filter((v) => isHome(v) && !v.outOfService && lacksCrew(v, typeOf(v), game.trainings))))
+const crewing = ref('')
+async function fillAll() {
+  busy.value = true
+  const result = await game.attempt(() => api.crewStation(props.id))
+  if (result) {
+    const missing = result.open.map((id) => game.vehicles.get(id)?.callsign).filter(Boolean)
+    crewing.value = [
+      result.crewed ? `${result.crewed} ${result.crewed === 1 ? 'Fahrzeug ist' : 'Fahrzeuge sind'} jetzt besetzt.` : 'Kein Fahrzeug ließ sich besetzen.',
+      missing.length ? `Freie Kräfte oder Ausbildungen fehlen noch für ${missing.join(', ')}.` : '',
+    ].join(' ').trim()
+  }
+  busy.value = false
+}
 /** Mit dem Aufschlag auf die Vergütung ihrer Patienten. */
 const departments = computed(() => building.value?.departments
   .map((d) => (building.value?.bonuses[d] ? `${d} (+${building.value.bonuses[d]} % Vergütung)` : d)).join(', '))
@@ -174,8 +190,11 @@ const departments = computed(() => building.value?.departments
       <h3>Fahrzeuge <span class="muted">{{ used }} von {{ building.slots }} {{ building.slots === 1 ? 'Stellplatz' : 'Stellplätzen' }} belegt<template v-if="extra">, dazu {{ extra }} {{ extra === 1 ? 'eigener Platz' : 'eigene Plätze' }} aus Erweiterungen</template></span></h3>
       <p class="shop">
         <button class="btn btn-primary" data-guide="shop-open" @click="game.dialog = { kind: 'shop', id }">Fahrzeug kaufen</button>
+        <button v-if="uncrewed.length" class="btn" :disabled="busy" @click="fillAll">Alle Fahrzeuge besetzen ({{ uncrewed.length }})</button>
+        <button v-if="crewing && uncrewed.length" class="btn" @click="chosen = 'staff'">Zum Personal</button>
         <span v-if="full" class="muted">Alle allgemeinen Stellplätze sind belegt. Umsehen kannst du dich trotzdem.</span>
       </p>
+      <p v-if="crewing" class="text" role="status">{{ crewing }}</p>
       <table v-if="vehicles.length" class="table cards" data-guide="vehicle-list">
         <thead><tr><th>Status</th><th>Funkrufname</th><th>Typ</th><th class="num">Besatzung</th><th /></tr></thead>
         <tbody>

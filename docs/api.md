@@ -348,7 +348,8 @@ Stufe n kostet und dauert n-mal so viel wie die erste und bringt einen Stellplat
 geht nur in jedem so vielten fertigen Gebäude dieses Typs, gezählt je Spieler oder Verbund (0: in jedem).
 `unlocks` nennt Fahrzeug- und Ausrüstungstypen, die es dort erst mit dieser Erweiterung gibt. `bays`
 (`[{ "count": 1, "types": ["wlf"] }]`) sind zusätzliche Plätze nur für diese Typen, `storage` Lagerplätze für Rollcontainer.
-Mit `flexible` nehmen die `slots` der Erweiterung auch Anhänger und Abrollbehälter auf.
+`staff` Personen fangen mit der Erweiterung an, `trained` (`[{ "key": "notfallsanitaeter", "count": 2 }]`) sagt, wie viele Leute der Wache
+danach mindestens diese Ausbildung haben. Mit `flexible` nehmen die `slots` der Erweiterung auch Anhänger und Abrollbehälter auf.
 `countsAs` ist ein Gebäudetyp, für dessen Einsätze die Wache mitzählt. Mit `specialization` (Schlüssel einer anderen
 Erweiterung) kann sich die Wache auf deren Einsätze beschränken. `teaches` ist ein Gebäudetyp: Eine Schule bietet mit der Erweiterung
 auch dessen Lehrgänge an. `controlCenter` an einer Erweiterung macht eine hauptamtliche Wache zur Leitstelle: Das Gebäude hat dann `control` wie
@@ -652,7 +653,7 @@ Das Grundpersonal ist im Preis enthalten:
 | Gebäudetyp | Grundpersonal (Mindestzahl) | Höchstzahl |
 |---|---|---|
 | `feuerwache` | 12 | 40 |
-| `rettungswache` | 4 | 14 |
+| `rettungswache` | 4, davon 2 mit Ausbildung Notfallsanitäter | 14 |
 | `notarztstandort` | 2, davon 1 mit Ausbildung Notarzt | 6 |
 | `polizeirevier` | 6 | 16 |
 | `bereitschaftspolizei` | 9 | 60 |
@@ -913,6 +914,12 @@ ausgebildete Besatzung ist zulässig und ergibt Status 6.
 Füllt die Besatzung mit freien Kräften der Wache auf, zuerst für die Pflichtausbildungen, dann bis `maxCrew`;
 Personen mit wenigen Ausbildungen kommen zuerst. Ohne Anfragekörper, Antwort: Fahrzeug. Reicht es nicht zum
 Ausrücken, bleibt alles unverändert: 409.
+
+### POST /api/v1/buildings/{id}/crew/auto
+
+Besetzt alle Fahrzeuge der eigenen Wache, denen jemand fehlt, die Reserve zuletzt. Ohne Anfragekörper, Antwort
+`{ "crewed": 2, "open": [17] }`: so viele sind jetzt ausreichend besetzt, `open` sind die Fahrzeuge, für die freie Kräfte oder
+Ausbildungen fehlen. Fahrzeuge unterwegs und außer Dienst bleiben unverändert. Ehrenamtliche Wache: 409.
 
 ### PUT /api/v1/vehicles/{id}/duty
 

@@ -510,6 +510,9 @@ Im Formular einer Einsatzvorlage unter „Notruf“. Ist es ausgefüllt, kann de
 - Gebäudetyp, „Fachbereiche zum Start“: Beim Bau wählt der Spieler einen davon und dazu eines seiner Fahrzeuge. Die
   genannte Erweiterung ist nur im ersten Gebäude dieser Art kostenlos dabei. Die Fahrzeuge brauchen den Haken „Als erstes
   Fahrzeug beim Bau wählbar“. Fachkräfte dafür bringt das Grundpersonal mit
+- Gebäudetyp, Erweiterung, „Leute der Wache, die damit eine Ausbildung bekommen“: So viele haben den Lehrgang, sobald die
+  Erweiterung fertig ist. Wer ihn schon hat, zählt mit, zuerst bekommen ihn Leute ohne Fahrzeug. So rückt der erste RTW
+  nach dem Ausbau „Rettungsdienst“ einer Feuerwache gleich aus. Bestehende Wachen ändert das nicht
 - Gebäudetyp, „Nötiges Gelände“: Gewässer, Berge oder Meeresküste im Umkreis von 10 km
 - Einsatzvorlage, „Orte“: Schule, Tankstelle, Bahnhof, Wald und über 50 weitere Arten echter Orte aus OpenStreetMap. Der Einsatz
   entsteht an einem davon, ist keiner in der Nähe, entsteht er nicht. „Beliebige Adresse“ und „Beliebige Straße“ gehen überall
