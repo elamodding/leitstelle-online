@@ -142,6 +142,7 @@ import net.dv8tion.jda.api.requests.RestConfig;
 import net.dv8tion.jda.api.utils.ConcurrentSessionController;
 import net.dv8tion.jda.api.utils.MemberCachePolicy;
 import net.dv8tion.jda.api.utils.cache.CacheFlag;
+import net.dv8tion.jda.internal.utils.IOUtil;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -244,6 +245,7 @@ public class DiscordBot extends ListenerAdapter {
     private final ForumClosing closing;
     private final DiscordWiki wiki;
     private final DiscordArt art;
+    private final DiscordIcons icons;
     private final PressReader press;
     private final AtomicBoolean foruming = new AtomicBoolean();
     private final GameAddress address;
@@ -306,7 +308,7 @@ public class DiscordBot extends ListenerAdapter {
     DiscordBot(DiscordSettings settings, DiscordCrew crew, DiscordTickets tickets, DiscordTicketHelp ticketHelp, DiscordLinks links, DiscordRanks ranks, DiscordMirror mirror,
                DiscordModeration moderation, DiscordBase base, DiscordRooms rooms, DiscordLevels levels, DiscordGames games,
                DiscordGiveaways giveaways, DiscordPulse pulse, DiscordCreators creatorList, DiscordSites siteList, WeeklyCodes codes, DiscordFeedback feedback, DiscordTicketBoard ticketBoard, DiscordStaffRoom staffRoom, DiscordQuestions questions, DiscordAway away, DiscordAlliances alliances, DiscordAllianceChat allianceChat, DiscordForum forum, ForumClosing closing, DiscordWiki wiki, PressReader press, GameAddress address, ModerationNews moderationNews, TeamApplications applications, AllianceAds ads, MilestoneService milestones, RewardService rewards, TikTokFeed tiktok, DiscordClips feeds, DiscordInstagram instagram, JdbcClient db, Presence presence,
-               DiscordArt art, ObjectMapper mapper, @Value("${app.discord-url}") String url,
+               DiscordArt art, DiscordIcons icons, ObjectMapper mapper, @Value("${app.discord-url}") String url,
                @Value("${app.discord-gateway}") String gateway, @Value("${app.version}") String version) {
         this.settings = settings;
         this.crew = crew;
@@ -317,6 +319,7 @@ public class DiscordBot extends ListenerAdapter {
         this.mirror = mirror;
         this.wiki = wiki;
         this.art = art;
+        this.icons = icons;
         this.press = press;
         this.moderation = moderation;
         this.base = base;
@@ -494,6 +497,7 @@ public class DiscordBot extends ListenerAdapter {
             // Läuft gerade einer, folgt der nächste gleich danach.
             art.again();
             paint(false);
+            worker.execute(() -> guild().ifPresent(this::renewIcons));
         }
         worker.execute(() -> {
             mirror();
@@ -559,7 +563,7 @@ public class DiscordBot extends ListenerAdapter {
                 intents.add(GatewayIntent.GUILD_MEMBERS);
             }
             synchronized (building) {
-                jda = JDABuilder.createLight(config.token(), intents).setActivity(activity(config.options())).setRestConfig(new RestConfig().setBaseUrl(url + "/v10/"))
+                jda = JDABuilder.createLight(config.token(), intents).setActivity(activity(config.options())).setHttpClientBuilder(IOUtil.newHttpClientBuilder().addInterceptor(icons)).setRestConfig(new RestConfig().setBaseUrl(url + "/v10/"))
                         .enableCache(CacheFlag.MEMBER_OVERRIDES, CacheFlag.VOICE_STATE, CacheFlag.FORUM_TAGS).setMemberCachePolicy(MemberCachePolicy.VOICE).setEventPool(events).setEnableShutdownHook(false)
                         .setSessionController(new ConcurrentSessionController() {
                             @Override
@@ -726,8 +730,11 @@ public class DiscordBot extends ListenerAdapter {
         try {
             painter.execute(() -> {
                 try {
+                    // Das Hochladen kann Stunden dauern, was schon da ist, soll vorher in die Nachrichten.
+                    guild().ifPresent(this::icons);
                     guild().ifPresent(g -> art.sync(g, new DiscordLook(this::call), all,
                             () -> now == jda && !running.get() && guild().filter(chosen -> chosen.getIdLong() == g.getIdLong()).isPresent()));
+                    guild().ifPresent(this::icons);
                 } catch (RuntimeException e) {
                     LOG.warn("Serverprofil auf Discord nicht abgeglichen: {}", e.toString());
                 } finally {
@@ -741,6 +748,23 @@ public class DiscordBot extends ListenerAdapter {
         }
     }
 
+    private void renewIcons(Guild guild) {
+        try {
+            icons.renew(guild, this::call);
+        } catch (RuntimeException e) {
+            LOG.warn("Emojis in festen Nachrichten nicht erneuert: {}", e.toString());
+        }
+    }
+
+    private void icons(Guild guild) {
+        try {
+            icons.refresh(guild);
+            worker.execute(() -> renewIcons(guild));
+        } catch (RuntimeException e) {
+            LOG.warn("Emojis des Servers nicht abgefragt: {}", e.toString());
+        }
+    }
+
     @Scheduled(fixedDelay = 60_000, initialDelay = 180_000)
     void paintMissing() {
         if (status == Status.ONLINE && !running.get() && guild().filter(g -> art.due(g.getIdLong())).isPresent()) {
@@ -750,6 +774,10 @@ public class DiscordBot extends ListenerAdapter {
 
     public DiscordArt.State art() {
         return art.state(guild().map(Guild::getIdLong).orElse(null));
+    }
+
+    public List<DiscordArt.Emoji> emojis() {
+        return art.list(guild().map(Guild::getIdLong).orElse(null));
     }
 
     /** Auf Knopfdruck auch das, was jemand gelöscht hat. */
@@ -775,8 +803,12 @@ public class DiscordBot extends ListenerAdapter {
                     .method(method, body == null ? HttpRequest.BodyPublishers.noBody() : HttpRequest.BodyPublishers.ofString(mapper.writeValueAsString(body))).build(),
                     HttpResponse.BodyHandlers.ofString());
             if (answer.statusCode() / 100 != 2) {
-                if (mapper.readTree(answer.body()).path("code").asInt() == ErrorResponse.UNKNOWN_CHANNEL.getCode()) {
+                int code = mapper.readTree(answer.body()).path("code").asInt();
+                if (code == ErrorResponse.UNKNOWN_CHANNEL.getCode()) {
                     throw new DiscordForum.UnknownChannel();
+                }
+                if (code == ErrorResponse.UNKNOWN_MESSAGE.getCode()) {
+                    throw new DiscordForum.UnknownMessage();
                 }
                 throw ApiException.conflict("Discord antwortet: " + mapper.readTree(answer.body()).path("message").asText("Fehler " + answer.statusCode()));
             }
@@ -1038,6 +1070,13 @@ public class DiscordBot extends ListenerAdapter {
     }
 
     private void welcome(Guild guild) {
+        worker.execute(() -> {
+            try {
+                icons.refresh(guild);
+            } catch (RuntimeException e) {
+                LOG.warn("Emojis des Servers nicht abgefragt: {}", e.toString());
+            }
+        });
         base.restart();
         once(ranking, this::roles);
         tickets.reconcile(guild);
@@ -2075,12 +2114,12 @@ public class DiscordBot extends ListenerAdapter {
         }
         Map<String, Long> booked = new HashMap<>();
         db.sql("SELECT text, alliance_id FROM alliance_ads ORDER BY id").query(rs -> {
-            booked.put(rs.getString("text"), rs.getLong("alliance_id"));
+            booked.put(DiscordIcons.same(rs.getString("text")), rs.getLong("alliance_id"));
         });
         long self = channel.getJDA().getSelfUser().getIdLong();
         channel.getIterableHistory().stream().limit(AD_HISTORY).filter(m -> m.getAuthor().getIdLong() == self && m.getEmbeds().size() == 1)
                 .forEach(message -> {
-                    String text = message.getEmbeds().get(0).getDescription();
+                    String text = DiscordIcons.same(message.getEmbeds().get(0).getDescription());
                     int foot = text == null ? -1 : text.lastIndexOf(AD_FOOT);
                     Long alliance = foot < 0 ? null : booked.get(text.substring(0, foot));
                     if (alliance != null) {

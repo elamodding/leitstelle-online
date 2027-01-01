@@ -804,35 +804,93 @@ class DiscordTest extends AdminFixtures {
         JsonNode art = paint();
 
         // 119 freie Plätze für normale Emojis, für die animierten reicht es.
-        assertThat(art.at("/emojis/done").asInt()).as(art.toString()).isEqualTo(169);
-        assertThat(art.at("/emojis/all").asInt()).isEqualTo(250);
+        assertThat(art.at("/emojis/done").asInt()).as(art.toString()).isEqualTo(239);
+        assertThat(art.at("/emojis/all").asInt()).isEqualTo(500);
         assertThat(art.at("/emojis/full").asBoolean()).isTrue();
-        assertThat(art.at("/stickers/done").asInt()).isEqualTo(29);
+        assertThat(art.at("/stickers/done").asInt()).isEqualTo(59);
         assertThat(discord.stickers.get(0).get("tags").asText()).isEqualTo("wave");
         assertThat(discord.guildChanges.path("description").asText()).contains("Browserspiel");
         assertThat(discord.profile.at("/traits/0/label").asText()).isEqualTo("Blaulicht-Browserspiel");
         assertThat(art.get("notes").toString()).contains("Beschreibung des Servers gesetzt", "Eigenschaften des Servers gesetzt");
 
         // Von Hand gelöscht bleibt gelöscht, neue Plätze füllt der Bot.
-        discord.emojiSlots = 250;
+        discord.emojiSlots = 251;
         String removed = discord.emojis.remove(1).get("name").asText();
         ObjectNode options = state().get("options").deepCopy();
         ((ObjectNode) options.get("look")).put("botText", "Neu");
         ok(owner.send("PUT", PATH + "/options", options, true));
-        eventually().atMost(Duration.ofSeconds(60)).until(() -> owner.get(PATH + "/art").body().at("/emojis/done").asInt() == 249);
+        eventually().atMost(Duration.ofSeconds(60)).until(() -> owner.get(PATH + "/art").body().at("/emojis/done").asInt() == 499);
         eventually().until(() -> !owner.get(PATH + "/art").body().get("working").asBoolean());
         assertThat(owner.get(PATH + "/art").body().at("/emojis/missing").asInt()).isEqualTo(1);
         assertThat(discord.emojis).noneMatch(e -> e.get("name").asText().equals(removed)).anyMatch(e -> e.get("name").asText().equals("eigenes"));
 
         // Auch ein Neuaufbau löscht keine Emojis und vergisst nicht, was weg soll.
         rebuild();
-        assertThat(db.sql("SELECT count(*) FROM discord_objects WHERE key LIKE 'emoji:%'").query(Long.class).single()).isEqualTo(250);
+        assertThat(db.sql("SELECT count(*) FROM discord_objects WHERE key LIKE 'emoji:%'").query(Long.class).single()).isEqualTo(500);
 
         // Erst der Knopf holt es zurück. Lässt Discord das Profil nicht zu, steht da, was zu tun ist.
         discord.profileClosed = true;
         assertThat(paint().get("notes").toString()).contains("von Hand");
-        assertThat(discord.emojis).hasSize(251).anyMatch(e -> e.get("name").asText().equals(removed));
-        assertThat(discord.stickers).hasSize(29);
+        assertThat(discord.emojis).hasSize(501).anyMatch(e -> e.get("name").asText().equals(removed));
+        assertThat(discord.stickers).hasSize(59);
+    }
+
+    private String written(String channel) {
+        return posts(channel).get(posts(channel).size() - 1).toString();
+    }
+
+    @Test
+    void theBotWritesWithTheEmojisOfTheServer() throws Exception {
+        ObjectNode options = (ObjectNode) state().get("options");
+        options.put("images", false);
+        ok(owner.send("PUT", PATH + "/options", options, true));
+        connect();
+        setup();
+        assertThat(written("willkommen")).contains("{\"name\":\"🎫\"}").doesNotContain("<:");
+        JsonNode list = owner.get(PATH + "/art/emojis").body();
+        assertThat(list).hasSize(500).noneMatch(e -> e.get("there").asBoolean());
+
+        // Was schon lange in den Kanälen steht, wechselt von selbst. Eine von Hand gelöschte Nachricht hält das nicht auf.
+        discord.messages.get(discord.channel("regeln").get("id").asText()).clear();
+        // Ein Titelbild steht bei Discord nicht mehr unter den Anhängen, sobald die Nachricht es zeigt.
+        ((ObjectNode) posts("rollen").get(0).get("embeds").get(0)).putObject("image").put("url", "https://cdn.discordapp.com/attachments/12/34/rollen.png?ex=6a");
+        paint();
+        eventually().until(() -> db.sql("SELECT count(*) FROM discord_objects WHERE key = 'icons'").query(Long.class).single() == 1);
+        String ticket = discord.emojis.stream().filter(e -> e.get("name").asText().equals("a_ticket")).findFirst().orElseThrow().get("id").asText();
+        assertThat(written("willkommen")).contains("{\"name\":\"a_ticket\",\"id\":\"" + ticket + "\",\"animated\":true}").doesNotContain("🎫");
+        assertThat(posts("rollen").get(0).toString()).contains("attachment://rollen.png").doesNotContain("cdn.discordapp.com/attachments");
+        assertThat(discord.channel("willkommen").get("name").asText()).contains("👋");
+        list = owner.get(PATH + "/art/emojis").body();
+        assertThat(list).allMatch(e -> e.get("there").asBoolean());
+        assertThat(list).filteredOn(e -> e.get("name").asText().equals("a_ticket")).first()
+                .satisfies(e -> assertThat(e.get("replaces").toString()).isEqualTo("[\"🎫\"]"));
+        var picture = owner.http.send(java.net.http.HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/api/v1/admin/discord/art/emojis/a_ticket.gif")).build(),
+                java.net.http.HttpResponse.BodyHandlers.ofByteArray());
+        assertThat(picture.statusCode()).isEqualTo(200);
+        assertThat(new String(picture.body(), 0, 3, java.nio.charset.StandardCharsets.US_ASCII)).isEqualTo("GIF");
+        assertThat(owner.get(PATH + "/art/emojis/bilder.json").status()).isEqualTo(404);
+
+        // Auch mit Bild, dann steckt der Text in einem Teil der Sendung.
+        options = state().get("options").deepCopy();
+        options.put("images", true);
+        ok(owner.send("PUT", PATH + "/options", options, true));
+        eventually().until(() -> !owner.get(PATH + "/art").body().get("working").asBoolean());
+        discord.calls.clear();
+        build("EXTEND");
+        assertThat(discord.calls).anyMatch(c -> c.method().equals("PATCH") && c.body().contains("payload_json") && c.body().contains(ticket));
+
+        // Gerade gelöscht: lieber das normale Emoji als gar keine Nachricht.
+        options.put("images", false);
+        ok(owner.send("PUT", PATH + "/options", options, true));
+        eventually().until(() -> !owner.get(PATH + "/art").body().get("working").asBoolean());
+        discord.emojis.removeIf(e -> e.get("name").asText().equals("a_ticket"));
+        build("EXTEND");
+        assertThat(written("willkommen")).contains("{\"name\":\"🎫\"}");
+
+        // Ausgeschaltet kehren die normalen zurück.
+        ((ObjectNode) options.get("look")).put("icons", false);
+        ok(owner.send("PUT", PATH + "/options", options, true));
+        eventually().untilAsserted(() -> assertThat(written("rollen") + written("willkommen") + written("konto-verknüpfen")).doesNotContain("\"animated\"", "<:", "<a:"));
     }
 
     @Test

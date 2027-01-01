@@ -8,13 +8,16 @@ import java.io.UncheckedIOException;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.OptionalLong;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
@@ -48,6 +51,14 @@ public class DiscordArt {
     public record State(Progress emojis, Progress stickers, boolean working, Instant checkedAt, List<String> notes) {
     }
 
+    /**
+     * @param there    gerade auf dem Server
+     * @param gone     war da und wurde dort gelöscht
+     * @param replaces normale Emojis, an deren Stelle der Bot es schreibt
+     */
+    public record Emoji(String name, String file, boolean moving, boolean there, boolean gone, List<String> replaces) {
+    }
+
     record Sticker(String file, String name, String tag, String text) {
     }
 
@@ -66,7 +77,7 @@ public class DiscordArt {
     /** So viele Bilder darf Discord ablehnen, danach liegt es nicht mehr am einzelnen Bild. */
     private static final int REFUSALS = 5;
     private static final Duration PAUSE = Duration.ofHours(1);
-    private static final String EMOJI = "emoji:";
+    static final String EMOJI = "emoji:";
     private static final String STICKER = "sticker:";
 
     private final DiscordSettings settings;
@@ -79,6 +90,8 @@ public class DiscordArt {
     private volatile List<String> notes = List.of();
     private volatile Progress emojis;
     private volatile Progress stickers;
+    /** Was beim letzten Blick auf den Server da war. */
+    private volatile Collection<Long> present;
 
     DiscordArt(DiscordSettings settings, ObjectMapper mapper) {
         this.settings = settings;
@@ -123,6 +136,22 @@ public class DiscordArt {
                 same ? notes : List.of());
     }
 
+    List<Emoji> list(Long guild) {
+        Map<String, Long> known = guild == null ? Map.of() : settings.objects(guild, EMOJI);
+        Collection<Long> seen = guild != null && guild == server ? present : null;
+        return pieces.emojis().stream().map(file -> {
+            String name = file.substring(0, file.indexOf('.'));
+            Long id = known.get(EMOJI + name);
+            boolean there = id != null && (seen == null || seen.contains(id));
+            return new Emoji(name, file, file.endsWith(".gif"), there, id != null && !there, DiscordIcons.replaces(name));
+        }).toList();
+    }
+
+    /** Bild eines Emojis, leer für alles, was nicht in der Liste steht. */
+    public Optional<byte[]> picture(String file) {
+        return pieces.emojis().contains(file) ? Optional.of(DiscordLook.bytes("emojis/" + file)) : Optional.empty();
+    }
+
     private Progress shown(Progress known, boolean on, Long guild, String prefix, int all) {
         return known != null ? new Progress(on, known.done, known.all, known.missing, known.full)
                 : new Progress(on, guild == null ? 0 : settings.objects(guild, prefix).size(), all, 0, false);
@@ -136,6 +165,7 @@ public class DiscordArt {
         if (server != guild.getIdLong()) {
             emojis = null;
             stickers = null;
+            present = null;
             notes = List.of();
             checkedAt = null;
             server = guild.getIdLong();
@@ -181,8 +211,9 @@ public class DiscordArt {
 
     private void emojis(Guild guild, boolean all, List<String> log, BooleanSupplier go) {
         BooleanSupplier on = () -> go.getAsBoolean() && settings.options().look().emojis();
-        Map<String, Long> there = new HashMap<>();
+        Map<String, Long> there = new ConcurrentHashMap<>();
         await(guild.retrieveEmojis(), on).forEach(e -> there.put(e.getName(), e.getIdLong()));
+        present = there.values();
         Count count = new Count(guild, there, pieces.emojis().size(), log, on, p -> emojis = p);
         if (all) {
             count.restore(EMOJI);
@@ -276,7 +307,9 @@ public class DiscordArt {
                 missing++;
             } else if (!full.contains(kind)) {
                 try {
-                    settings.remember(guild, key, await(upload.get(), on).getIdLong());
+                    long id = await(upload.get(), on).getIdLong();
+                    there.put(name, id);
+                    settings.remember(guild, key, id);
                     done++;
                 } catch (ErrorResponseException e) {
                     if (FULL.contains(e.getErrorCode())) {

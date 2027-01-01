@@ -178,7 +178,7 @@ class DiscordTicketHelp {
                     boolean ai = embed.getFooter() != null && FOOTER.equals(embed.getFooter().getText());
                     boolean form = embed.getFields().stream().anyMatch(f -> DiscordTickets.NUMBER.equals(f.getName()));
                     if ((ai || form) && embed.getDescription() != null) {
-                        result.add(new Line(ai, embed.getDescription()));
+                        result.add(new Line(ai, DiscordIcons.plain(embed.getDescription())));
                     }
                 }
             }

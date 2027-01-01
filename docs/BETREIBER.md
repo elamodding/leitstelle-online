@@ -2,6 +2,13 @@
 
 Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 
+## 0.150.0
+
+- **500 Emojis und 59 Sticker:** Der Bot lädt 250 weitere Emojis (50 feste, 200 bewegte) und 30 weitere Sticker hoch. Damit sind bei Boost-Stufe 3 alle 500 Emoji-Plätze und 59 von 60 Sticker-Plätzen belegt. Habt ihr eigene, bleiben entsprechend viele vom Bot draußen. Discord bremst das Hochladen, es kann viele Stunden dauern und läuft im Hintergrund
+- **Nachrichten mit eigenen Emojis:** Der Bot schreibt sie statt der normalen, auch in schon vorhandene feste Nachrichten. Abschalten im Admin-Bereich bei Discord unter „Aussehen“
+- **Größe:** Das Update ist durch die Bilder rund 9 MB größer
+- Eine Datenbankmigration gibt es nicht
+
 ## 0.149.1
 
 - **Genaue Strecken auf Abruf:** Der Spielstand bleibt so klein wie bisher. Sind die Strecken darin für den gewählten Zoom zu grob, holt die Karte für die Fahrzeuge im Bild das Stück der nächsten fünf Minuten genau nach. Das trifft eigene Fahrzeuge erst bei Hunderten zugleich, Fahrzeuge des Verbunds und im Live-Leitstand auch einzelne auf langer Fahrt. Eine Anfrage gilt für bis zu 50 Fahrzeuge. Ein Fenster stellt immer nur eine zugleich und höchstens fünf in der Sekunde, bis alles im Bild genau ist, danach je Fahrzeug alle vier Minuten eine

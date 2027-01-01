@@ -4,6 +4,7 @@ import { formatDateTime, formatNumber } from '@/lib/format'
 import { adminApi } from '../../../api'
 import { useAdmin } from '../../../store'
 import type { DiscordArt, DiscordOptions } from '../../../types'
+import DiscordEmojis from './DiscordEmojis.vue'
 
 /** Emojis und Sticker, die der Bot selbst hochlädt, und was er am Serverprofil gemacht hat. */
 const form = defineModel<DiscordOptions>({ required: true })
@@ -37,8 +38,9 @@ onBeforeUnmount(() => {
 <template>
   <section class="box">
     <h2>Emojis, Sticker und Profil</h2>
-    <label class="check"><input v-model="form.look.emojis" type="checkbox" /> Der Bot lädt 250 Emojis zum Spiel hoch, 50 davon bewegt</label>
-    <label class="check"><input v-model="form.look.stickers" type="checkbox" /> Der Bot lädt 29 Sticker hoch</label>
+    <label class="check"><input v-model="form.look.emojis" type="checkbox" /> Der Bot lädt 500 Emojis zum Spiel hoch, 250 davon bewegt</label>
+    <label class="check"><input v-model="form.look.stickers" type="checkbox" /> Der Bot lädt 59 Sticker hoch</label>
+    <label class="check"><input v-model="form.look.icons" type="checkbox" /> In den Nachrichten des Bots stehen diese Emojis statt der normalen</label>
     <template v-if="state">
       <template v-for="(p, label) in { Emojis: state.emojis, Sticker: state.stickers }" :key="label">
         <div v-if="p.on">
@@ -53,6 +55,8 @@ onBeforeUnmount(() => {
       <button type="button" class="btn" :disabled="busy || state.working" @click="upload">Jetzt hochladen</button>
     </template>
     <p class="muted">Das Wichtigste kommt zuerst. Discord bremst das Hochladen vieler Emojis, bis alle da sind, kann es deshalb einige Stunden dauern. Eure eigenen Emojis und Sticker rührt der Bot nicht an.</p>
+    <p class="muted">Bei Boost-Level 3 hat ein Server Platz für 250 feste und 250 bewegte Emojis und 60 Sticker. Fehlt ein Emoji auf dem Server, schreibt der Bot an seiner Stelle das normale. Namen von Kanälen und Rollen zeigen bei Discord immer nur normale Emojis.</p>
+    <DiscordEmojis :done="state?.emojis.done" />
   </section>
 </template>
 

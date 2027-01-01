@@ -2783,6 +2783,8 @@ Nur der Owner. Die Aufträge (`POST /server/…`) verhalten sich wie die unter [
 | `POST /discord/codes` | sofort einen neuen Wochencode auf Discord stellen, der bisherige gilt dann nicht mehr. Abgeschaltet, kein Kanal, Bot nicht verbunden oder von Discord abgelehnt: 409. Antwort wie `GET` |
 | `GET /discord/art` | Emojis und Sticker, die der Bot hochlädt: `emojis` und `stickers` je mit `on`, `done`, `all`, `missing` (auf Discord gelöscht), `full` (kein Platz mehr frei), dazu `working`, `checkedAt` und `notes` (was zuletzt geschah, auch am Serverprofil) |
 | `POST /discord/art` | Fehlendes sofort hochladen, auch Gelöschtes. Bot nicht verbunden, noch beschäftigt oder beides abgeschaltet: 409. Läuft im Hintergrund, Antwort wie `GET` |
+| `GET /discord/art/emojis` | alle Emojis des Bots: `name`, `file`, `moving`, `there` (auf dem Server), `gone` (dort gelöscht), `replaces` (normale Emojis, an deren Stelle der Bot es schreibt) |
+| `GET /discord/art/emojis/{file}` | Bild dazu als PNG oder GIF. Nicht in der Liste: 404 |
 | `GET /discord/instagram` | `account` (fehlt ohne Verbindung), `expiresAt` (bis dahin gilt der Schlüssel, fehlt, wenn er nicht abläuft), `renews` (der Server verlängert ihn vorher), `checkedAt`, `error`, `hint`, `posts` (`id`, `title`, `link`, `createdAt`, `posted`), `channels` |
 | `PUT /discord/instagram/token` | `{ "token" }`: prüft den Zugangsschlüssel bei Instagram und speichert ihn. Falsche Form: 400, von Instagram abgelehnt: 409. Er wird nie zurückgegeben, Antwort wie `GET` |
 | `DELETE /discord/instagram/token` | trennen und Schlüssel löschen, Antwort wie `GET` |
