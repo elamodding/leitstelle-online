@@ -6,11 +6,11 @@ import { api, viewedPlayer } from '@/lib/api'
 import { formatMoment } from '@/lib/format'
 import { isMajor, SPECIAL_LABEL } from '@/lib/mission'
 import { ORG_KEYS, ORGS } from '@/lib/orgs'
-import { lackText, needRows, suggest } from '@/lib/needs'
+import { canFollow, lackText, needRows, suggest } from '@/lib/needs'
 import { chooseVehicles, describePreset } from '@/lib/aao'
 import { missionDesk, type MissionDesk } from '@/lib/deck'
 import type { AaoPreset, PlayerSettings, TravelTime, Vehicle } from '@/lib/types'
-import { availability, DISTANCES, inRange, inReach, partnersOf, type Availability } from '@/lib/vehicles'
+import { airlineMeters, ALL, availability, DISTANCES, inRange, inReach, partnersOf, type Availability } from '@/lib/vehicles'
 import { useMissionList } from '@/missionList'
 import AaoBar, { type AaoPreview } from './AaoBar.vue'
 import AlarmTray from './AlarmTray.vue'
@@ -188,7 +188,10 @@ function choosePreset(preset: AaoPreset) {
   }
 }
 
-/** Hakt die nächsten freien Fahrzeuge an, die das Fehlende mitbringen. Alarmieren muss der Spieler selbst. */
+/**
+ * Hakt die nächsten freien Fahrzeuge an, die das Fehlende mitbringen. Reichen sie nicht, kommen beschäftigte dazu, die nach ihrem
+ * jetzigen Einsatz hierher fahren. Alarmieren muss der Spieler selbst.
+ */
 function chooseSuitable() {
   if (busy.value || !game.me || !mission.value) return
   if (loadingTimes.value) {
@@ -198,11 +201,36 @@ function chooseSuitable() {
   const { settings } = game.me
   // Ohne Fahrzeiten kommt jedes freie Fahrzeug infrage, nur nicht nach Entfernung geordnet.
   const seconds = (v: Vehicle) => times.value.get(v.id)?.seconds ?? 0
-  const pool = candidates.value.filter((v) => !v.reserve && availability(v, props.id) === 'free' && (timesFailed.value || times.value.has(v.id)) && inRange(game.typeOf(v), times.value.get(v.id), settings))
-    .sort((a, b) => seconds(a) - seconds(b) || a.id - b.id)
-  add(suggest(mission.value, chosen.value, pool, game))
-  const open = needRows(mission.value, chosen.value, game).filter((r) => r.missing > 0)
-  if (open.length) game.toast(`Das haben deine freien Fahrzeuge nicht: ${lackText(open.map((r) => ({ ...r.need, label: r.label, required: r.missing, present: 0 })))}`, 'error')
+  const suitable = (state: Availability) => candidates.value.filter((v) => !v.reserve && availability(v, props.id) === state && (state === 'busy' || timesFailed.value || times.value.has(v.id) && inRange(game.typeOf(v), times.value.get(v.id), settings)))
+  add(suggest(mission.value, chosen.value, suitable('free').sort((a, b) => seconds(a) - seconds(b) || a.id - b.id), game))
+  const rest = () => needRows(mission.value!, chosen.value, game).filter((r) => r.missing > 0)
+  let later = ''
+  // Hat der Spieler selbst jemanden zum sofortigen Abziehen gewählt, kommt keiner dazu. Er würde seinen Einsatz auch verlassen.
+  const pulling = immediate.value && [...selected.value.values()].some((choice) => choice.state === 'busy')
+  if (rest().length && !pulling) {
+    const { lat, lon } = mission.value
+    const lastStop = (v: Vehicle) => game.missions.get(v.nextMissionIds.at(-1) ?? v.missionId!)
+    // Zuerst, wer am wenigsten vor sich hat und am frühesten hier sein kann. Er fährt von seinem letzten Einsatz aus los.
+    const ready = (v: Vehicle) => {
+      const now = game.missions.get(v.missionId!)
+      const work = now?.workEndsAt ? Math.max(0, Date.parse(now.workEndsAt) - game.now) : (now?.workRemainingMs ?? 0) / (now?.workSpeed || 1)
+      return work / 1000 + airlineMeters(lastStop(v)!, { lat, lon }) / 15
+    }
+    // Auch die eigene Höchstentfernung zählt ab dem letzten Einsatz, die Straße ist etwa 1,3-mal so lang wie die Luftlinie.
+    const reach = Math.min(roadLimit.value, settings.maxDistanceKm >= ALL ? Infinity : settings.maxDistanceKm / 1.3)
+    const rank = new Map(suitable('busy').filter((v) => v.nextMissionIds.length < game.limits.followUps && canFollow(v, props.id, game.missions, game.vehicles)
+      && inReach(game.typeOf(v), lastStop(v)!, { lat, lon }, reach)).map((v) => [v, ready(v)]))
+    const more = suggest(mission.value, chosen.value, [...rank.keys()]
+      .sort((a, b) => a.nextMissionIds.length - b.nextMissionIds.length || rank.get(a)! - rank.get(b)! || a.id - b.id), game)
+    if (more.length) {
+      immediate.value = false
+      add(more)
+      later = `Frei ist nicht genug. Nach dem jetzigen Einsatz ${more.length === 1 ? 'kommt' : 'kommen'} dazu: ${more.map((v) => `${game.typeOf(v)?.shortName} ${v.callsign}`).join(', ')}. `
+    }
+  }
+  const open = lackText(rest().map((r) => ({ ...r.need, label: r.label, required: r.missing, present: 0 })))
+  if (open) game.toast(later ? `${later}Weiter fehlt: ${open}` : `Das haben deine ${pulling ? 'freien Fahrzeuge' : 'Fahrzeuge gerade'} nicht: ${open}`, 'error')
+  else if (later) game.toast(later)
 }
 
 function show(id: number | undefined) {
@@ -446,7 +474,7 @@ function onClick(event: MouseEvent) {
     </div>
 
     <template #footer>
-      <AlarmTray v-if="chosen.length" :vehicles="chosen" :times="times" @remove="toggle" @clear="selected = new Map()" />
+      <AlarmTray v-if="chosen.length" :immediate="immediate" :vehicles="chosen" :times="times" @remove="toggle" @clear="selected = new Map()" />
       <button class="btn btn-alarm" data-guide="alarm-send" title="Enter" :disabled="!selected.size || busy || excluded" @click="alarm()">Alarmieren ({{ selected.size }})</button>
       <button v-if="several" class="btn" title="Alarmieren und zum nächsten offenen Einsatz (Leertaste)" :disabled="!selected.size || busy || excluded" @click="alarm(true)"><UiIcon name="next" /> Alarmieren und nächster</button>
       <label class="stay" title="Ohne Blaulicht fahren sie wie der übrige Verkehr"><input v-model="lights" type="checkbox" /> Blaulicht</label>

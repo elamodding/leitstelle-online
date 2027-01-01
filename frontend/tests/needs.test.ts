@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { contribution, lacking, lackText, needRows, suggest, type Types } from '@/lib/needs'
+import { canFollow, contribution, lacking, lackText, needRows, suggest, type Types } from '@/lib/needs'
 import type { Mission, RequirementStatus, Vehicle } from '@/lib/types'
 
 const lf: RequirementStatus = { type: 'vehicle', key: 'LF', category: 'Fahrzeuge', label: 'Löschfahrzeuge', required: 2, present: 0 }
@@ -54,6 +54,7 @@ describe('needRows', () => {
     expect(needRows(mission([crew]), chosen, types)[0]).toMatchObject({ chosen: 18, missing: 0 })
     expect(needRows(mission([crew]), chosen, { ...types, peopleAt: () => 11 })[0]).toMatchObject({ chosen: 11, missing: 7 })
     expect(needRows(mission([lf]), chosen, { ...types, peopleAt: () => 11 })[0]).toMatchObject({ chosen: 2, missing: 0 })
+    expect(needRows(mission([crew]), [vehicle(1, 1, { missionId: 3 })], { ...types, peopleAt: () => 0 })[0]).toMatchObject({ chosen: 9 })
   })
   it('never counts more than required', () => {
     const m = mission([{ ...lf, present: 3 }])
@@ -67,6 +68,34 @@ describe('lacking', () => {
   })
   it('ignores crews once the work is done', () => {
     expect(lacking(mission([lf], [lf], { workRemainingMs: 0 }))).toEqual([])
+  })
+})
+
+describe('canFollow', () => {
+  const at = (id: number, missionId: number, ...next: number[]) => vehicle(id, 1, { missionId, nextMissionIds: next })
+  const idle = mission([lf], [{ ...lf, present: 2 }])
+  const short = mission([lf])
+  const waiting = mission([lf], [{ ...lf, present: 2 }], { queued: [{ id: 5, userId: 1, typeId: 1, callsign: '' }] })
+  const follows = (v: Vehicle, missions: [number, Mission][], ...others: Vehicle[]) => canFollow(v, 99, new Map(missions), new Map(others.map((o) => [o.id, o])))
+
+  it('takes vehicles whose missions can end', () => {
+    expect(follows(at(1, 10), [[10, idle]])).toBe(true)
+    expect(follows(at(1, 10, 11), [[10, idle], [11, idle]])).toBe(true)
+    expect(follows(at(1, 10), [])).toBe(false)
+  })
+  it('leaves vehicles where something is missing', () => {
+    expect(follows(at(1, 10), [[10, short]])).toBe(false)
+    expect(follows(at(1, 10, 11), [[10, idle], [11, short]])).toBe(false)
+    expect(follows(at(1, 10), [[10, { ...idle, call: {} as Mission['call'] }]])).toBe(false)
+  })
+  it('never lets two missions wait for each other', () => {
+    expect(follows(at(1, 10), [[10, waiting]], at(5, 99, 10))).toBe(false)
+    expect(follows(at(1, 10), [[10, waiting], [12, idle]], at(5, 12, 99, 10))).toBe(false)
+    expect(follows(at(1, 10), [[10, waiting], [12, idle]], at(5, 12, 10, 99))).toBe(true)
+  })
+  it('sees missions that wait for each other already', () => {
+    const other = { ...waiting, queued: [{ id: 6, userId: 1, typeId: 1, callsign: '' }] }
+    expect(follows(at(1, 10), [[10, waiting], [11, other]], at(5, 11, 10), at(6, 10, 11))).toBe(false)
   })
 })
 

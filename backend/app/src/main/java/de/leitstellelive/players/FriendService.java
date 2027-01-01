@@ -2,6 +2,7 @@ package de.leitstellelive.players;
 
 import de.leitstellelive.core.ApiException;
 import de.leitstellelive.core.GameEvents.FriendsChanged;
+import de.leitstellelive.core.GameEvents.FriendshipEnded;
 import de.leitstellelive.core.GameSettings;
 import de.leitstellelive.core.Sql;
 import de.leitstellelive.realtime.Presence;
@@ -124,6 +125,7 @@ public class FriendService {
     public void remove(long userId, long other) {
         if (db.sql("DELETE FROM friendships WHERE (from_id, to_id) IN ((:user, :other), (:other, :user))").param("user", userId).param("other", other).update() > 0) {
             changed(userId, other, null);
+            events.publishEvent(new FriendshipEnded(Set.of(userId, other)));
         }
     }
 

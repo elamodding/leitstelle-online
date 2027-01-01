@@ -160,6 +160,10 @@ public final class GameEvents {
     public record AaoChanged(long userId) {
     }
 
+    /** Der Spieler hat eine freigegebene AAO-Vorlage angelegt, geändert oder zurückgezogen. */
+    public record AaoShared(long userId) {
+    }
+
     /** Status, Route oder Stammdaten eines Fahrzeugs haben sich geändert. */
     public record VehicleChanged(long userId, long vehicleId) {
     }
@@ -303,6 +307,10 @@ public final class GameEvents {
 
     /** Freundesliste oder Anfragen haben sich geändert. {@code request}: Name, wenn eine Anfrage dazukam. */
     public record FriendsChanged(long userId, String request) {
+    }
+
+    /** Zwei Spieler sind keine Freunde mehr. */
+    public record FriendshipEnded(Set<Long> userIds) {
     }
 
     /** Neue Nachricht oder neuer Stand in einem Ticket, an dem der Spieler teilnimmt. */

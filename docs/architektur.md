@@ -417,6 +417,10 @@ aus den Fahrzeiten von `travel-times`; alarmiert wird über den normalen Endpunk
 und was beim Auffüllen schon mitzählt, entscheidet ebenfalls der Browser (`frontend/src/lib/aao.ts`). Dort stehen auch
 die Vorschläge für den Anfang (`STARTERS`).
 
+`aao/AaoSharing` kennt die freigegebenen Vorlagen. Wer einer folgt, hat eine eigene Zeile mit `source_id`. Deshalb wissen Einsatzfenster,
+Reihenfolge und Stream Deck nichts davon. Speichert der Besitzer, schreibt `passOn` den neuen Stand in alle diese Zeilen und löst die,
+deren Spieler die Vorlage nicht mehr sehen dürfen. Nach einem Austritt oder dem Ende einer Freundschaft erledigt `detach` das sofort.
+
 ## Verbünde
 
 Ein Spieler gehört höchstens einem Verbund an (`alliance_members.user_id` ist Primärschlüssel). Ränge und

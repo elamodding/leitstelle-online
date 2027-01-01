@@ -3,6 +3,7 @@ package de.leitstellelive.realtime;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import de.leitstellelive.aao.AaoService;
+import de.leitstellelive.aao.AaoSharing;
 import de.leitstellelive.alliances.AllianceService;
 import de.leitstellelive.alliances.Memberships;
 import de.leitstellelive.alliances.TreasuryService;
@@ -10,6 +11,7 @@ import de.leitstellelive.buildings.BuildingService.MemberBuilding;
 import de.leitstellelive.buildings.BuildingService;
 import de.leitstellelive.chat.ChatService;
 import de.leitstellelive.core.GameEvents.AaoChanged;
+import de.leitstellelive.core.GameEvents.AaoShared;
 import de.leitstellelive.core.GameEvents.SoundsChanged;
 import de.leitstellelive.core.GameEvents.AllianceBuildingChanged;
 import de.leitstellelive.core.GameEvents.AllianceChanged;
@@ -143,6 +145,7 @@ class LiveUpdates {
     private final CrewCalls crewCalls;
     private final UserService users;
     private final AaoService aao;
+    private final AaoSharing aaoSharing;
     private final Memberships memberships;
     private final AllianceService alliances;
     private final TreasuryService treasury;
@@ -172,7 +175,7 @@ class LiveUpdates {
     private final Set<Long> globalChanges = ConcurrentHashMap.newKeySet();
 
     LiveUpdates(SimpMessagingTemplate messaging, MissionService missions, VehicleRepository vehicles,
-                BuildingService buildings, RadioService radio, CrewCalls crewCalls, UserService users, AaoService aao,
+                BuildingService buildings, RadioService radio, CrewCalls crewCalls, UserService users, AaoService aao, AaoSharing aaoSharing,
                 Memberships memberships, AllianceService alliances, TreasuryService treasury, ChatService chat,
                 InboxService inbox, SimpUserRegistry registry, ObjectMapper mapper, EventService gameEvents, TicketService tickets,
                 AllianceMap allianceMap, RewardService rewards, GlobalSchools schools, StagingAreas staging, DroppedContainers containers, NoteService notes, PatrolRuns patrols, Traffic traffic, ModerationNews news, AdminAccess access, JdbcClient db, BoardDesk desk) {
@@ -196,6 +199,7 @@ class LiveUpdates {
         this.crewCalls = crewCalls;
         this.users = users;
         this.aao = aao;
+        this.aaoSharing = aaoSharing;
         this.memberships = memberships;
         this.alliances = alliances;
         this.treasury = treasury;
@@ -520,7 +524,15 @@ class LiveUpdates {
 
     @TransactionalEventListener(fallbackExecution = true)
     void on(AaoChanged e) {
-        send(e.userId(), "aao.updated", aao.ofUser(e.userId()));
+        if (registry.getUser(Long.toString(e.userId())) != null) {
+            send(e.userId(), "aao.updated", aao.ofUser(e.userId()));
+        }
+    }
+
+    /** Ob er folgt, steht bei jedem anders in der Liste. Wer sie offen hat, lädt sie selbst neu. */
+    @TransactionalEventListener(fallbackExecution = true)
+    void on(AaoShared e) {
+        sendAll(aaoSharing.audience(e.userId()), "aao.shared", Map.of());
     }
 
     @TransactionalEventListener(fallbackExecution = true)

@@ -179,13 +179,17 @@ class AdminPlayerTest extends AdminFixtures {
         assertThat(admin.post(ADMIN + "/personnel", Map.of("buildingId", station, "count", 3, "trainings",
                 List.of("diensthund"))).status()).isEqualTo(400);
 
-        Response taught = admin.post(ADMIN + "/players/" + player.id + "/trainings", Map.of("training", "zugfuehrer"));
-        assertThat(taught.body().get("count").asInt()).isEqualTo(before);
+        Response taught = admin.post(ADMIN + "/players/" + player.id + "/trainings", Map.of("trainings", List.of("zugfuehrer", "agt")));
+        assertThat(taught.body().get("count").asInt()).isGreaterThanOrEqualTo(before);
         assertThat(detail(admin, player).get("personnel"))
-                .allMatch(p -> p.get("trainings").toString().contains("zugfuehrer"));
+                .allMatch(p -> p.get("trainings").toString().contains("zugfuehrer") && p.get("trainings").toString().contains("agt"));
+        assertThat(admin.post(ADMIN + "/players/" + player.id + "/trainings", Map.of("trainings", List.of())).status()).isEqualTo(400);
+        long someone = detail(admin, player).at("/personnel/0/id").asLong();
+        assertThat(admin.post(ADMIN + "/players/" + player.id + "/trainings", Map.of("trainings", List.of("gefahrgut", "zugfuehrer"), "ids", List.of(someone)))
+                .body().get("count").asInt()).isEqualTo(1);
 
         long school = building(player, "feuerwehrschule", "Schule");
-        List<Long> two = db.sql("SELECT id FROM personnel WHERE building_id = :id ORDER BY id LIMIT 2")
+        List<Long> two = db.sql("SELECT id FROM personnel WHERE building_id = :id AND NOT trainings_json @> '[\"gefahrgut\"]' ORDER BY id LIMIT 2")
                 .param("id", station).query(Long.class).list();
         ok(course(player, school, "gefahrgut", two));
         assertThat(admin.post(ADMIN + "/players/" + player.id + "/courses/finish", null).body().get("count").asInt())

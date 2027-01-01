@@ -4,6 +4,8 @@ import de.leitstellelive.content.Organization;
 import de.leitstellelive.aao.AaoService.Item;
 import de.leitstellelive.aao.AaoService.Kind;
 import de.leitstellelive.aao.AaoService.Preset;
+import de.leitstellelive.aao.AaoSharing.SharedPreset;
+import de.leitstellelive.moderation.TextFilter;
 import de.leitstellelive.users.SessionUser;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
@@ -15,6 +17,7 @@ import jakarta.validation.constraints.Size;
 import java.util.List;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -57,11 +60,14 @@ class AaoController {
                          @Size(max = 10, message = "Zu viele Organisationen.")
                          List<@NotNull(message = "Ungültige Organisation.")
                                  @Pattern(regexp = Organization.PATTERN, message = "Ungültige Organisation.") String> orgs,
-                         boolean fillUp, boolean direct) {
+                         boolean fillUp, boolean direct,
+                         @Pattern(regexp = "none|alliance|friends", message = "Ungültige Freigabe.") String share,
+                         boolean follow) {
         Preset toPreset(long id) {
             return new Preset(id, name, hotkey, color, items.stream().map(i -> new Item(i.kind, i.key, i.count,
                     i.or == null || i.or.isEmpty() ? null : i.or.stream().map(k -> new Kind(k.kind, k.key)).toList(), i.buildingId)).toList(),
-                    folder == null ? "" : folder, words == null ? List.of() : words, orgs == null ? List.of() : orgs, fillUp, direct);
+                    folder == null ? "" : folder, words == null ? List.of() : words, orgs == null ? List.of() : orgs, fillUp, direct,
+                    share == null ? "none" : share, null);
         }
     }
 
@@ -70,21 +76,65 @@ class AaoController {
                         List<@NotNull(message = "Ungültige Vorlage.") Long> ids) {
     }
 
-    private final AaoService aao;
+    record ShareRequest(@NotNull(message = "Die Freigabe fehlt.") @Pattern(regexp = "none|alliance|friends", message = "Ungültige Freigabe.") String share) {
+    }
 
-    AaoController(AaoService aao) {
+    /** @param follow spätere Änderungen übernehmen */
+    record AdoptRequest(@NotNull(message = "Die Vorlagen fehlen.")
+                        @Size(min = 1, max = AaoService.MAX_PRESETS, message = "Bitte wähle 1 bis 50 Vorlagen.")
+                        List<@NotNull(message = "Ungültige Vorlage.") Long> ids, boolean follow) {
+    }
+
+    private final AaoService aao;
+    private final AaoSharing sharing;
+    private final TextFilter filter;
+
+    AaoController(AaoService aao, AaoSharing sharing, TextFilter filter) {
         this.aao = aao;
+        this.sharing = sharing;
+        this.filter = filter;
+    }
+
+    /** Was jemand freigibt, lesen auch andere. Deshalb gilt dann der Wortfilter. */
+    private List<Preset> save(long userId, long id, PresetRequest body) {
+        Preset preset = body.toPreset(id);
+        // Mit „follow“ bleibt die gespeicherte Freigabe, was auch immer die Anfrage dazu sagt.
+        requireClean(preset, body.follow && id != 0 ? aao.find(userId, id).share() : preset.share());
+        return aao.save(userId, preset, body.follow);
+    }
+
+    private void requireClean(Preset preset, String share) {
+        if (!share.equals("none")) {
+            filter.requireClean(preset.name(), preset.folder(), String.join(" ", preset.words()));
+        }
+    }
+
+    /** Vorlagen aus dem Verbund und von Freunden. */
+    @GetMapping("/shared")
+    List<SharedPreset> shared(@AuthenticationPrincipal SessionUser user) {
+        return sharing.visibleTo(user.id());
+    }
+
+    @PostMapping("/shared/adopt")
+    List<Preset> adopt(@AuthenticationPrincipal SessionUser user, @Valid @RequestBody AdoptRequest body) {
+        return sharing.adopt(user.id(), body.ids, body.follow);
     }
 
     @PostMapping
     List<Preset> create(@AuthenticationPrincipal SessionUser user, @Valid @RequestBody PresetRequest body) {
-        return aao.save(user.id(), body.toPreset(0));
+        return save(user.id(), 0, body);
     }
 
     @PutMapping("/{id}")
     List<Preset> update(@AuthenticationPrincipal SessionUser user, @PathVariable long id,
                         @Valid @RequestBody PresetRequest body) {
-        return aao.save(user.id(), body.toPreset(id));
+        return save(user.id(), id, body);
+    }
+
+    @PutMapping("/{id}/share")
+    List<Preset> share(@AuthenticationPrincipal SessionUser user, @PathVariable long id, @Valid @RequestBody ShareRequest body) {
+        requireClean(aao.find(user.id(), id), body.share);
+        return aao.share(user.id(), id, body.share);
     }
 
     @DeleteMapping("/{id}")

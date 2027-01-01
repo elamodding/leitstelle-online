@@ -45,8 +45,13 @@ export function contribution(need: RequirementStatus, vehicle: Vehicle, types: T
 function together(need: RequirementStatus, vehicles: Vehicle[], types: Types): number {
   if (need.type !== 'personnel' && need.type !== 'training') return vehicles.reduce((sum, v) => sum + contribution(need, v, types), 0)
   const stations = new Map<number, number>()
-  for (const v of vehicles) stations.set(v.buildingId, (stations.get(v.buildingId) ?? 0) + contribution(need, v, types))
-  return [...stations].reduce((sum, [id, people]) => sum + Math.min(people, types.peopleAt?.(id) ?? Infinity), 0)
+  let aboard = 0
+  for (const v of vehicles) {
+    // Wer schon unterwegs ist, hat seine Leute dabei.
+    if (v.missionId) aboard += contribution(need, v, types)
+    else stations.set(v.buildingId, (stations.get(v.buildingId) ?? 0) + contribution(need, v, types))
+  }
+  return [...stations].reduce((sum, [id, people]) => sum + Math.min(people, types.peopleAt?.(id) ?? Infinity), aboard)
 }
 
 /** Was für die Rechnung nötig ist, auch ohne laufenden Einsatz. */
@@ -70,6 +75,31 @@ export function lacking(mission: Mission): RequirementStatus[] {
   // Die Arbeit ist getan, jetzt zählen nur noch Fahrzeuge für die wartenden Personen.
   const roles = new Set([DOCTOR, ...personsAtScene(mission).map((p) => p.role)])
   return open.filter((r) => r.type === 'vehicle' && roles.has(r.key))
+}
+
+/**
+ * Ob ein beschäftigtes Fahrzeug von selbst weiteralarmiert werden darf: Seine Einsätze davor müssen enden können. Dort fehlt also nichts,
+ * und keiner wartet auf ein Fahrzeug, das erst nach `missionId` frei wird. Sonst kämen beide nie voran.
+ */
+export function canFollow(vehicle: Vehicle, missionId: number, missions: ReadonlyMap<number, Mission>, vehicles: ReadonlyMap<number, Vehicle>): boolean {
+  /** Solange ein Einsatz noch geprüft wird, steht er auf `false`: Wer im Kreis wartet, kommt nie. */
+  const known = new Map<number, boolean>()
+  const ends = (id: number | undefined): boolean => {
+    if (id === undefined || id === missionId) return false
+    const before = known.get(id)
+    if (before !== undefined) return before
+    known.set(id, false)
+    const mission = missions.get(id)
+    // Von Fahrzeugen anderer Mitglieder ist nicht bekannt, was sie davor noch tun.
+    // Ein Notruf kann sich vor Ort noch als größer erweisen.
+    const result = !!mission && !mission.call && !lacking(mission).length && mission.queued.every((q) => {
+      const v = vehicles.get(q.id)
+      return !v || [v.missionId, ...v.nextMissionIds.slice(0, v.nextMissionIds.indexOf(id))].every(ends)
+    })
+    known.set(id, result)
+    return result
+  }
+  return [vehicle.missionId, ...vehicle.nextMissionIds].every(ends)
 }
 
 /** Zum Beispiel „2 Löschfahrzeuge, 9 Einsatzkräfte der Feuerwehr“. */

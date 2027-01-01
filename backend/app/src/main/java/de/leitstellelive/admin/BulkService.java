@@ -258,7 +258,7 @@ public class BulkService implements JobHandler {
     private void apply(long target, Request r) {
         switch (r.action) {
             case CREDITS -> players.bookCredits(target, r.amount, r.text);
-            case TRAINING -> personnel.teach(target, r.training, null);
+            case TRAINING -> personnel.teach(target, List.of(r.training), null);
             case MESSAGE -> inbox.send(target, r.title, r.text);
             case VEHICLES -> throw new IllegalStateException("Fahrzeuge laufen über bringHome");
             case MISSIONS -> {

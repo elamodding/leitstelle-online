@@ -26,6 +26,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
@@ -87,13 +88,13 @@ public class AssetController {
     }
 
     record PersonnelRequest(@NotNull(message = "Die Wache fehlt.") Long buildingId,
-                            @Min(value = 1, message = "Bitte wähle 1 bis 50 Personen.")
-                            @Max(value = 50, message = "Bitte wähle 1 bis 50 Personen.") int count,
+                            @Min(value = 1, message = "Bitte wähle 1 bis 500 Personen.")
+                            @Max(value = 500, message = "Bitte wähle 1 bis 500 Personen.") int count,
                             @NotNull(message = "Die Ausbildungen fehlen.") List<@NotBlank String> trainings) {
     }
 
     /** @param ids nur diese Personen, fehlt für alle passenden */
-    record TeachRequest(@NotBlank(message = "Die Ausbildung fehlt.") String training, Set<@NotNull Long> ids) {
+    record TeachRequest(@NotEmpty(message = "Die Ausbildung fehlt.") Set<@NotBlank String> trainings, Set<@NotNull Long> ids) {
     }
 
     private final PlayerService players;
@@ -331,16 +332,17 @@ public class AssetController {
         log(admin, "Personal hinzugefügt", building, null, body);
     }
 
-    /** Vergibt eine Ausbildung ohne Lehrgang. */
+    /** Vergibt Ausbildungen ohne Lehrgang. */
     @PostMapping("/players/{id}/trainings")
     @Requires(PLAYERS_EDIT)
     @Transactional
     public Map<String, Integer> teach(@AuthenticationPrincipal SessionUser admin, @PathVariable long id,
                                       @Valid @RequestBody TeachRequest body) {
         Account account = manage(admin, id);
-        int count = personnel.teach(id, body.training, body.ids);
+        List<String> trainings = body.trainings.stream().sorted().toList();
+        int count = personnel.teach(id, trainings, body.ids);
         audit.log(admin, "Ausbildung vergeben", PlayerController.target(account),
-                Map.of("training", body.training, "count", count));
+                Map.of("trainings", trainings, "count", count));
         return Map.of("count", count);
     }
 

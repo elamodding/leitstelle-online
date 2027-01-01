@@ -109,8 +109,9 @@ export const adminApi = {
   deleteEquipment: (buildingId: number, id: number) => remove(`/buildings/${buildingId}/equipment/${id}`),
   addPersonnel: (buildingId: number, count: number, trainings: string[]) =>
     post('/personnel', { buildingId, count, trainings }),
-  teach: (id: number, training: string, ids?: number[]) =>
-    post<{ count: number }>(`/players/${id}/trainings`, { training, ids }),
+  /** Ohne `ids` bekommt sie jeder, der sie brauchen kann. */
+  teach: (id: number, trainings: string[], ids?: number[]) =>
+    post<{ count: number }>(`/players/${id}/trainings`, { trainings, ids }),
   finishCourses: (id: number) => post<{ count: number }>(`/players/${id}/courses/finish`),
 
   alliances: (search: AllianceSearch) => get<AllianceRow[]>(`/alliances${query({ ...search })}`),

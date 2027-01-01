@@ -22,6 +22,8 @@ import type { OwnMissionChoices, OwnMissionEntry, OwnMissionOverview, OwnMission
   OpenCourse, School,
   AdOffer,
   AaoPreset,
+  AaoShare,
+  SharedAao,
   Alliance,
   AllianceImageKind,
   AllianceOverviewData,
@@ -446,9 +448,13 @@ export const api = {
     request<Vehicle>('PUT', `/api/v1/vehicles/${vehicleId}/station`, { buildingId }),
   vehicleMissions: (vehicleId: number) => request<VehicleMission[]>('GET', `/api/v1/vehicles/${vehicleId}/missions`),
   /** Ohne `id` entsteht eine neue Vorlage. Alle AAO-Aufrufe antworten mit der ganzen Liste. */
-  saveAao: (id: number | undefined, preset: Omit<AaoPreset, 'id'>) =>
+  saveAao: (id: number | undefined, preset: Omit<AaoPreset, 'id' | 'source'> & { follow?: boolean }) =>
     request<AaoPreset[]>(id ? 'PUT' : 'POST', `/api/v1/aao${id ? `/${id}` : ''}`, preset),
   deleteAao: (id: number) => request<AaoPreset[]>('DELETE', `/api/v1/aao/${id}`),
+  /** Was Verbund und Freunde freigegeben haben. */
+  shareAao: (id: number, share: AaoShare) => request<AaoPreset[]>('PUT', `/api/v1/aao/${id}/share`, { share }),
+  sharedAao: () => request<SharedAao[]>('GET', '/api/v1/aao/shared'),
+  adoptAao: (ids: number[], follow: boolean) => request<AaoPreset[]>('POST', '/api/v1/aao/shared/adopt', { ids, follow }),
   orderAao: (ids: number[]) => request<AaoPreset[]>('PUT', '/api/v1/aao/order', { ids }),
   renameVehicle: (id: number, callsign: string) => request<Vehicle>('PATCH', `/api/v1/vehicles/${id}`, { callsign }),
   /**
