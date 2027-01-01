@@ -168,7 +168,7 @@ describe('Genaue Strecken', () => {
     roads.of(one, 10)
     await vi.advanceTimersByTimeAsync(300)
     expect(roads.of(one, 10)).toBe(piece)
-    expect(roads.off(one)).toBe(0)
+    expect(roads.off(one)).toBeLessThanOrEqual(10)
     // Hinausgezoomt genügt die grobe, das genaue Stück bleibt bis zu seinem Ende. Die Linie ist außerhalb davon falsch.
     expect(roads.of(one, 100)).toBe(piece)
     expect(roads.of(one, 100, true)).toBe(one.route)
@@ -186,7 +186,7 @@ describe('Genaue Strecken', () => {
       for (let id = 1; id <= 300; id++) roads.of(car(id), 20)
       await vi.advanceTimersByTimeAsync(1000)
     }
-    const exactNow = Array.from({ length: 300 }, (_, i) => roads.off(car(i + 1))).filter((m) => m === 0)
+    const exactNow = Array.from({ length: 300 }, (_, i) => roads.off(car(i + 1))).filter((m) => m <= 20)
     expect(exactNow).toHaveLength(200)
   })
 

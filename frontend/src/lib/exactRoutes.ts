@@ -25,7 +25,7 @@ const RETRY_MS = 5000
 /** So lange vor dem Ende des genauen Stücks kommt das nächste. */
 const RENEW_MS = 60_000
 /** So lange nach dem letzten Blick darauf bleibt eine Strecke im Speicher. */
-const KEEP_MS = 60_000
+const KEEP_MS = 300_000
 /** Mehr Stützpunkte hält die Karte nicht zugleich, sonst wird es auf Handys eng. */
 const MOST_POINTS = 400_000
 /** Was so lange nicht im Bild war, macht Platz für das, was es gerade ist. */
@@ -160,7 +160,7 @@ export function exactRoutes(load: LoadWays, changed: () => void) {
       if (!vehicle.route?.deviation) return 0
       const exact = current(vehicle)
       const now = performance.now()
-      return exact?.route && now < exact.until ? 0 : best(vehicle.route, exact, false, now).deviation ?? 0
+      return exact?.route && now < exact.until ? exact.meters : best(vehicle.route, exact, false, now).deviation ?? 0
     },
     /**
      * Die beste bekannte Strecke. Reicht sie bei diesem Zoom nicht, kommt eine genauere nach.
