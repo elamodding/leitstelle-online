@@ -797,6 +797,21 @@ export interface AaoPreset {
   fillUp: boolean
   /** Alarmiert sofort, wenn alle Fahrzeuge frei sind. */
   direct: boolean
+  /** Wer sie übernehmen darf. Fehlt beim Anlegen, wenn sie niemand sieht. */
+  share?: AaoShare
+  /** Sie folgt der Vorlage dieses Spielers. */
+  source?: { id: number; owner: string }
+}
+
+/** `friends`: Verbund und Freunde. */
+export type AaoShare = 'none' | 'alliance' | 'friends'
+
+/** Vorlage eines anderen Spielers. */
+export interface SharedAao extends Omit<AaoPreset, 'hotkey' | 'direct' | 'share' | 'source'> {
+  ownerId: number
+  owner: string
+  friend: boolean
+  followed: boolean
 }
 
 export type RestockWork = 'WATER' | 'HOSES' | 'BREATHING' | 'DISINFECTION' | 'SERVICE' | 'REPAIR'
@@ -2789,6 +2804,7 @@ export type LiveEvent =
   | { type: 'rank.reached'; at: string; data: { rankId: number; reward: number } }
   | { type: 'course.finished'; at: string; data: { id: number; training: string; participants: number; followUp?: string; problem?: string } }
   | { type: 'aao.updated'; at: string; data: AaoPreset[] }
+  | { type: 'aao.shared'; at: string; data: Record<string, never> }
   | { type: 'me.updated'; at: string; data: Profile }
   | { type: 'maintenance'; at: string; data: { enabled: boolean } }
   | { type: 'mission.deleted'; at: string; data: { id: number } }

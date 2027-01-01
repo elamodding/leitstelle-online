@@ -2,6 +2,11 @@
 
 Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 
+## 0.144.0
+
+- **Freigegebene AAO-Vorlagen:** Name, Gruppe und Stichworte laufen beim Freigeben durch den Wortfilter. Freunde stehen nur zur Auswahl, wenn die Freundesliste eingeschaltet ist (`feature.friends`)
+- **Migration V208** läuft automatisch
+
 ## 0.143.0
 
 - **Reha:** Nach passenden Behandlungen gehen 60 % der Erwachsenen in die Reha (`clinic.rehabPercent`, 0 schaltet sie ab), sie dauert 60 Minuten (`clinic.rehabMinutes`) und bringt im Grundbetrag 120 Credits (`clinic.rehabCredits`), dazu kommen der Aufschlag der Fachabteilung und nach einer Fahrt `clinic.transferCredits`. Auf welche Krankheitsbilder und Diagnosen welche Reha folgt, steht in `seed/clinic-cases.json` unter `rehab`

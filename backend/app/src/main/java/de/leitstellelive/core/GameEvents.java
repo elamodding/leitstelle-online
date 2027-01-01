@@ -160,6 +160,10 @@ public final class GameEvents {
     public record AaoChanged(long userId) {
     }
 
+    /** Der Spieler hat eine freigegebene AAO-Vorlage angelegt, geändert oder zurückgezogen. */
+    public record AaoShared(long userId) {
+    }
+
     /** Status, Route oder Stammdaten eines Fahrzeugs haben sich geändert. */
     public record VehicleChanged(long userId, long vehicleId) {
     }

@@ -52,6 +52,7 @@ dann aktuellen Datensatz.
 | `crew.call` | persönlich | [Einzelruf](api.md#einzelruf) in seinem neuen Stand |
 | `alliance.schools` | persönlich | `{}`; Schulen oder Lehrgänge im Verbund geändert, `GET /api/v1/alliance/schools` neu laden |
 | `aao.updated` | persönlich | alle AAO-Vorlagen in ihrer Reihenfolge (wie `aao` im Snapshot) |
+| `aao.shared` | persönlich | `{}`; im Verbund oder unter den Freunden hat sich eine freigegebene Vorlage geändert, `GET /api/v1/aao/shared` neu laden |
 | `radio.message` | persönlich | Funkmeldung; mit `handled: true` ist sie erledigt |
 | `credits.changed` | persönlich | `{ "transactionId": 12, "credits": 59000, "rankPoints": 12000, "amount": -11000, "reason": "..." }`; `credits` ist der neue Stand |
 | `rank.reached` | persönlich | `{ "rankId": 6, "reward": 5000 }`; erreichter Rang aus `world.ranks` und Summe der Prämien |

@@ -1037,6 +1037,15 @@ Fahrzeuge frei sind und vorher nichts ausgewählt war.
 | `PUT /api/v1/aao/{id}` | Vorlage ersetzen |
 | `DELETE /api/v1/aao/{id}` | Vorlage löschen |
 | `PUT /api/v1/aao/order` | Reihenfolge setzen: `{ "ids": [3, 2] }` mit allen eigenen Vorlagen |
+| `POST /api/v1/aao/shared/adopt` | freigegebene Vorlagen übernehmen: `{ "ids": [7, 8], "follow": true }` |
+
+**Freigabe:** `share` ist `none` (Vorgabe, auch wenn das Feld beim Ändern fehlt), `alliance` oder `friends` (Verbund und Freunde).
+`GET /api/v1/aao/shared` nennt, was andere für den Spieler freigegeben haben: wie oben ohne `hotkey`, `direct` und `share`, dafür mit
+`ownerId`, `owner`, `friend` und `followed`. `buildingId` fehlt dort, gleiche Arten sind zusammengezählt. Beim Übernehmen entsteht mit
+`follow: false` eine unabhängige Kopie. Mit `follow: true` steht der Besitzer in `source` (`id`, `owner`), und seine Änderungen an Name,
+Farbe, Fahrzeugen, Stichworten und Organisationen kommen von selbst an. `PUT` mit `follow: true` ändert an einer solchen Vorlage nur `hotkey`,
+`folder`, `fillUp` und `direct`, ohne `follow` wird sie zu einer eigenen. Endet die Freigabe, fällt `source` weg und der letzte Stand
+bleibt. Nicht (mehr) freigegeben: 404. Kein Platz: 409. Ein gefiltertes Wort in einer freigegebenen Vorlage: 400.
 
 Anfrage für Anlegen und Ändern:
 

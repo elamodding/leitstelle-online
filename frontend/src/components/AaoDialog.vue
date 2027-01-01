@@ -2,9 +2,10 @@
 import { computed, ref } from 'vue'
 import { useGame } from '@/game'
 import { describePreset, foldersOf, startersFor, textOn } from '@/lib/aao'
-import { api } from '@/lib/api'
+import { api, viewedPlayer } from '@/lib/api'
 import { ORG_NAMES } from '@/lib/orgs'
-import type { AaoItem, AaoKind, AaoPreset, Org } from '@/lib/types'
+import type { AaoItem, AaoKind, AaoPreset, AaoShare, Org } from '@/lib/types'
+import AaoShared from './AaoShared.vue'
 import BaseDialog from './BaseDialog.vue'
 import UiIcon from './UiIcon.vue'
 
@@ -13,6 +14,10 @@ const emit = defineEmits<{ close: [] }>()
 const game = useGame()
 const busy = ref(false)
 const deleting = ref<number>()
+const tab = ref<'own' | 'shared'>('own')
+const SHARES: Record<AaoShare, string> = { none: 'Nur ich', alliance: 'Mein Verbund', friends: 'Verbund und Freunde' }
+/** Ohne Freundesliste bleibt nur der Verbund. */
+const sharesFor = (current: AaoShare = 'none') => (Object.keys(SHARES) as AaoShare[]).filter((s) => s !== 'friends' || current === s || game.has('friends'))
 
 interface Row {
   /** `role:LF` oder `type:lf-20`. Das erste ist gemeint, die übrigen gelten ebenso. */
@@ -20,7 +25,7 @@ interface Row {
   count: number
   buildingId?: number
 }
-interface Draft extends Pick<AaoPreset, 'name' | 'hotkey' | 'color' | 'folder' | 'orgs' | 'fillUp' | 'direct'> {
+interface Draft extends Pick<AaoPreset, 'name' | 'hotkey' | 'color' | 'folder' | 'orgs' | 'fillUp' | 'direct' | 'share' | 'source'> {
   id?: number
   rows: Row[]
   words: string
@@ -60,7 +65,7 @@ function kindOf(choice: string): AaoKind {
   return { kind, key }
 }
 function create() {
-  draft.value = { name: '', hotkey: freeKey(), color: '#c92a2a', folder: '', orgs: [], words: '', fillUp: true, direct: false, rows: [{ choices: ['role:LF'], count: 1 }] }
+  draft.value = { name: '', hotkey: freeKey(), color: '#c92a2a', folder: '', orgs: [], words: '', fillUp: true, direct: false, share: 'none', rows: [{ choices: ['role:LF'], count: 1 }] }
 }
 function edit(preset: AaoPreset, copy = false) {
   draft.value = {
@@ -68,6 +73,8 @@ function edit(preset: AaoPreset, copy = false) {
     id: copy ? undefined : preset.id,
     name: copy ? `${preset.name.slice(0, 22)} (Kopie)` : preset.name,
     hotkey: copy ? freeKey() : preset.hotkey,
+    share: copy ? 'none' : preset.share,
+    source: copy ? undefined : preset.source,
     orgs: [...preset.orgs],
     words: preset.words.join(', '),
     rows: preset.items.map((i) => ({ choices: [code(i), ...(i.or ?? []).map(code)], count: i.count, buildingId: i.buildingId })),
@@ -94,8 +101,16 @@ async function save() {
     return { ...first!, count, buildingId, ...(or.length ? { or } : {}) }
   })
   if (await run(() => api.saveAao(d.id, {
-    name: d.name.trim(), hotkey: d.hotkey, color: d.color, folder: d.folder.trim(), words: wordsOf(d.words), orgs: d.orgs, fillUp: d.fillUp, direct: d.direct, items,
+    name: d.name.trim(), hotkey: d.hotkey, color: d.color, folder: d.folder.trim(), words: wordsOf(d.words), orgs: d.orgs, fillUp: d.fillUp, direct: d.direct, share: d.share, follow: !!d.source, items,
   }))) draft.value = undefined
+}
+
+/** Freigabe direkt in der Liste ändern. */
+async function share(preset: AaoPreset, value: AaoShare) {
+  const shared = { ...preset, source: undefined, share: value }
+  if (await run(() => api.saveAao(preset.id, shared))) {
+    game.toast(value === 'none' ? `„${preset.name}“ siehst nur noch du.` : `„${preset.name}“ ist freigegeben: ${SHARES[value]}.`, 'success')
+  }
 }
 
 /** Übernimmt Vorschläge, freie Tasten vergibt es gleich mit. */
@@ -124,6 +139,12 @@ function move(index: number, by: number) {
 
 <template>
   <BaseDialog title="Alarm- und Ausrückeordnung" @close="emit('close')">
+    <nav v-if="!viewedPlayer" class="tabs" role="tablist" aria-label="Alarmvorlagen">
+      <button type="button" role="tab" :aria-selected="tab === 'own'" @click="tab = 'own'">Meine Vorlagen</button>
+      <button type="button" role="tab" :aria-selected="tab === 'shared'" @click="tab = 'shared'">Von Verbund und Freunden</button>
+    </nav>
+    <AaoShared v-if="tab === 'shared'" />
+    <template v-else>
     <p class="text muted">
       Eine Vorlage wählt im Einsatzfenster die nächsten freien Fahrzeuge nach Fahrzeit aus. Mit den Tasten 1 bis 9 geht das ohne Maus. Hat sie Stichworte
       oder Organisationen, steht sie bei passenden Einsätzen vorn.
@@ -148,6 +169,12 @@ function move(index: number, by: number) {
             {{ describe(preset.items) }}
             <small v-if="preset.words.length || preset.orgs.length" class="muted">Passt zu {{ [preset.orgs.map((o) => ORG_NAMES[o]).join(', '), preset.words.map((w) => `„${w}“`).join(', ')].filter(Boolean).join(': ') }}</small>
             <small v-if="preset.direct" class="muted">Alarmiert sofort</small>
+            <small v-if="preset.source" class="muted">Folgt der Vorlage von {{ preset.source.owner }}</small>
+            <label v-else class="sharing"><span class="muted">Wer darf sie nutzen?</span>
+              <select class="input" :value="preset.share ?? 'none'" :disabled="busy" :aria-label="`Wer darf ${preset.name} nutzen?`" @change="share(preset, ($event.target as HTMLSelectElement).value as AaoShare)">
+                <option v-for="s in sharesFor(preset.share)" :key="s" :value="s">{{ SHARES[s] }}</option>
+              </select>
+            </label>
           </td>
           <td class="num">
             <button class="btn btn-small" :disabled="busy || index === 0" :aria-label="`${preset.name} nach oben`" @click="move(index, -1)"><UiIcon name="up" /></button>
@@ -166,19 +193,24 @@ function move(index: number, by: number) {
     <p v-if="!draft" class="text"><button class="btn btn-primary" data-guide="aao-new" @click="create">Neue Vorlage</button></p>
     <form v-else class="form" data-guide="aao-new" @submit.prevent="save">
       <h3>{{ draft.id ? 'Vorlage bearbeiten' : 'Neue Vorlage' }}</h3>
+      <p v-if="draft.source" class="follow">
+        Diese Vorlage folgt der von {{ draft.source.owner }}. Taste, Gruppe und das Verhalten beim Auswählen gehören dir, alles andere kommt von dort.
+        <button type="button" class="btn btn-small" @click="draft.source = undefined">Lösen und selbst ändern</button>
+      </p>
       <div class="line">
-        <label class="grow">Name <input v-model="draft.name" class="input" maxlength="30" required placeholder="z. B. B2" /></label>
+        <label class="grow">Name <input v-model="draft.name" :disabled="!!draft.source" class="input" maxlength="30" required placeholder="z. B. B2" /></label>
         <label>Taste
           <select v-model="draft.hotkey" class="input">
             <option :value="undefined">keine</option>
             <option v-for="key in 9" :key="key" :value="key" :disabled="taken.has(key)">{{ key }}{{ taken.has(key) ? ` (${taken.get(key)})` : '' }}</option>
           </select>
         </label>
-        <label>Farbe <input v-model="draft.color" class="color" type="color" /></label>
+        <label>Farbe <input v-model="draft.color" :disabled="!!draft.source" class="color" type="color" /></label>
         <label class="grow">Gruppe <input v-model="draft.folder" class="input" maxlength="30" list="aao-folders" placeholder="keine, z. B. Brand" /></label>
         <datalist id="aao-folders"><option v-for="f in folders" :key="f" :value="f" /></datalist>
       </div>
 
+      <fieldset :disabled="!!draft.source">
       <h4>Fahrzeuge</h4>
       <div v-for="(row, index) in draft.rows" :key="index" class="row">
         <input v-model.number="row.count" class="input count" type="number" min="1" max="50" required aria-label="Anzahl" />
@@ -211,10 +243,19 @@ function move(index: number, by: number) {
       </div>
       <label class="words">Im Stichwort kommt vor <input v-model="draft.words" class="input" placeholder="mit Komma getrennt, z. B. Kellerbrand, Zimmerbrand" /></label>
       <p class="muted">Beides darf leer bleiben. Dann steht die Vorlage nur unter „Alle“.</p>
+      </fieldset>
 
       <h4>Beim Auswählen</h4>
       <label class="check"><input v-model="draft.fillUp" type="checkbox" /> Nur auffüllen: Was schon ausgewählt, unterwegs oder vor Ort ist, zählt mit</label>
       <label class="check"><input v-model="draft.direct" type="checkbox" /> Sofort alarmieren, wenn alle Fahrzeuge frei sind</label>
+
+      <template v-if="!draft.source">
+        <h4>Wer darf die Vorlage nutzen?</h4>
+        <div class="line orgs" role="radiogroup" aria-label="Freigabe">
+          <label v-for="s in sharesFor(draft.share)" :key="s" class="check"><input v-model="draft.share" type="radio" name="aao-share" :value="s" /> {{ SHARES[s] }}</label>
+        </div>
+        <p class="muted">Andere können die Vorlage kopieren oder ihr folgen. Wer folgt, bekommt spätere Änderungen von selbst. Vorgaben für deine Wachen gelten nur bei dir.</p>
+      </template>
 
       <p v-if="problem && draft.name" class="note">{{ problem }}</p>
       <div class="line">
@@ -222,10 +263,19 @@ function move(index: number, by: number) {
         <button type="button" class="btn" @click="draft = undefined">Abbrechen</button>
       </div>
     </form>
+    </template>
   </BaseDialog>
 </template>
 
 <style scoped>
+.tabs { position: sticky; top: 0; z-index: 2; display: flex; gap: 2px; padding: 0 10px; overflow-x: auto; background: var(--surface-1); border-bottom: 1px solid var(--line); }
+.tabs button { flex: none; padding: 11px 14px; background: none; border: 0; border-bottom: 3px solid transparent; color: var(--text-muted); cursor: pointer; }
+.tabs [aria-selected='true'] { border-color: var(--accent); color: #fff; font-weight: 600; }
+fieldset { display: grid; gap: 10px; min-width: 0; margin: 0; padding: 0; border: 0; }
+fieldset:disabled { opacity: 0.6; }
+.follow { padding: 10px 12px; background: var(--surface-2); border-left: 3px solid var(--brand-red); }
+.sharing { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-top: 6px; }
+.sharing .input { min-height: 0; padding-block: 3px; }
 .text { padding: 10px; }
 .starters { display: grid; gap: 8px; padding: 0 10px 14px; }
 .chip { padding: 2px 8px; border-radius: var(--radius); font-weight: 600; }

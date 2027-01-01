@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.144.0
+
+Gute Alarmvorlagen musst du nicht mehr für dich behalten: Gib deine AAO für deinen Verbund und deine Freunde frei und nutze, was andere schon gebaut haben.
+
+Stand 2027-01-01.
+
+### Für Spieler
+
+- **AAO freigeben:** Bei jeder deiner Vorlagen stellst du unter „Planung“ → „AAO“ jetzt ein, wer sie nutzen darf: nur du, dein Verbund oder dein Verbund und deine Freunde. Die Auswahl steht direkt bei der Vorlage und lässt sich jederzeit ändern. Ohne dein Zutun sieht niemand etwas, alle vorhandenen Vorlagen bleiben erst einmal privat
+- **Vorlagen von anderen nutzen:** Im neuen Reiter „Von Verbund und Freunden“ findest du alles, was für dich freigegeben ist, nach Spielern sortiert und mit Suche. Du siehst vorher, welche Fahrzeuge alarmiert werden und zu welchen Einsätzen die Vorlage passt
+- **Folgen:** Folgst du einer Vorlage, steht sie wie eine eigene im Einsatzfenster und bleibt immer auf dem neuesten Stand. Ergänzt jemand im Verbund zum Beispiel eine Drehleiter, ist sie auch bei dir dabei. So kann ein Verbund eine gemeinsame AAO pflegen. Mit einem Klick folgst du auch allen Vorlagen eines Spielers
+- **Das bleibt deins:** Taste, Gruppe, „Nur auffüllen“ und „Sofort alarmieren“ stellst du auch bei einer Vorlage, der du folgst, selbst ein. Sofort alarmiert sie erst, wenn du das einschaltest
+- **Kopieren:** Möchtest du etwas anpassen, kopierst du die Vorlage. Dann gehört sie dir, und spätere Änderungen des anderen Spielers kommen nicht mehr an. Auch eine Vorlage, der du folgst, kannst du jederzeit lösen und selbst ändern
+- **Nichts geht verloren:** Nimmt jemand die Freigabe zurück, löscht die Vorlage oder verlässt den Verbund, behältst du deinen letzten Stand als eigene Vorlage
+- **Deine Wachen bleiben unter dir:** Hast du bei einer Vorlage „nur von dieser Wache“ gewählt, gilt das nur bei dir. Bei anderen zählen an der Stelle alle ihre Wachen
+
 ## 0.143.0
 
 Das große Krankenhaus-Update: Deine Klinik bekommt eine Rehaklinik, elf weitere Fachabteilungen und viele neue Bereiche. Und aus mehreren Häusern machst du eine Klinikgruppe mit eigenem Namen.

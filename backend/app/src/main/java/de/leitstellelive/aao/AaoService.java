@@ -4,6 +4,7 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import de.leitstellelive.content.Catalog;
 import de.leitstellelive.core.ApiException;
 import de.leitstellelive.core.GameEvents.AaoChanged;
+import de.leitstellelive.core.GameEvents.AaoShared;
 import de.leitstellelive.core.Json;
 import java.util.List;
 import java.util.Objects;
@@ -42,9 +43,14 @@ public class AaoService {
      * @param orgs Organisationen, zu denen die Vorlage passt
      * @param fillUp zieht ab, was schon ausgewählt, unterwegs oder vor Ort ist
      * @param direct alarmiert sofort, wenn alle Fahrzeuge frei sind
+     * @param share wer sie übernehmen darf: {@code none}, {@code alliance} oder {@code friends} (Verbund und Freunde)
+     * @param source der Vorlage dieses Spielers folgt sie, {@code null} bei eigenen
      */
     public record Preset(long id, String name, Integer hotkey, String color, List<Item> items, String folder, List<String> words, List<String> orgs,
-                         boolean fillUp, boolean direct) {
+                         boolean fillUp, boolean direct, String share, Source source) {
+    }
+
+    public record Source(long id, String owner) {
     }
 
     static final int MAX_PRESETS = 50;
@@ -64,17 +70,21 @@ public class AaoService {
     }
 
     public List<Preset> ofUser(long userId) {
-        return db.sql("SELECT id, name, hotkey, color, requirements_json, folder, words, orgs, fill_up, direct FROM aao_presets "
-                        + "WHERE user_id = :user ORDER BY sort, id")
+        return db.sql("SELECT p.id, p.name, p.hotkey, p.color, p.requirements_json, p.folder, p.words, p.orgs, p.fill_up, p.direct, p.share, s.id, u.name "
+                        + "FROM aao_presets p LEFT JOIN aao_presets s ON s.id = p.source_id LEFT JOIN users u ON u.id = s.user_id WHERE p.user_id = :user ORDER BY p.sort, p.id")
                 .param("user", userId).query((rs, i) -> new Preset(rs.getLong(1), rs.getString(2),
                         rs.getObject(3, Integer.class), rs.getString(4), json.read(rs.getString(5), ITEMS), rs.getString(6),
                         List.of((String[]) rs.getArray(7).getArray()), List.of((String[]) rs.getArray(8).getArray()), rs.getBoolean(9),
-                        rs.getBoolean(10))).list();
+                        rs.getBoolean(10), rs.getString(11), rs.getString(13) == null ? null : new Source(rs.getLong(12), rs.getString(13)))).list();
     }
 
-    /** @param draft Nummer 0 legt eine neue Vorlage an */
+    /**
+     * @param draft Nummer 0 legt eine neue Vorlage an
+     * @param follow folgt die Vorlage der eines anderen Spielers, bleibt das so, und nur Taste, Gruppe und Verhalten ändern sich.
+     *     Ohne {@code follow} wird daraus eine eigene Vorlage.
+     */
     @Transactional
-    public List<Preset> save(long userId, Preset draft) {
+    public List<Preset> save(long userId, Preset draft, boolean follow) {
         lock(userId);
         Long id = draft.id() == 0 ? null : draft.id();
         Integer hotkey = draft.hotkey();
@@ -97,13 +107,25 @@ public class AaoService {
             if (existing.size() >= MAX_PRESETS) {
                 throw ApiException.conflict("Mehr als " + MAX_PRESETS + " Vorlagen sind nicht möglich.");
             }
-            fill(db.sql("INSERT INTO aao_presets (user_id, name, hotkey, color, requirements_json, folder, words, orgs, fill_up, direct, sort) "
-                    + "VALUES (:user, :name, :hotkey, :color, :items::jsonb, :folder, :words, :orgs, :fillUp, :direct, "
+            fill(db.sql("INSERT INTO aao_presets (user_id, name, hotkey, color, requirements_json, folder, words, orgs, fill_up, direct, share, sort) "
+                    + "VALUES (:user, :name, :hotkey, :color, :items::jsonb, :folder, :words, :orgs, :fillUp, :direct, :share, "
                     + "(SELECT coalesce(max(sort), 0) + 1 FROM aao_presets WHERE user_id = :user))"), userId, draft).update();
+        } else if (follow && db.sql("UPDATE aao_presets SET hotkey = :hotkey, folder = :folder, fill_up = :fillUp, direct = :direct "
+                + "WHERE id = :id AND user_id = :user AND source_id IS NOT NULL").param("hotkey", hotkey).param("folder", draft.folder().trim())
+                .param("fillUp", draft.fillUp()).param("direct", draft.direct()).param("id", id).param("user", userId).update() > 0) {
+            return changed(userId);
         } else if (fill(db.sql("UPDATE aao_presets SET name = :name, hotkey = :hotkey, color = :color, requirements_json = :items::jsonb, "
-                + "folder = :folder, words = :words, orgs = :orgs, fill_up = :fillUp, direct = :direct WHERE id = :id AND user_id = :user"),
+                + "folder = :folder, words = :words, orgs = :orgs, fill_up = :fillUp, direct = :direct, share = :share, source_id = NULL "
+                + "WHERE id = :id AND user_id = :user"),
                 userId, draft).param("id", id).update() == 0) {
             throw ApiException.notFound("Diese Vorlage gibt es nicht mehr.");
+        }
+        boolean shared = existing.stream().anyMatch(p -> Long.valueOf(p.id()).equals(id) && !p.share().equals("none"));
+        if (shared) {
+            AaoSharing.passOn(db, json, id, items).forEach(u -> events.publishEvent(new AaoChanged(u)));
+        }
+        if (shared || !draft.share().equals("none")) {
+            events.publishEvent(new AaoShared(userId));
         }
         return changed(userId);
     }
@@ -112,15 +134,24 @@ public class AaoService {
         return sql.param("user", userId).param("name", draft.name().trim()).param("hotkey", draft.hotkey()).param("color", draft.color())
                 .param("items", json.write(draft.items())).param("folder", draft.folder().trim())
                 .param("words", draft.words().stream().map(String::trim).distinct().toArray(String[]::new))
-                .param("orgs", draft.orgs().stream().distinct().toArray(String[]::new)).param("fillUp", draft.fillUp()).param("direct", draft.direct());
+                .param("orgs", draft.orgs().stream().distinct().toArray(String[]::new)).param("fillUp", draft.fillUp()).param("direct", draft.direct())
+                .param("share", draft.share());
     }
 
     @Transactional
     public List<Preset> delete(long userId, long id) {
         lock(userId);
+        List<Long> followers = db.sql("SELECT c.user_id FROM aao_presets c JOIN aao_presets p ON p.id = c.source_id WHERE p.id = :id AND p.user_id = :user")
+                .param("id", id).param("user", userId).query(Long.class).list();
+        boolean shared = ofUser(userId).stream().anyMatch(p -> p.id() == id && !p.share().equals("none"));
         if (db.sql("DELETE FROM aao_presets WHERE id = :id AND user_id = :user").param("id", id)
                 .param("user", userId).update() == 0) {
             throw ApiException.notFound("Diese Vorlage gibt es nicht mehr.");
+        }
+        // Ihre Vorlage bleibt ihnen, sie folgt nur niemandem mehr.
+        followers.forEach(u -> events.publishEvent(new AaoChanged(u)));
+        if (shared) {
+            events.publishEvent(new AaoShared(userId));
         }
         return changed(userId);
     }
@@ -146,7 +177,7 @@ public class AaoService {
     }
 
     /** Gleichzeitige Änderungen eines Spielers laufen nacheinander, damit Höchstzahl und Tasten stimmen. */
-    private void lock(long userId) {
+    void lock(long userId) {
         db.sql("SELECT pg_advisory_xact_lock(hashtext('aao'), :user::int)").param("user", userId)
                 .query((rs, i) -> 0).single();
     }
