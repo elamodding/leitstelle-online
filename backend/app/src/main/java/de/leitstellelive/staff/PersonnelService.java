@@ -588,7 +588,7 @@ public class PersonnelService implements ApplicationRunner {
             if (member.trainings().contains(need.key())) {
                 rest.remove(member);
                 Map<String, Integer> left = countTrainings(rest);
-                if (vehicle.status() == 2 && (!type.canRespond(rest.size(), left) && !DoctorPickup.ready(vehicle, type, rest.size(), left)
+                if ((vehicle.status() == 2 || vehicle.serviced()) && (!type.canRespond(rest.size(), left) && !DoctorPickup.ready(vehicle, type, rest.size(), left)
                         || met.stream().anyMatch(n -> left.getOrDefault(n.key(), 0) < n.count()))) {
                     rest.add(member);
                 } else {

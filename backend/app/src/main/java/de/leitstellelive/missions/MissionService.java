@@ -467,6 +467,7 @@ public class MissionService {
                     jobs.schedule(DOCTOR_JOB, current.id(), depart.plusMillis(trip.doctor));
                 }
                 if (trip.vehicle.missionId() != null) {
+                    missions.find(trip.vehicle.missionId()).ifPresent(m -> restocking.used(m, current));
                     missions.setVehicleState(trip.vehicle.missionId(), trip.vehicle.id(), "RELEASED");
                     left.add(trip.vehicle.missionId());
                 }
@@ -937,6 +938,7 @@ public class MissionService {
     }
 
     private void catchUp(Vehicle vehicle, long missionId, LatLon position, Chases.Pursuit pursuit) {
+        missions.departed(missionId, vehicle.id(), vehicle.departAt());
         vehicles.update(vehicle, 3, missionId, position, pursuit.route(), pursuit.departAt(), pursuit.arriveAt());
         jobs.schedule(VehicleService.ARRIVE_JOB, vehicle.id(), pursuit.arriveAt());
         events.publishEvent(new VehicleChanged(vehicle.userId(), vehicle.id()));

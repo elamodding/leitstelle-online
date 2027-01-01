@@ -555,8 +555,14 @@ class MissionRepository {
     }
 
     /** Steht jetzt an der Einsatzstelle. Ausrücken und Ankunft bleiben für den Einsatzbericht stehen. */
+    /** Merkt sich das erste Ausrücken, bevor eine Verfolgung die Fahrt neu beginnt. */
+    void departed(long missionId, long vehicleId, Instant departedAt) {
+        db.sql("UPDATE mission_vehicles SET departed_at = :departed WHERE mission_id = :mission AND vehicle_id = :vehicle AND (departed_at IS NULL OR departed_at < alarmed_at)")
+                .param("departed", ts(departedAt)).param("mission", missionId).param("vehicle", vehicleId).update();
+    }
+
     void arrived(long missionId, long vehicleId, Instant departedAt, Instant arrivedAt) {
-        db.sql("UPDATE mission_vehicles SET state = 'ON_SITE', released_at = NULL, departed_at = :departed, on_site_at = :arrived WHERE mission_id = :mission AND vehicle_id = :vehicle")
+        db.sql("UPDATE mission_vehicles SET state = 'ON_SITE', released_at = NULL, departed_at = CASE WHEN departed_at >= alarmed_at THEN departed_at ELSE :departed END, on_site_at = :arrived WHERE mission_id = :mission AND vehicle_id = :vehicle")
                 .param("departed", ts(departedAt)).param("arrived", ts(arrivedAt)).param("mission", missionId).param("vehicle", vehicleId).update();
     }
 

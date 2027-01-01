@@ -1158,7 +1158,7 @@ Beendete Einsätze, die dem Spieler gehören oder an denen seine Fahrzeuge betei
 
 | Aufruf | Zweck |
 |---|---|
-| `GET /api/v1/mission-records?before=` | 30 Einsätze, zuletzt beendete zuerst: `id`, `org`, `keyword`, `address`, `success`, `createdAt`, `firstArrivalAt`, `finishedAt` und `credits` (eigener Verdienst samt Transporten). `before` ist das `finishedAt` des letzten Eintrags der vorigen Seite. Einsätze anderer kommen nur, wenn die Alarmierung höchstens 60 Tage vor `before` lag |
+| `GET /api/v1/mission-records?before=` | 30 Einsätze, zuletzt beendete zuerst: `id`, `org`, `keyword`, `address`, `success`, `createdAt`, `firstArrivalAt`, `finishedAt` und `credits` (eigener Verdienst samt Transporten). `before` ist das `finishedAt` des letzten Eintrags der vorigen Seite. Bei Einsätzen anderer zählen je Seite die 60 Tage vor der letzten eigenen Alarmierung |
 | `GET /api/v1/mission-records/{id}` | `mission` wie in der Liste, `measured` (zählt für die Hilfsfrist, Großlagen nicht), `limitMinutes`, `startedAt`, `patients`, `prisoners`, `units` (`callsign`, `typeId`, `owner` bei fremden, `alarmedAt`, `departedAt`, `arrivedAt`, `releasedAt`, `transported`) und die letzten 30 `reports`, älteste zuerst. Läuft der Einsatz noch oder war der Spieler nicht dabei: 404 |
 
 ## Statistik und Abdeckung

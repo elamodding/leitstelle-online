@@ -397,7 +397,7 @@ class SettingsService implements KnowledgeSource {
             system("Klinikbetrieb", "clinic.keepDays", "Entlassene Patienten bleiben so viele Tage in der Liste", Kind.INTEGER, 1, 60),
             system("Fahrzeugmarkt", "trade.minPercent", "Niedrigster Preis in Prozent des heutigen Kaufpreises", Kind.INTEGER, 0, 100),
             system("Fahrzeugmarkt", "trade.maxPercent", "Höchster Preis in Prozent des heutigen Kaufpreises, nie mehr als selbst bezahlt", Kind.INTEGER, 1, 100),
-            system("Einsatzbereitschaft", "restock.minSeconds", "Nur nach Feuerwehreinsätzen ab so vielen Sekunden Einsatzdauer wird aufgefüllt, kürzere kosten keine Zeit", Kind.INTEGER, 0, 86_400),
+            system("Einsatzbereitschaft", "restock.minSeconds", "Feuerwehrfahrzeuge füllen nur nach Einsätzen ab so vielen Sekunden Dauer auf, kürzere kosten keine Zeit", Kind.INTEGER, 0, 86_400),
             system("Einsatzbereitschaft", "restock.waterMinutes", "Wasser auffüllen nach einem Brand, Minuten auf der Wache", Kind.DECIMAL, 0, 120),
             system("Einsatzbereitschaft", "restock.hoseMinutes", "Schläuche tauschen nach einem Brand, Minuten auf der Wache", Kind.DECIMAL, 0, 120),
             system("Einsatzbereitschaft", "restock.breathingMinutes", "Atemschutzgeräte tauschen, Minuten auf der Wache", Kind.DECIMAL, 0, 120),

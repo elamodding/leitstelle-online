@@ -80,8 +80,9 @@ class MissionRecords {
                             (SELECT m.id, m.finished_at FROM missions m WHERE m.user_id = :user AND m.state <> 'OPEN' AND m.finished_at < :before
                              ORDER BY m.finished_at DESC LIMIT :limit)
                             UNION
-                            (SELECT m.id, m.finished_at FROM missions m JOIN mission_vehicles v ON v.mission_id = m.id
-                             WHERE v.user_id = :user AND v.alarmed_at > CAST(:before AS timestamptz) - interval '60 days' AND m.state <> 'OPEN' AND m.finished_at < :before ORDER BY m.finished_at DESC LIMIT :limit)
+                            (SELECT m.id, m.finished_at FROM missions m WHERE m.id IN (SELECT v.mission_id FROM mission_vehicles v WHERE v.user_id = :user AND v.alarmed_at > (
+                                SELECT max(l.alarmed_at) - interval '60 days' FROM mission_vehicles l WHERE l.user_id = :user AND l.alarmed_at < :before))
+                             AND m.state <> 'OPEN' AND m.finished_at < :before ORDER BY m.finished_at DESC LIMIT :limit)
                             ORDER BY finished_at DESC LIMIT :limit)
                         """ + ENTRY + "WHERE m.id IN (SELECT id FROM ended) ORDER BY m.finished_at DESC, m.id DESC")
                 .param("user", user.id()).param("before", Sql.ts(before == null ? Sql.now().plusSeconds(60) : before)).param("limit", PAGE)

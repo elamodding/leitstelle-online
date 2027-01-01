@@ -37,7 +37,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 class Restocking implements JobHandler {
 
     private static final String JOB = "vehicle.restock";
-    private static final Pattern FIRE = Pattern.compile("brand|\\bfeuer(?!wehr)|brenn", Pattern.CASE_INSENSITIVE);
+    private static final Pattern FIRE = Pattern.compile("brand(?!schutz|wache|melde|sicher)|\\bfeuer(?!wehr|werk)|brenn", Pattern.CASE_INSENSITIVE);
     private static final Pattern INFECTIOUS = Pattern.compile("infekt|grippe|seuche|magen-darm", Pattern.CASE_INSENSITIVE);
 
     private final JdbcClient db;
@@ -107,7 +107,7 @@ class Restocking implements JobHandler {
     }
 
     private static boolean isFire(Mission mission) {
-        return FIRE.matcher(mission.keyword()).find() || asks(mission, "capability", "water") || asks(mission, "capability", "foam");
+        return !mission.guard() && (FIRE.matcher(mission.keyword()).find() || asks(mission, "capability", "water") || asks(mission, "capability", "foam"));
     }
 
     private static boolean asks(Mission mission, String type, String key) {
