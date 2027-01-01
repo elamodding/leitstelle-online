@@ -52,7 +52,7 @@ class PersonCare {
     /** Bei ihnen kann ein Patient zugleich festgenommen sein. */
     private static final Set<String> POLICE_ORGS = Set.of("police", "federal-police", "customs");
     private static final Set<String> NO_CHILDREN = Set.of("police", "federal-police", "customs", "bundeswehr", "eod");
-    private static final Set<String> WORKPLACES = Set.of("INDUSTRY", "CONSTRUCTION", "WAREHOUSE", "WORKSHOP", "OFFICE", "GARAGE", "QUARRY", "RECYCLING", "HARBOUR", "SUBSTATION",
+    private static final Set<String> WORKPLACES = Set.of("INDUSTRY", "CHEMPARK", "CONSTRUCTION", "WAREHOUSE", "WORKSHOP", "OFFICE", "GARAGE", "QUARRY", "RECYCLING", "HARBOUR", "SUBSTATION",
             "WATERWORKS", "TOWNHALL", "BARRACKS", "TRAINING_AREA", "MILITARY_AIRFIELD", "NURSING_HOME", "UNIVERSITY", "TUNNEL");
     private static final int MAX_WORSENED = 2;
     static final List<String> SEVERITIES = List.of("rot", "gelb", "grün");

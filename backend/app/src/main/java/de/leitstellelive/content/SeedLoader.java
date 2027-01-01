@@ -97,11 +97,11 @@ public class SeedLoader implements ApplicationRunner {
                         INSERT INTO mission_templates (key, keyword, description, org, requirements_json,
                             duration_seconds, credits, unlock_json, location_types_json, weight, season,
                             escalations_json, reinforcements_json, patients_json, prisoners_json, major,
-                            call_json, weather_json, procedure_json, extras_json)
+                            call_json, weather_json, procedure_json, extras_json, site_json)
                         VALUES (:key, :keyword, :description, :org, :requirements::jsonb, :duration, :credits,
                             :unlock::jsonb, :locations::jsonb, :weight, :season, :escalations::jsonb,
                             :reinforcements::jsonb, :patients::jsonb, :prisoners::jsonb, :major,
-                            :call::jsonb, :weather::jsonb, :procedure::jsonb, :extras::jsonb)
+                            :call::jsonb, :weather::jsonb, :procedure::jsonb, :extras::jsonb, :site::jsonb)
                         ON CONFLICT (key) DO UPDATE SET
                             escalations_json = coalesce(mission_templates.escalations_json,
                                 excluded.escalations_json),
@@ -127,6 +127,7 @@ public class SeedLoader implements ApplicationRunner {
                 .param("weather", n.has("weather") ? n.get("weather").toString() : "[]")
                 .param("procedure", n.has("procedure") ? n.get("procedure").toString() : "null")
                 .param("extras", n.has("extras") ? n.get("extras").toString() : "[]")
+                .param("site", n.has("site") ? n.get("site").toString() : null)
                 .param("call", n.has("call") ? n.get("call").toString() : "null").update());
         // Im Admin-Bereich geänderte Kennungen gehen vor, neue Fahrzeugtypen kommen dazu.
         each("callsigns", n -> db.sql("INSERT INTO callsign_schemes AS s (key, name, patterns_json, codes_json, words_json) VALUES (:key, :name, :patterns::jsonb, :codes::jsonb, :words::jsonb) "

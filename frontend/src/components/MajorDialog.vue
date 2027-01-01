@@ -8,7 +8,7 @@ import BaseDialog from './BaseDialog.vue'
 
 /** Bestätigung, bevor eine Großlage an der gewählten Stelle beginnt. */
 const props = defineProps<{ template: MajorTemplate; position: { lat: number; lon: number } }>()
-const emit = defineEmits<{ close: [] }>()
+const emit = defineEmits<{ close: []; started: [] }>()
 const game = useGame()
 const busy = ref(false)
 
@@ -19,6 +19,7 @@ async function start() {
   if (!result) return
   game.placing = null
   game.focusOn(props.position.lat, props.position.lon, 13)
+  emit('started')
   emit('close')
 }
 </script>
@@ -27,6 +28,7 @@ async function start() {
   <BaseDialog :title="`Großlage starten: ${template.keyword}`" @close="emit('close')">
     <div class="body">
       <p>{{ template.description }}</p>
+      <p v-if="template.site">Diese Großlage liegt immer hier: <strong>{{ template.site.name }}</strong></p>
       <ul>
         <li v-for="r in template.requirements" :key="r.label">{{ formatNumber(r.required) }} {{ r.label }}</li>
       </ul>

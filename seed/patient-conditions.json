@@ -231,6 +231,7 @@
     "kh143-kt-palliativ": ["palliative-pain"],
     "kh143-kt-reha-huefte": ["rehab-joint"],
     "kh143-kt-reha-herz": ["rehab-heart"],
-    "kh143-kt-reha-sprache": ["rehab-nerve"]
+    "kh143-kt-reha-sprache": ["rehab-nerve"],
+    "chem-saeure-person": ["chemical-burn"]
   }
 }

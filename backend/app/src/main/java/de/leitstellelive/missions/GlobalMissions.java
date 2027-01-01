@@ -213,7 +213,7 @@ public class GlobalMissions {
                         || !rules.covers(PersonCare.careNeeds(template), units)) {
                     continue;
                 }
-                Location location = somewhere(spots, template).or(() -> near(players, template)).orElse(null);
+                Location location = (template.site() != null ? bound(players, template) : somewhere(spots, template).or(() -> near(players, template))).orElse(null);
                 if (location != null) {
                     int chosen = scale;
                     return Optional.ofNullable(tx.execute(status -> create(starter, chosen, template, location)));
@@ -259,6 +259,15 @@ public class GlobalMissions {
     /** Ein passender Ort bei einem der ausgelosten Punkte. Liegt einer im Watt oder im Wald, kommt der nächste dran. */
     private Optional<Location> somewhere(List<LatLon> spots, MissionTemplate template) {
         return spots.stream().map(p -> locations.find(p, SPOT_RADIUS, 0, template.locationTypes(), true)).flatMap(Optional::stream).findFirst();
+    }
+
+    /** Der feste Ort der Vorlage, solange wenigstens eine Wache nahe genug liegt. */
+    private Optional<Location> bound(List<Long> players, MissionTemplate template) {
+        long km = settings.getLong("global.maxRoadKm");
+        LatLon center = new LatLon(template.site().lat(), template.site().lon());
+        boolean reachable = km == 0 || players.stream().flatMap(id -> buildings.ofUser(id).stream())
+                .anyMatch(b -> b.slots() > 0 && LocationFinder.distance(b.position(), center) <= km * 1000 / 2.0);
+        return reachable ? locations.at(template.site(), template.locationTypes()) : Optional.empty();
     }
 
     private Optional<Location> near(List<Long> players, MissionTemplate template) {

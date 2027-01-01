@@ -1,5 +1,6 @@
 package de.leitstellelive.missions;
 
+import de.leitstellelive.content.Catalog.Site;
 import de.leitstellelive.geo.PlaceService.Address;
 import de.leitstellelive.geo.PlaceService;
 import de.leitstellelive.geo.PlayArea;
@@ -11,6 +12,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.ThreadLocalRandom;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -35,9 +37,12 @@ public class LocationFinder {
 
     /** Zu einem Wald oder Feld führt oft nur ein Weg in der Nähe. */
     private static final double MAX_POI_ROAD_DISTANCE = 500;
+    /** Die Mitte eines Stroms wie der unteren Elbe liegt weit vom Ufer. */
+    private static final double MAX_RIVER_ROAD_DISTANCE = 1500;
     /** In großen Umkreisen reicht es, an ein paar zufälligen Stellen zu suchen. */
     private static final double SEARCH_RADIUS = 10_000;
     private static final int SEARCHES = 4;
+    private static final Set<Poi> ON_WATER = Set.of(Poi.RIVER, Poi.HARBOUR, Poi.LOCK);
 
     private final PlayArea germany;
     private final PlaceService places;
@@ -58,6 +63,13 @@ public class LocationFinder {
     Optional<Location> find(LatLon station, double base, double extra, List<String> types, boolean anywhere) {
         List<String> order = new ArrayList<>(types);
         Collections.shuffle(order, ThreadLocalRandom.current());
+        // Ein Frachter gehört auf den Strom. Nur ohne einen in der Nähe kommt ein anderes Gewässer in Frage.
+        if (types.contains(Poi.RIVER.name())) {
+            Optional<Location> river = poi(station, PlaceService.terrainReach(base) + extra, Poi.RIVER);
+            if (river.isPresent()) {
+                return river;
+            }
+        }
         for (String type : order) {
             Optional<Location> found = Poi.isKind(type) ? poi(station, base + extra, Poi.valueOf(type)) : find(station, base, extra, type);
             if (found.isPresent()) {
@@ -87,6 +99,30 @@ public class LocationFinder {
         return Optional.empty();
     }
 
+    private Optional<Location> terrain(LatLon station, double reach, String type) {
+        return places.terrainNear(type, station, reach, TERRAIN_CANDIDATES).stream()
+                .filter(t -> germany.isNear(t.position()))
+                .filter(t -> routing.snap(t.position()).filter(r -> r.distance() <= MAX_TERRAIN_ROAD_DISTANCE).isPresent())
+                .filter(t -> routing.matrix(List.of(station), t.position()).get(0) != null)
+                .findFirst().map(t -> new Location(t.position(), describe(t, type)));
+    }
+
+    /**
+     * Ein Ort in dem Gebiet, an das eine Großlage gebunden ist. Passt dort keiner zur Vorlage, genügt eine Straße, außer für
+     * Lagen am Wasser oder im Gebirge.
+     */
+    Optional<Location> at(Site site, List<String> types) {
+        LatLon center = new LatLon(site.lat(), site.lon());
+        double radius = site.km() * 1000;
+        List<String> order = new ArrayList<>(types);
+        Collections.shuffle(order, ThreadLocalRandom.current());
+        boolean onRoad = types.stream().noneMatch(t -> TERRAIN.containsKey(t) || Poi.isKind(t) && ON_WATER.contains(Poi.valueOf(t)));
+        return order.stream().map(t -> Poi.isKind(t) ? poi(center, radius, Poi.valueOf(t))
+                        : TERRAIN.containsKey(t) ? terrain(center, radius, t) : find(center, radius, t)).flatMap(Optional::stream).findFirst()
+                .or(() -> onRoad ? find(center, radius, "ROAD") : Optional.empty()).filter(l -> distance(center, l.position()) <= radius)
+                .map(l -> l.address().contains(site.name()) ? l : new Location(l.position(), site.name() + ", " + l.address()));
+    }
+
     private Optional<Location> poi(LatLon center, double radius, Poi kind) {
         for (int i = 0; radius > 1.5 * SEARCH_RADIUS && i < SEARCHES; i++) {
             Optional<Location> found = poi(center, randomPoint(center, radius - SEARCH_RADIUS), SEARCH_RADIUS, kind);
@@ -100,7 +136,7 @@ public class LocationFinder {
     private Optional<Location> poi(LatLon station, LatLon around, double radius, Poi kind) {
         return places.poisNear(kind.name(), around, radius, TERRAIN_CANDIDATES).stream().filter(t -> germany.contains(t.position()))
                 .filter(t -> distance(station, t.position()) >= MIN_DISTANCE / 2)
-                .filter(t -> routing.snap(t.position()).filter(r -> r.distance() <= MAX_POI_ROAD_DISTANCE).isPresent())
+                .filter(t -> routing.snap(t.position()).filter(r -> r.distance() <= (kind == Poi.RIVER ? MAX_RIVER_ROAD_DISTANCE : MAX_POI_ROAD_DISTANCE)).isPresent())
                 .filter(t -> routing.matrix(List.of(station), t.position()).get(0) != null)
                 .findFirst().map(t -> new Location(t.position(), describe(t, kind)));
     }
@@ -122,12 +158,7 @@ public class LocationFinder {
         double radius = base + extra;
         if (TERRAIN.containsKey(locationType)) {
             double reach = PlaceService.terrainReach(base) + extra;
-            Optional<Location> found = places.terrainNear(locationType, station, reach, TERRAIN_CANDIDATES).stream()
-                    .filter(t -> germany.isNear(t.position()))
-                    .filter(t -> routing.snap(t.position())
-                            .filter(r -> r.distance() <= MAX_TERRAIN_ROAD_DISTANCE).isPresent())
-                    .filter(t -> routing.matrix(List.of(station), t.position()).get(0) != null)
-                    .findFirst().map(t -> new Location(t.position(), describe(t, locationType)));
+            Optional<Location> found = terrain(station, reach, locationType);
             if (found.isEmpty()) {
                 log.info("Kein erreichbarer Ort der Art {} im Umkreis von {} m um {}", locationType, reach, station);
             }

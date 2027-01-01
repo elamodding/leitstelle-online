@@ -34,6 +34,22 @@ class PoiKindsTest {
     }
 
     @Test
+    void chemicalParksAndBigRiversAreTheirOwnPlaces() {
+        assertThat(of("landuse", "industrial", "name", "Chemiepark Musterstadt")).isEqualTo("CHEMPARK Chemiepark Musterstadt");
+        assertThat(of("landuse", "industrial", "name", "Chempark Muster")).isEqualTo("CHEMPARK Chempark Muster");
+        assertThat(of("landuse", "industrial", "industrial", "refinery", "name", "Muster Öl GmbH")).as("ohne Betriebsnamen").isEqualTo("CHEMPARK ");
+        assertThat(of("man_made", "works", "name", "Raffinerie Muster")).isEqualTo("CHEMPARK ");
+        assertThat(of("man_made", "works", "name", "Zuckerraffinerie Muster")).doesNotStartWith("CHEMPARK");
+        assertThat(of("landuse", "industrial", "industrial", "chemical", "name", "Muster AG Industriepark")).isEqualTo("CHEMPARK ");
+        assertThat(of("waterway", "river", "name", "Isar")).isNull();
+        assertThat(of("landuse", "industrial", "name", "Gewerbepark Süd")).isEqualTo("INDUSTRY ");
+        assertThat(of("waterway", "river", "name", "Elbe")).isEqualTo("RIVER Elbe");
+        assertThat(of("waterway", "canal", "name", "Musterkanal", "CEMT", "Vb")).isEqualTo("RIVER Musterkanal");
+        assertThat(of("waterway", "river", "name", "Musterbach")).isNull();
+        assertThat(of("waterway", "stream", "name", "Elbe")).isNull();
+    }
+
+    @Test
     void everyServiceHasItsOwnKind() {
         assertThat(of("emergency", "air_rescue_service", "name", "Christoph 99")).isEqualTo("AIR_RESCUE Christoph 99");
         assertThat(of("emergency", "ambulance_station", "name", "Luftrettungszentrum Musterstadt")).startsWith("AIR_RESCUE");

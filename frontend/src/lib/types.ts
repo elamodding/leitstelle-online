@@ -1562,6 +1562,8 @@ export interface MajorTemplate {
   credits: number
   durationSeconds: number
   requirements: RequirementStatus[]
+  /** Gebiet, in dem die Lage immer liegt. Ohne Angabe wählt der Spieler die Stelle. */
+  site?: { name: string; lat: number; lon: number; km: number }
 }
 
 /** Gebäude eines anderen Mitglieds, nur für die Karte. */

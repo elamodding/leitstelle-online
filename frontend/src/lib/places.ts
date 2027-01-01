@@ -93,6 +93,7 @@ export const PLACE_GROUPS: { name: string; places: { key: string; name: string }
     name: 'Gewerbe und Versorgung',
     places: [
       { key: 'INDUSTRY', name: 'Industriegebiet' },
+      { key: 'CHEMPARK', name: 'Chemiepark' },
       { key: 'WAREHOUSE', name: 'Lagerhalle' },
       { key: 'WORKSHOP', name: 'Werkstatt' },
       { key: 'RECYCLING', name: 'Recyclinghof' },
@@ -116,6 +117,7 @@ export const PLACE_GROUPS: { name: string; places: { key: string; name: string }
       { key: 'ALLOTMENTS', name: 'Kleingartenanlage' },
       { key: 'DYKE', name: 'Deich' },
       { key: 'CAVE', name: 'Höhle' },
+      { key: 'RIVER', name: 'Großer Fluss' },
       { key: 'HARBOUR', name: 'Hafen' },
       { key: 'LOCK', name: 'Schleuse' },
     ],

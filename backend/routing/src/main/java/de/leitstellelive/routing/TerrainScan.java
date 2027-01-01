@@ -127,13 +127,23 @@ final class TerrainScan {
     /** Ein Punkt je Einrichtung, bei Strecken und großen Flächen mehrere. Punkte, die schon für etwas stehen, bleiben dabei. */
     private void note(ReaderWay way, Mark mark) {
         int step = PoiKinds.isLine(mark.kind) ? STEP : PoiKinds.isArea(mark.kind) ? AREA_STEP : 0;
+        boolean found = false;
         for (int i = 0; i < way.getNodes().size(); i += Math.max(1, step)) {
             long node = way.getNodes().get(i);
             if (!places.containsKey(node)) {
                 places.put(node, mark);
+                found = true;
                 if (step == 0) {
                     return;
                 }
+            }
+        }
+        // Eine kleine Fläche, deren erster Punkt schon zum Nachbarn gehört, nimmt den nächsten freien.
+        for (int i = 1; !found && step > 1 && i < way.getNodes().size(); i++) {
+            long node = way.getNodes().get(i);
+            if (!places.containsKey(node)) {
+                places.put(node, mark);
+                found = true;
             }
         }
     }

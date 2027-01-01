@@ -555,7 +555,7 @@ class AllianceTest extends AllianceFixtures {
         assertThat(state.at("/alliance/rights")).isEmpty();
         assertThat(state.get("allianceVehicles")).isEmpty();
         assertThat(state.get("chat")).hasSize(1);
-        assertThat(state.at("/world/majorTemplates")).hasSize(72);
+        assertThat(state.at("/world/majorTemplates")).hasSize(76);
         assertThat(state.at("/world/majorTemplates/0/requirements")).isNotEmpty();
         assertThat(state.at("/world/limits/foundingCost").asLong()).isEqualTo(25_000);
         assertThat(state.at("/world/limits/maxMembers").asInt()).isEqualTo(50);
@@ -565,6 +565,27 @@ class AllianceTest extends AllianceFixtures {
         assertThat(alone.has("alliance")).isFalse();
         assertThat(alone.get("chat")).isEmpty();
         assertThat(alone.get("allianceRadio")).isEmpty();
+    }
+
+    /** Der angeklickte Ort zählt nicht: Im Chemiepark Marl brennt es in Marl. */
+    @Test
+    void someMajorMissionsAlwaysHappenAtTheSamePlace() {
+        List<Client> members = alliance(2);
+        JsonNode template = null;
+        for (JsonNode t : state(members.get(0)).at("/world/majorTemplates")) {
+            template = t.get("key").asText().equals("gl-marl-brand") ? t : template;
+        }
+        assertThat(template.at("/site/name").asText()).isEqualTo("Chemiepark Marl");
+
+        routing.snaps = p -> java.util.Optional.of(new de.leitstellelive.routing.RoutingClient.SnappedPoint(p.lat(), p.lon(), "Werkstraße", 5));
+        routing.matrices = (from, to) -> from.stream().map(p -> new de.leitstellelive.routing.RoutingClient.TravelTime(1000, 130_000)).toList();
+
+        Response started = startMajor(members.get(0), "gl-marl-brand");
+
+        ok(started);
+        JsonNode mission = missionView(members.get(1), started.body().get("id").asLong());
+        assertThat(mission.get("address").asText()).contains("Chemiepark Marl");
+        assertThat(mission.at("/position/lat").asDouble(mission.path("lat").asDouble())).isBetween(51.66, 51.71);
     }
 
     @Test

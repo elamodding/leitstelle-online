@@ -14,18 +14,18 @@ import java.util.regex.Pattern;
 final class PoiKinds {
 
     /** Strecken: Von ihnen zählen viele Punkte. */
-    private static final Set<String> LINES = Set.of("MOTORWAY", "RAILWAY", "TRAM", "DYKE");
+    private static final Set<String> LINES = Set.of("MOTORWAY", "RAILWAY", "TRAM", "DYKE", "RIVER");
     /** Große Flächen: Einzelne Punkte am Rand genügen, sie liegen dafür verteilt. */
-    private static final Set<String> AREAS = Set.of("FOREST", "FIELD", "MOOR", "TRAINING_AREA");
+    private static final Set<String> AREAS = Set.of("FOREST", "FIELD", "MOOR", "TRAINING_AREA", "CHEMPARK");
     /** Davon gibt es sehr viele, ein Ort je Rasterzelle genügt. */
     private static final Set<String> COMMON = Set.of("FOREST", "FIELD", "MOOR", "PARKING", "BUS_STOP", "RAILWAY", "TRAM", "MOTORWAY", "DYKE",
-            "PLAYGROUND", "WINDTURBINE", "TOWER", "TRAINING_AREA", "HARBOUR", "CAVE");
+            "PLAYGROUND", "WINDTURBINE", "TOWER", "TRAINING_AREA", "HARBOUR", "CAVE", "RIVER");
     /**
      * Nur öffentliche Einrichtungen und Landschaften behalten ihren Namen. In einem erfundenen Einsatz soll kein Geschäft
      * und kein Betrieb genannt werden. Militärische Orte, Gefängnisse und Grenzübergänge bleiben immer ohne Namen.
      */
     private static final Set<String> NAMED = Set.of("SCHOOL", "KINDERGARTEN", "UNIVERSITY", "HOSPITAL_SITE", "STATION", "SUBWAY", "AIRPORT",
-            "FOREST", "MOOR", "PARK", "CHURCH", "STADIUM", "SWIMMING", "MOTORWAY", "MUSEUM", "SQUARE", "FIRE_STATION", "LOCK",
+            "FOREST", "MOOR", "PARK", "CHURCH", "STADIUM", "SWIMMING", "MOTORWAY", "MUSEUM", "SQUARE", "FIRE_STATION", "LOCK", "RIVER", "CHEMPARK",
             "POLICE_STATION", "RESCUE_STATION", "THW_SITE", "WATER_RESCUE", "MOUNTAIN_RESCUE", "DOCTOR_STATION", "AIR_RESCUE", "SEA_RESCUE",
             "AID_SITE", "CONTROL_CENTRE", "FIRE_TECH", "FEDERAL_POLICE", "WATER_POLICE", "RIOT_POLICE", "POLICE_AIR", "CUSTOMS",
             "ROAD_CHECK", "CRISIS_CARE");
@@ -87,6 +87,15 @@ final class PoiKinds {
             "mast", "TOWER", "tower", "TOWER", "chimney", "TOWER", "dyke", "DYKE", "bridge", "BRIDGE");
     private static final Set<String> BIG_ROADS = Set.of("motorway", "trunk", "primary", "secondary", "tertiary");
     private static final Set<String> HOMES = Set.of("nursing_home", "assisted_living", "group_home");
+    /** Chemieparks, Chemiewerke und Raffinerien. Die meisten tragen nur einen sprechenden Namen. */
+    private static final Pattern CHEMISTRY = Pattern.compile("chemie-?\\s?(park|werk|standort|gelände)|chem-?park|(\\b|öl)raffinerie|petrochemie|industriepark (frankfurt-?\\s?)?höchst",
+            Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+    private static final Set<String> CHEMICAL = Set.of("chemical", "chemicals", "refinery", "oil_refinery", "petrochemical");
+    /** Der Park darf genannt werden, ein einzelner Betrieb nicht. So beginnt der Name eines Parks. */
+    private static final Pattern PARK_NAME = Pattern.compile("chemie-?\\s?park|chem-?park|industriepark", Pattern.CASE_INSENSITIVE);
+    /** Ströme, auf denen fast überall Schiffe fahren. Die übrigen Flüsse und Kanäle verrät ihre Schifffahrtsklasse (CEMT). */
+    private static final Set<String> RIVERS = Set.of("Elbe", "Unterelbe", "Norderelbe", "Süderelbe", "Rhein", "Donau", "Main", "Neckar", "Mosel", "Weser",
+            "Unterweser", "Oder", "Havel");
     private static final Set<String> VENUES = Set.of("theatre", "cinema");
 
     record Poi(String kind, String name) {
@@ -123,7 +132,8 @@ final class PoiKinds {
         if (kind == null) {
             return null;
         }
-        String name = !NAMED.contains(kind) ? "" : kind.equals("MOTORWAY") ? e.getTag("ref", "").split(";")[0] : e.getTag("name", "");
+        String name = !NAMED.contains(kind) ? "" : kind.equals("MOTORWAY") ? e.getTag("ref", "").split(";")[0]
+                : kind.equals("CHEMPARK") && !PARK_NAME.matcher(e.getTag("name", "").trim()).lookingAt() ? "" : e.getTag("name", "");
         return new Poi(kind, name.trim());
     }
 
@@ -182,6 +192,10 @@ final class PoiKinds {
         kind = energy(e);
         if (kind != null) {
             return kind;
+        }
+        if ((e.getTag("landuse", "").equals("industrial") || e.getTag("man_made", "").equals("works"))
+                && (CHEMISTRY.matcher(e.getTag("name", "")).find() || CHEMICAL.contains(e.getTag("industrial", "")))) {
+            return "CHEMPARK";
         }
         kind = MAN_MADE.get(e.getTag("man_made", ""));
         if (kind != null) {
@@ -313,6 +327,10 @@ final class PoiKinds {
         }
         if (e.getTag("lock", "").equals("yes") || e.getTag("waterway", "").equals("lock_gate")) {
             return "LOCK";
+        }
+        if (Set.of("river", "canal").contains(e.getTag("waterway", "")) && !tunnel && !e.getTag("name", "").isBlank()
+                && (RIVERS.contains(e.getTag("name", "").trim()) || !e.getTag("CEMT", "").isEmpty())) {
+            return "RIVER";
         }
         if (LIFTS.contains(e.getTag("aerialway", ""))) {
             return "CABLE_CAR";

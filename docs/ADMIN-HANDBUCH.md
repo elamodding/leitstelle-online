@@ -513,6 +513,10 @@ Im Formular einer Einsatzvorlage unter „Notruf“. Ist es ausgefüllt, kann de
 - Gebäudetyp, „Nötiges Gelände“: Gewässer, Berge oder Meeresküste im Umkreis von 10 km
 - Einsatzvorlage, „Orte“: Schule, Tankstelle, Bahnhof, Wald und über 50 weitere Arten echter Orte aus OpenStreetMap. Der Einsatz
   entsteht an einem davon, ist keiner in der Nähe, entsteht er nicht. „Beliebige Adresse“ und „Beliebige Straße“ gehen überall
+- Einsatzvorlage, Ort „Chemiepark“: Chemieparks, Chemiewerke und Raffinerien. „Industriegebiet“ findet sie mit. „Großer Fluss“:
+  Ströme wie Elbe und Rhein und Kanäle mit Schiffsverkehr. „Ufer“ steht weiter für jedes größere Gewässer
+- Großlagen-Vorlage, „Immer im selben Gebiet“: Name, Mitte und Umkreis. Verbünde wählen dann keine Stelle auf der Karte, die Lage
+  entsteht im Umkreis an einem der gewählten Orte, sonst an einer Straße. Lagen am Wasser oder im Gebirge beginnen dann nicht. Im Live-Leitstand gilt der dort gewählte Ort
 - Einsatzvorlage, Ort „Ufer“, „Berg oder Fels“, „Küste“: Der Einsatz entsteht nur, wo es solches Gelände nahe einer
   Wache gibt. Verlange dafür in der Freischaltung ein Gebäude, das dasselbe Gelände braucht
 - Fahrzeugtyp, „Luftfahrzeug“: fliegt in gerader Linie mit der angegebenen Geschwindigkeit. Der

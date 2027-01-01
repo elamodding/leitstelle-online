@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.147.0
+
+Chemieparks und große Flüsse wie die Elbe sind jetzt eigene Einsatzorte, und rund um Marl warten vier neue Großlagen.
+
+Stand 2027-01-01.
+
+### Für Spieler
+
+- **Einsätze in echten Chemieparks:** Das Spiel kennt jetzt die Chemieparks, Chemiewerke und Raffinerien in ganz Deutschland. Liegt einer in der Nähe deiner Wachen, kommen acht neue Einsätze dazu: eine tropfende Rohrbrücke, ein undichter Kesselwagen, Überdruck in einem Reaktor, eine brennende Pumpe, ein mit Säure bespritzter Arbeiter, mehrere Arbeiter mit eingeatmeten Dämpfen, beißender Geruch in der Nachbarschaft und ein umgekippter Tanklaster am Werkstor
+- **Was du dafür brauchst:** Die Einsätze direkt an den Anlagen bekommt deine Werkfeuerwehr, die du beim Bau einer Feuerwache auswählst. Geruch und Tanklaster gehen an jede Feuerwache, die Verletzten an deine Rettungswache
+- **Einsätze auf Elbe, Rhein und Co.:** Auch große Flüsse und Kanäle mit Schiffsverkehr sind jetzt ein eigener Einsatzort. Acht neue Einsätze gibt es dort, zum Beispiel ein Sportboot unter dem Bug eines Frachters, Kinder auf einer überspülten Buhne, eine treibende Fähre, Feuer im Maschinenraum eines Binnenschiffs oder ein Frachter, der quer im Strom liegt. Gebraucht werden Wasserrettungswache, Feuerwache mit der Erweiterung „Wasserrettung“, Wasserschutzpolizei oder THW
+- **Große Schiffe fahren auf großen Flüssen:** Unfälle mit Frachtern, Fähren und Ausflugsschiffen entstehen jetzt zuerst auf einem großen Fluss. Nur wenn bei dir keiner in der Nähe ist, trifft es ein anderes Gewässer
+- **Vier Großlagen rund um Marl:** Auf Wunsch aus der Community kann dein Verbund vier Großlagen starten, die immer am selben echten Ort liegen: eine Vermisstensuche in der Haard, ein Großbrand im Chemiepark Marl, ein Gebäudeeinsturz im Chemiepark Marl und ein Flugzeugabsturz in Dortmund. Der Ort steht in der Liste dabei, auf die Karte klicken musst du hier nicht. Die genaue Stelle ist jedes Mal eine andere
+
+### Für das Team
+
+- **Großlagen an einen Ort binden:** In jeder Großlagen-Vorlage gibt es unter „Entstehung“ den Haken „Immer im selben Gebiet“ mit Name, Mitte und Umkreis. So könnt ihr eigene Großlagen für eine bestimmte Gegend bauen. Erstellt ihr so eine Lage im Live-Leitstand, gilt weiter der Ort, den ihr dort wählt
+- **Zwei neue Orte für Vorlagen:** „Chemiepark“ und „Großer Fluss“ stehen bei allen Einsatzvorlagen zur Wahl, auch im Einsatz-Creator der Spieler
+
 ## 0.146.0
 
 Welcher Abrollbehälter, welcher Anhänger und welche Rollcontainer mitkommen, entscheidest du jetzt direkt im Alarmierungsmenü.

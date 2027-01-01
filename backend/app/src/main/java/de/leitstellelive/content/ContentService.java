@@ -68,7 +68,7 @@ public class ContentService {
                 Field.json("patients", "patients_json", "{}"), Field.json("prisoners", "prisoners_json", "{}"),
                 Field.json("call", "call_json", "null"),
                 Field.json("weather", "weather_json", "[]"), Field.json("procedure", "procedure_json", "null"),
-                Field.json("extras", "extras_json", "[]"),
+                Field.json("extras", "extras_json", "[]"), Field.json("site", "site_json", "null"),
                 new Field("major", "major", "boolean", "false")),
         VEHICLE_TYPES("vehicle-types", "vehicle_types", "vehicles", "type_id",
                 Field.of("name", "name", "text"), Field.of("shortName", "short_name", "text"),

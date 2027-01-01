@@ -5,9 +5,11 @@ import { formatDuration, formatNumber } from '@/lib/format'
 import { isMajor } from '@/lib/mission'
 import { ORG_NAMES } from '@/lib/orgs'
 import type { MajorTemplate, Org } from '@/lib/types'
+import MajorDialog from './MajorDialog.vue'
 import OrgIcon from './OrgIcon.vue'
 
 const emit = defineEmits<{ close: [] }>()
+const bound = ref<MajorTemplate>()
 const game = useGame()
 const running = computed(() => [...game.missions.values()].filter((m) => isMajor(m) && !m.global))
 /** Sekunden bis zur nächsten erlaubten Großlage. */
@@ -37,11 +39,12 @@ const found = computed(() => {
   const query = text.value.trim().toLowerCase()
   return game.majorTemplates
     .filter((t) => (!org.value || involved(t).includes(org.value))
-      && [t.keyword, t.description, ...t.requirements.map((r) => r.label), ...involved(t).map(words)].some((s) => s.toLowerCase().includes(query)))
+      && [t.keyword, t.description, t.site?.name ?? '', ...t.requirements.map((r) => r.label), ...involved(t).map(words)].some((s) => s.toLowerCase().includes(query)))
     .sort((a, b) => a.credits - b.credits)
 })
 
 function start(template: MajorTemplate) {
+  if (template.site) return void (bound.value = template)
   game.placing = { kind: 'major', name: template.keyword, template }
   emit('close')
 }
@@ -79,11 +82,13 @@ function start(template: MajorTemplate) {
         </button>
       </div>
       <p>{{ template.description }}</p>
+      <p v-if="template.site"><strong>Ort: {{ template.site.name }}</strong></p>
       <p class="muted">Anforderungen: {{ template.requirements.map((r) => `${formatNumber(r.required)} ${r.label}`).join(', ') }}</p>
       <p class="muted">Reine Arbeitszeit {{ formatDuration(template.durationSeconds) }} · etwa {{ formatNumber(template.credits) }} Credits</p>
     </div>
     <p v-if="!game.majorTemplates.length" class="empty">Derzeit gibt es keine Großlagen.</p>
     <p v-else-if="!found.length" class="empty">Keine Großlage passt zu deiner Suche.</p>
+    <MajorDialog v-if="bound?.site" :template="bound" :position="bound.site" @close="bound = undefined" @started="emit('close')" />
   </div>
 </template>
 
