@@ -2,6 +2,7 @@ import type { Follow } from './courses'
 import type { MissionContent } from '@/admin/types'
 import type { DeckCode, DeckState, DeckView } from './deck'
 import type { DeviceReport, DeviceState } from './device'
+import type { Way } from './exactRoutes'
 import type { ApplicationView, Watch, PopupAnswer, RealStationGroup, OwnVideos,
   AllianceFunds, BoosterKind, GoalKind, ProjectKind,
 } from './types'
@@ -486,6 +487,8 @@ export const api = {
   withdrawRequest: (id: number) => request<OwnRequest[]>('DELETE', `/api/v1/alliances/${id}/request`),
   joinAlliance: (id: number) => request<Alliance>('POST', `/api/v1/alliances/${id}/join`),
   allianceOverview: () => request<AllianceOverviewData>('GET', '/api/v1/alliance/overview'),
+  /** Genaue Strecken für höchstens 25 Fahrzeuge. */
+  routes: (ids: number[]) => request<Way[]>('GET', `/api/v1/routes?ids=${ids.join()}`),
   allianceMap: () => request<{ buildings: MemberBuilding[]; vehicles: Vehicle[] }>('GET', '/api/v1/alliance/map'),
   dissolveAlliance: () => request<void>('DELETE', '/api/v1/alliance'),
   saveAllianceProfile: (profile: AllianceProfile) =>

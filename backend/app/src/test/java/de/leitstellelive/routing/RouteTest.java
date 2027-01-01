@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
 
 import java.time.Instant;
+import java.util.Arrays;
 import org.junit.jupiter.api.Test;
 
 class RouteTest {
@@ -113,6 +114,21 @@ class RouteTest {
             worst = Math.max(worst, Math.abs(there.lat() - 51.5 - Math.sin(km / 3) / 111) * 111_195);
         }
         assertThat(worst).as("Meter neben der Straße").isLessThan(30);
+        assertThat(route.deviation()).isZero();
+        assertThat(shared.deviation()).isLessThan(30);
+        Route rough = shared.simplified(40);
+        assertThat(rough.points().length).isEqualTo(40);
+        assertThat(rough.deviation()).as("so weit liegen die langen Geraden daneben").isGreaterThan(100);
+        // Was die Strecke verspricht, stimmt auch: Kein echter Punkt liegt weiter neben ihr.
+        double off = 0;
+        for (double[] p : points) {
+            double best = Double.MAX_VALUE;
+            for (int i = 1; i < rough.points().length; i++) {
+                best = Math.min(best, aside(p, rough.points()[i - 1], rough.points()[i]));
+            }
+            off = Math.max(off, best);
+        }
+        assertThat(off).isBetween(50.0, rough.deviation() * 1.02);
         assertThat(route.simplified(n)).isSameAs(route);
     }
 
@@ -125,6 +141,36 @@ class RouteTest {
         assertThat(slower.timeMs() - slower.times()[1]).isEqualTo(80_000);
         assertThat(slower.junctions()).containsExactly(1);
         assertThat(route.capped(250).timeMs()).isEqualTo(100_000);
+    }
+
+    /** Abstand des Punkts von der Linie in Metern. */
+    private static double aside(double[] p, double[] a, double[] b) {
+        double narrow = Math.cos(Math.toRadians(a[1]));
+        double dx = (b[0] - a[0]) * narrow;
+        double dy = b[1] - a[1];
+        double x = (p[0] - a[0]) * narrow;
+        double y = p[1] - a[1];
+        double near = Math.min(1, Math.max(0, (x * dx + y * dy) / (dx * dx + dy * dy)));
+        return Math.hypot(x - near * dx, y - near * dy) * 111_195;
+    }
+
+    /** Anfahrten der Ehrenamtlichen und Verfolgungen behalten ihre Kreuzungen und trotzdem die Kurven. */
+    @Test
+    void anOutlineKeepsCurvesAndJunctions() {
+        int n = 300;
+        double[][] points = new double[n][];
+        long[] times = new long[n];
+        for (int i = 0; i < n; i++) {
+            // Zweimal rechtwinklig abbiegen.
+            double along = Math.min(i, 100) + Math.max(0, i - 200);
+            double across = Math.max(0, Math.min(i - 100, 100));
+            points[i] = new double[] {11 + along * 0.0001, 50 + across * 0.0001};
+            times[i] = i * 1000L;
+        }
+        Route outline = new Route(3000, times[n - 1], points, times, new int[] {50, 150, 250}, false).outline(8);
+        assertThat(Arrays.asList(outline.points())).hasSize(7).contains(points[0], points[100], points[200], points[n - 1]);
+        assertThat(Arrays.stream(outline.junctions()).mapToObj(j -> outline.points()[j])).containsExactly(points[50], points[150], points[250]);
+        assertThat(outline.deviation()).isLessThan(1);
     }
 
     @Test

@@ -20,9 +20,11 @@ import java.util.stream.IntStream;
  * @param emergency Fahrt mit Blaulicht und Horn
  * @param boost     so viel schneller macht ein Booster diese Fahrt, 1 ohne
  * @param smooth    Anfahren und Bremsen stecken schon in den Zeiten, siehe {@link Motion}. Der Browser rechnet dann nichts mehr dazu
+ * @param deviation so viele Meter liegt eine vereinfachte Strecke höchstens neben der echten, siehe {@link #simplified}. Ist das auf der
+ *                  Karte zu sehen, holt sich der Browser die genaue
  */
 public record Route(double distance, long timeMs, double[][] points, long[] times, int[] junctions,
-                    boolean emergency, double boost, boolean smooth) {
+                    boolean emergency, double boost, boolean smooth, double deviation) {
 
     private static final double EARTH_RADIUS = 6_371_000;
     /** So viel Zeit verliert eine Blaulichtfahrt zwischen zwei Kreuzungen höchstens durch das Bremsen, wie {@code MAX_LOSS} in {@code lib/route.ts}. */
@@ -45,6 +47,10 @@ public record Route(double distance, long timeMs, double[][] points, long[] time
 
     public Route(double distance, long timeMs, double[][] points, long[] times, int[] junctions, boolean emergency) {
         this(distance, timeMs, points, times, junctions, emergency, 1, false);
+    }
+
+    public Route(double distance, long timeMs, double[][] points, long[] times, int[] junctions, boolean emergency, double boost, boolean smooth) {
+        this(distance, timeMs, points, times, junctions, emergency, boost, smooth, 0);
     }
 
     /** Luftlinie für Luftfahrzeuge. */
@@ -168,22 +174,31 @@ public record Route(double distance, long timeMs, double[][] points, long[] time
      * brauchen kaum welche, Kurven viele. Halte und Tempowechsel zählen mit, aber weniger.
      */
     public Route simplified(int max) {
-        if (points.length <= max) {
-            return this;
-        }
+        return points.length <= max ? this : shaped(max, Set.of());
+    }
+
+    /** Wie {@link #simplified}, die Stützpunkte {@code fixed} bleiben auf jeden Fall. */
+    private Route shaped(int max, Set<Integer> fixed) {
         PriorityQueue<Gap> gaps = new PriorityQueue<>(Comparator.comparingDouble(Gap::error).reversed());
-        TreeSet<Integer> kept = new TreeSet<>(List.of(0, points.length - 1));
-        gaps.add(gap(0, points.length - 1));
+        TreeSet<Integer> kept = new TreeSet<>(fixed);
+        kept.addAll(List.of(0, points.length - 1));
+        int from = 0;
+        for (int to : kept.tailSet(1)) {
+            gaps.add(gap(from, to));
+            from = to;
+        }
         while (kept.size() < max && !gaps.isEmpty()) {
-            Gap worst = gaps.poll();
-            if (worst.error < FINE_METERS) {
+            if (gaps.peek().error < FINE_METERS) {
                 break;
             }
+            Gap worst = gaps.poll();
             kept.add(worst.at);
             gaps.add(gap(worst.from, worst.at));
             gaps.add(gap(worst.at, worst.to));
         }
-        return only(kept, Arrays.stream(junctions).filter(kept::contains).boxed().collect(Collectors.toSet()));
+        Route result = only(kept, Arrays.stream(junctions).filter(kept::contains).boxed().collect(Collectors.toSet()));
+        double off = gaps.isEmpty() ? 0 : gaps.peek().error;
+        return new Route(distance, timeMs, result.points, result.times, result.junctions, emergency, boost, smooth, deviation + off);
     }
 
     /** Abschnitt ohne Stützpunkte dazwischen. {@code at} liegt am weitesten daneben. */
@@ -212,20 +227,17 @@ public record Route(double distance, long timeMs, double[][] points, long[] time
         return new Gap(from, to, at, most * Math.toRadians(EARTH_RADIUS));
     }
 
-    /** Höchstens {@code max} Stützpunkte, die Hälfte davon für Kreuzungen. Anfang und Ende bleiben. */
+    /** Höchstens {@code max} Stützpunkte, davon bis zur Hälfte für Kreuzungen und der Rest für die Kurven. Anfang und Ende bleiben. */
     public Route outline(int max) {
-        TreeSet<Integer> kept = new TreeSet<>();
-        int even = Math.min(points.length, max - Math.min(junctions.length, max / 2));
-        for (int i = 0; i < even; i++) {
-            kept.add((int) Math.round((double) i * (points.length - 1) / Math.max(1, even - 1)));
+        if (points.length <= max) {
+            return this;
         }
         int crossings = Math.min(junctions.length, max / 2);
         TreeSet<Integer> corners = new TreeSet<>();
         for (int i = 0; i < crossings; i++) {
             corners.add(junctions[i * junctions.length / crossings]);
         }
-        kept.addAll(corners);
-        return only(kept, corners);
+        return shaped(max, corners);
     }
 
     private Route only(Set<Integer> kept, Set<Integer> corners) {

@@ -336,6 +336,34 @@ public class VehicleRepository {
                 .param("user", userId).query(this::map).list();
     }
 
+    /** Genaue Strecke eines Fahrzeugs, gültig für diese Version. */
+    public record Way(long id, long version, Route route) {
+    }
+
+    /**
+     * Genaue Strecken der Fahrzeuge, die dieser Spieler auf der Karte sieht. Andere fehlen in der Antwort.
+     *
+     * @param allianceMap auch die der anderen Mitglieder außerhalb gemeinsamer Einsätze
+     */
+    public List<Way> ways(long userId, Collection<Long> ids, boolean allianceMap) {
+        return ids.isEmpty() ? List.of() : db.sql("SELECT id, version, route_json FROM vehicles WHERE id IN (:ids) AND route_json IS NOT NULL AND (user_id = :user "
+                        + "OR current_mission_id IN (SELECT m.id FROM missions m WHERE m.state = 'OPEN' AND (m.global OR m.alliance_id = "
+                        + "(SELECT a.alliance_id FROM alliance_members a WHERE a.user_id = :user))) "
+                        + "OR (:map AND user_id IN (SELECT m.user_id FROM alliance_members me JOIN alliance_members m ON m.alliance_id = me.alliance_id "
+                        + "WHERE me.user_id = :user)))")
+                .param("ids", ids).param("user", userId).param("map", allianceMap).query(this::way).list();
+    }
+
+    /** Wie {@link #ways(long, Collection, boolean)} für das Team, ohne Rücksicht darauf, wem die Fahrzeuge gehören. */
+    public List<Way> ways(Collection<Long> ids) {
+        return ids.isEmpty() ? List.of() : db.sql("SELECT id, version, route_json FROM vehicles WHERE id IN (:ids) AND route_json IS NOT NULL")
+                .param("ids", ids).query(this::way).list();
+    }
+
+    private Way way(ResultSet rs, int row) throws SQLException {
+        return new Way(rs.getLong("id"), rs.getLong("version"), json.read(rs.getString("route_json"), Route.class));
+    }
+
     /** Mitglieder des Verbunds, für den dieser Einsatz freigegeben ist, ohne den Besitzer des Fahrzeugs. */
     public List<Long> comradesAt(long missionId, long ownerId) {
         return db.sql("SELECT a.user_id FROM missions m JOIN alliance_members a ON a.alliance_id = m.alliance_id "

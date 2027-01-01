@@ -62,6 +62,21 @@ class AdminLiveTest extends AdminFixtures {
         });
     }
 
+    /** In der Lagekarte liegen auch die Fahrzeuge fremder Spieler aus der Nähe auf der Straße. */
+    @Test
+    void theTeamGetsExactRoutes() {
+        Client player = settled();
+        long vehicle = vehicle(player, home(player));
+        travelMillis = 60_000;
+        ok(player.alarm(mission(player, 30, 100), vehicle));
+        String path = ADMIN + "/live/routes?ids=" + vehicle;
+        JsonNode ways = admin(Role.ADMIN).get(path).body();
+        assertThat(ways).hasSize(1);
+        assertThat(ways.at("/0/id").asLong()).isEqualTo(vehicle);
+        assertThat(ways.at("/0/route/points").size()).isGreaterThan(1);
+        assertThat(player.get(path).status()).isIn(403, 404);
+    }
+
     @Test
     void templateMissionReachesThePlayerWithBonus() {
         Client admin = admin(Role.ADMIN);

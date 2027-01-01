@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.149.1
+
+Fahrzeuge bleiben auch dann auf der Straße, wenn Hunderte gleichzeitig unterwegs sind.
+
+Stand 2027-01-01.
+
+### Für Spieler
+
+- **Keine abgeschnittenen Kurven mehr:** Waren sehr viele Fahrzeuge gleichzeitig unterwegs, zum Beispiel bei einer Großlage, kamen ihre Strecken stark vereinfacht auf deiner Karte an. Dann fuhren sie in langen Geraden quer über Felder und neben der Autobahn her. Jetzt holt sich die Karte für jedes Fahrzeug, das du aus der Nähe siehst, die genaue Strecke. Die Fahrzeuge und die rote Linie folgen wieder jeder Kurve, auch bei den Fahrzeugen deines Verbunds
+- **Ehrenamtliche und flüchtende Wagen:** Auch der Weg der Einsatzkräfte zu deiner Wache und der Weg bei einer Verfolgungsfahrt folgen den Straßen genauer. Bei den Ehrenamtlichen gilt das für neu gebaute Wachen
+- **Karte zeichnet nur, was du siehst:** Wachen, Krankenhäuser und Schulen außerhalb des Bildes liegen nicht mehr auf der Karte und erscheinen, sobald du dorthin schiebst. Mit vielen Wachen, deinen eigenen und denen des Verbunds, lässt sich die Karte dadurch leichter bewegen. Für Fahrzeuge galt das schon vorher
+
+### Für das Team
+
+- **Live-Leitstand:** Auch auf der Lagekarte im Admin-Bereich fahren die Fahrzeuge aus der Nähe genau auf der Straße
+
 ## 0.149.0
 
 Auf Discord gibt es jetzt für jedes einzelne Recht eine eigene Rolle.

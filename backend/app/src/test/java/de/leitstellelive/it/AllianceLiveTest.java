@@ -277,8 +277,44 @@ class AllianceLiveTest extends AllianceFixtures {
                 });
                 assertThat(column).hasSize(200).allSatisfy(v -> assertThat(v.at("/route/points").size()).isBetween(100, 300));
                 assertThat(column).allSatisfy(v -> assertThat(v.at("/route/points/" + (v.at("/route/points").size() - 1) + "/0").asDouble()).isEqualTo(11.999));
+                assertThat(column).as("so weit neben der Straße").allSatisfy(v -> assertThat(v.at("/route/deviation").asDouble()).isBetween(5.0, 2000.0));
             }
         }
+
+        // Aus der Nähe holt sich die Karte die genauen Strecken. Die sehen nur die, die auch das Fahrzeug sehen.
+        List<Long> column = db.sql("SELECT id FROM vehicles WHERE user_id = :id AND callsign LIKE 'Kolonne%' ORDER BY id LIMIT 26").param("id", a.get(0).id).query(Long.class).list();
+        String few = ids(column.subList(0, 25));
+        for (Client player : a) {
+            JsonNode ways = ways(player, few);
+            assertThat(ways).hasSize(25).allSatisfy(w -> {
+                assertThat(w.at("/route/points").size()).isEqualTo(2000);
+                assertThat(w.at("/route/deviation").asDouble()).isZero();
+                assertThat(w.has("version")).isTrue();
+            });
+        }
+        assertThat(ways(settled(), few)).isEmpty();
+        assertThat(a.get(0).get("/api/v1/routes?ids=" + ids(column)).status()).isEqualTo(400);
+        settings.set("feature.allianceMap", false);
+        try {
+            assertThat(ways(a.get(0), few)).hasSize(25);
+            assertThat(ways(a.get(1), few)).as("ohne gemeinsame Karte").isEmpty();
+            long shared = mission(a.get(0), 30, 100);
+            db.sql("UPDATE missions SET alliance_id = (SELECT alliance_id FROM alliance_members WHERE user_id = :user) WHERE id = :id").param("user", a.get(0).id).param("id", shared).update();
+            db.sql("UPDATE vehicles SET current_mission_id = :mission WHERE id = :id").param("mission", shared).param("id", column.get(0)).update();
+            assertThat(ways(a.get(1), few).findValuesAsText("id")).as("beim gemeinsamen Einsatz").containsExactly(column.get(0).toString());
+        } finally {
+            settings.set("feature.allianceMap", true);
+        }
+    }
+
+    private JsonNode ways(Client client, String ids) {
+        Response response = client.get("/api/v1/routes?ids=" + ids);
+        ok(response);
+        return response.body();
+    }
+
+    private static String ids(List<Long> ids) {
+        return ids.stream().map(String::valueOf).collect(java.util.stream.Collectors.joining(","));
     }
 
     @Test

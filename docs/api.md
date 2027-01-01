@@ -283,6 +283,8 @@ Vollständiger Zustand für Start und Wiederverbindung.
 
 Laden sehr viele Spieler gleichzeitig, wartet die Abfrage bis zu 20 Sekunden und endet danach mit `503`. Der Client fragt nach
 einer Pause noch einmal. Sind sehr viele Fahrzeuge unterwegs, haben ihre Strecken weniger Stützpunkte als in `vehicle.updated`.
+`route.deviation` sagt dann, wie viele Meter die grobe Strecke höchstens neben der echten liegt. Die genaue gibt es mit
+[GET /api/v1/routes](#get-apiv1routes).
 
 `radio` enthält die letzten 50 Funkmeldungen und alle offenen Sprechwünsche, ohne erledigte (`handled`).
 Meldungen werden nach einem Tag gelöscht, offene Sprechwünsche bleiben. `missions` enthält nur offene
@@ -555,6 +557,14 @@ steckt.
 
 Eine Meldung mit `status: 5` und `handled: false` ist ein offener Sprechwunsch (siehe
 [Transport](#transport-sprechwunsch)). Meldungen ab der Abfahrt zum Transportziel haben keine `missionId`.
+
+### GET /api/v1/routes
+
+`?ids=1,2,3`, höchstens 25 Fahrzeuge. Antwort: `[ { "id", "version", "route" } ]` mit den Strecken, wie der Server sie gespeichert hat.
+Es gibt nur Strecken von Fahrzeugen, die der Spieler auf der Karte sieht: eigene, die in freigegebenen Einsätzen und Großlagen und bei
+eingeschalteter Verbundskarte alle fahrenden des Verbunds. Andere und stehende Fahrzeuge fehlen in der Antwort ohne Fehler.
+
+Die Karte fragt damit nach allem, was im Bild ist und dessen `deviation` beim aktuellen Zoom zu sehen wäre.
 
 ### GET /api/v1/world
 
@@ -2289,6 +2299,7 @@ zählt die Spieler je Rang.
 | Aufruf | Recht | Wirkung |
 |---|---|---|
 | `GET /live` | `LIVE_VIEW` | `{ "serverTime", "missions", "vehicles" }`, Objekte wie auf [`/topic/admin`](websocket.md#topicadmin) |
+| `GET /live/routes?ids=1,2` | `LIVE_VIEW` | genaue Strecken für höchstens 25 Fahrzeuge, wie [GET /api/v1/routes](#get-apiv1routes), auch fremde |
 | `GET /deployments` | `LIVE_VIEW` | 50 Aufträge (geplante zuerst): `id`, `title`, `target` (Name des Spielers oder Verbunds), `createdBy`, `runAt`, `state` (`PLANNED`, `STARTED`, `CANCELLED`, `FAILED`), `error`, `request`, `items`, `done`, `failed` |
 | `POST /deployments` | `LIVE_CREATE` | Einsätze erzeugen oder planen, Antwort `{ "id", "recipients" }`. Mit `staging` oder `stagingId` ist auch `LIVE_STAGING` nötig |
 | `DELETE /deployments/{id}` | `LIVE_CREATE` | geplanten Auftrag absagen, sonst 409 |
