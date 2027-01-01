@@ -1167,6 +1167,8 @@ export interface DiscordOptions {
     filter: string; afkMinutes: number; botName: string; botText: string; activity: string
     /** Eigenschaften im Serverprofil, je Emoji, Leerzeichen und Text. */
     traits: string[]; emojis: boolean; stickers: boolean
+    /** Der Bot schreibt die Emojis des Servers statt der normalen. */
+    icons: boolean
   }
   link: { on: boolean; required: boolean; mirror: boolean; text: string }
   join: { on: boolean; text: string; dm: boolean; dmText: string; leave: boolean; leaveText: string }
@@ -1243,6 +1245,8 @@ export interface DiscordCodes {
 /** Mitglieder nach einem Angriff zurückholen. */
 export interface DiscordArtProgress { on: boolean; done: number; all: number; missing: number; full: boolean }
 /** Emojis, Sticker und Serverprofil, `notes` nennt, was zuletzt geschah. */
+/** gone: war auf dem Server und wurde dort gelöscht, replaces: normale Emojis, an deren Stelle der Bot es schreibt. */
+export interface DiscordEmoji { name: string; file: string; moving: boolean; there: boolean; gone: boolean; replaces: string[] }
 export interface DiscordArt { emojis: DiscordArtProgress; stickers: DiscordArtProgress; working: boolean; checkedAt?: string; notes: string[] }
 export interface DiscordRestore {
   /** Das Spiel fragt beim Verknüpfen nach der Erlaubnis. */

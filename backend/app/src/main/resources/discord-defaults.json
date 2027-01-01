@@ -109,7 +109,8 @@
     "activity": "den Funk",
     "traits": ["🚒 Blaulicht-Browserspiel", "🗺️ Echte Straßen", "🤝 Gemeinsam im Verbund", "🎁 Exklusive Wochencodes", "💬 Aktive Community"],
     "emojis": true,
-    "stickers": true
+    "stickers": true,
+    "icons": true
   },
   "link": {
     "on": true,

@@ -142,6 +142,7 @@ class DiscordAlliances {
 
     private final JdbcClient db;
     private final DiscordSettings settings;
+    private final DiscordIcons icons;
     private final DiscordLinks links;
     private final AllianceImages images;
     private final AllianceService alliances;
@@ -165,7 +166,7 @@ class DiscordAlliances {
     private final Map<Long, String> reasons = new ConcurrentHashMap<>();
     private volatile String crowded;
 
-    DiscordAlliances(JdbcClient db, DiscordSettings settings, DiscordLinks links, AllianceImages images, AllianceService alliances,
+    DiscordAlliances(JdbcClient db, DiscordSettings settings, DiscordIcons icons, DiscordLinks links, AllianceImages images, AllianceService alliances,
                      Memberships memberships, GameAddress address, AllianceEventStore allianceEvents, DiscordAllianceRanks ranks, DiscordBase base, AllianceBoard boards) {
         this.boards = boards;
         this.base = base;
@@ -173,6 +174,7 @@ class DiscordAlliances {
         this.allianceEvents = allianceEvents;
         this.db = db;
         this.settings = settings;
+        this.icons = icons;
         this.links = links;
         this.images = images;
         this.alliances = alliances;
@@ -989,7 +991,8 @@ class DiscordAlliances {
 
     /** Schickt die Nachricht oder ändert die vorhandene, sobald sich {@code state} ändert. */
     private void show(TextChannel channel, long alliance, String key, String state, Duration pause, Supplier<MessageCreateData> content) {
-        String print = print(state);
+        // Der Vergleich in news() kennt nur den Text.
+        String print = print(key.startsWith(NEWS) ? state : state + icons.mark(channel.getGuild()));
         Part part = part(alliance, key).orElse(null);
         if (part != null && (part.shown.equals(print) || part.at.plus(pause).isAfter(Instant.now())) || budget-- <= 0) {
             return;

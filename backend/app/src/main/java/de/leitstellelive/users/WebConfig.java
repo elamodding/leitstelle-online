@@ -23,7 +23,8 @@ class WebConfig implements WebMvcConfigurer {
     /**
      * Bilder und Töne zählen getrennt: Mit einem großen Grafikpack lädt die Karte weit über hundert auf einmal. Der Browser behält sie danach.
      */
-    private static final Pattern IMAGE = Pattern.compile("/api/v1/(icons/.*|[a-z-]+/(images|files)/[0-9a-f-]+|[a-z]+-images/[0-9a-f-]+)");
+    private static final Pattern IMAGE = Pattern.compile("/api/v1/(icons/.*|[a-z-]+/(images|files)/[0-9a-f-]+|[a-z]+-images/[0-9a-f-]+"
+            + "|admin/discord/art/emojis/[\\w.]+)");
 
     /** Die Karte holt sich laufend genaue Strecken nach, in ihrem eigenen Takt von höchstens 50 in zehn Sekunden je Fenster. */
     private static final Pattern ROUTES = Pattern.compile("/api/v1/(admin/(live|players/\\d+)/)?routes");

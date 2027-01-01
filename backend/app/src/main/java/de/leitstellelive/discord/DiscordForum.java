@@ -81,6 +81,13 @@ public class DiscordForum {
         }
     }
 
+    /** Diese Nachricht kennt Discord nicht mehr. */
+    static final class UnknownMessage extends RuntimeException {
+        UnknownMessage() {
+            super("Die Nachricht gibt es auf Discord nicht mehr.", null, false, false);
+        }
+    }
+
     /** Ruft Discord ohne die Bibliothek auf, etwa für archivierte Beiträge, die sie nicht kennt. Wirft {@link UnknownChannel}, wenn es den Kanal nicht mehr gibt. */
     interface Wire {
 

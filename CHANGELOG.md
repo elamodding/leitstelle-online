@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.150.0
+
+Unser Discord bekommt 250 weitere Emojis und 30 weitere Sticker, und der Bot schreibt seine Nachrichten jetzt mit den eigenen Emojis.
+
+Stand 2027-01-01.
+
+### Für Spieler
+
+- **250 weitere Emojis auf Discord:** 200 davon bewegen sich: Einsatzfahrzeuge mit Blaulicht, der Feuerwehrhund beim Klatschen, Tanzen und Weinen, die Abzeichen der Organisationen, der Status 1 bis 8 und kurze Wörter wie „Moin“, „Danke“ und „Tatütata“. Dazu kommen 50 feste, zum Beispiel Ticket, Schild, Kalender und Kompass. Zusammen sind es jetzt 500, mehr passen auf keinen Discord-Server. Die bewegten kannst du wie überall auf Discord nur mit Nitro selbst verschicken. Discord nimmt so viele nur nach und nach an, deshalb werden es in den ersten Stunden laufend mehr
+- **30 weitere Sticker:** Neu sind unter anderem „Willkommen“, „Guten Morgen“, „Mahlzeit“, „Bis später“, „Feuer aus“, „Katze gerettet“ und „Level up“, dazu Sticker für Geburtstag, Weihnachten, Neujahr, Ostern und Halloween
+- **Der Bot schreibt mit unseren Emojis:** In den Nachrichten des Bots stehen jetzt die Emojis unseres Servers statt der normalen, in Überschriften, Listen und auf den Knöpfen. Ein neues Ticket, ein Gewinnspiel oder die Verbundübersicht sehen damit nach Leitstelle-Live aus. Auch die festen Nachrichten wie Regeln und Willkommen stellt der Bot um
+
+### Für das Team
+
+- **Übersicht aller Emojis:** Im Admin-Bereich bei Discord unter „Aussehen“ seht ihr alle 500 Emojis mit Bild und Namen, feste und bewegte getrennt. Dabei steht, welche schon auf dem Server sind, welche noch fehlen und welches normale Emoji sie in den Nachrichten des Bots ersetzen. Ihr könnt nach dem Namen suchen und nur die fehlenden anzeigen
+- **Abschalten:** Sollen die Nachrichten des Bots wieder normale Emojis haben, nehmt ihr dort den Haken bei „In den Nachrichten des Bots stehen diese Emojis statt der normalen“ weg. Fehlt ein Emoji auf dem Server, nimmt der Bot an dieser Stelle von selbst das normale
+
 ## 0.149.1
 
 Fahrzeuge bleiben auch dann auf der Straße, wenn Hunderte gleichzeitig unterwegs sind.

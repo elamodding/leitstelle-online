@@ -307,8 +307,8 @@ class DiscordMirror {
     private void hideTech(TextChannel channel) {
         long self = channel.getJDA().getSelfUser().getIdLong();
         channel.getIterableHistory().stream().filter(m -> m.getAuthor().getIdLong() == self
-                        && m.getEmbeds().stream().anyMatch(e -> TECH_TITLE.equals(e.getTitle()))).toList()
-                .forEach(m -> m.editMessageEmbeds(m.getEmbeds().stream().filter(e -> !TECH_TITLE.equals(e.getTitle())).toList()).complete());
+                        && m.getEmbeds().stream().anyMatch(e -> TECH_TITLE.equals(DiscordIcons.plain(e.getTitle())))).toList()
+                .forEach(m -> m.editMessageEmbeds(m.getEmbeds().stream().filter(e -> !TECH_TITLE.equals(DiscordIcons.plain(e.getTitle()))).toList()).complete());
     }
 
     private void forward(TextChannel channel, long ticket, Post post) {
