@@ -852,10 +852,13 @@ class DiscordTest extends AdminFixtures {
 
         // Was schon lange in den Kanälen steht, wechselt von selbst. Eine von Hand gelöschte Nachricht hält das nicht auf.
         discord.messages.get(discord.channel("regeln").get("id").asText()).clear();
+        // Ein Titelbild steht bei Discord nicht mehr unter den Anhängen, sobald die Nachricht es zeigt.
+        ((ObjectNode) posts("rollen").get(0).get("embeds").get(0)).putObject("image").put("url", "https://cdn.discordapp.com/attachments/12/34/rollen.png?ex=6a");
         paint();
         eventually().until(() -> db.sql("SELECT count(*) FROM discord_objects WHERE key = 'icons'").query(Long.class).single() == 1);
         String ticket = discord.emojis.stream().filter(e -> e.get("name").asText().equals("a_ticket")).findFirst().orElseThrow().get("id").asText();
         assertThat(written("willkommen")).contains("{\"name\":\"a_ticket\",\"id\":\"" + ticket + "\",\"animated\":true}").doesNotContain("🎫");
+        assertThat(posts("rollen").get(0).toString()).contains("attachment://rollen.png").doesNotContain("cdn.discordapp.com/attachments");
         assertThat(discord.channel("willkommen").get("name").asText()).contains("👋");
         list = owner.get(PATH + "/art/emojis").body();
         assertThat(list).allMatch(e -> e.get("there").asBoolean());

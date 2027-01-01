@@ -4,7 +4,7 @@
 
 Unser Discord bekommt 250 weitere Emojis und 30 weitere Sticker, und der Bot schreibt seine Nachrichten jetzt mit den eigenen Emojis.
 
-Stand 2027-01-01.
+Stand 2027-01-02.
 
 ### Für Spieler
 

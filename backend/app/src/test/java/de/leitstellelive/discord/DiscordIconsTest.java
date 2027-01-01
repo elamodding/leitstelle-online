@@ -31,6 +31,9 @@ class DiscordIconsTest {
             🎫 Ticket                | 🎫 Ticket
             ❤️‍🔥 zusammengesetzt       | ❤️‍🔥 zusammengesetzt
             `🔗` bleibt              | `🔗` bleibt
+            🔗🏻 getönt 🔗            | 🔗🏻 getönt <:link:1>
+            https://a.de/🔗?b=🔗 🔗  | https://a.de/🔗?b=🔗 <:link:1>
+            [Hier](https://a.de/🔗)  | [Hier](https://a.de/🔗)
             <:link:77> 🔗            | <:link:77> <:link:1>
             **[🚨 Zum Spiel](https://a.de)** | **<a:a_blaulicht:1> [Zum Spiel](https://a.de)**
             [🔗](https://a.de)       | [🔗](https://a.de)

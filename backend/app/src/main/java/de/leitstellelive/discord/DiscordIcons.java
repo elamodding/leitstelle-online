@@ -56,10 +56,11 @@ class DiscordIcons implements Interceptor {
     private static final String MARK = "icons";
     private static final Pattern CUSTOM = Pattern.compile("<a?:(\\w+):\\d+>");
     /**
-     * Codeblöcke und fertige Emojis bleiben, aus Linktexten wandert das Emoji davor, denn dort zeigt Discord keine eigenen. Mit „\“ davor ist es
+     * Codeblöcke, Adressen und fertige Emojis bleiben, aus Linktexten wandert das Emoji davor, denn dort zeigt Discord keine eigenen. Mit „\“ davor ist es
      * kein Link, sondern der Text eines Spielers.
      */
-    private static final Pattern FINE = Pattern.compile("(?s)```.*?```|`[^`\n]+`|<a?:\\w+:\\d+>|(?<!\\\\)\\[([^\\]\n]*)\\](?=\\(<?https?://)");
+    private static final Pattern FINE = Pattern.compile("(?s)```.*?```|`[^`\n]+`|<a?:\\w+:\\d+>|(?<!\\\\)\\[([^\\]\n]*)\\](?=\\(<?https?://)|https?://[^\\s<>)]+");
+    private static final Pattern UPLOAD = Pattern.compile("/attachments/\\d+/\\d+/([^/?]+)");
     private static final Pattern EMOJI;
     private static final Pattern PATHS = Pattern.compile("/(channels/\\d+/(messages|threads)|interactions/\\d+/[^/]+/callback|webhooks/\\d+/).*");
     private static final int MODAL = 9;
@@ -79,9 +80,9 @@ class DiscordIcons implements Interceptor {
                 "🏁 zielflagge", "⚙ a_zahnrad zahnrad", "🔧 zahnrad", "🔨 hammer", "😀 hund_lach", "🎨 palette", "🧩 puzzle", "⬆ a_level_up level_up", "🏢 buero",
                 "🖥 computer", "⌨ computer", "👍 daumen_hoch", "👎 daumen_runter", "➕ plus", "💤 a_hund_schlaeft hund_schlaf", "❤ a_herz herz_rot", "🐞 a_kaefer kaefer",
                 "☕ a_hund_kaffee hund_kaffee", "🆘 hilfe");
-        // Teile eines zusammengesetzten Emojis bleiben, sonst zerfiele es.
+        // Teile eines zusammengesetzten Emojis und solche mit Hautton bleiben, sonst zerfielen sie.
         EMOJI = Pattern.compile("(?<!\u200D)(" + NAMES.keySet().stream().map(Pattern::quote).collect(Collectors.joining("|"))
-                + ")\uFE0F?(?![\u200D\uFE0F\u20E3]|\uD83C[\uDFFB-\uDFFF])");
+                + ")\uFE0F?(?![\u200D\uFE0F\u20E3\\x{1F3FB}-\\x{1F3FF}])");
     }
 
     private final DiscordSettings settings;
@@ -199,11 +200,10 @@ class DiscordIcons implements Interceptor {
         }
         // Mit der Adresse statt dem Namen hinge Discord das Titelbild ein zweites Mal an.
         for (JsonNode embed : then.get("embeds")) {
-            String url = embed.at("/image/url").asText();
-            for (JsonNode file : message.path("attachments")) {
-                if (!url.isEmpty() && url.split("\\?")[0].equals(file.path("url").asText().split("\\?")[0])) {
-                    ((ObjectNode) embed).putObject("image").put("url", "attachment://" + file.path("filename").asText());
-                }
+            // Unter den Anhängen steht es nicht mehr, sobald es in der Nachricht gezeigt wird.
+            Matcher upload = UPLOAD.matcher(embed.at("/image/url").asText());
+            if (upload.find()) {
+                ((ObjectNode) embed).putObject("image").put("url", "attachment://" + upload.group(1));
             }
         }
         wire.call("PATCH", path, mapper.convertValue(then, new TypeReference<Map<String, Object>>() {
