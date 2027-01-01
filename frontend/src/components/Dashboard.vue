@@ -32,6 +32,7 @@ import ChatPanel from './ChatPanel.vue'
 import CheerCard from './CheerCard.vue'
 import DeviceAsk from './DeviceAsk.vue'
 import DiscordAsk from './DiscordAsk.vue'
+import DiscordRestoreAsk from './DiscordRestoreAsk.vue'
 import EventDialog from './EventDialog.vue'
 import GraphicsDialog from './GraphicsDialog.vue'
 import SoundsDialog from './SoundsDialog.vue'
@@ -191,7 +192,7 @@ watch([() => setup.value || game.me?.settings.tutorial || game.me?.practice || g
 }, { immediate: true })
 
 /** Höchstens eine Frage je Öffnen der Seite: nach technischen Daten, einem Creator-Code oder Discord. Ob und wie oft, zählt der Server. */
-const question = ref<{ kind: 'deviceAsk'; team: boolean } | { kind: 'creatorAsk' | 'discordAsk' }>()
+const question = ref<{ kind: 'deviceAsk'; team: boolean } | { kind: 'creatorAsk' | 'discordAsk' | 'discordRestoreAsk' }>()
 async function askDevice(onlyTeam = false) {
   const reply = game.has('deviceData') ? await api.askDevice(onlyTeam).catch(() => undefined) : undefined
   return reply?.ask ? { kind: 'deviceAsk' as const, team: reply.team } : undefined
@@ -200,7 +201,8 @@ async function nextQuestion() {
   const device = await askDevice()
   if (device) return device
   if (game.config?.creatorCodes && (await api.askCreator().catch(() => undefined))?.ask) return { kind: 'creatorAsk' as const }
-  return (await api.askDiscord().catch(() => undefined))?.ask ? { kind: 'discordAsk' as const } : undefined
+  const discord = await api.askDiscord().catch(() => undefined)
+  return discord?.ask ? { kind: 'discordAsk' as const } : discord?.restore ? { kind: 'discordRestoreAsk' as const } : undefined
 }
 /** Fragt nacheinander, damit keine Antwort eine andere verdrängt. */
 let asking = false
@@ -395,6 +397,7 @@ const badges = computed<Partial<Record<string, number>>>(() => ({
     <CreatorDialog v-else-if="game.dialog?.kind === 'creator'" @close="game.dialog = null" />
     <SocialDialog v-else-if="game.dialog?.kind === 'social'" @close="game.dialog = null" />
     <DiscordAsk v-else-if="game.dialog?.kind === 'discordAsk'" @close="game.dialog = null" />
+    <DiscordRestoreAsk v-else-if="game.dialog?.kind === 'discordRestoreAsk'" @close="game.dialog = null" />
     <DeviceAsk v-else-if="game.dialog?.kind === 'deviceAsk'" :team="game.dialog.team" @close="game.dialog = null" />
     <CreatorAsk v-else-if="game.dialog?.kind === 'creatorAsk'" @close="game.dialog = null" />
     <MissionBoardDialog v-else-if="game.dialog?.kind === 'missionBoard'" :id="game.dialog.id" :key="game.dialog.id" @close="game.dialog?.kind === 'missionBoard' && (game.dialog = null)" />

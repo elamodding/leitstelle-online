@@ -14,6 +14,7 @@ import DiscordLook from './discord/DiscordLook.vue'
 import DiscordMembers from './discord/DiscordMembers.vue'
 import DiscordPortal from './discord/DiscordPortal.vue'
 import DiscordQuestions from './discord/DiscordQuestions.vue'
+import DiscordRestore from './discord/DiscordRestore.vue'
 import DiscordRights from './discord/DiscordRights.vue'
 import DiscordStructure from './discord/DiscordStructure.vue'
 import DiscordInstagram from './discord/DiscordInstagram.vue'
@@ -21,7 +22,7 @@ import DiscordTikTok from './discord/DiscordTikTok.vue'
 
 /** Verwaltung des Discord-Bots. Alle Einstellungen teilen sich ein Formular, die Unterseiten zeigen je einen Teil davon. */
 const PAGES = [
-  { key: 'bot', label: 'Bot und Aufbau' }, { key: 'portal', label: 'Überblick' }, { key: 'struktur', label: 'Kanäle und Texte' },
+  { key: 'bot', label: 'Bot und Aufbau' }, { key: 'portal', label: 'Überblick' }, { key: 'zurueck', label: 'Wiederherstellen' }, { key: 'struktur', label: 'Kanäle und Texte' },
   { key: 'rechte', label: 'Rollen und Rechte' }, { key: 'aussehen', label: 'Aussehen' }, { key: 'mitglieder', label: 'Verknüpfen und Begrüßen' },
   { key: 'leben', label: 'Leben und Spiele' }, { key: 'wochencode', label: 'Wochencode' }, { key: 'erinnerung', label: 'Erinnerung nach Pause' }, { key: 'fragen', label: 'Fragen-Kanal' }, { key: 'gewinne', label: 'Gewinnspiele' }, { key: 'tiktok', label: 'TikTok' }, { key: 'instagram', label: 'Instagram' }, { key: 'moderation', label: 'Moderation' },
 ] as const
@@ -36,7 +37,7 @@ const busy = ref(false)
 const bot = computed(() => state.value?.bot)
 const active = computed(() => bot.value !== undefined && bot.value.status !== 'OFF')
 const pages = computed(() => PAGES.filter((p) => !['portal', 'gewinne'].includes(p.key) || bot.value?.server))
-const editing = computed(() => page.value !== 'bot' && page.value !== 'portal' && page.value !== 'gewinne')
+const editing = computed(() => page.value !== 'bot' && page.value !== 'portal' && page.value !== 'zurueck' && page.value !== 'gewinne')
 const changed = computed(() => JSON.stringify(form.value) !== JSON.stringify(state.value?.options))
 let timer: ReturnType<typeof setTimeout> | undefined
 let closed = false
@@ -101,6 +102,7 @@ async function save() {
     <p v-if="changed && !editing" class="box" role="status">Du hast Änderungen noch nicht gespeichert. <button type="button" class="btn btn-small" :disabled="busy" @click="save">Speichern</button></p>
     <DiscordConnect v-if="page === 'bot'" :state="state" :active="active" :busy="busy" :changed="changed" :act="act" />
     <DiscordPortal v-else-if="page === 'portal'" :bot="bot" :names="state.options.roleNames" />
+    <DiscordRestore v-else-if="page === 'zurueck'" />
     <DiscordGiveaways v-else-if="page === 'gewinne'" />
     <form v-else class="settings" @submit.prevent="save">
       <DiscordStructure v-if="page === 'struktur'" v-model="form" />

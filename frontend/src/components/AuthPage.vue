@@ -4,6 +4,7 @@ import FormattedText from './FormattedText.vue'
 import LegalLinks from './LegalLinks.vue'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { forgetInvite, invitedBy, rewardText } from '@/creator'
+import { RESTORE_HINT } from '@/discordLink'
 import { externalWaits, PROVIDERS } from '@/externalLogin'
 import { useGame } from '@/game'
 import { api } from '@/lib/api'
@@ -134,6 +135,7 @@ onMounted(() => api.intro().then((r) => (intro.value = r.text)).catch(() => {}))
           <svg v-else viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M23 12.3c0-.8-.1-1.6-.2-2.3H12v4.4h6.2a5.3 5.3 0 0 1-2.3 3.5v2.9h3.7c2.200-2 3.4-5 3.4-8.5Z" /><path fill="#34A853" d="M12 23.5c3.100 0 5.7-1 7.6-2.8l-3.7-2.9c-1 .7-2.3 1.1-3.9 1.1-3 0-5.5-2-6.4-4.7H1.800v3A11.5 11.5 0 0 0 12 23.5Z" /><path fill="#FBBC05" d="M5.600 14.200a6.9 6.9 0 0 1 0-4.4v-3H1.800a11.5 11.5 0 0 0 0 10.3l3.8-2.9Z" /><path fill="#EA4335" d="M12 5.100c1.7 0 3.200.6 4.4 1.7l3.3-3.3A11.5 11.5 0 0 0 1.800 6.800l3.8 3C6.500 7.100 9 5.100 12 5.100Z" /></svg>
           {{ mode === 'login' ? 'Anmelden' : 'Registrieren' }} mit {{ PROVIDERS[p] }}
         </button>
+        <p v-if="game.config.discordRestore && game.config.logins.includes('DISCORD')" class="muted">Mit Discord: {{ RESTORE_HINT }}</p>
         <p class="or muted">oder mit {{ mode === 'login' ? 'Passwort' : 'E-Mail-Adresse' }}</p>
       </template>
       <p v-if="mode === 'name' && pending">{{ PROVIDERS[pending.provider] }} hat dich bestätigt. Wähle nur noch deinen Spielernamen.</p>

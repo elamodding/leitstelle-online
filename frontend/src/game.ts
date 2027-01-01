@@ -158,6 +158,7 @@ export type Dialog =
   | { kind: 'creatorAsk' }
   /** Erinnerung an das Verknüpfen mit Discord. */
   | { kind: 'discordAsk' }
+  | { kind: 'discordRestoreAsk' }
   /** Frage, ob das Spiel technische Daten der Geräte speichern darf. */
   /** `team`: Das Team fragt noch einmal. */
   | { kind: 'deviceAsk'; team?: boolean }

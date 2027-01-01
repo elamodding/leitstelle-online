@@ -159,7 +159,7 @@ public class HardReset implements ApplicationRunner {
                     // Impressum und Datenschutzerklärung bleiben: Die Website ist auch danach öffentlich.
                     // discord_alliances bleibt: Sonst wüsste der Bot nicht mehr, welche Bereiche er auf Discord wieder löschen muss.
                     clear("events", "newsletters WHERE source IS NULL OR source LIKE 'event:%' OR source LIKE 'update:%'", "ip_blocks", "game_settings WHERE key NOT LIKE 'legal.%'", "mail_settings", "login_settings", "discord_settings", "discord_instagram", "discord_objects", "discord_tickets",
-                            "discord_posts", "discord_links", "discord_link_codes", "discord_game_tickets", "discord_incidents",
+                            "discord_posts", "discord_links", "discord_departures", "discord_restores", "discord_link_codes", "discord_game_tickets", "discord_incidents",
                             "discord_members", "discord_rooms", "discord_quiz_answers", "discord_quiz", "discord_alarms",
                             "discord_tasks", "discord_absences", "discord_questions", "discord_giveaway_entries", "discord_giveaways", "weekly_codes", "creator_plan", "milestone_plan", "quest_plan", "medal_plan", "holiday_plans",
                             "radio_lines", "staff_ranks", "window_videos", "donation_paypal", "speech_settings", "speech_clips", "speech_usage");

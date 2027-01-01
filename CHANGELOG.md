@@ -14,6 +14,24 @@ Stand 2027-01-01.
 - **Auf der Karte zu sehen:** Klickst du den RTW an, zeigt die Karte seine Strecke und darauf den Treffpunkt. Im Fahrzeugfenster steht, wie lange es bis dahin noch dauert
 - **Wenn etwas dazwischenkommt:** Rufst du das NEF zurück, fällt das Rendezvous aus. Der RTW bleibt dann beim Patienten und meldet sich über Funk, bis ein neuer Notarzt unterwegs ist. Wartet an der Einsatzstelle noch jemand auf deinen einzigen Notarzt, bietet das Spiel kein Rendezvous an
 
+## 0.141.0
+
+Wird unser Discord-Server einmal zerstört oder müssen wir umziehen, kann der Bot dich jetzt auf den neuen Server holen, wenn du das erlaubst. Und wer den Server verlässt, ist dort auch nicht mehr verknüpft.
+
+Stand 2027-01-01.
+
+### Für Spieler
+
+- **Wir holen dich zurück:** Verknüpfst du dein Spielkonto über „Mit Discord verknüpfen“, fragt Discord jetzt zusätzlich, ob unser Bot dich einem Server hinzufügen darf. Das nutzen wir nur für unseren eigenen Server: Wird er angegriffen oder ziehen wir um, bist du auf dem neuen sofort wieder dabei, mit deinen Rollen und dem Bereich deines Verbunds
+- **Schon verknüpft?** Dann fragt dich das Spiel ein paar Mal danach, denn die Erlaubnis kannst nur du selbst geben. Ein Klick auf „Auf Discord erlauben“ genügt. Das geht auch jederzeit in den Einstellungen unter „Konto“ bei Discord
+- **Du entscheidest:** Die Erlaubnis ziehst du an derselben Stelle mit „Erlaubnis zurückziehen“ wieder zurück, deine Verknüpfung bleibt dabei bestehen. Mit einem Code verknüpfst du dich ganz ohne diese Frage. Auch beim Anmelden mit Discord erscheint sie, hast du die Erlaubnis aber zurückgezogen, bleibt es dabei
+- **Discord verlassen löst die Verknüpfung:** Gehst du von unserem Discord-Server, endet deine Verknüpfung nach 10 Minuten von selbst. Kommst du vorher zurück, passiert nichts. Später verknüpfst du dich einfach neu, die Credits dafür gibt es aber nur einmal. Dein Spielkonto und alles darin bleiben immer erhalten
+
+### Für das Team
+
+- **Mitglieder zurückholen:** Unter „Server und KI“ → „Discord“ → „Wiederherstellen“ steht, wie viele Mitglieder zugestimmt haben. Ein Knopf holt sie alle auf den gerade gewählten Server. Zur Sicherheit gibst du dessen Namen ein. Die Seite zeigt den Fortschritt und warum jemand nicht gekommen ist, und anhalten lässt es sich jederzeit. Das darf nur der Owner
+- **Schutz bei Angriffen:** Wird jemand hinausgeworfen oder gebannt, bleibt die Verknüpfung bestehen. Dasselbe gilt, wenn innerhalb einer Stunde 15 oder mehr Verknüpfte fehlen. So lassen sich auch nach einem Angriff alle zurückholen. Die Zahl und beide Funktionen stellst du unter „System“ → „Discord“ ein
+
 ## 0.140.0
 
 Fahrzeuge sammeln jetzt Kilometer, müssen ab und zu in die Werkstatt und bleiben ganz selten auch mal liegen. Dafür springen deine Reservefahrzeuge von selbst ein.

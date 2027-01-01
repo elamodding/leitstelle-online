@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-import { linkedText, useDiscordLink } from '@/discordLink'
+import { RESTORE_HINT, linkedText, useDiscordLink } from '@/discordLink'
 import { useGame } from '@/game'
 import { formatClock, formatNumber } from '@/lib/format'
 
 /** Verknüpft das Spielkonto mit Discord. Ohne eingerichteten Bot erscheint hier nichts. */
 const game = useGame()
 let waiting = false
-const { account, code, busy, request, login, unlink, remind } = useDiscordLink((now, before) => {
+const { account, code, busy, request, login, unlink, remind, withdraw } = useDiscordLink((now, before) => {
   if (!now.name || !waiting) return
   game.toast(linkedText(now, before), 'success')
   waiting = false
@@ -38,6 +38,11 @@ async function release() {
         <input type="checkbox" :checked="account.away" :disabled="busy" @change="remind(($event.target as HTMLInputElement).checked)" />
         <span>Schreib mir auf Discord, wenn ich {{ account.awayDays }} Tage nicht gespielt habe</span>
       </label>
+      <p v-if="account.restore === 'ALLOWED'">Wird unser Server zerstört oder zieht um, holt der Bot dich auf den neuen. <button type="button" class="link" :disabled="busy" @click="withdraw">Erlaubnis zurückziehen</button></p>
+      <template v-else-if="account.restore === 'ASK' && account.login">
+        <p>Darf der Bot dich auf den neuen Server holen, falls unserer zerstört wird oder umzieht?</p>
+        <div class="buttons"><button type="button" class="btn btn-small btn-primary" :disabled="busy" @click="login">Auf Discord erlauben</button></div>
+      </template>
       <p v-if="account.required" class="muted">Ohne Verknüpfung kannst du nicht spielen. Löse sie nur, wenn du ein anderes Discord-Konto verknüpfen willst.</p>
       <div class="buttons">
         <a v-if="account.invite" class="btn btn-small" :href="account.invite" target="_blank" rel="noopener noreferrer">Discord öffnen</a>
@@ -51,7 +56,7 @@ async function release() {
         <button type="button" class="btn btn-small btn-primary" :disabled="busy" @click="login">Mit Discord verknüpfen</button>
         <a v-if="account.invite" class="btn btn-small" :href="account.invite" target="_blank" rel="noopener noreferrer">Discord-Server beitreten</a>
       </div>
-      <p v-if="account.login" class="muted">Du bestätigst auf der Seite von Discord und kommst von selbst zurück. Oder nimm einen Code:</p>
+      <p v-if="account.login" class="muted">Du bestätigst auf der Seite von Discord und kommst von selbst zurück. <template v-if="account.restore === 'ASK'">{{ RESTORE_HINT }} </template>Oder nimm einen Code:</p>
       <p v-if="code" role="status">Gib auf Discord <code>/verknuepfen</code> ein und dazu diesen Code, er gilt bis {{ formatClock(code.expiresAt) }}:<strong class="code">{{ code.code }}</strong></p>
       <div class="buttons">
         <button type="button" class="btn btn-small" :disabled="busy" @click="hold">{{ code ? 'Neuer Code' : 'Code holen' }}</button>

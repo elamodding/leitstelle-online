@@ -8,6 +8,17 @@ Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 - **Last:** Für einen Vorschlag fragt der Server den Routing-Dienst bis zu 25-mal. Das geschieht nur, wenn jemand die Akte eines passenden Patienten öffnet
 - **Migration V205** läuft automatisch
 
+## 0.141.0
+
+- **Discord wiederherstellen:** Der Bot holt Mitglieder, die zugestimmt haben, auf Knopfdruck auf einen anderen Server. Dafür muss das Client-Secret hinterlegt sein. Im Entwicklerportal ist nichts zu ändern, die nötige Berechtigung `guilds.join` fragt das Spiel selbst an
+- **Nicht rückwirkend:** Wer schon verknüpft ist, muss einmal neu zustimmen. Das Spiel fragt diese Spieler höchstens dreimal, im Abstand von `discord.reminderDays`
+- **Immer derselbe Bot:** Die Zustimmungen gelten nur für diese Anwendung bei Discord. Den Token und das Client-Secret darfst du zurücksetzen, die Anwendung aber nicht löschen. Schütze dein eigenes Discord-Konto mit einem zweiten Faktor
+- **Verlassen löst die Verknüpfung:** Der Bot bemerkt das nur mit dem „Server Members Intent“ und nur, solange er läuft. Ohne das Recht „Audit-Log anzeigen“ kann er Rauswürfe nicht erkennen und löst dann nichts
+- **Abschalten:** `discord.restore` und `discord.unlinkOnLeave`, die Grenze für einen Angriff ist `discord.attackLeaves` (15 in einer Stunde), alle unter „System“ → „Discord“
+- **Datenbank schützen:** In `discord_links.refresh_token` liegen die Zustimmungen. Sicherungen gehören deshalb wie bisher nicht in fremde Hände
+- **Datenschutzerklärung:** Der Abschnitt zu Discord nennt die Erlaubnis von selbst. Eine eigene Fassung ergänzt du bitte von Hand
+- **Migration V204** läuft automatisch
+
 ## 0.140.0
 
 - **Wartung und Pannen:** Beides lässt sich unter „System“ → „Funktionen“ zusammen abschalten (`feature.maintenance`). Kilometer, Dauer und Häufigkeit stehen unter „System“ → „Wartung und Pannen“ (`maintenance.*`)

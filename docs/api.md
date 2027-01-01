@@ -135,7 +135,8 @@ Passwort: mindestens 10 Zeichen, höchstens 72 Bytes. Im Wartungsmodus gesperrt.
 | `POST /api/v1/creator/ask` | `{ "ask" }`: ob das Spiel jetzt nach einem Code fragt. Zählt mit, nur für vor Version 0.45.0 Registrierte |
 | `DELETE /api/v1/creator/ask` | nicht mehr fragen |
 | `PUT /api/v1/discord/away` | `{ "on" }`: Erinnerung per Direktnachricht nach einer Pause an- oder abschalten. Antwort wie `GET /api/v1/discord`, darin `awayDays` (nach so vielen Tagen, 0 = nie) und `away` |
-| `POST /api/v1/discord/reminder` | `{ "ask" }`: ob das Spiel jetzt an das Verknüpfen mit Discord erinnert. Merkt sich den Zeitpunkt |
+| `DELETE /api/v1/discord/restore` | Erlaubnis zum Zurückholen zurückziehen, die Verknüpfung bleibt. Antwort wie `GET /api/v1/discord` |
+| `POST /api/v1/discord/reminder` | `{ "ask", "restore" }`: ob das Spiel jetzt an das Verknüpfen mit Discord erinnert oder einen Verknüpften um die Erlaubnis zum Zurückholen bittet. Merkt sich den Zeitpunkt |
 | `POST /api/v1/discord/weekly-code` | `{ "code" }`: löst den Wochencode von Discord ein, Schreibweise und Striche sind egal. Antwort `{ "credits", "offer" }`, `offer` wie `world.discord`. Unbekannt: 400. Abgelaufen, schon eingelöst, Codes abgeschaltet oder Verknüpfung nötig: 409. Höchstens 15 Versuche in 10 Minuten |
 | `GET /api/v1/me/device-data` | technische Daten der eigenen Geräte: `available` (das Team fragt danach und die Datenschutzerklärung ist veröffentlicht), `allowed` (fehlt ohne Antwort), `personal` (bei der Antwort war bekannt, dass das Team die Geräte beim Konto sieht), `devices` (`id`, `device`, `seenAt`) |
 | `POST /api/v1/me/device-data/question` | Mit `?team=true` nur, ob das Team gefragt hat. `{ "ask", "team" }`: ob das Spiel jetzt nach der Erlaubnis fragt. Merkt sich den Zeitpunkt. `team` heißt: Das Team hat diesen Spieler gefragt. Das bleibt so, bis `question/shown` kommt oder er antwortet. Sonst nach einer Antwort nie wieder, außer sie bezog sich noch auf den früheren Text (`personal` ist `false`), ohne Antwort frühestens nach 14 Tagen |
@@ -1745,9 +1746,9 @@ Anfragen an das Team. Interne Notizen bekommt der Spieler nicht zu sehen, die Na
 | `POST /api/v1/tickets/{id}/rating` | `{ "stars": 1 bis 5, "text": "..." }` für erledigte Tickets, sonst 409. Abgeschaltet (`ticketRating`): 403 |
 | `POST /api/v1/tickets/{id}/players` | `{ "name": "..." }`: Spieler hinzufügen, nur wer das Ticket eröffnet hat, höchstens zehn. Antwort wie oben |
 | `DELETE /api/v1/tickets/{id}/players/{userId}` | Spieler entfernen oder sich selbst herausnehmen, 204 |
-| `GET /api/v1/discord` | `available` (Verknüpfen möglich), `login` (auch mit einem Klick über Discord), `required` (ohne Verknüpfung antwortet das Spiel mit 403 und `"discordRequired": true`), `invite` (Link oder leer), `reward` (Credits, die das Verknüpfen diesem Konto noch bringt), `alliance` (Link in den Bereich des eigenen Verbunds auf Discord oder leer), `name` des verknüpften Discord-Kontos |
+| `GET /api/v1/discord` | `available` (Verknüpfen möglich), `login` (auch mit einem Klick über Discord), `required` (ohne Verknüpfung antwortet das Spiel mit 403 und `"discordRequired": true`), `invite` (Link oder leer), `reward` (Credits, die das Verknüpfen diesem Konto noch bringt), `alliance` (Link in den Bereich des eigenen Verbunds auf Discord oder leer), `name` des verknüpften Discord-Kontos, `restore` (`ALLOWED`: der Bot darf ihn auf einen neuen Server holen, `ASK`: noch nicht, `OFF`: abgeschaltet) |
 | `POST /api/v1/discord/login` | `{ "url" }`: Seite von Discord, auf der der Spieler zustimmt. Nicht eingerichtet: 409 |
-| `GET /api/v1/discord/callback` | Hierher schickt Discord den Browser zurück (`code`, `state`). Leitet immer nach `/?discord=` mit `belohnt` (verknüpft, mit Credits), `verknuepft`, `abgebrochen`, `abgemeldet`, `server` (nicht auf dem Discord-Server) oder `fehler`. Bei Wartung oder gesperrter Adresse nach `/` |
+| `GET /api/v1/discord/callback` | Hierher schickt Discord den Browser zurück (`code`, `state`). Leitet immer nach `/?discord=` mit `belohnt` (verknüpft, mit Credits), `verknuepft`, `erlaubt` (war schon verknüpft, hat dem Zurückholen zugestimmt), `abgebrochen`, `abgemeldet`, `server` (nicht auf dem Discord-Server) oder `fehler`. Bei Wartung oder gesperrter Adresse nach `/` |
 | `POST /api/v1/discord/code` | `{ "code", "expiresAt" }`: Code zum Verknüpfen, 10 Minuten gültig, der vorige verfällt |
 | `DELETE /api/v1/discord` | Verknüpfung lösen, Antwort wie `GET` |
 
@@ -2729,6 +2730,9 @@ Nur der Owner. Die Aufträge (`POST /server/…`) verhalten sich wie die unter [
 | `GET /discord/tiktok` | `checkedAt`, `error`, `hint` (warum niemand benachrichtigt würde), `videos` (`id`, `title`, `link`, `createdAt`, `posted`), `channels` |
 | `POST /discord/tiktok/check` | sofort nach neuen Videos sehen, Antwort wie `GET`. Meldungen aus oder Bot nicht verbunden: 409 |
 | `POST /discord/tiktok/posts` | `{ "link" }`: dieses Video melden, auch ein älteres. Kein TikTok-Link: 400, kein Kanal: 409, Antwort wie `GET` |
+| `GET /discord/restore` | Mitglieder zurückholen: `on` (das Spiel fragt nach der Erlaubnis), `linked`, `allowed`, `server`, `problem` (warum es gerade nicht geht), `run` (letzter Lauf: `server`, `startedAt`, `finishedAt`, `stopped`, `open`, `joined`, `present`, `revoked`, `banned`, `full`, `failed`) |
+| `POST /discord/restore` | `{ "server": "…" }`: alle mit Erlaubnis auf den gewählten Server holen, zur Bestätigung dessen Name. Falscher Name: 400, läuft schon oder geht gerade nicht: 409. Läuft im Hintergrund, Antwort wie `GET` |
+| `DELETE /discord/restore` | anhalten, läuft nichts: 409. Antwort wie `GET` |
 | `GET /discord/away` | Erinnerung nach einer Pause: `waiting`, `reminded`, `back`, `closed` (kam nicht an, etwa keine Direktnachrichten erlaubt oder Discord verlassen), `off` (abgeschaltet) |
 | `POST /discord/away/test` | Erinnerung zur Probe an das eigene Discord-Konto. Nicht verknüpft oder von Discord abgelehnt: 409 |
 | `GET /discord/codes` | Wochencodes: `nextAt` (dann kommt der nächste, fehlt, wenn zurzeit keiner kommen kann), `hint` (warum keiner kommt oder niemand benachrichtigt würde), `codes` (die letzten 12 mit `id`, `code`, `credits`, `postedAt`, `uses`) |
