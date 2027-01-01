@@ -783,7 +783,7 @@ export interface AaoPreset {
   direct: boolean
 }
 
-export type RestockWork = 'WATER' | 'HOSES' | 'BREATHING' | 'DISINFECTION'
+export type RestockWork = 'WATER' | 'HOSES' | 'BREATHING' | 'DISINFECTION' | 'SERVICE' | 'REPAIR'
 
 /** Beendeter Einsatz in der Liste der Einsatzberichte. */
 export interface MissionRecord {
@@ -908,6 +908,11 @@ export interface Vehicle {
   refitUntil?: string
   /** Was es nach einem Einsatz auf der Wache nachholt. Ohne `until` ist es noch nicht zurück. */
   restock?: { work: RestockWork[]; until?: string }
+  /** Gefahrene Meter, insgesamt und seit der letzten Wartung. */
+  odometer?: number
+  sinceService?: number
+  /** Reserve, die gerade für dieses Fahrzeug einspringt. */
+  standsInFor?: number
   /** Ab dann steht sein Behandlungsplatz an der Einsatzstelle. */
   postAt?: string
   /** Bringt Leute zu einem Lehrgang, wartet dort oder fährt sie heim, die ganze Zeit im Status 6. */
@@ -2179,6 +2184,8 @@ export interface Limits {
   extraBonus: number
   breathingSpeed: number
   /** So viele Fahrzeuge einer Kaserne können in Sofortbereitschaft sein, mindestens die Hälfte. */
+  /** Nach so vielen Kilometern geht ein Fahrzeug in die Werkstatt. */
+  serviceKm: number
   standbyVehicles: number
   leaderVehicles: number
   foundingCost: number
@@ -2320,7 +2327,7 @@ export interface ApplicationView {
   keepDays: number
 }
 
-export type Feature = 'fireWatch' | 'preannounce' | 'teamApplications' | 'deviceData' | 'streamDeck' | 'map3d' | 'chat' | 'allianceBuildings' | 'allianceMap' | 'majorMissions' | 'allianceEvents' | 'globalMissions' | 'allianceAds' | 'tickets' | 'emergencyCalls' | 'graphicPacks' | 'graphicGallery' | 'imageSearch' | 'videoWindow' | 'playerVideos' | 'youtubeVideos' | 'runGame' | 'soundPacks' | 'phoneVoice' | 'realVoices' | 'soundGallery' | 'callTalk' | 'aiRating' | 'ticketAi' | 'dailyRewards' | 'boosters' | 'dispatchCenter' | 'practice' | 'radioVoice' | 'onlineList' | 'quests' | 'staging' | 'weather' | 'checkpoints' | 'exercises' | 'patrols' | 'traffic' | 'allianceBoard' | 'medals' | 'friends' | 'sitePlans' | 'blueprints' | 'vehicleTrade' | 'bank' | 'refits' | 'staffMoves' | 'ownMissions' | 'clinics' | 'treatmentPosts' | 'missionPlans' | 'missionBoards' | 'allianceFunds' | 'ticketRating' | 'stationCover'
+export type Feature = 'maintenance' | 'fireWatch' | 'preannounce' | 'teamApplications' | 'deviceData' | 'streamDeck' | 'map3d' | 'chat' | 'allianceBuildings' | 'allianceMap' | 'majorMissions' | 'allianceEvents' | 'globalMissions' | 'allianceAds' | 'tickets' | 'emergencyCalls' | 'graphicPacks' | 'graphicGallery' | 'imageSearch' | 'videoWindow' | 'playerVideos' | 'youtubeVideos' | 'runGame' | 'soundPacks' | 'phoneVoice' | 'realVoices' | 'soundGallery' | 'callTalk' | 'aiRating' | 'ticketAi' | 'dailyRewards' | 'boosters' | 'dispatchCenter' | 'practice' | 'radioVoice' | 'onlineList' | 'quests' | 'staging' | 'weather' | 'checkpoints' | 'exercises' | 'patrols' | 'traffic' | 'allianceBoard' | 'medals' | 'friends' | 'sitePlans' | 'blueprints' | 'vehicleTrade' | 'bank' | 'refits' | 'staffMoves' | 'ownMissions' | 'clinics' | 'treatmentPosts' | 'missionPlans' | 'missionBoards' | 'allianceFunds' | 'ticketRating' | 'stationCover'
 
 export type BoosterKind = 'SPEED' | 'WORK' | 'CREDITS' | 'BUILD' | 'TRAINING' | 'STAFF'
 

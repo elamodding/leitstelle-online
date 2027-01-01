@@ -69,6 +69,7 @@ public class TextController {
             new Definition("texts.radio.doctor", "Funk: Notarzt am Krankenhaus abgeholt", null, 150, false),
             new Definition("texts.radio.crew", "Funk: Freiwillige Feuerwehr meldet ihre AGT, auch mit {rufname} und {kräfte}", "{agt}", 150, false),
             new Definition("texts.radio.crewOther", "Funk: Andere Ehrenamtliche melden ihre Kräfte, auch mit {rufname}", "{kräfte}", 150, false),
+            new Definition("texts.radio.breakdown", "Funk: Fahrzeug bleibt mit einer Panne liegen", null, 150, false),
             new Definition("texts.radio.notReady", "Funk: Freiwillige Feuerwehr findet keine Besatzung, auch mit {rufname} und {kräfte}", "{agt}", 150, false),
             new Definition("texts.radio.notReadyOther", "Funk: Andere Ehrenamtliche finden keine Besatzung, auch mit {rufname}", "{kräfte}", 150, false),
             new Definition("texts.radio.readyAgain", "Funk: Ehrenamtliche wieder einsatzbereit", null, 150, false),

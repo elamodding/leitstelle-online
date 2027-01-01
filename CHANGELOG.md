@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.140.0
+
+Fahrzeuge sammeln jetzt Kilometer, müssen ab und zu in die Werkstatt und bleiben ganz selten auch mal liegen. Dafür springen deine Reservefahrzeuge von selbst ein.
+
+Stand 2027-01-01.
+
+### Für Spieler
+
+- **Kilometerstand und Wartung:** Jede Fahrt zählt. Nach 1.000 Kilometern fährt ein Fahrzeug bei der nächsten Rückkehr zur Wache in die Werkstatt und steht dafür 10 Minuten auf Status 6. Die Wartung kostet keine Credits, und laufende Einsätze unterbricht sie nie. Hubschrauber und Flugzeuge brauchen keine
+- **Wartung vorziehen:** Im Fahrzeugfenster gibt es den neuen Abschnitt „Wartung“. Dort siehst du die gefahrenen Kilometer und wie weit es noch bis zur nächsten Wartung ist. Mit „Zur Wartung schicken“ schickst du das Fahrzeug in die Werkstatt, wann es dir passt, zum Beispiel in einer ruhigen Stunde
+- **Pannen:** Ganz selten bleibt ein Fahrzeug auf dem Weg zum Einsatz liegen, im Schnitt bei 3 von 1.000 Anfahrten. Es meldet sich über Funk, steht auf der Karte am Straßenrand und wartet rund 4 Minuten auf die Pannenhilfe. Danach fährt es heim und wird noch 10 Minuten repariert. Wer die Wartung aufschiebt und ein Fahrzeug immer weiter direkt zum nächsten Einsatz schickt, hat deutlich häufiger Pannen
+- **Reserve springt ein:** Hast du ein Fahrzeug desselben Typs als Reserve eingetragen, übernimmt es. Bei einer Panne fährt die nächste freie Reserve im Umkreis von 50 Kilometern sofort zum Einsatz. Steht ein Fahrzeug in der Werkstatt, rückt die Reserve derselben Wache so lange ganz normal mit aus, auch über Vorlagen und Disponenten. Danach ist sie wieder Reserve
+- **Werkstatt im FTZ:** Hast du ein Feuerwehrtechnisches Zentrum im Umkreis, dauern Wartung und Reparatur bei Feuerwehrfahrzeugen nur halb so lange
+- **Wann es keine Pannen gibt:** In Großlagen, globalen Lagen, Übungen und Verfolgungen bleibt niemand liegen, ebenso auf ganz kurzen Anfahrten und solange du nicht spielst
+
+### Für das Team
+
+- **Alles einstellbar:** Unter „System“ → „Wartung und Pannen“ stehen Kilometer, Dauer und Häufigkeit. Mit 0 Prozent gibt es keine Pannen, mit 0 Minuten keine Wartung. Unter „Funktionen“ lässt sich beides zusammen abschalten
+- **Sofort einsatzbereit:** „Auf Status 2 setzen“ beendet auch eine Panne, eine Reparatur oder eine Wartung
+- **Funksprüche:** Was die Besatzung bei einer Panne sagt, änderst du bei den Texten
+
 ## 0.139.0
 
 Ein großer Brand ist jetzt nicht mehr vorbei, sobald die Flammen aus sind: Auf Wunsch bleibt ein Löschfahrzeug als Brandwache da, sonst musst du später manchmal noch einmal nachsehen.

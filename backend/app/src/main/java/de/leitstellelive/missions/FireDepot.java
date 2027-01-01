@@ -55,6 +55,16 @@ class FireDepot {
                 .query(Long.class).list().stream().flatMap(id -> buildings.find(id).stream()).anyMatch(b -> offers(b, care));
     }
 
+    /** Steht ein eigenes, fertiges Zentrum im Umkreis? In seiner Werkstatt geht jede Wartung schneller. */
+    boolean workshopNear(long userId, LatLon position) {
+        List<Long> types = catalog.buildingTypes().stream().filter(t -> t.extensions().stream().anyMatch(e -> e.care() != null)).map(BuildingType::id).toList();
+        return !types.isEmpty() && db.sql("SELECT id FROM buildings WHERE user_id = :user AND type_id IN (:types) "
+                        + "AND ST_DWithin(geom, ST_SetSRID(ST_MakePoint(:lon, :lat), 4326)::geography, :radius)")
+                .param("user", userId).param("types", types).param("lat", position.lat()).param("lon", position.lon())
+                .param("radius", settings.getDouble("ftz.radiusKm") * 1000)
+                .query(Long.class).list().stream().flatMap(id -> buildings.find(id).stream()).anyMatch(b -> !b.unfinished());
+    }
+
     private boolean offers(Building building, Care care) {
         return !building.unfinished() && catalog.buildingType(building.typeId()).extensions().stream()
                 .anyMatch(e -> e.care() == care && building.extensions().contains(e.key()));

@@ -190,6 +190,10 @@ Beides schreibt einen Eintrag in den Einsatzverlauf (`mission_reports`).
 
 `FireWatch` kennt die Regeln, `FireChecks` die beiden Jobs. Endet ein größerer eigener Brand regulär, behält `MissionService.conclude` entweder das kleinste eigene Löschfahrzeug für den Folgeeinsatz „Brandwache“ oder plant mit `fire.check` eine „Nachschau“. Beendet das Team oder ein Update den Einsatz, folgt nichts. Ob das Feuer wieder aufflammt, steht schon beim Anlegen der Nachschau in `missions.flares`. Statt sie abzuschließen, macht `fire.flare` daraus über `MissionDevelopment.flareUp` einen neuen Brand. Derselbe Job löst Nachschauen und Brandwachen auf, an denen niemand mehr ist.
 
+### Wartung und Pannen
+
+`VehicleRepository.tryUpdate` zählt beim Ende oder Abbruch jeder Fahrt die gefahrenen Meter in `vehicles.odometer_m`, `serviced_m` ist der Stand beim letzten Werkstattbesuch. Wartung und Reparatur laufen wie das Auffüllen über `restocks` und `Restocking`. Ob und wo ein Fahrzeug liegen bleibt, würfelt `Breakdowns` bei der Abfahrt und plant `vehicle.breakdown`. `MissionService.breakDown` löst es aus dem Einsatz. Es steht dann mit `school_trip` im Status 6 auf der Straße, denn so zählt es nirgends als einsatzbereit oder auf der Wache, und fährt nach der Pannenhilfe wie nach einem Lehrgang heim. `restocks.stand_in` nennt die einspringende Reserve. Solange der Eintrag besteht, liefert das Repository sie mit `reserve = false` und `standsInFor`.
+
 ## Notrufabfrage
 
 `missions/EmergencyCalls` steuert Einsätze, die als Anruf hereinkommen. Der Einsatz entsteht wie jeder andere mit

@@ -658,6 +658,7 @@ public class CourseService implements JobHandler {
             SELECT v.id FROM vehicles v WHERE v.school_trip
                 AND (v.arrive_at IS NULL OR v.arrive_at < now() - interval '2 minutes')
                 AND (v.arrive_at IS NOT NULL OR NOT EXISTS (SELECT 1 FROM refits r WHERE r.vehicle_id = v.id))
+                AND (v.arrive_at IS NOT NULL OR NOT EXISTS (SELECT 1 FROM restocks r WHERE r.vehicle_id = v.id AND r.ends_at > now() - interval '2 minutes'))
                 AND (v.course_id IS NULL OR v.arrive_at IS NOT NULL OR NOT EXISTS (SELECT 1 FROM personnel p
                     WHERE p.trip_vehicle_id = v.id AND p.course_id = v.course_id))
                 AND NOT EXISTS (SELECT 1 FROM jobs j WHERE j.ref_id = v.id AND j.type IN (:jobs))""";

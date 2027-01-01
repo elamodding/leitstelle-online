@@ -29,6 +29,7 @@ import { MAX_ZOOM, partsOf, poseRig, RIDE_ZOOM, type Rig, rigOf, vehicleScaleAt 
 import { secondRole } from '@/lib/second'
 import type { Scene } from '@/lib/scene'
 import { relative } from '@/lib/space'
+import { isStranded } from '@/lib/restock'
 import { driveAt, isEmergency, poseAt, type Drive } from '@/lib/route'
 import { hornSample, type Sample } from '@/lib/sound'
 import { HORN_ZOOM, hornOf, hornVolume, sound, type Horn } from '@/lib/siren'
@@ -581,8 +582,8 @@ function reportButton(id: number, name: string) {
   return button
 }
 
-/** Auf der Karte ist nur, wer unterwegs ist. Auf der Wache und am Einsatzort steht schon ein Symbol. Bei einer Verfolgung bleibt Status 4, das Fahrzeug fährt aber. */
-const isMoving = (v: Vehicle) => ([1, 3, 4, 5, 7, 8].includes(v.status) || !!v.schoolTrip) && !!v.route
+/** Auf der Karte ist nur, wer unterwegs ist oder mit einer Panne steht. Auf der Wache und am Einsatzort steht schon ein Symbol. Bei einer Verfolgung bleibt Status 4, das Fahrzeug fährt aber. */
+const isMoving = (v: Vehicle) => ([1, 3, 4, 5, 7, 8].includes(v.status) || !!v.schoolTrip) && !!v.route || isStranded(v)
 
 function syncVehicles() {
   fresh = true

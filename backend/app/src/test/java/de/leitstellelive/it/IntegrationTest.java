@@ -118,6 +118,7 @@ abstract class IntegrationTest {
         settings.set("clinic.walkInsPerHour", 0);
         settings.set("announce.closuresPerDay", 0);
         settings.set("watch.checkPercent", 0);
+        settings.set("maintenance.breakdownPercent", 0);
         // Hauptamtliche rücken in den meisten Tests sofort aus.
         for (String org : List.of("fire", "ems", "police", "other", "bundeswehr", "standby")) {
             settings.set("turnout.containerSeconds", 0);

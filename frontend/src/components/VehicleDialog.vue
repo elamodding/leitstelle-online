@@ -21,7 +21,7 @@ import EquipmentSection from './EquipmentSection.vue'
 import FmsBadge from './FmsBadge.vue'
 import PackPicture from './PackPicture.vue'
 import RefitSection from './RefitSection.vue'
-import { restockText } from '@/lib/restock'
+import { restockText, serviceText } from '@/lib/restock'
 import LowLoaderSection from './LowLoaderSection.vue'
 import ResaleSection from './ResaleSection.vue'
 import TradeSection from './TradeSection.vue'
@@ -126,7 +126,10 @@ async function saveDuty() {
 }
 const fitAirHorn = () => run(() => api.fitAirHorn(props.id))
 const military = computed(() => type.value?.org === 'bundeswehr' && type.value.capabilities.callsign !== 'sar')
-const toggleReserve = () => run(() => api.reserve(props.id, !vehicle.value?.reserve))
+/** Springt sie gerade ein, bleibt sie für danach trotzdem als Reserve eingetragen. */
+const reserve = computed(() => !!vehicle.value?.reserve || !!vehicle.value?.standsInFor)
+const toggleReserve = () => run(() => api.reserve(props.id, !reserve.value))
+const service = () => run(() => api.serviceVehicle(props.id))
 const toggleStandby = () => run(() => api.standby(props.id, !vehicle.value?.standby))
 /** Eigene Fahrzeuge zum Koppeln, nach Wachen geordnet, die eigene Wache zuerst. */
 const partners = computed(() => {
@@ -157,7 +160,7 @@ const STATES: Record<VehicleMission['state'], string> = { OPEN: 'läuft', DONE: 
       <FmsBadge :status="game.statusOf(vehicle)" /> <strong>{{ type.shortName }}</strong> <span class="muted">{{ type.name }}</span>
       · {{ station?.name }}
       <span v-if="reason || vehicle.offDuty" class="note">{{ reason || offDutyText(vehicle) }}</span>
-      <span v-if="vehicle.restock && !vehicle.restock.until" class="note">{{ restockText(vehicle) }}</span>
+      <span v-if="vehicle.restock && !vehicle.restock.until && !vehicle.schoolTrip" class="note">{{ restockText(vehicle) }}</span>
       <span v-if="followUp" class="muted follow-up">Nach dem Lehrgang geht es dort weiter mit: {{ followUp }}</span>
       <span v-if="vehicle.doctorDue" class="note">holt am Krankenhaus einen Notarzt ab, noch {{ formatDuration(Math.max(0, (new Date(vehicle.doctorDue).getTime() - game.now) / 1000)) }}</span>
       <span v-else-if="vehicle.doctorAboard" class="note">Notarzt vom Krankenhaus an Bord</span>
@@ -236,12 +239,22 @@ const STATES: Record<VehicleMission['state'], string> = { OPEN: 'läuft', DONE: 
       </div>
     </template>
 
+    <template v-if="game.has('maintenance') && !type.capabilities.air && !viewedPlayer">
+      <h3>Wartung <span class="muted">{{ formatNumber(Math.round((vehicle.odometer ?? 0) / 1000)) }} km gefahren</span></h3>
+      <div class="bar">
+        <span>{{ serviceText(vehicle, game.limits.serviceKm) }}</span>
+        <button class="btn" :disabled="busy || !home || !!vehicle.restock?.until || !!vehicle.refitUntil || !vehicle.sinceService" @click="service">Zur Wartung schicken</button>
+      </div>
+      <p class="text muted">Die Wartung kostet nur Zeit. Ist sie überfällig, bleibt das Fahrzeug unterwegs leichter liegen.</p>
+    </template>
+
     <template v-if="!viewedPlayer">
       <h3>Reserve</h3>
       <label class="text doctor">
-        <input type="checkbox" :checked="vehicle.reserve" :disabled="busy" @change="toggleReserve" /> Als Reserve zurückhalten
-        <span class="muted">Es bleibt auf der Wache, bis du es selbst für einen Einsatz auswählst. Disponenten, Vorlagen und gekoppelte Fahrzeuge nehmen es nicht mit.</span>
+        <input type="checkbox" :checked="reserve" :disabled="busy" @change="toggleReserve" /> Als Reserve zurückhalten
+        <span class="muted">Es bleibt auf der Wache, bis du es selbst für einen Einsatz auswählst. Disponenten, Vorlagen und gekoppelte Fahrzeuge nehmen es nicht mit.<template v-if="game.has('maintenance')"> Ist ein Fahrzeug desselben Typs in der Werkstatt oder liegen geblieben, springt es von selbst ein.</template></span>
       </label>
+      <p v-if="vehicle.standsInFor" class="text note">Springt gerade für {{ game.vehicles.get(vehicle.standsInFor)?.callsign ?? 'ein anderes Fahrzeug' }} ein und rückt so lange ganz normal aus.</p>
     </template>
 
     <template v-if="military">
