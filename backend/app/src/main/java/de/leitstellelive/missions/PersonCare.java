@@ -47,6 +47,7 @@ class PersonCare {
     static final String WORSEN_JOB = "person.worsen";
     static final String DOCTOR = "NEF";
     static final String PATIENT_ROLE = Catalog.AMBULANCE;
+    private static final String INTENSIVE_ROLE = "ITW";
     /** Sie verlegen Patienten, die schon in Behandlung sind. */
     private static final Set<String> TRANSFERS = Set.of("KTW", "ITW");
     /** Bei ihnen kann ein Patient zugleich festgenommen sein. */
@@ -104,7 +105,14 @@ class PersonCare {
 
     /** @param counts zählt dieses Fahrzeug mit? */
     Ability ability(long userId, Predicate<Vehicle> counts) {
-        return new Ability(fleetRoles(userId, counts), trainings(userId, counts), hasCells(buildings.usableBy(userId)));
+        Set<String> roles = fleetRoles(userId, counts);
+        List<Building> places = buildings.usableBy(userId);
+        // Ein ITH ohne Landeplatz brächte niemanden ins Krankenhaus, und ohne ITW löst ihn auch keiner ab.
+        if (roles.contains(INTENSIVE_ROLE) && places.stream().noneMatch(buildings::canLand)
+                && staffed(userId, counts).stream().noneMatch(v -> hasRole(v, INTENSIVE_ROLE) && !type(v).isAirborne())) {
+            roles.remove(INTENSIVE_ROLE);
+        }
+        return new Ability(roles, trainings(userId, counts), hasCells(places));
     }
 
     /**

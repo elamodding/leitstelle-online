@@ -892,6 +892,9 @@ class BlueprintTest extends IntegrationTest {
         JsonNode local = read("DRK Ortsverein Musterstadt\nMTW\nMTF\nMTW MTF\nMTW (MTF)\nMTF-MTW\nMannschaftstransportwagen Medizinische Task Force\nKTW Typ B MTF\nKdoW MTF\nKdoW");
         assertThat(local.get("type").asText()).isEqualTo("seg-standort");
         assertThat(local.get("lines").findValuesAsText("key")).containsExactly("mtw-seg", "mtw-seg", "mtf-mtw", "mtf-mtw", "mtf-mtw", "mtf-mtw", "mtf-ktw", "mtf-fuehrung", "kdow-seg");
+        assertThat(read("DRK Ortsverein Musterstadt\nMTW/MTF").get("lines").findValuesAsText("key")).containsExactly("mtw-seg");
+        // Der Betreiber des Hubschraubers in der Liste macht aus der Rettungswache keine Luftrettungsstation.
+        assertThat(read("Rettungszentrum Musterstadt\nRTW\nNEF\nRTH Christoph 99 (DRF Luftrettung)").get("type").asText()).isEqualTo("rettungswache");
     }
 
     /** MTW, KdoW und ELW hat jede Organisation. Nur die Überschrift macht daraus eine Wasserrettungswache. */

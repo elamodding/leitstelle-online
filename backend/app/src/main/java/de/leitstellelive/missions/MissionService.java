@@ -1864,7 +1864,12 @@ public class MissionService {
             free.values().stream().filter(v -> v.stagingId() == null).forEach(v -> spare.merge(v.buildingId(), 1, Integer::sum));
         }
         List<Vehicle> chosen = new ArrayList<>();
-        for (TravelTime time : travelTimes(userId, missionId, true)) {
+        List<TravelTime> nearest = travelTimes(userId, missionId, true);
+        if (!scene.atScene().isEmpty() && buildings.usableBy(userId).stream().noneMatch(buildings::canLand)) {
+            // Ohne Landeplatz bliebe ein Hubschrauber mit dem Patienten stehen, Fahrzeuge auf der Straße gehen deshalb vor.
+            nearest.sort(java.util.Comparator.comparing(t -> free.containsKey(t.vehicleId()) && catalog.typeOf(free.get(t.vehicleId())).isAirborne()));
+        }
+        for (TravelTime time : nearest) {
             Vehicle vehicle = free.get(time.vehicleId());
             if (vehicle == null || open == 0 || chosen.size() == MAX_VEHICLES_PER_ALARM
                     || vehicle.stagingId() == null && spare.getOrDefault(vehicle.buildingId(), Integer.MAX_VALUE) <= area.reserve) {

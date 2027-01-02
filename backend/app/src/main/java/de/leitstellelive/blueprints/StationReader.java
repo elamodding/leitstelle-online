@@ -144,7 +144,6 @@ class StationReader {
         NAME_HINTS.put("rettungswache", "rettungswache");
         NAME_HINTS.put("notarztstandort", "notarztstandort");
         NAME_HINTS.put("bereitschaft", "seg-standort");
-        NAME_HINTS.put("luftrettung", "luftrettungsstation");
         NAME_HINTS.put("abschlepp", "betriebshof");
     }
 
@@ -317,7 +316,8 @@ class StationReader {
     /** Der Typ, bei dem die meisten Zeilen passen. Bei Gleichstand entscheidet, was in der Überschrift steht. */
     private BuildingType guess(Page page, String all, List<BuildingType> stations) {
         String head = " " + String.join(" ", tokens(page.name + " " + withoutMountain(page.about))) + " ";
-        String hinted = hint(head);
+        // „RTH (DRF Luftrettung)“ in der Liste macht aus einer Rettungswache noch keine Luftrettungsstation, deshalb zählt nur die Überschrift.
+        String hinted = hint(head) == null && heading(page).contains("luftrettung") ? "luftrettungsstation" : hint(head);
         String anywhere = hinted == null ? hint(" " + all + " ") : hinted;
         List<Entry> entries = entries(page.goods);
         boolean water = onlyWaterRescue(page);
@@ -358,10 +358,15 @@ class StationReader {
 
     /** „DLRG OV Musterstadt“ oder „BRK Wasserwacht“, aber nicht „Rettungszentrum (DRK, DLRG)“ und nicht „Feuerwehr und DLRG“. */
     private static boolean onlyWaterRescue(Page page) {
-        List<String> title = page.name != null ? List.of(page.name) : page.about.stream().takeWhile(r -> !VEHICLE_LIKE.matcher(r).find()).toList();
-        String heading = String.join(" ", tokens(String.join(" ", title)));
+        String heading = heading(page);
         String rest = heading.replaceAll("dlrg|wasserwacht|wasserrettung\\w*", "");
         return WATER_RESCUE.equals(hint(heading)) && hint(rest) == null && (heading.contains("wasserwacht") || heading.contains(WATER_RESCUE) || !AID.matcher(rest).find());
+    }
+
+    /** Der Name der Wache oder die Zeilen vor dem ersten Fahrzeug. */
+    private static String heading(Page page) {
+        List<String> title = page.name != null ? List.of(page.name) : page.about.stream().takeWhile(r -> !VEHICLE_LIKE.matcher(r).find()).toList();
+        return String.join(" ", tokens(String.join(" ", title)));
     }
 
     private static String hint(String text) {
@@ -400,7 +405,8 @@ class StationReader {
 
     private static List<Entry> entries(List<String> rows) {
         return sections(joined(rows)).stream().map(line -> {
-            String row = line.text;
+            // „MTW/MTF“ nennt dasselbe Fahrzeug zweimal und meint nicht die Medizinische Task Force.
+            String row = line.text.replaceAll("(?i)\\b(MTW|MTF)\\s*/\\s*(?:MTW|MTF)\\b", "$1");
             int count = 1;
             String rest = LineTimes.without(DRIVE.matcher(row).replaceAll(" ")).strip();
             Matcher front = FRONT_COUNT.matcher(rest);
