@@ -407,7 +407,7 @@ public class DiscordTickets {
             text.append("\n[").append(STAMP.format(m.getTimeCreated())).append("] ").append(m.getAuthor().getName()).append(": ")
                     .append(m.getContentDisplay());
             m.getEmbeds().stream().filter(e -> e.getDescription() != null)
-                    .forEach(e -> text.append("\n    ").append(e.getDescription().replace("\n", "\n    ")));
+                    .forEach(e -> text.append("\n    ").append(DiscordIcons.plain(e.getDescription()).replace("\n", "\n    ")));
             m.getAttachments().forEach(a -> text.append("\n    Anhang: ").append(a.getFileName()));
         }
         return text.append('\n').toString();

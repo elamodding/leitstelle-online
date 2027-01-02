@@ -195,6 +195,27 @@
               "type": "integer",
               "minimum": 0
             },
+            "trained": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "pattern": "^[a-z0-9-]+$"
+                  },
+                  "count": {
+                    "type": "integer",
+                    "minimum": 1
+                  }
+                },
+                "required": [
+                  "key",
+                  "count"
+                ]
+              }
+            },
             "specialization": {
               "type": "string",
               "pattern": "^[a-z0-9-]+$"

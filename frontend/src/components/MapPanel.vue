@@ -938,7 +938,11 @@ function drawRoute() {
 /** Sichtbarer Ausschnitt mit etwas Rand, in Weltpunkten. Was außerhalb liegt, kostet fast nichts. */
 const view = { left: 0, top: 0, right: 0, bottom: 0 }
 const VIEW_MARGIN = 0.15
-const inView = ({ x, y }: VehicleMarker) => x >= view.left && x <= view.right && y >= view.top && y <= view.bottom
+/** Liegt es im Ausschnitt? Stimmt sein Ort nur auf `meters` genau, genügt es, wenn er so nah daran ist. */
+function inView({ x, y, lat }: VehicleMarker, meters = 0): boolean {
+  const room = (meters * 256) / (40_075_016 * Math.cos((lat * Math.PI) / 180))
+  return x >= view.left - room && x <= view.right + room && y >= view.top - room && y <= view.bottom + room
+}
 function updateView() {
   if (scene) {
     const bounds = scene.bounds().pad(VIEW_MARGIN)
@@ -1318,7 +1322,8 @@ function placeVehicle(marker: VehicleMarker, vehicle: Vehicle, now: number, time
   marker.emergency = elapsed >= 0 && isEmergency(vehicle)
   // Gefragt wird nur nach Strecken, die gleich zu sehen sind.
   const chosen = vehicle.id === followed.value
-  const route = roads.of(vehicle, chosen || inView(marker) ? roadLimit : Infinity)!
+  const close = chosen || inView(marker, roads.off(vehicle))
+  const route = roads.of(vehicle, close ? roadLimit : Infinity)!
   const { lat, lon, bearing } = placeAt(route, elapsed)
   moveTo(marker, lat, lon)
   marker.bearing = bearing

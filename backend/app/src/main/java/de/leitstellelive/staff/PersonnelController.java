@@ -215,6 +215,11 @@ class PersonnelController {
         return personnel.autoAssign(user.id(), id);
     }
 
+    @PostMapping("/buildings/{id}/crew/auto")
+    PersonnelService.Crewing crewAll(@AuthenticationPrincipal SessionUser user, @PathVariable long id) {
+        return personnel.crewAll(user.id(), id);
+    }
+
     record DoctorRequest(boolean pickup) {
     }
 

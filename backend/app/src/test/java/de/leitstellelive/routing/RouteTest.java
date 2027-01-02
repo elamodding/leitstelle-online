@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.within;
 
 import java.time.Instant;
 import java.util.Arrays;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 
 class RouteTest {
@@ -155,7 +156,7 @@ class RouteTest {
         }
         Route route = new Route(90_000, times[n - 1], points, times, new int[] {900, 1_050, 1_500}, true);
         Route near = route.near(1_000_500, 1_299_500, 0);
-        assertThat(near.points().length).isLessThanOrEqualTo(301 + 48);
+        assertThat(near.points().length).isLessThanOrEqualTo(302 + 48);
         for (long t = 1_000_000; t <= 1_300_000; t += 700) {
             LatLon there = route.positionAt(START, START.plusMillis(t));
             assertThat(near.positionAt(START, START.plusMillis(t))).isEqualTo(there);
@@ -170,6 +171,10 @@ class RouteTest {
         Route whole = route.near(0, route.timeMs(), 0);
         assertThat(whole.points()).isEqualTo(points);
         assertThat(whole.deviation()).isZero();
+        // Steht es länger, als das Stück zurückreicht, zeigt es trotzdem dorthin, woher es kam.
+        points[1_001] = points[1_000];
+        Route standing = new Route(90_000, times[n - 1], points, times, new int[0], false).near(1_001_000, 1_010_000, 0);
+        assertThat(List.of(standing.points())).contains(points[999]);
         // Noch nicht losgefahren, schon angekommen, ganz kurz.
         assertThat(route.near(-60_000, 0, 0).points().length).isBetween(2, 50);
         assertThat(route.near(route.timeMs() + 5_000, route.timeMs() + 9_000, 0).points().length).isBetween(2, 50);

@@ -55,6 +55,21 @@ class ExtensionAndFleetTest extends PersonFixtures {
     }
 
     @Test
+    void anAmbulanceExtensionTrainsPeopleOfTheStation() {
+        Client player = rich();
+        String paramedics = "SELECT count(*) FROM personnel WHERE building_id = :id AND jsonb_exists(trainings_json, 'notfallsanitaeter')";
+        long station = building(player, "feuerwache", "Feuerwache");
+        assertThat(value(paramedics, station, Long.class)).isZero();
+
+        assertThat(extend(player, station, "rettungsdienst").status()).isEqualTo(200);
+
+        assertThat(value(paramedics, station, Long.class)).isEqualTo(3);
+        assertThat(player.buy(station, "rtw").status()).isEqualTo(200);
+        assertThat(value("SELECT count(*) FROM vehicles WHERE building_id = :id AND status = 2 AND (crew_trainings_json ->> 'notfallsanitaeter')::int > 0",
+                station, Long.class)).isEqualTo(1);
+    }
+
+    @Test
     void cellBlockAddsCells() {
         Client player = rich();
         long police = building(player, "polizeirevier", "Revier");

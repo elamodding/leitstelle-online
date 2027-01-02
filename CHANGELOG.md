@@ -1,5 +1,39 @@
 # Changelog
 
+## 0.151.0
+
+Auf jedem Rettungswagen sitzt jetzt ein Notfallsanitäter, und ein Knopf besetzt alle Fahrzeuge einer Wache auf einmal.
+
+Stand 2027-01-02.
+
+### Für Spieler
+
+- **RTW nur mit Notfallsanitäter:** Ein Rettungswagen rückt nur noch aus, wenn mindestens einer aus der Besatzung Notfallsanitäter ist, wie in echt. Den Lehrgang gibt es an der Rettungsdienstschule, an der Feuerwehrschule und am Ausbildungszentrum der Bundeswehr. Für GRTW und Schwerlast-RTW ändert sich nichts
+- **Deine vorhandenen RTW fahren weiter:** Wo noch keiner mitfuhr, hat einer aus der Besatzung den Lehrgang geschenkt bekommen. Auf ehrenamtlichen Wachen sind es mehrere, weil dort nicht immer alle kommen. Auch Wachen, die noch keinen RTW haben, aber einen kaufen können, bekommen schon welche
+- **Neue Wachen bringen sie mit:** Auf einer neuen Rettungswache sind zwei der vier Leute schon Notfallsanitäter, auf einem neuen Ortsverband des Rettungsdienstes drei. Baust du den Rettungsdienst an einer Feuerwache aus, haben danach mindestens drei Leute der Wache den Lehrgang, mit der Rettungswache am Krankenhaus zwei. Für weitere RTW bildest du selbst aus. Was fehlt, steht beim Fahrzeug und in der Wachenübersicht, dort startest du den Lehrgang auch gleich
+- **Alle Fahrzeuge besetzen:** Öffnest du eine Wache, steht über der Fahrzeugliste dieser Knopf, sobald mindestens einem Fahrzeug jemand fehlt. Ein Klick verteilt die freien Leute: Erst bekommt jedes Fahrzeug seine Mindestbesatzung, dann füllen die übrigen die freien Plätze. Wer die passende Ausbildung hat, kommt zuerst dorthin, wo sie gebraucht wird, und Reservefahrzeuge sind jeweils nach den anderen dran. Fahrzeuge nach Dienstschluss oder in der Werkstatt kommen ganz zuletzt und nehmen keinem anderen jemanden weg. Keinem Fahrzeug, das schon bereitsteht, fehlt danach jemand. Danach liest du, wie viele Fahrzeuge jetzt besetzt sind und für welche noch Leute oder Ausbildungen fehlen. Fahrzeuge unterwegs und außer Dienst bleiben, wie sie sind, und auf ehrenamtlichen Wachen entscheidet sich weiter erst beim Alarm, wer mitfährt
+
+### Für das Team
+
+- **Ausbildungen mit einer Erweiterung:** Im Admin-Bereich stellt ihr bei jedem Gebäudetyp ein, wie viele Leute der Wache einen Lehrgang bekommen, sobald eine Erweiterung fertig ist. Vorgegeben ist das beim Rettungsdienst der Feuerwache und bei der Rettungswache am Krankenhaus
+
+## 0.150.0
+
+Unser Discord bekommt 250 weitere Emojis und 30 weitere Sticker, und der Bot schreibt seine Nachrichten jetzt mit den eigenen Emojis.
+
+Stand 2027-01-02.
+
+### Für Spieler
+
+- **250 weitere Emojis auf Discord:** 200 davon bewegen sich: Einsatzfahrzeuge mit Blaulicht, der Feuerwehrhund beim Klatschen, Tanzen und Weinen, die Abzeichen der Organisationen, der Status 1 bis 8 und kurze Wörter wie „Moin“, „Danke“ und „Tatütata“. Dazu kommen 50 feste, zum Beispiel Ticket, Schild, Kalender und Kompass. Zusammen sind es jetzt 500, mehr passen auf keinen Discord-Server. Die bewegten kannst du wie überall auf Discord nur mit Nitro selbst verschicken. Discord nimmt so viele nur nach und nach an, deshalb werden es in den ersten Stunden laufend mehr
+- **30 weitere Sticker:** Neu sind unter anderem „Willkommen“, „Guten Morgen“, „Mahlzeit“, „Bis später“, „Feuer aus“, „Katze gerettet“ und „Level up“, dazu Sticker für Geburtstag, Weihnachten, Neujahr, Ostern und Halloween
+- **Der Bot schreibt mit unseren Emojis:** In den Nachrichten des Bots stehen jetzt die Emojis unseres Servers statt der normalen, in Überschriften, Listen und auf den Knöpfen. Ein neues Ticket, ein Gewinnspiel oder die Verbundübersicht sehen damit nach Leitstelle-Live aus. Auch die festen Nachrichten wie Regeln und Willkommen stellt der Bot um
+
+### Für das Team
+
+- **Übersicht aller Emojis:** Im Admin-Bereich bei Discord unter „Aussehen“ seht ihr alle 500 Emojis mit Bild und Namen, feste und bewegte getrennt. Dabei steht, welche schon auf dem Server sind, welche noch fehlen und welches normale Emoji sie in den Nachrichten des Bots ersetzen. Ihr könnt nach dem Namen suchen und nur die fehlenden anzeigen
+- **Abschalten:** Sollen die Nachrichten des Bots wieder normale Emojis haben, nehmt ihr dort den Haken bei „In den Nachrichten des Bots stehen diese Emojis statt der normalen“ weg. Fehlt ein Emoji auf dem Server, nimmt der Bot an dieser Stelle von selbst das normale
+
 ## 0.149.1
 
 Fahrzeuge bleiben auch dann auf der Straße, wenn Hunderte gleichzeitig unterwegs sind.
@@ -9,7 +43,7 @@ Stand 2027-01-01.
 ### Für Spieler
 
 - **Keine abgeschnittenen Kurven mehr:** Waren sehr viele Fahrzeuge gleichzeitig unterwegs, zum Beispiel bei einer Großlage, kamen ihre Strecken stark vereinfacht auf deiner Karte an. Dann fuhren sie in langen Geraden quer über Felder und neben der Autobahn her. Jetzt holt sich die Karte für jedes Fahrzeug im Bild das Straßenstück genau, auf dem es gerade fährt, und rechtzeitig das nächste. Die Fahrzeuge und die rote Linie des ausgewählten folgen wieder jeder Kurve, auch bei den Fahrzeugen deines Verbunds. Schiebst du die Karte an eine Stelle mit Hunderten fahrenden Fahrzeugen, sind nach ein paar Sekunden alle genau
-- **Ehrenamtliche und flüchtende Wagen:** Auch der Weg der Einsatzkräfte zu deiner Wache und der Weg bei einer Verfolgungsfahrt folgen den Straßen genauer. Bei den Ehrenamtlichen gilt das für neu gebaute Wachen
+- **Ehrenamtliche und flüchtende Wagen:** Auch der Weg der Einsatzkräfte zu deiner Wache und der Weg bei einer Verfolgungsfahrt folgen den Straßen genauer. Bei den Ehrenamtlichen gilt das für Wachen, die danach zum ersten Mal alarmiert werden
 - **Karte zeichnet nur, was du siehst:** Wachen, Krankenhäuser und Schulen außerhalb des Bildes liegen nicht mehr auf der Karte und erscheinen, sobald du dorthin schiebst. Mit vielen Wachen, deinen eigenen und denen des Verbunds, lässt sich die Karte dadurch leichter bewegen. Für Fahrzeuge galt das schon vorher. In der 3D-Ansicht bleiben alle Wachen auf der Karte
 
 ### Für das Team

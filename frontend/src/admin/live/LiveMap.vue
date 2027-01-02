@@ -4,7 +4,7 @@ import '@/lib/smoothZoom'
 import 'leaflet.markercluster'
 import { onBeforeUnmount, onMounted, useTemplateRef, watch } from 'vue'
 import { buildingIcon, orgIcon } from '@/lib/icons'
-import { exactRoutes, visibleDeviation } from '@/lib/exactRoutes'
+import { exactRoutes, visibleDeviation, within } from '@/lib/exactRoutes'
 import { poseAt } from '@/lib/route'
 import { isMajor } from '@/lib/mission'
 import { ORGS } from '@/lib/orgs'
@@ -131,7 +131,7 @@ function animate() {
   for (const [id, marker] of vehicleMarkers) {
     const vehicle = byId.get(id)
     if (!vehicle?.route) continue
-    const position = positionOf(vehicle, view.contains(marker.getLatLng()))
+    const position = positionOf(vehicle, within(view, marker.getLatLng(), roads.off(vehicle)))
     if (view.contains(position) || view.contains(marker.getLatLng())) marker.setLatLng(position)
   }
 }

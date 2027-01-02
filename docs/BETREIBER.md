@@ -2,11 +2,25 @@
 
 Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 
+## 0.151.0
+
+- **Pflichtausbildung am RTW:** Der Typ `rtw` verlangt einen Notfallsanitäter. Ändern lässt sich das im Admin-Bereich unter „Inhalte“ beim Fahrzeugtyp
+- **Grundpersonal:** Neue Rettungswachen bekommen zwei, neue Ortsverbände des Rettungsdienstes drei Notfallsanitäter, ebenso die Ausbauten „Rettungsdienst“ (drei) und „Rettungswache“ am Krankenhaus (zwei). Für jede Erweiterung lässt sich das jetzt im Admin-Bereich beim Gebäudetyp einstellen: „Leute der Wache, die damit eine Ausbildung bekommen“. Habt ihr das Grundpersonal im Admin-Bereich selbst geändert, bleibt eure Fassung
+- **Geschenkte Lehrgänge:** Die Migration gibt je vorhandenem RTW einem aus der Besatzung die Ausbildung, auf ehrenamtlichen Wachen zwei je RTW und einem dazu. Wachen ohne RTW haben danach so viele wie eine neue
+- **Migration V211** läuft automatisch
+
+## 0.150.0
+
+- **500 Emojis und 59 Sticker:** Der Bot lädt 250 weitere Emojis (50 feste, 200 bewegte) und 30 weitere Sticker hoch. Damit sind bei Boost-Stufe 3 alle 500 Emoji-Plätze und 59 von 60 Sticker-Plätzen belegt. Habt ihr eigene, bleiben entsprechend viele vom Bot draußen. Discord bremst das Hochladen, es kann viele Stunden dauern und läuft im Hintergrund
+- **Nachrichten mit eigenen Emojis:** Der Bot schreibt sie statt der normalen, auch in schon vorhandene feste Nachrichten. Abschalten im Admin-Bereich bei Discord unter „Aussehen“
+- **Größe:** Das Update ist durch die Bilder rund 9 MB größer
+- Eine Datenbankmigration gibt es nicht
+
 ## 0.149.1
 
-- **Genaue Strecken auf Abruf:** Der Spielstand bleibt so klein wie bisher. Sind so viele Fahrzeuge unterwegs, dass ihre Strecken darin nur noch grob sind, holt die Karte für die im Bild das Stück der nächsten fünf Minuten genau nach. Eine Anfrage gilt für bis zu 50 Fahrzeuge und ist dann gut 100 KB groß, vor dem Packen. Ein Fenster stellt höchstens zwei in der Sekunde und hört auf, sobald alles im Bild genau ist. Danach fragt es alle vier Minuten je Fahrzeug wieder. Mit wenigen Fahrzeugen kommt keine Anfrage dazu
-- **Eigene Bremse:** Diese Anfragen zählen nicht zu den 100 Abfragen je zehn Sekunden, sondern haben ein eigenes Limit von 80 je Spieler
-- **Anfahrten der Ehrenamtlichen:** Neue Wachen merken sich bis zu 60 statt 24 Stützpunkte je Weg. Schon gespeicherte Wege bleiben, wie sie sind
+- **Genaue Strecken auf Abruf:** Der Spielstand bleibt so klein wie bisher. Sind die Strecken darin für den gewählten Zoom zu grob, holt die Karte für die Fahrzeuge im Bild das Stück der nächsten fünf Minuten genau nach. Das trifft eigene Fahrzeuge erst bei Hunderten zugleich, Fahrzeuge des Verbunds und im Live-Leitstand auch einzelne auf langer Fahrt. Eine Anfrage gilt für bis zu 50 Fahrzeuge. Ein Fenster stellt immer nur eine zugleich und höchstens fünf in der Sekunde, bis alles im Bild genau ist, danach je Fahrzeug alle vier Minuten eine
+- **Eigene Bremse:** Diese Anfragen zählen nicht zu den 100 Abfragen je zehn Sekunden, sondern haben ein eigenes Limit von 120 je Spieler
+- **Anfahrten der Ehrenamtlichen:** Wachen, die ihre Wege noch nicht berechnet haben, merken sich bis zu 60 statt 24 Stützpunkte je Weg. Schon gespeicherte Wege bleiben, wie sie sind
 - Eine Datenbankmigration gibt es nicht
 
 ## 0.149.0

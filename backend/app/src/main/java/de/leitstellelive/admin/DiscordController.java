@@ -21,9 +21,13 @@ import de.leitstellelive.discord.DiscordSettings;
 import de.leitstellelive.discord.DiscordTickets;
 import de.leitstellelive.discord.WeeklyCodes;
 import de.leitstellelive.users.SessionUser;
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
+import org.springframework.http.CacheControl;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -89,6 +93,7 @@ class DiscordController {
     private static final Target TARGET = new Target("system", "discord", null);
 
     private final DiscordBot bot;
+    private final DiscordArt art;
     private final DiscordSettings settings;
     private final DiscordTickets tickets;
     private final DiscordLinks links;
@@ -103,9 +108,10 @@ class DiscordController {
     private final AuditService audit;
     private final TransactionTemplate tx;
 
-    DiscordController(DiscordBot bot, DiscordSettings settings, DiscordTickets tickets, DiscordLinks links,
+    DiscordController(DiscordBot bot, DiscordArt art, DiscordSettings settings, DiscordTickets tickets, DiscordLinks links,
                       DiscordModeration moderation, DiscordGate gate, DiscordLogin login, DiscordGiveaways giveaways, DiscordQuestions questions, DiscordInstagram instagram, DiscordAway away, DiscordRestore restore, AuditService audit, TransactionTemplate tx) {
         this.bot = bot;
+        this.art = art;
         this.settings = settings;
         this.tickets = tickets;
         this.links = links;
@@ -276,6 +282,19 @@ class DiscordController {
     @GetMapping("/art")
     DiscordArt.State art() {
         return bot.art();
+    }
+
+    /** Alle Emojis des Bots, ob sie auf dem Server sind und was sie ersetzen. */
+    @GetMapping("/art/emojis")
+    List<DiscordArt.Emoji> emojis() {
+        return bot.emojis();
+    }
+
+    @GetMapping("/art/emojis/{file}")
+    ResponseEntity<byte[]> emoji(@PathVariable String file) {
+        byte[] picture = art.picture(file).orElseThrow(() -> ApiException.notFound("Dieses Emoji gibt es nicht."));
+        return ResponseEntity.ok().contentType(file.endsWith(".gif") ? MediaType.IMAGE_GIF : MediaType.IMAGE_PNG)
+                .cacheControl(CacheControl.maxAge(Duration.ofDays(1)).cachePrivate()).body(picture);
     }
 
     /** Lädt alles Fehlende hoch, auch was jemand auf dem Server gelöscht hat. */

@@ -192,10 +192,15 @@ public record Route(double distance, long timeMs, double[][] points, long[] time
             first++;
         }
         int last = first;
+        // Steht das Fahrzeug, zeigt es dorthin, woher es kam. Dafür muss auch der Punkt davor stimmen.
+        int before = first;
+        while (before > 0 && Arrays.equals(points[before], points[first])) {
+            before--;
+        }
         while (last < end && times[last] < to) {
             last++;
         }
-        TreeSet<Integer> kept = new TreeSet<>(List.of(first, last));
+        TreeSet<Integer> kept = new TreeSet<>(List.of(before, first, last));
         if (meters <= FINE_METERS) {
             IntStream.range(first, last).forEach(kept::add);
         } else {

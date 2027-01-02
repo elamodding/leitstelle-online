@@ -510,6 +510,9 @@ Im Formular einer Einsatzvorlage unter „Notruf“. Ist es ausgefüllt, kann de
 - Gebäudetyp, „Fachbereiche zum Start“: Beim Bau wählt der Spieler einen davon und dazu eines seiner Fahrzeuge. Die
   genannte Erweiterung ist nur im ersten Gebäude dieser Art kostenlos dabei. Die Fahrzeuge brauchen den Haken „Als erstes
   Fahrzeug beim Bau wählbar“. Fachkräfte dafür bringt das Grundpersonal mit
+- Gebäudetyp, Erweiterung, „Leute der Wache, die damit eine Ausbildung bekommen“: So viele haben den Lehrgang, sobald die
+  Erweiterung fertig ist. Wer ihn schon hat, zählt mit, zuerst bekommen ihn Leute ohne Fahrzeug. So rückt der erste RTW
+  nach dem Ausbau „Rettungsdienst“ einer Feuerwache gleich aus. Bestehende Wachen ändert das nicht
 - Gebäudetyp, „Nötiges Gelände“: Gewässer, Berge oder Meeresküste im Umkreis von 10 km
 - Einsatzvorlage, „Orte“: Schule, Tankstelle, Bahnhof, Wald und über 50 weitere Arten echter Orte aus OpenStreetMap. Der Einsatz
   entsteht an einem davon, ist keiner in der Nähe, entsteht er nicht. „Beliebige Adresse“ und „Beliebige Straße“ gehen überall
@@ -1411,13 +1414,18 @@ der Bot von sich aus niemandem außer sich selbst.
 - Name und Farbe kannst du in Discord ändern. Gelöschte Rollen bleiben weg. „Gestaltung und Rechte anwenden“ stellt beides wieder her
 - Ein vollständiger Neuaufbau löscht alle Rollen und legt sie neu an, danach vergibst du diese noch einmal
 
-**Emojis, Sticker und Serverprofil:** Der Bot bringt 250 Emojis (50 davon bewegt) und 29 Sticker mit und lädt sie selbst hoch, das Wichtigste zuerst. Er
+**Emojis, Sticker und Serverprofil:** Der Bot bringt 500 Emojis (250 davon bewegt) und 59 Sticker mit und lädt sie selbst hoch, das Wichtigste zuerst. Er
 beginnt wenige Minuten nach dem Start und sieht danach jede Stunde nach, ob etwas fehlt. Den Stand siehst du unter „Aussehen“.
 
 - Eigene Emojis und Sticker des Servers bleiben unberührt. Gibt es schon ein Emoji mit demselben Namen, lässt der Bot seins weg
 - Sind alle Plätze belegt, wartet der Rest, bis welche frei werden
 - Löschst du eins auf Discord, kommt es nicht von selbst zurück. „Jetzt hochladen“ holt alle zurück
 - Schaltest du Emojis oder Sticker ab, lädt der Bot keine mehr hoch. Vorhandene löschst du bei Bedarf in Discord
+- „Alle Emojis“ zeigt jedes mit Bild und Namen, getrennt nach fest und bewegt, und ob es auf dem Server ist, noch fehlt oder dort gelöscht wurde. Du kannst suchen und filtern
+- Mehr als 250 feste und 250 bewegte Emojis lässt Discord auch bei Boost-Level 3 nicht zu. Habt ihr eigene, bleiben entsprechend viele vom Bot draußen
+- In den Nachrichten des Bots stehen diese Emojis statt der normalen: in Überschriften, Texten, Knöpfen und Auswahllisten. „statt 🎫“ in der Übersicht zeigt, welches normale Emoji eines ersetzt. Fehlt eins auf dem Server, bleibt das normale stehen. Abschalten lässt sich das mit „In den Nachrichten des Bots stehen diese Emojis statt der normalen“
+- Ältere feste Nachrichten wie Regeln, Willkommen und Ticket-Auswahl stellt der Bot nach dem Hochladen selbst um. Schreibst du in den Texten unter „Texte“ normale Emojis, tauscht er auch die. Das gilt ebenso für Texte, die er aus dem Spiel nach Discord überträgt
+- Normal bleiben Namen von Kanälen und Rollen, die Zeile mit dem Absender über einer Nachricht, Fußzeilen, Eingabefenster, Emojis mitten in der Beschriftung eines Knopfs und die Daumen unter Vorschlägen
 - Ist die Beschreibung des Servers, das Banner oder das Bild hinter der Einladung noch leer, füllt der Bot sie. Vorhandenes ersetzt er nur mit „Gestaltung und Rechte anwenden“
 - Die fünf Servereigenschaften versucht er ebenfalls einzutragen. Discord beschreibt dafür keinen Weg für Bots. Klappt es nicht, steht das dort, und du kopierst die fertigen Texte mit einem Klick und fügst sie in den Servereinstellungen unter „Serverprofil“ ein
 

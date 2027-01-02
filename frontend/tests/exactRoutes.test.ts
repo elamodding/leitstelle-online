@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { exactRoutes, keepFiner, visibleDeviation, type Way } from '@/lib/exactRoutes'
+import { exactRoutes, keepFiner, visibleDeviation, within, type Way } from '@/lib/exactRoutes'
 import type { Route } from '@/lib/types'
 
 const route = (points: number, deviation = 0): Route => ({
@@ -158,6 +158,49 @@ describe('Genaue Strecken', () => {
     expect(load).toHaveBeenCalledTimes(2)
     await vi.advanceTimersByTimeAsync(1000)
     expect(load).toHaveBeenCalledTimes(3)
+  })
+
+  it('fährt nach dem Ende des genauen Stücks nie gröber als nach dem Spielstand', async () => {
+    const piece = { ...route(50), deviation: 300 }
+    const load = vi.fn(async (ids: number[]) => ids.map((id) => ({ ...exact(id), route: piece, exactMs: 300_000 })))
+    const roads = exactRoutes(load, () => undefined)
+    const one = car(1, 1, 30)
+    roads.of(one, 10)
+    await vi.advanceTimersByTimeAsync(300)
+    expect(roads.of(one, 10)).toBe(piece)
+    expect(roads.off(one)).toBeLessThanOrEqual(10)
+    // Hinausgezoomt genügt die grobe, das genaue Stück bleibt bis zu seinem Ende. Die Linie ist außerhalb davon falsch.
+    expect(roads.of(one, 100)).toBe(piece)
+    expect(roads.of(one, 100, true)).toBe(one.route)
+    await vi.advanceTimersByTimeAsync(300_000)
+    expect(roads.of(one, 100)).toBe(one.route)
+    expect(roads.of(one, Infinity)).toBe(one.route)
+    expect(roads.off(one)).toBe(30)
+    expect(load).toHaveBeenCalledTimes(1)
+  })
+
+  it('erneuert auch bei vollem Speicher, was im Bild fährt', async () => {
+    const load = vi.fn(async (ids: number[]) => ids.map((id) => ({ ...exact(id), route: route(2000), exactMs: 120_000 })))
+    const roads = exactRoutes(load, () => undefined)
+    for (let s = 0; s < 300; s++) {
+      for (let id = 1; id <= 300; id++) roads.of(car(id), 20)
+      await vi.advanceTimersByTimeAsync(1000)
+    }
+    const exactNow = Array.from({ length: 300 }, (_, i) => roads.off(car(i + 1))).filter((m) => m <= 20)
+    expect(exactNow).toHaveLength(200)
+  })
+
+  it('fragt auch nach Fahrzeugen, die nur ihrer groben Strecke nach außerhalb liegen', () => {
+    const view = {
+      contains: ({ lat, lng }: { lat: number; lng: number }) => lat >= 50 && lat <= 50.1 && lng >= 10 && lng <= 10.1,
+      getSouth: () => 50, getNorth: () => 50.1, getWest: () => 10, getEast: () => 10.1,
+    }
+    expect(within(view, { lat: 50.05, lng: 10.05 }, 0)).toBe(true)
+    expect(within(view, { lat: 50.105, lng: 10.05 }, 0)).toBe(false)
+    expect(within(view, { lat: 50.105, lng: 10.05 }, 400)).toBe(false)
+    expect(within(view, { lat: 50.105, lng: 10.05 }, 600)).toBe(true)
+    expect(within(view, { lat: 50.05, lng: 9.991 }, 600)).toBe(false)
+    expect(within(view, { lat: 50.05, lng: 9.991 }, 700)).toBe(true)
   })
 
   it('hört auf, wenn die Karte zu ist', async () => {

@@ -164,7 +164,7 @@ final class FakeDiscord implements AutoCloseable {
                 throw e;
             }
             answer = result == null ? "" : result.toString();
-            status = result == null ? 204 : result.path("code").isInt() ? 404 : 200;
+            status = result == null ? 204 : result.path("code").isInt() ? result.get("code").asInt() == 50035 ? 400 : 404 : 200;
         }
         byte[] bytes = answer.getBytes(StandardCharsets.UTF_8);
         exchange.getResponseHeaders().add("Content-Type", "application/json");
@@ -411,6 +411,11 @@ final class FakeDiscord implements AutoCloseable {
                 return mapper.createObjectNode().put("message", "abgelehnt").put("code", refuseReminder);
             }
             List<ObjectNode> list = messages.computeIfAbsent(parts[1], k -> new CopyOnWriteArrayList<>());
+            // Ein Knopf mit einem Emoji, das es nicht mehr gibt.
+            if (body.startsWith("{") && mapper.readTree(body).path("components").findValues("emoji").stream().filter(e -> e.hasNonNull("id"))
+                    .anyMatch(e -> emojis.stream().noneMatch(known -> known.get("id").equals(e.get("id"))))) {
+                return mapper.createObjectNode().put("message", "Invalid Form Body").put("code", 50035);
+            }
             if (method.equals("GET")) {
                 if (parts.length == 4) {
                     return list.stream().filter(m -> m.get("id").asText().equals(parts[3])).findFirst()

@@ -20,12 +20,12 @@ export type LoadWays = (ids: number[], meters: number, whole: boolean) => Promis
 const BATCH = 50
 const WHOLE_BATCH = 5
 /** Pause zwischen zwei Anfragen. */
-const PAUSE_MS = 400
+const PAUSE_MS = 200
 const RETRY_MS = 5000
 /** So lange vor dem Ende des genauen Stücks kommt das nächste. */
 const RENEW_MS = 60_000
 /** So lange nach dem letzten Blick darauf bleibt eine Strecke im Speicher. */
-const KEEP_MS = 60_000
+const KEEP_MS = 300_000
 /** Mehr Stützpunkte hält die Karte nicht zugleich, sonst wird es auf Handys eng. */
 const MOST_POINTS = 400_000
 /** Was so lange nicht im Bild war, macht Platz für das, was es gerade ist. */
@@ -42,6 +42,22 @@ const KEPT_POINTS = 200_000
 /** Meter, ab denen eine vereinfachte Strecke bei diesem Zoom sichtbar neben der Straße liegt. */
 export const visibleDeviation = (zoom: number, lat = 51) =>
   Math.max(FINE_METERS, (VISIBLE_PX * 40_075_016 * Math.cos((lat * Math.PI) / 180)) / (256 * 2 ** zoom))
+
+interface View {
+  contains(at: { lat: number; lng: number }): boolean
+  getSouth(): number
+  getNorth(): number
+  getWest(): number
+  getEast(): number
+}
+
+/** Liegt der Ort im Ausschnitt? Stimmt er nur auf `meters` genau, genügt es, wenn er so nah daran ist. */
+export function within(view: View, at: { lat: number; lng: number }, meters: number): boolean {
+  if (!meters || view.contains(at)) return view.contains(at)
+  const lat = meters / 111_195
+  const lng = lat / Math.cos((at.lat * Math.PI) / 180)
+  return at.lat > view.getSouth() - lat && at.lat < view.getNorth() + lat && at.lng > view.getWest() - lng && at.lng < view.getEast() + lng
+}
 
 /**
  * Ein neuer Spielstand hat bei sehr vielen Fahrzeugen grobe Strecken. Kam die genaue schon mit einer Live-Meldung, bleibt sie, sonst
@@ -92,11 +108,13 @@ export function exactRoutes(load: LoadWays, changed: () => void) {
   async function fetchWanted() {
     tidy(performance.now())
     // Die Linie des ausgewählten Fahrzeugs zuerst. Was danach noch im Bild ist, meldet sich mit dem nächsten Bild wieder.
-    const whole = [...wanted].filter(([, wish]) => wish.whole).slice(0, WHOLE_BATCH)
-    const batch = whole.length ? whole : [...wanted].slice(0, BATCH)
+    // Bei vollem Speicher kommt nichts dazu, aber was läuft, bekommt weiter sein nächstes Stück.
+    const open = points < MOST_POINTS ? [...wanted] : [...wanted].filter(([id]) => known.get(id)?.route)
+    const whole = open.filter(([, wish]) => wish.whole).slice(0, WHOLE_BATCH)
+    const batch = whole.length ? whole : open.slice(0, BATCH)
     wanted.clear()
     let pause = PAUSE_MS
-    if (points < MOST_POINTS) {
+    if (batch.length) {
       const meters = Math.max(FINE_METERS, Math.floor(Math.min(...batch.map(([, { limit }]) => limit)) / SPARE_DETAIL))
       try {
         const ways = new Map((await load(batch.map(([id]) => id), meters, !!whole.length)).map((w) => [w.id, w]))
@@ -125,7 +143,25 @@ export function exactRoutes(load: LoadWays, changed: () => void) {
     }, pause)
   }
 
+  /** Die Strecke, die am wenigsten neben der Straße liegt: auf dem genauen Stück immer die nachgeladene, danach die bessere von beiden. */
+  function best(route: Route, exact: Known | undefined, whole: boolean, now: number): Route {
+    if (!exact?.route) return route
+    return (whole ? exact.whole : now < exact.until) || (exact.route.deviation ?? 0) < route.deviation! ? exact.route : route
+  }
+
+  const current = ({ id, version }: Driving) => {
+    const exact = known.get(id)
+    return exact?.version === version ? exact : undefined
+  }
+
   return {
+    /** So viele Meter kann das Fahrzeug gerade neben seinem wahren Ort liegen. */
+    off(vehicle: Driving): number {
+      if (!vehicle.route?.deviation) return 0
+      const exact = current(vehicle)
+      const now = performance.now()
+      return exact?.route && now < exact.until ? exact.meters : best(vehicle.route, exact, false, now).deviation ?? 0
+    },
     /**
      * Die beste bekannte Strecke. Reicht sie bei diesem Zoom nicht, kommt eine genauere nach.
      *
@@ -136,16 +172,16 @@ export function exactRoutes(load: LoadWays, changed: () => void) {
       const { route } = vehicle
       if (!route?.deviation) return route
       const last = known.get(vehicle.id)
-      const exact = last?.version === vehicle.version ? last : undefined
-      if (limit === Infinity) return exact?.route ?? route
+      const exact = current(vehicle)
       const now = performance.now()
+      if (limit === Infinity) return best(route, exact, whole, now)
       if (exact) exact.seen = now
       const enough = exact && (!exact.route || (exact.meters <= limit && exact.until - now > RENEW_MS && (exact.whole || !whole)))
       if (route.deviation > limit && !enough && !(last && last.version > vehicle.version)) {
         wanted.set(vehicle.id, { version: vehicle.version, limit, whole: whole || !!exact?.whole || !!wanted.get(vehicle.id)?.whole })
         timer ??= setTimeout(() => void fetchWanted(), 50)
       }
-      return exact?.route ?? route
+      return best(route, exact, whole, now)
     },
     close() {
       closed = true

@@ -47,10 +47,11 @@ public class DiscordSettings {
      * @param activity      steht unter dem Namen des Bots hinter „Hört“
      * @param traits        Eigenschaften im Serverprofil, je Zeile Emoji, Leerzeichen und Text
      * @param emojis        der Bot lädt seine Emojis hoch, siehe {@link DiscordArt}
+     * @param icons         in Nachrichten des Bots stehen sie statt der normalen Emojis, siehe {@link DiscordIcons}
      */
     public record Look(boolean on, String name, String description, boolean icon, boolean banner, String verification,
                        String notifications, String filter, int afkMinutes, String botName, String botText, String activity,
-                       List<String> traits, boolean emojis, boolean stickers) {
+                       List<String> traits, boolean emojis, boolean stickers, boolean icons) {
     }
 
     /**

@@ -437,6 +437,7 @@ export const api = {
   duties: (buildingId: number) => request<Duty[]>('GET', `/api/v1/buildings/${buildingId}/duties`),
   watch: (id: number) => request<Watch[]>('GET', `/api/v1/buildings/${id}/watch`),
   setCrew: (vehicleId: number, ids: number[]) => request<Vehicle>('PUT', `/api/v1/vehicles/${vehicleId}/crew`, { ids }),
+  crewStation: (buildingId: number) => request<{ crewed: number; open: number[] }>('POST', `/api/v1/buildings/${buildingId}/crew/auto`),
   autoCrew: (vehicleId: number) => request<Vehicle>('POST', `/api/v1/vehicles/${vehicleId}/crew/auto`),
   /** Ohne Dienstzeit rund um die Uhr. Antwort: alle geänderten Fahrzeuge. */
   setDuty: (vehicleId: number, duty: DutyHours | undefined, scope: DutyScope) =>
@@ -487,7 +488,7 @@ export const api = {
   withdrawRequest: (id: number) => request<OwnRequest[]>('DELETE', `/api/v1/alliances/${id}/request`),
   joinAlliance: (id: number) => request<Alliance>('POST', `/api/v1/alliances/${id}/join`),
   allianceOverview: () => request<AllianceOverviewData>('GET', '/api/v1/alliance/overview'),
-  /** Genaue Strecken für höchstens 25 Fahrzeuge. */
+  /** Genaue Strecken für höchstens 50 Fahrzeuge, ganze (`whole`) für höchstens 5. */
   routes: (ids: number[], meters: number, whole: boolean) =>
     request<Way[]>('GET', `/api/v1/${viewedPlayer ? `admin/players/${viewedPlayer}/` : ''}routes?ids=${ids.join()}&meters=${meters}&whole=${whole}`),
   allianceMap: () => request<{ buildings: MemberBuilding[]; vehicles: Vehicle[] }>('GET', '/api/v1/alliance/map'),

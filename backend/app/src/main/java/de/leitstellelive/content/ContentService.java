@@ -616,6 +616,7 @@ public class ContentService {
                         + " voraus, das muss weiter oben in der Liste stehen."));
                 placeable(extension.path("unlocks"));
                 extension.path("bays").forEach(b -> placeable(b.path("types")));
+                extension.path("trained").forEach(n -> known(Kind.TRAININGS, n.path("key").asText(), "Den Lehrgang"));
                 if (extension.has("countsAs")) {
                     known(Kind.BUILDING_TYPES, extension.get("countsAs").asText(), "Das Gebäude");
                 }

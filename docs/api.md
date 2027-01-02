@@ -51,7 +51,7 @@ Statustext als `message`.
 | Bereich | Grenze |
 |---|---|
 | angemeldet, `GET` unter `/api/v1` | 100 je 10 Sekunden und Spieler |
-| davon ausgenommen: genaue Strecken (`GET /api/v1/routes` und die beiden im Admin-Bereich) | 80 je 10 Sekunden und Spieler |
+| davon ausgenommen: genaue Strecken (`GET /api/v1/routes` und die beiden im Admin-Bereich) | 120 je 10 Sekunden und Spieler |
 | angemeldet, andere Methoden unter `/api/v1` | 40 je 10 Sekunden und Spieler |
 | Registrierung | 10 je Stunde und IP |
 | Login | 30 je 15 Minuten und IP |
@@ -348,7 +348,8 @@ Stufe n kostet und dauert n-mal so viel wie die erste und bringt einen Stellplat
 geht nur in jedem so vielten fertigen Gebäude dieses Typs, gezählt je Spieler oder Verbund (0: in jedem).
 `unlocks` nennt Fahrzeug- und Ausrüstungstypen, die es dort erst mit dieser Erweiterung gibt. `bays`
 (`[{ "count": 1, "types": ["wlf"] }]`) sind zusätzliche Plätze nur für diese Typen, `storage` Lagerplätze für Rollcontainer.
-Mit `flexible` nehmen die `slots` der Erweiterung auch Anhänger und Abrollbehälter auf.
+`staff` Personen fangen mit der Erweiterung an, `trained` (`[{ "key": "notfallsanitaeter", "count": 2 }]`) sagt, wie viele Leute der Wache
+danach mindestens diese Ausbildung haben. Mit `flexible` nehmen die `slots` der Erweiterung auch Anhänger und Abrollbehälter auf.
 `countsAs` ist ein Gebäudetyp, für dessen Einsätze die Wache mitzählt. Mit `specialization` (Schlüssel einer anderen
 Erweiterung) kann sich die Wache auf deren Einsätze beschränken. `teaches` ist ein Gebäudetyp: Eine Schule bietet mit der Erweiterung
 auch dessen Lehrgänge an. `controlCenter` an einer Erweiterung macht eine hauptamtliche Wache zur Leitstelle: Das Gebäude hat dann `control` wie
@@ -652,7 +653,7 @@ Das Grundpersonal ist im Preis enthalten:
 | Gebäudetyp | Grundpersonal (Mindestzahl) | Höchstzahl |
 |---|---|---|
 | `feuerwache` | 12 | 40 |
-| `rettungswache` | 4 | 14 |
+| `rettungswache` | 4, davon 2 mit Ausbildung Notfallsanitäter | 14 |
 | `notarztstandort` | 2, davon 1 mit Ausbildung Notarzt | 6 |
 | `polizeirevier` | 6 | 16 |
 | `bereitschaftspolizei` | 9 | 60 |
@@ -913,6 +914,15 @@ ausgebildete Besatzung ist zulässig und ergibt Status 6.
 Füllt die Besatzung mit freien Kräften der Wache auf, zuerst für die Pflichtausbildungen, dann bis `maxCrew`;
 Personen mit wenigen Ausbildungen kommen zuerst. Ohne Anfragekörper, Antwort: Fahrzeug. Reicht es nicht zum
 Ausrücken, bleibt alles unverändert: 409.
+
+### POST /api/v1/buildings/{id}/crew/auto
+
+Besetzt alle Fahrzeuge der eigenen Wache, denen jemand fehlt. Erst bekommt jedes seine Mindestbesatzung, dann füllen die übrigen
+Leute diese Fahrzeuge auf, die Reserve jeweils nach den anderen. Nach Dienstschluss und in der Werkstatt kommen sie ganz zuletzt
+und bekommen nur freie Leute. Wer schon ausreichend besetzt ist, bekommt niemanden dazu und fällt nicht
+unter die Mindestbesatzung. Ohne Anfragekörper, Antwort
+`{ "crewed": 2, "open": [17] }`: so viele sind jetzt ausreichend besetzt, `open` sind die Fahrzeuge, für die freie Kräfte oder
+Ausbildungen fehlen. Fahrzeuge unterwegs und außer Dienst bleiben unverändert. Ehrenamtliche Wache: 409.
 
 ### PUT /api/v1/vehicles/{id}/duty
 
@@ -2783,6 +2793,8 @@ Nur der Owner. Die Aufträge (`POST /server/…`) verhalten sich wie die unter [
 | `POST /discord/codes` | sofort einen neuen Wochencode auf Discord stellen, der bisherige gilt dann nicht mehr. Abgeschaltet, kein Kanal, Bot nicht verbunden oder von Discord abgelehnt: 409. Antwort wie `GET` |
 | `GET /discord/art` | Emojis und Sticker, die der Bot hochlädt: `emojis` und `stickers` je mit `on`, `done`, `all`, `missing` (auf Discord gelöscht), `full` (kein Platz mehr frei), dazu `working`, `checkedAt` und `notes` (was zuletzt geschah, auch am Serverprofil) |
 | `POST /discord/art` | Fehlendes sofort hochladen, auch Gelöschtes. Bot nicht verbunden, noch beschäftigt oder beides abgeschaltet: 409. Läuft im Hintergrund, Antwort wie `GET` |
+| `GET /discord/art/emojis` | alle Emojis des Bots: `name`, `file`, `moving`, `there` (auf dem Server), `gone` (dort gelöscht), `replaces` (normale Emojis, an deren Stelle der Bot es schreibt) |
+| `GET /discord/art/emojis/{file}` | Bild dazu als PNG oder GIF. Nicht in der Liste: 404 |
 | `GET /discord/instagram` | `account` (fehlt ohne Verbindung), `expiresAt` (bis dahin gilt der Schlüssel, fehlt, wenn er nicht abläuft), `renews` (der Server verlängert ihn vorher), `checkedAt`, `error`, `hint`, `posts` (`id`, `title`, `link`, `createdAt`, `posted`), `channels` |
 | `PUT /discord/instagram/token` | `{ "token" }`: prüft den Zugangsschlüssel bei Instagram und speichert ihn. Falsche Form: 400, von Instagram abgelehnt: 409. Er wird nie zurückgegeben, Antwort wie `GET` |
 | `DELETE /discord/instagram/token` | trennen und Schlüssel löschen, Antwort wie `GET` |
