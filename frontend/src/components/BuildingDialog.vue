@@ -9,6 +9,7 @@ import { baysOf } from '@/lib/equipment'
 import { formatDuration, formatNumber } from '@/lib/format'
 import { dutyText } from '@/lib/duty'
 import { imageUrl, pictureOf as packPicture } from '@/lib/graphics'
+import { usePrealert } from '@/lib/usePrealert'
 import { crewText, lacksCrew, notReadyReason, understaffed, wantsCrew } from '@/lib/staff'
 import type { Vehicle } from '@/lib/types'
 import { useStaff } from '@/staff'
@@ -28,6 +29,7 @@ import ClinicSection from './ClinicSection.vue'
 import InmateList from './InmateList.vue'
 import MusterLine from './MusterLine.vue'
 import NoteBox from './NoteBox.vue'
+import PrealertTag from './PrealertTag.vue'
 import PackPicture from './PackPicture.vue'
 import RelocationSection from './RelocationSection.vue'
 import RenameSection from './RenameSection.vue'
@@ -114,6 +116,7 @@ async function fill(vehicle: Vehicle) {
 const uncrewed = computed(() => (building.value?.volunteer || building.value?.userId !== game.me?.id || viewedPlayer ? []
   : vehicles.value.filter((v) => isHome(v) && !v.outOfService && lacksCrew(v, typeOf(v), game.trainings))))
 const crewing = ref('')
+const { prealerting, ready: prealertable, waiting, prealert, cancelPrealert } = usePrealert()
 async function fillAll() {
   busy.value = true
   const result = await game.attempt(() => api.crewStation(props.id))
@@ -191,6 +194,8 @@ const departments = computed(() => building.value?.departments
       <p class="shop">
         <button class="btn btn-primary" data-guide="shop-open" @click="game.dialog = { kind: 'shop', id }">Fahrzeug kaufen</button>
         <button v-if="uncrewed.length" class="btn" :disabled="busy" @click="fillAll">Alle Fahrzeuge besetzen ({{ uncrewed.length }})</button>
+        <button v-if="prealertable(vehicles).length" class="btn" :disabled="prealerting" :title="`Die Besatzungen machen sich schon fertig und fahren beim Alarm sofort los. Endet nach ${game.limits.prealertMinutes} Minuten.`" @click="prealert(prealertable(vehicles))">Alle voralarmieren ({{ prealertable(vehicles).length }})</button>
+        <button v-if="waiting(vehicles).length" class="btn" :disabled="prealerting" @click="cancelPrealert(waiting(vehicles))">Voralarm aufheben ({{ waiting(vehicles).length }})</button>
         <button v-if="crewing && uncrewed.length" class="btn" @click="chosen = 'staff'">Zum Personal</button>
         <span v-if="full" class="muted">Alle allgemeinen Stellplätze sind belegt. Umsehen kannst du dich trotzdem.</span>
       </p>
@@ -200,7 +205,7 @@ const departments = computed(() => building.value?.departments
         <tbody>
           <tr v-for="vehicle in vehicles" :key="vehicle.id">
             <td><FmsBadge :status="game.statusOf(vehicle)" /></td>
-            <td>{{ vehicle.callsign }}<span v-if="vehicle.reserve || vehicle.standsInFor" class="tag">{{ vehicle.standsInFor ? 'Springt ein' : 'Reserve' }}</span><small v-if="reason(vehicle)" class="reason">{{ reason(vehicle) }}</small><small v-else-if="vehicle.stagingId" class="load">{{ vehicle.status === 2 ? 'Steht im' : 'Gehört zum' }} Bereitstellungsraum „{{ game.stagingAreas.get(vehicle.stagingId)?.name }}“</small><small v-else-if="vehicle.duty" class="load">Dienst {{ dutyText(vehicle.duty) }}</small></td>
+            <td>{{ vehicle.callsign }}<span v-if="vehicle.reserve || vehicle.standsInFor" class="tag">{{ vehicle.standsInFor ? 'Springt ein' : 'Reserve' }}</span><PrealertTag :vehicle="vehicle" /><small v-if="reason(vehicle)" class="reason">{{ reason(vehicle) }}</small><small v-else-if="vehicle.stagingId" class="load">{{ vehicle.status === 2 ? 'Steht im' : 'Gehört zum' }} Bereitstellungsraum „{{ game.stagingAreas.get(vehicle.stagingId)?.name }}“</small><small v-else-if="vehicle.duty" class="load">Dienst {{ dutyText(vehicle.duty) }}</small></td>
             <td><PackPicture v-if="pictureOf(vehicle)" class="thumb" :picture="pictureOf(vehicle)!" />{{ game.vehicleType.get(vehicle.typeId)?.shortName }}<small v-if="vehicle.equipment.length" class="load">mit {{ vehicle.equipment.map((id) => game.equipmentType.get(id)?.shortName).join(', ') }}</small></td>
             <td class="num" data-label="Besatzung"><template v-if="building.volunteer && isHome(vehicle)">bis zu </template>{{ crewText(vehicle) }}</td>
             <td class="num">

@@ -43,19 +43,20 @@ import org.springframework.transaction.annotation.Transactional;
 @Component
 public class Turnout {
 
-    /** Worauf ein Fahrzeug vor der Abfahrt wartet: Leute von zu Hause, Leute im Dienst, den Führungsdienst oder die Wachbesatzung. */
+    /** Worauf ein Fahrzeug vor der Abfahrt wartet: Leute von zu Hause, Leute im Dienst, den Führungsdienst, die Wachbesatzung oder eine voralarmierte Besatzung. */
     public enum Kind {
-        HOME, DUTY, WATCH, CREW
+        HOME, DUTY, WATCH, CREW, PREALERT
     }
 
     /**
      * @param time bis die Besatzung bereit ist
-     * @param load Aufziehen eines Abrollbehälters, erst danach fährt das Fahrzeug ab
+     * @param load     Aufziehen eines Abrollbehälters, erst danach fährt das Fahrzeug ab
+     * @param everyone Sind alle Leute da, statt nur ein zufälliger Teil? Im Dienst und wenn eine voralarmierte Besatzung schon bereitsteht.
      */
-    public record Delay(Duration time, Kind kind, Duration load) {
+    public record Delay(Duration time, Kind kind, Duration load, boolean everyone) {
 
         Delay(Duration time, Kind kind) {
-            this(time, kind, Duration.ZERO);
+            this(time, kind, Duration.ZERO, kind == Kind.DUTY);
         }
 
         public Duration untilDeparture() {
@@ -163,10 +164,14 @@ public class Turnout {
             }
         }
         led(stations, leaving, now).forEach(v -> result.put(v, new Delay(watch().roll(), Kind.WATCH)));
+        prealerted(vehicles, now).forEach((id, rest) -> {
+            Delay usual = result.get(id);
+            result.put(id, new Delay(rest, Kind.PREALERT, Duration.ZERO, rest.isZero() || usual != null && usual.everyone));
+        });
         Duration load = Duration.ofSeconds(settings.getLong("turnout.containerSeconds"));
         for (long id : containers(vehicles)) {
             Delay delay = result.getOrDefault(id, new Delay(Duration.ZERO, Kind.CREW));
-            result.put(id, new Delay(delay.time, delay.kind, load));
+            result.put(id, new Delay(delay.time, delay.kind, load, delay.everyone));
         }
         return result;
     }
@@ -181,10 +186,15 @@ public class Turnout {
         return range("volunteer.duty", Kind.WATCH);
     }
 
-    /** Worauf die Leute einer Wache mit Ehrenamtlichen für diese Fahrzeuge zusammen kommen. Der Führungsdienst wartet nicht auf sie. */
+    /** Worauf die Leute einer Wache mit Ehrenamtlichen für diese Fahrzeuge zusammen kommen. Der Führungsdienst und voralarmierte Besatzungen warten nicht auf sie. */
     public static Delay shared(Map<Long, Delay> delays, Collection<Long> vehicles) {
         List<Delay> all = vehicles.stream().map(delays::get).filter(Objects::nonNull).toList();
-        return all.stream().filter(d -> d.kind != Kind.WATCH).findFirst().orElse(all.isEmpty() ? null : all.get(0));
+        return all.stream().filter(d -> d.kind != Kind.WATCH && d.kind != Kind.PREALERT).findFirst().orElse(all.isEmpty() ? null : all.get(0));
+    }
+
+    /** Sind auf dieser Wache schon alle da? Dafür reicht ein Fahrzeug, dessen Besatzung bereitsteht, die anderen profitieren davon. */
+    public static boolean everyone(Map<Long, Delay> delays, Collection<Long> vehicles) {
+        return vehicles.stream().map(delays::get).anyMatch(d -> d != null && d.everyone);
     }
 
     /**
@@ -264,9 +274,16 @@ public class Turnout {
             group.forEach(v -> result.put(v.id(), Duration.ofSeconds(range(station, v).faster(alarm).mean())));
         });
         led(stations, leaving, now).forEach(v -> result.put(v, Duration.ofSeconds(watch().mean())));
+        result.putAll(prealerted(vehicles, now));
         Duration load = Duration.ofSeconds(settings.getLong("turnout.containerSeconds"));
         containers(vehicles).forEach(id -> result.merge(id, load, Duration::plus));
         return result;
+    }
+
+    /** So lange brauchen voralarmierte Besatzungen noch. Wer schon bereitsteht, fährt beim Alarm sofort ab. */
+    private static Map<Long, Duration> prealerted(Collection<Vehicle> vehicles, Instant now) {
+        return vehicles.stream().filter(v -> v.prealert() != null && v.status() == 2 && v.atStation()).collect(Collectors.toMap(Vehicle::id,
+                v -> v.prealert().readyAt().isAfter(now) ? Duration.between(now, v.prealert().readyAt()) : Duration.ZERO));
     }
 
     /** Fahrzeuge auf der Wache, die vor der Abfahrt noch einen Abrollbehälter aufziehen. */

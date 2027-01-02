@@ -61,6 +61,7 @@ public class VehicleRepository {
      * @param odometer     gefahrene Meter
      * @param sinceService davon seit der letzten Wartung
      * @param standsInFor  Reserve, die gerade für dieses Fahrzeug einspringt. So lange gilt sie nicht als Reserve
+     * @param prealert     vom Spieler voralarmiert, {@code null} ohne oder nach Ablauf
      * @param standby      in Sofortbereitschaft, nur bei der Bundeswehr von Bedeutung
      * @param reserve      bleibt auf der Wache, bis der Spieler es selbst auswählt: Vorlagen, gekoppelte Fahrzeuge und Disponenten lassen es stehen
      * @param movingTo     bringt Personal zu dieser Wache, danach fährt es heim, siehe {@code StaffMoves}
@@ -74,13 +75,13 @@ public class VehicleRepository {
                           DutyHours duty, boolean offDuty, boolean doctorPickup, Instant doctorDue,
                           boolean doctorAboard, boolean airHorn, boolean schoolTrip, Long courseId, boolean drone, Long stagingId,
                           boolean standby, Long partnerId, Map<Refit, Integer> refits, Instant refitUntil,
-                          Instant postAt, boolean reserve, Long movingTo, Restock restock, long odometer, long sinceService, Long standsInFor) implements Catalog.Fitted {
+                          Instant postAt, boolean reserve, Long movingTo, Restock restock, long odometer, long sinceService, Long standsInFor, Prealert prealert) implements Catalog.Fitted {
 
         /** Dasselbe Fahrzeug ohne seinen Behandlungsplatz. */
         public Vehicle withoutPost() {
             return new Vehicle(id, userId, buildingId, typeId, callsign, crew, status, missionId, route, departAt, arriveAt, lat, lon, version, trainings, outOfService,
                     nextMissionIds, unavailableUntil, equipment, duty, offDuty, doctorPickup, doctorDue, doctorAboard, airHorn, schoolTrip, courseId, drone, stagingId,
-                    standby, partnerId, refits, refitUntil, null, reserve, movingTo, restock, odometer, sinceService, standsInFor);
+                    standby, partnerId, refits, refitUntil, null, reserve, movingTo, restock, odometer, sinceService, standsInFor, prealert);
         }
 
         /** Aktuelle Position, während der Fahrt aus Route und Zeit berechnet. */
@@ -91,7 +92,7 @@ public class VehicleRepository {
         public Vehicle withCrew(int people, Map<String, Integer> trained) {
             return new Vehicle(id, userId, buildingId, typeId, callsign, people, status, missionId, route, departAt,
                     arriveAt, lat, lon, version, trained, outOfService, nextMissionIds, unavailableUntil,
-                    equipment, duty, offDuty, doctorPickup, doctorDue, doctorAboard, airHorn, schoolTrip, courseId, drone, stagingId, standby, partnerId, refits, refitUntil, postAt, reserve, movingTo, restock, odometer, sinceService, standsInFor);
+                    equipment, duty, offDuty, doctorPickup, doctorDue, doctorAboard, airHorn, schoolTrip, courseId, drone, stagingId, standby, partnerId, refits, refitUntil, postAt, reserve, movingTo, restock, odometer, sinceService, standsInFor, prealert);
         }
 
         /**
@@ -100,14 +101,14 @@ public class VehicleRepository {
         public Vehicle shared() {
             return new Vehicle(id, userId, buildingId, typeId, callsign, crew, status, missionId, sharedRoute(), departAt, arriveAt, lat, lon, version, trainings, outOfService,
                     nextMissionIds, unavailableUntil, equipment, duty, offDuty, doctorPickup, doctorDue, doctorAboard, airHorn, schoolTrip, courseId, drone, stagingId,
-                    standby, partnerId, refits, refitUntil, postAt, reserve, movingTo, restock, odometer, sinceService, standsInFor);
+                    standby, partnerId, refits, refitUntil, postAt, reserve, movingTo, restock, odometer, sinceService, standsInFor, prealert);
         }
 
         /** Dasselbe Fahrzeug mit dieser Strecke. */
         public Vehicle withRoute(Route other) {
             return new Vehicle(id, userId, buildingId, typeId, callsign, crew, status, missionId, other, departAt, arriveAt, lat, lon, version, trainings, outOfService,
                     nextMissionIds, unavailableUntil, equipment, duty, offDuty, doctorPickup, doctorDue, doctorAboard, airHorn, schoolTrip, courseId, drone, stagingId,
-                    standby, partnerId, refits, refitUntil, postAt, reserve, movingTo, restock, odometer, sinceService, standsInFor);
+                    standby, partnerId, refits, refitUntil, postAt, reserve, movingTo, restock, odometer, sinceService, standsInFor, prealert);
         }
 
         private Route sharedRoute() {
@@ -122,7 +123,7 @@ public class VehicleRepository {
         public Vehicle forMembers(LongPredicate visible) {
             return new Vehicle(id, userId, buildingId, typeId, callsign, 0, status, null, sharedRoute(), departAt, arriveAt,
                     lat, lon, version, Map.of(), false, List.of(), null,
-                    equipment.stream().filter(visible::test).toList(), null, false, false, null, false, airHorn, schoolTrip, null, drone, stagingId, false, null, refits, null, postAt, false, null, null, 0, 0, null);
+                    equipment.stream().filter(visible::test).toList(), null, false, false, null, false, airHorn, schoolTrip, null, drone, stagingId, false, null, refits, null, postAt, false, null, null, 0, 0, null, null);
         }
 
         /**
@@ -134,7 +135,7 @@ public class VehicleRepository {
         public Vehicle forEveryone(LongPredicate visible) {
             return new Vehicle(id, userId, buildingId, typeId, callsign, crew, status, missionId,
                     sharedRoute(), departAt, arriveAt, lat, lon, version, trainings,
-                    false, List.of(), null, equipment.stream().filter(visible::test).toList(), null, false, false, null, false, airHorn, schoolTrip, null, drone, stagingId, false, null, refits, null, postAt, false, null, null, 0, 0, null);
+                    false, List.of(), null, equipment.stream().filter(visible::test).toList(), null, false, false, null, false, airHorn, schoolTrip, null, drone, stagingId, false, null, refits, null, postAt, false, null, null, 0, 0, null, null);
         }
 
         @Override
@@ -186,10 +187,24 @@ public class VehicleRepository {
             return (status == 1 || status == 2) && missionId == null && onDutyFor(mission);
         }
 
+        /** Hat der Spieler es für sich zurückgelegt, als Reserve oder mit einem Voralarm? Dann lassen es Disponenten stehen. */
+        public boolean heldBack() {
+            return reserve || prealert != null;
+        }
+
         /** Status 1 oder 2, im Dienst und keinem Einsatz zugeordnet. */
         public boolean isAvailable() {
             return (status == 1 || status == 2) && missionId == null && !offDuty;
         }
+    }
+
+    /**
+     * Voralarm: Die Besatzung macht sich schon fertig und wartet am Fahrzeug auf den Alarm.
+     *
+     * @param readyAt dann ist sie abfahrbereit
+     * @param until   dann endet er von selbst
+     */
+    public record Prealert(Instant readyAt, Instant until) {
     }
 
     /** Was ein Fahrzeug auf der Wache nachholt, nach einem Einsatz, nach vielen Kilometern oder nach einer Panne. */
@@ -210,7 +225,7 @@ public class VehicleRepository {
                    depart_at, arrive_at, ST_Y(geom::geometry) AS lat, ST_X(geom::geometry) AS lon, version,
                    crew_trainings_json, out_of_service, unavailable_until, duty_json,
                    doctor_pickup, doctor_due, doctor_aboard, air_horn, school_trip, course_id, drone, staging_id, standby, partner_id, refits_json, post_at, odometer_m, odometer_m - serviced_m AS since_service,
-                   reserve AND NOT EXISTS (SELECT 1 FROM restocks r WHERE r.stand_in = vehicles.id) AS reserve,
+                   prealert_ready, prealert_until, reserve AND NOT EXISTS (SELECT 1 FROM restocks r WHERE r.stand_in = vehicles.id) AS reserve,
                    CASE WHEN reserve THEN (SELECT min(r.vehicle_id) FROM restocks r WHERE r.stand_in = vehicles.id) END AS stands_in_for,
                    (SELECT r.ends_at FROM refits r WHERE r.vehicle_id = vehicles.id) AS refit_until,
                    (SELECT r.work FROM restocks r WHERE r.vehicle_id = vehicles.id) AS restock_work,
@@ -442,7 +457,8 @@ public class VehicleRepository {
                             geom = ST_SetSRID(ST_MakePoint(:lon, :lat), 4326)::geography,
                             route_json = :route::jsonb, depart_at = :depart, arrive_at = :arrive, version = version + 1, odometer_m = odometer_m + :driven,
                             doctor_due = NULL, doctor_aboard = doctor_aboard AND (:status <> 2 OR staging_id IS NOT NULL),
-                            post_at = CASE WHEN :status IN (4, 5) AND current_mission_id = :mission THEN post_at END
+                            post_at = CASE WHEN :status IN (4, 5) AND current_mission_id = :mission THEN post_at END,
+                            prealert_until = CASE WHEN :status = 2 THEN prealert_until END
                         WHERE id = :id AND version = :version""")
                 .param("status", status).param("mission", missionId)
                 .param("lat", position.lat()).param("lon", position.lon())
@@ -535,6 +551,13 @@ public class VehicleRepository {
         db.sql("UPDATE vehicles SET reserve = :reserve, version = version + 1 WHERE id = :id").param("reserve", reserve).param("id", id).update();
     }
 
+    /** Voralarm, {@code null} hebt ihn auf. */
+    public void setPrealert(long id, Prealert prealert) {
+        db.sql("UPDATE vehicles SET prealert_ready = :ready, prealert_until = :until, version = version + 1 WHERE id = :id")
+                .param("ready", ts(prealert == null ? null : prealert.readyAt())).param("until", ts(prealert == null ? null : prealert.until()))
+                .param("id", id).update();
+    }
+
     public void setStandby(long id, boolean standby) {
         db.sql("UPDATE vehicles SET standby = :standby, version = version + 1 WHERE id = :id").param("standby", standby).param("id", id).update();
     }
@@ -569,7 +592,7 @@ public class VehicleRepository {
     /** Nur unter der Zeilensperre aus {@link #lock} aufrufen. */
     public void setCrew(long id, int crew, Map<String, Integer> trainings, int status) {
         db.sql("UPDATE vehicles SET crew = :crew, crew_trainings_json = :trainings::jsonb, status = :status, "
-                        + "version = version + 1 WHERE id = :id")
+                        + "prealert_until = CASE WHEN :status = 2 THEN prealert_until END, version = version + 1 WHERE id = :id")
                 .param("crew", crew).param("trainings", json.write(trainings)).param("status", status)
                 .param("id", id).update();
     }
@@ -642,7 +665,7 @@ public class VehicleRepository {
     }
 
     public void setBuilding(long id, long buildingId) {
-        db.sql("UPDATE vehicles SET building_id = :building, standby = false, version = version + 1 WHERE id = :id")
+        db.sql("UPDATE vehicles SET building_id = :building, standby = false, prealert_until = NULL, version = version + 1 WHERE id = :id")
                 .param("building", buildingId).param("id", id).update();
     }
 
@@ -668,7 +691,12 @@ public class VehicleRepository {
                 Sql.instant(rs, "doctor_due"), rs.getBoolean("doctor_aboard"), rs.getBoolean("air_horn"), rs.getBoolean("school_trip"),
                 Sql.nullableLong(rs, "course_id"), rs.getBoolean("drone"), staging, rs.getBoolean("standby"), Sql.nullableLong(rs, "partner_id"),
                 json.read(rs.getString("refits_json"), REFITS), Sql.instant(rs, "refit_until"), Sql.instant(rs, "post_at"), rs.getBoolean("reserve"), Sql.nullableLong(rs, "moving_to"),
-                restock(rs), rs.getLong("odometer_m"), rs.getLong("since_service"), Sql.nullableLong(rs, "stands_in_for"));
+                restock(rs), rs.getLong("odometer_m"), rs.getLong("since_service"), Sql.nullableLong(rs, "stands_in_for"), prealert(rs));
+    }
+
+    private static Prealert prealert(ResultSet rs) throws SQLException {
+        Instant until = Sql.instant(rs, "prealert_until");
+        return until == null || !until.isAfter(Sql.now()) ? null : new Prealert(Sql.instant(rs, "prealert_ready"), until);
     }
 
     private static Restock restock(ResultSet rs) throws SQLException {

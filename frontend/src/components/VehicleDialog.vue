@@ -11,6 +11,8 @@ import { pictureOf as packPicture } from '@/lib/graphics'
 import { refittable } from '@/lib/refit'
 import { breathingNeed, canPickUpDoctor, countTrainings, crewProblem, notReadyReason, requiredText, trainingName, understaffed } from '@/lib/staff'
 import type { DutyHours, DutyScope, Member, Vehicle, VehicleMission } from '@/lib/types'
+import { prealertText } from '@/lib/prealert'
+import { usePrealert } from '@/lib/usePrealert'
 import { useStaff } from '@/staff'
 import { hornChoice } from '@/lib/siren'
 import NoteBox from './NoteBox.vue'
@@ -127,6 +129,8 @@ async function saveDuty() {
 const fitAirHorn = () => run(() => api.fitAirHorn(props.id))
 const military = computed(() => type.value?.org === 'bundeswehr' && type.value.capabilities.callsign !== 'sar')
 /** Springt sie gerade ein, bleibt sie für danach trotzdem als Reserve eingetragen. */
+const { prealerting, ready: prealertable, prealert, cancelPrealert } = usePrealert()
+const prealerted = computed(() => (vehicle.value ? prealertText(vehicle.value, game.now) : ''))
 const reserve = computed(() => !!vehicle.value?.reserve || !!vehicle.value?.standsInFor)
 const toggleReserve = () => run(() => api.reserve(props.id, !reserve.value))
 const service = () => run(() => api.serviceVehicle(props.id))
@@ -175,6 +179,14 @@ const STATES: Record<VehicleMission['state'], string> = { OPEN: 'läuft', DONE: 
       <label>Funkrufname <input v-model="callsign" class="input" maxlength="60" required /></label>
       <button class="btn" :disabled="busy || !callsign.trim() || callsign.trim() === vehicle.callsign">Umbenennen</button>
     </form>
+    <template v-if="game.limits.prealertMinutes && !viewedPlayer">
+      <h3>Voralarm <span class="muted">{{ prealerted || 'nicht voralarmiert' }}</span></h3>
+      <div class="bar">
+        <button v-if="prealerted" class="btn" :disabled="prealerting" @click="cancelPrealert([vehicle])">Voralarm aufheben</button>
+        <button v-else class="btn" :disabled="prealerting || !prealertable([vehicle]).length" @click="prealert([vehicle])">Voralarmieren</button>
+      </div>
+      <p class="text muted">Die Besatzung macht sich schon fertig und fährt beim Alarm sofort los. Nach {{ game.limits.prealertMinutes }} Minuten endet der Voralarm von selbst. Das geht im Status 2 auf der Wache. Disponenten lassen voralarmierte Fahrzeuge für dich stehen.</p>
+    </template>
     <div class="bar">
       <button class="btn" :disabled="busy || !home" @click="toggleService">
         {{ vehicle.outOfService ? 'Wieder in Dienst nehmen' : 'Außer Dienst nehmen (Status 6)' }}

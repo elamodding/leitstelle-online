@@ -295,6 +295,12 @@ die Mindestbesatzungen, dann der Rest. Auf der Anfahrt meldet der Job `vehicle.c
 (`texts.radio.crew`). Zurück auf der Wache löst `PersonnelService.refresh` die Zuordnung auf. `crew` und `trainings`
 nennen dort, wer höchstens mitfahren könnte.
 
+**Voralarm:** `PrealertService` würfelt die Ausrückzeit schon vor dem Alarm und merkt sich am Fahrzeug, wann die Besatzung fertig ist (`prealert_ready`) und
+wann sie wieder wegtritt (`prealert_until`). Auf ehrenamtlichen Wachen beginnt damit die Anfahrt der Leute, und steht die Besatzung beim Alarm bereit, sind alle freien da. `Turnout`
+nimmt beim Alarm nur noch den Rest. Ein Job ist nicht nötig, beim Lesen zählt der Voralarm nur bis zum Ablauf, und wer Status 2 verlässt, verliert ihn.
+`Vehicle.heldBack()` hält Disponenten, Wachbesetzung und den Beginn globaler Lagen von Reserve und voralarmierten Fahrzeugen ab. Eine Wache mit einem
+voralarmierten Fahrzeug gilt trotzdem als besetzt.
+
 Führungskräfte hält `draw` zurück, solange ein Fahrzeug der Wache sie braucht und noch auf der Wache steht. Auf ein anderes
 Fahrzeug kommen sie nur, wenn dort sonst die Mindestbesatzung fehlt. Beim THW gilt das für die Leute jeder Fachgruppe. `StandbyLeaders` stellt den Führungsdienst: je
 Führungsausbildung, die ein Fahrzeug der Wache verlangt, eine Person, reihum alle `volunteer.watchHours` Stunden. Wer dran
@@ -1118,6 +1124,7 @@ Spieleinstellungen für Personen, Transport, Personal und Verbünde:
 | `turnout.policeMinSeconds`, `turnout.policeMaxSeconds` | 5, 15 | Ausrückzeit der Polizei |
 | `turnout.otherMinSeconds`, `turnout.otherMaxSeconds` | 15, 35 | Ausrückzeit aller übrigen Organisationen |
 | `turnout.containerSeconds` | 15 | so lange zieht ein Wechsellader vor der Abfahrt seinen Abrollbehälter auf |
+| `turnout.prealertMinutes` | 15 | so lange wartet eine voralarmierte Besatzung höchstens, 0 schaltet den Voralarm ab |
 | `missions.maxRoadKm` | 250 | größte Luftlinie bei der Alarmierung von Bodenfahrzeugen, Luftfahrzeuge und das THW haben keine Grenze |
 | `radio.ai`, `radio.aiHours`, `radio.aiShare`, `radio.aiKeep` | an, 3, 60, 40 | Funksprüche der KI: Schalter, Abstand in Stunden, Anteil in Prozent, Vorrat je Anlass |
 | `feature.allianceMap` | `true` | Gebäude und Fahrzeuge der Verbandsmitglieder auf der Karte |

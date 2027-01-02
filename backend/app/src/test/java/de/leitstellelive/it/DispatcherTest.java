@@ -782,4 +782,28 @@ class DispatcherTest extends StaffFixtures {
         assertThat(player.alarm(mission, first).status()).isEqualTo(200);
         assertThat(value("SELECT current_mission_id FROM vehicles WHERE id = :id", first, Long.class)).isEqualTo(mission);
     }
+
+    /** Was der Spieler voralarmiert hat, hält er für sich bereit. Läuft der Voralarm ab, fährt es wieder wie gewohnt. */
+    @Test
+    void dispatchersLeavePrealertedVehiclesAlone() {
+        Client player = rich();
+        long station = station(player);
+        long first = vehicle(player, station);
+        long second = vehicle(player, station);
+        long center = center(player);
+        hire(player, center);
+        db.sql("UPDATE vehicles SET partner_id = CASE WHEN id = :a THEN CAST(:b AS bigint) ELSE :a END WHERE id IN (:a, :b)").param("a", first).param("b", second).update();
+        long mission = mission(player, 600, 1000);
+        rules(player, center, "AWAY", List.of(), 0, 0, 0, false);
+        assertThat(player.send("PUT", "/api/v1/vehicles/prealert", java.util.Map.of("vehicleIds", List.of(first, second), "on", true), true).body()).hasSize(2);
+        readyAndAway(player);
+        dispatchers.run(player.id);
+        assertThat(dispatcherOf(mission)).isEmpty();
+        db.sql("UPDATE vehicles SET prealert_until = now() WHERE id = :id").param("id", second).update();
+        // Neue Regeln lassen die Leitstelle gleich wieder nachsehen, statt erst nach ihrer Pause.
+        rules(player, center, "AWAY", List.of(), 0, 0, 0, false);
+        again(player, center);
+        assertThat(value("SELECT current_mission_id FROM vehicles WHERE id = :id", second, Long.class)).isEqualTo(mission);
+        assertThat(value("SELECT count(*) FROM vehicles WHERE current_mission_id = :id", mission, Integer.class)).as("der voralarmierte Partner bleibt").isEqualTo(1);
+    }
 }

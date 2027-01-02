@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.155.0
+
+Du kannst Fahrzeuge jetzt voralarmieren. Die Besatzung macht sich schon fertig und fährt beim Alarm sofort los.
+
+Stand 2027-01-02.
+
+### Für Spieler
+
+- **Voralarm:** Ahnst du, dass gleich mehr Kräfte nötig werden, schickst du die Besatzung schon vorher ans Fahrzeug. Kommt dann der Alarm, entfällt die Ausrückzeit. Alarmierst du mitten in der Vorbereitung, zählt nur noch der Rest. Der Wechsellader zieht seinen Abrollbehälter trotzdem erst beim Alarm auf
+- **Höchstens 15 Minuten:** So lange wartet die Besatzung, dann endet der Voralarm von selbst. Verlängern kannst du ihn nicht, danach aber neu auslösen. Mit „Voralarm aufheben“ beendest du ihn vorher
+- **Wo du ihn findest:** Im Alarmierungsfenster steht „Voralarmieren“ neben „Alarmieren“ und gilt für die ausgewählten Fahrzeuge. Den Knopf gibt es auch im Fenster jedes Fahrzeugs, und in der Wache voralarmierst du unter „Fahrzeuge“ alle auf einmal. Das Fahrzeug muss im Status 2 auf der Wache stehen
+- **Immer im Blick:** In der Wachenliste, in der Wache und im Alarmierungsfenster steht neben dem Fahrzeug, wie viele Minuten der Voralarm noch läuft. Die Fahrzeiten im Alarmierungsfenster rechnen ihn schon mit
+- **Ehrenamtliche Wachen:** Hier bringt der Voralarm am meisten. Die Leute fahren schon zur Wache. Steht die Besatzung beim Alarm bereit, sind alle da, die gerade frei sind, statt nur ein Teil. Das gilt dann auch für die anderen Fahrzeuge der Wache, die du im selben Zug alarmierst
+- **Disponenten:** Voralarmierte Fahrzeuge halten sie für dich frei. Läuft der Voralarm ab, schicken sie die Fahrzeuge wieder wie gewohnt
+
 ## 0.154.0
 
 Die Luftrettung bekommt den Intensivtransporthubschrauber (ITH), auch mit Winde, und die Medizinische Task Force im Ortsverband Rettungsdienst ihren eigenen MTW.

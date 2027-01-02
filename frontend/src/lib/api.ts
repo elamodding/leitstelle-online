@@ -610,6 +610,8 @@ export const api = {
   pair: (vehicleId: number, partnerId?: number) => request<Vehicle>('PUT', `/api/v1/vehicles/${vehicleId}/partner`, { partnerId }),
   serviceVehicle: (vehicleId: number) => request<Vehicle>('POST', `/api/v1/vehicles/${vehicleId}/service`),
   reserve: (vehicleId: number, reserve: boolean) => request<Vehicle>('PUT', `/api/v1/vehicles/${vehicleId}/reserve`, { reserve }),
+  /** Voralarm für Fahrzeuge auf der Wache, `on: false` hebt ihn auf. Antwort: die geänderten Fahrzeuge. */
+  prealert: (vehicleIds: number[], on: boolean) => request<Vehicle[]>('PUT', '/api/v1/vehicles/prealert', { vehicleIds, on }),
   standby: (vehicleId: number, standby: boolean) => request<Vehicle>('PUT', `/api/v1/vehicles/${vehicleId}/standby`, { standby }),
   recording,
   answerCall: (missionId: number) => request<void>('POST', `/api/v1/missions/${missionId}/call/answer`),

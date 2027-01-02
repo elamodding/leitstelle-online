@@ -935,6 +935,8 @@ export interface Vehicle {
   standby?: boolean
   /** Fährt nur, wenn der Spieler es selbst auswählt. */
   reserve?: boolean
+  /** Voralarm: Ab `readyAt` ist die Besatzung abfahrbereit, um `until` endet er von selbst. */
+  prealert?: { readyAt: string; until: string }
   /** Fest gekoppeltes Fahrzeug, wird beim Auswählen mit ausgewählt. */
   partnerId?: number
   /** Umrüstungen aus dem Feuerwehrtechnischen Zentrum, Stufe je Art. */
@@ -2188,6 +2190,8 @@ export interface Limits {
   globalMaxRoadKm: number
   /** So lange zieht ein Wechsellader vor der Abfahrt seinen Abrollbehälter auf. */
   containerSeconds: number
+  /** So lange wartet eine voralarmierte Besatzung höchstens, 0 = abgeschaltet. */
+  prealertMinutes: number
   /** Neue Leute je Laufzeitschritt und Stärke im Mittel. */
   campaignMembers: number
   /** Ausrückzeit ehrenamtlicher Wachen in Sekunden. */

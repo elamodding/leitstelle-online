@@ -35,6 +35,7 @@ class StationTest extends StaffFixtures {
         settings.set("volunteer.turnoutMinSeconds", 45);
         settings.set("volunteer.turnoutMaxSeconds", 120);
         settings.set("volunteer.available", 0.6);
+        settings.set("turnout.prealertMinutes", 15);
     }
 
     private Response build(Client client, String type, String vehicle, boolean volunteer) {
@@ -334,6 +335,115 @@ class StationTest extends StaffFixtures {
         assertThat(Duration.between(before, departAt(only(station))).toSeconds()).isBetween(9L, 27L);
         assertThat(building(player, station).has("muster")).isFalse();
         assertThat(player.get("/api/v1/state").body().get("radio").toString()).contains("gerade Dienst");
+    }
+
+    private Response prealert(Client client, boolean on, Long... ids) {
+        return client.send("PUT", "/api/v1/vehicles/prealert", Map.of("vehicleIds", List.of(ids), "on", on), true);
+    }
+
+    /** Voralarm: Die Ausrückzeit läuft schon vor dem Alarm und gilt höchstens 15 Minuten. */
+    @Test
+    void aPrealertedCrewLeavesAtOnceForFifteenMinutes() {
+        settings.set("turnout.fireMinSeconds", 40);
+        settings.set("turnout.fireMaxSeconds", 40);
+        travelMillis = 60_000;
+        Client player = player();
+        long vehicle = only(build(player, "feuerwache", "lf-20", false).body().get("id").asLong());
+        assertThat(prealert(player(), true, vehicle).status()).isEqualTo(404);
+
+        Instant start = Instant.now();
+        Response called = prealert(player, true, vehicle);
+        assertThat(called.status()).as("%s", called.body()).isEqualTo(200);
+        JsonNode state = called.body().get(0).get("prealert");
+        assertThat(Duration.between(start, Instant.parse(state.get("readyAt").asText())).toSeconds()).isBetween(39L, 43L);
+        assertThat(Duration.between(start, Instant.parse(state.get("until").asText())).toSeconds()).isBetween(899L, 903L);
+        assertThat(prealert(player, true, vehicle).status()).as("verlängern geht nicht").isEqualTo(409);
+
+        // Mitten in der Vorbereitung bleibt nur der Rest.
+        player.alarm(mission(player, 30, 100), vehicle);
+        assertThat(Duration.between(start, departAt(vehicle)).toSeconds()).isBetween(39L, 43L);
+        assertThat(value("SELECT prealert_until IS NULL FROM vehicles WHERE id = :id", vehicle, Boolean.class)).as("mit der Abfahrt vorbei").isTrue();
+
+        long second = only(build(player, "feuerwache", "lf-20", false).body().get("id").asLong());
+        prealert(player, true, second);
+        db.sql("UPDATE vehicles SET prealert_ready = now() - interval '1 minute' WHERE id = :id").param("id", second).update();
+        player.alarm(mission(player, 30, 100), second);
+        assertThat(Duration.between(Instant.now(), departAt(second)).toMillis()).as("schon bereit").isLessThan(500L);
+    }
+
+    @Test
+    void aPrealertEndsByItselfAndByHand() {
+        settings.set("turnout.fireMinSeconds", 40);
+        settings.set("turnout.fireMaxSeconds", 40);
+        travelMillis = 60_000;
+        Client player = player();
+        long vehicle = only(build(player, "feuerwache", "lf-20", false).body().get("id").asLong());
+        prealert(player, true, vehicle);
+        Response cancelled = prealert(player, false, vehicle);
+        assertThat(cancelled.status()).isEqualTo(200);
+        assertThat(cancelled.body().get(0).has("prealert")).isFalse();
+
+        assertThat(prealert(player, true, vehicle).status()).isEqualTo(200);
+        db.sql("UPDATE vehicles SET prealert_ready = now() - interval '14 minutes', prealert_until = now() - interval '1 second' WHERE id = :id").param("id", vehicle).update();
+        assertThat(player.get("/api/v1/state").body().get("vehicles").get(0).has("prealert")).isFalse();
+        Instant now = Instant.now();
+        player.alarm(mission(player, 30, 100), vehicle);
+        assertThat(Duration.between(now, departAt(vehicle)).toSeconds()).as("abgelaufen, also wieder die volle Zeit").isBetween(39L, 43L);
+
+        settings.set("turnout.prealertMinutes", 0);
+        assertThat(prealert(player, true, vehicle).status()).isEqualTo(409);
+    }
+
+    /** Bei Ehrenamtlichen fahren die Leute schon beim Voralarm zur Wache. */
+    @Test
+    void prealertedVolunteersDriveToTheirStation() {
+        settings.set("volunteer.available", 1);
+        settings.set("volunteer.turnoutMinSeconds", 60);
+        settings.set("volunteer.turnoutMaxSeconds", 60);
+        travelMillis = 60_000;
+        Client player = player();
+        long station = volunteers(player, "lf-20");
+        long vehicle = only(station);
+        Instant start = Instant.now();
+        assertThat(prealert(player, true, vehicle).status()).isEqualTo(200);
+        assertThat(building(player, station).has("muster")).isTrue();
+        player.alarm(mission(player, 30, 100), vehicle);
+        assertThat(Duration.between(start, departAt(vehicle)).toSeconds()).isBetween(58L, 64L);
+    }
+
+    /** Steht eine Besatzung bereit, sind alle Leute da, auch für die übrigen Fahrzeuge. Im Dienst ändert ein Voralarm daran nichts. */
+    @Test
+    void aReadyCrewMeansEveryoneIsThere() {
+        settings.set("volunteer.available", 0.1);
+        travelMillis = 60_000;
+        Client player = player();
+        long station = volunteers(player, "lf-20");
+        long vehicle = only(station);
+        int seats = value("SELECT least(count(*), 9) FROM personnel WHERE building_id = :id", station, Integer.class);
+        for (int i = 0; i < 4; i++) {
+            Response called = prealert(player, true, vehicle);
+            assertThat(called.status()).as("%s", called.body()).isEqualTo(200);
+            db.sql("UPDATE vehicles SET prealert_ready = now() - interval '1 minute' WHERE id = :id").param("id", vehicle).update();
+            long mission = mission(player, 30, 100);
+            player.alarm(mission, vehicle);
+            assertThat(value("SELECT crew FROM vehicles WHERE id = :id", vehicle, Integer.class)).isEqualTo(seats);
+            assertThat(player.recall(mission, vehicle).status()).isLessThan(300);
+            // Die Rückfahrt beginnt erst mit einem eigenen Auftrag und überschriebe sonst den Stand auf der Wache.
+            eventually().until(() -> value("SELECT status = 2 OR arrive_at IS NOT NULL FROM vehicles WHERE id = :id", vehicle, Boolean.class));
+            db.sql("UPDATE vehicles v SET status = 2, geom = b.geom, arrive_at = NULL, depart_at = NULL, route_json = NULL FROM buildings b WHERE b.id = v.building_id AND v.id = :id").param("id", vehicle).update();
+        }
+    }
+
+    @Test
+    void outOfServiceEndsThePrealert() {
+        Client player = player();
+        long vehicle = only(build(player, "feuerwache", "lf-20", false).body().get("id").asLong());
+        assertThat(prealert(player, true, vehicle).status()).isEqualTo(200);
+        for (boolean out : new boolean[] {true, false}) {
+            Response changed = player.send("PUT", "/api/v1/vehicles/" + vehicle + "/service", Map.of("outOfService", out), true);
+            assertThat(changed.status()).as("%s", changed.body()).isLessThan(300);
+        }
+        assertThat(value("SELECT prealert_until IS NULL FROM vehicles WHERE id = :id", vehicle, Boolean.class)).isTrue();
     }
 
     @Test
