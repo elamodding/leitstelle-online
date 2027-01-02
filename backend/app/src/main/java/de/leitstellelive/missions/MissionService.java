@@ -497,8 +497,7 @@ public class MissionService {
             }
             draws.forEach((station, ids) -> {
                 Turnout.Delay delay = Turnout.shared(delays, ids);
-                turnout.attend(station, alarmedAt, delay, crews.draw(station, vehicles.findAll(ids),
-                        delay != null && delay.everyone()));
+                turnout.attend(station, alarmedAt, delay, crews.draw(station, vehicles.findAll(ids), Turnout.everyone(delays, ids)));
             });
             for (Vehicle vehicle : vehicles.findAll(alarmed)) {
                 if (manned.contains(vehicle.id()) && !canLeave(vehicle)) {

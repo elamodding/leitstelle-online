@@ -50,21 +50,17 @@ public class Turnout {
 
     /**
      * @param time bis die Besatzung bereit ist
-     * @param load Aufziehen eines Abrollbehälters, erst danach fährt das Fahrzeug ab
+     * @param load     Aufziehen eines Abrollbehälters, erst danach fährt das Fahrzeug ab
+     * @param everyone Sind alle Leute da, statt nur ein zufälliger Teil? Im Dienst und wenn eine voralarmierte Besatzung schon bereitsteht.
      */
-    public record Delay(Duration time, Kind kind, Duration load) {
+    public record Delay(Duration time, Kind kind, Duration load, boolean everyone) {
 
         Delay(Duration time, Kind kind) {
-            this(time, kind, Duration.ZERO);
+            this(time, kind, Duration.ZERO, kind == Kind.DUTY);
         }
 
         public Duration untilDeparture() {
             return time.plus(load);
-        }
-
-        /** Sind alle Leute da, statt nur ein zufälliger Teil? Im Dienst und wenn eine voralarmierte Besatzung schon bereitsteht. */
-        public boolean everyone() {
-            return kind == Kind.DUTY || kind == Kind.PREALERT && time.isZero();
         }
     }
 
@@ -168,11 +164,14 @@ public class Turnout {
             }
         }
         led(stations, leaving, now).forEach(v -> result.put(v, new Delay(watch().roll(), Kind.WATCH)));
-        prealerted(vehicles, now).forEach((id, rest) -> result.put(id, new Delay(rest, Kind.PREALERT)));
+        prealerted(vehicles, now).forEach((id, rest) -> {
+            Delay usual = result.get(id);
+            result.put(id, new Delay(rest, Kind.PREALERT, Duration.ZERO, rest.isZero() || usual != null && usual.everyone));
+        });
         Duration load = Duration.ofSeconds(settings.getLong("turnout.containerSeconds"));
         for (long id : containers(vehicles)) {
             Delay delay = result.getOrDefault(id, new Delay(Duration.ZERO, Kind.CREW));
-            result.put(id, new Delay(delay.time, delay.kind, load));
+            result.put(id, new Delay(delay.time, delay.kind, load, delay.everyone));
         }
         return result;
     }
@@ -191,6 +190,11 @@ public class Turnout {
     public static Delay shared(Map<Long, Delay> delays, Collection<Long> vehicles) {
         List<Delay> all = vehicles.stream().map(delays::get).filter(Objects::nonNull).toList();
         return all.stream().filter(d -> d.kind != Kind.WATCH && d.kind != Kind.PREALERT).findFirst().orElse(all.isEmpty() ? null : all.get(0));
+    }
+
+    /** Sind auf dieser Wache schon alle da? Dafür reicht ein Fahrzeug, dessen Besatzung bereitsteht, die anderen profitieren davon. */
+    public static boolean everyone(Map<Long, Delay> delays, Collection<Long> vehicles) {
+        return vehicles.stream().map(delays::get).anyMatch(d -> d != null && d.everyone);
     }
 
     /**

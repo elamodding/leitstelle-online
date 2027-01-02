@@ -592,7 +592,7 @@ public class VehicleRepository {
     /** Nur unter der Zeilensperre aus {@link #lock} aufrufen. */
     public void setCrew(long id, int crew, Map<String, Integer> trainings, int status) {
         db.sql("UPDATE vehicles SET crew = :crew, crew_trainings_json = :trainings::jsonb, status = :status, "
-                        + "version = version + 1 WHERE id = :id")
+                        + "prealert_until = CASE WHEN :status = 2 THEN prealert_until END, version = version + 1 WHERE id = :id")
                 .param("crew", crew).param("trainings", json.write(trainings)).param("status", status)
                 .param("id", id).update();
     }

@@ -411,6 +411,38 @@ class StationTest extends StaffFixtures {
         assertThat(Duration.between(start, departAt(vehicle)).toSeconds()).isBetween(58L, 64L);
     }
 
+    /** Steht eine Besatzung bereit, sind alle Leute da, auch für die übrigen Fahrzeuge. Im Dienst ändert ein Voralarm daran nichts. */
+    @Test
+    void aReadyCrewMeansEveryoneIsThere() {
+        settings.set("volunteer.available", 0.1);
+        travelMillis = 60_000;
+        Client player = player();
+        long station = volunteers(player, "lf-20");
+        long vehicle = only(station);
+        int seats = value("SELECT least(count(*), 9) FROM personnel WHERE building_id = :id", station, Integer.class);
+        for (int i = 0; i < 4; i++) {
+            assertThat(prealert(player, true, vehicle).status()).isEqualTo(200);
+            db.sql("UPDATE vehicles SET prealert_ready = now() - interval '1 minute' WHERE id = :id").param("id", vehicle).update();
+            long mission = mission(player, 30, 100);
+            player.alarm(mission, vehicle);
+            assertThat(value("SELECT crew FROM vehicles WHERE id = :id", vehicle, Integer.class)).isEqualTo(seats);
+            assertThat(player.recall(mission, vehicle).status()).isLessThan(300);
+            db.sql("UPDATE vehicles v SET status = 2, geom = b.geom, arrive_at = NULL, depart_at = NULL, route_json = NULL FROM buildings b WHERE b.id = v.building_id AND v.id = :id").param("id", vehicle).update();
+        }
+    }
+
+    @Test
+    void outOfServiceEndsThePrealert() {
+        Client player = player();
+        long vehicle = only(build(player, "feuerwache", "lf-20", false).body().get("id").asLong());
+        assertThat(prealert(player, true, vehicle).status()).isEqualTo(200);
+        for (boolean out : new boolean[] {true, false}) {
+            Response changed = player.send("PUT", "/api/v1/vehicles/" + vehicle + "/service", Map.of("outOfService", out), true);
+            assertThat(changed.status()).as("%s", changed.body()).isLessThan(300);
+        }
+        assertThat(value("SELECT prealert_until IS NULL FROM vehicles WHERE id = :id", vehicle, Boolean.class)).isTrue();
+    }
+
     @Test
     void redirectAndRecallDoNotSkipTheWait() {
         settings.set("volunteer.turnoutMinSeconds", 60);

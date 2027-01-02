@@ -12,7 +12,7 @@ Stand 2027-01-02.
 - **Höchstens 15 Minuten:** So lange wartet die Besatzung, dann endet der Voralarm von selbst. Verlängern kannst du ihn nicht, danach aber neu auslösen. Mit „Voralarm aufheben“ beendest du ihn vorher
 - **Wo du ihn findest:** Im Alarmierungsfenster steht „Voralarmieren“ neben „Alarmieren“ und gilt für die ausgewählten Fahrzeuge. Den Knopf gibt es auch im Fenster jedes Fahrzeugs, und in der Wache voralarmierst du unter „Fahrzeuge“ alle auf einmal. Das Fahrzeug muss im Status 2 auf der Wache stehen
 - **Immer im Blick:** In der Wachenliste, in der Wache und im Alarmierungsfenster steht neben dem Fahrzeug, wie viele Minuten der Voralarm noch läuft. Die Fahrzeiten im Alarmierungsfenster rechnen ihn schon mit
-- **Ehrenamtliche Wachen:** Hier bringt der Voralarm am meisten. Die Leute fahren schon zur Wache. Steht die Besatzung beim Alarm bereit, sind alle da, die gerade frei sind, statt nur ein Teil
+- **Ehrenamtliche Wachen:** Hier bringt der Voralarm am meisten. Die Leute fahren schon zur Wache. Steht die Besatzung beim Alarm bereit, sind alle da, die gerade frei sind, statt nur ein Teil. Das gilt dann auch für die anderen Fahrzeuge der Wache, die du im selben Zug alarmierst
 - **Disponenten:** Voralarmierte Fahrzeuge halten sie für dich frei. Läuft der Voralarm ab, schicken sie die Fahrzeuge wieder wie gewohnt
 
 ## 0.154.0

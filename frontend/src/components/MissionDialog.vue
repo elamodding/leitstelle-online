@@ -3,6 +3,7 @@ import { computed, nextTick, onMounted, onUnmounted, ref, useTemplateRef, watch 
 import { useGame } from '@/game'
 import { playEffect } from '@/lib/sound'
 import { api, viewedPlayer } from '@/lib/api'
+import { isPrealerted } from '@/lib/prealert'
 import { usePrealert } from '@/lib/usePrealert'
 import { formatMoment } from '@/lib/format'
 import { isMajor, SPECIAL_LABEL } from '@/lib/mission'
@@ -75,8 +76,8 @@ const several = computed(() => !game.simple || list.neighbour(props.id, 1) !== u
 /** Die Entfernungsgrenze blendet Fahrzeuge aus, dann muss sie sich auch ändern lassen. */
 const tooFar = computed(() => !loadingTimes.value && candidates.value.some((v) => game.me && !inRange(game.typeOf(v), times.value.get(v.id), game.me.settings)))
 const chosen = computed(() => vehicles.value.filter((v) => selected.value.has(v.id)))
-/** Wechselt mit dem Einsatz und sobald ein Fahrzeug frei wird, losfährt oder ankommt. */
-const timesKey = computed(() => `${props.id}|${candidates.value.map((v) => `${v.id}:${v.version}`).sort().join()}`)
+/** Wechselt mit dem Einsatz und sobald ein Fahrzeug frei wird, losfährt oder ankommt oder sein Voralarm endet. */
+const timesKey = computed(() => `${props.id}|${candidates.value.map((v) => `${v.id}:${v.version}${isPrealerted(v, game.now) ? '!' : ''}`).sort().join()}`)
 
 let request = 0
 /** Einsatz und Fahrweise der laufenden Abfrage, `again`: Danach ist noch einmal zu fragen. */

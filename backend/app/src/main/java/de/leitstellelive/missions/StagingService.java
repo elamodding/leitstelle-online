@@ -245,7 +245,7 @@ public class StagingService {
             draws.forEach((station, ids) -> {
                 Turnout.Delay delay = Turnout.shared(delays, ids);
                 turnout.attend(station, now, delay, crews.draw(station, vehicles.findAll(ids).stream()
-                        .map(v -> withoutDoctor.contains(v.id()) ? v.withCrew(v.crew(), withoutDoctor(v)) : v).toList(), delay != null && delay.everyone()));
+                        .map(v -> withoutDoctor.contains(v.id()) ? v.withCrew(v.crew(), withoutDoctor(v)) : v).toList(), Turnout.everyone(delays, ids)));
                 for (Vehicle vehicle : vehicles.findAll(ids)) {
                     if (!missions.canLeave(vehicle)) {
                         missions.standDown(vehicle, now);
