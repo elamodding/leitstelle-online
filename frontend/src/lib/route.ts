@@ -102,6 +102,9 @@ export function brakeAtJunctions(route: Route, elapsed: number): { elapsed: numb
   return { elapsed: from + cruise * (t - lost), pace: cruise }
 }
 
+/** Nur der Ort, ohne Tempo und Bremslicht. Für jedes Fahrzeug in jedem Bild. */
+export const placeAt = (route: Route, elapsed: number): Pose => poseAt(route, route.smooth ? elapsed : brakeAtJunctions(route, elapsed).elapsed)
+
 export interface Drive extends Pose {
   kmh: number
   braking: boolean

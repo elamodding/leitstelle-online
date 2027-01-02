@@ -1,28 +1,28 @@
 <script setup lang="ts">
-import { computed, useTemplateRef } from 'vue'
+import { computed } from 'vue'
 import { useGame } from '@/game'
 import { useGuide } from '@/guide'
 import { isUnfinished, remaining } from '@/lib/construction'
 import { fittedType } from '@/lib/drone'
 import { formatDuration, formatNumber } from '@/lib/format'
 import { imageUrl } from '@/lib/graphics'
-import { useNear } from '@/lib/near'
 import { notReadyReason } from '@/lib/staff'
+import { listHeight } from '@/lib/stationRows'
 import type { Building, StationSummary, Vehicle } from '@/lib/types'
 import { kindOf } from '@/lib/volunteers'
 import FmsBadge from './FmsBadge.vue'
 import MusterLine from './MusterLine.vue'
 import OrgIcon from './OrgIcon.vue'
 
-/** Eine Wache in der Wachenliste. Als eigener Baustein zeichnet eine Meldung nur die betroffene Wache neu statt aller. */
-const props = defineProps<{ building: Building; vehicles: Vehicle[]; collapsed: boolean; numbers?: StationSummary; days: number }>()
+/**
+ * Eine Wache in der Wachenliste. Als eigener Baustein zeichnet eine Meldung nur die betroffene Wache neu statt aller. Die Fahrzeuge
+ * weit unten in der Liste entstehen erst, wenn man in ihre Nähe rollt (`near`). Bis dahin hält die Liste ihnen den Platz frei.
+ */
+const props = defineProps<{ building: Building; vehicles: Vehicle[]; collapsed: boolean; near: boolean; numbers?: StationSummary; days: number }>()
 defineEmits<{ toggle: [] }>()
 const game = useGame()
 const guide = useGuide()
 
-/** Die Fahrzeuge weit unten in der Liste entstehen erst, wenn man in ihre Nähe rollt. Bis dahin hält die Liste ihnen den Platz frei. */
-const near = useNear(useTemplateRef<HTMLElement>('item'))
-const ROW = 29
 const org = computed(() => game.buildingType.get(props.building.typeId)?.org ?? 'fire')
 /** Eigenes Zeichen der Wache oder das aus dem Grafikpack, wie auf der Karte. */
 const symbol = computed(() => game.looks.icon(props.building.userId, props.building.id, game.buildingType.get(props.building.typeId)?.key))
@@ -33,7 +33,7 @@ const minBreathing = computed(() => (props.building.volunteer ? game.limits.minB
 </script>
 
 <template>
-  <section ref="item">
+  <section>
     <div class="station">
       <button class="link name" :aria-expanded="!collapsed" @click="$emit('toggle')">
         <svg v-if="building.slots" class="arrow" viewBox="0 0 10 10" width="9" height="9" aria-hidden="true"><path d="M3 1l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.8" /></svg>
@@ -72,13 +72,11 @@ const minBreathing = computed(() => (props.building.volunteer ? game.limits.minB
         <small v-else-if="vehicle.stagingId" class="reason calm"><template v-if="game.stagingAreas.get(vehicle.stagingId)?.coversId">{{ game.stagingAreas.get(vehicle.stagingId)?.name }}</template><template v-else>{{ vehicle.status === 2 ? 'Steht im' : 'Gehört zum' }} Raum „{{ game.stagingAreas.get(vehicle.stagingId)?.name }}“</template></small>
       </li>
       <li v-if="!vehicles.length" class="muted">Noch keine Fahrzeuge. Kaufe das erste unter „Details“.</li>
-    </ul><div v-else :style="{ height: `${Math.max(1, vehicles.length) * ROW + 12}px` }" /></div>
+    </ul><div v-else :style="{ height: `${listHeight(vehicles.length)}px` }" /></div>
   </section>
 </template>
 
 <style scoped>
-/* Was gerade nicht zu sehen ist, muss der Browser auch nicht berechnen. */
-section { content-visibility: auto; contain-intrinsic-size: auto 80px; }
 .numbers { display: flex; flex-wrap: wrap; gap: 2px 14px; width: 100%; padding: 5px 10px 5px 27px; background: none; border: 0; border-bottom: 1px solid var(--line); color: var(--text-muted); font-size: 13px; text-align: left; cursor: pointer; }
 .numbers:hover { background: var(--surface-2); }
 .numbers b { color: #fff; }

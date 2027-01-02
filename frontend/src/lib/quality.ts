@@ -4,16 +4,16 @@ import { computed, ref, watch } from 'vue'
 export type Quality = 'high' | 'medium' | 'low' | 'minimal'
 export const QUALITIES: { key: Quality; name: string; text: string }[] = [
   { key: 'high', name: 'Hoch', text: 'Alles an: fließende Bewegung, Schatten, blinkendes Blaulicht, Schnee und Feuerwerk.' },
-  { key: 'medium', name: 'Mittel', text: 'Fahrzeuge bewegen sich mit bis zu 30 Bildern je Sekunde. Ohne Schatten auf der Karte, ohne Schnee und Feuerwerk. Sind viele Fahrzeuge zu sehen, werden sie zu Punkten.' },
-  { key: 'low', name: 'Sparsam', text: 'Fahrzeuge bewegen sich mit bis zu 12 Bildern je Sekunde, das Blaulicht leuchtet ruhig. Keine Animationen, Schatten und Feiertagsdeko. Schon ab wenigen Fahrzeugen zeigt die Karte Punkte.' },
+  { key: 'medium', name: 'Mittel', text: 'Fahrzeuge bewegen sich mit bis zu 30 Bildern je Sekunde. Ohne Schatten auf der Karte, ohne Schnee und Feuerwerk. Erst bei weit über tausend Fahrzeugen im Bild werden sie zu Punkten.' },
+  { key: 'low', name: 'Sparsam', text: 'Fahrzeuge bewegen sich mit bis zu 12 Bildern je Sekunde, das Blaulicht leuchtet ruhig. Keine Animationen, Schatten und Feiertagsdeko. Erst ab mehreren Hundert Fahrzeugen im Bild zeigt die Karte Punkte.' },
   { key: 'minimal', name: 'Minimal', text: 'Für sehr alte Geräte: Alle Fahrzeuge sind Punkte in der Farbe ihrer Organisation und rücken viermal je Sekunde weiter.' },
 ]
 export const nameOf = (quality: Quality) => QUALITIES.find((q) => q.key === quality)!.name
 
 /** Mindestens so viel Zeit liegt zwischen zwei Bildern der Karte. Etwas weniger als rechnerisch, sonst fiele bei 60 Hz jedes zweite Bild zusätzlich aus. */
 const GAP_MS: Record<Quality, number> = { high: 9, medium: 28, low: 78, minimal: 240 }
-/** Sind mehr Fahrzeuge im Bild, zeichnet die Karte sie als Punkte auf eine einzige Fläche. Einzelne Bilder kosten jedes für sich Zeit. */
-const CROWD: Record<Quality, number> = { high: 250, medium: 80, low: 30, minimal: 0 }
+/** Sind mehr Fahrzeuge im Bild, zeichnet die Karte sie als Punkte. Ein Bild kostet kaum mehr Zeit als ein Punkt, zu erkennen wäre in so einem Gedränge aber nichts. */
+const CROWD: Record<Quality, number> = { high: 2500, medium: 1200, low: 500, minimal: 0 }
 
 const STORE = 'quality'
 /** In Tests gibt es keinen Browserspeicher. */

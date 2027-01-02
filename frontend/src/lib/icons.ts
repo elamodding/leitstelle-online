@@ -92,22 +92,25 @@ const CONTAINER_LOADS = {
   power: '<rect x="6.9" y="8.7" width="10.2" height="13.9" rx=".7" fill="var(--org)" stroke="#fff" stroke-width="1.1"/><path d="M8.6 10.6h6.8M8.6 12h6.8M8.6 13.4h6.8" stroke="#111" stroke-opacity=".65" stroke-width=".8"/><path d="m12.8 14.8-3 3.4h2.2l-.8 3 3-3.6h-2.2z" fill="#f5c400"/>',
 }
 
-/** @param key Schlüssel des Behälters, danach richtet sich das Aussehen */
 /** Panzer auf dem Tieflader, olivgrün mit Ketten. */
-const ARMOUR = '<div class="container-load"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true">'
+const ARMOUR = '<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true">'
   + '<path d="M7 9.4h1.8v12.4H7zM15.2 9.4H17v12.4h-1.8z" fill="#23261c" stroke="#fff" stroke-width=".7"/><rect x="8.6" y="9" width="6.8" height="13" rx=".8" fill="#5c6839" stroke="#fff" stroke-width=".9"/>'
-  + '<rect x="10" y="13" width="4" height="4.6" rx=".8" fill="#465029"/><path d="M12 13V8.4" stroke="#465029" stroke-width="1.4"/></svg></div>'
+  + '<rect x="10" y="13" width="4" height="4.6" rx=".8" fill="#465029"/><path d="M12 13V8.4" stroke="#465029" stroke-width="1.4"/></svg>'
 
-export function containerIcon(key: string): string {
+/** @param key Schlüssel des Behälters, danach richtet sich das Aussehen */
+export const containerIcon = (key: string) => `<div class="container-load">${containerSvg(key)}</div>`
+export function containerSvg(key: string): string {
   if (key.startsWith('pz-')) return ARMOUR
   const load = /tank|loesch|wasser|waldbrand/.test(key) ? 'tank' : /mzb/.test(key) ? 'boat' : /nea/.test(key) ? 'power' : /wfs/.test(key) ? 'hose'
     : /^ab-(l|schiene|telestapler|schlauch)$/.test(key) ? 'flat' : 'box'
-  return `<div class="container-load"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true">${CONTAINER_LOADS[load]}${CONTAINER_FRAME}</svg></div>`
+  return `<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true">${CONTAINER_LOADS[load]}${CONTAINER_FRAME}</svg>`
 }
 
 const TOP_VIEWS: Record<string, string> = {
   helicopter: HELICOPTER_SVG, ladder: LADDER_SVG, ambulance: AMBULANCE_SVG, car: CAR_SVG, swap: SWAP_SVG,
 }
+
+export const topViewOf = (icon: string | undefined) => TOP_VIEWS[icon ?? ''] ?? VEHICLE_SVG
 
 const CAR_COLORS = ['#e8e8e8', '#9aa3ad', '#3f6ea8', '#a83a3a', '#3b3f45', '#c9b26a']
 
@@ -131,11 +134,12 @@ const TRAILER_LOADS = {
   flatbed: '<rect x="7.4" y="6.4" width="9.2" height="14.6" rx=".6" fill="#5b636b" stroke="#fff" stroke-width="1.1"/><path d="M9 8h6v2.4H9z" fill="#d9a400"/><rect x="9.2" y="10.6" width="5.6" height="8.6" rx="1" fill="#f5c400" stroke="#111" stroke-width=".5"/><path d="M10.2 13.4h3.6v2.4h-3.6z" fill="#0d1a24"/>',
 }
 
+export const trailerIcon = (key: string, org: Org) => `<div class="trailer org-${org}">${trailerSvg(key)}</div>`
 /** @param key Schlüssel des Anhängers, danach richtet sich die Ladung */
-export function trailerIcon(key: string, org: Org): string {
+export function trailerSvg(key: string): string {
   const load = /mzb|mzab|schlb|srb|boot/.test(key) ? 'boat' : /brmg|bagger|radlader/.test(key) ? 'flatbed' : /lima|strom/.test(key) ? 'light' : 'box'
-  return `<div class="trailer org-${org}"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true">${TRAILER_FRAME}${TRAILER_LOADS[load]}`
-    + '<path class="brake-lights" d="M8.2 21.4h2M13.8 21.4h2"/></svg></div>'
+  return `<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true">${TRAILER_FRAME}${TRAILER_LOADS[load]}`
+    + '<path class="brake-lights" d="M8.2 21.4h2M13.8 21.4h2"/></svg>'
 }
 
 /** Lichtschein links und rechts auf Blaulichtfahrten. Hubschrauber zeigen im Flug dort Rot und Grün, dazu hinten einen weißen Blitz. */
@@ -149,5 +153,5 @@ const BEACONS = '<i class="beacon"></i><i class="beacon"></i><i class="strobe"><
 export function vehicleIcon(icon: string | undefined, org: Org, load = ''): string {
   const url = uploadedIcon(icon)
   return url ? `<div class="org-${org} upright">${image(url)}${BEACONS}</div>`
-    : `<div class="org-${org}">${TOP_VIEWS[icon ?? ''] ?? VEHICLE_SVG}${load}${BEACONS}</div>`
+    : `<div class="org-${org}">${topViewOf(icon)}${load}${BEACONS}</div>`
 }

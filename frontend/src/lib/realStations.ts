@@ -194,7 +194,7 @@ export function useRealStations(map: () => L.Map | undefined, pick: (at: { lat: 
         const text = document.createElement('span')
         text.textContent = name || one
         const marker = L.marker([lat, lon], {
-          icon: L.divIcon({ className: '', html: `<div class="real-station" style="--org: var(${color})">${symbol}</div>`, iconSize: [26, 26] }), alt: name || one, zIndexOffset: -500,
+          icon: L.divIcon({ className: '', html: `<div class="real-station" style="--org: var(${color})">${symbol}</div>`, iconSize: [26, 26] }), alt: name || one, pane: 'real-signs',
         }).bindTooltip(text, { direction: 'top', offset: [0, -14] })
         marker.on('click', () => {
           if (!pick({ lat, lon })) marker.openTooltip()
@@ -212,6 +212,8 @@ export function useRealStations(map: () => L.Map | undefined, pick: (at: { lat: 
     pane.style.zIndex = '420'
     pane.style.pointerEvents = 'none'
     dots = new Dots({ pane: 'real-stations', tileSize: TILE })
+    // Die Zeichen aus der Nähe lassen sich anklicken, liegen aber ebenfalls darunter.
+    on.createPane('real-signs').style.zIndex = '590'
     markers.addTo(on)
     on.on('moveend', draw)
     refresh()
