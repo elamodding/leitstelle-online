@@ -4,8 +4,8 @@ import { computed, ref, watch } from 'vue'
 export type Quality = 'high' | 'medium' | 'low' | 'minimal'
 export const QUALITIES: { key: Quality; name: string; text: string }[] = [
   { key: 'high', name: 'Hoch', text: 'Alles an: fließende Bewegung, Schatten, blinkendes Blaulicht, Schnee und Feuerwerk.' },
-  { key: 'medium', name: 'Mittel', text: 'Fahrzeuge bewegen sich mit bis zu 30 Bildern je Sekunde. Ohne Schatten auf der Karte, ohne Schnee und Feuerwerk. Viele Fahrzeuge werden nur weit herausgezoomt zu Punkten, sonst erst ab weit über tausend.' },
-  { key: 'low', name: 'Sparsam', text: 'Fahrzeuge bewegen sich mit bis zu 12 Bildern je Sekunde, das Blaulicht leuchtet ruhig. Keine Animationen, Schatten und Feiertagsdeko. Weit herausgezoomt werden Fahrzeuge bald zu Punkten, sonst erst ab mehreren Hundert.' },
+  { key: 'medium', name: 'Mittel', text: 'Fahrzeuge bewegen sich mit bis zu 30 Bildern je Sekunde. Ohne Schatten auf der Karte, ohne Schnee und Feuerwerk. Viele Fahrzeuge werden nur weit herausgezoomt zu Punkten, sonst erst ab etwa 1.200 im Bild.' },
+  { key: 'low', name: 'Sparsam', text: 'Fahrzeuge bewegen sich mit bis zu 12 Bildern je Sekunde, das Blaulicht leuchtet ruhig. Keine Animationen, Schatten und Feiertagsdeko. Weit herausgezoomt werden Fahrzeuge bald zu Punkten, sonst erst ab etwa 500 im Bild.' },
   { key: 'minimal', name: 'Minimal', text: 'Für sehr alte Geräte: Alle Fahrzeuge sind Punkte in der Farbe ihrer Organisation und rücken viermal je Sekunde weiter.' },
 ]
 export const nameOf = (quality: Quality) => QUALITIES.find((q) => q.key === quality)!.name

@@ -30,7 +30,13 @@ export class Painter {
   private pages: Page[] = []
   private renewed = -RENEW_MS
   private found: (Cell | undefined)[] = []
+  /** Die Grafikkarte hat ihren Speicher verloren. Was hier liegt, ist seitdem leer, ohne dass es jemand merkt. */
+  lost = false
   constructor(private readonly make: MakeCanvas, private readonly now: () => number = () => performance.now()) {}
+
+  guard(canvas: HTMLCanvasElement | OffscreenCanvas) {
+    canvas.addEventListener('contextlost', () => (this.lost = true))
+  }
 
   put(id: number, stamp: Stamp) {
     this.stamps.set(id, stamp)
@@ -117,6 +123,7 @@ export class Painter {
     const context = canvas.getContext('2d') as Context | null
     if (!context) return undefined
     context.imageSmoothingQuality = 'high'
+    this.guard(canvas)
     const page = { canvas, context, side, used: 0 }
     this.pages.push(page)
     return page

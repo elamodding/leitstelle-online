@@ -48,6 +48,6 @@ export function drawRig(on: Surface, drawn: DrawnRig, rig: Rig, ride: Ride, ligh
   return there
 
   function place(piece: Piece, state: number, px: number, py: number, degrees: number, width = 1) {
-    return on.add(piece.figure, piece.state(state, light.time), px, py, degrees, pixel, now, alpha, width)
+    return !!on.add(piece.figure, piece.state(state, light.time), px, py, degrees, pixel, now, alpha, width)
   }
 }

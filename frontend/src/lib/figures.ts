@@ -2,7 +2,7 @@ import { extentOf, imageUrl, mapWidth, rotorSvg, STEPS, tallness, withoutBlue } 
 import { buildingIcon, carIcon, containerSvg, topViewOf, trailerSvg, TRANSFER_CAR, uploadedIcon } from './icons'
 import { ORGS } from './orgs'
 import { loadOf, type Placed, type Rig, type RigParts, trailerPart } from './rig'
-import { type Figure, surface } from './stamps'
+import { type Figure, Incomplete, surface } from './stamps'
 import type { Light, Org, Picture, Rotor } from './types'
 
 /**
@@ -51,6 +51,20 @@ const STROBE_MS = 1300
 const HELI_TURN_MS = 600
 const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
+/** Malt eins nach dem anderen. Fehlt dabei ein Bild vom Server, kommt der Rest trotzdem. */
+async function each(steps: (() => Promise<void> | void)[]) {
+  let missing: Incomplete | undefined
+  for (const step of steps) {
+    try {
+      await step()
+    } catch (e) {
+      if (!(e instanceof Incomplete)) throw e
+      missing = e
+    }
+  }
+  if (missing) throw missing
+}
+
 /** Mehrere Bestandteile übereinander in einem Bild. Die Zustände liegen hintereinander in einer Zahl, vorn die Spiegelung. */
 function group(parts: Part[], half: { x: number; y: number }, shadow: number | undefined): Piece {
   const from = parts.map((_, i) => 2 ** (1 + parts.slice(0, i).reduce((sum, p) => sum + p.bits, 0)))
@@ -60,7 +74,7 @@ function group(parts: Part[], half: { x: number; y: number }, shadow: number | u
       width: 2 * half.x, height: 2 * half.y, shadow,
       async paint(c, state, pixel) {
         if (state % 2) c.scale(-1, 1)
-        for (const [i, p] of parts.entries()) await p.paint(c, Math.floor(state / from[i]!) % 2 ** p.bits, pixel)
+        await each(parts.map((p, i) => () => p.paint(c, Math.floor(state / from[i]!) % 2 ** p.bits, pixel)))
       },
     },
   }
@@ -74,11 +88,14 @@ async function decoded(url: string): Promise<HTMLImageElement> {
   await image.decode()
   return image
 }
-const photos = new Map<string, Promise<HTMLImageElement | undefined>>()
-/** Bild vom Server. Fehlt es, bleibt sein Platz leer wie im Browser auch. */
-function photo(url: string): Promise<HTMLImageElement | undefined> {
+const photos = new Map<string, Promise<HTMLImageElement>>()
+/** Bild vom Server. Fehlt es gerade, bleibt sein Platz leer, und später gibt es einen neuen Versuch. */
+function photo(url: string): Promise<HTMLImageElement> {
   let known = photos.get(url)
-  if (!known) photos.set(url, (known = decoded(url).catch(() => void photos.delete(url))))
+  if (!known) photos.set(url, (known = decoded(url).catch(() => {
+    photos.delete(url)
+    throw new Incomplete(url)
+  })))
   return known
 }
 
@@ -89,7 +106,8 @@ const TAIL = '.reverse-lights{opacity:0}.brake-lights{stroke:#ff3b30;stroke-widt
 
 /** Gezeichnetes Zeichen als eigenes Bild. Außerhalb der Seite gelten deren Stile nicht, deshalb stehen sie hier mit darin. */
 function drawing(svg: string, color: string, css: string, width: number, height: number): Promise<HTMLImageElement> {
-  const markup = svg.replaceAll('var(--org)', color).replaceAll('currentColor', color)
+  // Manche Zeichen stecken für die Seite noch in einem Kasten, den ein Bild nicht kennt.
+  const markup = svg.slice(svg.indexOf('<svg'), svg.lastIndexOf('</svg>') + 6).replaceAll('var(--org)', color).replaceAll('currentColor', color)
     .replace(/ width="[\d.]+" height="[\d.]+"/, '')
     .replace('<svg ', `<svg xmlns="http://www.w3.org/2000/svg" width="${width.toFixed(2)}" height="${height.toFixed(2)}" `)
     .replace('>', `><style>${css}</style>`)
@@ -157,8 +175,7 @@ function plainRig(parts: RigParts): Piece[] {
   const load = loadOf(parts)
   const cargo = !load ? [] : [load === 'drawn' ? svgPart(containerSvg(parts.container!.key), color) : picturePart(load)]
   const body: Part = url ? { bits: 0, state: () => 0, async paint(c) {
-    const image = await photo(url)
-    if (image) c.drawImage(image, -13, -13, 26, 26)
+    c.drawImage(await photo(url), -13, -13, 26, 26)
   } } : svgPart(topViewOf(parts.icon), color, BODY_LIGHTS)
   const half = load && load !== 'drawn' ? roomFor(load, PLAIN_HALF) : PLAIN_HALF
   if (!parts.air) return [group([body, ...cargo, BEACONS], half, SHADOW)]
@@ -218,7 +235,6 @@ function inPlace(c: Context, { picture, x, y, flip }: Placed) {
 
 async function paintPhoto(c: Context, placed: Placed, id: string, pixel: number) {
   const image = await photo(imageUrl(id))
-  if (!image) return
   const { picture: { tune }, width } = placed
   const height = heightOf(placed)
   inPlace(c, placed)
@@ -277,29 +293,49 @@ function paintLight(c: Context, light: Light, width: number, height: number, pix
 const isOn = ({ when }: Light, flags: number) =>
   (when === 'ALWAYS' ? true : when === 'BRAKE' ? flags & BRAKING : when === 'NIGHT' ? flags & NIGHT : flags & EMERGENCY)
 
+/** Höchstens so viele Mischungen gibt es: bei jedem Schritt und in Ruhe je eine für Blaulicht, Bremse und Nacht, dazu alles dunkel. */
+const MIX_BITS = Math.ceil(Math.log2(8 * (STEPS + 1) + 1))
+/** Nummeriert, welche Leuchten zusammen an sind. Als Nummer passt das auch bei sehr vielen Leuchten in den Zustand. 0: alles dunkel. */
+function mixer(lights: Light[]) {
+  const mixes = ['0'.repeat(lights.length)]
+  const known: number[] = []
+  return {
+    at(flags: number, step: number): number {
+      const key = (flags & STILL ? STEPS : step) * 8 + (flags & (EMERGENCY | BRAKING | NIGHT))
+      if (known[key] !== undefined) return known[key]
+      const mix = lights.map((light) => (isOn(light, flags) && (flags & STILL || light.pattern[step] === '1') ? '1' : '0')).join('')
+      if (!mixes.includes(mix)) mixes.push(mix)
+      return (known[key] = mixes.indexOf(mix))
+    },
+    lit: (mix: number) => lights.filter((_, i) => mixes[mix]?.[i] === '1'),
+  }
+}
+
 /** Ein eigenes Bild mit seinen Leuchten. `photo` und `lights`: nur eines von beiden, wenn sich dazwischen ein Rotor dreht. */
 function picturePart(placed: Placed, { photo: withPhoto = true, lights: withLights = true } = {}): Part {
   const { picture, width } = placed
   const { lights, cycle, motion } = picture
   const images = withPhoto ? [picture.image, ...(motion?.frames ?? [])] : []
   const frames = Math.max(1, images.length)
-  const shown = withLights ? lights : []
+  const mixed = mixer(withLights ? lights : [])
   return {
-    bits: Math.ceil(Math.log2(frames)) + shown.length,
+    bits: Math.ceil(Math.log2(frames)) + (withLights && lights.length ? MIX_BITS : 0),
     state(flags, time) {
       const frame = frames > 1 && flags & FLYING && !(flags & STILL) ? Math.floor(time / motion!.frameMs) % frames : 0
       const step = Math.floor(((time % cycle) / cycle) * STEPS)
-      return shown.reduce((sum, light, i) => (isOn(light, flags) && (flags & STILL || light.pattern[step] === '1') ? sum + frames * 2 ** i : sum), frame)
+      return frame + frames * mixed.at(flags, step)
     },
-    async paint(c, state, pixel) {
-      if (images.length) await paintPhoto(c, placed, images[state % frames]!, pixel)
-      const lit = Math.floor(state / frames)
-      if (!lit) return
-      inPlace(c, placed)
-      if (calm()) c.globalAlpha = 0.75
-      for (const [i, light] of shown.entries()) if (Math.floor(lit / 2 ** i) % 2) paintLight(c, light, width, heightOf(placed), pixel)
-      c.restore()
-    },
+    paint: (c, state, pixel) => each([
+      () => (images.length ? paintPhoto(c, placed, images[state % frames]!, pixel) : undefined),
+      () => {
+        const lit = mixed.lit(Math.floor(state / frames))
+        if (!lit.length) return
+        inPlace(c, placed)
+        if (calm()) c.globalAlpha = 0.75
+        for (const light of lit) paintLight(c, light, width, heightOf(placed), pixel)
+        c.restore()
+      },
+    ]),
   }
 }
 
@@ -321,7 +357,6 @@ function rotorPiece(placed: Placed, rotor: Rotor): Piece {
   const [x, y] = [(rotor.x - 0.5) * width, (rotor.y - 0.5) * heightOf(placed)]
   const blades: Part = rotor.image ? { bits: 0, state: () => 0, async paint(c) {
     const image = await photo(imageUrl(rotor.image!))
-    if (!image) return
     const fit = Math.min(size / image.naturalWidth, size / image.naturalHeight)
     c.imageSmoothingQuality = 'high'
     c.drawImage(image, (-image.naturalWidth * fit) / 2, (-image.naturalHeight * fit) / 2, image.naturalWidth * fit, image.naturalHeight * fit)
@@ -427,10 +462,16 @@ export function pinFigure({ org, symbol, custom, site, member, global }: PinLook
   if (custom) {
     const size = member ? 28 : 36
     return {
-      width: size + 2 * SHADOW_ROOM, height: size + 2 * SHADOW_ROOM, shadow: SHADOW,
+      width: size + 2 * SHADOW_ROOM, height: size + 2 * SHADOW_ROOM, shadow: SHADOW, opacity: site ? 0.75 : undefined,
       async paint(c) {
+        if (site) {
+          c.lineWidth = 2
+          c.strokeStyle = '#e0a526'
+          dashed(c, 4 * (size + 4))
+          c.strokeRect(-size / 2 - 2, -size / 2 - 2, size + 4, size + 4)
+          c.setLineDash([])
+        }
         const image = await photo(imageUrl(custom))
-        if (!image) return
         const fit = Math.min(size / image.naturalWidth, size / image.naturalHeight)
         c.imageSmoothingQuality = 'high'
         c.drawImage(image, (-image.naturalWidth * fit) / 2, (-image.naturalHeight * fit) / 2, image.naturalWidth * fit, image.naturalHeight * fit)
@@ -469,7 +510,7 @@ export function pinFigure({ org, symbol, custom, site, member, global }: PinLook
       const url = uploadedIcon(symbol)
       const image = url ? await photo(url) : await drawing(buildingIcon(symbol, org), '#fff', '', 18 * pixel, 18 * pixel)
       const wide = url ? 26 : 18
-      if (image) c.drawImage(image, -wide / 2, -wide / 2, wide, wide)
+      c.drawImage(image, -wide / 2, -wide / 2, wide, wide)
     },
   }
 }

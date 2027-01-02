@@ -6,7 +6,7 @@ import { Painter, STRIDE, type Numbers } from '@/lib/painter'
 import { driveAt, placeAt } from '@/lib/route'
 import { signField } from '@/lib/signs'
 import type { Figure } from '@/lib/stamps'
-import { Surface, type Stage } from '@/lib/surface'
+import { sharpnessFor, Surface, type Stage } from '@/lib/surface'
 import type { Route } from '@/lib/types'
 
 /** Zeichenfläche, die nur mitschreibt, was auf ihr landet. */
@@ -16,7 +16,7 @@ function canvas(width = 1, height = 1) {
     globalAlpha: 1, imageSmoothingQuality: '', setTransform: vi.fn<(...to: number[]) => void>(), clearRect: vi.fn<() => void>(),
     drawImage: (from: unknown, ...args: number[]) => void drawn.push({ from, args, alpha: context.globalAlpha }),
   }
-  return { width, height, drawn, context, getContext: () => context }
+  return { width, height, drawn, context, getContext: () => context, addEventListener: vi.fn<(name: string, run: () => void) => void>() }
 }
 const painting = (target: ReturnType<typeof canvas>) => target.context as unknown as CanvasRenderingContext2D
 const figure: Figure = { width: 20, height: 20, paint: () => undefined }
@@ -167,6 +167,12 @@ describe('Fläche über der Karte', () => {
     expect(visible()).toHaveLength(1)
   })
 
+  it('bleibt auf jedem üblichen Bildschirm ganz scharf', () => {
+    expect(sharpnessFor(2560, 1300, 2)).toBe(2)
+    expect(sharpnessFor(3840, 2000, 1)).toBe(1)
+    expect(sharpnessFor(5120, 2800, 3)).toBeCloseTo(1.02, 2)
+  })
+
   it('schickt bei einem langsamen Gerät nicht immer mehr Bilder hinterher', () => {
     const on = make()
     shot(on, [[800, 800]])
@@ -182,7 +188,7 @@ describe('Ruhende Zeichen', () => {
   const surface = () => ({
     busy: false, added: [] as number[][], finished: 0,
     begin: ({ x, y }: Camera, left: number, top: number, _w: number, _h: number, ratio: number) => ({ left: x + left, top: y + top, ratio }),
-    add(...args: number[]) { this.added.push(args); return true },
+    add(...args: number[]) { this.added.push(args); return { pixel: 1, partial: false } },
     finish() { this.finished++ }, clear: () => undefined,
   })
   const camera: Camera = { zoom: 0, x: 0, y: 0 }
@@ -199,6 +205,24 @@ describe('Ruhende Zeichen', () => {
     expect(on.finished).toBe(2)
     field.touch()
     draw(80)
+    expect(on.finished).toBe(3)
+  })
+
+  it('zeichnet noch einmal, sobald statt eines Ersatzes das richtige Bild da ist, und nach einem Ausfall des Malers', () => {
+    const on = { ...surface(), pixel: 2, blank: false, add() { return { pixel: this.pixel, partial: false } } }
+    const field = signField(on as unknown as Surface)
+    field.set([sign('a', 0)])
+    const draw = () => field.draw(camera, 0, 0, 200, 200, 1, 0, false)
+    draw()
+    on.pixel = 1
+    field.arrived()
+    draw()
+    expect(on.finished).toBe(2)
+    field.arrived()
+    draw()
+    expect(on.finished).toBe(2)
+    on.blank = true
+    draw()
     expect(on.finished).toBe(3)
   })
 

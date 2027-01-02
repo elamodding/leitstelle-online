@@ -10,9 +10,10 @@ Stand 2027-01-02.
 
 - **Karte neu gezeichnet:** Fahrzeuge, Wachen, Krankenhäuser und Schulen malt das Spiel jetzt auf andere Weise, und zwar neben dem eigentlichen Spiel her. Bei 300 fahrenden Fahrzeugen im Bild zeigte ein gedrosselter Testrechner vorher etwa 4 Bilder in der Sekunde, jetzt rund 40. Auch beim Verschieben und Zoomen und mit sehr vielen Wachen in ganz Deutschland ruckelt es viel weniger. Wie viel du davon merkst, hängt von deinem Gerät ab
 - **Am Spiel ändert sich nichts:** Alle Bodenfahrzeuge fahren weiter auf echten Straßen, gleich schnell wie vorher und mit Blaulicht, Anhänger und Abrollbehälter. Auch eigene Grafikpacks bleiben, wie sie sind. Klickst du ein Fahrzeug oder eine Wache an, öffnet sich alles wie gewohnt
-- **Große Lagen zeigen echte Fahrzeuge:** Bisher wurden in der Grafik „Hoch“ ab 250 Fahrzeugen im Bild alle zu Punkten. Nah dran siehst du jetzt auch bei weit über tausend noch jedes Fahrzeug mit seinem Bild. Punkte gibt es nur noch weit herausgezoomt, damit Wachen und Einsätze nicht unter dem Blaulicht verschwinden
+- **Große Lagen zeigen echte Fahrzeuge:** Bisher wurden in der Grafik „Hoch“ ab 250 Fahrzeugen im Bild alle zu Punkten. Nah dran siehst du jetzt bei bis zu 2.500 Fahrzeugen noch jedes mit seinem Bild, in der Grafik „Mittel“ bei bis zu 1.200 und in „Sparsam“ bei bis zu 500. Punkte gibt es sonst nur noch weit herausgezoomt, damit Wachen und Einsätze nicht unter dem Blaulicht verschwinden. In „Minimal“ bleiben es immer Punkte
 - **Einsätze liegen immer oben:** Steht ein Einsatz direkt an einer Wache, verdeckt sie ihn nicht mehr
 - **Blaulicht blinkt versetzt:** In einer Kolonne blitzen nicht mehr alle Fahrzeuge im selben Takt
+- **Umbenannte und verschobene Gebäude:** Der neue Name und der neue Platz sind auf der Karte sofort zu sehen, nicht erst nach dem Neuladen
 - **Lange Listen:** Einsätze, Wachen und Funk zeichnen nur noch neu, was sich geändert hat. Das hilft, wenn im Verbund gerade viel los ist
 
 ## 0.151.0

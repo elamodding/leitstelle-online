@@ -913,8 +913,8 @@ Fahrzeuge, Wachen, Krankenhäuser und Schulen sind in 2D keine Elemente der Seit
 
 - `MapPanel.vue` rechnet weiter in jedem Bild für jedes Fahrzeug den Ort auf seiner Strecke aus. Was nicht im Ausschnitt liegt, prüft es nur ein paar Mal je Sekunde
 - `lib/surface.ts` teilt jede Fläche in Kacheln. Es gibt nur Kacheln, auf denen etwas ist, und neu gemalt wird nur, wo sich etwas geändert hat. Beim Verschieben wandern sie mit der Karte (`place`), beim Gleiten mit Plus und Minus folgt `lib/camera.ts` der Bewegung der Kartenkacheln
-- `lib/painterWorker.ts` malt in einem eigenen Thread. `lib/painter.ts` dreht dafür jedes Bild je Richtung nur einmal und kopiert es danach. Kann der Browser das nicht oder fällt der Thread aus, malt die Seite mit demselben Code selbst
-- `lib/stamps.ts` stellt jedes Bild einmal je Zustand (Blaulicht, Bremslicht, Nacht) und Größe her, `lib/figures.ts` beschreibt, was darauf ist
+- `lib/painterWorker.ts` malt in einem eigenen Thread. `lib/painter.ts` dreht dafür jedes Bild je Richtung nur einmal und kopiert es danach. Kann der Browser das nicht, malt die Seite mit demselben Code selbst. Stürzt der Thread ab oder hängt er rund fünf Sekunden, startet `lib/surface.ts` einen neuen, wenn er vorher schon lange gut lief, sonst übernimmt die Seite
+- `lib/stamps.ts` stellt jedes Bild einmal je Zustand (Blaulicht, Bremslicht, Nacht) und Größe her, `lib/figures.ts` beschreibt, was darauf ist. Fehlt ein hochgeladenes Bild, wird der Rest gezeigt und das Bild nach 30 Sekunden noch einmal geholt
 - `lib/standIns.ts` tauscht das Bild unter Mauszeiger oder Finger gegen das echte Zeichen von Leaflet. Hinweis, Menü, Verfolgen und Aufziehen eines Behälters laufen deshalb wie gewohnt. Für Tastatur und Vorlesegeräte liegt alles im Ausschnitt als unsichtbare Liste von Knöpfen neben der Karte
 - Ab einer bestimmten Zahl im Bild werden Fahrzeuge zu Punkten (`crowdAt` in `lib/quality.ts`). Weit herausgezoomt liegt die Grenze viel niedriger, denn dort stehen Kolonnen so dicht, dass ihr Blaulicht Wachen und Einsätze verdeckt
 - In 3D bleiben alle Zeichen echte Elemente, denn die Szene stellt jedes einzeln in den Raum

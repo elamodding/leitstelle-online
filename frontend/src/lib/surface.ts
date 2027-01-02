@@ -1,16 +1,28 @@
 import type L from 'leaflet'
 import type { Camera } from './camera'
 import { Painter, STRIDE, type FromPainter, type Numbers, type Stamp, type ToPainter } from './painter'
-import { type Figure, Stamps, surface } from './stamps'
+import { type Figure, type Made, Stamps, surface } from './stamps'
 
 /** Mehr Bildpunkte bringt ein gewöhnlicher Bildschirm nicht, darüber wird das Bild etwas gröber. */
-const MOST_PIXELS = 9_000_000
+const MOST_PIXELS = 15_000_000
+/**
+ * Echte Bildpunkte je Maß für eine Karte dieser Größe. Es zählt nur, was zu sehen ist: Ringsum gibt es Kacheln nur, wo auch etwas steht.
+ *
+ * @param finest mehr soll es nie sein
+ */
+export const sharpnessFor = (width: number, height: number, finest: number) => Math.min(finest, Math.sqrt(MOST_PIXELS / (width * height)))
 /** So viele Bilder dürfen unterwegs sein. Kommt der Maler nicht nach, bekommt er weniger statt immer später. */
 const MOST_PENDING = 2
 /** Kantenlänge einer Kachel in echten Bildpunkten. */
 const SIDE = 384
 /** So viele leere Kacheln bleiben für später liegen. */
 const MOST_SPARE = 24
+/** So viele Prüfungen nacheinander ohne ein einziges fertiges Bild, dann hängt der Maler. Das sind rund fünf Sekunden. */
+const STUCK = 25
+/** Vor dem ersten Bild muss er vielleicht noch laden. */
+const LOADING = 100
+/** Wer so viele Bilder geliefert hat, kann es grundsätzlich und bekommt nach einem Absturz noch eine Gelegenheit. */
+const PROVEN = 500
 
 /** Fester Punkt der Karte bei einer Zoomstufe, von dem aus die Kacheln zählen. Solange er gilt, bleibt ihr Inhalt beim Verschieben richtig. */
 interface Anchor { zoom: number; ratio: number; column: number; row: number }
@@ -54,15 +66,19 @@ export class Surface {
   get busy() {
     return this.sent.length >= MOST_PENDING
   }
+  /** Hier steht nichts, auch wenn vorher schon etwas bestellt war. */
+  get blank() {
+    return !this.anchor
+  }
 
   /**
    * Beginnt ein neues Bild.
    *
-   * @param left linker Rand in der Kartenebene, ebenso `top`
+   * @param left  linker Rand in der Kartenebene, ebenso `top`
+   * @param ratio echte Bildpunkte je Maß, siehe `sharpnessFor`
    * @returns Weltpunkt dieser Zoomstufe, auf den sich `add` bezieht, und echte Bildpunkte je Maß
    */
-  begin(camera: Camera, left: number, top: number, width: number, height: number, sharpness: number): { left: number; top: number; ratio: number } {
-    const ratio = Math.min(sharpness, Math.sqrt(MOST_PIXELS / (width * height)))
+  begin(camera: Camera, left: number, top: number, width: number, height: number, ratio: number): { left: number; top: number; ratio: number } {
     const first = (at: number) => Math.floor((at * ratio) / SIDE)
     const [column, row] = [first(camera.x + left), first(camera.y + top)]
     if (this.anchor?.zoom !== camera.zoom || this.anchor.ratio !== ratio) this.anchor = { zoom: camera.zoom, ratio, column, row }
@@ -75,11 +91,11 @@ export class Surface {
    * @param figure was zu sehen ist, in welchem Zustand
    * @param x      Mitte in echten Bildpunkten ab dem Punkt aus `begin`
    * @param pixel  echte Bildpunkte je Maß
-   * @returns ob es schon ein Bild davon gibt
+   * @returns das gezeichnete Bild, falls es schon eines gibt. Es kann ein Ersatz sein, siehe `fits`
    */
-  add(figure: Figure, state: number, x: number, y: number, degrees: number, pixel: number, now: number, alpha = 1, width = 1): boolean {
+  add(figure: Figure, state: number, x: number, y: number, degrees: number, pixel: number, now: number, alpha = 1, width = 1): Made | undefined {
     const made = this.stage.stamps.of(figure, state, pixel, now, this.stage.hurried)
-    if (!made) return false
+    if (!made) return undefined
     const size = pixel / made.pixel
     const reach = made.reach * size
     const { columns, rows } = this.area
@@ -104,7 +120,7 @@ export class Surface {
       next[at++] = size
       next[at] = alpha
     }
-    return true
+    return made
   }
 
   private tileAt(column: number, row: number): Tile {
@@ -229,7 +245,10 @@ export class Surface {
     painter.prepare(data, counts.reduce((a, b) => a + b, 0))
     let from = 0
     order.painted.forEach(({ canvas }, i) => {
-      if (canvas.width !== SIDE) canvas.width = canvas.height = SIDE
+      if (canvas.width !== SIDE) {
+        canvas.width = canvas.height = SIDE
+        painter.guard(canvas)
+      }
       const context = canvas.getContext('2d')!
       context.setTransform(1, 0, 0, 1, 0, 0)
       context.clearRect(0, 0, SIDE, SIDE)
@@ -239,7 +258,7 @@ export class Surface {
     this.show(order)
   }
 
-  /** Der Maler ist ausgefallen: neue Kacheln, denn eine alte gehört für immer zu ihrer Art zu malen. */
+  /** Nach einem Ausfall des Malers: neue Kacheln, denn eine alte gehört für immer zu ihrer Art zu malen. */
   renew() {
     for (const { canvas } of this.tiles.values()) canvas.remove()
     this.tiles = new Map()
@@ -269,6 +288,10 @@ export class Stage {
   private worker?: Worker
   private local?: Painter
   private readonly surfaces: Surface[] = []
+  /** So viele Bilder kamen schon aus dem eigenen Thread. */
+  private delivered = 0
+  private checked = 0
+  private waited = 0
   readonly stamps: Stamps
   /** Mitten im Zoomen entstehen keine Bilder für Größen, die gleich wieder vorbei sind. */
   hurried = false
@@ -290,18 +313,39 @@ export class Stage {
       this.local = localPainter()
       return
     }
-    this.worker.onmessage = ({ data: { layer, pictures, data } }: MessageEvent<FromPainter>) => this.surfaces[layer]?.receive(pictures, data, this.camera())
-    this.worker.onerror = () => this.fallBack()
+    this.worker.onmessage = ({ data: { layer, pictures, data } }: MessageEvent<FromPainter>) => {
+      this.delivered++
+      this.surfaces[layer]?.receive(pictures, data, this.camera())
+    }
+    this.worker.onerror = () => this.recover()
   }
 
-  /** Lädt der Thread nicht oder bricht er ab, malt die Seite selbst. */
-  private fallBack() {
-    this.worker?.terminate()
+  private stop() {
+    if (!this.worker) return
+    this.worker.onmessage = this.worker.onerror = null
+    this.worker.terminate()
     this.worker = undefined
-    this.local = localPainter()
+  }
+
+  /** Der Maler lädt nicht, ist abgestürzt, hängt oder hat seine Bilder verloren. Lief er vorher gut, beginnt er neu, sonst malt die Seite selbst. */
+  private recover() {
+    this.stop()
+    this.local = undefined
+    const again = this.delivered >= PROVEN
+    this.delivered = this.checked = this.waited = 0
+    if (again) this.start()
+    else this.local = localPainter()
     this.stamps.clear()
     for (const s of this.surfaces) s.renew()
     this.changed()
+  }
+
+  /** Räumt auf und merkt, wenn vom Maler nichts mehr kommt. Nur aufrufen, solange die Karte zu sehen ist, etwa fünfmal je Sekunde. */
+  check(now: number, kept: () => Set<Figure>) {
+    this.stamps.tidy(now, kept)
+    this.waited = this.delivered === this.checked && this.surfaces.some((s) => s.busy) ? this.waited + 1 : 0
+    this.checked = this.delivered
+    if (this.waited >= (this.delivered ? STUCK : LOADING)) this.recover()
   }
 
   surface(pane: string, zIndex: number): Surface {
@@ -315,7 +359,7 @@ export class Stage {
 
   /** @param counts so viele Zeichen gehören der Reihe nach zu jeder Kachel */
   paint(layer: number, data: Numbers, counts: number[]) {
-    if (!this.worker) return this.surfaces[layer]!.paintHere(this.local!, data, counts)
+    if (!this.worker) return this.local!.lost ? this.recover() : this.surfaces[layer]!.paintHere(this.local!, data, counts)
     const message: ToPainter = { layer, side: SIDE, data, counts }
     this.worker.postMessage(message, [data.buffer])
   }
@@ -338,8 +382,7 @@ export class Stage {
   }
 
   close() {
-    this.worker?.terminate()
-    this.worker = undefined
+    this.stop()
     this.stamps.clear()
   }
 }

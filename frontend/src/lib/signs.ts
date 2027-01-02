@@ -1,6 +1,6 @@
 import type { Camera } from './camera'
 import { worldX, worldY } from './camera'
-import type { Figure } from './stamps'
+import { type Figure, fits } from './stamps'
 import type { StandIn } from './standIns'
 import type { Surface } from './surface'
 
@@ -31,7 +31,7 @@ export function signField<T extends StandIn>(surface: Surface) {
   let signs: Placed<T>[] = []
   let dirty = true
   let drawn: { zoom: number; left: number; top: number; right: number; bottom: number; ratio: number } | undefined
-  /** Es fehlten noch Bilder. */
+  /** Es fehlten noch Bilder oder nur ein Ersatz war da. */
   let partial = false
 
   return {
@@ -40,12 +40,13 @@ export function signField<T extends StandIn>(surface: Surface) {
       dirty = true
     },
     touch: () => void (dirty = true),
+    figures: () => new Set(signs.map((s) => s.figure)),
     /** Ein neues Bild liegt bereit. */
     arrived: () => void (dirty ||= partial),
 
     /** @param left linker Rand des Kartenausschnitts in der Kartenebene, ebenso `top` */
     draw(camera: Camera, left: number, top: number, width: number, height: number, ratio: number, now: number, moving: boolean) {
-      const same = drawn && !dirty && drawn.ratio === ratio && drawn.zoom === camera.zoom
+      const same = drawn && !dirty && !surface.blank && drawn.ratio === ratio && drawn.zoom === camera.zoom
       const [west, north] = [camera.x + left, camera.y + top]
       if (same && west >= drawn!.left && north >= drawn!.top && west + width <= drawn!.right && north + height <= drawn!.bottom) return
       if (surface.busy) return
@@ -58,7 +59,8 @@ export function signField<T extends StandIn>(surface: Surface) {
         const [wx, wy] = [x * scale, y * scale]
         const [across, down] = [aside + half + ROOM, above + half + ROOM]
         if (alone || wx < west - across || wy < north - down || wx > west + width + across || wy > north + height + down) continue
-        if (!surface.add(figure, 0, (wx - shot.left) * shot.ratio, (wy - shot.top) * shot.ratio, 0, shot.ratio, now)) partial = true
+        const made = surface.add(figure, 0, (wx - shot.left) * shot.ratio, (wy - shot.top) * shot.ratio, 0, shot.ratio, now)
+        if (!made || !fits(made, shot.ratio)) partial = true
       }
       surface.finish()
       dirty = false

@@ -4,7 +4,7 @@ Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 
 ## 0.152.0
 
-- **Karte im Browser:** Die Änderung betrifft nur die Oberfläche. Einzustellen gibt es nichts, und der Server hat nicht mehr zu tun. Ältere Browser, die das Zeichnen nebenher nicht können, zeichnen dieselbe Karte auf dem alten Weg in der Seite
+- **Karte im Browser:** Die Änderung betrifft nur die Oberfläche. Einzustellen gibt es nichts, und der Server hat nicht mehr zu tun. Ältere Browser, die nicht nebenher zeichnen können, zeichnen dieselbe Karte in der Seite selbst, das ist etwas langsamer. Ebenso, wenn das Zeichnen nebenher einmal ausfällt
 - **Falls jemand eine leere Karte meldet:** Fragt nach dem Browser und seiner Version und lasst „Ruckeln messen“ unter „Karte und Grafik“ laufen, die Messung kommt als Ticket an
 - Eine Datenbankmigration gibt es nicht
 

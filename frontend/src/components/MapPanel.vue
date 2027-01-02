@@ -30,7 +30,7 @@ import { dotPiece, drawnRig, type DrawnRig, type Piece, pinFigure, type PinLook,
 import { signField, type Sign } from '@/lib/signs'
 import type { Figure } from '@/lib/stamps'
 import { signList, standIns, type Listed, type StandIn } from '@/lib/standIns'
-import { Stage, type Surface } from '@/lib/surface'
+import { sharpnessFor, Stage, type Surface } from '@/lib/surface'
 import { crowdAt, frameGap, isDue, isLean, quality } from '@/lib/quality'
 import { MAX_ZOOM, partsOf, poseRig, RIDE_ZOOM, type Rig, rigOf, type RigParts, vehicleScaleAt } from '@/lib/rig'
 import { secondRole } from '@/lib/second'
@@ -360,6 +360,9 @@ function openStage() {
   const front = map.createPane('front')
   front.classList.add('leaflet-marker-pane')
   front.style.zIndex = '606'
+  const below = map.createPane('stations')
+  below.classList.add('leaflet-marker-pane')
+  below.style.zIndex = '597'
   camera = cameraOf(map)
   stage = new Stage(map, camera, () => quality.value !== 'high' || coarse, () => {
     stations?.arrived()
@@ -397,7 +400,10 @@ watch(quality, () => {
   fresh = true
 }, { flush: 'post' })
 /** Feine Bildschirme nutzt das Spiel voll aus, auf schwachen Geräten reicht das Doppelte. */
-const sharpness = () => Math.min(quality.value === 'high' ? 3 : 2, window.devicePixelRatio || 1)
+const sharpness = () => {
+  const { x, y } = map.getSize()
+  return sharpnessFor(x, y, Math.min(quality.value === 'high' ? 3 : 2, window.devicePixelRatio || 1))
+}
 
 function frameOf() {
   const { x, y } = L.DomUtil.getPosition(map.getPane('mapPane')!)
@@ -488,6 +494,8 @@ function forgetStation(marker: LookMarker | undefined) {
   if (!marker) return
   held.forget(marker)
   marker.home?.removeLayer(marker)
+  // Baute es sich gerade auf, soll es danach nicht wiederkommen.
+  marker.home = undefined
   arrangeStations()
 }
 
@@ -502,7 +510,7 @@ function syncBuildings() {
     const site = isUnfinished(building)
     const type = game.buildingType.get(building.typeId)
     const custom = game.looks.icon(building.userId, building.id, type?.key)
-    const look = `${site}|${custom}`
+    const look = [site, custom, building.name, building.lat, building.lon].join('|')
     const old = buildingMarkers.get(building.id)
     if (old?.look === look) continue
     // Nach dem Bau bekommt das Gebäude sein endgültiges Symbol.
@@ -512,7 +520,7 @@ function syncBuildings() {
     forgetStation(old)
     const marker: LookMarker = L.marker([building.lat, building.lon], {
       icon: icon(pinOf(custom, `org-${org}${site ? ' marker-site' : ''}`, type?.icon, org), '', custom ? 36 : 30),
-      title: building.name,
+      title: building.name, pane: 'stations',
     })
       .bindTooltip(label(site ? `${building.name}, im Bau` : building.name), { direction: 'top', offset: [0, -14] })
       .on('click', () => (game.dialog = { kind: 'building', id: building.id }))
@@ -545,7 +553,7 @@ function syncSchools() {
     if (old?.look === look) continue
     forgetStation(old)
     const org = type?.org ?? 'fire'
-    const marker: LookMarker = L.marker([school.lat, school.lon], { icon: icon(pinOf(undefined, `marker-global org-${org}`, type?.icon, org), '', 30), title: `${school.name}, für alle Spieler` })
+    const marker: LookMarker = L.marker([school.lat, school.lon], { icon: icon(pinOf(undefined, `marker-global org-${org}`, type?.icon, org), '', 30), title: `${school.name}, für alle Spieler`, pane: 'stations' })
       .bindTooltip(label(`${school.name}, für alle Spieler`), { direction: 'top', offset: [0, -14] })
       .on('click', () => (game.dialog = { kind: 'globalSchools', id: school.id }))
     marker.look = look
@@ -669,7 +677,7 @@ function syncMemberBuildings() {
     const marker: LookMarker = L.marker([building.lat, building.lon], {
       icon: icon(pinOf(custom, `marker-member org-${org}`, type?.icon, org), '', custom ? 28 : 22),
       title: `${building.name} (${owner})`,
-      zIndexOffset: -200,
+      zIndexOffset: -200, pane: 'stations',
     })
       .bindTooltip(label(`${building.name}, ${owner}`), { direction: 'top', offset: [0, -10] })
       .bindPopup(() => {
@@ -982,6 +990,8 @@ function gapNow() {
 /** Das nächste Bild ist schon bestellt, bevor etwas schiefgehen kann. Sonst stünden nach einem Fehler alle Fahrzeuge für immer. */
 function animate(time: number) {
   frame = requestAnimationFrame(animate)
+  // Gleitet die Karte zur nächsten Stufe, meldet sie ihre Zwischenstände nicht. Mitgehen kostet fast nichts, auch wo selten gezeichnet wird.
+  if (stage?.hurried) attempt(() => stage!.place())
   // Neue Fahrzeuge bekommen Platz und Blaulicht sofort, nicht erst mit dem nächsten gedrosselten Bild.
   if (!isDue(time - lastFrame, gapNow(), fresh)) return
   fresh = false
@@ -1046,8 +1056,6 @@ function draw(time: number) {
   const passed = time - lastFrame
   const slow = time - lastSlow > 200
   updateView()
-  // Gleitet die Karte zur nächsten Stufe, meldet sie ihre Zwischenstände nicht.
-  if (stage?.hurried) stage.place()
   drawStations(time)
   let horn: { kind: Horn; volume: number; sample?: Sample } | undefined
   // Beim Verschieben wandert alles mit der Karte. Ob dabei jemand neu ins Bild kommt, reicht ein paar Mal je Sekunde.
@@ -1108,7 +1116,7 @@ function draw(time: number) {
     sound(horn?.kind, horn?.volume, horn?.sample)
     light.night = isNight(now)
     container.value?.classList.toggle('night', light.night)
-    stage?.stamps.tidy(time)
+    stage?.check(time, () => stations?.figures() ?? new Set())
     lastSlow = time
   }
   if (time - lastListed > LIST_MS) {
@@ -1143,7 +1151,8 @@ function drawRiding(time: number) {
   lively = false
   for (const marker of riding) attempt(() => {
     const { rig = PLAIN, of: vehicle } = marker
-    const dot = crowded && vehicle?.id !== followed.value
+    const chosen = !!vehicle && vehicle.id === followed.value
+    const dot = crowded && !chosen
     const loading = vehicle && marker.elapsed < 0 && marker.loadingMs ? loadingAt(1 + marker.elapsed / marker.loadingMs) : LOADED
     if (rig.hitch !== undefined && !dot) {
       const zoom = map.getZoom()
@@ -1152,28 +1161,30 @@ function drawRiding(time: number) {
     const flying = !!marker.air && marker.elapsed >= 0
     if (flying || loading !== LOADED) lively = true
     // Das Aufziehen eines Behälters hat viele Zwischenstufen, das zeigt nur das echte Zeichen.
-    if (deep.value || marker.held || vehicle?.id === followed.value || loading !== LOADED && !dot) {
+    if (deep.value || marker.held || chosen || loading !== LOADED && !dot) {
       marker.leaving = undefined
       stand(marker)
       return poseReal(marker, loading)
     }
     if (marker.layer.hasLayer(marker)) {
-      marker.leaving ??= fleet.serial + 1
-      if (fleet.seen >= marker.leaving) marker.layer.removeLayer(marker)
+      if (fleet.seen >= (marker.leaving ?? Infinity)) marker.layer.removeLayer(marker)
       else poseReal(marker, loading)
     }
     if (!shot) return
+    /** Sobald es auf der Fläche zu sehen ist, geht das echte Zeichen. */
+    const painted = (there: boolean) => {
+      if (there) marker.leaving ??= fleet.serial + 1
+    }
     light.time = time + marker.beat
     const [x, y] = [(marker.x * world - shot.left) * shot.ratio, (marker.y * world - shot.top) * shot.ratio]
     const fade = vehicle && !light.still ? Math.min(1, (time - marker.since!) / FADE_MS) : 1
     const alpha = 1 - (1 - fade) ** 2
     if (dot) {
       const { dot: { figure, state } } = marker
-      fleet.add(figure, state(flagsOf({ emergency: !!marker.emergency && !marker.air, braking: false, flying: false }, light), light.time), x, y, 0, shot.ratio, time, alpha)
-      return
+      return painted(!!fleet.add(figure, state(flagsOf({ emergency: !!marker.emergency && !marker.air, braking: false, flying: false }, light), light.time), x, y, 0, shot.ratio, time, alpha))
     }
     marker.facing = facingOf(marker.heading ?? 0, marker.facing)
-    drawRig(fleet, marker.drawn, rig, { heading: marker.heading ?? 0, tow: marker.tow, facing: marker.facing, emergency: !!marker.emergency, braking: !!marker.drive?.braking, flying }, light, x, y, vehicleScale * shot.ratio, time, alpha)
+    painted(drawRig(fleet, marker.drawn, rig, { heading: marker.heading ?? 0, tow: marker.tow, facing: marker.facing, emergency: !!marker.emergency, braking: !!marker.drive?.braking, flying }, light, x, y, vehicleScale * shot.ratio, time, alpha))
   })
   if (paints) fleet.finish()
   else if (deep.value) fleet.clear()
@@ -1272,6 +1283,7 @@ function syncResponders() {
       const marker = moving(responderLayer, helperCars[color]!, dotOf('fire', false), [lat, lon], { icon: icon(carIcon(color), 'marker-responder', 16), zIndexOffset: 400, keyboard: false }, 0)
       marker.bindTooltip(() => label(`Einsatzkraft auf dem Weg zu ${building.name}, noch ${formatDuration((new Date(responder.arriveAt).getTime() - game.serverNow()) / 1000)}`),
         { direction: 'top', offset: [0, -6] })
+      marker.hint = true
       responders.set(marker, responder)
     }
   }
@@ -1286,6 +1298,7 @@ function syncAmbulances() {
     const marker = moving(ambulanceLayer, helperAmbulance, dotOf('ems', false), [lat, lon], { icon: icon(TRANSFER_CAR, 'marker-responder marker-transfer', 22), zIndexOffset: 420, keyboard: false }, 1)
     marker.bindTooltip(() => label(trip.back ? `Krankenwagen zurück zu ${trip.fromName}`
       : `Verlegung zu ${trip.toName}, noch ${formatDuration((new Date(trip.arriveAt).getTime() - game.serverNow()) / 1000)}`), { direction: 'top', offset: [0, -8] })
+    marker.hint = true
     ambulances.set(marker, trip)
   }
 }

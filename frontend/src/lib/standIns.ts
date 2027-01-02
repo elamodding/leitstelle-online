@@ -7,6 +7,8 @@ import L from 'leaflet'
 export interface StandIn extends L.Marker {
   /** Steht gerade als echtes Zeichen auf der Karte. */
   held?: boolean
+  /** Außer seinem Hinweis gibt es nichts zu öffnen. Angetippt bleibt er so lange stehen, dass man ihn lesen kann. */
+  hint?: boolean
 }
 
 export interface StandInOptions {
@@ -29,7 +31,10 @@ export interface StandInOptions {
 const FINGER = 9
 /** Diese Ebene liegt unter den Wachen, was darauf ist, verdeckt sie nicht. */
 const BELOW = '.leaflet-real-signs-pane'
+/** Und diese über den Fahrzeugen der Zeichenfläche. */
+const ABOVE = '.leaflet-front-pane'
 const SIGN = '.leaflet-marker-icon'
+const HINT_MS = 4000
 const SOLID = `${SIGN}, .leaflet-popup, .leaflet-control`
 
 export function standIns(map: L.Map, { hit, changed, still, touch }: StandInOptions) {
@@ -73,7 +78,7 @@ export function standIns(map: L.Map, { hit, changed, still, touch }: StandInOpti
     if (!solid || solid.closest(BELOW)) return hit(at, reach, false)
     // Unter einer stehenden Maus kann es schon weitergefahren sein.
     if (over && solid === over.getElement()) return hit(at, 2, false)
-    return solid.matches(SIGN) ? hit(at, 0, true) : undefined
+    return solid.matches(SIGN) && !solid.closest(ABOVE) ? hit(at, 0, true) : undefined
   }
   const dragging = map.dragging as L.Handler & { moving?: () => boolean; moved?: () => boolean } | undefined
   function look() {
@@ -102,7 +107,7 @@ export function standIns(map: L.Map, { hit, changed, still, touch }: StandInOpti
     hold(marker)
     marker.fire('click', { latlng: marker.getLatLng() })
     // Ohne Menü hat es seinen Dienst getan.
-    setTimeout(() => release(marker), 300)
+    setTimeout(() => release(marker), marker.hint ? HINT_MS : 300)
   }
   /** Angetippt ist, was oben liegt, auch wenn der Browser nur das echte Zeichen darunter kennt. */
   function through(e: MouseEvent) {
