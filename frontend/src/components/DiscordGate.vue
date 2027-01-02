@@ -13,7 +13,7 @@ import LegalLinks from './LegalLinks.vue'
 const game = useGame()
 const profile = ref<Profile>()
 void api.me().then((me) => (profile.value = me)).catch(() => undefined)
-const { account, code, busy, request, login } = useDiscordLink((now, before) => {
+const { account, code, busy, copied, copy, request, login } = useDiscordLink((now, before) => {
   if (now.name) game.toast(linkedText(now, before), 'success')
   if (now.name || !now.required) void game.start()
 }, true)
@@ -25,16 +25,6 @@ const quick = computed(() => !!account.value?.login && !typing.value)
 /** Der Knopf, der als Nächstes dran ist, leuchtet. */
 const step = computed(() => (code.value && !quick.value ? 3 : joined.value || code.value ? 2 : 1))
 const staff = computed(() => !!profile.value && profile.value.role !== 'PLAYER')
-const copied = ref(false)
-
-async function copy() {
-  if (!code.value) return
-  copied.value = await navigator.clipboard?.writeText(code.value.code).then(() => true, () => false) ?? false
-}
-async function renew() {
-  copied.value = false
-  await request()
-}
 </script>
 
 <template>
@@ -64,9 +54,9 @@ async function renew() {
         <p>Der Code gehört nur zu deinem Spielkonto. Gib ihn niemandem, auch das Team fragt nie danach.</p>
         <template v-if="code">
           <p role="status">Dein Code, gültig bis {{ formatClock(code.expiresAt) }} Uhr:<strong class="code">{{ code.code }}</strong></p>
-          <p class="buttons"><button class="btn btn-small" @click="copy">{{ copied ? 'Kopiert' : 'Kopieren' }}</button><button class="btn btn-small" :disabled="busy" @click="renew">Neuer Code</button></p>
+          <p class="buttons"><button class="btn btn-small" @click="copy">{{ copied ? 'Kopiert' : 'Kopieren' }}</button><button class="btn btn-small" :disabled="busy" @click="request">Neuer Code</button></p>
         </template>
-        <button v-else class="btn" :class="{ 'btn-primary glow': step === 2 }" :disabled="busy" @click="renew">Code holen</button>
+        <button v-else class="btn" :class="{ 'btn-primary glow': step === 2 }" :disabled="busy" @click="request">Code holen</button>
         <button v-if="account?.login" class="link" @click="typing = false">Doch direkt über Discord</button>
       </li>
       <li v-if="!quick" :class="{ now: step === 3 }">
@@ -81,7 +71,8 @@ async function renew() {
       <ul>
         <li>Siehst du auf Discord noch keine Kanäle, nimm zuerst die Regeln des Servers an.</li>
         <li>Ganz neue Discord-Konten dürfen manchmal erst nach einigen Minuten schreiben.</li>
-        <li>Ist der Code abgelaufen, hole dir hier einen neuen.</li>
+        <li>Nimm den Code von dieser Seite. Der Wochencode von Discord und der Code für das Stream Deck gehen hier nicht.</li>
+        <li>Holst du dir einen neuen Code, gilt nur noch der neue. Ist er abgelaufen, hole dir hier einen neuen.</li>
         <li>Ein Discord-Konto gehört immer zu genau einem Spielkonto.</li>
       </ul>
     </details>

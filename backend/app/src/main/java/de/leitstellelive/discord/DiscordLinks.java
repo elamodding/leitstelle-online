@@ -14,11 +14,14 @@ import java.security.SecureRandom;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Comparator;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalLong;
+import java.util.Set;
+import java.util.stream.Stream;
 import java.util.stream.Collectors;
 import net.dv8tion.jda.api.EmbedBuilder;
 import net.dv8tion.jda.api.components.label.Label;
@@ -64,7 +67,11 @@ public class DiscordLinks {
     private static final String LETTERS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
     private static final int LENGTH = 8;
     static final String REWARD = "economy.discordLinkCredits";
-    private static final Duration VALID = Duration.ofMinutes(10);
+    private static final Duration VALID = Duration.ofMinutes(30);
+    /** So lange kann der Bot noch sagen, dass ein Code abgelaufen ist. */
+    private static final Duration REMEMBERED = Duration.ofDays(1);
+    /** Platz für alles, was jemand aus Versehen mit einfügt, auch für einen ganzen Wochencode. */
+    private static final int TYPED = 60;
     private static final int BATCH = 20;
     private static final int RANKING_DAYS = 7;
     private static final int SHOWN_MEDALS = 5;
@@ -130,17 +137,22 @@ public class DiscordLinks {
                 rs.getLong("rank_id"), Sql.instant(rs, "linked_at"));
     }
 
-    /** Neuer Code für das eigene Konto, ein früherer gilt nicht mehr. */
-    public Code code(long userId) {
+    /**
+     * Code für das eigene Konto. Ein zweites Fenster oder eine neu geladene Seite bekommt denselben, solange er gilt, und seine Zeit
+     * beginnt von vorn. Sonst wäre der Code, den der Spieler gerade abtippt, ohne sein Wissen ungültig.
+     *
+     * @param fresh auf jeden Fall ein neuer, der frühere gilt dann nicht mehr
+     */
+    public Code code(long userId, boolean fresh) {
         StringBuilder text = new StringBuilder();
         for (int i = 0; i < LENGTH; i++) {
             text.append(LETTERS.charAt(random.nextInt(LETTERS.length())));
         }
         Instant until = Sql.now().plus(VALID);
-        db.sql("INSERT INTO discord_link_codes (user_id, code, expires_at) VALUES (:user, :code, :until) "
-                        + "ON CONFLICT (user_id) DO UPDATE SET code = excluded.code, expires_at = excluded.expires_at")
-                .param("user", userId).param("code", text.toString()).param("until", Sql.ts(until)).update();
-        return new Code(text.toString(), until);
+        String code = db.sql("INSERT INTO discord_link_codes AS c (user_id, code, expires_at) VALUES (:user, :code, :until) ON CONFLICT (user_id) DO UPDATE SET "
+                        + "code = CASE WHEN c.expires_at > now() AND NOT :fresh THEN c.code ELSE excluded.code END, expires_at = excluded.expires_at RETURNING code")
+                .param("user", userId).param("code", text.toString()).param("until", Sql.ts(until)).param("fresh", fresh).query(String.class).single();
+        return new Code(code, until);
     }
 
     public boolean unlink(long userId) {
@@ -152,7 +164,7 @@ public class DiscordLinks {
     }
 
     void forgetCodes() {
-        db.sql("DELETE FROM discord_link_codes WHERE expires_at < now()").update();
+        db.sql("DELETE FROM discord_link_codes WHERE expires_at < :before").param("before", Sql.ts(Sql.now().minus(REMEMBERED))).update();
     }
 
     /** Beim nächsten Abgleich bekommen alle ihre Rollen neu, zum Beispiel nach dem Leeren des Servers. */
@@ -196,8 +208,8 @@ public class DiscordLinks {
 
     Modal form() {
         return Modal.create("link:code", "Spielkonto verknüpfen").addComponents(Label.of("Code aus dem Spiel",
-                "Du bekommst ihn im Spiel mit „Code holen“.",
-                TextInput.create("code", TextInputStyle.SHORT).setRequiredRange(LENGTH, LENGTH + 4).build())).build();
+                "Acht Zeichen aus dem Spiel, nicht der Wochencode.",
+                TextInput.create("code", TextInputStyle.SHORT).setRequiredRange(1, TYPED).build())).build();
     }
 
     /** @return Antwort für das Mitglied */
@@ -207,14 +219,70 @@ public class DiscordLinks {
             return "Das Verknüpfen ist zurzeit abgeschaltet.";
         }
         limiter.check("discord-link:" + discordId, 10, Duration.ofMinutes(30));
-        Optional<Long> user = db.sql("DELETE FROM discord_link_codes WHERE code = :code AND expires_at > now() RETURNING user_id")
-                .param("code", entered.toUpperCase(Locale.ROOT).replaceAll("[^A-Z0-9]", "")).query(Long.class).optional();
+        Set<String> typed = candidates(entered);
+        Optional<Long> user = db.sql("DELETE FROM discord_link_codes WHERE code IN (:codes) AND expires_at > now() RETURNING user_id")
+                .param("codes", typed).query(Long.class).list().stream().findFirst();
         if (user.isEmpty()) {
-            return "Dieser Code stimmt nicht oder ist abgelaufen. Hol dir im Spiel einen neuen.";
+            return refusal(discordId, typed);
         }
         long credits = link(user.get(), discordId, discordName);
         return "Verknüpft mit dem Spielkonto **" + ofUser(user.get()).orElseThrow().player + "**. Deine Rollen kommen gleich."
                 + (credits == 0 ? "" : " Dafür bekommst du **" + String.format(Locale.GERMANY, "%,d", credits) + " Credits**.");
+    }
+
+    /** Der Code, wie er dasteht, und jedes einzelne Wort, falls zum Beispiel „Code:“ mit eingefügt wurde. */
+    private static Set<String> candidates(String entered) {
+        String text = entered.toUpperCase(Locale.ROOT);
+        Set<String> found = new LinkedHashSet<>();
+        found.add(WeeklyCodes.plain(text));
+        String[] words = text.split("[^A-Z0-9]+");
+        for (int i = 0; i < words.length; i++) {
+            // Auch in zwei Hälften abgetippt.
+            String pair = i + 1 < words.length ? words[i] + words[i + 1] : "";
+            Stream.of(words[i], pair).filter(word -> word.length() == LENGTH).forEach(found::add);
+        }
+        return found;
+    }
+
+    /** Warum der Code nicht gilt. Meist ist es ein anderer Code des Spiels oder er wurde schon angenommen. */
+    private String refusal(long discordId, Set<String> typed) {
+        String where = "Den richtigen Code bekommst du im Spiel bei „Discord“ mit „Code holen“, er hat " + LENGTH + " Zeichen.";
+        if (known("SELECT EXISTS (SELECT 1 FROM discord_link_codes WHERE code IN (:codes))", typed)) {
+            LOG.info("Verknüpfen abgelehnt: Code abgelaufen");
+            return "Dieser Code ist abgelaufen. Hol dir im Spiel mit „Code holen“ einen neuen, er gilt " + VALID.toMinutes() + " Minuten.";
+        }
+        if (known("SELECT EXISTS (SELECT 1 FROM weekly_codes WHERE strpos(:text, replace(code, '-', '')) > 0)", typed)) {
+            LOG.info("Verknüpfen abgelehnt: Wochencode eingegeben");
+            return "Das ist ein **Wochencode**. Mit ihm bekommst du im Spiel Credits, verknüpfen kannst du damit nicht. " + where;
+        }
+        if (known("SELECT EXISTS (SELECT 1 FROM deck_codes WHERE code IN (:codes))", typed)) {
+            LOG.info("Verknüpfen abgelehnt: Code für das Stream Deck eingegeben");
+            return "Das ist der Code für das **Stream Deck**. " + where;
+        }
+        if (known("SELECT EXISTS (SELECT 1 FROM creator_codes WHERE upper(regexp_replace(code, '[^A-Za-z0-9]', '', 'g')) IN (:codes))", typed)) {
+            LOG.info("Verknüpfen abgelehnt: Creator-Code eingegeben");
+            return "Das ist ein **Creator-Code**, den gibst du im Spiel ein. " + where;
+        }
+        Optional<Link> own = ofMember(discordId);
+        if (own.isPresent()) {
+            LOG.info("Verknüpfen abgelehnt: unbekannter Code, aber schon verknüpft");
+            return "Dein Discord-Konto ist schon mit dem Spielkonto **" + own.get().player + "** verknüpft, du brauchst keinen Code mehr. "
+                    + "Willst du ein anderes Spielkonto verknüpfen, melde dich im Spiel damit an und hol dir dort einen neuen.";
+        }
+        int length = typed.iterator().next().length();
+        LOG.info("Verknüpfen abgelehnt: unbekannter Code mit {} Zeichen", length);
+        return (length == LENGTH ? "Diesen Code gibt es nicht. Vielleicht hast du dir inzwischen einen neuen geholt, dann gilt nur der neueste. "
+                : "Das ist kein Code zum Verknüpfen. ") + where + " Am sichersten kopierst du ihn.";
+    }
+
+    private boolean known(String sql, Set<String> codes) {
+        return db.sql(sql).param("codes", codes).param("text", codes.iterator().next()).query(Boolean.class).single();
+    }
+
+    /** Ob das der gültige Code dieses Spielers zum Verknüpfen ist. */
+    boolean issued(long userId, String code) {
+        return db.sql("SELECT EXISTS (SELECT 1 FROM discord_link_codes WHERE user_id = :user AND code = :code AND expires_at > now())").param("user", userId).param("code", code)
+                .query(Boolean.class).single();
     }
 
     /**

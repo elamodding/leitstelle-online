@@ -256,7 +256,7 @@ export const api = {
   showDeck: (tab: string, view: DeckView) => request<void>('PUT', `/api/v1/me/deck/view/${tab}`, view),
   /** Läuft auch zu Ende, wenn der Browser das Fenster gerade schließt. */
   hideDeck: (tab: string) => fetch(`/api/v1/me/deck/view/${tab}`, { method: 'DELETE', keepalive: true, headers: { 'X-XSRF-TOKEN': decodeURIComponent(csrfToken() ?? '') } }),
-  discordCode: () => request<DiscordCode>('POST', '/api/v1/discord/code'),
+  discordCode: (fresh: boolean) => request<DiscordCode>('POST', '/api/v1/discord/code', { fresh }),
   redeemWeeklyCode: (code: string) => request<{ credits: number; offer?: DiscordOffer }>('POST', '/api/v1/discord/weekly-code', { code }),
   discordLogin: () => request<{ url: string }>('POST', '/api/v1/discord/login'),
   discordAway: (on: boolean) => request<DiscordAccount>('PUT', '/api/v1/discord/away', { on }),

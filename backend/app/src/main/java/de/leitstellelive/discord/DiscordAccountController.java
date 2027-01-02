@@ -50,6 +50,9 @@ class DiscordAccountController {
     record AwayRequest(boolean on) {
     }
 
+    record LinkCodeRequest(boolean fresh) {
+    }
+
     record Page(String url) {
     }
 
@@ -125,11 +128,11 @@ class DiscordAccountController {
         return state(user);
     }
 
-    /** Neuer Code, den der Spieler auf Discord eingibt. */
+    /** Code, den der Spieler auf Discord eingibt. Solange einer gilt, bleibt es dabei, außer er will einen neuen. */
     @PostMapping("/code")
-    DiscordLinks.Code code(@AuthenticationPrincipal SessionUser user) {
+    DiscordLinks.Code code(@AuthenticationPrincipal SessionUser user, @RequestBody(required = false) LinkCodeRequest body) {
         limiter.check("discord-code:" + user.id(), 10, Duration.ofMinutes(10));
-        return links.code(user.id());
+        return links.code(user.id(), body != null && body.fresh);
     }
 
     /** Beginnt das Verknüpfen über Discord. Antwort: die Seite, auf der der Spieler zustimmt. */

@@ -37,6 +37,7 @@ export function useDiscordLink(changed: (now: DiscordAccount, before?: DiscordAc
   const account = ref<DiscordAccount>()
   const code = ref<DiscordCode>()
   const busy = ref(false)
+  const copied = ref(false)
   let timer: ReturnType<typeof setTimeout> | undefined
   let closed = false
 
@@ -61,12 +62,20 @@ export function useDiscordLink(changed: (now: DiscordAccount, before?: DiscordAc
     clearTimeout(timer)
   })
 
+  /** Steht schon ein Code da, will der Spieler einen neuen. Sonst kommt der noch gültige von vorhin. */
   async function request() {
     busy.value = true
-    code.value = await game.attempt(api.discordCode) ?? code.value
+    copied.value = false
+    const fresh = !!code.value
+    code.value = await game.attempt(() => api.discordCode(fresh)) ?? code.value
     busy.value = false
     clearTimeout(timer)
     if (!closed) timer = setTimeout(look, PAUSE_MS)
+  }
+
+  async function copy() {
+    if (!code.value) return
+    copied.value = await navigator.clipboard?.writeText(code.value.code).then(() => true, () => false) ?? false
   }
 
   /** Zu Discord, von dort geht es nach der Zustimmung von selbst zurück ins Spiel. */
@@ -109,5 +118,5 @@ export function useDiscordLink(changed: (now: DiscordAccount, before?: DiscordAc
     if (now) account.value = now
   }
 
-  return { account, code, busy, request, login, unlink, remind, withdraw }
+  return { account, code, busy, copied, copy, request, login, unlink, remind, withdraw }
 }

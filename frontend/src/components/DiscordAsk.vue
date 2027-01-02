@@ -9,7 +9,7 @@ import WeeklyCode from './WeeklyCode.vue'
 /** Erinnert ab und zu daran, das Spielkonto mit Discord zu verknüpfen. */
 const emit = defineEmits<{ close: [] }>()
 const game = useGame()
-const { account, code, busy, request, login } = useDiscordLink((now, before) => {
+const { account, code, busy, copied, copy, request, login } = useDiscordLink((now, before) => {
   if (!now.name) return
   game.toast(linkedText(now, before), 'success')
   emit('close')
@@ -49,8 +49,9 @@ const GAINS = ['Deine Rolle passt sich deinem Rang an', 'Gewinnspiele, Quiz und 
           <p v-if="weekly" class="gift"><b>{{ formatNumber(weekly.credits) }}</b> Credits jede Woche mit einem <strong>exklusiven Code</strong>, den es nur auf unserem Discord gibt</p>
         </div>
         <ul><li v-for="g in GAINS" :key="g">{{ g }}</li></ul>
-        <p v-if="code" role="status">Gib auf Discord <code>/verknuepfen</code> ein und dazu diesen Code, er gilt bis {{ formatClock(code.expiresAt) }}: <strong class="code">{{ code.code }}</strong></p>
+        <p v-if="code" role="status">Drücke auf Discord im Kanal „konto-verknüpfen“ auf „Code eingeben“ oder schreibe <code>/verknuepfen</code>, dazu diesen Code. Er gilt bis {{ formatClock(code.expiresAt) }} Uhr: <strong class="code">{{ code.code }}</strong></p>
         <div class="buttons">
+          <button v-if="code" class="btn" @click="copy">{{ copied ? 'Kopiert' : 'Code kopieren' }}</button>
           <button v-if="account?.login" class="btn btn-primary" :disabled="busy" @click="login">Jetzt verknüpfen</button>
           <button v-else class="btn btn-primary" :disabled="busy || !account" @click="request">{{ code ? 'Neuer Code' : 'Code zum Verknüpfen holen' }}</button>
           <a v-if="account?.invite" class="btn" :href="account.invite" target="_blank" rel="noopener noreferrer">Server beitreten</a>
