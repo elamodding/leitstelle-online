@@ -119,7 +119,7 @@ class StationReader {
     static final Pattern FORMER = Pattern.compile("\\((ehem|früher|vorher|ex)\\b[^)]{0,80}\\)", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
     private static final Pattern RETIRED = Pattern.compile("\\(?\\ba\\. ?D\\.\\)?|außer Dienst", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
     /** Übliche Kürzel und Funkkennungen. Eine unbekannte Zeile ohne beides ist meistens gar kein Fahrzeug. */
-    private static final Pattern VEHICLE_LIKE = Pattern.compile("\\b(H?LF|TLF|TSF|KLF|MLF|DLA?K?|RW|GW|SW|ELW|KDOW|MTW|MTF|MZF|WLF|AB|RC|ANH|FWA|LKW|PKW|RTW|NEF|KTW|ITW|NAW"
+    private static final Pattern VEHICLE_LIKE = Pattern.compile("\\b(H?LF|TLF|TSF|KLF|MLF|DLA?K?|RW|GW|SW|ELW|KDOW|MTW|MTF|MZF|WLF|AB|RC|ANH|FWA|LKW|PKW|RTW|NEF|KTW|ITW|NAW|RTH|ITH"
             + "|GKW|MZKW|MZGW|MLW|NEA|BOOT|KRAD|FUSTW|GRUKW)\\b|\\d{1,3}[/-]\\d{1,3}([/-]\\d{1,3})?", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
     /** Wörter, die auf den Typ des Gebäudes schließen lassen. */
     private static final Map<String, String> NAME_HINTS = new LinkedHashMap<>();
@@ -144,6 +144,7 @@ class StationReader {
         NAME_HINTS.put("rettungswache", "rettungswache");
         NAME_HINTS.put("notarztstandort", "notarztstandort");
         NAME_HINTS.put("bereitschaft", "seg-standort");
+        NAME_HINTS.put("luftrettung", "luftrettungsstation");
         NAME_HINTS.put("abschlepp", "betriebshof");
     }
 
@@ -336,7 +337,7 @@ class StationReader {
             if (type.key().equals(anywhere)) {
                 score = score * 1.5 + 1;
             }
-            if (aid && type.key().equals("feuerwache")) {
+            if (aid && (type.key().equals("feuerwache") || type.key().equals("ftz") && !type.key().equals(anywhere))) {
                 score /= 2;
             }
             if (score > most) {

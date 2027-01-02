@@ -605,6 +605,38 @@ class UpgradeTest extends StaffFixtures {
         }
     }
 
+    /** V213 gibt dem ITH mit Winde und dem MTW der Medizinischen Task Force ihren Platz und allen Ländern die Kennungen. Eigenes bleibt. */
+    @Test
+    void migrationAddsTheIntensiveCareHelicopterAndTheTaskForceVan() {
+        String schema = "upgrade_" + uniqueName();
+        var source = new DriverManagerDataSource(url + "?currentSchema=" + schema + ",public", username, password);
+        try {
+            Flyway.configure().dataSource(source).schemas(schema).target("212").load().migrate();
+            JdbcClient old = JdbcClient.create(source);
+            copyFromPublic(old, schema, "building_types");
+            old.sql("INSERT INTO callsign_schemes SELECT * FROM public.callsign_schemes ON CONFLICT DO NOTHING").update();
+            old.sql("UPDATE building_types SET extensions_json = '[{\"key\": \"windenrettung\", \"cost\": 7, \"unlocks\": [\"rth-winde\"], \"bays\": [{\"count\": 2, \"types\": [\"rth-winde\"]}]}, {\"key\": \"eigen\"}]' "
+                    + "WHERE key = 'luftrettungsstation'").update();
+            old.sql("UPDATE building_types SET extensions_json = '[{\"key\": \"medizinische-task-force\", \"unlocks\": [\"mtf-ktw\"], \"bays\": [{\"count\": 4, \"types\": [\"mtf-ktw\"]}]}]' WHERE key = 'seg-standort'").update();
+            old.sql("UPDATE callsign_schemes SET codes_json = '{\"rth\": \"80\", \"rth-winde\": \"81\", \"mtw-seg\": \"5\", \"ith\": \"7\"}' WHERE key = 'HE'").update();
+            old.sql("UPDATE callsign_schemes SET codes_json = '{\"rtw\": \"83\"}' WHERE key = 'NW'").update();
+
+            Flyway.configure().dataSource(source).schemas(schema).load().migrate();
+
+            String same = "SELECT extensions_json = :expected::jsonb FROM building_types WHERE key = :key";
+            assertThat(old.sql(same).param("key", "luftrettungsstation").param("expected", "[{\"key\": \"windenrettung\", \"cost\": 7, \"unlocks\": [\"rth-winde\", \"ith-winde\"], "
+                    + "\"bays\": [{\"count\": 2, \"types\": [\"rth-winde\", \"ith-winde\"]}]}, {\"key\": \"eigen\"}]").query(Boolean.class).single()).isTrue();
+            assertThat(old.sql(same).param("key", "seg-standort").param("expected", "[{\"key\": \"medizinische-task-force\", \"unlocks\": [\"mtf-ktw\", \"mtf-mtw\"], "
+                    + "\"bays\": [{\"count\": 4, \"types\": [\"mtf-ktw\"]}, {\"count\": 1, \"types\": [\"mtf-mtw\"]}]}]").query(Boolean.class).single()).isTrue();
+            String codes = "SELECT codes_json = :expected::jsonb FROM callsign_schemes WHERE key = :key";
+            assertThat(old.sql(codes).param("key", "HE").param("expected", "{\"rth\": \"80\", \"rth-winde\": \"81\", \"mtw-seg\": \"5\", \"ith\": \"7\", \"ith-winde\": \"81\", \"mtf-mtw\": \"5\"}")
+                    .query(Boolean.class).single()).isTrue();
+            assertThat(old.sql(codes).param("key", "NW").param("expected", "{\"rtw\": \"83\"}").query(Boolean.class).single()).isTrue();
+        } finally {
+            JdbcClient.create(source).sql("DROP SCHEMA IF EXISTS " + schema + " CASCADE").update();
+        }
+    }
+
     /** V212 gibt der Wasserrettungswache ihre Boote, das Luftkissenboot seinen Platz und allen Ländern die Kennungen. Eigenes bleibt. */
     @Test
     void migrationAddsTheVehiclesOfTheWaterRescueStation() {

@@ -2,6 +2,13 @@
 
 Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 
+## 0.154.0
+
+- **Neue Typen:** Fahrzeuge `ith`, `ith-winde` und `mtf-mtw`. Neue Funktionen sind `ITH` (beide ITH), `ITHWINDE` (nur der mit Winde) und `MTFMTW`. Preise, Besatzung, Lehrgänge und Gebäude ändert ihr wie immer unter „Inhalte“
+- **Erweiterungen:** „Windenrettung“ schaltet jetzt auch den ITH mit Winde frei, „Medizinische Task Force“ den MTW samt einem Stellplatz. Eigene Preise, Stellplätze und weitere Fahrzeuge in diesen Erweiterungen bleiben. Habt ihr eine davon gelöscht, ist das neue Fahrzeug dort ohne Erweiterung zu kaufen, bis ihr es einer anderen zuordnet
+- **Funkrufnamen:** Beide ITH übernehmen je Bundesland die Kennungen der RTH, der MTW die des MTW vom Sanitätsdienst, auch wenn ihr sie selbst geändert habt
+- **Migration V213** läuft automatisch
+
 ## 0.153.1
 
 - **Verknüpfungscodes:** Lehnt der Bot einen Code ab, steht der Grund im Protokoll des Servers, zum Beispiel „Verknüpfen abgelehnt: Wochencode eingegeben“. Code und Name stehen nicht dabei. Abgelaufene Codes bleiben dafür einen Tag in der Datenbank, gültig sind sie nicht mehr

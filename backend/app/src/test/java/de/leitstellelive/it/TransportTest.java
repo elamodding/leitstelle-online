@@ -70,6 +70,42 @@ class TransportTest extends PersonFixtures {
         eventually().until(() -> state(second).equals("ADMITTED"));
     }
 
+    /** Der ITH verlegt wie ein ITW. Fehlt überall der Landeplatz, übernimmt ein ITW am Boden. */
+    @Test
+    void theIntensiveCareHelicopterTransfersLikeAnIntensiveCareAmbulance() {
+        Client player = rich();
+        for (int i = 0; i < 5; i++) {
+            building(player, "feuerwache", "Wache " + i);
+        }
+        long station = building(player, "rettungswache", "Rettung");
+        vehicle(player, station, "rtw");
+        db.sql("UPDATE buildings SET level = 2 WHERE id = :id").param("id", station).update();
+        long itw = vehicle(player, station, "itw");
+        long ith = vehicle(player, building(player, "luftrettungsstation", "Christoph"), "ith");
+        long hospital = building(player, "krankenhaus", "Klinik");
+        for (String table : List.of("buildings", "vehicles")) {
+            db.sql("UPDATE " + table + " SET geom = ST_SetSRID(ST_MakePoint(:lon, :lat), 4326)::geography WHERE user_id = :id")
+                    .param("lon", SCENE.lon()).param("lat", SCENE.lat()).param("id", player.id).update();
+        }
+        PersonGroup transfer = new PersonGroup(1, 1, 1, "ITW", List.of("Chirurgie"), 1, 1, 1);
+        String needs = "[{\"type\": \"vehicle\", \"role\": \"ITH\", \"count\": 1}]";
+        long mission = mission(player, needs, 1, 1000, transfer, PersonGroup.NONE);
+        ok(player.alarm(mission, ith));
+        awaitStatus(ith, 5);
+        assertThat(options(player, ith).body().get("noPad").asInt()).isEqualTo(1);
+        ok(player.alarm(mission, itw));
+        awaitStatus(itw, 5);
+        ok(depart(player, itw, hospital));
+
+        db.sql("UPDATE buildings SET extensions_json = '[\"hubschrauberlandeplatz\"]' WHERE id = :id").param("id", hospital).update();
+        awaitStatus(ith, 2);
+        long second = mission(player, needs, 1, 1000, transfer, PersonGroup.NONE);
+        ok(player.alarm(second, ith));
+        awaitStatus(ith, 5);
+        ok(depart(player, ith, hospital));
+        eventually().until(() -> state(second).equals("ADMITTED"));
+    }
+
     /** Ein RTW nimmt nur einen Patienten. Der andere bleibt beim Hubschrauber und liegt nicht allein da. */
     @Test
     void ambulanceTakesOverOnlyWhomItCanCarry() {

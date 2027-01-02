@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.154.0
+
+Die Luftrettung bekommt den Intensivtransporthubschrauber (ITH), auch mit Winde, und die Medizinische Task Force im Ortsverband Rettungsdienst ihren eigenen MTW.
+
+Stand 2027-01-02.
+
+### Für Spieler
+
+- **ITH:** Der Intensivtransporthubschrauber fliegt schwer kranke Patienten von einer Klinik in die nächste. Er kostet 260.000 Credits, steht auf der Luftrettungsstation und braucht drei Leute an Bord, darunter je jemanden mit den Lehrgängen „Luftrettung“, „Notarzt“ und „Intensivtransport“. Er übernimmt auch alle Einsätze für RTH und ITW, du kannst ihn also für beides einsetzen
+- **ITH mit Winde:** Er kann alles, was der ITH kann, und holt Patienten zusätzlich mit der Winde, wo niemand landen kann. Er kostet 320.000 Credits. Nötig sind die Erweiterung „Windenrettung“, vier Leute und zusätzlich der Lehrgang „Windenrettung“. RTH und ITH mit Winde teilen sich den Stellplatz dieser Erweiterung, für beide zusammen brauchst du einen weiteren freien Stellplatz
+- **15 Einsätze für den ITH:** Zum Beispiel ein Lungenversagen, das in ein Zentrum mit künstlicher Lunge muss, ein Riss der Hauptschlagader oder ein Taucher, der in die Druckkammer soll. Fünf davon schafft nur der ITH mit Winde, etwa wenn das Hochwasser den Landeplatz einer Klinik überflutet hat. Landen kann der Hubschrauber nur an einem Krankenhaus mit Landeplatz. Fehlt der überall, alarmierst du einen ITW nach, und der übernimmt den Patienten
+- **MTW der Medizinischen Task Force:** Beim DRK und den anderen Hilfsorganisationen fehlte der Task Force bisher ein Fahrzeug für die Mannschaft. Der MTW MedTF kostet 12.000 Credits, nimmt bis zu neun Leute mit und braucht keinen Lehrgang. Du kaufst ihn im Ortsverband Rettungsdienst mit der Erweiterung „Medizinische Task Force“, ein eigener Stellplatz ist dabei. Hast du die Erweiterung schon, kommt der Platz von selbst dazu
+- **Sechs Einsätze für den MTW MedTF:** Die Mannschaft löst Helfer am Behandlungsplatz ab, trägt Bewohner aus einem Pflegeheim ohne Aufzug oder versorgt eine Notunterkunft. Ein Einsatz entsteht erst, wenn deine Wachen alles dafür haben
+- **Echte Wache übernehmen:** In eingefügten Listen erkennt das Spiel jetzt ITH, ITH und RTH mit Winde und die Fahrzeuge der Medizinischen Task Force, zum Beispiel „MTW MTF“, „KTW MTF“ oder „KdoW MTF“. Steht nur „MTF“ da, bleibt es ein gewöhnliches Mannschaftstransportfahrzeug. Listen vom DRK mit vielen solchen Fahrzeugen hielt das Spiel manchmal für ein Feuerwehrtechnisches Zentrum, das passiert nicht mehr
+
 ## 0.153.1
 
 Das Verknüpfen mit Discord klappt zuverlässiger, und der Bot sagt dir jetzt genau, warum er einen Code nicht annimmt.
