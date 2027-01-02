@@ -52,8 +52,8 @@ wanted AS (
             AND p.trainings_json ? 'notfallsanitaeter' AND p.course_id IS NULL AND p.trip_vehicle_id IS NULL) ELSE 0 END) AS missing
     FROM ambulances a WHERE a.least + a.count > 0),
 ranked AS (
-    SELECT p.id, w.missing, row_number() OVER (PARTITION BY p.building_id ORDER BY p.vehicle_id IS NOT NULL,
-        p.course_id IS NOT NULL OR p.trip_vehicle_id IS NOT NULL, p.id) AS place
+    SELECT p.id, w.missing, row_number() OVER (PARTITION BY p.building_id ORDER BY p.course_id IS NOT NULL OR p.trip_vehicle_id IS NOT NULL,
+        p.vehicle_id IS NOT NULL, p.id) AS place
     FROM personnel p JOIN wanted w ON w.id = p.building_id
     WHERE NOT p.trainings_json ? 'notfallsanitaeter' AND p.id NOT IN (SELECT id FROM learning))
 UPDATE personnel SET trainings_json = trainings_json || '["notfallsanitaeter"]'::jsonb WHERE id IN (SELECT id FROM ranked WHERE place <= missing);

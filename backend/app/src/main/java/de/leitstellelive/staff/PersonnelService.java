@@ -24,6 +24,7 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -636,7 +637,8 @@ public class PersonnelService implements ApplicationRunner {
         // Außer Dienst und nach Dienstschluss behält ein Fahrzeug seine Leute, und für die Reserve gibt keines der anderen jemanden ab.
         // Wer gerade gar nicht ausrücken kann, bekommt nur freie Leute.
         List<Vehicle> donors = goal == Crew.REST || isIdle(vehicle) ? List.of() : others.stream().filter(v -> !v.outOfService() && !v.offDuty() && (v.reserve() || !vehicle.reserve())).toList();
-        Map<Long, Integer> moved = new HashMap<>();
+        // In dieser Reihenfolge rücken Leute nach, zuerst dort, wo mit ihnen gerechnet ist.
+        Map<Long, Integer> moved = new LinkedHashMap<>();
         for (TrainingNeed listed : needs) {
             TrainingNeed need = pickup && listed.key().equals(DoctorPickup.DOCTOR) ? new TrainingNeed(DoctorPickup.PARAMEDIC, 1) : listed;
             take(pool, crew, need, seats);

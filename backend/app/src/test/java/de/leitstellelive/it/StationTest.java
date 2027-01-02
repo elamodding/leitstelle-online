@@ -804,7 +804,10 @@ class StationTest extends StaffFixtures {
         JsonNode kept = player.post("/api/v1/buildings/" + fire + "/crew/auto", Map.of()).body();
         assertThat(kept.get("open").get(0).asLong()).isEqualTo(hazmat);
         assertThat(List.of(crew(one), crew(two), crew(hazmat))).containsExactly(6, 6, 0);
+        // Sitzt auf dem zweiten einer mehr, genügt ein Nachrücker, und er kommt zum ersten.
         people(player, fire, 2);
+        db.sql("UPDATE personnel SET vehicle_id = :two WHERE id = (SELECT max(id) FROM personnel WHERE building_id = :id)").param("two", two).param("id", fire).update();
+        db.sql("UPDATE vehicles SET crew = 7 WHERE id = :two").param("two", two).update();
         assertThat(player.post("/api/v1/buildings/" + fire + "/crew/auto", Map.of()).body().get("open")).isEmpty();
         assertThat(List.of(crew(one), crew(two), crew(hazmat))).containsExactly(6, 6, 2);
     }
