@@ -916,6 +916,7 @@ Fahrzeuge, Wachen, Krankenhäuser und Schulen sind in 2D keine Elemente der Seit
 - `lib/painterWorker.ts` malt in einem eigenen Thread. `lib/painter.ts` dreht dafür jedes Bild je Richtung nur einmal und kopiert es danach. Kann der Browser das nicht oder fällt der Thread aus, malt die Seite mit demselben Code selbst
 - `lib/stamps.ts` stellt jedes Bild einmal je Zustand (Blaulicht, Bremslicht, Nacht) und Größe her, `lib/figures.ts` beschreibt, was darauf ist
 - `lib/standIns.ts` tauscht das Bild unter Mauszeiger oder Finger gegen das echte Zeichen von Leaflet. Hinweis, Menü, Verfolgen und Aufziehen eines Behälters laufen deshalb wie gewohnt. Für Tastatur und Vorlesegeräte liegt alles im Ausschnitt als unsichtbare Liste von Knöpfen neben der Karte
+- Ab einer bestimmten Zahl im Bild werden Fahrzeuge zu Punkten (`crowdAt` in `lib/quality.ts`). Weit herausgezoomt liegt die Grenze viel niedriger, denn dort stehen Kolonnen so dicht, dass ihr Blaulicht Wachen und Einsätze verdeckt
 - In 3D bleiben alle Zeichen echte Elemente, denn die Szene stellt jedes einzeln in den Raum
 
 ## 3D-Karte

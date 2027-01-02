@@ -31,7 +31,7 @@ import { signField, type Sign } from '@/lib/signs'
 import type { Figure } from '@/lib/stamps'
 import { signList, standIns, type Listed, type StandIn } from '@/lib/standIns'
 import { Stage, type Surface } from '@/lib/surface'
-import { crowd, frameGap, isDue, isLean, quality } from '@/lib/quality'
+import { crowdAt, frameGap, isDue, isLean, quality } from '@/lib/quality'
 import { MAX_ZOOM, partsOf, poseRig, RIDE_ZOOM, type Rig, rigOf, type RigParts, vehicleScaleAt } from '@/lib/rig'
 import { secondRole } from '@/lib/second'
 import type { Scene } from '@/lib/scene'
@@ -1074,7 +1074,7 @@ function draw(time: number) {
       }
     })
   }
-  crowded = !deep.value && isCrowded(count, crowd.value, crowded)
+  crowded = !deep.value && isCrowded(count, crowdAt(map.getZoom()), crowded)
   moveHelpers(now)
   // Weiter unten liegt weiter vorn. Die Reihenfolge von eben stimmt fast, das Sortieren geht deshalb schnell.
   riding = riding.filter((marker) => marker.shown).sort((a, b) => a.rank - b.rank || a.y - b.y)

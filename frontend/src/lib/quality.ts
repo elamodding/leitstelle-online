@@ -4,8 +4,8 @@ import { computed, ref, watch } from 'vue'
 export type Quality = 'high' | 'medium' | 'low' | 'minimal'
 export const QUALITIES: { key: Quality; name: string; text: string }[] = [
   { key: 'high', name: 'Hoch', text: 'Alles an: fließende Bewegung, Schatten, blinkendes Blaulicht, Schnee und Feuerwerk.' },
-  { key: 'medium', name: 'Mittel', text: 'Fahrzeuge bewegen sich mit bis zu 30 Bildern je Sekunde. Ohne Schatten auf der Karte, ohne Schnee und Feuerwerk. Erst bei weit über tausend Fahrzeugen im Bild werden sie zu Punkten.' },
-  { key: 'low', name: 'Sparsam', text: 'Fahrzeuge bewegen sich mit bis zu 12 Bildern je Sekunde, das Blaulicht leuchtet ruhig. Keine Animationen, Schatten und Feiertagsdeko. Erst ab mehreren Hundert Fahrzeugen im Bild zeigt die Karte Punkte.' },
+  { key: 'medium', name: 'Mittel', text: 'Fahrzeuge bewegen sich mit bis zu 30 Bildern je Sekunde. Ohne Schatten auf der Karte, ohne Schnee und Feuerwerk. Viele Fahrzeuge werden nur weit herausgezoomt zu Punkten, sonst erst ab weit über tausend.' },
+  { key: 'low', name: 'Sparsam', text: 'Fahrzeuge bewegen sich mit bis zu 12 Bildern je Sekunde, das Blaulicht leuchtet ruhig. Keine Animationen, Schatten und Feiertagsdeko. Weit herausgezoomt werden Fahrzeuge bald zu Punkten, sonst erst ab mehreren Hundert.' },
   { key: 'minimal', name: 'Minimal', text: 'Für sehr alte Geräte: Alle Fahrzeuge sind Punkte in der Farbe ihrer Organisation und rücken viermal je Sekunde weiter.' },
 ]
 export const nameOf = (quality: Quality) => QUALITIES.find((q) => q.key === quality)!.name
@@ -14,6 +14,9 @@ export const nameOf = (quality: Quality) => QUALITIES.find((q) => q.key === qual
 const GAP_MS: Record<Quality, number> = { high: 9, medium: 28, low: 78, minimal: 240 }
 /** Sind mehr Fahrzeuge im Bild, zeichnet die Karte sie als Punkte. Ein Bild kostet kaum mehr Zeit als ein Punkt, zu erkennen wäre in so einem Gedränge aber nichts. */
 const CROWD: Record<Quality, number> = { high: 2500, medium: 1200, low: 500, minimal: 0 }
+/** Auf kleineren Zoomstufen stehen sie so dicht, dass ihr Blaulicht Wachen und Einsätze verdeckt. */
+const WIDE_ZOOM = 12.5
+const WIDE_CROWD: Record<Quality, number> = { high: 250, medium: 80, low: 30, minimal: 0 }
 
 const STORE = 'quality'
 /** In Tests gibt es keinen Browserspeicher. */
@@ -45,7 +48,8 @@ export const showsFalling = computed(() => quality.value === 'high')
 /** Schwaches Gerät: keine Animationen, seltener neu zeichnen. */
 export const isLean = computed(() => quality.value === 'low' || quality.value === 'minimal')
 export const showsTrim = computed(() => !isLean.value)
-export const crowd = computed(() => CROWD[quality.value])
+/** So viele Fahrzeuge zeichnet die Karte auf dieser Zoomstufe noch einzeln. */
+export const crowdAt = (zoom: number) => (zoom < WIDE_ZOOM ? WIDE_CROWD : CROWD)[quality.value]
 
 /** Empfehlung aus dem laufenden Spiel, solange der Spieler nichts dazu gesagt hat. */
 export const advice = ref<Quality>()
