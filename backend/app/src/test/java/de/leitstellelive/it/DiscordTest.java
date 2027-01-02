@@ -1155,6 +1155,49 @@ class DiscordTest extends AdminFixtures {
         return client;
     }
 
+    private String linkCode(Client client, boolean fresh) {
+        return client.post("/api/v1/discord/code", Map.of("fresh", fresh)).body().get("code").asText();
+    }
+
+    private void enter(String code) throws Exception {
+        command(LENA, List.of(), "verknuepfen", "{\"name\": \"code\", \"type\": 3, \"value\": \"" + code + "\"}");
+    }
+
+    @Test
+    void aLinkCodeStaysUntilTheNextAndRefusalsNameTheReason() throws Exception {
+        connect();
+        setup();
+        Client client = player();
+        String first = linkCode(client, false);
+        assertThat(linkCode(client, false)).as("zweites Fenster").isEqualTo(first);
+        assertThat(client.post("/api/v1/discord/code", null).body().get("code").asText()).as("älteres Spiel ohne Angabe").isEqualTo(first);
+        String second = linkCode(client, true);
+        assertThat(second).isNotEqualTo(first);
+        enter(first);
+        expectReply("gilt nur der neueste");
+
+        db.sql("UPDATE discord_link_codes SET expires_at = now() - interval '1 minute'").update();
+        ReflectionTestUtils.invokeMethod(links, "forgetCodes");
+        enter(second);
+        expectReply("Dieser Code ist abgelaufen");
+        String third = linkCode(client, false);
+        assertThat(third).as("ein abgelaufener kommt nicht wieder").isNotEqualTo(second);
+
+        db.sql("INSERT INTO weekly_codes (code, credits) VALUES ('MELDER-23456', 0)").update();
+        enter("Code: melder-23456");
+        expectReply("Wochencode");
+        db.sql("INSERT INTO deck_codes (user_id, code, session_version, expires_at) VALUES (:id, 'DECK2345', 0, now() + interval '5 minutes')").param("id", client.id).update();
+        enter("DECK 2345");
+        expectReply("Stream Deck");
+        enter("?");
+        expectReply("kein Code zum Verknüpfen");
+
+        submit(LENA, List.of(), "link:code", "code", "Code: " + third.toLowerCase(java.util.Locale.ROOT).substring(0, 4) + " " + third.substring(4) + " bitte");
+        expectReply("Verknüpft mit dem Spielkonto **" + client.name);
+        enter(third);
+        expectReply("schon mit dem Spielkonto **" + client.name);
+    }
+
     /** Jedes Spielkonto und jedes Discord-Konto zählt nur einmal, auch nach dem Lösen. */
     @Test
     void linkingIsRewardedOnce() throws Exception {
@@ -1335,7 +1378,7 @@ class DiscordTest extends AdminFixtures {
         setup();
         assertThat(player().get("/api/v1/discord").body().get("invite").asText()).isEqualTo("https://discord.gg/funk");
         command(LENA, List.of(), "verknuepfen", "{\"name\": \"code\", \"type\": 3, \"value\": \"FALSCH22\"}");
-        expectReply("stimmt nicht");
+        expectReply("Diesen Code gibt es nicht");
 
         Client client = linked(LENA);
 

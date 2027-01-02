@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.153.1
+
+Das Verknüpfen mit Discord klappt zuverlässiger, und der Bot sagt dir jetzt genau, warum er einen Code nicht annimmt.
+
+Stand 2027-01-02.
+
+### Für Spieler
+
+- **Code gilt länger:** Der Code zum Verknüpfen gilt jetzt 30 statt 10 Minuten. Lädst du das Spiel neu oder öffnest es in einem zweiten Fenster, bekommst du mit „Code holen“ denselben Code wieder. Bisher kam ein neuer, und der, den du gerade eingeben wolltest, war ungültig. Nur der Knopf „Neuer Code“ ersetzt ihn noch
+- **Der Bot nennt den Grund:** Statt nur „stimmt nicht oder ist abgelaufen“ erfährst du, ob der Code abgelaufen ist, ob dein Konto schon verknüpft ist oder ob du einen anderen Code eingegeben hast. Wochencode, Creator-Code und der Code für das Stream Deck gehen zum Verknüpfen nicht, der Bot erkennt sie und sagt dir, wo du den richtigen bekommst
+- **Eingabe auf Discord:** Das Feld hinter „Code eingeben“ schneidet längere Eingaben nicht mehr ab. Hast du aus Versehen Wörter wie „Code:“ mit kopiert, findet der Bot den Code trotzdem
+- **Knopf „Kopieren“:** Auch in den Einstellungen unter „Konto“ und im Hinweis auf unseren Discord kopierst du den Code jetzt mit einem Druck
+
 ## 0.153.0
 
 Die Wasserrettungswache bekommt MTW, KdoW, ELW und ein Luftkissenboot, und „Echte Wache übernehmen“ erkennt jetzt auch Boote, von denen in der Liste nur der Name steht.

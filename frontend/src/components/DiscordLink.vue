@@ -7,7 +7,7 @@ import { formatClock, formatNumber } from '@/lib/format'
 /** Verknüpft das Spielkonto mit Discord. Ohne eingerichteten Bot erscheint hier nichts. */
 const game = useGame()
 let waiting = false
-const { account, code, busy, request, login, unlink, remind, withdraw } = useDiscordLink((now, before) => {
+const { account, code, busy, copied, copy, request, login, unlink, remind, withdraw } = useDiscordLink((now, before) => {
   if (!now.name || !waiting) return
   game.toast(linkedText(now, before), 'success')
   waiting = false
@@ -57,8 +57,9 @@ async function release() {
         <a v-if="account.invite" class="btn btn-small" :href="account.invite" target="_blank" rel="noopener noreferrer">Discord-Server beitreten</a>
       </div>
       <p v-if="account.login" class="muted">Du bestätigst auf der Seite von Discord und kommst von selbst zurück. <template v-if="account.restore === 'ASK'">{{ RESTORE_HINT }} </template>Oder nimm einen Code:</p>
-      <p v-if="code" role="status">Gib auf Discord <code>/verknuepfen</code> ein und dazu diesen Code, er gilt bis {{ formatClock(code.expiresAt) }}:<strong class="code">{{ code.code }}</strong></p>
+      <p v-if="code" role="status">Drücke auf Discord im Kanal „konto-verknüpfen“ auf „Code eingeben“ oder schreibe <code>/verknuepfen</code>, dazu diesen Code. Er gilt bis {{ formatClock(code.expiresAt) }} Uhr:<strong class="code">{{ code.code }}</strong></p>
       <div class="buttons">
+        <button v-if="code" type="button" class="btn btn-small btn-primary" @click="copy">{{ copied ? 'Kopiert' : 'Kopieren' }}</button>
         <button type="button" class="btn btn-small" :disabled="busy" @click="hold">{{ code ? 'Neuer Code' : 'Code holen' }}</button>
         <a v-if="account.invite && !account.login" class="btn btn-small" :href="account.invite" target="_blank" rel="noopener noreferrer">Discord-Server beitreten</a>
       </div>

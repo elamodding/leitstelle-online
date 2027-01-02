@@ -208,7 +208,7 @@ public class WeeklyCodes {
                 + "⌨️ Im Spiel oben auf den Hinweis klicken oder unter „Belohnungen“ → „Boni“ eingeben\n"
                 + "⏰ Gilt, bis hier der nächste Code steht, voraussichtlich <t:" + next(posted, rules).getEpochSecond() + ":F>"
                 + (rules.linkedOnly() ? "\n🔗 **Nur mit Verknüpfung:** Dein Spielkonto muss mit Discord verknüpft sein"
-                        + (links.on() ? ". Hol dir dazu im Spiel unter „Einstellungen“ → „Konto“ einen Code und gib ihn hier mit `/verknuepfen` ein" : "") : "")
+                        + (links.on() ? ". Hol dir dazu im Spiel unter „Einstellungen“ → „Konto“ einen eigenen Code und gib ihn hier mit `/verknuepfen` ein. Der Wochencode oben geht dafür nicht" : "") : "")
                 + (bonus > 0 && links.on() ? "\n\nNoch nicht verknüpft? Dafür gibt es einmalig **" + number(bonus) + " Credits** obendrauf." : "");
     }
 
@@ -297,6 +297,9 @@ public class WeeklyCodes {
         }
         String wanted = plain(typed);
         if (!wanted.equals(plain(code.code))) {
+            if (links.issued(userId, wanted)) {
+                throw ApiException.badRequest("Das ist dein Code zum Verknüpfen. Gib ihn auf Discord mit /verknuepfen ein, hier gehört der Wochencode hin.");
+            }
             boolean old = !wanted.isEmpty() && db.sql("SELECT EXISTS (SELECT 1 FROM weekly_codes WHERE replace(code, '-', '') = :code AND message_id IS NOT NULL)")
                     .param("code", wanted).query(Boolean.class).single();
             throw old ? ApiException.conflict("Dieser Code ist abgelaufen. Der neue steht schon auf unserem Discord.")

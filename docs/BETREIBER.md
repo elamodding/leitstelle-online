@@ -2,6 +2,12 @@
 
 Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 
+## 0.153.1
+
+- **Verknüpfungscodes:** Lehnt der Bot einen Code ab, steht der Grund im Protokoll des Servers, zum Beispiel „Verknüpfen abgelehnt: Wochencode eingegeben“. Code und Name stehen nicht dabei. Abgelaufene Codes bleiben dafür einen Tag in der Datenbank, gültig sind sie nicht mehr
+- **Nachricht mit dem Wochencode:** Sie weist jetzt darauf hin, dass man mit ihm nicht verknüpfen kann. Das gilt ab dem nächsten Wochencode
+- Eine Datenbankmigration gibt es nicht
+
 ## 0.153.0
 
 - **Neue Typen der Wasserrettung:** Fahrzeuge `mtw-wasser`, `kdow-wasser` und `elw-wasser`, Anhänger `anh-luftkissenboot`. Neue Funktionen sind `WRMTW`, `WRFUE` (KdoW und ELW), `WRELW` (nur ELW), `LUFTKISSEN` und `SCHLAUCHB`. `SCHLAUCHB` haben RTB 1 und das Schlauchboot des THW. Preise, Besatzung und Gebäude ändert ihr wie immer unter „Inhalte“. Habt ihr an der Feuerwache die Erweiterung „Wasserrettung“ oder am Ortsverband „Wasserwacht“ gelöscht, ist das Luftkissenboot dort ohne Erweiterung zu kaufen, bis ihr es einer anderen zuordnet

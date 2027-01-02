@@ -99,7 +99,7 @@ const SCENES = {
   statistics: () => line('M34 14v104h260', DIM) + [40, 62, 54, 78, 90].map((h, i) => rect(54 + i * 46, 117 - h, 28, h, i === 4 ? GOLD : '#4b8fd0', 2)).join('') + text(164, 138, 'Letzte Tage', 11, DIM),
   discordJoin: () => card(20, 14, 280, 122) + rect(20, 14, 56, 122, '#1b1b1f', 5) + dot(48, 40, 15, '#5865f2') + text(48, 45, 'LL', 13, '#fff') + dot(48, 76, 15, '#333') + dot(48, 112, 15, '#333')
     + text(188, 50, 'Du wurdest eingeladen', 13) + text(188, 72, 'Leitstelle-Live', 16, '#fff') + button(118, 94, 140, 'Einladung annehmen', true, '#248046'),
-  discordCode: () => card(20, 14, 280, 122) + text(160, 44, 'Dein Code', 12, DIM) + rect(66, 54, 188, 42, '#111', 6, `stroke="${GOLD}" stroke-width="2"`) + text(160, 84, 'A B C D 2 3 4 5', 22, '#fff') + text(160, 120, '10 Minuten gültig', 11, DIM),
+  discordCode: () => card(20, 14, 280, 122) + text(160, 44, 'Dein Code', 12, DIM) + rect(66, 54, 188, 42, '#111', 6, `stroke="${GOLD}" stroke-width="2"`) + text(160, 84, 'A B C D 2 3 4 5', 22, '#fff') + text(160, 120, '30 Minuten gültig', 11, DIM),
   discordCommand: () => card(20, 14, 280, 122) + text(34, 38, '# konto-verknüpfen', 13, INK, 'start') + rect(34, 48, 252, 32, '#111', 6) + text(46, 69, '/verknuepfen', 13, '#8ea1ff', 'start') + text(136, 69, 'ABCD2345', 13, '#fff', 'start') + text(34, 104, 'Bot: Verknüpft mit dem Spielkonto', 11, '#69db7c', 'start') + text(34, 121, 'Deine Rollen kommen gleich.', 11, '#69db7c', 'start'),
 }
 

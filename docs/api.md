@@ -1794,7 +1794,7 @@ Anfragen an das Team. Interne Notizen bekommt der Spieler nicht zu sehen, die Na
 | `GET /api/v1/discord` | `available` (Verknüpfen möglich), `login` (auch mit einem Klick über Discord), `required` (ohne Verknüpfung antwortet das Spiel mit 403 und `"discordRequired": true`), `invite` (Link oder leer), `reward` (Credits, die das Verknüpfen diesem Konto noch bringt), `alliance` (Link in den Bereich des eigenen Verbunds auf Discord oder leer), `name` des verknüpften Discord-Kontos, `restore` (`ALLOWED`: der Bot darf ihn auf einen neuen Server holen, `ASK`: noch nicht, `OFF`: abgeschaltet) |
 | `POST /api/v1/discord/login` | `{ "url" }`: Seite von Discord, auf der der Spieler zustimmt. Nicht eingerichtet: 409 |
 | `GET /api/v1/discord/callback` | Hierher schickt Discord den Browser zurück (`code`, `state`). Leitet immer nach `/?discord=` mit `belohnt` (verknüpft, mit Credits), `verknuepft`, `erlaubt` (war schon verknüpft, hat dem Zurückholen zugestimmt), `abgebrochen`, `abgemeldet`, `server` (nicht auf dem Discord-Server) oder `fehler`. Bei Wartung oder gesperrter Adresse nach `/` |
-| `POST /api/v1/discord/code` | `{ "code", "expiresAt" }`: Code zum Verknüpfen, 10 Minuten gültig, der vorige verfällt |
+| `POST /api/v1/discord/code` | `{ "code", "expiresAt" }`: Code zum Verknüpfen, 30 Minuten gültig. Gilt noch einer, kommt derselbe und seine Zeit beginnt von vorn. Mit `{ "fresh": true }` gibt es einen neuen, der vorige verfällt |
 | `DELETE /api/v1/discord` | Verknüpfung lösen, Antwort wie `GET` |
 
 ```json
