@@ -23,15 +23,22 @@ import { besideRail } from '@/lib/flyout'
 import { isMajor, PHASE_LABEL, phaseOf, type MissionPhase } from '@/lib/mission'
 import { isStill } from '@/lib/motion'
 import { ORGS } from '@/lib/orgs'
-import { dotLayer, isCrowded, type Dot } from '@/lib/dots'
-import { crowd, frameGap, isDue, isLean, quality } from '@/lib/quality'
-import { MAX_ZOOM, partsOf, poseRig, RIDE_ZOOM, type Rig, rigOf, vehicleScaleAt } from '@/lib/rig'
+import { cameraOf, worldX, worldY, type Camera } from '@/lib/camera'
+import { drawRig, facingOf, flagsOf, type Light } from '@/lib/convoy'
+import { isCrowded } from '@/lib/crowd'
+import { dotPiece, drawnRig, type DrawnRig, type Piece, pinFigure, type PinLook, privateCar, transferCar } from '@/lib/figures'
+import { signField, type Sign } from '@/lib/signs'
+import type { Figure } from '@/lib/stamps'
+import { signList, standIns, type Listed, type StandIn } from '@/lib/standIns'
+import { sharpnessFor, Stage, type Surface } from '@/lib/surface'
+import { crowdAt, frameGap, isDue, isLean, quality } from '@/lib/quality'
+import { MAX_ZOOM, partsOf, poseRig, RIDE_ZOOM, type Rig, rigOf, type RigParts, vehicleScaleAt } from '@/lib/rig'
 import { secondRole } from '@/lib/second'
 import type { Scene } from '@/lib/scene'
 import { relative } from '@/lib/space'
 import { isStranded } from '@/lib/restock'
-import { exactRoutes, visibleDeviation, within } from '@/lib/exactRoutes'
-import { driveAt, isEmergency, poseAt, type Drive } from '@/lib/route'
+import { exactRoutes, visibleDeviation } from '@/lib/exactRoutes'
+import { driveAt, isEmergency, placeAt, poseAt, type Drive } from '@/lib/route'
 import { hornSample, type Sample } from '@/lib/sound'
 import { HORN_ZOOM, hornOf, hornVolume, sound, type Horn } from '@/lib/siren'
 import { watchMapBusy } from '@/lib/mapBusy'
@@ -117,7 +124,7 @@ const layers = {
   memberVehicles: L.layerGroup(),
 }
 /** `home`: Ebene, auf der das Zeichen liegt, solange es im Bild ist. */
-type LookMarker = L.Marker & { look?: string; home?: L.LayerGroup }
+type LookMarker = StandIn & { look?: string; home?: L.LayerGroup; sign?: Sign<LookMarker> }
 const buildingMarkers = new Map<number, LookMarker>()
 const schoolMarkers = new Map<number, LookMarker>()
 const stagingMarkers = new Map<number, LookMarker>()
@@ -128,9 +135,49 @@ type MissionMarker = L.Marker & { look?: string; phase?: MissionPhase }
 const missionMarkers = new Map<number, MissionMarker>()
 /** Flüchtende Wagen. Solange einer fährt, steht er für seinen Einsatz. */
 const flightLayer = L.layerGroup()
-const flightMarkers = new Map<number, VehicleMarker>()
-/** `heading` läuft der Fahrtrichtung weich hinterher. */
-type VehicleMarker = L.Marker & { heading?: number; tow?: Tow; rig?: Rig; air?: boolean; org?: Org; shown?: boolean; rest?: number }
+const flightMarkers = new Map<number, L.Marker & { heading?: number }>()
+/**
+ * Alles, was fährt oder fliegt. Gezeichnet wird es auf einer Fläche, nur wenn nötig steht es als echtes Zeichen auf der Karte.
+ * `heading` läuft der Fahrtrichtung weich hinterher.
+ */
+type VehicleMarker = StandIn & {
+  /** Ebene, auf der es als echtes Zeichen steht, und was davon weiter oben liegt. */
+  layer: L.LayerGroup; rank: number
+  lat: number; lon: number
+  /** Derselbe Ort als Weltpunkt, siehe `camera.ts`. */
+  x: number; y: number
+  heading?: number; facing?: 1 | -1; tow?: Tow; rig?: Rig; drawn: DrawnRig; dot: Piece; air?: boolean
+  /** Gerade im Bild. Sonst schaut die Karte erst nach `rest` wieder nach. */
+  shown?: boolean; rest?: number
+  /** Seit wann es zu sehen ist. */
+  since?: number
+  /** Stand des Fahrzeugs, aus dem `depart` kommt. */
+  of?: Vehicle; depart: number
+  /** Unterwegs seit, vor der Abfahrt negativ. Davor wird `loadingMs` lang ein Behälter aufgezogen. */
+  elapsed: number; loadingMs: number
+  emergency?: boolean; bearing: number
+  /** Tempo und Bremslicht, seltener nachgerechnet als der Ort. */
+  drive?: Drive; driven: number
+  /** Ab diesem Bild zeigt es die Fläche wieder, dann verschwindet das echte Zeichen. */
+  leaving?: number
+  /** Jedes blinkt in seinem eigenen Takt. */
+  beat: number
+}
+let beats = 0
+function moving(layer: L.LayerGroup, drawn: DrawnRig, dot: Piece, [lat, lon]: [number, number], options: L.MarkerOptions, rank = 2): VehicleMarker {
+  const marker: VehicleMarker = Object.assign(L.marker([lat, lon], { ...options, pane: 'front' }), {
+    layer, rank, drawn, dot, lat, lon, x: 0, y: 0, bearing: 0, depart: 0, elapsed: 0, loadingMs: 0, driven: 0, beat: (beats++ * 211) % 5000,
+  })
+  return moveTo(marker, lat, lon)
+}
+function moveTo(marker: VehicleMarker, lat: number, lon: number): VehicleMarker {
+  marker.lat = lat
+  marker.lon = lon
+  marker.x = worldX(lon)
+  marker.y = worldY(lat)
+  if (marker.getElement()) marker.setLatLng([lat, lon])
+  return marker
+}
 let vehicleScale = 1
 const vehicleMarkers = new Map<number, VehicleMarker>()
 /** Dieses Fahrzeug bleibt in der Kartenmitte. */
@@ -143,6 +190,14 @@ const responderLayer = L.layerGroup()
 const ambulanceLayer = L.layerGroup()
 const ambulances = new Map<VehicleMarker, ClinicTrip>()
 const responders = new Map<VehicleMarker, Muster['responders'][number]>()
+let stage: Stage | undefined
+let fleet: Surface
+let stations: ReturnType<typeof signField<LookMarker>> | undefined
+let camera: () => Camera
+let held: ReturnType<typeof standIns>
+let list: ReturnType<typeof signList<StandIn>>
+/** Was gerade auf der Fläche fährt, zum Anklicken. */
+let riding: VehicleMarker[] = []
 const coverageLayer = L.layerGroup()
 let coverageTimer: ReturnType<typeof setTimeout> | undefined
 let coverageRequest = 0
@@ -203,30 +258,22 @@ onMounted(async () => {
   showLayers()
   map.on('mousemove', (e) => { if (!touch) showReach(e.latlng) })
   map.on('click', (e) => {
-    if (practicing.value) return
+    if (practicing.value || held.press(e.containerPoint, !!game.placing)) return
     if (game.placing) choose(e.latlng)
-    else {
-      const id = crowded ? dots?.at(e.containerPoint, touch ? 22 : 12) : undefined
-      game.selectedVehicleId = id
-      if (id !== undefined) L.popup({ closeButton: false, className: 'vehicle-menu', offset: [0, -4] }).setLatLng(e.latlng).setContent(vehicleMenu(id)).openOn(map)
-    }
+    else game.selectedVehicleId = undefined
   })
-  dots = dotLayer(map)
-  const name = L.tooltip({ direction: 'top', offset: [0, -8] })
-  map.on('mousemove', (e) => {
-    const id = touch || !crowded || game.placing ? undefined : dots?.at(e.containerPoint, 10)
-    const vehicle = id === undefined ? undefined : game.findVehicle(id)
-    container.value?.classList.toggle('on-dot', !!vehicle)
-    if (vehicle) name.setLatLng(e.latlng).setContent(label(nameOf(vehicle))).openOn(map)
-    else name.remove()
-  })
-  map.on('mouseout', () => name.remove())
+  openStage()
   // Nach dem Verschieben kann überall etwas ins Bild gerückt sein.
   map.on('move zoomend resize', () => {
     if (!following) moved = true
   })
   // Beim Zoomen ändert sich der Abstand der Punkte, auch mitten in der Bewegung.
   map.on('zoom zoomend resize', () => (fresh = true))
+  map.on('zoom viewreset move', () => stage?.place())
+  map.on('zoomstart zoomend', (e) => {
+    if (stage) stage.hurried = e.type === 'zoomstart'
+    stations?.touch()
+  })
   watchMapBusy(map)
   // Wer die Karte selbst verschiebt, will nicht mehr mitfahren.
   map.on('dragstart', () => (followed.value = undefined))
@@ -235,7 +282,7 @@ onMounted(async () => {
     const { lat, lng } = map.getCenter()
     game.mapCenter = { lat, lon: lng }
     placeSigns()
-    if (!following) placeStations()
+    if (!following) list.update()
   })
   scaleVehicles()
   observer = new ResizeObserver(() => map.invalidateSize())
@@ -274,6 +321,9 @@ onBeforeUnmount(() => {
   coverageRequest++
   observer?.disconnect()
   closeScene()
+  held.close()
+  list.close()
+  stage?.close()
   map.remove()
 })
 
@@ -303,50 +353,184 @@ function removeMissing<T>(markers: Map<number, L.Marker>, current: Map<number, T
   }
 }
 
-/** In diesem Ausschnitt liegen die Wachen auf der Karte. Alle anderen müsste der Browser bei jeder Bewegung mitschieben, ohne dass sie jemand sieht. */
-let near: L.LatLngBounds | undefined
+/* Zeichenflächen: eine für alles, was steht, eine für alles, was fährt */
+
+function openStage() {
+  // Fahrzeuge liegen über den Einsätzen, Wachen darunter.
+  const front = map.createPane('front')
+  front.classList.add('leaflet-marker-pane')
+  front.style.zIndex = '606'
+  const below = map.createPane('stations')
+  below.classList.add('leaflet-marker-pane')
+  below.style.zIndex = '597'
+  camera = cameraOf(map)
+  stage = new Stage(map, camera, () => quality.value !== 'high' || coarse, () => {
+    stations?.arrived()
+    fresh = true
+  })
+  stations = signField<LookMarker>(stage.surface('signs', 596))
+  fleet = stage.surface('fleet', 604)
+  held = standIns(map, {
+    touch,
+    hit: (at, reach, top) => {
+      if (deep.value) return undefined
+      const { x, y } = map.containerPointToLayerPoint(at)
+      return ridingAt(x, y, reach) ?? (top ? undefined : stations?.at(camera(), x, y, reach))
+    },
+    still: () => !stage?.hurried,
+    changed: (marker) => {
+      if ('beat' in marker) {
+        // Zurück auf die Fläche geht es mit dem nächsten Bild, sonst fehlte es für einen Augenblick.
+        const car = marker as VehicleMarker
+        if (car.held && car.shown) stand(car)
+      } else placeStation(marker as LookMarker)
+      fresh = true
+    },
+  })
+  list = signList<StandIn>(wrapper.value!, {
+    entries: () => (deep.value ? [] : [...standing(), ...driving()]),
+    focus: (marker) => held.focus(marker),
+    activate: (marker) => held.activate(marker),
+  })
+}
+const coarse = window.matchMedia('(pointer: coarse)').matches
+watch(quality, () => {
+  stage?.stamps.clear()
+  stations?.touch()
+  fresh = true
+}, { flush: 'post' })
+/** Feine Bildschirme nutzt das Spiel voll aus, auf schwachen Geräten reicht das Doppelte. */
+const sharpness = () => {
+  const { x, y } = map.getSize()
+  return sharpnessFor(x, y, Math.min(quality.value === 'high' ? 3 : 2, window.devicePixelRatio || 1))
+}
+
+function frameOf() {
+  const { x, y } = L.DomUtil.getPosition(map.getPane('mapPane')!)
+  const size = map.getSize()
+  return { left: -x, top: -y, width: size.x, height: size.y }
+}
+function drawStations(time: number) {
+  if (deep.value) return stations?.clear()
+  const { left, top, width, height } = frameOf()
+  stations?.draw(camera(), left, top, width, height, sharpness(), time, !!stage?.hurried)
+}
+function* standing(): Generator<Listed<StandIn>> {
+  const { left, top, width, height } = frameOf()
+  for (const marker of stations?.inside(camera(), left, top, width, height) ?? []) yield { key: `w${L.stamp(marker)}`, name: String(marker.options.title ?? ''), marker }
+}
+function* driving(): Generator<Listed<StandIn>> {
+  for (const marker of riding) if (marker.of) yield { key: `f${marker.of.id}`, name: nameOf(marker.of), marker }
+}
+/** Das nächste Fahrzeug an dieser Stelle der Kartenebene. */
+function ridingAt(px: number, py: number, reach: number): VehicleMarker | undefined {
+  const { zoom, x, y } = camera()
+  const world = 2 ** zoom
+  let best: VehicleMarker | undefined
+  let least = Infinity
+  for (const marker of riding) {
+    const dot = crowded && !marker.held
+    const half = dot ? { x: 5, y: 5 } : marker.drawn.half
+    const room = reach + (dot ? 4 : 0)
+    const [dx, dy] = [Math.abs(marker.x * world - x - px), Math.abs(marker.y * world - y - py)]
+    const wide = (marker.rig && !marker.rig.upright ? Math.max(half.x, half.y) : half.x) * (dot ? 1 : vehicleScale)
+    const tall = (marker.rig && !marker.rig.upright ? Math.max(half.x, half.y) : half.y) * (dot ? 1 : vehicleScale)
+    const distance = Math.hypot(dx, dy)
+    if (dx <= wide + room && dy <= tall + room && distance < least) [best, least] = [marker, distance]
+  }
+  return best
+}
+
+const figures = new Map<string, Figure>()
+/** Gleich aussehende Gebäude teilen sich ein Bild. */
+function figureOf(look: PinLook): Figure {
+  const key = JSON.stringify(look)
+  let figure = figures.get(key)
+  if (!figure) figures.set(key, (figure = pinFigure(look, () => isLean.value)))
+  return figure
+}
+/** Als echtes Zeichen steht eine Wache nur in 3D auf der Karte, unter dem Mauszeiger oder während sie sich aufbaut. */
 function placeStation(marker: LookMarker) {
-  const on = deep.value || !near || near.contains(marker.getLatLng())
+  const on = deep.value || !!marker.held || !!marker.sign?.alone
   if (on !== marker.home?.hasLayer(marker)) {
     if (on) marker.home?.addLayer(marker)
     else marker.home?.removeLayer(marker)
   }
 }
+const stationGroups = [buildingMarkers, memberMarkers, schoolMarkers]
+let arranging = false
+/** Was auf die Fläche kommt. Mehrere Änderungen hintereinander zählen als eine. */
+function arrangeStations() {
+  if (arranging) return
+  arranging = true
+  queueMicrotask(() => {
+    arranging = false
+    const shown = LAYER_KEYS.filter((key) => visible[key]).map((key) => layers[key] as L.LayerGroup)
+    stations?.set(stationGroups.flatMap((markers) => [...markers.values()].flatMap((m) => (m.sign && shown.includes(m.home!) ? [m.sign] : []))))
+    list?.update()
+    fresh = true
+  })
+}
 function placeStations() {
-  near = map.getBounds().pad(0.5)
-  for (const markers of [buildingMarkers, memberMarkers, schoolMarkers]) for (const marker of markers.values()) placeStation(marker)
+  for (const markers of stationGroups) for (const marker of markers.values()) placeStation(marker)
+  arrangeStations()
+}
+const BUILT_MS = 600
+/** Ein neues Gebäude setzt sichtbar auf und wird danach Teil der Fläche. */
+function showBuilt(marker: LookMarker) {
+  const { sign } = marker
+  if (!sign || isStill()) return
+  sign.alone = true
+  placeStation(marker)
+  marker.getElement()?.firstElementChild?.classList.add('marker-built')
+  setTimeout(() => {
+    sign.alone = false
+    arrangeStations()
+    // Bis das nächste Bild fertig ist, bleibt das echte Zeichen noch stehen.
+    setTimeout(() => placeStation(marker), 200)
+  }, BUILT_MS)
+}
+function forgetStation(marker: LookMarker | undefined) {
+  if (!marker) return
+  held.forget(marker)
+  marker.home?.removeLayer(marker)
+  // Baute es sich gerade auf, soll es danach nicht wiederkommen.
+  marker.home = undefined
+  arrangeStations()
 }
 
 function syncBuildings() {
   // Krankenhäuser und Schulen liegen auf eigenen Ebenen. Nach einem Austritt verschwinden auch die Verbundsgebäude.
   for (const [id, marker] of buildingMarkers) {
     if (game.buildings.has(id)) continue
-    for (const l of [layers.hospitals, layers.schools, layers.buildings]) l.removeLayer(marker)
+    forgetStation(marker)
     buildingMarkers.delete(id)
   }
   for (const building of game.buildings.values()) {
     const site = isUnfinished(building)
     const type = game.buildingType.get(building.typeId)
     const custom = game.looks.icon(building.userId, building.id, type?.key)
-    const look = `${site}|${custom}`
+    const look = [site, custom, building.name, building.lat, building.lon].join('|')
     const old = buildingMarkers.get(building.id)
     if (old?.look === look) continue
     // Nach dem Bau bekommt das Gebäude sein endgültiges Symbol.
     const org = type?.org ?? 'fire'
     const layer = type?.capacity.beds ? layers.hospitals : type?.capacity.classrooms ? layers.schools : layers.buildings
     const finished = !!old && !site && !!old.look?.startsWith('true')
-    if (old) for (const l of [layers.hospitals, layers.schools, layers.buildings]) l.removeLayer(old)
+    forgetStation(old)
     const marker: LookMarker = L.marker([building.lat, building.lon], {
       icon: icon(pinOf(custom, `org-${org}${site ? ' marker-site' : ''}`, type?.icon, org), '', custom ? 36 : 30),
-      title: building.name,
+      title: building.name, pane: 'stations',
     })
       .bindTooltip(label(site ? `${building.name}, im Bau` : building.name), { direction: 'top', offset: [0, -14] })
       .on('click', () => (game.dialog = { kind: 'building', id: building.id }))
     marker.look = look
     buildingMarkers.set(building.id, marker)
     marker.home = layer
+    marker.sign = { marker, lat: building.lat, lon: building.lon, figure: figureOf({ org, symbol: type?.icon, custom, site }), half: custom ? 18 : 15, rank: 1 }
     placeStation(marker)
-    if (started && (!old || finished)) marker.getElement()?.firstElementChild?.classList.add('marker-built')
+    arrangeStations()
+    if (started && (!old || finished)) showBuilt(marker)
   }
 }
 
@@ -359,7 +543,7 @@ function syncSchools() {
   const schools = game.world.globalSchools
   for (const [id, marker] of schoolMarkers) {
     if (schools.some((s) => s.id === id)) continue
-    layers.schools.removeLayer(marker)
+    forgetStation(marker)
     schoolMarkers.delete(id)
   }
   for (const school of schools) {
@@ -367,15 +551,17 @@ function syncSchools() {
     const look = [school.name, school.lat, school.lon, school.typeId].join('|')
     const old = schoolMarkers.get(school.id)
     if (old?.look === look) continue
-    if (old) layers.schools.removeLayer(old)
+    forgetStation(old)
     const org = type?.org ?? 'fire'
-    const marker: LookMarker = L.marker([school.lat, school.lon], { icon: icon(pinOf(undefined, `marker-global org-${org}`, type?.icon, org), '', 34), title: `${school.name}, für alle Spieler` })
+    const marker: LookMarker = L.marker([school.lat, school.lon], { icon: icon(pinOf(undefined, `marker-global org-${org}`, type?.icon, org), '', 30), title: `${school.name}, für alle Spieler`, pane: 'stations' })
       .bindTooltip(label(`${school.name}, für alle Spieler`), { direction: 'top', offset: [0, -14] })
       .on('click', () => (game.dialog = { kind: 'globalSchools', id: school.id }))
     marker.look = look
     schoolMarkers.set(school.id, marker)
     marker.home = layers.schools
+    marker.sign = { marker, lat: school.lat, lon: school.lon, figure: figureOf({ org, symbol: type?.icon, global: true }), half: 15, rank: 1 }
     placeStation(marker)
+    arrangeStations()
   }
 }
 
@@ -473,7 +659,11 @@ function syncPosts() {
 
 /** Die Gebäude der anderen Mitglieder sind kleiner und lassen sich nur ansehen. */
 function syncMemberBuildings() {
-  removeMissing(memberMarkers, game.memberBuildings, layers.memberBuildings)
+  for (const [id, marker] of memberMarkers) {
+    if (game.memberBuildings.has(id)) continue
+    forgetStation(marker)
+    memberMarkers.delete(id)
+  }
   for (const building of game.memberBuildings.values()) {
     const owner = game.memberName(building.userId)
     const type = game.buildingType.get(building.typeId)
@@ -482,12 +672,12 @@ function syncMemberBuildings() {
     const look = [building.name, owner, building.lat, building.lon, custom, banner].join('|')
     const old = memberMarkers.get(building.id)
     if (old?.look === look) continue
-    if (old) layers.memberBuildings.removeLayer(old)
+    forgetStation(old)
     const org = type?.org ?? 'fire'
     const marker: LookMarker = L.marker([building.lat, building.lon], {
       icon: icon(pinOf(custom, `marker-member org-${org}`, type?.icon, org), '', custom ? 28 : 22),
       title: `${building.name} (${owner})`,
-      zIndexOffset: -200,
+      zIndexOffset: -200, pane: 'stations',
     })
       .bindTooltip(label(`${building.name}, ${owner}`), { direction: 'top', offset: [0, -10] })
       .bindPopup(() => {
@@ -508,7 +698,9 @@ function syncMemberBuildings() {
     marker.look = look
     memberMarkers.set(building.id, marker)
     marker.home = layers.memberBuildings
+    marker.sign = { marker, lat: building.lat, lon: building.lon, figure: figureOf({ org, symbol: type?.icon, custom, member: true }), half: custom ? 14 : 11, rank: 0 }
     placeStation(marker)
+    arrangeStations()
   }
 }
 
@@ -562,7 +754,7 @@ function syncFlights() {
   removeMissing(flightMarkers, flights, flightLayer)
   for (const mission of flights.values()) {
     if (flightMarkers.has(mission.id)) continue
-    const marker: VehicleMarker = L.marker([mission.lat, mission.lon], { icon: icon(`<div class="marker-flight">${FLIGHT_SVG}</div>`, 'marker-vehicle', 26), title: mission.keyword, zIndexOffset: 700 })
+    const marker = L.marker([mission.lat, mission.lon], { icon: icon(`<div class="marker-flight">${FLIGHT_SVG}</div>`, 'marker-vehicle', 26), title: mission.keyword, zIndexOffset: 700, pane: 'front' })
       .bindTooltip(label(mission.keyword), { direction: 'top', offset: [0, -14], permanent: true })
       .on('click', () => (game.dialog = { kind: 'mission', id: mission.id }))
     flightMarkers.set(mission.id, marker)
@@ -576,7 +768,8 @@ function moveFlights(now: number, passed: number) {
     if (!flight) continue
     const pose = poseAt(flight.route, now - new Date(flight.departAt).getTime())
     marker.setLatLng([pose.lat, pose.lon])
-    turnMarker(marker, pose.bearing, passed)
+    turn(marker, pose.bearing, passed)
+    lay(marker, marker.heading)
   }
 }
 
@@ -620,8 +813,7 @@ function syncVehicles() {
   const outside = new Map([...game.vehicles, ...(onlyShared.value ? game.comradeVehicles : game.comrades)].filter(([, v]) => isMoving(v)))
   for (const [id, marker] of vehicleMarkers) {
     if (outside.has(id)) continue
-    layers.vehicles.removeLayer(marker)
-    layers.memberVehicles.removeLayer(marker)
+    hide(marker)
     vehicleMarkers.delete(id)
   }
   if (followed.value !== undefined && !outside.has(followed.value)) followed.value = undefined
@@ -631,13 +823,14 @@ function syncVehicles() {
     const pack = game.looks.vehicle(vehicle.userId, vehicle.buildingId, type?.key)
     const org = type?.org ?? 'fire'
     const equipment = partsOf(vehicle, game.equipmentType, (key) => game.looks.equipment(vehicle.userId, vehicle.buildingId, key))
-    const rig = rigOf({ look: pack, icon: type?.icon, org, air: !!type?.capabilities.air, ...equipment })
-    const marker: VehicleMarker = L.marker([vehicle.lat, vehicle.lon], {
+    const parts: RigParts = { look: pack, icon: type?.icon, org, air: !!type?.capabilities.air, ...equipment }
+    const rig = rigOf(parts)
+    const marker = moving(layers[vehicleLayer(vehicle.id)], drawingOf(parts, rig), dotOf(org, game.vehicles.has(vehicle.id)), [vehicle.lat, vehicle.lon], {
       icon: icon(rig.html, 'marker-vehicle', 26),
       title: vehicle.callsign,
       zIndexOffset: 500,
     })
-      .bindTooltip(label(nameOf(vehicle)), { direction: 'top', offset: [0, -12] })
+    marker.bindTooltip(label(nameOf(vehicle)), { direction: 'top', offset: [0, -12] })
       .bindPopup(() => vehicleMenu(vehicle.id), { closeButton: false, className: 'vehicle-menu', offset: [0, -8] })
       // Ins Bild rücken nur beim Öffnen, sonst zöge das fahrende Fahrzeug die Karte mit.
       .on('popupopen', (e) => (e.popup.options.autoPan = false))
@@ -649,11 +842,26 @@ function syncVehicles() {
       })
     marker.rig = rig
     marker.air = !!type?.capabilities.air
-    marker.org = org
-    // Auf die Karte kommt es erst in `draw`, wenn es dort auch zu sehen ist.
+    // Zu sehen ist es erst nach `draw`, wenn es dort auch im Bild ist.
     vehicleMarkers.set(vehicle.id, marker)
   }
   drawRoute()
+}
+
+const drawings = new Map<string, DrawnRig>()
+/** Gleich aussehende Fahrzeuge teilen sich ihre Bilder. */
+function drawingOf(parts: RigParts, rig: Rig): DrawnRig {
+  const key = JSON.stringify(parts)
+  let drawing = drawings.get(key)
+  if (!drawing) drawings.set(key, (drawing = drawnRig(parts, rig)))
+  return drawing
+}
+const dotPieces = new Map<string, Piece>()
+function dotOf(org: Org, own: boolean): Piece {
+  const key = `${org}${own}`
+  let dot = dotPieces.get(key)
+  if (!dot) dotPieces.set(key, (dot = dotPiece(ORGS[org].color, own)))
+  return dot
 }
 
 const nameOf = (vehicle: Vehicle) => (game.vehicles.has(vehicle.id) ? vehicle.callsign : `${vehicle.callsign}, ${game.memberName(vehicle.userId)}`)
@@ -693,7 +901,7 @@ function startFollowing(id: number) {
   if (!marker) return
   followed.value = id
   game.selectedVehicleId = id
-  map.setView(marker.getLatLng(), Math.max(RIDE_ZOOM, map.getZoom()), { animate: false })
+  map.setView([marker.lat, marker.lon], Math.max(RIDE_ZOOM, map.getZoom()), { animate: false })
 }
 
 /** Beim Mitfahren zoomt das Mausrad auf das Fahrzeug statt auf den Mauszeiger. */
@@ -703,19 +911,19 @@ watch(followed, (id) => {
 
 watch(() => game.largeVehicles, scaleVehicles)
 
-/** Beim Zoomen in Stufen: Mit jeder Änderung rechnet der Browser alle Zeichen der Karte neu. */
+/** Beim Zoomen in Stufen und nur auf der Ebene, um die es geht: Mit jeder Änderung rechnet der Browser alles neu, was darin liegt. */
 const stepped = (scale: number) => (Math.round(scale * 20) / 20).toFixed(2)
-function setScale(name: string, scale: number) {
-  const style = container.value?.style
+function setScale(pane: string, name: string, scale: number) {
+  const style = map.getPane(pane)?.style
   const value = stepped(scale)
   if (style && style.getPropertyValue(name) !== value) style.setProperty(name, value)
 }
 function scaleVehicles() {
   roadLimit = visibleDeviation(map.getZoom())
   vehicleScale = Number(stepped(vehicleScaleAt(map.getZoom(), game.largeVehicles)))
-  setScale('--vehicle-scale', vehicleScale)
+  setScale('front', '--vehicle-scale', vehicleScale)
   // Von weit weg stehen Staus aus ganz Deutschland dicht beieinander.
-  setScale('--sign-scale', Math.min(1, Math.max(0.45, 0.45 + (map.getZoom() - 6) * 0.14)))
+  setScale('markerPane', '--sign-scale', Math.min(1, Math.max(0.45, 0.45 + (map.getZoom() - 6) * 0.14)))
 }
 
 function drawRoute() {
@@ -736,28 +944,56 @@ function drawRoute() {
   }
 }
 
-/** Sichtbarer Ausschnitt mit etwas Rand. Fahrzeuge außerhalb werden nicht gezeichnet, das spart auf Tablets viel Rechenzeit. */
-let view: L.LatLngBounds
-let dots: ReturnType<typeof dotLayer> | undefined
+/** Sichtbarer Ausschnitt mit etwas Rand, in Weltpunkten. Was außerhalb liegt, kostet fast nichts. */
+const view = { left: 0, top: 0, right: 0, bottom: 0 }
+const VIEW_MARGIN = 0.15
+/** Liegt es im Ausschnitt? Stimmt sein Ort nur auf `meters` genau, genügt es, wenn er so nah daran ist. */
+function inView({ x, y, lat }: VehicleMarker, meters = 0): boolean {
+  const room = (meters * 256) / (40_075_016 * Math.cos((lat * Math.PI) / 180))
+  return x >= view.left - room && x <= view.right + room && y >= view.top - room && y <= view.bottom + room
+}
+function updateView() {
+  if (scene) {
+    const bounds = scene.bounds().pad(VIEW_MARGIN)
+    Object.assign(view, { left: worldX(bounds.getWest()), right: worldX(bounds.getEast()), top: worldY(bounds.getNorth()), bottom: worldY(bounds.getSouth()) })
+    return
+  }
+  const { zoom, x, y } = camera()
+  const { left, top, width, height } = frameOf()
+  const world = 2 ** zoom
+  const [aside, above] = [width * VIEW_MARGIN, height * VIEW_MARGIN]
+  Object.assign(view, { left: (x + left - aside) / world, right: (x + left + width + aside) / world, top: (y + top - above) / world, bottom: (y + top + height + above) / world })
+}
 /** Gerade sind mehr Fahrzeuge im Bild, als dieses Gerät einzeln zeichnen kann. */
 let crowded = false
 let moved = true
 const SWEEP_MS = 120
 let lastSweep = -SWEEP_MS
-let lastPlaced = -SWEEP_MS
 let following = false
 /** Wer nicht zu sehen ist, wird nur so oft nachgerechnet. */
 const REST_MS = 600
 let lastError = ''
 
-/** Punkte sieht man nur von weiter weg, dort rückt ein Fahrzeug zwischen zwei Bildern kaum einen Bildpunkt weiter. */
-const DOTS_MS = 60
+/** Von weiter weg rückt ein Fahrzeug von einem Bild zum nächsten kaum weiter. Öfter zu zeichnen kostet nur Strom. */
+const STEP_PX = 0.3
+const FASTEST = 40
+/** Auch dann bleibt jeder Blitz des Blaulichts zu sehen. */
+const SLOWEST_MS = 30
+const METERS_PER_PX = (40_075_016 * Math.cos((51 * Math.PI) / 180)) / 256
+/** Etwas im Bild bewegt sich auch ohne Fahrt, zum Beispiel ein Rotor. */
+let lively = false
+function gapNow() {
+  if (lively || stage?.hurried || followed.value !== undefined) return frameGap.value
+  return Math.max(frameGap.value, Math.min(SLOWEST_MS, (STEP_PX * 1000 * METERS_PER_PX) / (2 ** map.getZoom() * FASTEST * sharpness())))
+}
 
 /** Das nächste Bild ist schon bestellt, bevor etwas schiefgehen kann. Sonst stünden nach einem Fehler alle Fahrzeuge für immer. */
 function animate(time: number) {
   frame = requestAnimationFrame(animate)
+  // Gleitet die Karte zur nächsten Stufe, meldet sie ihre Zwischenstände nicht. Mitgehen kostet fast nichts, auch wo selten gezeichnet wird.
+  if (stage?.hurried) attempt(() => stage!.place())
   // Neue Fahrzeuge bekommen Platz und Blaulicht sofort, nicht erst mit dem nächsten gedrosselten Bild.
-  if (!isDue(time - lastFrame, crowded ? Math.max(DOTS_MS, frameGap.value) : frameGap.value, fresh)) return
+  if (!isDue(time - lastFrame, gapNow(), fresh)) return
   fresh = false
   try {
     draw(time)
@@ -773,33 +1009,31 @@ function report(e: unknown) {
   lastError = String(e)
 }
 
-interface Seen { id: number; marker: VehicleMarker; vehicle: Vehicle; drive?: Drive; elapsed: number; loadingMs: number }
 /** Ein fehlerhaftes Fahrzeug darf die anderen nicht anhalten. */
-function tryPlace(marker: VehicleMarker, vehicle: Vehicle, now: number) {
+function attempt(run: () => void) {
   try {
-    return placeMarker(marker, vehicle, now)
-  } catch (e) {
-    report(e)
-    return undefined
-  }
-}
-function tryPose(...values: Parameters<typeof poseVehicle>) {
-  try {
-    poseVehicle(...values)
+    run()
   } catch (e) {
     report(e)
   }
-}
-/** Nur was zu sehen ist, liegt auf der Karte. Alles andere kostete in jedem Bild Zeit, ohne dass es jemand sieht. */
-function attach(marker: VehicleMarker, id: number, on: boolean) {
-  const layer = layers[vehicleLayer(id)]
-  if (on !== layer.hasLayer(marker)) {
-    if (on) layer.addLayer(marker)
-    else layer.removeLayer(marker)
-  }
-  if (!on) marker.shown = false
 }
 
+/** Stellt das echte Zeichen auf die Karte. Als Bild war es meist schon zu sehen und taucht dann nicht noch einmal auf. */
+function stand(marker: VehicleMarker) {
+  if (marker.layer.hasLayer(marker)) return
+  marker.setLatLng([marker.lat, marker.lon])
+  marker.layer.addLayer(marker)
+  if (performance.now() - (marker.since ?? Infinity) > FADE_MS) marker.getElement()?.classList.add('at-once')
+  poseReal(marker)
+}
+function hide(marker: VehicleMarker) {
+  if (marker.layer.hasLayer(marker)) marker.layer.removeLayer(marker)
+  if (!marker.shown) return
+  marker.shown = false
+  marker.leaving = undefined
+  marker.driven = 0
+  held.forget(marker)
+}
 /** Manche Geräte liefern nach dem Aufwachen keine Bilder mehr, bis man neu darum bittet. */
 const STALLED_MS = 2000
 const watchdog = setInterval(() => {
@@ -808,84 +1042,158 @@ const watchdog = setInterval(() => {
   animate(performance.now())
 }, STALLED_MS)
 
+/** So lange taucht ein ausrückendes Fahrzeug auf, wie `roll-out` im Stylesheet. */
+const FADE_MS = 450
+/** So oft kommen neue Fahrzeuge in die Liste für Tastatur und Vorlesegeräte. */
+const LIST_MS = 3000
+let lastListed = 0
+/** So oft ändern sich Tempo und Bremslicht. */
+const DRIVE_MS = 120
+
 /** Bewegt fahrende Fahrzeuge in jedem Bild entlang ihrer Route. */
 function draw(time: number) {
-  view = (scene?.bounds() ?? map.getBounds()).pad(0.15)
-  if (!deep.value && near && time - lastPlaced > SWEEP_MS && !near.contains(map.getBounds())) {
-    lastPlaced = time
-    placeStations()
-  }
+  const now = game.serverNow()
+  const passed = time - lastFrame
   const slow = time - lastSlow > 200
+  updateView()
+  drawStations(time)
   let horn: { kind: Horn; volume: number; sample?: Sample } | undefined
-  if (visible.vehicles || visible.memberVehicles) {
-    const now = game.serverNow()
-    const seen: Seen[] = []
-    // Beim Verschieben wandert alles mit der Karte. Ob dabei jemand neu ins Bild kommt, reicht ein paar Mal je Sekunde.
-    const sweep = moved && time - lastSweep > SWEEP_MS
-    if (sweep) {
-      moved = false
-      lastSweep = time
-    }
-    for (const [id, marker] of vehicleMarkers) {
-      const vehicle = game.findVehicle(id)
-      if (!vehicle || !visible[vehicleLayer(id)]) continue
-      if (!marker.shown && !sweep && id !== followed.value && time < (marker.rest ?? 0)) continue
-      const place = tryPlace(marker, vehicle, now)
-      if (place) seen.push(place)
-      else {
-        attach(marker, id, false)
+  // Beim Verschieben wandert alles mit der Karte. Ob dabei jemand neu ins Bild kommt, reicht ein paar Mal je Sekunde.
+  const sweep = moved && time - lastSweep > SWEEP_MS
+  if (sweep) {
+    moved = false
+    lastSweep = time
+  }
+  let count = 0
+  // Hier zählt jeder Handgriff, er fällt bei Hunderten Fahrzeugen in jedem Bild an.
+  const { vehicles, comrades } = game
+  const { vehicles: showsOwn, memberVehicles: showsOthers } = visible
+  for (const [id, marker] of vehicleMarkers) {
+    if (!marker.shown && !sweep && id !== followed.value && time < (marker.rest ?? 0)) continue
+    attempt(() => {
+      const own = vehicles.get(id)
+      const vehicle = own ?? comrades.get(id)
+      if (vehicle && (own ? showsOwn : showsOthers) && placeVehicle(marker, vehicle, now, time)) {
+        count++
+        show(marker, time)
+      } else {
+        hide(marker)
         marker.rest = time + REST_MS
       }
-    }
-    crowded = !scene && isCrowded(seen.length, crowd.value, crowded)
-    const spots: Dot[] = []
-    for (const { id, marker, vehicle, drive, elapsed, loadingMs } of seen) {
-      const asDot = crowded && id !== followed.value
-      attach(marker, id, !asDot)
-      marker.shown = true
-      // Hubschrauber fliegen ohne Blaulicht.
-      const emergency = isEmergency(vehicle) && !marker.air
-      if (asDot) {
-        const { lat, lng } = marker.getLatLng()
-        spots.push({ id, lat, lon: lng, color: ORGS[marker.org ?? 'fire'].color, blue: emergency && elapsed >= 0, own: game.vehicles.has(id) })
-      } else tryPose(marker, vehicle, drive, elapsed, loadingMs, time - lastFrame)
-      const driving = elapsed >= 0 ? drive : undefined
-      if (id === followed.value) {
-        keepCentered(marker)
-        if (slow && driving) {
-          Object.assign(follow, { callsign: vehicle.callsign, kmh: Math.round(driving.kmh), emergency })
-          follow.arrival = Math.max(0, (new Date(vehicle.arriveAt ?? now).getTime() - now) / 1000)
-        }
-      }
-      if (slow && driving && game.sound && emergency && map.getZoom() >= HORN_ZOOM) {
-        const type = game.vehicleType.get(vehicle.typeId)
-        const kind = hornOf(type, vehicle.airHorn, driving.crossing)
-        const volume = hornVolume(map.getZoom(), offsetFromCenter(marker))
-        if (kind && volume > (horn?.volume ?? 0)) horn = { kind, volume, sample: hornSample(type, kind) }
+    })
+  }
+  crowded = !deep.value && isCrowded(count, crowdAt(map.getZoom()), crowded)
+  moveHelpers(now)
+  // Weiter unten liegt weiter vorn. Die Reihenfolge von eben stimmt fast, das Sortieren geht deshalb schnell.
+  riding = riding.filter((marker) => marker.shown).sort((a, b) => a.rank - b.rank || a.y - b.y)
+  for (const marker of riding) {
+    turn(marker, marker.bearing, passed)
+    if (!marker.of) continue
+    const { of: vehicle, drive, elapsed } = marker
+    const emergency = marker.emergency && !marker.air
+    if (vehicle.id === followed.value) {
+      keepCentered(marker)
+      if (slow && drive && elapsed >= 0) {
+        Object.assign(follow, { callsign: vehicle.callsign, kmh: Math.round(drive.kmh), emergency })
+        follow.arrival = Math.max(0, (new Date(vehicle.arriveAt ?? now).getTime() - now) / 1000)
       }
     }
-    moveResponders(now, time - lastFrame, spots)
-    moveAmbulances(now, time - lastFrame, spots)
-    if (crowded) dots?.draw(spots, !isLean.value, isStill() || Math.floor(time / 350) % 2 === 0)
-    else dots?.clear()
-  } else dots?.clear()
-  moveFlights(game.serverNow(), time - lastFrame)
+    if (slow && drive && elapsed >= 0 && game.sound && emergency && map.getZoom() >= HORN_ZOOM) {
+      const type = game.vehicleType.get(vehicle.typeId)
+      const kind = hornOf(type, vehicle.airHorn, drive.crossing)
+      const volume = hornVolume(map.getZoom(), offsetFromCenter(marker))
+      if (kind && volume > (horn?.volume ?? 0)) horn = { kind, volume, sample: hornSample(type, kind) }
+    }
+  }
+  drawRiding(time)
+  held.look()
+  moveFlights(now, passed)
   // Nur das nächste Fahrzeug ist zu hören, ein ganzer Zug wäre nur Lärm.
   if (slow) {
     // Nah an der ausgewählten Strecke soll auch ihre Linie auf der Straße liegen.
     const chosen = game.selectedVehicleId === undefined ? undefined : game.findVehicle(game.selectedVehicleId)
     if (chosen) roads.of(chosen, roadLimit, true)
     sound(horn?.kind, horn?.volume, horn?.sample)
-    container.value?.classList.toggle('night', isNight(game.serverNow()))
+    light.night = isNight(now)
+    container.value?.classList.toggle('night', light.night)
+    stage?.check(time, () => stations?.figures() ?? new Set())
     lastSlow = time
+  }
+  if (time - lastListed > LIST_MS) {
+    lastListed = time
+    list.update()
   }
   scene?.place()
   lastFrame = time
 }
 
-function keepCentered(marker: L.Marker) {
-  if (scene) return scene.follow(marker.getLatLng())
-  const offset = map.latLngToContainerPoint(marker.getLatLng()).subtract(map.getSize().divideBy(2)).round()
+function show(marker: VehicleMarker, time: number) {
+  if (marker.shown) return
+  marker.shown = true
+  marker.since = time
+  riding.push(marker)
+}
+
+/** Was für alle Zeichen gilt. */
+const light: Light = { night: false, still: false, time: 0 }
+/** So weit ragt die Fläche der Fahrzeuge über das Bild. Beim Verschieben sind sie dort schon da. */
+const FLEET_MARGIN = 0.1
+
+/** Zeichnet alles, was fährt, auf die Fläche und stellt dazwischen die echten Zeichen auf. */
+function drawRiding(time: number) {
+  const paints = !deep.value && !fleet.busy
+  const look = camera()
+  const { left, top, width, height } = frameOf()
+  const [aside, above] = [Math.round(width * FLEET_MARGIN), Math.round(height * FLEET_MARGIN)]
+  const shot = paints ? fleet.begin(look, left - aside, top - above, width + 2 * aside, height + 2 * above, sharpness()) : undefined
+  const world = 2 ** look.zoom
+  light.still = isStill()
+  lively = false
+  for (const marker of riding) attempt(() => {
+    const { rig = PLAIN, of: vehicle } = marker
+    const chosen = !!vehicle && vehicle.id === followed.value
+    const dot = crowded && !chosen
+    const loading = vehicle && marker.elapsed < 0 && marker.loadingMs ? loadingAt(1 + marker.elapsed / marker.loadingMs) : LOADED
+    if (rig.hitch !== undefined && !dot) {
+      const zoom = map.getZoom()
+      marker.tow = pull(marker.tow, { x: marker.x * 2 ** zoom, y: marker.y * 2 ** zoom }, marker.heading ?? 0, zoom, rig.hitch, vehicleScale, rig.axle)
+    }
+    const flying = !!marker.air && marker.elapsed >= 0
+    if (flying || loading !== LOADED) lively = true
+    // Das Aufziehen eines Behälters hat viele Zwischenstufen, das zeigt nur das echte Zeichen.
+    if (deep.value || marker.held || chosen || loading !== LOADED && !dot) {
+      marker.leaving = undefined
+      stand(marker)
+      return poseReal(marker, loading)
+    }
+    if (marker.layer.hasLayer(marker)) {
+      if (fleet.seen >= (marker.leaving ?? Infinity)) marker.layer.removeLayer(marker)
+      else poseReal(marker, loading)
+    }
+    if (!shot) return
+    /** Sobald es auf der Fläche zu sehen ist, geht das echte Zeichen. */
+    const painted = (there: boolean) => {
+      if (there) marker.leaving ??= fleet.serial + 1
+    }
+    light.time = time + marker.beat
+    const [x, y] = [(marker.x * world - shot.left) * shot.ratio, (marker.y * world - shot.top) * shot.ratio]
+    const fade = vehicle && !light.still ? Math.min(1, (time - marker.since!) / FADE_MS) : 1
+    const alpha = 1 - (1 - fade) ** 2
+    if (dot) {
+      const { dot: { figure, state } } = marker
+      return painted(!!fleet.add(figure, state(flagsOf({ emergency: !!marker.emergency && !marker.air, braking: false, flying: false }, light), light.time), x, y, 0, shot.ratio, time, alpha))
+    }
+    marker.facing = facingOf(marker.heading ?? 0, marker.facing)
+    painted(drawRig(fleet, marker.drawn, rig, { heading: marker.heading ?? 0, tow: marker.tow, facing: marker.facing, emergency: !!marker.emergency, braking: !!marker.drive?.braking, flying }, light, x, y, vehicleScale * shot.ratio, time, alpha))
+  })
+  if (paints) fleet.finish()
+  else if (deep.value) fleet.clear()
+}
+
+function keepCentered({ lat, lon }: VehicleMarker) {
+  const at = L.latLng(lat, lon)
+  if (scene) return scene.follow(at)
+  const offset = map.latLngToContainerPoint(at).subtract(map.getSize().divideBy(2)).round()
   if (!offset.x && !offset.y) return
   // Das eigene Nachrücken darf nicht sofort das nächste Bild anfordern, sonst liefe die Karte beim Verfolgen ungebremst.
   following = true
@@ -894,9 +1202,9 @@ function keepCentered(marker: L.Marker) {
 }
 
 /** 0 = Kartenmitte, 1 = Rand. */
-function offsetFromCenter(marker: L.Marker): number {
+function offsetFromCenter({ lat, lon }: VehicleMarker): number {
   const half = map.getSize().divideBy(2)
-  const { x, y } = map.latLngToContainerPoint(marker.getLatLng()).subtract(half)
+  const { x, y } = map.latLngToContainerPoint([lat, lon]).subtract(half)
   return Math.max(Math.abs(x) / half.x, Math.abs(y) / half.y)
 }
 
@@ -957,72 +1265,58 @@ watch(() => quality.value === 'high', () => {
 watch(() => game.darkMap, (on) => scene?.dark(on), { flush: 'post' })
 watch(() => game.hills, (on) => scene?.terrain(on))
 
+/* Privatwagen der Ehrenamtlichen und Krankenwagen der Kliniken. Im Gedränge sind sie Punkte wie alle anderen. */
+const PLAIN: Rig = { html: '', upright: false, middle: 0, axle: 0, loads: false }
+const COLORS = 6
+const helperCars = Array.from({ length: COLORS }, (_, i): DrawnRig => ({ pieces: [privateCar(i)], half: { x: 5, y: 8 } }))
+const helperAmbulance: DrawnRig = { pieces: [transferCar()], half: { x: 7, y: 11 } }
+
 /** Ehrenamtliche Einsatzkräfte auf dem Weg zur Wache. */
 function syncResponders() {
+  for (const marker of responders.keys()) hide(marker)
   responders.clear()
-  responderLayer.clearLayers()
   for (const building of game.buildings.values()) {
     if (!musterOf(building, game.serverNow())) continue
     for (const responder of building.muster!.responders) {
       const [lon, lat] = responder.route.points[0]!
-      const marker: VehicleMarker = L.marker([lat, lon], { icon: icon(carIcon(responders.size + building.id), 'marker-responder', 16), zIndexOffset: 400, keyboard: false })
-        .bindTooltip(() => label(`Einsatzkraft auf dem Weg zu ${building.name}, noch ${formatDuration((new Date(responder.arriveAt).getTime() - game.serverNow()) / 1000)}`),
-          { direction: 'top', offset: [0, -6] })
+      const color = (responders.size + building.id) % COLORS
+      const marker = moving(responderLayer, helperCars[color]!, dotOf('fire', false), [lat, lon], { icon: icon(carIcon(color), 'marker-responder', 16), zIndexOffset: 400, keyboard: false }, 0)
+      marker.bindTooltip(() => label(`Einsatzkraft auf dem Weg zu ${building.name}, noch ${formatDuration((new Date(responder.arriveAt).getTime() - game.serverNow()) / 1000)}`),
+        { direction: 'top', offset: [0, -6] })
+      marker.hint = true
       responders.set(marker, responder)
     }
   }
 }
 
-/** Privatwagen der Ehrenamtlichen und Krankenwagen: im Gedränge ein Punkt wie alle anderen. */
-function showHelper(layer: L.LayerGroup, marker: VehicleMarker, bearing: number, passed: number, spots: Dot[], org: Org) {
-  const { lat, lng } = marker.getLatLng()
-  const inView = view.contains(marker.getLatLng())
-  if (inView && crowded) spots.push({ lat, lon: lng, color: ORGS[org].color, blue: false, own: false })
-  const seen = inView && !crowded
-  if (seen !== layer.hasLayer(marker)) {
-    if (seen) layer.addLayer(marker)
-    else layer.removeLayer(marker)
-  }
-  if (seen) turnMarker(marker, bearing, passed)
-}
-
-function moveResponders(now: number, passed: number, spots: Dot[]) {
-  for (const [marker, responder] of responders) {
-    if (now >= new Date(responder.arriveAt).getTime()) {
-      responderLayer.removeLayer(marker)
-      responders.delete(marker)
-      continue
-    }
-    const pose = poseAt(responder.route, now - new Date(responder.departAt).getTime())
-    marker.setLatLng([pose.lat, pose.lon])
-    showHelper(responderLayer, marker, pose.bearing, passed, spots, 'fire')
-  }
-}
-
 /** Krankenwagen der Kliniken bei einer Verlegung und auf dem Rückweg. */
 function syncAmbulances() {
+  for (const marker of ambulances.keys()) hide(marker)
   ambulances.clear()
-  ambulanceLayer.clearLayers()
   for (const trip of clinics.trips) {
     const [lon, lat] = trip.route.points[0]!
-    const marker: VehicleMarker = L.marker([lat, lon], { icon: icon(TRANSFER_CAR, 'marker-responder marker-transfer', 22), zIndexOffset: 420, keyboard: false })
-      .bindTooltip(() => label(trip.back ? `Krankenwagen zurück zu ${trip.fromName}`
-        : `Verlegung zu ${trip.toName}, noch ${formatDuration((new Date(trip.arriveAt).getTime() - game.serverNow()) / 1000)}`), { direction: 'top', offset: [0, -8] })
+    const marker = moving(ambulanceLayer, helperAmbulance, dotOf('ems', false), [lat, lon], { icon: icon(TRANSFER_CAR, 'marker-responder marker-transfer', 22), zIndexOffset: 420, keyboard: false }, 1)
+    marker.bindTooltip(() => label(trip.back ? `Krankenwagen zurück zu ${trip.fromName}`
+      : `Verlegung zu ${trip.toName}, noch ${formatDuration((new Date(trip.arriveAt).getTime() - game.serverNow()) / 1000)}`), { direction: 'top', offset: [0, -8] })
+    marker.hint = true
     ambulances.set(marker, trip)
-    ambulanceLayer.addLayer(marker)
   }
 }
 
-function moveAmbulances(now: number, passed: number, spots: Dot[]) {
-  for (const [marker, trip] of ambulances) {
-    if (now >= new Date(trip.arriveAt).getTime()) {
-      ambulanceLayer.removeLayer(marker)
-      ambulances.delete(marker)
-      continue
+function moveHelpers(now: number) {
+  for (const group of [responders, ambulances] as Map<VehicleMarker, Muster['responders'][number] | ClinicTrip>[]) {
+    for (const [marker, { route, departAt, arriveAt }] of group) {
+      if (now >= Date.parse(arriveAt)) {
+        hide(marker)
+        group.delete(marker)
+        continue
+      }
+      const { lat, lon, bearing } = poseAt(route, now - Date.parse(departAt))
+      moveTo(marker, lat, lon)
+      marker.bearing = bearing
+      if (visible.vehicles && inView(marker)) show(marker, -Infinity)
+      else hide(marker)
     }
-    const pose = poseAt(trip.route, now - new Date(trip.departAt).getTime())
-    marker.setLatLng([pose.lat, pose.lon])
-    showHelper(ambulanceLayer, marker, pose.bearing, passed, spots, 'ems')
   }
 }
 
@@ -1032,54 +1326,57 @@ function startsAtHome(vehicle: Vehicle, start: { lat: number; lon: number }) {
   return !home || Math.abs(home.lat - start.lat) < 0.002 && Math.abs(home.lon - start.lon) < 0.002
 }
 
-/** Rückt das Fahrzeug an seine Stelle. Leer, wenn es dort gerade nicht zu sehen ist. */
-function placeMarker(marker: VehicleMarker, vehicle: Vehicle, now: number): Seen | undefined {
-  const seen = { id: vehicle.id, marker, vehicle, loadingMs: 0 }
+/** Rückt das Fahrzeug an seine Stelle. Falsch, wenn es dort gerade nicht zu sehen ist. */
+function placeVehicle(marker: VehicleMarker, vehicle: Vehicle, now: number, time: number): boolean {
+  if (marker.of !== vehicle) Object.assign(marker, { of: vehicle, depart: vehicle.departAt ? Date.parse(vehicle.departAt) : 0, driven: 0 })
   if (!vehicle.route || !vehicle.departAt) {
-    const position = marker.getLatLng()
-    if (position.lat !== vehicle.lat || position.lng !== vehicle.lon) marker.setLatLng([vehicle.lat, vehicle.lon])
-    return view.contains(marker.getLatLng()) ? { ...seen, elapsed: -1 } : undefined
+    if (marker.lat !== vehicle.lat || marker.lon !== vehicle.lon) moveTo(marker, vehicle.lat, vehicle.lon)
+    Object.assign(marker, { elapsed: -1, loadingMs: 0, drive: undefined, emergency: false })
+    return inView(marker)
   }
-  const elapsed = now - new Date(vehicle.departAt).getTime()
+  const elapsed = (marker.elapsed = now - marker.depart)
   // Vor Ablauf der Ausrückzeit ist das Fahrzeug nicht ausgerückt. Ein Abrollbehälter wird vorher sichtbar aufgezogen.
-  const loadingMs = marker.rig?.loads ? game.world.limits.containerSeconds * 1000 : 0
+  marker.loadingMs = marker.rig?.loads ? game.world.limits.containerSeconds * 1000 : 0
+  marker.emergency = elapsed >= 0 && isEmergency(vehicle)
   // Gefragt wird nur nach Strecken, die gleich zu sehen sind.
-  const close = vehicle.id === followed.value || within(view, marker.getLatLng(), roads.off(vehicle))
-  const drive = driveAt(roads.of(vehicle, close ? roadLimit : Infinity)!, elapsed)
-  marker.setLatLng([drive.lat, drive.lon])
+  const chosen = vehicle.id === followed.value
+  const close = chosen || inView(marker, roads.off(vehicle))
+  const route = roads.of(vehicle, close ? roadLimit : Infinity)!
+  const { lat, lon, bearing } = placeAt(route, elapsed)
+  moveTo(marker, lat, lon)
+  marker.bearing = bearing
   // Beim Verfolgen rückt die Karte erst danach nach.
-  const visible = (elapsed >= -loadingMs || !startsAtHome(vehicle, drive)) && (view.contains(marker.getLatLng()) || vehicle.id === followed.value)
-  return visible ? { ...seen, drive, elapsed, loadingMs } : undefined
-}
-
-function poseVehicle(marker: VehicleMarker, vehicle: Vehicle, drive: Drive | undefined, elapsed: number, loadingMs: number, passed: number) {
-  if (!drive) return
-  const element = marker.getElement()
-  element?.classList.toggle('emergency', elapsed >= 0 && isEmergency(vehicle))
-  element?.classList.toggle('braking', drive.braking)
-  if (marker.air) element?.classList.toggle('flying', elapsed >= 0)
-  turnMarker(marker, drive.bearing, passed)
-  if (marker.rig && element) poseMarker(marker, marker.rig, element, elapsed < 0 && loadingMs ? loadingAt(1 + elapsed / loadingMs) : LOADED)
-}
-
-function poseMarker(marker: VehicleMarker, rig: Rig, element: HTMLElement, loading: Loading) {
-  const heading = marker.heading ?? 0
-  if (rig.hitch !== undefined) {
-    const zoom = map.getZoom()
-    marker.tow = pull(marker.tow, map.project(marker.getLatLng(), zoom), heading, zoom, rig.hitch, vehicleScale, rig.axle)
+  if (!chosen && !inView(marker) || elapsed < -marker.loadingMs && startsAtHome(vehicle, marker)) return false
+  if (time >= marker.driven) {
+    marker.drive = driveAt(route, elapsed)
+    // Jedes Fahrzeug ist zu einer anderen Zeit dran, sonst stockte die Karte mit jedem Durchgang.
+    marker.driven = time + DRIVE_MS + (marker.beat % 60)
   }
+  return true
+}
+
+/** Bringt das echte Zeichen in dieselbe Lage wie sein Bild auf der Fläche. */
+function poseReal(marker: VehicleMarker, loading: Loading = LOADED) {
+  const element = marker.getElement()
+  if (!element) return
+  const { rig, tow, heading = 0 } = marker
+  if (!rig) return lay(marker, heading)
+  element.classList.toggle('emergency', !!marker.emergency)
+  element.classList.toggle('braking', !!marker.drive?.braking)
+  if (marker.air) element.classList.toggle('flying', marker.elapsed >= 0)
   // Bilder von der Seite stehen auch auf der gedrehten 3D-Karte aufrecht. Die anderen dreht die Szene.
   const turned = scene && rig.upright ? scene.bearing() : 0
-  poseRig(element, rig, turned ? { heading: relative(heading, turned), loading, tow: marker.tow && { ...marker.tow, heading: relative(marker.tow.heading, turned) } } : { heading, loading, tow: marker.tow })
+  poseRig(element, rig, turned ? { heading: relative(heading, turned), loading, tow: tow && { ...tow, heading: relative(tow.heading, turned) } } : { heading, loading, tow })
 }
 
 /** Kurven fährt das Symbol weich, auf dem kürzeren Weg. */
-function turnMarker(marker: VehicleMarker, bearing: number, passed: number) {
-  const turn = ((bearing - (marker.heading ?? bearing) + 540) % 360) - 180
-  marker.heading = (marker.heading ?? bearing) + turn * (1 - Math.exp(-passed / 120))
-  if (marker.rig) return
+function turn(marker: { heading?: number }, bearing: number, passed: number) {
+  const { heading = bearing } = marker
+  marker.heading = heading + (((bearing - heading + 540) % 360) - 180) * (1 - Math.exp(-passed / 120))
+}
+function lay(marker: L.Marker, heading: number | undefined) {
   const body = marker.getElement()?.firstElementChild as HTMLElement | undefined
-  if (body) body.style.transform = `rotate(${marker.heading}deg)`
+  if (body) body.style.transform = `rotate(${heading}deg)`
 }
 
 /** Wachen mit Fahrzeugen im Status 2. Ändert sich das, stimmt die Karte nicht mehr. */
@@ -1301,7 +1598,7 @@ watch(() => game.looks, () => {
   syncBuildings()
   syncMemberBuildings()
   syncContainers()
-  for (const marker of vehicleMarkers.values()) for (const layer of [layers.vehicles, layers.memberVehicles]) layer.removeLayer(marker)
+  for (const marker of vehicleMarkers.values()) hide(marker)
   vehicleMarkers.clear()
   syncVehicles()
 })
@@ -1358,6 +1655,7 @@ watch(visible, () => {
   if (followed.value !== undefined && !visible[vehicleLayer(followed.value)]) followed.value = undefined
   localStorage.setItem('hiddenLayers', LAYER_KEYS.filter((key) => !visible[key]).join())
   showLayers()
+  arrangeStations()
 })
 </script>
 
@@ -1446,7 +1744,6 @@ watch(visible, () => {
 .dark .canvas { background: #1d1d1f; }
 /* An jeder Kachel statt an der ganzen Ebene: So rechnet die Grafikkarte jede nur einmal um und nicht alle in jedem Bild. */
 .dark .canvas :deep(.leaflet-tile-pane .leaflet-tile) { filter: invert(1) hue-rotate(180deg) brightness(0.85) contrast(0.88) saturate(0.55); }
-.canvas.on-dot { cursor: pointer; }
 .placing .canvas, .placing .ground :deep(canvas) { cursor: crosshair; }
 /* 3D-Karte: Der Boden liegt darunter, von der flachen Karte bleiben Zeichen, Hinweise und Knöpfe. */
 .ground { position: absolute; inset: 0; background: #dcd9d3; }
@@ -1456,6 +1753,9 @@ watch(visible, () => {
 .deep .canvas :deep(.leaflet-borders-pane canvas), .deep .canvas :deep(.leaflet-control-scale) { display: none; }
 .deep .canvas :deep(.leaflet-marker-icon.leaflet-interactive), .deep .canvas :deep(.leaflet-popup), .deep .canvas :deep(.leaflet-control) { pointer-events: auto; }
 .canvas.deep :deep(.marker-vehicle[style*='rotateX']) { filter: drop-shadow(var(--depth-x) var(--depth-y) 0 #2c2c30) drop-shadow(var(--depth-x) var(--depth-y) 0 #2c2c30); }
+/* Steht für die Tastatur und für Vorlesegeräte bereit, zu sehen ist nur das ausgewählte Zeichen auf der Karte. */
+.map :deep(.sign-list) { position: absolute; left: 0; top: 0; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); contain: strict; white-space: nowrap; }
+.canvas :deep(.chosen) { outline: 3px solid #fff; outline-offset: 3px; box-shadow: 0 0 0 6px #111; border-radius: 4px; }
 .compass { left: 10px; top: 120px; display: grid; place-items: center; width: 32px; height: 32px; padding: 0; }
 .sub { margin-left: 20px; }
 .borders { margin: 4px 0; padding: 4px 0; border: 0; border-block: 1px solid var(--line); }

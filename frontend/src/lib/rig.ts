@@ -40,32 +40,44 @@ const BED = 0.13
 /** So hoch über dem Boden steht er von der Seite, im Verhältnis zur Höhe des Fahrzeugs. */
 const DECK = 0.3
 
-const part = (picture: Picture, width: number, x: number, y: number, flip = false) =>
+/** Platz eines eigenen Bildes am Gespann, gegenüber der Mitte. */
+export interface Placed { picture: Picture; width: number; x: number; y: number; flip?: boolean }
+
+const part = ({ picture, width, x, y, flip }: Placed) =>
   `<div class="rig-part" style="translate:calc(-50% + ${x.toFixed(2)}px) calc(-50% + ${y.toFixed(2)}px)${flip ? ';scale:-1 1' : ''}">${pictureHtml(picture, width)}</div>`
 
-function containerHtml(parts: RigParts): string {
+/** Der Abrollbehälter auf dem Fahrzeug: ein eigenes Bild oder `drawn`, der mitgelieferte. */
+export function loadOf(parts: RigParts): Placed | 'drawn' | undefined {
   const { container, look } = parts
-  if (!container || (!look && uploadedIcon(parts.icon))) return ''
+  if (!container || (!look && uploadedIcon(parts.icon))) return undefined
   const own = container.look
   if (look?.side && !look.top) {
-    if (!own?.side) return ''
-    const width = mapWidth(own.side, 'side', EQUIPMENT_WIDTHS.CONTAINER)
+    if (!own?.side) return undefined
     const { width: truck, height } = extentOf(look.side, 'side')
-    const front = look.side.right ? 1 : -1
-    return `<div class="container-load">${part(own.side, width, -front * (truck * BED + own.sideShift),
-      height / 2 - height * DECK - extentOf(own.side, 'side', EQUIPMENT_WIDTHS.CONTAINER).height / 2 - own.lift, own.side.right !== look.side.right)}</div>`
+    return {
+      picture: own.side, width: mapWidth(own.side, 'side', EQUIPMENT_WIDTHS.CONTAINER), x: (look.side.right ? -1 : 1) * (truck * BED + own.sideShift),
+      y: height / 2 - height * DECK - extentOf(own.side, 'side', EQUIPMENT_WIDTHS.CONTAINER).height / 2 - own.lift, flip: own.side.right !== look.side.right,
+    }
   }
   if (own?.top) {
     const length = look?.top ? extentOf(look.top, 'top').height : 30
-    return `<div class="container-load">${part(own.top, mapWidth(own.top, 'top', EQUIPMENT_WIDTHS.CONTAINER), own.aside, length * BED + own.shift)}</div>`
+    return { picture: own.top, width: mapWidth(own.top, 'top', EQUIPMENT_WIDTHS.CONTAINER), x: own.aside, y: length * BED + own.shift }
   }
   // Auf ein hochgeladenes Bild passt der gezeichnete Behälter nicht.
-  return look ? '' : containerIcon(container.key)
+  return look ? undefined : 'drawn'
+}
+
+/** Das eigene Bild des Anhängers, von der Seite oder von oben. Leer beim mitgelieferten. */
+export function trailerPart({ trailer }: RigParts, rig: Rig): Placed | undefined {
+  const own = trailer?.look
+  if (rig.sideTrailer) return { picture: own!.side!, width: mapWidth(own!.side!, 'side', EQUIPMENT_WIDTHS.TRAILER), x: 0, y: 0 }
+  return own?.top && { picture: own.top, width: mapWidth(own.top, 'top', EQUIPMENT_WIDTHS.TRAILER), x: own.aside, y: 0 }
 }
 
 export function rigOf(parts: RigParts): Rig {
   const { look, icon, org, trailer } = parts
-  const load = containerHtml(parts)
+  const placed = loadOf(parts)
+  const load = !placed ? '' : placed === 'drawn' ? containerIcon(parts.container!.key) : `<div class="container-load">${part(placed)}</div>`
   const side = look && !look.top ? look.side : undefined
   const upright = !!side || (!look && !!uploadedIcon(icon))
   const rig: Rig = {
@@ -81,7 +93,6 @@ export function rigOf(parts: RigParts): Rig {
   const own = trailer.look
   const flat = own?.side && (upright || !own.top) ? own.side : undefined
   if (flat) {
-    const width = mapWidth(flat, 'side', EQUIPMENT_WIDTHS.TRAILER)
     rig.sideTrailer = { right: flat.right }
     const place = extentOf(flat, 'side', EQUIPMENT_WIDTHS.TRAILER)
     rig.middle = place.width / 2 + own!.sideShift
@@ -89,14 +100,11 @@ export function rigOf(parts: RigParts): Rig {
       const truck = side ? extentOf(side, 'side') : { width: 26, height: 26 }
       rig.sideTrailer.behind = { x: truck.width / 2 + place.width / 2 + own!.sideShift, y: (truck.height - place.height) / 2 - own!.lift }
     }
-    rig.html += `<div class="trailer">${part(flat, width, 0, 0)}</div>`
   } else if (own?.top) {
-    const width = mapWidth(own.top, 'top', EQUIPMENT_WIDTHS.TRAILER)
     rig.middle = extentOf(own.top, 'top', EQUIPMENT_WIDTHS.TRAILER).height / 2 + own.shift
-    rig.html += `<div class="trailer">${part(own.top, width, own.aside, 0)}</div>`
-  } else {
-    rig.html += trailerIcon(trailer.key, org)
   }
+  const picture = trailerPart(parts, rig)
+  rig.html += picture ? `<div class="trailer">${part(picture)}</div>` : trailerIcon(trailer.key, org)
   rig.axle = Math.max(4, rig.middle + AXLE - MIDDLE)
   return rig
 }

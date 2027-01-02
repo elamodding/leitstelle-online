@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { isCrowded, nearestDot } from '@/lib/dots'
+import { isCrowded } from '@/lib/crowd'
 import { bundled, groupBy, keep, keepMap, same } from '@/lib/keep'
 
 describe('Unverändertes bleibt dasselbe Objekt', () => {
@@ -47,9 +47,5 @@ describe('Fahrzeuge als Punkte', () => {
   it('springt an der Grenze nicht hin und her', () => {
     expect([isCrowded(80, 80, false), isCrowded(81, 80, false), isCrowded(70, 80, true), isCrowded(64, 80, true)]).toEqual([false, true, true, false])
     expect([isCrowded(1, 0, false), isCrowded(0, 0, false)]).toEqual([true, false])
-  })
-  it('findet den nächsten Punkt', () => {
-    const spots = [{ id: 1, x: 0, y: 0 }, { id: 2, x: 10, y: 0 }]
-    expect([nearestDot(spots, 7, 0, 12), nearestDot(spots, 40, 0, 12)]).toEqual([2, undefined])
   })
 })

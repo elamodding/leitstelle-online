@@ -24,7 +24,7 @@ const first = computed(() => shown.value[0])
 const empty = computed(() => {
   const free = new Map<number, boolean>()
   for (const v of game.vehicles.values()) {
-    if (v.reserve || game.typeOf(v)?.capabilities.air) continue
+    if (v.reserve || game.vehicleType.get(v.typeId)?.capabilities.air) continue
     free.set(v.buildingId, !!free.get(v.buildingId) || ((v.status === 1 || v.status === 2) && !v.missionId && !v.stagingId && !v.offDuty))
   }
   return [...free].filter(([, any]) => !any).map(([id]) => id).sort((a, b) => a - b).join()

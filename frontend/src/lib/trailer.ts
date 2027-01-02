@@ -51,14 +51,14 @@ export function pull(tow: Tow | undefined, center: { x: number; y: number }, hea
   return { heading: heading + angle, x, y, zoom }
 }
 
-/**
- * Lage des Anhängersymbols gegenüber der Mitte des Zugfahrzeugs, bei einfacher Größe.
- *
- * @param middle Abstand seiner Mitte von der Kupplung
- * @param turns  dreht sich mit, ein Bild von der Seite bleibt aufrecht
- */
+/** Mitte des Anhängers gegenüber der Mitte des Zugfahrzeugs, bei einfacher Größe. @param middle ihr Abstand von der Kupplung */
+export const trailerAt = (tow: Tow, heading: number, hitch: number, middle = MIDDLE) => ({
+  x: -Math.sin(radians(heading)) * hitch - Math.sin(radians(tow.heading)) * middle,
+  y: Math.cos(radians(heading)) * hitch + Math.cos(radians(tow.heading)) * middle,
+})
+
+/** Dieselbe Lage fürs Stylesheet. @param turns dreht sich mit, ein Bild von der Seite bleibt aufrecht */
 export function trailerTransform(tow: Tow, heading: number, hitch: number, middle = MIDDLE, turns = true): string {
-  const x = -Math.sin(radians(heading)) * hitch - Math.sin(radians(tow.heading)) * middle
-  const y = Math.cos(radians(heading)) * hitch + Math.cos(radians(tow.heading)) * middle
+  const { x, y } = trailerAt(tow, heading, hitch, middle)
   return `translate(${x.toFixed(2)}px, ${y.toFixed(2)}px)${turns ? ` rotate(${tow.heading.toFixed(1)}deg)` : ''}`
 }

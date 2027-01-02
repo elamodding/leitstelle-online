@@ -134,7 +134,7 @@ function frameStyle(picture: Picture, index: number): string {
 }
 
 /** Gezeichneter Rotor, von oben als Stern, genau von der Seite als Strich. */
-function rotorSvg(rotor: Rotor): string {
+export function rotorSvg(rotor: Rotor): string {
   if (rotor.flat) return '<svg viewBox="0 0 100 100"><path d="M2 49h96v2H2z" fill="currentColor"/><path d="M45 46h10v8H45z" fill="currentColor"/></svg>'
   const blades = Array.from({ length: rotor.blades }, (_, i) => `<path d="M48.4 50 47.2 4q2.8-3 5.6 0L51.6 50z" transform="rotate(${((360 * i) / rotor.blades).toFixed(2)} 50 50)"/>`).join('')
   return `<svg viewBox="0 0 100 100"><g fill="currentColor">${blades}<circle cx="50" cy="50" r="5"/></g></svg>`
@@ -175,7 +175,7 @@ const isBlue = ({ color, when }: Light) => {
   const [r, g, b] = [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16)) as [number, number, number]
   return !when && b > r + 60 && b > g + 30
 }
-const withoutBlue = (picture: Picture): Picture => ({ ...picture, lights: picture.lights.filter((l) => !isBlue(l)) })
+export const withoutBlue = (picture: Picture): Picture => ({ ...picture, lights: picture.lights.filter((l) => !isBlue(l)) })
 /** Lichter eines Luftfahrzeugs: links Rot, rechts Grün und ein weißer Blitz. Von der Seite ist nur die zugewandte zu sehen. */
 function airLights(picture: Picture, view: keyof VehicleLook): string {
   if (picture.lights.length) return ''

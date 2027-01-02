@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
 vi.stubGlobal('localStorage', { getItem: () => null })
-const { firstGuess, isDue, raised, recommend, speedOf } = await import('@/lib/quality')
+const { crowdAt, firstGuess, isDue, raised, recommend, speedOf } = await import('@/lib/quality')
 const at = (fps: number) => ({ fps, capped: false })
 
 describe('Empfehlung für die Grafik', () => {
@@ -22,6 +22,9 @@ describe('Empfehlung für die Grafik', () => {
   })
   it('zeichnet die Karte auf schnellen Bildschirmen nicht öfter als nötig', () => {
     expect([isDue(4.9, 9, false), isDue(4.9, 9, true), isDue(10, 9, false), isDue(16.7, 240, false), isDue(16.7, 240, true)]).toEqual([false, false, true, false, true])
+  })
+  it('zeigt weit herausgezoomt viel früher Punkte als nah dran', () => {
+    expect([crowdAt(7), crowdAt(12), crowdAt(13), crowdAt(18)]).toEqual([250, 250, 2500, 2500])
   })
   it('hält eine feste Grenze von 30 Bildern nicht für Ruckeln', () => {
     const steady = speedOf(Array.from({ length: 100 }, (_, i) => 33.3 + (i % 3) * 0.2))

@@ -11,7 +11,7 @@ import { useMissionList } from '@/missionList'
 import BasePanel from './BasePanel.vue'
 import CounterTile from './CounterTile.vue'
 import MissionLimit from './MissionLimit.vue'
-import MissionCard from './MissionCard.vue'
+import MissionEntry from './MissionEntry.vue'
 import UiIcon from './UiIcon.vue'
 
 const ICON = {
@@ -43,6 +43,11 @@ const list = useMissionList()
 /** Das Einsortieren misst jedes Mal alle Karten. Bei vielen Einsätzen und auf schwachen Geräten kostet das mehr, als es zeigt. */
 const MANY = 25
 const moving = computed(() => motionShown.value && quality.value === 'high' && list.all.length <= MANY)
+/** Solange die Reihenfolge gleich bleibt, ist es dieselbe Liste. Dann entsteht sie nicht neu. */
+const order = computed<number[]>((old) => {
+  const ids = list.visible.map((m) => m.id)
+  return old?.length === ids.length && old.every((id, i) => id === ids[i]) ? old : ids
+})
 const eventLeft = computed(() => {
   const end = game.alliance?.event?.endsAt
   return end ? formatDuration(Math.max(0, (Date.parse(end) - game.now) / 1000)) : ''
@@ -125,10 +130,10 @@ const anyOffDuty = computed(() => [...game.vehicles.values()].some((v) => v.offD
       <button class="btn btn-small" :aria-pressed="list.showsHidden" @click="list.showsHidden = !list.showsHidden">{{ list.showsHidden ? 'Zurück zur Liste' : 'Anzeigen' }}</button>
     </div>
     <TransitionGroup v-if="moving" name="mission" tag="div" class="list">
-      <MissionCard v-for="mission in list.visible" :key="mission.id" :mission="mission" />
+      <MissionEntry v-for="id in order" :key="id" :id="id" />
     </TransitionGroup>
     <div v-else class="list">
-      <MissionCard v-for="mission in list.visible" :key="mission.id" :mission="mission" />
+      <MissionEntry v-for="id in order" :key="id" :id="id" />
     </div>
     <p v-if="!list.all.length" class="empty">
       <template v-if="list.hiddenMissions.length">Alle Einsätze sind ausgeblendet.</template>

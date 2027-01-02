@@ -3,10 +3,12 @@ import { computed, onBeforeUnmount, ref } from 'vue'
 import { useGame } from '@/game'
 import { api, viewedPlayer } from '@/lib/api'
 import { ORG_KEYS, ORGS } from '@/lib/orgs'
-import type { Building, Org, StationSummary } from '@/lib/types'
+import { BLOCK, chunks, listHeight, STATION_HEIGHT } from '@/lib/stationRows'
+import type { Building, Org, StationSummary, Vehicle } from '@/lib/types'
 import BasePanel from './BasePanel.vue'
 import BuildMenu from './BuildMenu.vue'
 import CoverNotice from './CoverNotice.vue'
+import ListBlock from './ListBlock.vue'
 import StationItem from './StationItem.vue'
 
 const game = useGame()
@@ -34,6 +36,12 @@ const stations = computed(() => {
     .filter((b) => !filters.value.size || [...filters.value].some((key) => matches(b, key)))
     .filter((b) => `${b.name} ${b.place}`.toLowerCase().includes(text))
 })
+const NONE: Vehicle[] = []
+/** Die Liste in Stücken, die auf einmal gezeichnet oder übersprungen werden. */
+const blocks = computed(() => chunks(stations.value, BLOCK).map((some) => {
+  const entries = some.map((building) => ({ building, vehicles: game.byStation.get(building.id) ?? NONE }))
+  return { entries, height: entries.reduce((sum, { building: b, vehicles }) => sum + STATION_HEIGHT + (b.slots && !collapsed.value.has(b.id) ? listHeight(vehicles.length) : 0), 0) }
+}))
 
 /** Eigene und globale Bereitstellungsräume, beim Suchen nach Namen gefiltert wie die Wachen. */
 const areas = computed(() => (filters.value.size ? [] : [...game.stagingAreas.values()])
@@ -102,10 +110,12 @@ onBeforeUnmount(() => {
       </button>
       <button class="btn btn-small btn-quiet" @click="game.dialog = { kind: 'staging', id: area.id }">Details</button>
     </div>
-    <StationItem
-      v-for="building in stations" :key="building.id" :building="building" :vehicles="game.vehiclesOf(building.id)" :collapsed="collapsed.has(building.id)"
-      :numbers="shown ? numbers.get(building.id) : undefined" :days="DAYS" @toggle="toggle(building.id)"
-    />
+    <ListBlock v-for="(block, i) in blocks" :key="i" v-slot="{ near }" :height="block.height">
+      <StationItem
+        v-for="{ building, vehicles } in block.entries" :key="building.id" :building="building" :vehicles="vehicles" :collapsed="collapsed.has(building.id)" :near="near"
+        :numbers="shown ? numbers.get(building.id) : undefined" :days="DAYS" @toggle="toggle(building.id)"
+      />
+    </ListBlock>
     <p v-if="!stations.length" class="empty">
       {{ game.buildings.size ? 'Keine Wache gefunden.' : 'Du hast noch keine Wache.' }}
     </p>

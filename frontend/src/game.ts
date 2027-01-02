@@ -407,16 +407,15 @@ export const useGame = defineStore('game', () => {
 
   /** Eigene Fahrzeuge nach Wache und nach Einsatz. Sonst durchsuchte jede Wache und jeder Einsatz bei jeder Meldung alle Fahrzeuge. */
   let atStations = new Map<number, Vehicle[]>()
-  const byStation = computed(() => (atStations = groupBy(vehicles.value.values(), (v) => v.buildingId, atStations)))
+  const byStation = computed<ReadonlyMap<number, Vehicle[]>>(() => (atStations = groupBy(vehicles.value.values(), (v) => v.buildingId, atStations)))
   let atMissions = new Map<number, Vehicle[]>()
   const byMission = computed(() => (atMissions = groupBy(vehicles.value.values(), (v) => v.missionId ?? undefined, atMissions)))
   const NONE: Vehicle[] = []
   const vehiclesOf = (buildingId: number) => byStation.value.get(buildingId) ?? NONE
   /** Krankenhäuser ohne Stellplätze zählen wie auf dem Server nicht mit. */
   /** So viele Einsätze darf eine Wache zugleich haben: je mehr Fahrzeuge, desto mehr, dazu die aus ihren Erweiterungen. */
-  function stationLimit(id: number) {
+  function stationLimit(id: number, own = vehiclesOf(id).length) {
     const { missionsPerStation, vehiclesPerExtra } = limits.value
-    const own = vehiclesOf(id).length
     return missionsPerStation + (vehiclesPerExtra ? Math.floor(own / vehiclesPerExtra) : 0) + extraMissions(id)
   }
   function extraMissions(id: number) {
@@ -439,8 +438,8 @@ export const useGame = defineStore('game', () => {
    * Belegte allgemeine Stellplätze, auf Wunsch schon mit einem weiteren Fahrzeug oder Anhänger. Wer auf einem Platz aus
    * einer Erweiterung steht, zählt nicht mit. Unendlich, wenn Ausrüstung keinen Platz findet.
    */
-  function usedSlots(building: Building, extra: { vehicle?: string; equipment?: string; count?: number } = {}): number {
-    const own = vehiclesOf(building.id).map((v) => vehicleType.value.get(v.typeId)?.key ?? '')
+  function usedSlots(building: Building, extra: { vehicle?: string; equipment?: string; count?: number } = {}, vehicles = vehiclesOf(building.id)): number {
+    const own = vehicles.map((v) => vehicleType.value.get(v.typeId)?.key ?? '')
       .concat(useMarket().lentFrom(building.id).map((l) => vehicleType.value.get(l.typeId)?.key ?? ''))
     const station = buildingType.value.get(building.typeId)
     const placed = building.equipment.map((e) => equipmentType.value.get(e.typeId)).filter((t) => !!t && needsBay(t, station)).map((t) => t!.key)
@@ -448,10 +447,14 @@ export const useGame = defineStore('game', () => {
     return generalSlotsNeeded(baysOf(building, station),
       extra.vehicle ? [...own, ...added(extra.vehicle)] : own, extra.equipment ? [...placed, ...added(extra.equipment)] : placed, flexibleSlots(building, station))
   }
-  /** Für die Anzeige: Überzählige Anhänger aus früheren Versionen zählen nicht mit. */
-  function takenSlots(building: Building): number {
-    const used = usedSlots(building)
-    return Number.isFinite(used) ? used : vehiclesOf(building.id).length
+  /**
+   * Für die Anzeige: Überzählige Anhänger aus früheren Versionen zählen nicht mit.
+   *
+   * @param vehicles wer die Fahrzeuge der Wache schon kennt, rechnet damit nicht bei jeder Meldung anderer Wachen neu
+   */
+  function takenSlots(building: Building, vehicles = vehiclesOf(building.id)): number {
+    const used = usedSlots(building, {}, vehicles)
+    return Number.isFinite(used) ? used : vehicles.length
   }
   /** Freie Lagerplätze für Rollcontainer. */
   const freeStorage = (building: Building) => storageOf(building, buildingType.value.get(building.typeId))
@@ -1223,13 +1226,16 @@ export const useGame = defineStore('game', () => {
     target.value.set(item.id, item)
     if (target.value === (vehicles.value as unknown)) renewVehicles()
     else if (target.value === (comrades.value as unknown)) renewComrades()
+    // Ein neuer Einsatz ist sofort da, bei einer Großlage ändern sich bestehende aber viele Male je Sekunde.
+    else if (old && target.value === (missions.value as unknown)) renewMissions()
     else triggerRef(target as Parameters<typeof triggerRef>[0])
     return true
   }
-  /** In großen Verbünden melden sich oft viele Fahrzeuge zugleich. Gezeichnet wird dann nur einmal. */
+  /** In großen Verbünden melden sich oft viele Fahrzeuge und Einsätze zugleich. Gezeichnet wird dann nur einmal. */
   const pause = () => (isLean.value ? 500 : 120)
   const renewVehicles = bundled(() => triggerRef(vehicles), pause)
   const renewComrades = bundled(() => triggerRef(comrades), pause)
+  const renewMissions = bundled(() => triggerRef(missions), pause)
 
   /** Beendet Verbindung und Abfragen. Eine noch laufende Abfrage wird durch die neue ID verworfen. */
   function stop() {
@@ -1589,7 +1595,7 @@ export const useGame = defineStore('game', () => {
   return {
     ownStations,
     phase, crowded, config, holiday, connected, updating, me, buildingTypes, vehicleTypes, equipmentTypes, buildings, vehicles, missions, stagingAreas, comingAreas, containers, stagingMoved, radio, crewCall, adoptCrewCall, toasts, dialog,
-    funds, beginPractice, endPractice, placing, focus, mapCenter, selectedVehicleId, sound, now, maxMissions, stationLimit, vehiclesOf, vehicleType, equipmentType, typeOf, peopleAt, usedSlots, takenSlots, freeStorage, buildingType,
+    funds, beginPractice, endPractice, placing, focus, mapCenter, selectedVehicleId, sound, now, maxMissions, stationLimit, byStation, vehiclesOf, vehicleType, equipmentType, typeOf, peopleAt, usedSlots, takenSlots, freeStorage, buildingType,
     serverNow, toast, attempt, expectLive, start, logout, setTempo, togglePause, toggleSound, loadSounds, focusOn, locate,
     setTutorial, saveSettings, changeSettings, unsaved, openTransport, closeTransport, answerReport, canListen, listen, ambience, toggleAmbience, closeAfterAlarm, toggleCloseAfterAlarm, coverHints, toggleCoverHints, openPatient, closePatient, closeShop, closeVehicle, apply, vehicleRoles, schoolsVersion, trainings, aao, aaoShared, limits,
     alliance, allianceRequests, majorTemplates, chat, inboxUnread, applicationVersion, deviceQuestion, promotion, reward, cheer, simple, notice, comrades, memberBuildings, comradeVehicles, looks, designs, loadDesigns, findVehicle, vehiclesAt, shownMissions, can, canBuild, isMine, withoutForeignMeetings, mayAnswer, memberName,
