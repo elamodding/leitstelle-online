@@ -400,7 +400,7 @@ class StationReader {
     /** Die erste Zeile, die wie eine Wache klingt, sonst ein Vorschlag. */
     private String name(List<String> rows, BuildingType type) {
         return rows.stream().limit(15).filter(r -> r.length() >= 4 && r.length() <= 60 && !VEHICLE_LIKE.matcher(r).find() && !MOUNTAIN_HEAD.matcher(r).matches())
-                .filter(r -> hint(" " + String.join(" ", tokens(r)) + " ") != null || r.toLowerCase(Locale.GERMAN).contains("wache")).findFirst().orElse(type.name());
+                .filter(r -> hint(" " + String.join(" ", tokens(r)) + " ") != null || Stream.of("wache", "luftrettung").anyMatch(r.toLowerCase(Locale.GERMAN)::contains)).findFirst().orElse(type.name());
     }
 
     private static List<Entry> entries(List<String> rows) {

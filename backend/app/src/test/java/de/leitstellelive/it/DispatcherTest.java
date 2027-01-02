@@ -224,6 +224,36 @@ class DispatcherTest extends StaffFixtures {
         assertThat(credits(player)).as("je zur Hälfte: Einsatz 1000, Transport 345").isEqualTo(before + 500 + 173);
     }
 
+    /** Ein Hubschrauber versorgt den Patienten, bliebe ohne Landeplatz aber mit ihm stehen. */
+    @Test
+    void withoutAHelipadAnAmbulanceComesAlong() {
+        Client player = rich();
+        long center = center(player);
+        long rescue = value("SELECT min(id) FROM buildings WHERE user_id = :id", player.id, Long.class);
+        long rtw = vehicle(player, rescue, "rtw");
+        db.sql("UPDATE buildings SET level = 2 WHERE id = :id").param("id", rescue).update();
+        long itw = vehicle(player, rescue, "itw");
+        building(player, "krankenhaus", "Klinik");
+        long ith = vehicle(player, building(player, "luftrettungsstation", "Christoph"), "ith");
+        hire(player, center);
+        PersonGroup transfer = new PersonGroup(1, 1, 1, "ITW", List.of("Chirurgie"), 1, 1, 1);
+        long mission = mission(player, "[{\"type\": \"vehicle\", \"role\": \"ITH\", \"count\": 1}]", 1, 1000, transfer, PersonGroup.NONE);
+        for (String table : List.of("buildings", "vehicles")) {
+            db.sql("UPDATE " + table + " SET geom = (SELECT geom FROM missions WHERE id = :mission) WHERE user_id = :id")
+                    .param("mission", mission).param("id", player.id).update();
+        }
+        readyAndAway(player);
+        dispatchers.run(player.id);
+        assertThat(dispatcherOf(mission)).isNotEmpty();
+        assertThat(db.sql("SELECT id FROM vehicles WHERE current_mission_id = :id").param("id", mission).query(Long.class).list())
+                .contains(ith, itw).doesNotContain(rtw);
+        eventually().until(() -> {
+            away(player, "1 hour");
+            dispatchers.run(player.id);
+            return state(mission).equals("ADMITTED");
+        });
+    }
+
     @Test
     void withoutWaitingMissionsANewOneIsCreated() {
         routing.snaps = p -> Optional.of(new RoutingClient.SnappedPoint(p.lat(), p.lon(), "Teststraße", 5));

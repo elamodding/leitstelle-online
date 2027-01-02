@@ -830,6 +830,7 @@ public class MissionService {
             case WAITING, TREATING, READY -> true;
             default -> false;
         }).toList();
+        Set<String> byRoad = byRoad(userId, atScene);
         Map<String, Integer> needs = PersonCare.needs(atScene);
         JsonNode requirements = PersonCare.withNeeds(mission.requirements(), needs);
         List<Vehicle> transported = people.isEmpty() ? List.of() : vehicles.transportedFrom(mission.id());
@@ -855,8 +856,8 @@ public class MissionService {
                     || missing(mission, rest).size() > missing(mission, staying).size()
                     || units(List.of(vehicle)).stream().anyMatch(MissionService::isCommand)
                     || rules.pumpSpeed(mission.requirements(), units(rest), maxPump) < rules.pumpSpeed(mission.requirements(), units(staying), maxPump);
-            if (!rest.isEmpty() && !helps && lacking(mission, requirements, needs, atScene, rest, transported)
-                    <= lacking(mission, requirements, needs, atScene, staying, transported)) {
+            if (!rest.isEmpty() && !helps && lacking(mission, requirements, needs, atScene, rest, transported, byRoad)
+                    <= lacking(mission, requirements, needs, atScene, staying, transported, byRoad)) {
                 staying.remove(vehicle);
                 result.add(vehicle.id());
             }
@@ -871,6 +872,7 @@ public class MissionService {
             case WAITING, TREATING, READY -> true;
             default -> false;
         }).toList();
+        Set<String> byRoad = byRoad(mission.userId(), atScene);
         Map<String, Integer> needs = PersonCare.needs(atScene);
         JsonNode requirements = PersonCare.withNeeds(mission.requirements(), needs);
         List<Vehicle> transported = people.isEmpty() ? List.of() : vehicles.transportedFrom(mission.id());
@@ -878,7 +880,7 @@ public class MissionService {
         Set<Long> result = new HashSet<>();
         for (Vehicle vehicle : leaving) {
             List<Vehicle> rest = staying.stream().filter(v -> v.id() != vehicle.id()).toList();
-            if (!vehicle.atScene() || lacking(mission, requirements, needs, atScene, rest, transported) <= lacking(mission, requirements, needs, atScene, staying, transported)) {
+            if (!vehicle.atScene() || lacking(mission, requirements, needs, atScene, rest, transported, byRoad) <= lacking(mission, requirements, needs, atScene, staying, transported, byRoad)) {
                 staying = rest;
                 result.add(vehicle.id());
             }
@@ -887,9 +889,9 @@ public class MissionService {
     }
 
     private long lacking(Mission mission, JsonNode requirements, Map<String, Integer> needs, List<PersonRepository.Person> atScene,
-                         List<Vehicle> here, List<Vehicle> transported) {
+                         List<Vehicle> here, List<Vehicle> transported, Set<String> byRoad) {
         return status(mission.requirements().size(), requirements, needs, atScene, here, transported, standing(mission.id(), join(here, transported)))
-                .stream().mapToLong(RequirementRule.Status::missing).sum();
+                .stream().mapToLong(RequirementRule.Status::missing).sum() + stranded(byRoad, here);
     }
 
     /** Gute Arbeit auf der Lagetafel verkürzt den Rest um diesen Anteil. Der Einsatz muss gesperrt sein. */
@@ -1796,7 +1798,7 @@ public class MissionService {
         Map<Long, Long> spare = fleet.stream().filter(v -> v.isAvailable() && v.stagingId() == null && !v.reserve()).collect(Collectors.groupingBy(Vehicle::buildingId, Collectors.counting()));
         return missionIds.stream().filter(id -> missions.find(id).filter(m -> m.state() == State.OPEN && wanted.test(m)).map(m -> {
             List<Vehicle> there = join(vehicles.briefOfMission(id), vehicles.followersOf(id));
-            return lacking(m, there, List.of()) > 0 && lacking(m, there, inReach(fleet, m).stream().filter(v -> area.covers(v, m) && (v.stagingId() != null || spare.getOrDefault(v.buildingId(), 0L) > area.reserve)).toList()) == 0;
+            return lacking(m, userId, there, List.of()) > 0 && lacking(m, userId, there, inReach(fleet, m).stream().filter(v -> area.covers(v, m) && (v.stagingId() != null || spare.getOrDefault(v.buildingId(), 0L) > area.reserve)).toList()) == 0;
         }).orElse(false));
     }
 
@@ -1851,7 +1853,7 @@ public class MissionService {
             // Freiwillige sammeln sich noch, erst danach steht fest, wer mitkommt.
             return Set.of();
         }
-        Scene scene = scene(mission, there);
+        Scene scene = scene(mission, there, userId);
         double open = lacking(mission, scene, List.of());
         Map<Long, Vehicle> free = open == 0 ? Map.of() : deployable(userId, mission, area).stream()
                 .collect(Collectors.toMap(Vehicle::id, v -> v));
@@ -1864,12 +1866,7 @@ public class MissionService {
             free.values().stream().filter(v -> v.stagingId() == null).forEach(v -> spare.merge(v.buildingId(), 1, Integer::sum));
         }
         List<Vehicle> chosen = new ArrayList<>();
-        List<TravelTime> nearest = travelTimes(userId, missionId, true);
-        if (!scene.atScene().isEmpty() && buildings.usableBy(userId).stream().noneMatch(buildings::canLand)) {
-            // Ohne Landeplatz bliebe ein Hubschrauber mit dem Patienten stehen, Fahrzeuge auf der Straße gehen deshalb vor.
-            nearest.sort(java.util.Comparator.comparing(t -> free.containsKey(t.vehicleId()) && catalog.typeOf(free.get(t.vehicleId())).isAirborne()));
-        }
-        for (TravelTime time : nearest) {
+        for (TravelTime time : travelTimes(userId, missionId, true)) {
             Vehicle vehicle = free.get(time.vehicleId());
             if (vehicle == null || open == 0 || chosen.size() == MAX_VEHICLES_PER_ALARM
                     || vehicle.stagingId() == null && spare.getOrDefault(vehicle.buildingId(), Integer.MAX_VALUE) <= area.reserve) {
@@ -1900,17 +1897,18 @@ public class MissionService {
     }
 
     /** Summe der Anteile, die an den Anforderungen und zur Versorgung der Personen noch fehlen, 0 = alles gedeckt. */
-    private double lacking(Mission m, List<Vehicle> there, List<Vehicle> more) {
-        return lacking(m, scene(m, there), more);
+    private double lacking(Mission m, long userId, List<Vehicle> there, List<Vehicle> more) {
+        return lacking(m, scene(m, there, userId), more);
     }
 
     /** Was sich beim Ausprobieren verschiedener Fahrzeuge nicht ändert und deshalb nur einmal gelesen wird. */
-    private record Scene(List<Vehicle> there, List<PersonRepository.Person> atScene, List<Vehicle> transported, List<Dropped> dropped) {
+    private record Scene(List<Vehicle> there, List<PersonRepository.Person> atScene, List<Vehicle> transported, List<Dropped> dropped,
+                         Set<String> byRoad) {
     }
 
-    private Scene scene(Mission m, List<Vehicle> there) {
+    private Scene scene(Mission m, List<Vehicle> there, long userId) {
         List<PersonRepository.Person> atScene = persons.atScene(m.id());
-        return new Scene(there, atScene, atScene.isEmpty() && there.isEmpty() ? List.of() : vehicles.transportedFrom(m.id()), containers.ofMission(m.id()));
+        return new Scene(there, atScene, atScene.isEmpty() && there.isEmpty() ? List.of() : vehicles.transportedFrom(m.id()), containers.ofMission(m.id()), byRoad(userId, atScene));
     }
 
     private double lacking(Mission m, Scene scene, List<Vehicle> more) {
@@ -1918,7 +1916,19 @@ public class MissionService {
         List<Vehicle> here = join(scene.there, more);
         return status(m.requirements().size(), PersonCare.withNeeds(m.requirements(), needs), needs, scene.atScene, here, scene.transported,
                 standing(scene.dropped, here)).stream()
-                .filter(s -> s.missing() > 0).mapToDouble(s -> (double) s.missing() / Math.max(1, s.required())).sum();
+                .filter(s -> s.missing() > 0).mapToDouble(s -> (double) s.missing() / Math.max(1, s.required())).sum() + stranded(scene.byRoad, here);
+    }
+
+    /** Fahrzeugfunktionen, ohne die Patienten hier nicht wegkommen, weil kein Krankenhaus einen Landeplatz hat. */
+    private Set<String> byRoad(long userId, List<PersonRepository.Person> atScene) {
+        List<PersonRepository.Person> leaving = atScene.stream().filter(p -> p.kind() == PersonRepository.Kind.PATIENT && p.needsTransport()).toList();
+        return leaving.isEmpty() || care.places(userId, leaving.get(0)).stream().anyMatch(buildings::canLand) ? Set.of()
+                : leaving.stream().map(PersonRepository.Person::role).collect(Collectors.toSet());
+    }
+
+    /** Ein Hubschrauber versorgt den Patienten zwar, bliebe aber mit ihm stehen. Er braucht dann ein Fahrzeug, das ihn auf der Straße ablöst. */
+    private long stranded(Set<String> byRoad, List<Vehicle> here) {
+        return byRoad.stream().filter(role -> here.stream().map(catalog::typeOf).noneMatch(t -> !t.isAirborne() && t.hasRole(role))).count();
     }
 
     void changed(Mission mission) {

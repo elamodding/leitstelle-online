@@ -888,6 +888,7 @@ class BlueprintTest extends IntegrationTest {
     void readsHelicoptersAndTheMedicalTaskForce() {
         JsonNode base = read("Luftrettungszentrum Musterstadt\nRTH Christoph 99\nITH Christoph Muster\nITH mit Winde\nRTH mit Winde\nIntensivtransporthubschrauber");
         assertThat(base.get("type").asText()).isEqualTo("luftrettungsstation");
+        assertThat(base.get("name").asText()).isEqualTo("Luftrettungszentrum Musterstadt");
         assertThat(base.get("lines").findValuesAsText("key")).containsExactly("rth", "ith", "ith-winde", "rth-winde", "ith");
         JsonNode local = read("DRK Ortsverein Musterstadt\nMTW\nMTF\nMTW MTF\nMTW (MTF)\nMTF-MTW\nMannschaftstransportwagen Medizinische Task Force\nKTW Typ B MTF\nKdoW MTF\nKdoW");
         assertThat(local.get("type").asText()).isEqualTo("seg-standort");

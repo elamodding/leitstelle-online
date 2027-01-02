@@ -108,7 +108,7 @@ class PersonCare {
         Set<String> roles = fleetRoles(userId, counts);
         List<Building> places = buildings.usableBy(userId);
         // Ein ITH ohne Landeplatz brächte niemanden ins Krankenhaus, und ohne ITW löst ihn auch keiner ab.
-        if (roles.contains(INTENSIVE_ROLE) && places.stream().noneMatch(buildings::canLand)
+        if (roles.contains(INTENSIVE_ROLE) && places.stream().anyMatch(b -> b.beds() > 0) && places.stream().noneMatch(buildings::canLand)
                 && staffed(userId, counts).stream().noneMatch(v -> hasRole(v, INTENSIVE_ROLE) && !type(v).isAirborne())) {
             roles.remove(INTENSIVE_ROLE);
         }
