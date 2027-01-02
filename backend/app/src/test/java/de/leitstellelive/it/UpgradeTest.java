@@ -197,16 +197,17 @@ class UpgradeTest extends StaffFixtures {
             old.sql("UPDATE vehicle_types SET required_trainings_json = '[]' WHERE key = 'rtw'").update();
             old.sql("INSERT INTO users (name, email, password_hash) VALUES ('x', 'x@example.org', 'x')").update();
             old.sql("INSERT INTO buildings (user_id, type_id, name, geom) SELECT u.id, t.id, n, ST_SetSRID(ST_MakePoint(11, 50), 4326)::geography "
-                    + "FROM users u, building_types t, unnest(ARRAY['voll', 'lehrgang', 'verliehen', 'ausleihe']) n WHERE t.key = 'rettungswache'").update();
+                    + "FROM users u, building_types t, unnest(ARRAY['voll', 'lehrgang', 'verliehen', 'ausleihe', 'ehrenamt']) n WHERE t.key = 'rettungswache'").update();
             old.sql("INSERT INTO vehicles (user_id, building_id, type_id, callsign, crew, status, geom) SELECT b.user_id, b.id, t.id, b.name, 2, 2, b.geom "
                     + "FROM buildings b, vehicle_types t WHERE b.name <> 'verliehen' AND t.key = 'rtw'").update();
             old.sql("INSERT INTO vehicle_loans (vehicle_id, owner_id, home_id, borrower_id, ends_at) SELECT v.id, v.user_id, h.id, v.user_id, now() "
                     + "FROM vehicles v, buildings h WHERE v.callsign = 'ausleihe' AND h.name = 'verliehen'").update();
-            old.sql("INSERT INTO personnel (user_id, building_id, name, vehicle_id) SELECT b.user_id, b.id, b.name || i, CASE WHEN i < 3 THEN v.id END "
+            old.sql("INSERT INTO personnel (user_id, building_id, name, vehicle_id) SELECT b.user_id, b.id, b.name || i, CASE WHEN i < 3 AND b.name <> 'ehrenamt' THEN v.id END "
                     + "FROM buildings b LEFT JOIN vehicles v ON v.building_id = b.id, generate_series(1, 4) i").update();
             old.sql("INSERT INTO courses (user_id, building_id, training_id, ends_at) SELECT b.user_id, b.id, t.id, now() FROM buildings b, trainings t "
                     + "WHERE b.name = 'lehrgang' AND t.key = 'notfallsanitaeter'").update();
-            old.sql("UPDATE personnel SET course_id = (SELECT id FROM courses) WHERE name IN ('lehrgang3', 'lehrgang4')").update();
+            old.sql("UPDATE personnel SET course_id = (SELECT id FROM courses) WHERE name IN ('lehrgang3', 'lehrgang4', 'ehrenamt1', 'ehrenamt2', 'ehrenamt3')").update();
+            old.sql("UPDATE buildings SET volunteer = true WHERE name = 'ehrenamt'").update();
             // Zwei eigene RTW ohne feste Besatzung, der dritte ist verliehen.
             old.sql("INSERT INTO vehicles (user_id, building_id, type_id, callsign, crew, status, geom) SELECT b.user_id, b.id, t.id, 'weit', 2, 2, b.geom "
                     + "FROM buildings b, vehicle_types t, generate_series(1, 2) WHERE b.name = 'verliehen' AND t.key = 'rtw'").update();
@@ -216,10 +217,10 @@ class UpgradeTest extends StaffFixtures {
             assertThat(old.sql("SELECT regexp_replace(name, '\\d', '') || ' ' || count(*) FROM personnel WHERE trainings_json = '[\"notfallsanitaeter\"]' "
                     + "GROUP BY regexp_replace(name, '\\d', '')").query(String.class).list())
                     .as("je RTW einer, mindestens zwei, der verliehene zählt mit, der laufende Lehrgang auch")
-                    .containsExactlyInAnyOrder("voll 2", "lehrgang 1", "verliehen 3", "ausleihe 2");
+                    .containsExactlyInAnyOrder("voll 2", "lehrgang 1", "verliehen 3", "ausleihe 2", "ehrenamt 1");
             assertThat(old.sql("SELECT count(*) FROM personnel WHERE course_id IS NOT NULL AND trainings_json <> '[]'").query(Long.class).single()).isZero();
             assertThat(old.sql("SELECT count(*) FROM vehicles WHERE callsign <> 'weit' AND (crew_trainings_json ->> 'notfallsanitaeter')::int > 0")
-                    .query(Long.class).single()).isEqualTo(3);
+                    .query(Long.class).single()).as("auch der RTW der ehrenamtlichen Wache, deren Leute gerade im Lehrgang sitzen").isEqualTo(4);
             assertThat(old.sql("SELECT required_trainings_json ->> 0 FROM vehicle_types WHERE key = 'rtw'").query(String.class).single())
                     .contains("notfallsanitaeter");
         } finally {

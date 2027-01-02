@@ -917,8 +917,9 @@ Ausrücken, bleibt alles unverändert: 409.
 
 ### POST /api/v1/buildings/{id}/crew/auto
 
-Besetzt alle Fahrzeuge der eigenen Wache, denen jemand fehlt, die Reserve zuletzt. Erst bekommt jedes seine Mindestbesatzung,
-dann füllen die übrigen Leute auf. Ohne Anfragekörper, Antwort
+Besetzt alle Fahrzeuge der eigenen Wache, denen jemand fehlt. Erst bekommt jedes seine Mindestbesatzung, dann füllen die übrigen
+Leute diese Fahrzeuge auf, die Reserve jeweils nach den anderen. Nach Dienstschluss und in der Werkstatt kommen sie ganz zuletzt
+und bekommen nur freie Leute. Wer schon ausreichend besetzt ist, bekommt niemanden dazu und verliert niemanden ersatzlos. Ohne Anfragekörper, Antwort
 `{ "crewed": 2, "open": [17] }`: so viele sind jetzt ausreichend besetzt, `open` sind die Fahrzeuge, für die freie Kräfte oder
 Ausbildungen fehlen. Fahrzeuge unterwegs und außer Dienst bleiben unverändert. Ehrenamtliche Wache: 409.
 

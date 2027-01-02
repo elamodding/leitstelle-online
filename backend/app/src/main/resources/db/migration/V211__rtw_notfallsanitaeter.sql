@@ -33,7 +33,7 @@ WHERE id IN (SELECT id FROM chosen) AND NOT trainings_json ? 'notfallsanitaeter'
 
 -- So viele wie Rettungswagen, auch wenn einer gerade keine eigene Besatzung hat oder verliehen ist, und mindestens so viele wie in
 -- einer neuen Wache.
--- Bei Freiwilligen kommt nur ein Teil der Leute, deshalb dort mehrere je Wagen.
+-- Bei Freiwilligen kommt nur ein Teil der Leute, deshalb dort mehrere je Wagen, und so viele wie Wagen müssen jetzt schon da sein.
 WITH ambulances AS (
     SELECT b.id, b.volunteer, count(t.id) + (SELECT count(*) FROM vehicle_loans l JOIN vehicles v ON v.id = l.vehicle_id
                JOIN vehicle_types t ON t.id = v.type_id AND t.key = 'rtw' WHERE l.home_id = b.id AND v.building_id <> b.id) AS count,
@@ -45,9 +45,11 @@ WITH ambulances AS (
 learning AS (
     SELECT p.id FROM personnel p JOIN courses c ON c.id = p.course_id JOIN trainings n ON n.id = c.training_id AND n.key = 'notfallsanitaeter'),
 wanted AS (
-    SELECT a.id, greatest(a.least, CASE WHEN a.volunteer AND a.count > 0 THEN 2 * a.count + 1 ELSE a.count END)
+    SELECT a.id, greatest(greatest(a.least, CASE WHEN a.volunteer AND a.count > 0 THEN 2 * a.count + 1 ELSE a.count END)
         - (SELECT count(*) FROM personnel p WHERE p.building_id = a.id
-            AND (p.trainings_json ? 'notfallsanitaeter' OR p.id IN (SELECT id FROM learning))) AS missing
+            AND (p.trainings_json ? 'notfallsanitaeter' OR p.id IN (SELECT id FROM learning))),
+        CASE WHEN a.volunteer THEN a.count - (SELECT count(*) FROM personnel p WHERE p.building_id = a.id
+            AND p.trainings_json ? 'notfallsanitaeter' AND p.course_id IS NULL AND p.trip_vehicle_id IS NULL) ELSE 0 END) AS missing
     FROM ambulances a WHERE a.least + a.count > 0),
 ranked AS (
     SELECT p.id, w.missing, row_number() OVER (PARTITION BY p.building_id ORDER BY p.vehicle_id IS NOT NULL,

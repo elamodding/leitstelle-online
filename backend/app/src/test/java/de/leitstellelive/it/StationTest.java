@@ -9,6 +9,7 @@ import de.leitstellelive.routing.RoutingClient;
 import de.leitstellelive.staff.SalaryService;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -726,12 +727,12 @@ class StationTest extends StaffFixtures {
         assertThat(result.get("crewed").asInt()).isEqualTo(2);
         assertThat(result.get("open")).hasSize(1);
         assertThat(result.get("open").get(0).asLong()).isEqualTo(spare);
-        assertThat(List.of(crew(first), crew(second), crew(spare), crew(off))).containsExactly(7, 6, 0, 0);
+        assertThat(List.of(crew(first), crew(second), crew(spare), crew(off))).containsExactly(6, 6, 1, 0);
         people(player, station, 11);
         JsonNode rest = player.post("/api/v1/buildings/" + station + "/crew/auto", Map.of()).body();
         assertThat(rest.get("crewed").asInt()).isOne();
         assertThat(rest.get("open")).isEmpty();
-        assertThat(List.of(crew(first), crew(second), crew(spare), crew(off))).containsExactly(7, 6, 9, 0);
+        assertThat(List.of(crew(first), crew(second), crew(spare), crew(off))).containsExactly(6, 6, 9, 0);
 
         long volunteers = volunteers(player, "lf-20");
         assertThat(player.post("/api/v1/buildings/" + volunteers + "/crew/auto", Map.of()).status()).isEqualTo(409);
@@ -757,6 +758,55 @@ class StationTest extends StaffFixtures {
         people(player, station, 2);
         assertThat(player.post("/api/v1/buildings/" + station + "/crew/auto", Map.of()).body().get("open")).isEmpty();
         assertThat(List.of(crew(transport), crew(second), status(second))).containsExactly(2, 2, 2);
+    }
+
+    /** Der Knopf nimmt keinem Fahrzeug jemanden weg, ohne dass dort wieder jemand sitzt, und zuerst sind die an der Reihe, die ausrücken können. */
+    @Test
+    void theButtonLeavesNoOtherVehicleShort() {
+        Client player = player();
+        long station = build(player, "rettungswache", "rtw", false).body().get("id").asLong();
+        db.sql("UPDATE buildings SET bonus_slots = 5 WHERE id = :id").param("id", station).update();
+        db.sql("UPDATE users SET credits = 1000000 WHERE id = :id").param("id", player.id).update();
+        long ambulance = only(station);
+        long transport = player.buy(station, "ktw").body().get("id").asLong();
+        String paramedic = "UPDATE personnel SET trainings_json = CASE WHEN id = (SELECT min(id) FROM personnel WHERE vehicle_id = :on) "
+                + "THEN '[\"notfallsanitaeter\"]'::jsonb ELSE '[]' END WHERE building_id = :id";
+        // Der RTW hat zwei Leute, aber der einzige Notfallsanitäter sitzt auf dem Krankentransportwagen: Die beiden tauschen.
+        db.sql(paramedic).param("on", transport).param("id", station).update();
+        db.sql("UPDATE vehicles SET status = 6, crew_trainings_json = '{}' WHERE id = :id").param("id", ambulance).update();
+        JsonNode swapped = player.post("/api/v1/buildings/" + station + "/crew/auto", Map.of()).body();
+        assertThat(swapped.get("crewed").asInt()).isOne();
+        assertThat(swapped.get("open")).isEmpty();
+        assertThat(List.of(crew(ambulance), status(ambulance), crew(transport), status(transport))).containsExactly(2, 2, 2, 2);
+
+        // Nach Dienstschluss fährt der RTW nicht. Dann bleibt der Notfallsanitäter, wo er ist.
+        db.sql(paramedic).param("on", transport).param("id", station).update();
+        db.sql("UPDATE personnel SET vehicle_id = NULL WHERE vehicle_id = :id").param("id", ambulance).update();
+        db.sql("UPDATE vehicles SET status = 6, crew = 0, crew_trainings_json = '{}', duty_json = :duty::jsonb WHERE id = :id")
+                .param("duty", "{\"days\": [{\"day\": " + LocalDate.now().plusDays(3).getDayOfWeek().getValue() + ", \"from\": \"06:00\", \"to\": \"07:00\"}]}").param("id", ambulance).update();
+        long first = value("SELECT min(id) FROM personnel WHERE vehicle_id = :id", transport, Long.class);
+        player.post("/api/v1/buildings/" + station + "/crew/auto", Map.of());
+        assertThat(value("SELECT vehicle_id FROM personnel WHERE id = :id", first, Long.class)).isEqualTo(transport);
+
+        // Zwei Löschfahrzeuge mit Mindestbesatzung geben ihre Fachleute nicht für ein drittes Fahrzeug her.
+        long fire = build(player, "feuerwache", "lf-20", false).body().get("id").asLong();
+        db.sql("UPDATE buildings SET bonus_slots = 5 WHERE id = :id").param("id", fire).update();
+        long one = only(fire);
+        long two = player.buy(fire, "lf-20").body().get("id").asLong();
+        db.sql("DELETE FROM personnel WHERE building_id = :id").param("id", fire).update();
+        people(player, fire, 12);
+        db.sql("UPDATE personnel p SET vehicle_id = CASE WHEN n.place <= 6 THEN :one::bigint ELSE :two::bigint END, trainings_json = CASE WHEN n.place IN (1, 7) "
+                + "THEN '[\"gefahrgut\"]'::jsonb ELSE '[]' END FROM (SELECT id, row_number() OVER (ORDER BY id) AS place FROM personnel WHERE building_id = :id) n "
+                + "WHERE n.id = p.id").param("one", one).param("two", two).param("id", fire).update();
+        db.sql("UPDATE vehicles SET crew = 6, crew_trainings_json = '{\"gefahrgut\": 1}', status = 2 WHERE building_id = :id").param("id", fire).update();
+        long hazmat = db.sql("INSERT INTO vehicles (user_id, building_id, type_id, callsign, crew, status, geom) SELECT b.user_id, b.id, t.id, 'GW-G', 0, 6, b.geom "
+                + "FROM buildings b, vehicle_types t WHERE b.id = :id AND t.key = 'gw-gefahrgut' RETURNING id").param("id", fire).query(Long.class).single();
+        JsonNode kept = player.post("/api/v1/buildings/" + fire + "/crew/auto", Map.of()).body();
+        assertThat(kept.get("open").get(0).asLong()).isEqualTo(hazmat);
+        assertThat(List.of(crew(one), crew(two), crew(hazmat))).containsExactly(6, 6, 0);
+        people(player, fire, 2);
+        assertThat(player.post("/api/v1/buildings/" + fire + "/crew/auto", Map.of()).body().get("open")).isEmpty();
+        assertThat(List.of(crew(one), crew(two), crew(hazmat))).containsExactly(6, 6, 2);
     }
 
     private void people(Client player, long station, int count) {

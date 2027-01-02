@@ -128,7 +128,7 @@ public class PersonnelService implements ApplicationRunner {
             return;
         }
         // Erst die Fahrzeuge, dann die Leute sperren, wie bei der Rückkehr eines Fahrzeugs.
-        vehicles.ofBuilding(buildingId).stream().map(Vehicle::id).sorted().forEach(vehicles::lock);
+        chosen.stream().map(Member::vehicleId).filter(Objects::nonNull).distinct().sorted().forEach(vehicles::lock);
         personnel.addTraining(chosen.stream().map(Member::id).toList(), training);
         chosen.stream().map(Member::vehicleId).filter(Objects::nonNull).distinct().sorted().forEach(this::refresh);
         refreshVolunteers(buildingId);
@@ -413,7 +413,7 @@ public class PersonnelService implements ApplicationRunner {
         lockVehicle(userId, vehicleId);
         Vehicle vehicle = vehicles.find(vehicleId).orElseThrow();
         requireProfessional(vehicle);
-        fill(vehicle, false);
+        fill(vehicle, Crew.FULL);
         Vehicle after = changed(vehicle);
         VehicleType type = catalog.vehicleType(vehicle.typeId(), vehicle.drone());
         if (!type.canRespond(after.crew(), after.trainings()) && !DoctorPickup.ready(after, type, after.crew(), after.trainings())) {
@@ -432,8 +432,9 @@ public class PersonnelService implements ApplicationRunner {
     }
 
     /**
-     * Besetzt alle Fahrzeuge der Wache, denen jemand fehlt, die Reserve zuletzt. Erst bekommt jedes seine Mindestbesatzung, dann füllen
-     * die übrigen Leute auf. Unterwegs und außer Dienst bleibt alles, wie es ist.
+     * Besetzt alle Fahrzeuge der Wache, denen jemand fehlt. Erst bekommt jedes seine Mindestbesatzung, dann füllen die übrigen Leute
+     * sie auf, die Reserve jeweils nach den anderen und ganz zuletzt, was gerade nicht ausrücken kann. Keinem Fahrzeug fehlt danach
+     * mehr als vorher. Unterwegs und außer Dienst bleibt alles, wie es ist.
      */
     @Transactional
     public Crewing crewAll(long userId, long buildingId) {
@@ -441,13 +442,12 @@ public class PersonnelService implements ApplicationRunner {
         if (volunteers.isVolunteer(buildingId)) {
             throw ApiException.conflict("Bei Ehrenamtlichen entscheidet sich erst beim Alarm, wer mitfährt.");
         }
+        // Alle gleich und in fester Reihenfolge sperren, damit sich nichts gegenseitig blockiert.
+        vehicles.ofBuilding(buildingId).stream().filter(Vehicle::atStation).map(Vehicle::id).sorted().forEach(vehicles::lock);
         List<Vehicle> waiting = open(buildingId);
-        for (boolean reserve : List.of(false, true)) {
-            List<Long> group = waiting.stream().filter(v -> v.reserve() == reserve).map(Vehicle::id).toList();
-            group.forEach(id -> crew(id, true));
-            if (personnel.ofBuilding(buildingId).stream().anyMatch(m -> m.vehicleId() == null && !m.isAway())) {
-                group.forEach(id -> crew(id, false));
-            }
+        waiting.forEach(v -> crew(v.id(), Crew.LEAST));
+        if (personnel.ofBuilding(buildingId).stream().anyMatch(m -> m.vehicleId() == null && !m.isAway())) {
+            waiting.forEach(v -> crew(v.id(), Crew.REST));
         }
         List<Long> open = open(buildingId).stream().map(Vehicle::id).toList();
         if (!waiting.isEmpty()) {
@@ -456,10 +456,15 @@ public class PersonnelService implements ApplicationRunner {
         return new Crewing((int) waiting.stream().filter(v -> !open.contains(v.id())).count(), open);
     }
 
-    /** Fahrzeuge auf der Wache, denen jemand fehlt, die Reserve zuletzt. */
+    /** Fahrzeuge auf der Wache, denen jemand fehlt, die Reserve nach den anderen und zuletzt, was gerade nicht ausrücken kann. */
     private List<Vehicle> open(long buildingId) {
         return vehicles.ofBuilding(buildingId).stream().filter(v -> v.atStation() && !v.outOfService() && !ready(v))
-                .sorted(Comparator.comparing(Vehicle::reserve).thenComparing(Vehicle::id)).toList();
+                .sorted(Comparator.comparing(PersonnelService::isIdle).thenComparing(Vehicle::reserve).thenComparing(Vehicle::id)).toList();
+    }
+
+    /** Nach Dienstschluss oder in der Werkstatt rückt es auch voll besetzt nicht aus. */
+    private static boolean isIdle(Vehicle vehicle) {
+        return vehicle.offDuty() || vehicle.serviced();
     }
 
     /** Reicht die Besatzung zum Ausrücken und für die Mindeststärke? */
@@ -478,13 +483,22 @@ public class PersonnelService implements ApplicationRunner {
 
     /** Besetzt ein Fahrzeug auf der Wache, soweit möglich. Das Gebäude ist bereits gesperrt. */
     public void crewNew(long vehicleId) {
-        crew(vehicleId, false);
+        crew(vehicleId, Crew.FULL);
     }
 
-    private void crew(long vehicleId, boolean lean) {
+    private enum Crew {
+        /** Bis zur Höchstbesatzung, Fachkräfte kommen auch von anderen Fahrzeugen. */
+        FULL,
+        /** Nur bis zur Mindestbesatzung, damit die Leute für weitere Fahrzeuge reichen. Keinem anderen fehlt danach jemand. */
+        LEAST,
+        /** Mit freien Leuten bis zur Höchstbesatzung. */
+        REST
+    }
+
+    private void crew(long vehicleId, Crew goal) {
         Vehicle vehicle = vehicles.lock(vehicleId).orElseThrow();
         if (vehicle.atStation() && !volunteers.isVolunteer(vehicle.buildingId())) {
-            fill(vehicle, lean);
+            fill(vehicle, goal);
         }
         refresh(vehicleId);
     }
@@ -519,7 +533,7 @@ public class PersonnelService implements ApplicationRunner {
         vehicles.setDoctorPickup(vehicleId, pickup);
         Vehicle after = changed(vehicle);
         if (after.status() == 6 && !after.outOfService() && !volunteers.isVolunteer(vehicle.buildingId())) {
-            fill(after, false);
+            fill(after, Crew.FULL);
             after = changed(after);
         }
         return after;
@@ -537,7 +551,7 @@ public class PersonnelService implements ApplicationRunner {
         VehicleType type = catalog.vehicleType(vehicle.typeId(), drone);
         // Mehr Plätze füllen freie Kräfte. Mit Drohne bleibt die Einteilung stehen, wenn sie dafür reicht.
         if (!volunteers.isVolunteer(vehicle.buildingId()) && (!drone || !type.canRespond(after.crew(), after.trainings()))) {
-            fill(after, false);
+            fill(after, Crew.FULL);
             after = changed(after);
         }
         events.publishEvent(new VehicleChanged(userId, vehicleId));
@@ -599,10 +613,8 @@ public class PersonnelService implements ApplicationRunner {
      * der Wache, das sie nicht braucht, und freie Kräfte rücken dort nach. Teilnehmer von Lehrgängen geben ihren Platz ab, wenn
      * er gebraucht wird. Reicht es nicht zum Ausrücken, bleibt alles beim Alten.
      * Gebäude und Fahrzeug müssen gesperrt sein. Andere Fahrzeuge zählen nur, wenn gerade niemand mit ihnen arbeitet.
-     *
-     * @param lean nur bis zur Mindestbesatzung, damit die Leute für weitere Fahrzeuge reichen
      */
-    private void fill(Vehicle vehicle, boolean lean) {
+    private void fill(Vehicle vehicle, Crew goal) {
         VehicleType type = catalog.vehicleType(vehicle.typeId(), vehicle.drone());
         List<Vehicle> others = vehicles.ofBuilding(vehicle.buildingId()).stream().filter(v -> v.id() != vehicle.id() && v.atStation())
                 .flatMap(v -> vehicles.tryLock(v.id()).stream()).filter(Vehicle::atStation).toList();
@@ -620,30 +632,32 @@ public class PersonnelService implements ApplicationRunner {
         int seats = type.maxCrew() - (pickup ? 1 : 0);
         List<TrainingNeed> needs = catalog.trainingNeeds(vehicle.typeId(), vehicle.drone(), vehicle.equipment());
         int least = Math.min(type.minCrew(), seats);
-        int room = lean ? Math.min(seats, Math.max(Math.max(least, assigned.size()), needs.stream().mapToInt(TrainingNeed::count).sum())) : seats;
+        int room = goal == Crew.LEAST ? Math.min(seats, Math.max(Math.max(least, assigned.size()), needs.stream().mapToInt(TrainingNeed::count).sum())) : seats;
         // Außer Dienst und nach Dienstschluss behält ein Fahrzeug seine Leute, und für die Reserve gibt keines der anderen jemanden ab.
-        List<Vehicle> donors = others.stream().filter(v -> !v.outOfService() && !v.offDuty() && (v.reserve() || !vehicle.reserve())).toList();
+        // Wer gerade gar nicht ausrücken kann, bekommt nur freie Leute.
+        List<Vehicle> donors = goal == Crew.REST || isIdle(vehicle) ? List.of() : others.stream().filter(v -> !v.outOfService() && !v.offDuty() && (v.reserve() || !vehicle.reserve())).toList();
         Map<Long, Integer> moved = new HashMap<>();
         for (TrainingNeed listed : needs) {
             TrainingNeed need = pickup && listed.key().equals(DoctorPickup.DOCTOR) ? new TrainingNeed(DoctorPickup.PARAMEDIC, 1) : listed;
             take(pool, crew, need, seats);
             if (type.requiredTrainings().contains(listed) && Specialists.isRare(need)) {
                 long missing = need.count() - crew.stream().filter(m -> m.trainings().contains(need.key())).count();
-                // Wird dieses Fahrzeug trotzdem nicht voll, bleibt beim anderen die Mindestbesatzung sitzen.
-                boolean full = pool.size() + missing >= least;
-                int successors = (int) Math.max(0, pool.size() + missing - room);
+                // Unter die Mindestbesatzung fällt ein anderes nur, wenn dieses dadurch voll wird, und auf den Knopfdruck des Spielers
+                // nur, wenn dort jemand nachrückt.
+                int successors = goal == Crew.LEAST ? (int) Math.max(0, pool.size() + missing - room) : pool.size() + missing >= least ? Integer.MAX_VALUE : 0;
                 for (Vehicle other : donors) {
-                    List<Member> spare = spare(other, need, full ? Integer.MAX_VALUE : successors, staff.stream().filter(m -> Objects.equals(m.vehicleId(), other.id()) && !m.isAway()
+                    List<Member> spare = spare(other, need, successors, staff.stream().filter(m -> Objects.equals(m.vehicleId(), other.id()) && !m.isAway()
                             && !crew.contains(m)).toList());
                     int before = crew.size();
                     take(spare, crew, need, seats);
                     moved.merge(other.id(), crew.size() - before, Integer::sum);
+                    successors = Math.max(0, successors - (crew.size() - before));
                 }
             }
         }
         // Wen ein anderes Fahrzeug zum Ausrücken braucht, der bleibt frei, solange es ohne ihn geht.
         Set<Long> reserved = Specialists.reserve(free.stream().filter(m -> !crew.contains(m)).toList(), others.stream()
-                .filter(v -> v.status() == 6 && !v.serviced() && !v.outOfService()).flatMap(v -> catalog.vehicleType(v.typeId(), v.drone()).requiredTrainings().stream()).toList());
+                .filter(v -> v.status() == 6 && !isIdle(v) && !v.outOfService()).flatMap(v -> catalog.vehicleType(v.typeId(), v.drone()).requiredTrainings().stream()).toList());
         pool.stream().filter(m -> !crew.contains(m) && !reserved.contains(m.id())).limit(Math.max(0, room - crew.size())).toList()
                 .forEach(crew::add);
         pool.stream().filter(m -> !crew.contains(m)).limit(Math.max(0, least - crew.size())).toList().forEach(crew::add);
@@ -652,7 +666,10 @@ public class PersonnelService implements ApplicationRunner {
             assigned.stream().filter(Member::isAway).limit(seats - crew.size()).forEach(crew::add);
             personnel.assign(assigned.stream().map(Member::id).toList(), null);
             personnel.assign(crew.stream().map(Member::id).toList(), vehicle.id());
-            List<Long> left = new ArrayList<>(free.stream().filter(m -> !crew.contains(m) && !reserved.contains(m.id())).map(Member::id).toList());
+            // Nachrücken kann auch, wer hier gerade seinen Platz verloren hat.
+            List<Long> left = new ArrayList<>(Stream.concat(free.stream(), assigned.stream().filter(m -> !m.isAway()))
+                    .filter(m -> !crew.contains(m) && (goal == Crew.LEAST || !reserved.contains(m.id())))
+                    .sorted(Comparator.comparing(m -> reserved.contains(m.id()))).map(Member::id).toList());
             moved.forEach((id, count) -> {
                 List<Long> successors = List.copyOf(left.subList(0, Math.min(count, left.size())));
                 left.removeAll(successors);

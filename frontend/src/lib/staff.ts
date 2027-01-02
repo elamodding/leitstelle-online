@@ -19,7 +19,7 @@ export function crewProblem(crew: number, present: Record<string, number>, type:
     .filter((n) => (present[n.key] ?? 0) < n.count)
     .map((n) => `${n.count - (present[n.key] ?? 0)} ${trainingName(n.key, trainings)}`)
   if (missing.length) parts.push(`Fehlende Ausbildungen: ${missing.join(', ')}`)
-  if (pickup && crew >= type.maxCrew && !present[DOCTOR]) parts.push('Für den Notarzt muss ein Platz frei bleiben')
+  if (pickup && canPickUpDoctor(type) && crew >= type.maxCrew && !present[DOCTOR]) parts.push('Für den Notarzt muss ein Platz frei bleiben')
   return parts.join(' · ')
 }
 
