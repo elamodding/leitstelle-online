@@ -39,6 +39,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.function.Function;
+import java.util.stream.Collectors;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
@@ -500,8 +501,9 @@ public class ConstructionService implements JobHandler {
 
     /** Was eine fertige Erweiterung über ihren Eintrag am Gebäude hinaus mitbringt. */
     private void settle(Building building, Extension extension) {
-        if (extension.staff() > 0 && building.allianceId() == null) {
-            events.publishEvent(new StaffArrived(building.id(), extension.staff()));
+        if ((extension.staff() > 0 || !extension.trained().isEmpty()) && building.allianceId() == null) {
+            events.publishEvent(new StaffArrived(building.id(), extension.staff(),
+                    extension.trained().stream().collect(Collectors.toMap(Catalog.TrainingNeed::key, Catalog.TrainingNeed::count, Math::max))));
         }
         if (extension.specialization() != null) {
             // Die erste Spezialisierung gilt sofort, zwischen mehreren wählt der Spieler selbst.

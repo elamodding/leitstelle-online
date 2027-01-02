@@ -72,7 +72,7 @@ public class SalaryService implements JobHandler, ApplicationRunner {
     /** Mit einer Erweiterung kommt Personal, das es an diesem Gebäude vorher vielleicht nicht gab. */
     @EventListener
     void onStaff(StaffArrived event) {
-        buildings.find(event.buildingId()).filter(this::paid).ifPresent(b -> plan(b.userId()));
+        buildings.find(event.buildingId()).filter(b -> event.count() > 0 && paid(b)).ifPresent(b -> plan(b.userId()));
     }
 
     @Transactional

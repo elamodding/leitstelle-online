@@ -165,6 +165,7 @@ public class Catalog {
      * @param countsAs Schlüssel eines Gebäudetyps: Für dessen Einsätze zählt dieses Gebäude mit
      * @param specialization Schlüssel der Erweiterung, auf deren Einsätze sich die Wache damit beschränken kann
      * @param staff    so viele Personen fangen an, sobald die Erweiterung fertig ist
+     * @param trained  so viele Leute der Wache haben dann mindestens diese Ausbildung
      * @param teaches  Schlüssel eines Gebäudetyps: Die Schule bietet damit auch dessen Lehrgänge an
      * @param controlCenter Leitstelle in der Wache, mit allem, was auch ein eigenes Leitstellengebäude kann
      * @param extraRadius um so viele Meter liegen die Einsätze der Wache weiter weg
@@ -181,7 +182,7 @@ public class Catalog {
     public record Extension(String key, String name, long cost, int slots, int beds, int cells,
                             List<String> departments, int personnel, int classrooms, int minutes, List<String> requires,
                             int minBeds, int bonus, int perBuildings, List<String> unlocks,
-                            List<Bay> bays, int storage, String countsAs, String specialization, int staff, String teaches,
+                            List<Bay> bays, int storage, String countsAs, String specialization, int staff, List<TrainingNeed> trained, String teaches,
                             boolean controlCenter, int extraRadius, int extraMissions, boolean flexible, int refitPlaces, Care care,
                             Clinic clinic, Control control, String series, boolean atBuild, boolean helipad) {
         public Extension {
@@ -189,6 +190,7 @@ public class Catalog {
             departments = departments == null ? List.of() : departments;
             unlocks = unlocks == null ? List.of() : unlocks;
             bays = bays == null ? List.of() : bays;
+            trained = trained == null ? List.of() : trained;
         }
 
         /** Bringt sie Platz für Fahrzeuge? Den gibt es nur in eigenen Gebäuden, der Verbund hat keine Fahrzeuge. */

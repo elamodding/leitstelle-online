@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.151.0
+
+Auf jedem Rettungswagen sitzt jetzt ein Notfallsanitäter, und ein Knopf besetzt alle Fahrzeuge einer Wache auf einmal.
+
+Stand 2027-01-02.
+
+### Für Spieler
+
+- **RTW nur mit Notfallsanitäter:** Ein Rettungswagen rückt nur noch aus, wenn mindestens einer aus der Besatzung Notfallsanitäter ist, wie in echt. Den Lehrgang gibt es an der Rettungsdienstschule, an der Feuerwehrschule und am Ausbildungszentrum der Bundeswehr. Für GRTW und Schwerlast-RTW ändert sich nichts
+- **Deine vorhandenen RTW fahren weiter:** Wo noch keiner mitfuhr, hat einer aus der Besatzung den Lehrgang geschenkt bekommen. Auf ehrenamtlichen Wachen sind es mehrere, weil dort nicht immer alle kommen. Auch Wachen, die noch keinen RTW haben, aber einen kaufen können, bekommen schon welche
+- **Neue Wachen bringen sie mit:** Auf einer neuen Rettungswache sind zwei der vier Leute schon Notfallsanitäter, auf einem neuen Ortsverband des Rettungsdienstes drei. Baust du den Rettungsdienst an einer Feuerwache aus, haben danach mindestens drei Leute der Wache den Lehrgang, mit der Rettungswache am Krankenhaus zwei. Für weitere RTW bildest du selbst aus. Was fehlt, steht beim Fahrzeug und in der Wachenübersicht, dort startest du den Lehrgang auch gleich
+- **Alle Fahrzeuge besetzen:** Öffnest du eine Wache, steht über der Fahrzeugliste dieser Knopf, sobald mindestens einem Fahrzeug jemand fehlt. Ein Klick verteilt die freien Leute: Erst bekommt jedes Fahrzeug seine Mindestbesatzung, dann füllen die übrigen die freien Plätze. Wer die passende Ausbildung hat, kommt zuerst dorthin, wo sie gebraucht wird, und Reservefahrzeuge sind jeweils nach den anderen dran. Fahrzeuge nach Dienstschluss oder in der Werkstatt kommen ganz zuletzt und nehmen keinem anderen jemanden weg. Keinem Fahrzeug, das schon bereitsteht, fehlt danach jemand. Danach liest du, wie viele Fahrzeuge jetzt besetzt sind und für welche noch Leute oder Ausbildungen fehlen. Fahrzeuge unterwegs und außer Dienst bleiben, wie sie sind, und auf ehrenamtlichen Wachen entscheidet sich weiter erst beim Alarm, wer mitfährt
+
+### Für das Team
+
+- **Ausbildungen mit einer Erweiterung:** Im Admin-Bereich stellt ihr bei jedem Gebäudetyp ein, wie viele Leute der Wache einen Lehrgang bekommen, sobald eine Erweiterung fertig ist. Vorgegeben ist das beim Rettungsdienst der Feuerwache und bei der Rettungswache am Krankenhaus
+
 ## 0.150.0
 
 Unser Discord bekommt 250 weitere Emojis und 30 weitere Sticker, und der Bot schreibt seine Nachrichten jetzt mit den eigenen Emojis.

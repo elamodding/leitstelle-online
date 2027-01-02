@@ -75,6 +75,7 @@ export interface ExtensionData {
   control?: Partial<ControlGear>
   specialization?: string
   staff?: number
+  trained?: { key: string; count?: number }[]
 }
 
 export interface BuildingData extends ContentData {

@@ -19,7 +19,7 @@ export function crewProblem(crew: number, present: Record<string, number>, type:
     .filter((n) => (present[n.key] ?? 0) < n.count)
     .map((n) => `${n.count - (present[n.key] ?? 0)} ${trainingName(n.key, trainings)}`)
   if (missing.length) parts.push(`Fehlende Ausbildungen: ${missing.join(', ')}`)
-  if (pickup && crew >= type.maxCrew && !present[DOCTOR]) parts.push('Für den Notarzt muss ein Platz frei bleiben')
+  if (pickup && canPickUpDoctor(type) && crew >= type.maxCrew && !present[DOCTOR]) parts.push('Für den Notarzt muss ein Platz frei bleiben')
   return parts.join(' · ')
 }
 
@@ -33,6 +33,10 @@ export const canPickUpDoctor = (type: VehicleType) => !type.capabilities.air && 
 /** Rückt mit weniger Leuten aus als vorgesehen. Bei Einsätzen fehlen sie dann. */
 export const understaffed = (crew: number, type: VehicleType) =>
   crew > 0 && crew < type.minCrew ? `Unterbesetzt: ${crew} statt mindestens ${type.minCrew} Kräfte` : ''
+
+/** Fehlt zum Ausrücken oder für die Mindeststärke noch jemand? Der Platz eines Notarztes, der unterwegs zusteigt, bleibt leer. */
+export const lacksCrew = (vehicle: Vehicle, type: VehicleType | undefined, trainings: Training[]) =>
+  !!type && (vehicle.crew < type.minCrew - (vehicle.doctorPickup && canPickUpDoctor(type) && !vehicle.trainings[DOCTOR] ? 1 : 0) || !!crewProblem(vehicle.crew, vehicle.trainings, type, trainings, vehicle.doctorPickup))
 
 /** Ausbildung zum Atemschutzgeräteträger. */
 export const BREATHING = 'agt'

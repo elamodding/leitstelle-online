@@ -7,6 +7,7 @@ import { api } from '@/lib/api'
 import { blocked, blocks, isUnfinished, missionRadius, offered, PARALLEL_WORKS, progress, remaining, together, type ExtensionBlock, type ExtensionState as State } from '@/lib/construction'
 import { formatDuration, formatNumber, formatSpan } from '@/lib/format'
 import { nameList } from '@/lib/shop'
+import { trainingName } from '@/lib/staff'
 import type { Building, BuildingExtension, BuildingType } from '@/lib/types'
 import ExpansionStages from './ExpansionStages.vue'
 import UiIcon from './UiIcon.vue'
@@ -31,6 +32,7 @@ const gains = (e: BuildingExtension) => [
   ...e.bays.map((b) => `+${b.count} ${b.count === 1 ? 'Platz' : 'Plätze'} für ${names(b.types, 3)}`),
   e.storage && count(e.storage, 'Lagerplatz', 'Lagerplätze'), e.beds && count(e.beds, 'Bett', 'Betten'), e.cells && count(e.cells, 'Zelle', 'Zellen'),
   e.personnel && count(e.personnel, 'Personalplatz', 'Personalplätze'), e.staff && `${e.staff} ${e.staff === 1 ? 'Kraft fängt' : 'Kräfte fangen'} gleich an`,
+  ...e.trained.map((n) => `${n.count} × ${trainingName(n.key, game.trainings)}`),
   e.classrooms && count(e.classrooms, 'Lehrsaal', 'Lehrsäle'), e.extraRadius && `+${formatNumber(e.extraRadius / 1000)} km Einsatzradius`,
   e.extraMissions && count(e.extraMissions, 'Einsatz zugleich', 'Einsätze zugleich'), e.bonus && `+${e.bonus} % Vergütung für ihre Patienten`,
   ...clinicGains(e.clinic), ...controlGains(e.control),

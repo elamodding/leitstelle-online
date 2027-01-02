@@ -437,6 +437,7 @@ export const api = {
   duties: (buildingId: number) => request<Duty[]>('GET', `/api/v1/buildings/${buildingId}/duties`),
   watch: (id: number) => request<Watch[]>('GET', `/api/v1/buildings/${id}/watch`),
   setCrew: (vehicleId: number, ids: number[]) => request<Vehicle>('PUT', `/api/v1/vehicles/${vehicleId}/crew`, { ids }),
+  crewStation: (buildingId: number) => request<{ crewed: number; open: number[] }>('POST', `/api/v1/buildings/${buildingId}/crew/auto`),
   autoCrew: (vehicleId: number) => request<Vehicle>('POST', `/api/v1/vehicles/${vehicleId}/crew/auto`),
   /** Ohne Dienstzeit rund um die Uhr. Antwort: alle geänderten Fahrzeuge. */
   setDuty: (vehicleId: number, duty: DutyHours | undefined, scope: DutyScope) =>

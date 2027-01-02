@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { allGaps, orderStations, stationNeeds, type StaffingData } from '@/lib/staffing'
+import { lacksCrew } from '@/lib/staff'
 import type { Building, BuildingType, Member, Training, Vehicle, VehicleType } from '@/lib/types'
 
 const station = (id: number, more: Partial<Building> = {}) => ({ id, name: `Wache ${id}`, typeId: 1, slots: 4, personnelCapacity: 20, volunteer: false, ...more }) as Building
@@ -13,6 +14,17 @@ const data = (buildings: Building[], vehicles: Vehicle[], members: Member[]): St
   buildings, members, vehiclesOf: (id) => vehicles.filter((v) => v.buildingId === id), minBreathing: 4,
   buildingType: () => ({ org: 'fire' }) as BuildingType, vehicleType: (id) => [engine, crane, trailer].find((t) => t.id === id),
   trainings: [{ key: 'kran', name: 'Kranführer' }, { key: 'agt', name: 'Atemschutz' }] as Training[],
+})
+
+describe('Besatzung', () => {
+  it('lässt beim Abholen des Notarztes dessen Platz frei', () => {
+    const nef = { minCrew: 2, maxCrew: 2, requiredTrainings: [{ key: 'notarzt', count: 1 }], capabilities: {} } as unknown as VehicleType
+    const car = (crew: number, doctorPickup: boolean, trainings: Record<string, number>) => vehicle(1, 1, 9, { crew, doctorPickup, trainings })
+    expect(lacksCrew(car(1, true, { notfallsanitaeter: 1 }), nef, [])).toBe(false)
+    expect(lacksCrew(car(1, false, { notarzt: 1 }), nef, [])).toBe(true)
+    expect(lacksCrew(car(1, true, { notarzt: 1 }), nef, [])).toBe(true)
+    expect(lacksCrew(car(2, false, { notarzt: 1 }), nef, [])).toBe(false)
+  })
 })
 
 describe('Wachenübersicht', () => {

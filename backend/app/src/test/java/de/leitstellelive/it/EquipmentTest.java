@@ -685,6 +685,7 @@ class EquipmentTest extends StaffFixtures {
         assertThat(player.buy(station, "rtw").status()).isEqualTo(409);
         assertThat(generator.possible(player.id)).noneMatch(t -> t.org().equals("ems"));
         built(station, "rettungsdienst");
+        db.sql("UPDATE personnel SET trainings_json = trainings_json || '\"notfallsanitaeter\"' WHERE building_id = :id").param("id", station).update();
         bought(player, station, "rtw");
         assertThat(generator.possible(player.id)).anyMatch(t -> t.key().equals("rd-bauchschmerz"));
     }
