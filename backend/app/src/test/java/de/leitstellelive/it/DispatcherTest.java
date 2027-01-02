@@ -255,6 +255,25 @@ class DispatcherTest extends StaffFixtures {
     }
 
     @Test
+    void withoutAHelipadEveryPatientKeepsAnAmbulance() {
+        travelMillis = 600_000;
+        Client player = rich();
+        center(player);
+        long rescue = building(player, "rettungswache", "Rettungswache Süd");
+        long first = vehicle(player, rescue, "rtw");
+        long second = vehicle(player, rescue, "rtw");
+        building(player, "krankenhaus", "Klinik");
+        long rth = vehicle(player, building(player, "luftrettungsstation", "Christoph"), "rth");
+        PersonGroup patients = new PersonGroup(2, 2, 1, "RTW", List.of("Chirurgie"), 0, 1, 1);
+        long mission = mission(player, "[{\"type\": \"vehicle\", \"role\": \"RTW\", \"count\": 1}]", 1, 1000, patients, PersonGroup.NONE);
+        player.alarm(mission, first, second, rth);
+        // Hubschrauber und ein Rettungswagen reichen zum Behandeln, der Hubschrauber könnte aber nirgends landen. Gehen darf nur er.
+        assertThat(player.post("/api/v1/missions/" + mission + "/recall-surplus", Map.of()).body().get("vehicles").asInt()).isLessThan(2);
+        assertThat(db.sql("SELECT id FROM vehicles WHERE current_mission_id = :id").param("id", mission).query(Long.class).list())
+                .contains(first, second);
+    }
+
+    @Test
     void withoutWaitingMissionsANewOneIsCreated() {
         routing.snaps = p -> Optional.of(new RoutingClient.SnappedPoint(p.lat(), p.lon(), "Teststraße", 5));
         Client player = rich();

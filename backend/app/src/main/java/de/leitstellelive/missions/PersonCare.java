@@ -29,6 +29,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Comparator;
 import de.leitstellelive.users.UserService;
+import de.leitstellelive.missions.MissionRepository.Mission;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -338,9 +339,14 @@ class PersonCare {
 
     /** Eigene und Verbundsgebäude, bei freigegebenen Einsätzen auch die des Spielers, dem der Einsatz gehört. */
     List<Building> places(long userId, Person person) {
+        return missions.find(person.missionId()).map(m -> places(userId, m)).orElseGet(() -> buildings.usableBy(userId));
+    }
+
+    List<Building> places(long userId, Mission mission) {
         List<Building> result = new ArrayList<>(buildings.usableBy(userId));
-        missions.find(person.missionId()).filter(m -> m.userId() != userId && !m.major())
-                .ifPresent(m -> result.addAll(buildings.ofUser(m.userId())));
+        if (mission.userId() != userId && !mission.major()) {
+            result.addAll(buildings.ofUser(mission.userId()));
+        }
         return result;
     }
 
