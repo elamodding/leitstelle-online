@@ -26,6 +26,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -72,22 +73,36 @@ public class MissionGenerator implements JobHandler {
      */
     record Fleet(Map<String, Integer> perOrg, List<RequirementRule.Unit> units, PersonCare.Ability ability, Map<String, List<MissionService.Swap>> gains) {
 
+        private static final String WATER_BONUS = "waterBonus";
+
         /** Wie gut der Fuhrpark reicht, notfalls mit umgehängten Anhängern. Jedes Zugfahrzeug zieht höchstens einen, jeder Anhänger zählt einmal. */
         List<RequirementRule.Status> evaluate(JsonNode requirements, RequirementRules rules) {
             List<RequirementRule.Status> states = rules.evaluate(requirements, units);
-            List<String> lacking = states.stream().filter(s -> s.missing() > 0 && gains.containsKey(s.key())).map(RequirementRule.Status::key).distinct().toList();
+            List<String> lacking = new ArrayList<>(states.stream().filter(s -> s.missing() > 0).map(RequirementRule.Status::key).distinct().toList());
+            List<String> keys = new ArrayList<>(states.stream().map(RequirementRule.Status::key).distinct().toList());
+            if (keys.contains("water")) {
+                keys.add(WATER_BONUS);
+            }
+            if (lacking.contains("water")) {
+                // Erst zum Schluss: Schläuche machen aus dem vorhandenen Löschwasser mehr.
+                lacking.add(WATER_BONUS);
+            }
+            lacking.removeIf(key -> !gains.containsKey(key));
             if (lacking.isEmpty()) {
                 return states;
             }
-            List<String> keys = states.stream().map(RequirementRule.Status::key).distinct().toList();
             List<RequirementRule.Unit> current = new ArrayList<>(units);
             Set<Integer> changed = new HashSet<>();
             Map<MissionService.Parked, Integer> used = new HashMap<>();
             Predicate<MissionService.Swap> open = s -> !changed.contains(s.index()) && used.getOrDefault(s.trailer(), 0) < s.trailer().count();
             for (String key : lacking) {
                 // Zuerst, wer dabei nichts Verlangtes abhängt. Dafür muss nicht jedes Mal der ganze Fuhrpark durchgerechnet werden.
-                long rest = missingOf(states, key);
-                for (MissionService.Swap swap : gains.get(key)) {
+                long rest = !key.equals(WATER_BONUS) ? missingOf(states, key) : missingOf(states, "water") > 0 ? RequirementRules.MAX_WATER_BONUS : 0;
+                if (rest == 0) {
+                    continue;
+                }
+                List<MissionService.Swap> swaps = ordered(key, lacking);
+                for (MissionService.Swap swap : swaps) {
                     long more = brings(swap.unit(), key) - brings(units.get(swap.index()), key);
                     if (rest > 0 && open.test(swap) && keys.stream().allMatch(k -> brings(swap.unit(), k) >= brings(units.get(swap.index()), k))) {
                         current.set(swap.index(), swap.unit());
@@ -97,7 +112,7 @@ public class MissionGenerator implements JobHandler {
                     }
                 }
                 states = rules.evaluate(requirements, current);
-                for (MissionService.Swap swap : gains.get(key)) {
+                for (MissionService.Swap swap : swaps) {
                     if (missingOf(states, key) == 0) {
                         break;
                     }
@@ -115,6 +130,17 @@ public class MissionGenerator implements JobHandler {
                 }
             }
             return states;
+        }
+
+        /** Wer mehrere Lücken auf einmal schließt, kommt zuerst. */
+        private List<MissionService.Swap> ordered(String key, List<String> lacking) {
+            List<MissionService.Swap> swaps = gains.get(key);
+            if (lacking.size() == 1 || swaps.size() == 1) {
+                return swaps;
+            }
+            Map<MissionService.Swap, Long> closes = new IdentityHashMap<>();
+            swaps.forEach(s -> closes.put(s, lacking.stream().filter(k -> brings(s.unit(), k) > brings(units.get(s.index()), k)).count()));
+            return swaps.stream().sorted(Comparator.comparing((MissionService.Swap s) -> closes.get(s)).reversed()).toList();
         }
 
         private static long missingOf(List<RequirementRule.Status> states, String key) {

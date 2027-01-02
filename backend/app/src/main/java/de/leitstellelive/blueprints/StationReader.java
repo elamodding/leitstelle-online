@@ -111,7 +111,7 @@ class StationReader {
     /** Überschriften einer Wachen-Seite, deren ganzer Text eingefügt wurde. */
     private static final Pattern GOODS_START = Pattern.compile("^(Fahrzeuge\\s*/\\s*Einsatzmittel|Fuhrpark|Fahrzeugliste)\\s*:?\\s*", Pattern.CASE_INSENSITIVE);
     /** „30–78–01“ und „1/46–1“ sind Funkkennungen mit langem Strich. „7–19“ bleibt eine Uhrzeit. */
-    private static final Pattern LONG_DASH = Pattern.compile("(?<![\\d.:])\\d{1,3}(?:/\\d{1,3}[–—]|[–—]\\d{1,3}[–—-]|-\\d{1,3}[–—])\\d{1,3}(?![\\d.:–—])");
+    private static final Pattern LONG_DASH = Pattern.compile("(?<![\\d.:])\\d{1,3}(?:/\\d{1,3}[–—]|[–—]\\d{1,3}[–—-]|-\\d{1,3}[–—])\\d{1,3}(?![\\d–—]|[.:]\\d)");
     private static final Pattern DATE = Pattern.compile("\\b\\d{1,2}[-/]\\d{1,2}[-/](19|20)\\d\\d\\b");
     private static final Pattern GOODS_END = Pattern.compile("^(Adresse|Anschrift|Kontakt.*|Website.*|Impressum)\\b.*", Pattern.CASE_INSENSITIVE);
     private static final Pattern NAME = Pattern.compile("^Wache:\\s*(.+)$", Pattern.CASE_INSENSITIVE);

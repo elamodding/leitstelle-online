@@ -905,6 +905,8 @@ class BlueprintTest extends IntegrationTest {
         JsonNode lines = read("DRK Rettungswache Musterstadt\nHauptstraße 5–7\nGegründet 1905–1910\nRTW 1/83-1\n(Mo–Fr 7–19 Uhr)\nNEF 1/82–1").get("lines");
         assertThat(lines.findValuesAsText("key")).containsExactly("rtw", "nef");
         assertThat(lines.get(0).get("duty").get("days")).isNotEmpty();
+        assertThat(read("DLRG Musterstadt\n30–78–02: „Seestern“\nPelikan Musterstadt 30–79–01: Seehund\n30–78–05.\nMTW 30–19–01").get("lines").findValuesAsText("key"))
+                .containsExactly("anh-mrb", "anh-mrb", "anh-mrb", "mtw-wasser");
     }
 
     /** Nicht alles, was nach Boot klingt, ist eines. */

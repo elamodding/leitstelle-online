@@ -776,6 +776,29 @@ class EquipmentTest extends StaffFixtures {
         assertThat(generator.possible(player.id)).extracting(MissionTemplate::key).doesNotContain("wr153-schlauch-hund");
     }
 
+    /** Stehen zwei Boote bereit und nur ein Zugfahrzeug, zählt das, das mehr Lücken schließt. */
+    @Test
+    void theTrailerThatClosesMoreGapsCountsFirst() {
+        Client player = rich();
+        long station = building(player, "feuerwache", "Seenot");
+        db.sql("UPDATE buildings SET type_id = (SELECT id FROM building_types WHERE key = 'seenotrettungsstation'), extensions_json = '[\"drohnenrettung\"]', bonus_slots = 5 WHERE id = :id").param("id", station).update();
+        long tow = bought(player, station, "zf-see");
+        long drone = bought(player, station, "drohne-see");
+        bought(player, station, "kuestenfahrzeug");
+        equipped(player, station, "anh-srb");
+        equipped(player, station, "anh-srb-schwer");
+        db.sql("UPDATE equipment SET vehicle_id = NULL WHERE building_id = :id").param("id", station).update();
+        db.sql("UPDATE vehicles SET status = 6, crew = 0 WHERE building_id = :id").param("id", station).update();
+        db.sql("UPDATE personnel SET vehicle_id = NULL WHERE building_id = :id").param("id", station).update();
+        staff(station, 5);
+        train(freeOf(station).subList(0, 2), "drohne");
+        assertThat(auto(player, drone).status()).isEqualTo(200);
+        assertThat(auto(player, tow).status()).isEqualTo(200);
+        train(crewOf(tow).subList(0, 2), "seenot-bootsfuehrung");
+        assertThat(auto(player, tow).status()).isEqualTo(200);
+        assertThat(generator.possible(player.id)).extracting(MissionTemplate::key).contains("see64-windpark-person-wasser");
+    }
+
     /** Der Wechsellader des THW steht überall, seine Behälter gehören zur Fachgruppe. Der Anhänger EGS braucht keine Erweiterung. */
     @Test
     void theThwCarriesTheContainersOfItsSpecialistGroups() {
