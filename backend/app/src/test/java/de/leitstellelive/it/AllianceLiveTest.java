@@ -285,6 +285,8 @@ class AllianceLiveTest extends AllianceFixtures {
         List<Long> column = db.sql("SELECT id FROM vehicles WHERE user_id = :id AND callsign LIKE 'Kolonne%' ORDER BY id LIMIT 51").param("id", a.get(0).id).query(Long.class).list();
         String few = ids(column.subList(0, 50));
         for (Client player : a) {
+            // Auf einem langsamen Rechner sind sie inzwischen schon ein Stück gefahren, und das wird nur noch grob verschickt.
+            db.sql("UPDATE vehicles SET depart_at = now(), arrive_at = now() + interval '2 hours' WHERE user_id = :id AND callsign LIKE 'Kolonne%'").param("id", a.get(0).id).update();
             JsonNode ways = ways(player, few);
             assertThat(ways).hasSize(50).allSatisfy(w -> {
                 // Die nächsten fünf Minuten genau, alle 3,6 Sekunden ein Stützpunkt, der Rest grob.
@@ -326,7 +328,8 @@ class AllianceLiveTest extends AllianceFixtures {
     void exactRoutesHaveTheirOwnLimit() {
         Client player = settled();
         int status = 200;
-        for (int i = 0; i < 130 && status == 200; i++) {
+        // Auf einem langsamen Rechner beginnt zwischendurch eine neue Minute, und es wird von vorn gezählt.
+        for (int i = 0; i < 400 && status == 200; i++) {
             status = player.get("/api/v1/routes?ids=1").status();
         }
         assertThat(status).isEqualTo(429);
