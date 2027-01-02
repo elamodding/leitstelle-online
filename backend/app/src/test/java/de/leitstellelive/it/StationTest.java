@@ -421,12 +421,15 @@ class StationTest extends StaffFixtures {
         long vehicle = only(station);
         int seats = value("SELECT least(count(*), 9) FROM personnel WHERE building_id = :id", station, Integer.class);
         for (int i = 0; i < 4; i++) {
-            assertThat(prealert(player, true, vehicle).status()).isEqualTo(200);
+            Response called = prealert(player, true, vehicle);
+            assertThat(called.status()).as("%s", called.body()).isEqualTo(200);
             db.sql("UPDATE vehicles SET prealert_ready = now() - interval '1 minute' WHERE id = :id").param("id", vehicle).update();
             long mission = mission(player, 30, 100);
             player.alarm(mission, vehicle);
             assertThat(value("SELECT crew FROM vehicles WHERE id = :id", vehicle, Integer.class)).isEqualTo(seats);
             assertThat(player.recall(mission, vehicle).status()).isLessThan(300);
+            // Die Rückfahrt beginnt erst mit einem eigenen Auftrag und überschriebe sonst den Stand auf der Wache.
+            eventually().until(() -> value("SELECT status = 2 OR arrive_at IS NOT NULL FROM vehicles WHERE id = :id", vehicle, Boolean.class));
             db.sql("UPDATE vehicles v SET status = 2, geom = b.geom, arrive_at = NULL, depart_at = NULL, route_json = NULL FROM buildings b WHERE b.id = v.building_id AND v.id = :id").param("id", vehicle).update();
         }
     }
