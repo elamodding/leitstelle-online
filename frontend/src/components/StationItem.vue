@@ -27,8 +27,8 @@ const org = computed(() => game.buildingType.get(props.building.typeId)?.org ?? 
 /** Eigenes Zeichen der Wache oder das aus dem Grafikpack, wie auf der Karte. */
 const symbol = computed(() => game.looks.icon(props.building.userId, props.building.id, game.buildingType.get(props.building.typeId)?.key))
 const kindName = computed(() => kindOf(props.building, game.buildingType.get(props.building.typeId))?.name)
-const taken = computed(() => game.takenSlots(props.building))
-const limit = computed(() => game.stationLimit(props.building.id))
+const taken = computed(() => game.takenSlots(props.building, props.vehicles))
+const limit = computed(() => game.stationLimit(props.building.id, props.vehicles.length))
 const minBreathing = computed(() => (props.building.volunteer ? game.limits.minBreathing : 0))
 </script>
 

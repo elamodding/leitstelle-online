@@ -374,6 +374,7 @@ function openStage() {
       const { x, y } = map.containerPointToLayerPoint(at)
       return ridingAt(x, y, reach) ?? (top ? undefined : stations?.at(camera(), x, y, reach))
     },
+    still: () => !stage?.hurried,
     changed: (marker) => {
       if ('beat' in marker) {
         // Zurück auf die Fläche geht es mit dem nächsten Bild, sonst fehlte es für einen Augenblick.
@@ -902,19 +903,19 @@ watch(followed, (id) => {
 
 watch(() => game.largeVehicles, scaleVehicles)
 
-/** Beim Zoomen in Stufen: Mit jeder Änderung rechnet der Browser alle Zeichen der Karte neu. */
+/** Beim Zoomen in Stufen und nur auf der Ebene, um die es geht: Mit jeder Änderung rechnet der Browser alles neu, was darin liegt. */
 const stepped = (scale: number) => (Math.round(scale * 20) / 20).toFixed(2)
-function setScale(name: string, scale: number) {
-  const style = container.value?.style
+function setScale(pane: string, name: string, scale: number) {
+  const style = map.getPane(pane)?.style
   const value = stepped(scale)
   if (style && style.getPropertyValue(name) !== value) style.setProperty(name, value)
 }
 function scaleVehicles() {
   roadLimit = visibleDeviation(map.getZoom())
   vehicleScale = Number(stepped(vehicleScaleAt(map.getZoom(), game.largeVehicles)))
-  setScale('--vehicle-scale', vehicleScale)
+  setScale('front', '--vehicle-scale', vehicleScale)
   // Von weit weg stehen Staus aus ganz Deutschland dicht beieinander.
-  setScale('--sign-scale', Math.min(1, Math.max(0.45, 0.45 + (map.getZoom() - 6) * 0.14)))
+  setScale('markerPane', '--sign-scale', Math.min(1, Math.max(0.45, 0.45 + (map.getZoom() - 6) * 0.14)))
 }
 
 function drawRoute() {
@@ -1056,11 +1057,15 @@ function draw(time: number) {
     lastSweep = time
   }
   let count = 0
+  // Hier zählt jeder Handgriff, er fällt bei Hunderten Fahrzeugen in jedem Bild an.
+  const { vehicles, comrades } = game
+  const { vehicles: showsOwn, memberVehicles: showsOthers } = visible
   for (const [id, marker] of vehicleMarkers) {
     if (!marker.shown && !sweep && id !== followed.value && time < (marker.rest ?? 0)) continue
     attempt(() => {
-      const vehicle = game.findVehicle(id)
-      if (vehicle && visible[vehicleLayer(id)] && placeVehicle(marker, vehicle, now, time)) {
+      const own = vehicles.get(id)
+      const vehicle = own ?? comrades.get(id)
+      if (vehicle && (own ? showsOwn : showsOthers) && placeVehicle(marker, vehicle, now, time)) {
         count++
         show(marker, time)
       } else {

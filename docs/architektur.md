@@ -706,6 +706,8 @@ wird einmal als CSS-Animation angelegt, deshalb kostet Blaulicht im Spiel keine 
 
 Fahrzeug, Anhänger und Abrollbehälter zeichnet und bewegt `frontend/src/lib/rig.ts`: `rigOf` baut das Bild, `poseRig` bringt es in jedem Bild in seine Lage. Karte und Probefahrt im Packeditor
 (`RigPreview.vue`) nutzen beides, deshalb zeigt die Probefahrt genau das, was später auf der Karte fährt.
+Im Spiel stehen diese Zeichen nur noch unter dem Mauszeiger, beim Verfolgen und in 3D. Alle übrigen malt die Karte aus `lib/figures.ts` und `lib/convoy.ts` mit denselben Maßen, siehe „Zeichnen der Karte“.
+Wer `rig.ts` oder die Stile dazu ändert, ändert beide Seiten.
 `MapTrial.vue` lässt den Entwurf auf einer eigenen Leaflet-Karte fahren. Die Strecke kommt von `GET graphics/drive` (`TestDrives`), gespeichert wird nichts.
 `Picture.tune` (Farben, Strecken, Drehung) setzt `tuneStyle` als CSS-Filter um. Maße für Kupplung und Ladefläche liefert `extentOf`, denn sie hängen von Streckung und Drehung ab.
 Hubschrauber bewegen sich über `Picture.motion`: Rotoren und Bildfolgen laufen als CSS-Animation, sobald die Karte dem Zeichen die Klasse `flying` gibt.
@@ -904,6 +906,17 @@ zeichnet sie weit weg als Punkte auf Kacheln und ab Zoom 11 als Zeichen (`lib/re
 `helipad` an `capacity` oder an einer Erweiterung macht ein Haus mit Betten anfliegbar (`BuildingType.landing`). `TransportService.reachable` filtert die Ziele. Erreicht ein Hubschrauber gar keine Klinik, gibt `PersonCare.handOver` den versorgten Patienten an ein anderes Fahrzeug vor Ort ab.
 
 `PlayArea.contains` rechnet mit einer vereinfachten Landesgrenze. An Nord- und Ostsee und am Bodensee gilt deshalb ein Rand von rund 3 km, sonst wären Häfen und Inseln gesperrt. An den Landgrenzen sind es rund 300 Meter.
+
+## Zeichnen der Karte
+
+Fahrzeuge, Wachen, Krankenhäuser und Schulen sind in 2D keine Elemente der Seite, sondern Bilder auf zwei Flächen: Wachen unter den Einsätzen, Fahrzeuge darüber. So kostet ein Fahrzeug mehr kaum Zeit.
+
+- `MapPanel.vue` rechnet weiter in jedem Bild für jedes Fahrzeug den Ort auf seiner Strecke aus. Was nicht im Ausschnitt liegt, prüft es nur ein paar Mal je Sekunde
+- `lib/surface.ts` teilt jede Fläche in Kacheln. Es gibt nur Kacheln, auf denen etwas ist, und neu gemalt wird nur, wo sich etwas geändert hat. Beim Verschieben wandern sie mit der Karte (`place`), beim Gleiten mit Plus und Minus folgt `lib/camera.ts` der Bewegung der Kartenkacheln
+- `lib/painterWorker.ts` malt in einem eigenen Thread. `lib/painter.ts` dreht dafür jedes Bild je Richtung nur einmal und kopiert es danach. Kann der Browser das nicht oder fällt der Thread aus, malt die Seite mit demselben Code selbst
+- `lib/stamps.ts` stellt jedes Bild einmal je Zustand (Blaulicht, Bremslicht, Nacht) und Größe her, `lib/figures.ts` beschreibt, was darauf ist
+- `lib/standIns.ts` tauscht das Bild unter Mauszeiger oder Finger gegen das echte Zeichen von Leaflet. Hinweis, Menü, Verfolgen und Aufziehen eines Behälters laufen deshalb wie gewohnt. Für Tastatur und Vorlesegeräte liegt alles im Ausschnitt als unsichtbare Liste von Knöpfen neben der Karte
+- In 3D bleiben alle Zeichen echte Elemente, denn die Szene stellt jedes einzeln in den Raum
 
 ## 3D-Karte
 

@@ -19,6 +19,8 @@ export interface StandInOptions {
   hit: (point: L.Point, reach: number, top: boolean) => StandIn | undefined
   /** `held` hat sich geändert. Das echte Zeichen muss danach sofort auf der Karte stehen. */
   changed: (marker: StandIn) => void
+  /** Mitten im Zoomen ist nur für einen Augenblick etwas anderes unter der Maus. */
+  still: () => boolean
   /** Ohne Mauszeiger gibt es kein Darüberfahren. */
   touch: boolean
 }
@@ -30,11 +32,12 @@ const BELOW = '.leaflet-real-signs-pane'
 const SIGN = '.leaflet-marker-icon'
 const SOLID = `${SIGN}, .leaflet-popup, .leaflet-control`
 
-export function standIns(map: L.Map, { hit, changed, touch }: StandInOptions) {
+export function standIns(map: L.Map, { hit, changed, still, touch }: StandInOptions) {
   const box = map.getContainer()
   let over: StandIn | undefined
   let focused: StandIn | undefined
-  let mouse: MouseEvent | undefined
+  /** Letzte Bewegung der Maus und ihre Stelle auf der Karte. In jedem Bild danach zu fragen, kostet jedes Mal eine Berechnung der ganzen Seite. */
+  let mouse: { event: MouseEvent; at: L.Point } | undefined
 
   function hold(marker: StandIn) {
     if (marker.held) return
@@ -65,9 +68,8 @@ export function standIns(map: L.Map, { hit, changed, touch }: StandInOptions) {
     marker.fire('mouseover', { latlng: marker.getLatLng() })
   }
   /** Was von der Zeichenfläche unter der Maus liegt und nicht von etwas Echtem verdeckt ist. */
-  function under(e: MouseEvent, reach: number): StandIn | undefined {
-    const solid = e.target instanceof Element ? e.target.closest(SOLID) : null
-    const at = map.mouseEventToContainerPoint(e)
+  function under({ target }: MouseEvent, at: L.Point, reach: number): StandIn | undefined {
+    const solid = target instanceof Element ? target.closest(SOLID) : null
     if (!solid || solid.closest(BELOW)) return hit(at, reach, false)
     // Unter einer stehenden Maus kann es schon weitergefahren sein.
     if (over && solid === over.getElement()) return hit(at, 2, false)
@@ -75,15 +77,15 @@ export function standIns(map: L.Map, { hit, changed, touch }: StandInOptions) {
   }
   const dragging = map.dragging as L.Handler & { moving?: () => boolean; moved?: () => boolean } | undefined
   function look() {
-    if (!mouse || dragging?.moving?.()) return
-    point(under(mouse, 0))
+    if (!mouse || !still() || dragging?.moving?.()) return
+    point(under(mouse.event, mouse.at, 0))
   }
   const leave = () => {
     mouse = undefined
     point(undefined)
   }
   const move = (e: MouseEvent) => {
-    mouse = e
+    mouse = { event: e, at: map.mouseEventToContainerPoint(e) }
     look()
   }
   /**
@@ -105,7 +107,7 @@ export function standIns(map: L.Map, { hit, changed, touch }: StandInOptions) {
   /** Angetippt ist, was oben liegt, auch wenn der Browser nur das echte Zeichen darunter kennt. */
   function through(e: MouseEvent) {
     if (!(e.target instanceof Element) || !e.target.closest(SIGN) || dragging?.moved?.() || e.target.closest(SIGN) === over?.getElement()) return
-    const marker = under(e, 0)
+    const marker = under(e, map.mouseEventToContainerPoint(e), 0)
     if (!marker || marker.held) return
     e.stopPropagation()
     activate(marker)
