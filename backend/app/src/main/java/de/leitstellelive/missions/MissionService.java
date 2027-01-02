@@ -890,7 +890,8 @@ public class MissionService {
 
     private long lacking(Mission mission, JsonNode requirements, Map<String, Integer> needs, List<PersonRepository.Person> atScene,
                          List<Vehicle> here, List<Vehicle> transported, Predicate<Vehicle> grounded) {
-        return status(mission.requirements().size(), requirements, needs, atScene, here, transported, standing(mission.id(), join(here, transported)))
+        // Erst muss jemand den Patienten behandeln, die Ablösung für den Hubschrauber entscheidet nur bei Gleichstand.
+        return 1000 * status(mission.requirements().size(), requirements, needs, atScene, here, transported, standing(mission.id(), join(here, transported)))
                 .stream().mapToLong(RequirementRule.Status::missing).sum() + stranded(grounded, atScene, here, true);
     }
 
@@ -1913,11 +1914,11 @@ public class MissionService {
     private double lacking(Mission m, Scene scene, List<Vehicle> more) {
         Map<String, Integer> needs = PersonCare.needs(scene.atScene);
         List<Vehicle> here = join(scene.there, more);
-        // Ein Fahrzeug auf der Straße reicht zum Anfangen, das nächste fordert die Leitstelle nach, sobald dieses abfährt.
+        // Die Ablösung für einen Hubschrauber zählt nachrangig. Ein Fahrzeug auf der Straße reicht zum Anfangen, das nächste fordert die Leitstelle nach, sobald dieses abfährt.
         return status(m.requirements().size(), PersonCare.withNeeds(m.requirements(), needs), needs, scene.atScene, here, scene.transported,
                 standing(scene.dropped, here)).stream()
                 .filter(s -> s.missing() > 0).mapToDouble(s -> (double) s.missing() / Math.max(1, s.required())).sum()
-                + stranded(scene.grounded, scene.atScene, here, false);
+                + stranded(scene.grounded, scene.atScene, here, false) / 1000.0;
     }
 
     /**
