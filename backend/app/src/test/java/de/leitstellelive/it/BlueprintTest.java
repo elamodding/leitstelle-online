@@ -840,6 +840,102 @@ class BlueprintTest extends IntegrationTest {
         assertThat(draft.get("extensions").toString()).contains("thw-anhaenger-stellplatz-1", "thw-anhaenger-stellplatz-2").doesNotContain("gebaeudekomplex");
     }
 
+    /** Listen echter Ortsgruppen, die Spieler gemeldet haben. Von vielen Booten steht dort nur der Name. */
+    @Test
+    void readsWaterRescueStations() {
+        JsonNode coast = read("""
+                DLRG OV Musterstadt
+                Pelikan Musterkreis 30-10-01 – Kommandowagen (KdoW)
+                Pelikan Musterkreis 30-18-01 – Mannschaftstransportwagen (MTW)
+                30-78-01 – „Seestern“
+                30-78-02 – „Möwe“
+                30-78-04 – Luftkissenrettungsboot „HovPod“
+                30-78-07 – Schlauchboot
+                30-78-09 – „Seehund“ a. D.
+                """);
+        assertThat(coast.get("type").asText()).isEqualTo("wasserrettungswache");
+        JsonNode lines = coast.get("lines");
+        assertThat(lines.findValuesAsText("key")).containsExactly("kdow-wasser", "mtw-wasser", "anh-mrb", "anh-mrb", "anh-luftkissenboot", "anh-rtb-1");
+        assertThat(lines.get(6).has("key")).as("außer Dienst").isFalse();
+        // Geraten ist nur das Boot, von dem bloß der Name dasteht.
+        assertThat(lines.findValuesAsText("sure")).containsExactly("true", "true", "false", "false", "true", "true", "false");
+        assertThat(lines.get(2).get("callsigns").toString()).contains("30-78-01");
+        Map<String, String> expected = new java.util.LinkedHashMap<>();
+        expected.put("Pelikan Musterkreis 80/19-1 – Mannschaftstransportwagen (MTW), VW T4", "mtw-wasser");
+        expected.put("Pelikan Musterkreis 20-11-01 – Einsatzleitwagen (ELW)", "elw-wasser");
+        expected.put("MTW", "mtw-wasser");
+        expected.put("ELW 1", "elw-wasser");
+        expected.put("KdoW", "kdow-wasser");
+        expected.put("MTW-Strömungsrettung", "mtf-stroemung");
+        expected.put("Pelikan 30/57-1 – Gerätewagen Wasserrettung", "gw-wasserrettung");
+        expected.put("GW-Tauch", "gw-tauchen");
+        expected.put("30-79-1 – Mehrzweckboot", "anh-mzb");
+        expected.put("IRB 1", "anh-rtb-1");
+        expected.put("Hovercraft", "anh-luftkissenboot");
+        expected.put("Boot „Libelle“", "anh-mrb");
+        expected.put("Kater Musterkreis 71/88-01", "anh-mrb");
+        expected.forEach((row, key) -> assertThat(read("DLRG OV Musterstadt\n" + row).get("lines").findValuesAsText("key")).as(row).containsExactly(key));
+        // Bei anderen Wachen heißt dieselbe Kennung etwas anderes.
+        assertThat(read("Feuerwache Musterstadt\nHLF 20\n30-78-01").get("lines").findValuesAsText("key")).containsExactly("hlf-20");
+
+        JsonNode draft = ok(player.post("/api/v1/blueprints/draft", Map.of("type", "wasserrettungswache", "volunteer", false, "lat", BERLIN.lat(), "lon", BERLIN.lon(), "items",
+                List.of(item("kdow-wasser", 1), item("elw-wasser", 1), item("mtw-wasser", 2), item("anh-mrb", 5), item("anh-luftkissenboot", 1), item("anh-rtb-1", 1)))));
+        assertThat(draft.get("dropped")).as("%s", draft.get("dropped")).isEmpty();
+    }
+
+    /** MTW, KdoW und ELW hat jede Organisation. Nur die Überschrift macht daraus eine Wasserrettungswache. */
+    @Test
+    void commonNamesDoNotTurnOtherStationsIntoWaterRescue() {
+        Map<String, String> expected = new java.util.LinkedHashMap<>();
+        expected.put("DRK Ortsverein Musterstadt\nELW 1\nMTW 1\nMTW 2\nKdoW\nGW-San\nKTW-B\nMTW Wasserwacht", "seg-standort");
+        expected.put("Rettungszentrum (DRK, DLRG)\nRTW\nNEF\nKdoW\nMTW\nELW", "seg-standort");
+        expected.put("Freiwillige Feuerwehr Musterstadt\nKdoW\nELW 1\nMTW\nBoot der DLRG\nLF 10", "feuerwache");
+        expected.put("Malteser Musterstadt\nMTW\nMTW\nMZB", "seg-standort");
+        expected.put("Ortsverband Musterstadt\nMTW\nPKW\nSchlauchboot", "feuerwache");
+        expected.put("DLRG OV Musterstadt\nPelikan Musterkreis 80/19-1 – Mannschaftstransportwagen (MTW), VW T4", "wasserrettungswache");
+        expected.put("BRK Wasserwacht Musterstadt\nMTW\nELW", "wasserrettungswache");
+        expected.put("DLRG Wasserrettungswache Musterstadt\nKdoW\nMTW\nRTW", "wasserrettungswache");
+        expected.put("Wasserrettungswache Musterstadt\nMTW\nELW\nKdoW\nGW-Wasserrettung\nMZB", "wasserrettungswache");
+        expected.forEach((text, type) -> assertThat(read(text).get("type").asText()).as(text).isEqualTo(type));
+    }
+
+    /** Der lange Strich steht in Funkkennungen und in Uhrzeiten. */
+    @Test
+    void longDashesStayTimesAndYears() {
+        JsonNode lines = read("DRK Rettungswache Musterstadt\nHauptstraße 5–7\nGegründet 1905–1910\nRTW 1/83-1\n(Mo–Fr 7–19 Uhr)\nNEF 1/82–1").get("lines");
+        assertThat(lines.findValuesAsText("key")).containsExactly("rtw", "nef");
+        assertThat(lines.get(0).get("duty").get("days")).isNotEmpty();
+        assertThat(read("DLRG Musterstadt\n30–78–02: „Seestern“\nPelikan Musterstadt 30–79–01: Seehund\n30–78–05.\nMTW 30–19–01").get("lines").findValuesAsText("key"))
+                .containsExactly("anh-mrb", "anh-mrb", "anh-mrb", "mtw-wasser");
+    }
+
+    /** Nicht alles, was nach Boot klingt, ist eines. */
+    @Test
+    void guessesOnlyRealBoats() {
+        Map<String, List<String>> expected = new java.util.LinkedHashMap<>();
+        expected.put("GW-Boot", List.of());
+        expected.put("Zugfahrzeug Boot (VW Amarok)", List.of());
+        expected.put("30-77-3 – Zugfahrzeug VW Amarok", List.of());
+        expected.put("Anhänger für Boot", List.of());
+        expected.put("Unser Boot liegt im Sommer am Steg und wird jeden Sonntag geputzt", List.of());
+        expected.put("Pelikan Musterkreis 30-88-1", List.of());
+        expected.put("30‑78‑01 – „Seestern“", List.of("anh-mrb"));
+        expected.put("30–78–01 – „Seestern“", List.of("anh-mrb"));
+        expected.put("Rettungsboot „Möwe“", List.of("anh-mrb"));
+        expected.put("RTB 1 (Rettungsboot)", List.of("anh-rtb-1"));
+        expected.forEach((row, keys) -> {
+            JsonNode lines = ok(player.post("/api/v1/blueprints/read", Map.of("text", "DLRG OV Musterstadt\nGW-Tauch\n" + row, "type", "wasserrettungswache"))).get("lines");
+            assertThat(lines.findValuesAsText("key")).as(row).containsExactlyElementsOf(java.util.stream.Stream.concat(java.util.stream.Stream.of("gw-tauchen"), keys.stream()).toList());
+            if (keys.contains("anh-mrb")) {
+                assertThat(lines.get(1).get("sure").asBoolean()).as(row).isFalse();
+            }
+        });
+        // Mit dem Anhänger daneben bleibt ein Boot ohne genannten Typ geraten.
+        JsonNode pair = read("DLRG OV Musterstadt\n30-78-01 – „Seestern“\nAnh-MRB").get("lines");
+        assertThat(pair).hasSize(1);
+        assertThat(pair.get(0).get("sure").asBoolean()).isFalse();
+    }
+
     /** Fahrzeuge des Katastrophenschutzes auf einer Feuerwache. Boot und Anhänger sind ein Stück. */
     @Test
     void readsCivilProtectionAndBoats() {

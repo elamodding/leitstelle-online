@@ -543,7 +543,9 @@ Im Formular einer Einsatzvorlage unter „Notruf“. Ist es ausgefüllt, kann de
   Erweiterungen denselben Typ, genügt eine davon. Vorhandene Fahrzeuge bleiben
 - „Eigene Plätze“ nehmen nur die gewählten Typen auf. Abrollbehälter stehen nur dort, Rollcontainer brauchen
   Lagerplätze. Anhänger stehen nur dort, wenn der Gebäudetyp irgendeinen Platz für sie hat, sonst bei ihrem Zugfahrzeug
-- Anhänger lassen sich nicht einzeln alarmieren. Beim Kauf kommen sie an das erste passende Zugfahrzeug auf der Wache
+- Anhänger lassen sich nicht einzeln alarmieren. Beim Kauf kommen sie an das erste passende Zugfahrzeug
+  auf der Wache, das noch keinen zieht. Ist keines frei, bleiben sie abgestellt, bis der Spieler sie anhängt
+  oder ein passendes Zugfahrzeug dazukommt
 - „Bringt Einsätze wie“ lässt die Wache für die Einsätze eines anderen Gebäudetyps mitzählen
 - Einsatzvorlage, „Nur an Wachen mit einer dieser Erweiterungen“: Der Einsatz entsteht nur in deren Umkreis
 - Die Reihenfolge im Kaufmenü bestimmt die Fähigkeit `order` (kleine Zahlen zuerst), eine Kategorie steht an der Stelle ihres

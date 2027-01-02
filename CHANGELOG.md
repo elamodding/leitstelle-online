@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.153.0
+
+Die Wasserrettungswache bekommt MTW, KdoW, ELW und ein Luftkissenboot, und „Echte Wache übernehmen“ erkennt jetzt auch Boote, von denen in der Liste nur der Name steht.
+
+Stand 2027-01-02.
+
+### Für Spieler
+
+- **MTW der Wasserrettung:** Der MTW WR kostet 8.000 Credits, nimmt bis zu neun Leute mit und zieht jedes Boot der Wache. Eine kleine Wasserrettungswache braucht damit keinen Gerätewagen mehr, um mit einem Boot auszurücken
+- **KdoW und ELW der Wasserrettung:** Der KdoW WR kostet 7.000 Credits, der ELW WR 20.000. Beide führen Einsätze, bei denen an mehreren Stellen gleichzeitig gesucht oder gerettet wird. Für die meisten reicht einer von beiden, bei drei großen Lagen muss es der ELW sein. Einen Lehrgang brauchen sie nicht
+- **Luftkissenboot auf Anhänger:** Es fährt über Wasser, Schlick, Sand und Eis und kommt dorthin, wo jedes andere Boot stecken bleibt. Es kostet 24.000 Credits und braucht einen Bootsführer. Du kaufst es auf der Wasserrettungswache, auf der Feuerwache mit der Erweiterung „Wasserrettung“ oder im Ortsverband des Rettungsdienstes mit „Wasserwacht“. Auf der Karte hat es ein eigenes Bild, und es zählt auch als gewöhnliches Boot
+- **RTB 1 und RTB 2 auf der Wasserrettungswache:** Die beiden Rettungstransportboote gab es bisher nur auf Feuerwache und Ortsverband. Im Kaufmenü stehen sie jetzt bei den anderen Booten unter „Wasserrettung“
+- **17 neue Einsätze:** Vom Muschelsucher im Schlick über den Eisangler auf der Scholle bis zur Menschenkette am Badestrand. Fünf davon schafft nur das Luftkissenboot, drei sind für das Schlauchboot, weil das Wasser für andere Boote zu flach ist. Die übrigen brauchen MTW, KdoW oder ELW der Wasserrettung. Ein Einsatz entsteht erst, wenn deine Wachen alles dafür haben
+- **Echte Wache übernehmen:** Auf einer Wasserrettungswache liest das Spiel jetzt MTW, KdoW, ELW, Schlauchboot, Luftkissenboot und Gerätewagen Strömungsrettung richtig ein. Steht bei einem Boot nur Funkkennung und Name, schlägt es ein Motorrettungsboot vor. Das ist geraten und entsprechend markiert, du kannst es vor dem Bauen ändern
+- **Mehrere Boote, ein Zugfahrzeug:** Auf der Wasserrettungswache brauchte bisher jedes Boot ein eigenes Zugfahrzeug. Jetzt teilen sich mehrere Boote eines, so kannst du auch eine echte Wache mit einem MTW und sieben Booten vollständig übernehmen. Gleichzeitig ausrücken können aber nur so viele Boote, wie Zugfahrzeuge da sind. Welches Boot mitfährt, stellst du im Alarmierungsmenü in der Zeile des Fahrzeugs ein
+  - Neue Einsätze entstehen auch für Boote, die gerade ohne Zugfahrzeug auf der Wache stehen. Disponenten hängen aber nicht um, sie nehmen das Boot, das gerade dranhängt
+  - Das gilt überall, wo Anhänger bei ihrem Zugfahrzeug stehen, also auch bei den Booten im Ortsverband des Rettungsdienstes und der Seenotrettung oder beim Lichtmast-Anhänger
+  - Anhänger, für die du einen Anhänger-Stellplatz baust, brauchen ihn weiterhin. Das betrifft die Boote auf der Feuerwache und die meisten Anhänger des THW
+- **Boote auf der Karte:** Motorrettungsboot, RTB 1 und RTB 2 fahren jetzt mit einem Boot auf dem Anhänger, vorher war dort nur ein Kasten zu sehen
+
 ## 0.152.0
 
 Die Karte läuft deutlich flüssiger, vor allem mit vielen Wachen und bei großen Lagen mit Hunderten Fahrzeugen.

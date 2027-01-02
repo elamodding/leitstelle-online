@@ -60,7 +60,7 @@ class Shortfall {
         if (vehicles > 0) {
             result.add(vehicles + (vehicles == 1 ? " weiteres Fahrzeug" : " weitere Fahrzeuge") + " dieser Organisation");
         }
-        rules.evaluate(json.read(template.requirementsJson(), JsonNode.class), fleet.units()).stream().filter(s -> s.missing() > 0)
+        fleet.evaluate(json.read(template.requirementsJson(), JsonNode.class), rules).stream().filter(s -> s.missing() > 0)
                 .forEach(s -> result.add(s.missing() + " " + s.label()));
         person(template.patients(), PersonCare.PATIENT_ROLE, fleet, result);
         person(template.prisoners(), PersonCare.PRISONER_ROLE, fleet, result);

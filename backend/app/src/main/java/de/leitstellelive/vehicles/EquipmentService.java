@@ -71,9 +71,9 @@ public class EquipmentService {
             throw ApiException.conflict("Diese Ausrüstung wird nicht mehr angeboten.");
         }
         long id = add(userId, buildingId, type);
-        if (type.kind() == EquipmentKind.TRAILER && !coupled(id)
+        if (type.kind() == EquipmentKind.TRAILER && !towed(buildingId, type)
                 && !catalog.buildingType(buildings.find(buildingId).orElseThrow().typeId()).needsBay(type)) {
-            throw ApiException.conflict("Für " + type.shortName() + " steht hier kein freies Zugfahrzeug auf der Wache.");
+            throw ApiException.conflict("Für " + type.shortName() + " fehlt auf dieser Wache ein passendes Zugfahrzeug.");
         }
         economy.book(userId, -prices.vehicle(type.cost()), "Ausrüstung: " + type.shortName(), "equipment", id);
         buildings.requireFirstVehicleAffordable(userId);
@@ -189,9 +189,10 @@ public class EquipmentService {
     record Placed(long id, Long vehicleId, boolean merged) {
     }
 
-    private boolean coupled(long equipmentId) {
-        return db.sql("SELECT vehicle_id IS NOT NULL FROM equipment WHERE id = :id").param("id", equipmentId)
-                .query(Boolean.class).single();
+    /** Gehört ein Fahrzeug, das den Anhänger ziehen kann, zur Wache? Mehrere Anhänger dürfen sich eines teilen, auch wenn es gerade unterwegs ist. */
+    private boolean towed(long buildingId, EquipmentType type) {
+        return !type.carriers().isEmpty() && db.sql("SELECT EXISTS (SELECT 1 FROM vehicles v JOIN vehicle_types t ON t.id = v.type_id WHERE v.building_id = :building AND t.key IN (:carriers))")
+                .param("building", buildingId).param("carriers", type.carriers()).query(Boolean.class).single();
     }
 
     private Building lockOwn(long userId, long buildingId) {

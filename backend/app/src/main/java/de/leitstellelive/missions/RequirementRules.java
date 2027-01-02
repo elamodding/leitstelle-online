@@ -16,6 +16,9 @@ import org.springframework.stereotype.Component;
 @Component
 public class RequirementRules {
 
+    /** Mehr als verdoppeln können Schläuche das Löschwasser nicht. */
+    static final long MAX_WATER_BONUS = 100;
+
     private final Map<String, RequirementRule> rules;
 
     public RequirementRules(List<RequirementRule> rules) {
@@ -175,8 +178,6 @@ public class RequirementRules {
     /** {@code {"type": "capability", "key": "water", "label": "Liter Löschwasser", "amount": 2000}} */
     @Component
     static class CapabilityRule implements RequirementRule {
-
-        private static final long MAX_WATER_BONUS = 100;
 
         @Override
         public String type() {

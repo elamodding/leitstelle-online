@@ -1746,6 +1746,38 @@ public class MissionService {
         return units(crews.dependable(ready));
     }
 
+    /** So viele Anhänger dieses Typs stehen auf der Wache ohne Zugfahrzeug. */
+    record Parked(long buildingId, long typeId, int count) {
+    }
+
+    /** Was das Fahrzeug an dieser Stelle der Liste wäre, hinge dieser Anhänger seiner Wache daran. */
+    record Swap(int index, Unit unit, Parked trailer) {
+    }
+
+    record Ready(List<Unit> units, List<Swap> swaps) {
+    }
+
+    /**
+     * Wie {@link #dependable}, dazu alle Anhänger, die auf den Wachen stehen und die eines der Fahrzeuge dort ziehen könnte.
+     *
+     * @param parked je Wache die abgestellten Anhänger
+     */
+    Ready ready(List<Vehicle> fleet, Map<Long, List<Parked>> parked) {
+        List<Vehicle> ready = crews.dependable(fleet.stream().filter(v -> v.status() != 6).toList());
+        List<Swap> swaps = new ArrayList<>();
+        for (int i = 0; i < ready.size() && !parked.isEmpty(); i++) {
+            Vehicle vehicle = ready.get(i);
+            for (Parked trailer : parked.getOrDefault(vehicle.buildingId(), List.of())) {
+                if (catalog.equipmentType(trailer.typeId()).carriers().contains(catalog.vehicleType(vehicle.typeId()).key())) {
+                    List<Long> load = new ArrayList<>(vehicle.equipment().stream().filter(e -> catalog.equipmentType(e).kind() != Catalog.EquipmentKind.TRAILER).toList());
+                    load.add(trailer.typeId());
+                    swaps.add(new Swap(i, new Unit(catalog.equipped(vehicle, load, vehicle.crew(), vehicle.trainings()), vehicle.crew(), vehicle.trainings()), trailer));
+                }
+            }
+        }
+        return new Ready(units(ready), swaps);
+    }
+
     List<Unit> units(List<Vehicle> list) {
         return list.stream().map(v -> new Unit(equipped(v), v.crew(), v.trainings())).toList();
     }

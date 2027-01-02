@@ -605,6 +605,42 @@ class UpgradeTest extends StaffFixtures {
         }
     }
 
+    /** V212 gibt der Wasserrettungswache ihre Boote, das Luftkissenboot seinen Platz und allen Ländern die Kennungen. Eigenes bleibt. */
+    @Test
+    void migrationAddsTheVehiclesOfTheWaterRescueStation() {
+        String schema = "upgrade_" + uniqueName();
+        var source = new DriverManagerDataSource(url + "?currentSchema=" + schema + ",public", username, password);
+        try {
+            Flyway.configure().dataSource(source).schemas(schema).target("211").load().migrate();
+            JdbcClient old = JdbcClient.create(source);
+            copyFromPublic(old, schema, "building_types");
+            copyFromPublic(old, schema, "equipment_types");
+            old.sql("INSERT INTO callsign_schemes SELECT * FROM public.callsign_schemes ON CONFLICT DO NOTHING").update();
+            old.sql("UPDATE equipment_types SET carriers_json = '[\"gw-tus\"]', allowed_building_types_json = '[\"seg-standort\"]', "
+                    + "capabilities_json = '{\"roles\": [\"BOOT\"], \"category\": \"Ortsverband\", \"order\": 5110}' WHERE key = 'anh-rtb-1'").update();
+            old.sql("UPDATE equipment_types SET capabilities_json = '{\"roles\": [\"BOOT\"], \"category\": \"Eigene\", \"order\": 1}' WHERE key = 'anh-rtb-2'").update();
+            old.sql("UPDATE building_types SET extensions_json = '[{\"key\": \"wasserrettung\", \"unlocks\": [\"anh-mrb\"]}, {\"key\": \"eigen\", \"bays\": [{\"count\": 4, \"types\": [\"anh-mrb\"]}]}]' WHERE key = 'feuerwache'").update();
+            old.sql("UPDATE building_types SET extensions_json = '[{\"key\": \"wasserwacht\", \"unlocks\": [\"gw-tauchen\"]}]' WHERE key = 'seg-standort'").update();
+            old.sql("UPDATE callsign_schemes SET codes_json = '{\"kdow-seg\": \"5\", \"elw-seg\": \"6\", \"elw-wasser\": \"7\"}' WHERE key = 'SH'").update();
+            old.sql("UPDATE callsign_schemes SET codes_json = '{\"rtw\": \"83\"}' WHERE key = 'NW'").update();
+
+            Flyway.configure().dataSource(source).schemas(schema).load().migrate();
+
+            String boat = "SELECT concat_ws(' ', carriers_json, allowed_building_types_json, capabilities_json -> 'roles', capabilities_json ->> 'category', capabilities_json ->> 'order') FROM equipment_types WHERE key = :key";
+            assertThat(old.sql(boat).param("key", "anh-rtb-1").query(String.class).single())
+                    .isEqualTo("[\"gw-tus\", \"mtw-wasser\"] [\"seg-standort\", \"wasserrettungswache\"] [\"BOOT\", \"SCHLAUCHB\"] Wasserrettung 6005");
+            assertThat(old.sql(boat).param("key", "anh-rtb-2").query(String.class).single()).contains("wasserrettungswache").endsWith("[\"BOOT\"] Eigene 1");
+            String extensions = "SELECT extensions_json::text FROM building_types WHERE key = :key";
+            assertThat(old.sql(extensions).param("key", "feuerwache").query(String.class).single()).contains("\"unlocks\": [\"anh-mrb\", \"anh-luftkissenboot\"]", "\"types\": [\"anh-mrb\", \"anh-luftkissenboot\"]");
+            assertThat(old.sql(extensions).param("key", "seg-standort").query(String.class).single()).contains("[\"gw-tauchen\", \"anh-luftkissenboot\"]");
+            String codes = "SELECT codes_json = :expected::jsonb FROM callsign_schemes WHERE key = :key";
+            assertThat(old.sql(codes).param("key", "SH").param("expected", "{\"kdow-seg\": \"5\", \"elw-seg\": \"6\", \"kdow-wasser\": \"5\", \"elw-wasser\": \"7\"}").query(Boolean.class).single()).isTrue();
+            assertThat(old.sql(codes).param("key", "NW").param("expected", "{\"rtw\": \"83\"}").query(Boolean.class).single()).isTrue();
+        } finally {
+            JdbcClient.create(source).sql("DROP SCHEMA IF EXISTS " + schema + " CASCADE").update();
+        }
+    }
+
     /** V207 ergänzt die neuen Fachabteilungen nur, wo ihre Voraussetzung steht, und lässt laufende Behandlungen stehen. */
     @Test
     void migrationAddsTheNewDepartments() {

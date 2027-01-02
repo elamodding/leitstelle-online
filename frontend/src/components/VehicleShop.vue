@@ -3,7 +3,7 @@ import { topSpeed } from '@/lib/speed'
 import { computed, nextTick, onMounted, ref, useTemplateRef } from 'vue'
 import { useGame } from '@/game'
 import { api } from '@/lib/api'
-import { freeTowVehicle, KIND_NAMES, lockedBy, needsBay, storageOf } from '@/lib/equipment'
+import { freeTowVehicle, hasTowVehicle, KIND_NAMES, lockedBy, needsBay, storageOf } from '@/lib/equipment'
 import { formatFactor, formatNumber } from '@/lib/format'
 import { pictureOf as packPicture } from '@/lib/graphics'
 import { isStill } from '@/lib/motion'
@@ -110,7 +110,7 @@ const problem = computed(() => {
     if (!Number.isFinite(game.usedSlots(b, { equipment: offer.key, count: many.value }))) return `Kein Platz frei. Baue einen Stellplatz für ${offer.kind === 'TRAILER' ? 'Anhänger' : 'Abrollbehälter'}.`
   }
   const roomy = isEquipment(offer) && !needsBay(offer, station.value)
-  if (roomy && offer.kind === 'TRAILER' && !towing(offer)) return 'Dafür steht kein freies Zugfahrzeug auf der Wache.'
+  if (roomy && offer.kind === 'TRAILER' && !hasTowVehicle(offer, own.value, game.vehicleType)) return 'Dafür fehlt auf der Wache ein passendes Zugfahrzeug.'
   const slotsNeeded = game.usedSlots(b, isEquipment(offer) ? { equipment: offer.key, count: many.value } : { vehicle: offer.key, count: many.value })
   if (!roomy && slotsNeeded > slots.value && slotsNeeded > game.usedSlots(b)) {
     return 'Alle Stellplätze sind belegt. Baue die nächste Ausbaustufe oder eine Erweiterung mit Stellplätzen.'
@@ -202,7 +202,7 @@ async function buy(offer: Offer) {
         <p v-if="selected.capabilities.load"><span class="muted">Ladefläche:</span> {{ selected.capabilities.load }} Plätze für Rollcontainer</p>
         <template v-if="isEquipment(selected)">
           <p><span class="muted">{{ KIND_NAMES[selected.kind] }} für:</span> {{ carriers(selected) }}</p>
-          <p v-if="selected.kind === 'TRAILER'" class="muted">Rückt nicht allein aus, sondern immer mit seinem Zugfahrzeug.<template v-if="towing(selected)"> Kommt an {{ towing(selected)!.callsign }}.</template></p>
+          <p v-if="selected.kind === 'TRAILER'" class="muted">Rückt nicht allein aus, sondern immer mit seinem Zugfahrzeug.<template v-if="towing(selected)"> Kommt an {{ towing(selected)!.callsign }}.</template><template v-else-if="hasTowVehicle(selected, own, game.vehicleType)"> Er teilt sich das Zugfahrzeug mit anderen Anhängern. Welcher mitfährt, wählst du beim Alarmieren.</template></p>
           <p v-if="selected.size"><span class="muted">Braucht:</span> {{ selected.size }} {{ selected.size === 1 ? 'Lagerplatz' : 'Lagerplätze' }}</p>
         </template>
         <p v-if="selected.requiredTrainings.length" class="note">Ausbildung nötig: {{ requiredText(selected, game.trainings) }}</p>

@@ -23,12 +23,16 @@ import de.leitstellelive.vehicles.VehicleRepository.Vehicle;
 import de.leitstellelive.vehicles.VehicleRepository;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.function.DoublePredicate;
 import java.util.function.Predicate;
 import java.util.concurrent.ThreadLocalRandom;
@@ -64,9 +68,113 @@ public class MissionGenerator implements JobHandler {
 
     /**
      * @param perOrg Zahl der eigenen Fahrzeuge je Organisation
-     * @param units  einsatzbereite Fahrzeuge mit ihrer Besatzung
+     * @param units   einsatzbereite Fahrzeuge mit ihrer Besatzung
+     * @param gains   je Funktion oder Menge die Wechsel auf einen abgestellten Anhänger, die mehr davon bringen
      */
-    record Fleet(Map<String, Integer> perOrg, List<RequirementRule.Unit> units, PersonCare.Ability ability) {
+    record Fleet(Map<String, Integer> perOrg, List<RequirementRule.Unit> units, PersonCare.Ability ability, Map<String, List<MissionService.Swap>> gains) {
+
+        private static final String WATER_BONUS = "waterBonus";
+
+        /** Wie gut der Fuhrpark reicht, notfalls mit umgehängten Anhängern. Jedes Zugfahrzeug zieht höchstens einen, jeder Anhänger zählt einmal. */
+        List<RequirementRule.Status> evaluate(JsonNode requirements, RequirementRules rules) {
+            List<RequirementRule.Status> states = rules.evaluate(requirements, units);
+            List<String> lacking = new ArrayList<>(states.stream().filter(s -> s.missing() > 0).map(RequirementRule.Status::key).distinct().toList());
+            List<String> keys = new ArrayList<>(states.stream().map(RequirementRule.Status::key).distinct().toList());
+            if (keys.contains("water")) {
+                keys.add(WATER_BONUS);
+            }
+            if (lacking.contains("water")) {
+                // Erst zum Schluss: Schläuche machen aus dem vorhandenen Löschwasser mehr.
+                lacking.add(WATER_BONUS);
+            }
+            lacking.removeIf(key -> !gains.containsKey(key));
+            if (lacking.isEmpty()) {
+                return states;
+            }
+            List<RequirementRule.Unit> current = new ArrayList<>(units);
+            Set<Integer> changed = new HashSet<>();
+            Map<MissionService.Parked, Integer> used = new HashMap<>();
+            Predicate<MissionService.Swap> open = s -> !changed.contains(s.index()) && used.getOrDefault(s.trailer(), 0) < s.trailer().count();
+            for (String key : lacking) {
+                // Zuerst, wer dabei nichts Verlangtes abhängt. Dafür muss nicht jedes Mal der ganze Fuhrpark durchgerechnet werden.
+                long rest = !key.equals(WATER_BONUS) ? missingOf(states, key) : missingOf(states, "water") > 0 ? RequirementRules.MAX_WATER_BONUS : 0;
+                if (rest == 0) {
+                    continue;
+                }
+                List<MissionService.Swap> swaps = ordered(key, lacking);
+                for (MissionService.Swap swap : swaps) {
+                    long more = brings(swap.unit(), key) - brings(units.get(swap.index()), key);
+                    if (rest > 0 && open.test(swap) && keys.stream().allMatch(k -> brings(swap.unit(), k) >= brings(units.get(swap.index()), k))) {
+                        current.set(swap.index(), swap.unit());
+                        changed.add(swap.index());
+                        used.merge(swap.trailer(), 1, Integer::sum);
+                        rest -= more;
+                    }
+                }
+                states = rules.evaluate(requirements, current);
+                for (MissionService.Swap swap : swaps) {
+                    if (missingOf(states, key) == 0) {
+                        break;
+                    }
+                    if (open.test(swap)) {
+                        current.set(swap.index(), swap.unit());
+                        List<RequirementRule.Status> now = rules.evaluate(requirements, current);
+                        if (missing(now) < missing(states)) {
+                            states = now;
+                            changed.add(swap.index());
+                            used.merge(swap.trailer(), 1, Integer::sum);
+                        } else {
+                            current.set(swap.index(), units.get(swap.index()));
+                        }
+                    }
+                }
+            }
+            return states;
+        }
+
+        /** Wer mehrere Lücken auf einmal schließt, kommt zuerst. */
+        private List<MissionService.Swap> ordered(String key, List<String> lacking) {
+            List<MissionService.Swap> swaps = gains.get(key);
+            if (lacking.size() == 1 || swaps.size() == 1) {
+                return swaps;
+            }
+            Map<MissionService.Swap, Long> closes = new IdentityHashMap<>();
+            swaps.forEach(s -> closes.put(s, lacking.stream().filter(k -> brings(s.unit(), k) > brings(units.get(s.index()), k)).count()));
+            return swaps.stream().sorted(Comparator.comparing((MissionService.Swap s) -> closes.get(s)).reversed()).toList();
+        }
+
+        private static long missingOf(List<RequirementRule.Status> states, String key) {
+            return states.stream().filter(s -> s.key().equals(key)).mapToLong(RequirementRule.Status::missing).sum();
+        }
+
+        /** Fahrzeuge mit weniger Auswahl kommen zuerst dran, sonst nähme ihnen eines mit mehr den einzigen passenden Anhänger. */
+        static Map<String, List<MissionService.Swap>> gains(MissionService.Ready ready) {
+            Map<Integer, Long> choices = ready.swaps().stream().collect(Collectors.groupingBy(MissionService.Swap::index, Collectors.counting()));
+            Map<String, List<MissionService.Swap>> result = new HashMap<>();
+            ready.swaps().stream().sorted(Comparator.comparing((MissionService.Swap s) -> choices.get(s.index()))).forEach(swap -> {
+                RequirementRule.Unit now = ready.units().get(swap.index());
+                JsonNode can = swap.unit().type().capabilities();
+                Set<String> keys = new TreeSet<>();
+                can.fieldNames().forEachRemaining(keys::add);
+                can.path("roles").forEach(r -> keys.add(r.asText()));
+                keys.stream().filter(key -> brings(swap.unit(), key) > brings(now, key)).forEach(key -> result.computeIfAbsent(key, k -> new ArrayList<>()).add(swap));
+            });
+            return result;
+        }
+
+        /** Funktion oder Menge wie Strom und Pumpenleistung. */
+        private static long brings(RequirementRule.Unit unit, String key) {
+            return unit.type().hasRole(key) ? 1 : unit.type().capabilities().path(key).asLong();
+        }
+    }
+
+    private static long missing(List<RequirementRule.Status> states) {
+        return states.stream().mapToLong(RequirementRule.Status::missing).sum();
+    }
+
+    /** @param vehicles was zählt  @param swapping auch Anhänger, die der Spieler erst umhängen muss. Disponenten hängen nicht um */
+    private record Counted(Predicate<Vehicle> vehicles, boolean swapping) {
+        static final Counted ALL = new Counted(v -> true, true);
     }
 
     private final JdbcClient db;
@@ -239,7 +347,7 @@ public class MissionGenerator implements JobHandler {
         if (player == null || own.isEmpty()) {
             return null;
         }
-        create(userId, all, own, v -> true, Set.of(), random -> random < callShare(userId));
+        create(userId, all, own, Counted.ALL, Set.of(), random -> random < callShare(userId));
         db.sql("UPDATE users SET last_generated_at = :now WHERE id = :id")
                 .param("now", Sql.ts(Sql.now())).param("id", userId).update();
         double seconds = interval(userId) / speed(player.speed)
@@ -251,11 +359,11 @@ public class MissionGenerator implements JobHandler {
     Optional<Long> spawn(long userId, Set<Long> stations, Set<String> orgs) {
         List<Building> all = buildings.usableBy(userId);
         List<Building> own = generating(userId, all).stream().filter(b -> stations.contains(b.id())).toList();
-        return own.isEmpty() ? Optional.empty() : create(userId, all, own, v -> stations.contains(v.buildingId()) && !v.reserve(), orgs, random -> false);
+        return own.isEmpty() ? Optional.empty() : create(userId, all, own, new Counted(v -> stations.contains(v.buildingId()) && !v.reserve(), false), orgs, random -> false);
     }
 
     /** Erzeugt einen Einsatz, wenn eine der Wachen noch einen mehr haben darf. */
-    private Optional<Long> create(long userId, List<Building> all, List<Building> own, Predicate<Vehicle> counts, Set<String> orgs, DoublePredicate asCall) {
+    private Optional<Long> create(long userId, List<Building> all, List<Building> own, Counted counts, Set<String> orgs, DoublePredicate asCall) {
         Map<Long, Long> limits = limits(own);
         Map<Long, Long> open = open(userId);
         List<Building> free = own.stream().filter(b -> open.getOrDefault(b.id(), 0L) < limits.get(b.id())).toList();
@@ -277,7 +385,7 @@ public class MissionGenerator implements JobHandler {
      * @param orgs nur Einsätze dieser Organisationen, leer = alle
      * @param calls entscheidet über eine Zufallszahl, ob er als Notruf eingeht
      */
-    private Optional<Long> generate(long userId, List<Building> all, List<Building> own, List<Building> free, Predicate<Vehicle> counts, Set<String> orgs, DoublePredicate calls) {
+    private Optional<Long> generate(long userId, List<Building> all, List<Building> own, List<Building> free, Counted counts, Set<String> orgs, DoublePredicate calls) {
         List<StationProfile> usable = profiles(all);
         // Die zusätzlichen Einsätze eines Events mit Gebiet entstehen nur dort.
         List<Building> around = gameEvents.drawArea(positions(own))
@@ -346,7 +454,7 @@ public class MissionGenerator implements JobHandler {
     /** Vorlagen, die der Spieler ohne Events bekommen kann. */
     public List<MissionTemplate> possible(long userId) {
         List<StationProfile> usable = profiles(buildings.usableBy(userId));
-        Fleet fleet = fleet(userId, v -> true);
+        Fleet fleet = fleet(userId, Counted.ALL);
         return Stream.concat(catalog.missionTemplates().stream(), ownTemplates.of(userId).stream()).filter(t -> isPossible(t, usable, fleet)).toList();
     }
 
@@ -370,7 +478,7 @@ public class MissionGenerator implements JobHandler {
     }
 
     Fleet fleet(long userId) {
-        return fleet(userId, v -> true);
+        return fleet(userId, Counted.ALL);
     }
 
     /** Vorlagen, die zurzeit bei dieser eigenen Wache entstehen können. */
@@ -384,7 +492,16 @@ public class MissionGenerator implements JobHandler {
     private boolean isPossible(MissionTemplate template, List<StationProfile> usable, Fleet fleet) {
         return StationProfile.isUnlocked(template.unlock(), usable, fleet.perOrg.getOrDefault(template.org(), 0))
                 && care.canHandle(fleet.ability, template)
-                && rules.covers(json.read(template.requirementsJson(), JsonNode.class), fleet.units);
+                && missing(fleet.evaluate(json.read(template.requirementsJson(), JsonNode.class), rules)) == 0;
+    }
+
+    /** Je Wache die Anhänger, die dort ohne Zugfahrzeug stehen. */
+    private Map<Long, List<MissionService.Parked>> parked(long userId) {
+        Map<Long, List<MissionService.Parked>> result = new HashMap<>();
+        db.sql("SELECT e.building_id, e.type_id, count(*) FROM equipment e JOIN equipment_types t ON t.id = e.type_id WHERE e.user_id = :user AND e.vehicle_id IS NULL AND t.kind = 'TRAILER' "
+                        + "GROUP BY e.building_id, e.type_id ORDER BY e.type_id")
+                .param("user", userId).query((RowCallbackHandler) rs -> result.computeIfAbsent(rs.getLong(1), k -> new ArrayList<>()).add(new MissionService.Parked(rs.getLong(1), rs.getLong(2), rs.getInt(3))));
+        return result;
     }
 
     private List<StationProfile> profiles(List<Building> list) {
@@ -392,12 +509,15 @@ public class MissionGenerator implements JobHandler {
     }
 
     /** Freigeschaltet wird nach allen Fahrzeugen, schaffen müssen es die mitgezählten. */
-    private Fleet fleet(long userId, Predicate<Vehicle> counts) {
+    private Fleet fleet(long userId, Counted counts) {
         List<Vehicle> own = vehicles.ofUser(userId);
         Map<String, Integer> perOrg = new HashMap<>();
         own.forEach(v -> perOrg.merge(catalog.vehicleType(v.typeId()).org(), 1, Integer::sum));
-        return new Fleet(perOrg, missionService.dependable(own.stream().filter(v -> !v.offDuty()).filter(counts).toList()),
-                care.ability(userId, counts));
+        MissionService.Ready ready = missionService.ready(own.stream().filter(v -> !v.offDuty()).filter(counts.vehicles).toList(), counts.swapping ? parked(userId) : Map.of());
+        PersonCare.Ability ability = care.ability(userId, counts.vehicles);
+        Set<String> roles = new HashSet<>(ability.roles());
+        ready.swaps().forEach(s -> s.unit().type().capabilities().path("roles").forEach(r -> roles.add(r.asText())));
+        return new Fleet(perOrg, ready.units(), new PersonCare.Ability(roles, ability.trainings(), ability.cells()), Fleet.gains(ready));
     }
 
     private static List<LatLon> positions(List<Building> list) {
@@ -458,7 +578,7 @@ public class MissionGenerator implements JobHandler {
      * @param roll     0 bis 100, unter dem Anteil des Feiertags wird es ein Feiertagseinsatz
      */
     private Pick pick(long userId, List<StationProfile> usable, List<Building> around, boolean strict,
-                      List<Building> free, Predicate<Vehicle> counts, Set<String> orgs, double roll) {
+                      List<Building> free, Counted counts, Set<String> orgs, double roll) {
         List<Station> stations = stations(around);
         Fleet fleet = fleet(userId, counts);
         Map<String, Integer> boost = new HashMap<>();
