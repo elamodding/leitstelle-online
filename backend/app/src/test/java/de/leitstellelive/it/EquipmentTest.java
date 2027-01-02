@@ -532,7 +532,7 @@ class EquipmentTest extends StaffFixtures {
         long tow = bought(player, station, "zf-see");
         long boat = equipped(player, station, "anh-srb");
         assertThat(carrier(boat)).isEqualTo(tow);
-        assertThat(equip(player, station, "anh-srb").status()).as("zieht schon eines").isEqualTo(409);
+        assertThat(carrier(equipped(player, station, "anh-srb"))).as("das zweite Boot wartet, bis das Zugfahrzeug frei ist").isNull();
         staff(station, 5);
         assertThat(auto(player, tow).status()).isEqualTo(200);
         assertThat(generator.possible(player.id)).anyMatch(t -> t.key().equals("see-motorboot-antrieb"));
@@ -733,6 +733,47 @@ class EquipmentTest extends StaffFixtures {
         db.sql("UPDATE vehicles SET crew = 3, status = 2 WHERE id = :id").param("id", care).update();
 
         assertThat(generator.possible(player.id)).extracting(MissionTemplate::key).contains("mrb116-motorausfall", "bt116-stromausfall");
+    }
+
+    /** Ein MTW mit Boot und ein KdoW reichen einer Wasserrettungswache für eigene Einsätze. Die der fehlenden Fahrzeuge bleiben weg. */
+    @Test
+    void waterRescueStationsGetMissionsForTheirOwnVehicles() {
+        Client player = rich();
+        long station = building(player, "feuerwache", "Wasserrettung");
+        // Bauen ginge nur am Wasser, und die Testdaten haben keins.
+        db.sql("UPDATE buildings SET type_id = (SELECT id FROM building_types WHERE key = 'wasserrettungswache'), extensions_json = '[]' WHERE id = :id").param("id", station).update();
+        db.sql("UPDATE buildings SET bonus_slots = 5 WHERE id = :id").param("id", station).update();
+        long bus = bought(player, station, "mtw-wasser");
+        long boat = equipped(player, station, "anh-luftkissenboot");
+        assertThat(carrier(boat)).isEqualTo(bus);
+        train(crewOf(bus).subList(0, 1), "bootsfuehrer");
+        assertThat(auto(player, bus).status()).isEqualTo(200);
+        assertThat(generator.possible(player.id)).extracting(MissionTemplate::key).contains("wr153-mtw-abloesung")
+                .doesNotContain("wr153-hover-niedrigwasser", "wr153-schlauch-hund");
+
+        long car = bought(player, station, "kdow-wasser");
+        db.sql("UPDATE vehicles SET crew = 1, status = 2 WHERE id = :id").param("id", car).update();
+        assertThat(generator.possible(player.id)).extracting(MissionTemplate::key).contains("wr153-hover-niedrigwasser").doesNotContain("wr153-elw-paddler");
+
+        // Das Schlauchboot steht abgestellt daneben. Der MTW könnte es statt des anderen ziehen, aber nicht beide.
+        long raft = equipped(player, station, "anh-rtb-1");
+        assertThat(carrier(raft)).isNull();
+        assertThat(generator.possible(player.id)).extracting(MissionTemplate::key).contains("wr153-hover-niedrigwasser", "wr153-schlauch-hund").doesNotContain("wr153-fuehrung-kanutour");
+        // Die Liste der möglichen Einsätze rechnet genauso.
+        assertThat(player.get("/api/v1/missions/possible?q=Nistinsel").body().get("entries").findValuesAsText("key")).containsExactly("wr153-schlauch-hund");
+        // Zwei freie Zugfahrzeuge machen aus einem Schlauchboot keine zwei Boote.
+        long second = bought(player, station, "mtw-wasser");
+        assertThat(carrier(raft)).isEqualTo(second);
+        db.sql("UPDATE vehicles SET crew = 4, status = 2 WHERE id IN (:ids)").param("ids", List.of(bus, second)).update();
+        assertThat(generator.possible(player.id)).extracting(MissionTemplate::key).contains("wr153-fuehrung-kanutour");
+        db.sql("DELETE FROM equipment WHERE id = :id").param("id", boat).update();
+        db.sql("UPDATE equipment SET vehicle_id = NULL WHERE id = :id").param("id", raft).update();
+        assertThat(generator.possible(player.id)).extracting(MissionTemplate::key).contains("wr153-schlauch-hund").doesNotContain("wr153-fuehrung-kanutour");
+        long other = equipped(player, station, "anh-rtb-1");
+        db.sql("UPDATE equipment SET vehicle_id = NULL WHERE id = :id").param("id", other).update();
+        assertThat(generator.possible(player.id)).extracting(MissionTemplate::key).contains("wr153-schlauch-hund", "wr153-fuehrung-kanutour");
+        db.sql("UPDATE vehicles SET status = 6 WHERE id IN (:ids)").param("ids", List.of(bus, second)).update();
+        assertThat(generator.possible(player.id)).extracting(MissionTemplate::key).doesNotContain("wr153-schlauch-hund");
     }
 
     /** Der Wechsellader des THW steht überall, seine Behälter gehören zur Fachgruppe. Der Anhänger EGS braucht keine Erweiterung. */

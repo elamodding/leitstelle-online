@@ -29,6 +29,9 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.function.BooleanSupplier;
+import java.util.function.Predicate;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.springframework.stereotype.Component;
 
@@ -177,12 +180,11 @@ class StationPlanner {
             }
         }
 
-        /** Anhänger ohne eigenen Platz stehen beim Zugfahrzeug, jeder braucht dort ein eigenes. */
+        /** Anhänger ohne eigenen Platz brauchen ein Zugfahrzeug auf der Wache, mehrere teilen sich eines. */
         private void couple() {
-            List<Bay> hooks = vehicles.stream().map(v -> new Bay(1, equipment.stream().filter(e -> e.kind() == EquipmentKind.TRAILER && e.carriers().contains(v.key()))
-                    .map(EquipmentType::key).distinct().toList())).toList();
-            shed(() -> Parking.missing(0, hooks, equipment.stream().filter(e -> e.kind() == EquipmentKind.TRAILER && !type.needsBay(e)).map(EquipmentType::key).toList()) > 0,
-                    e -> e.kind() == EquipmentKind.TRAILER && !type.needsBay(e), "Dafür fehlt im Plan ein eigenes Zugfahrzeug.");
+            Set<String> towing = vehicles.stream().map(VehicleType::key).collect(Collectors.toSet());
+            Predicate<EquipmentType> stranded = e -> e.kind() == EquipmentKind.TRAILER && !type.needsBay(e) && e.carriers().stream().noneMatch(towing::contains);
+            shed(() -> equipment.stream().anyMatch(stranded), stranded, "Dafür fehlt im Plan ein passendes Zugfahrzeug.");
         }
 
         private void store() {
@@ -302,7 +304,7 @@ class StationPlanner {
         }
 
         /** Baut die günstigste passende Erweiterung dazu. */
-        private boolean grow(java.util.function.Predicate<Extension> useful) {
+        private boolean grow(Predicate<Extension> useful) {
             for (Extension e : byPrice(type.extensions().stream().filter(x -> !built.contains(x.key()) && obstacle(x) == null).toList())) {
                 if (useful.test(e)) {
                     return add(e) == null;
@@ -312,7 +314,7 @@ class StationPlanner {
         }
 
         /** Nimmt Ausrüstung von hinten weg, bis es passt. */
-        private void shed(java.util.function.BooleanSupplier tooMuch, java.util.function.Predicate<EquipmentType> which, String reason) {
+        private void shed(BooleanSupplier tooMuch, Predicate<EquipmentType> which, String reason) {
             for (int i = equipment.size() - 1; i >= 0 && tooMuch.getAsBoolean(); i--) {
                 if (which.test(equipment.get(i))) {
                     drop(equipment.remove(i).key(), 1, reason);

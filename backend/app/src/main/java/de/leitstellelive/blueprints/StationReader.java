@@ -110,6 +110,8 @@ class StationReader {
     private static final Pattern DRIVE = Pattern.compile("\\b[468]\\s?[x×]\\s?[468]\\b", Pattern.CASE_INSENSITIVE);
     /** Überschriften einer Wachen-Seite, deren ganzer Text eingefügt wurde. */
     private static final Pattern GOODS_START = Pattern.compile("^(Fahrzeuge\\s*/\\s*Einsatzmittel|Fuhrpark|Fahrzeugliste)\\s*:?\\s*", Pattern.CASE_INSENSITIVE);
+    /** „30–78–01“ und „1/46–1“ sind Funkkennungen mit langem Strich. „7–19“ bleibt eine Uhrzeit. */
+    private static final Pattern LONG_DASH = Pattern.compile("(?<![\\d.:])\\d{1,3}(?:/\\d{1,3}[–—]|[–—]\\d{1,3}[–—-]|-\\d{1,3}[–—])\\d{1,3}(?![\\d.:–—])");
     private static final Pattern DATE = Pattern.compile("\\b\\d{1,2}[-/]\\d{1,2}[-/](19|20)\\d\\d\\b");
     private static final Pattern GOODS_END = Pattern.compile("^(Adresse|Anschrift|Kontakt.*|Website.*|Impressum)\\b.*", Pattern.CASE_INSENSITIVE);
     private static final Pattern NAME = Pattern.compile("^Wache:\\s*(.+)$", Pattern.CASE_INSENSITIVE);
@@ -138,6 +140,7 @@ class StationReader {
         NAME_HINTS.put("feuerwehr", "feuerwache");
         NAME_HINTS.put("feuerwache", "feuerwache");
         NAME_HINTS.put("loeschzug", "feuerwache");
+        NAME_HINTS.put("wasserrettungswache", "wasserrettungswache");
         NAME_HINTS.put("rettungswache", "rettungswache");
         NAME_HINTS.put("notarztstandort", "notarztstandort");
         NAME_HINTS.put("bereitschaft", "seg-standort");
@@ -181,6 +184,21 @@ class StationReader {
     private static final Pattern CONTACT = Pattern.compile("\\b(?:Tel|Telefon|Fax|Mobil|E-?Mail|Internet|Website)\\b|@|www\\.|https?:|\\d{5}", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
     private static final Set<String> TRAILER_WORDS = Set.of("anh", "fwa", "anhaenger", "quadanhaenger", "trailer",
             "bootsanhaenger", "bootstrailer");
+    /**
+     * Boote tragen im Funk 77 bis 79, in Sachsen unter „Kater“ auch 88. In den Listen der Wasserrettung steht daneben oft nur ihr Name:
+     * „30-78-01 – „Klaar Kimming““. „Boot“ zählt am Anfang oder nach der Kennung, denn „GW-Boot“ und „Zugfahrzeug Boot“ sind keine.
+     */
+    private static final Pattern BOAT = Pattern.compile("(?<![\\d/-])\\d{1,3}[/-]7[789][/-]\\d{1,2}(?![\\d/-])|\\bKater\\b.{0,40}(?<![\\d/-])\\d{1,3}[/-]88[/-]\\d{1,2}(?![\\d/-])"
+            + "|(?:^|[-–:]\\s|\\d\\s)\\s*Boot\\b", Pattern.CASE_INSENSITIVE);
+    private static final Pattern NO_BOAT = Pattern.compile("\\b(?:Zugfahrzeug|GW|Gerätewagen|LKW|PKW|Quad|ATV|UTV|Drohne)\\b", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+    /** Längere Zeilen sind Sätze. */
+    private static final int MAX_BOAT_WORDS = 9;
+    /** Damit ist auf Listen der Wasserrettung irgendein Boot mit Motor gemeint, anderswo das RTB 1. */
+    private static final String RESCUE_BOAT = "rettungsboot";
+    private static final String WATER_RESCUE = "wasserrettungswache";
+    private static final String USUAL_BOAT = "anh-mrb";
+    /** Heißen wie Fahrzeuge anderer Wachen. Beim Erkennen der Wache zählen sie nur, wenn die Überschrift die Wasserrettung nennt. */
+    private static final Set<String> COMMON_NAMES = Set.of("mtw-wasser", "kdow-wasser", "elw-wasser");
     private static final Pattern LAST_NUMBER = Pattern.compile("\\p{L}[ -]?(\\d)\\s*$");
     private static final int MAX_CONTENT = 60;
     /** Kommas in Klammern trennen nichts: „Boot (Mo, Mi, 8-16 Uhr)“. */
@@ -226,7 +244,12 @@ class StationReader {
                 : stations.stream().filter(t -> t.key().equals(wanted)).findFirst()
                         .orElseThrow(() -> ApiException.badRequest("Diese Wache kannst du nicht bauen."));
         String name = page.name == null ? name(rows, type) : page.name;
-        return new Reading(name.length() > 60 ? name.substring(0, 60).strip() : name, type.key(), staffing(type, all), page.address, boatsWithTrailers(lines(entries(page.goods), aliases(type))));
+        List<Alias> aliases = aliases(type);
+        List<Line> lines = lines(entries(page.goods), aliases);
+        if (type.key().equals(WATER_RESCUE) && aliases.stream().anyMatch(a -> a.key.equals(USUAL_BOAT))) {
+            lines = lines.stream().map(StationReader::unnamedBoat).toList();
+        }
+        return new Reading(name.length() > 60 ? name.substring(0, 60).strip() : name, type.key(), staffing(type, all), page.address, boatsWithTrailers(lines));
     }
 
     /** Aus einer ganzen Seite zählen nur der Abschnitt mit den Fahrzeugen und die Angaben davor, nicht das Menü. */
@@ -296,6 +319,7 @@ class StationReader {
         String hinted = hint(head);
         String anywhere = hinted == null ? hint(" " + all + " ") : hinted;
         List<Entry> entries = entries(page.goods);
+        boolean water = onlyWaterRescue(page);
         // RTW und MZF gibt es auch bei der Feuerwehr. „Rotkreuz …“ ohne ein einziges „Florian …“ ist trotzdem keine Feuerwache.
         // Steht ein Löschfahrzeug dabei, das nur die Feuerwache kennt, bleibt es eine Feuerwache mit einem RTW des DRK.
         boolean aid = !"feuerwache".equals(anywhere) && AID.matcher(all).find() && !all.contains("florian") && !onlyFireKnows(entries, stations);
@@ -305,7 +329,8 @@ class StationReader {
             List<Alias> aliases = aliases(type);
             // Was unter „Bergwacht:“ steht, zählt nur für Gebäude, die eine Bergwacht haben können.
             boolean alpine = aliases.stream().anyMatch(a -> a.key.equals("bergrettungsfahrzeug"));
-            List<Line> known = lines(alpine ? entries : entries.stream().filter(e -> !e.mountain).toList(), aliases).stream().filter(l -> l.key != null).toList();
+            List<Line> known = lines(alpine ? entries : entries.stream().filter(e -> !e.mountain).toList(), aliases).stream()
+                    .filter(l -> l.key != null && (water || !COMMON_NAMES.contains(l.key))).toList();
             // Bei gleich vielen Treffern passt das Gebäude, das dafür weniger Ausbauten braucht.
             double score = known.stream().mapToDouble(l -> (l.sure ? 1 : 0.6) - (type.unlocking(l.key).isEmpty() ? 0 : 0.001)).sum();
             if (type.key().equals(anywhere)) {
@@ -328,6 +353,14 @@ class StationReader {
                 .collect(Collectors.partitioningBy(s -> s.key().equals("feuerwache"),
                         Collectors.flatMapping(s -> lines(entries, aliases(s)).stream().filter(l -> l.key != null).map(Line::text), Collectors.toSet())));
         return !texts.get(false).containsAll(texts.get(true));
+    }
+
+    /** „DLRG OV Musterstadt“ oder „BRK Wasserwacht“, aber nicht „Rettungszentrum (DRK, DLRG)“ und nicht „Feuerwehr und DLRG“. */
+    private static boolean onlyWaterRescue(Page page) {
+        List<String> title = page.name != null ? List.of(page.name) : page.about.stream().takeWhile(r -> !VEHICLE_LIKE.matcher(r).find()).toList();
+        String heading = String.join(" ", tokens(String.join(" ", title)));
+        String rest = heading.replaceAll("dlrg|wasserwacht|wasserrettung\\w*", "");
+        return WATER_RESCUE.equals(hint(heading)) && hint(rest) == null && (heading.contains("wasserwacht") || heading.contains(WATER_RESCUE) || !AID.matcher(rest).find());
     }
 
     private static String hint(String text) {
@@ -512,6 +545,15 @@ class StationReader {
         return result;
     }
 
+    /** Steht von einem Boot nur der Name da, wird es ein Motorrettungsboot. Der Spieler sieht, dass es geraten ist, und kann es ändern. */
+    private static Line unnamedBoat(Line line) {
+        List<String> words = tokens(line.text);
+        boolean boat = line.key == null ? !RETIRED.matcher(line.text).find() && BOAT.matcher(line.text).find() && !NO_BOAT.matcher(line.text).find()
+                && !onTrailer(line) && words.stream().filter(w -> w.length() > 1 && !Character.isDigit(w.charAt(0))).count() <= MAX_BOAT_WORDS
+                : line.key.equals("anh-rtb-1") && words.contains(RESCUE_BOAT) && words.stream().noneMatch(Set.of("rtb", "schlauchboot", "irb")::contains);
+        return boat ? new Line(line.text, USUAL_BOAT, line.count, false, line.duty, line.reserve, line.note, line.callsigns) : line;
+    }
+
     /** „MRB“ und „Anh-MRB“ sind Boot und Anhänger. Im Spiel ist das zusammen ein Stück. */
     private List<Line> boatsWithTrailers(List<Line> lines) {
         Set<String> boats = catalog.equipmentTypes().stream().filter(e -> "TRAILER".equals(e.kind().name())
@@ -525,7 +567,7 @@ class StationReader {
             for (int i = 0; i < result.size(); i++) {
                 Line boat = result.get(i);
                 if (trailer.key.equals(boat.key) && boat.count == trailer.count && !onTrailer(boat) && sameNumber(boat.text, trailer.text)) {
-                    result.set(i, new Line(boat.text + " + " + trailer.text, boat.key, boat.count, boat.sure || trailer.sure, boat.duty, boat.reserve, boat.note, boat.callsigns));
+                    result.set(i, new Line(boat.text + " + " + trailer.text, boat.key, boat.count, boat.sure || trailer.sure && !BOAT.matcher(boat.text).find(), boat.duty, boat.reserve, boat.note, boat.callsigns));
                     result.remove(trailer);
                     break;
                 }
@@ -598,8 +640,8 @@ class StationReader {
         });
         for (String other : others.getOrDefault(key, List.of())) {
             List<String> tokens = tokens(other);
-            // Ein einzelnes Kürzel wie „LF“ kann vieles sein. „MZF“ meint in einem Gebäude des Rettungsdienstes aber genau das „MZF SAN“.
-            boolean sure = tokens.size() > 1 || other.length() > 6 || shortName.equals(other + " SAN");
+            // Ein einzelnes Kürzel wie „LF“ kann vieles sein. „MZF“ meint in einem Gebäude des Rettungsdienstes aber genau das „MZF SAN“, „MTW“ bei der Wasserrettung den „MTW WR“.
+            boolean sure = tokens.size() > 1 || other.length() > 6 || shortName.equals(other + " SAN") || shortName.equals(other + " WR");
             Alias alias = new Alias(tokens, key, sure);
             put(found, alias.general() ? new Alias(tokens, key, false) : alias, false);
         }
@@ -619,7 +661,8 @@ class StationReader {
     private static String clean(String row) {
         // Gekürzt wird zuerst, damit keine überlange Zeile die Suche ausbremst.
         String start = row.length() > MAX_ROW ? row.substring(0, MAX_ROW) : row;
-        return start.replaceAll("[\\p{Cntrl}\\s\\u00a0]+", " ").replaceAll("^[\\s•·*–-]+", "").strip();
+        String plain = start.replaceAll("[\\p{Cntrl}\\s\\u00a0]+", " ").replaceAll("[\\u2010-\\u2012\\u2212]", "-").replaceAll("^[\\s•·*–-]+", "").strip();
+        return LONG_DASH.matcher(plain).replaceAll(m -> m.group().replaceAll("[–—]", "-"));
     }
 
     /** Kleinbuchstaben ohne Umlaute, an Sonderzeichen und zwischen Buchstaben und Ziffern getrennt: „HLF20/16“ → hlf, 20, 16. */

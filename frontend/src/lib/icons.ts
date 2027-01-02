@@ -130,6 +130,7 @@ const TRAILER_FRAME = '<path d="M12 0v3M12 1.5 8.6 7M12 1.5 15.4 7" fill="none" 
 const TRAILER_LOADS = {
   box: '<rect x="7.4" y="6.4" width="9.2" height="14.6" rx="1" fill="var(--org)" stroke="#fff" stroke-width="1.2"/><path d="M12 8.4v10.8M9.4 11h5.2M9.4 16.4h5.2" stroke="#fff" stroke-opacity=".6"/>',
   boat: '<rect x="8" y="6.4" width="8" height="14.6" fill="#5b636b"/><path d="M12 4.6c3 2.6 4 5.6 4 9V21H8v-7.4c0-3.4 1-6.4 4-9z" fill="#f2f2f2" stroke="var(--org)" stroke-width="1.3" stroke-linejoin="round"/><path d="M10 12h4v5.6h-4z" fill="#5b636b"/>',
+  hover: '<rect x="6.8" y="5.6" width="10.4" height="15.4" rx="4.6" fill="#1f2428" stroke="#fff" stroke-width=".9"/><path d="M12 6.8c2.4 1.6 3.4 3.6 3.4 6v4.6H8.6v-4.6c0-2.4 1-4.4 3.4-6z" fill="#f2f2f2" stroke="var(--org)" stroke-width="1.1" stroke-linejoin="round"/><path d="M9.8 11.4q2.2-1.4 4.4 0l-.4 1.8h-3.6z" fill="#0d1a24"/><circle cx="12" cy="17.6" r="2.5" fill="#5b636b" stroke="#111" stroke-width=".5"/><path d="M12 15.3v4.6M9.7 17.6h4.6" stroke="#fff" stroke-width=".7"/>',
   light: '<rect x="8" y="8" width="8" height="12.6" rx=".8" fill="var(--org)" stroke="#fff" stroke-width="1.1"/><path d="M12 10v8" stroke="#c9ced3" stroke-width="1.6"/><path d="M8.8 9.6h2.4v2.4H8.8zM12.8 9.6h2.4v2.4h-2.4z" fill="#ffe680" stroke="#111" stroke-width=".4"/>',
   flatbed: '<rect x="7.4" y="6.4" width="9.2" height="14.6" rx=".6" fill="#5b636b" stroke="#fff" stroke-width="1.1"/><path d="M9 8h6v2.4H9z" fill="#d9a400"/><rect x="9.2" y="10.6" width="5.6" height="8.6" rx="1" fill="#f5c400" stroke="#111" stroke-width=".5"/><path d="M10.2 13.4h3.6v2.4h-3.6z" fill="#0d1a24"/>',
 }
@@ -137,7 +138,7 @@ const TRAILER_LOADS = {
 export const trailerIcon = (key: string, org: Org) => `<div class="trailer org-${org}">${trailerSvg(key)}</div>`
 /** @param key Schlüssel des Anhängers, danach richtet sich die Ladung */
 export function trailerSvg(key: string): string {
-  const load = /mzb|mzab|schlb|srb|boot/.test(key) ? 'boat' : /brmg|bagger|radlader/.test(key) ? 'flatbed' : /lima|strom/.test(key) ? 'light' : 'box'
+  const load = /luftkissen/.test(key) ? 'hover' : /mzb|mzab|mrb|rtb|schlb|srb|boot/.test(key) ? 'boat' : /brmg|bagger|radlader/.test(key) ? 'flatbed' : /lima|strom/.test(key) ? 'light' : 'box'
   return `<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true">${TRAILER_FRAME}${TRAILER_LOADS[load]}`
     + '<path class="brake-lights" d="M8.2 21.4h2M13.8 21.4h2"/></svg>'
 }

@@ -26,6 +26,10 @@ export const flexibleSlots = (building: Building, type?: BuildingType): number =
 export const needsBay = (item: EquipmentType, type?: BuildingType): boolean => item.kind === 'CONTAINER'
   || (item.kind === 'TRAILER' && !!type?.extensions.some((e) => e.bays.some((b) => b.types.includes(item.key))))
 
+/** Gehört ein Zugfahrzeug für diesen Anhänger zur Wache? Mehrere Anhänger dürfen sich eines teilen. */
+export const hasTowVehicle = (item: EquipmentType, vehicles: Vehicle[], types: ReadonlyMap<number, VehicleType>) =>
+  vehicles.some((v) => item.carriers.includes(types.get(v.typeId)?.key ?? ''))
+
 /** Fahrzeug auf der Wache, das diesen Anhänger noch ziehen kann. */
 export const freeTowVehicle = (item: EquipmentType, vehicles: Vehicle[], building: Building, types: ReadonlyMap<number, VehicleType>, equipment: ReadonlyMap<number, EquipmentType>) =>
   vehicles.find((v) => {

@@ -2,6 +2,14 @@
 
 Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 
+## 0.153.0
+
+- **Neue Typen der Wasserrettung:** Fahrzeuge `mtw-wasser`, `kdow-wasser` und `elw-wasser`, Anhänger `anh-luftkissenboot`. Neue Funktionen sind `WRMTW`, `WRFUE` (KdoW und ELW), `WRELW` (nur ELW), `LUFTKISSEN` und `SCHLAUCHB`. `SCHLAUCHB` haben RTB 1 und das Schlauchboot des THW. Preise, Besatzung und Gebäude ändert ihr wie immer unter „Inhalte“. Habt ihr an der Feuerwache die Erweiterung „Wasserrettung“ oder am Ortsverband „Wasserwacht“ gelöscht, ist das Luftkissenboot dort ohne Erweiterung zu kaufen, bis ihr es einer anderen zuordnet
+- **Funkrufnamen:** Die drei Fahrzeuge übernehmen je Bundesland die Kennungen von KdoW, ELW und MTW des Sanitätsdienstes, auch wenn ihr sie selbst geändert habt. Berlin, Bremen, Hamburg und Nordrhein-Westfalen haben dafür keine, dort gelten 10, 11 und 19. Anpassen lassen sie sich bei den Funkrufnamen
+- **Zugfahrzeuge:** Anhänger ohne eigenen Stellplatz brauchen beim Kauf und beim Übernehmen nur noch ein passendes Zugfahrzeug auf der Wache, nicht mehr jeder ein eigenes. Eine Obergrenze gibt es dafür nicht, sie stehen dann abgestellt auf der Wache. Für neue Einsätze zählt auch ein abgestellter Anhänger, sofern ein Zugfahrzeug der Wache ihn ziehen kann. Disponenten hängen nicht um, sie rechnen nur mit dem, was gerade angehängt ist. Wo ein Gebäudetyp Stellplätze für einen Anhänger hat, zählen wie bisher die Stellplätze
+- **RTB 1 und RTB 2:** Sie sind zusätzlich auf der Wasserrettungswache erlaubt. Habt ihr ihre Kategorie oder Reihenfolge im Kaufmenü selbst geändert, bleibt eure
+- **Migration V212** läuft automatisch
+
 ## 0.152.0
 
 - **Karte im Browser:** Die Änderung betrifft nur die Oberfläche. Einzustellen gibt es nichts, und der Server hat nicht mehr zu tun. Ältere Browser, die nicht nebenher zeichnen können, zeichnen dieselbe Karte in der Seite selbst, das ist etwas langsamer. Ebenso, wenn das Zeichnen nebenher einmal ausfällt

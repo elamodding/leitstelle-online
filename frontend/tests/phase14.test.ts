@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import buildingTypes from '@seed/building-types.json'
 import equipmentTypes from '@seed/equipment-types.json'
 import vehicleTypes from '@seed/vehicle-types.json'
-import { equippedType, freeTowVehicle, generalSlotsNeeded, loadProblem, lockedBy, needsBay, storedContainers } from '@/lib/equipment'
+import { equippedType, freeTowVehicle, generalSlotsNeeded, hasTowVehicle, loadProblem, lockedBy, needsBay, storedContainers } from '@/lib/equipment'
 import { byCategory, nameList, shopOffers, type Offer } from '@/lib/shop'
 import { usefulAt } from '@/lib/staff'
 import type { Building, BuildingType, EquipmentType, Training, Vehicle, VehicleType } from '@/lib/types'
@@ -53,6 +53,13 @@ describe('Anhänger', () => {
     const find = (b: Building) => freeTowVehicle(trailer, fleet, b, new Map([[1, truck]]), new Map([[1, trailer]]))?.id
     expect(find(building)).toBe(3)
     expect(find({ equipment: [] } as unknown as Building)).toBe(2)
+  })
+
+  it('shares its towing vehicle with others, even while it is away', () => {
+    const away = [vehicle([], { status: 4 })]
+    expect(hasTowVehicle(trailer, away, new Map([[1, truck]]))).toBe(true)
+    expect(hasTowVehicle(item(1, 'TRAILER', ['gkw']), away, new Map([[1, truck]]))).toBe(false)
+    expect(hasTowVehicle(trailer, [], new Map([[1, truck]]))).toBe(false)
   })
 
   it('is never sold as a vehicle of its own', () => {
