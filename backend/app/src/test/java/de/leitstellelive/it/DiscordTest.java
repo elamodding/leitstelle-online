@@ -789,7 +789,8 @@ class DiscordTest extends AdminFixtures {
     }
 
     private JsonNode paint() {
-        ok(owner.post(PATH + "/art", Map.of()));
+        // Nach dem Einrichten räumt der Bot noch auf, so lange nimmt er keinen weiteren Auftrag an.
+        eventually().atMost(Duration.ofSeconds(60)).until(() -> owner.post(PATH + "/art", Map.of()).status() != 409);
         eventually().atMost(Duration.ofSeconds(60)).until(() -> !owner.get(PATH + "/art").body().get("working").asBoolean());
         return owner.get(PATH + "/art").body();
     }
