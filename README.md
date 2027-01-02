@@ -23,7 +23,7 @@ echten Karte, kaufen Fahrzeuge und alarmieren sie zu Einsätzen. Die Fahrzeuge f
 - Erweiterungen für Feuerwache (z. B. Rettungsdienst, Wasserrettung, Werk- und Flughafenfeuerwehr, Bahnrettung, Waldbrand),
   Polizeirevier, THW-Ortsverband, Krankenhaus und Schulen. Sie schalten Fahrzeuge frei, bringen eigene Plätze und Einsätze
 - Ausrüstung: 59 Anhänger, Abrollbehälter und Rollcontainer. Sie gehören fest zu einem Fahrzeug und rücken mit ihm aus
-- 310 Fahrzeugtypen (darunter TSF-W, TSF-L, LF 20, HLF 20, DLK 23, ELW 1, ELW 2, RW, GW Gefahrgut, GW Höhenrettung,
+- 313 Fahrzeugtypen (darunter TSF-W, TSF-L, LF 20, HLF 20, DLK 23, ELW 1, ELW 2, RW, GW Gefahrgut, GW Höhenrettung,
   GW Taucher, RTW, NEF, KTW, ITW, KdoW OrgL, Sichtereinsatzfahrzeug, Wünschewagen, FuStW, Diensthundewagen, GruKw, Befehlskraftwagen, Rettungs- und Polizeihubschrauber), Kauf in einem großen Fenster mit Zeichnung, Wassertank, Pumpenleistung, Filtern und Vergleich;
   Funkrufnamen nach Landesschema vergeben und ändern, auf eine andere Wache verlegen, Einsatzhistorie ansehen
 - Personal: Grundpersonal beim Bau, einstellen und entlassen, Besatzungen einteilen, Fahrzeuge außer Dienst

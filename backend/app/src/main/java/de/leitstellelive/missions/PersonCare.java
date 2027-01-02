@@ -29,6 +29,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Comparator;
 import de.leitstellelive.users.UserService;
+import de.leitstellelive.missions.MissionRepository.Mission;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -47,6 +48,7 @@ class PersonCare {
     static final String WORSEN_JOB = "person.worsen";
     static final String DOCTOR = "NEF";
     static final String PATIENT_ROLE = Catalog.AMBULANCE;
+    private static final String INTENSIVE_ROLE = "ITW";
     /** Sie verlegen Patienten, die schon in Behandlung sind. */
     private static final Set<String> TRANSFERS = Set.of("KTW", "ITW");
     /** Bei ihnen kann ein Patient zugleich festgenommen sein. */
@@ -104,7 +106,14 @@ class PersonCare {
 
     /** @param counts zählt dieses Fahrzeug mit? */
     Ability ability(long userId, Predicate<Vehicle> counts) {
-        return new Ability(fleetRoles(userId, counts), trainings(userId, counts), hasCells(buildings.usableBy(userId)));
+        Set<String> roles = fleetRoles(userId, counts);
+        List<Building> places = buildings.usableBy(userId);
+        // Ein ITH ohne Landeplatz brächte niemanden ins Krankenhaus, und ohne ITW löst ihn auch keiner ab.
+        if (roles.contains(INTENSIVE_ROLE) && places.stream().anyMatch(b -> b.beds() > 0) && places.stream().noneMatch(buildings::canLand)
+                && staffed(userId, counts).stream().noneMatch(v -> hasRole(v, INTENSIVE_ROLE) && !type(v).isAirborne())) {
+            roles.remove(INTENSIVE_ROLE);
+        }
+        return new Ability(roles, trainings(userId, counts), hasCells(places));
     }
 
     /**
@@ -330,9 +339,14 @@ class PersonCare {
 
     /** Eigene und Verbundsgebäude, bei freigegebenen Einsätzen auch die des Spielers, dem der Einsatz gehört. */
     List<Building> places(long userId, Person person) {
+        return missions.find(person.missionId()).map(m -> places(userId, m)).orElseGet(() -> buildings.usableBy(userId));
+    }
+
+    List<Building> places(long userId, Mission mission) {
         List<Building> result = new ArrayList<>(buildings.usableBy(userId));
-        missions.find(person.missionId()).filter(m -> m.userId() != userId && !m.major())
-                .ifPresent(m -> result.addAll(buildings.ofUser(m.userId())));
+        if (mission.userId() != userId && !mission.major()) {
+            result.addAll(buildings.ofUser(mission.userId()));
+        }
         return result;
     }
 

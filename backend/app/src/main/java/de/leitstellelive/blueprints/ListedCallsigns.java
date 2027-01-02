@@ -41,7 +41,7 @@ final class ListedCallsigns {
     /** Steht der Name nicht vorn, muss er drei Teile haben. „RTW 1/83-1“ ist einer, „LF 8/6“ nicht. */
     private static final Pattern INSIDE = Pattern.compile("(?<![\\p{L}\\d/.-])\\d{1,3}/\\d{1,3}(?:/|" + DASH + ")\\d{1,3}" + END);
     /** Bezeichnungen von Fahrzeugen, hinter denen Zahlen wie „20/16“ den Typ nennen. */
-    private static final Pattern VEHICLE = Pattern.compile("(?:^|[ (/-])(?:[HKTMS]?LF|(?-i:\\p{L}{0,5}LF)|LHF|KTLF|P?TLF|TSF|TLK|TM[FB]?|DL[AK]?|DLAK|RW|GW|SW|ELW|KdoW|MTW|MTF|MZF|WLF|AB|RC|Anh|FwA|LKW|PKW|RTW|NEF|KTW|ITW|NAW|GKW|MzKW|MzGW|MLW|NEA|FuStW|Unimog"
+    private static final Pattern VEHICLE = Pattern.compile("(?:^|[ (/-])(?:[HKTMS]?LF|(?-i:\\p{L}{0,5}LF)|LHF|KTLF|P?TLF|TSF|TLK|TM[FB]?|DL[AK]?|DLAK|RW|GW|SW|ELW|KdoW|MTW|MTF|MZF|WLF|AB|RC|Anh|FwA|LKW|PKW|RTW|NEF|KTW|ITW|NAW|RTH|ITH|GKW|MzKW|MzGW|MLW|NEA|FuStW|Unimog"
             + "|Magirus|Mercedes|Iveco|Scania|Volvo|Rosenbauer|Ziegler|Schlingmann|Metz|Daimler|Renault|Robur|Baujahr|Löschzug)(?![\\p{L}])"
             + "|(?:fahrzeuge?|wagen|leitern?|löscher|behälter|anhänger|container|boote?|pumpen?)(?!\\p{L})", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
     /** Kennzeichen von Orten, die wie ein Fahrzeug aussehen: Schweinfurt, Rottweil, Aschaffenburg. */

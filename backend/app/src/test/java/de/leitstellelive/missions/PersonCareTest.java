@@ -50,6 +50,24 @@ class PersonCareTest {
         assertThat(care.canHandle(care.ability(1, v -> true), template(group(1, 1, "KTW"), PersonGroup.NONE))).isFalse();
     }
 
+    /** Ohne Landeplatz und ohne ITW bliebe ein ITH mit dem Patienten stehen. */
+    @Test
+    void anIntensiveCareHelicopterNeedsSomewhereToLand() {
+        var template = template(group(1, 1, "ITW"), PersonGroup.NONE);
+        fleet("ITW");
+        assertThat(care.canHandle(care.ability(1, v -> true), template)).isTrue();
+        VehicleType helicopter = type("ITW");
+        when(helicopter.isAirborne()).thenReturn(true);
+        when(catalog.equipped(any(), any(), anyInt(), any())).thenReturn(helicopter);
+        assertThat(care.canHandle(care.ability(1, v -> true), template)).as("ohne Krankenhaus wird vor Ort versorgt").isTrue();
+        Building hospital = mock(Building.class);
+        when(hospital.beds()).thenReturn(10);
+        when(buildings.usableBy(1)).thenReturn(List.of(hospital));
+        assertThat(care.canHandle(care.ability(1, v -> true), template)).isFalse();
+        when(buildings.canLand(any())).thenReturn(true);
+        assertThat(care.canHandle(care.ability(1, v -> true), template)).isTrue();
+    }
+
     @Test
     void optionalPersonsDoNotBlockAMission() {
         fleet();

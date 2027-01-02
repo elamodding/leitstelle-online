@@ -883,6 +883,21 @@ class BlueprintTest extends IntegrationTest {
         assertThat(draft.get("dropped")).as("%s", draft.get("dropped")).isEmpty();
     }
 
+    /** Hubschrauber und die Medizinische Task Force. „MTF“ allein bleibt ein Mannschaftstransportfahrzeug. */
+    @Test
+    void readsHelicoptersAndTheMedicalTaskForce() {
+        JsonNode base = read("Luftrettungszentrum Musterstadt\nRTH Christoph 99\nITH Christoph Muster\nITH mit Winde\nRTH mit Winde\nIntensivtransporthubschrauber");
+        assertThat(base.get("type").asText()).isEqualTo("luftrettungsstation");
+        assertThat(base.get("name").asText()).isEqualTo("Luftrettungszentrum Musterstadt");
+        assertThat(base.get("lines").findValuesAsText("key")).containsExactly("rth", "ith", "ith-winde", "rth-winde", "ith");
+        JsonNode local = read("DRK Ortsverein Musterstadt\nMTW\nMTF\nMTW MTF\nMTW (MTF)\nMTF-MTW\nMannschaftstransportwagen Medizinische Task Force\nKTW Typ B MTF\nKdoW MTF\nKdoW");
+        assertThat(local.get("type").asText()).isEqualTo("seg-standort");
+        assertThat(local.get("lines").findValuesAsText("key")).containsExactly("mtw-seg", "mtw-seg", "mtf-mtw", "mtf-mtw", "mtf-mtw", "mtf-mtw", "mtf-ktw", "mtf-fuehrung", "kdow-seg");
+        assertThat(read("DRK Ortsverein Musterstadt\nMTW/MTF").get("lines").findValuesAsText("key")).containsExactly("mtw-seg");
+        // Der Betreiber des Hubschraubers in der Liste macht aus der Rettungswache keine Luftrettungsstation.
+        assertThat(read("Rettungszentrum Musterstadt\nRTW\nNEF\nRTH Christoph 99 (DRF Luftrettung)").get("type").asText()).isEqualTo("rettungswache");
+    }
+
     /** MTW, KdoW und ELW hat jede Organisation. Nur die Überschrift macht daraus eine Wasserrettungswache. */
     @Test
     void commonNamesDoNotTurnOtherStationsIntoWaterRescue() {
