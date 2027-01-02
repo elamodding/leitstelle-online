@@ -190,7 +190,7 @@ public class StationCover implements JobHandler {
                     Building station = own.get(e.getKey());
                     double meters = LocationFinder.distance(station.position(), empty.position());
                     List<Vehicle> able = meters > most ? List.of() : e.getValue().stream()
-                            .filter(v -> ready(v) && !taken.contains(v.id()) && catalog.typeOf(v).hasRole(role)).toList();
+                            .filter(v -> ready(v) && v.prealert() == null && !taken.contains(v.id()) && catalog.typeOf(v).hasRole(role)).toList();
                     return able.size() < 2 || e.getValue().stream().filter(v -> ready(v) && !taken.contains(v.id())).count() <= reserve ? Stream.<Fit>empty() : able.stream().map(v -> new Fit(v, catalog.typeOf(v), station, meters));
                 })
                 .min(Comparator.comparingDouble(Fit::meters).thenComparing(f -> !known.contains(f.type.id())).thenComparing(f -> f.vehicle.id()));
@@ -207,7 +207,7 @@ public class StationCover implements JobHandler {
             throw ApiException.badRequest("Dieses Fahrzeug gehört schon zu dieser Wache.");
         }
         Building from = buildings.find(vehicle.buildingId()).orElseThrow();
-        if (vehicle.reserve() || catalog.typeOf(vehicle).isAirborne() || LocationFinder.distance(from.position(), station.position()) > settings.getLong("cover.maxKm") * 1000.0) {
+        if (vehicle.heldBack() || catalog.typeOf(vehicle).isAirborne() || LocationFinder.distance(from.position(), station.position()) > settings.getLong("cover.maxKm") * 1000.0) {
             throw ApiException.conflict("Dieses Fahrzeug kann dort nicht aushelfen.");
         }
         long id = Objects.requireNonNull(tx.execute(status -> {

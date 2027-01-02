@@ -245,7 +245,7 @@ public class StagingService {
             draws.forEach((station, ids) -> {
                 Turnout.Delay delay = Turnout.shared(delays, ids);
                 turnout.attend(station, now, delay, crews.draw(station, vehicles.findAll(ids).stream()
-                        .map(v -> withoutDoctor.contains(v.id()) ? v.withCrew(v.crew(), withoutDoctor(v)) : v).toList(), delay != null && delay.kind() == Turnout.Kind.DUTY));
+                        .map(v -> withoutDoctor.contains(v.id()) ? v.withCrew(v.crew(), withoutDoctor(v)) : v).toList(), delay != null && delay.everyone()));
                 for (Vehicle vehicle : vehicles.findAll(ids)) {
                     if (!missions.canLeave(vehicle)) {
                         missions.standDown(vehicle, now);
@@ -432,7 +432,7 @@ public class StagingService {
 
     /** Die Reserve schickt auch hier nur der Spieler los. */
     private static boolean waits(Vehicle vehicle) {
-        return vehicle.isAvailable() && !vehicle.reserve() && vehicle.nextMissionIds().isEmpty();
+        return vehicle.isAvailable() && !vehicle.heldBack() && vehicle.nextMissionIds().isEmpty();
     }
 
     private void alarm(long userId, long missionId, List<Vehicle> own, int before) {

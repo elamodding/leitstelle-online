@@ -173,7 +173,7 @@ public class ContainerService {
             vehicles.update(current, 1, null, start, route, depart, depart.plusMillis(route.timeMs()));
             if (drawn) {
                 turnout.attend(current.buildingId(), now, delay, crews.draw(current.buildingId(), vehicles.findAll(List.of(vehicleId)),
-                        delay != null && delay.kind() == Turnout.Kind.DUTY));
+                        delay != null && delay.everyone()));
                 Vehicle manned = vehicles.find(vehicleId).orElseThrow();
                 if (!service.canLeave(manned)) {
                     service.standDown(manned, now);

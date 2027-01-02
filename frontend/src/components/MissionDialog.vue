@@ -3,6 +3,7 @@ import { computed, nextTick, onMounted, onUnmounted, ref, useTemplateRef, watch 
 import { useGame } from '@/game'
 import { playEffect } from '@/lib/sound'
 import { api, viewedPlayer } from '@/lib/api'
+import { usePrealert } from '@/lib/usePrealert'
 import { formatMoment } from '@/lib/format'
 import { isMajor, SPECIAL_LABEL } from '@/lib/mission'
 import { ORG_KEYS, ORGS } from '@/lib/orgs'
@@ -237,6 +238,7 @@ function show(id: number | undefined) {
   if (id !== undefined) game.dialog = { kind: 'mission', id }
 }
 
+const { prealerting, ready: prealertable, prealert } = usePrealert()
 async function alarm(goOn = false) {
   if (queue.length) {
     queue.push(() => void alarm(goOn))
@@ -476,6 +478,7 @@ function onClick(event: MouseEvent) {
     <template #footer>
       <AlarmTray v-if="chosen.length" :immediate="immediate" :vehicles="chosen" :times="times" @remove="toggle" @clear="selected = new Map()" />
       <button class="btn btn-alarm" data-guide="alarm-send" title="Enter" :disabled="!selected.size || busy || excluded" @click="alarm()">Alarmieren ({{ selected.size }})</button>
+      <button v-if="game.limits.prealertMinutes" class="btn" :title="`Die ausgewählten Besatzungen machen sich fertig und warten höchstens ${game.limits.prealertMinutes} Minuten am Fahrzeug. Beim Alarm fahren sie sofort los.`" :disabled="prealerting || busy || !prealertable(chosen).length" @click="prealert(prealertable(chosen))">Voralarmieren<template v-if="chosen.length"> ({{ prealertable(chosen).length }})</template></button>
       <button v-if="several" class="btn" title="Alarmieren und zum nächsten offenen Einsatz (Leertaste)" :disabled="!selected.size || busy || excluded" @click="alarm(true)"><UiIcon name="next" /> Alarmieren und nächster</button>
       <label class="stay" title="Ohne Blaulicht fahren sie wie der übrige Verkehr"><input v-model="lights" type="checkbox" /> Blaulicht</label>
       <label class="stay"><input type="checkbox" :checked="game.closeAfterAlarm" @change="game.toggleCloseAfterAlarm" /> Danach schließen</label>

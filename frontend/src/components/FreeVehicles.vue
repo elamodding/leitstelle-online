@@ -12,6 +12,7 @@ import { availability, inRange, neededTrainings, neededTypes, VEHICLE_TABS } fro
 import DroneSwitch from './DroneSwitch.vue'
 import FmsBadge from './FmsBadge.vue'
 import LoadSwitch from './LoadSwitch.vue'
+import PrealertTag from './PrealertTag.vue'
 import SortBar from './SortBar.vue'
 import VehicleDrawing from './VehicleDrawing.vue'
 
@@ -144,7 +145,7 @@ const farthest = computed(() => Math.max(1, ...rows.value.map((v) => props.times
           <span class="tick"><input type="checkbox" :checked="selected.has(vehicle.id)" :disabled="blocked(vehicle)" :aria-label="`${vehicle.callsign} auswählen`" @change="toggle(vehicle)" /></span>
           <span class="look"><VehicleDrawing v-if="typeOf(vehicle)" :type="typeOf(vehicle)!" :max-water="0" :height="46" :picture="pictureOf(vehicle)" /></span>
           <span class="main">
-            <span class="name"><FmsBadge :status="vehicle.status" /> <b>{{ typeOf(vehicle)?.shortName }}</b> {{ vehicle.callsign }}<span v-if="needed(vehicle) && !group.title" class="tag">passt</span><span v-if="vehicle.reserve" class="tag" title="Fährt nur, wenn du es selbst auswählst">Reserve</span></span>
+            <span class="name"><FmsBadge :status="vehicle.status" /> <b>{{ typeOf(vehicle)?.shortName }}</b> {{ vehicle.callsign }}<span v-if="needed(vehicle) && !group.title" class="tag">passt</span><span v-if="vehicle.reserve" class="tag" title="Fährt nur, wenn du es selbst auswählst">Reserve</span><PrealertTag :vehicle="vehicle" /></span>
             <span class="station">{{ station(vehicle) }}</span>
             <span v-if="helps(vehicle)" class="helps">bringt mit: {{ helps(vehicle) }}</span>
             <LoadSwitch v-if="isHome(vehicle) && tab !== BUSY_TAB && stationed.has(vehicle.buildingId)" :vehicle="vehicle" :needed="equipment" :stationed="stationed.get(vehicle.buildingId)!" />

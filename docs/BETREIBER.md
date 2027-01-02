@@ -2,6 +2,11 @@
 
 Was sich für Spieler ändert, steht in der [Änderungsliste](../CHANGELOG.md).
 
+## 0.155.0
+
+- **Voralarm:** Unter „System“, „Voralarm“ stellt ihr ein, wie lange eine voralarmierte Besatzung höchstens wartet (`turnout.prealertMinutes`, 0 bis 15, Vorgabe 15). Mit 0 ist der Voralarm abgeschaltet, und die Knöpfe verschwinden
+- **Migration V214** läuft automatisch
+
 ## 0.154.0
 
 - **Neue Typen:** Fahrzeuge `ith`, `ith-winde` und `mtf-mtw`. Neue Funktionen sind `ITH` (beide ITH), `ITHWINDE` (nur der mit Winde) und `MTFMTW`. Preise, Besatzung, Lehrgänge und Gebäude ändert ihr wie immer unter „Inhalte“

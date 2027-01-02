@@ -14,7 +14,7 @@ class FittedRoutesTest {
 
     private static Vehicle vehicle(long id, long version, Route route) {
         return new Vehicle(id, 1, 1, 1, "Florian", 6, 3, null, route, null, null, 52.5, 13.4, version, Map.of(), false, List.of(), null, List.of(), null, false, false, null,
-                false, false, false, null, true, null, false, null, Map.of(), null, null, false, null, null, 0, 0, null);
+                false, false, false, null, true, null, false, null, Map.of(), null, null, false, null, null, 0, 0, null, null);
     }
 
     private static Route winding(int points) {

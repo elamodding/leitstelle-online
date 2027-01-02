@@ -616,6 +616,9 @@ sonst nicht einsatzbereit ist (Vorgabe 5 Minuten). Öffentlichkeitsarbeit bewert
 [INSTALL.md](../INSTALL.md#ki-für-die-öffentlichkeitsarbeit). „Bewertungen durch die KI in 24 Stunden“ begrenzt die
 Kosten, danach gelten bis zum nächsten Tag feste Regeln.
 
+Unter „System“, „Voralarm“ stellst du ein, wie lange eine voralarmierte Besatzung höchstens am Fahrzeug wartet (Vorgabe und Höchstwert 15 Minuten). Mit 0
+verschwinden die Knöpfe bei allen Spielern, laufende Voralarme gelten noch bis zu ihrem Ende.
+
 Unter „Bauen“ stehen der Faktor auf alle Bauzeiten (0 = sofort fertig), die längste Bauzeit (12 Stunden), der Preis fürs Überspringen je Minute, die Frist für
 den kostenlosen Abriss und dessen Gebühr danach. Ebenso für das Verschieben von Gebäuden: kostenlose Stunden, danach Prozent des Baupreises
 und der Abstand zum nächsten Mal. Bauzeiten und Stufen einzelner Gebäude stehen unter „Inhalte“.

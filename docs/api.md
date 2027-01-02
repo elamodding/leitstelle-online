@@ -470,6 +470,9 @@ unterbesetzt aus. `nextMissionIds` sind die Einsätze, zu denen das Fahrzeug wei
 in der es sie anfährt, sobald es frei wird. Liegt `departAt` in der Zukunft,
 steht das Fahrzeug noch auf der Wache und wartet auf die Freiwilligen.
 
+`prealert`: `{ "readyAt", "until" }`, solange das Fahrzeug voralarmiert ist. Ab `readyAt` fährt es beim Alarm ohne Ausrückzeit los. Um `until` endet der
+Voralarm von selbst, eine eigene Nachricht kommt dann nicht. `limits.prealertMinutes` nennt die Dauer, 0 heißt abgeschaltet.
+
 `schoolTrip`: Das Fahrzeug bringt Leute zu einem Lehrgang, wartet dort oder fährt sie heim, oder es bringt Personal auf die Wache `movingTo`. So lange hat es Status 6, ist nicht alarmierbar und
 hat unterwegs trotzdem eine Route. `courseId` nennt den Lehrgang und fehlt auf dem Heimweg.
 
@@ -2200,6 +2203,7 @@ Alles unter `/api/v1/alliance/board`. `GET` liefert Termine, Umfragen und Themen
 | `PUT /api/v1/vehicles/{id}/partner` | `{ "partnerId" }`: fest koppeln, ohne `partnerId` lösen |
 | `PUT /api/v1/vehicles/{id}/reserve` | `{ "reserve" }`: Reserve, fährt nur, wenn der Spieler das Fahrzeug selbst auswählt |
 | `POST /api/v1/vehicles/{id}/service` | zieht die Wartung vor. Nur auf der Wache und nicht während anderer Arbeiten, sonst 409. Fahrzeuge tragen dazu `odometer` und `sinceService` in Metern, `limits.serviceKm` nennt den Abstand |
+| `PUT /api/v1/vehicles/prealert` | `{ "vehicleIds", "on" }` (1 bis 200): Voralarm setzen oder mit `on: false` aufheben. Antwort: die geänderten Fahrzeuge, 409, wenn keins einsatzbereit auf seiner Wache steht, schon alle voralarmiert sind oder der Voralarm abgeschaltet ist. Ein laufender Voralarm verlängert sich nicht |
 | `PUT /api/v1/vehicles/{id}/standby` | `{ "standby" }`: Sofortbereitschaft bei der Bundeswehr |
 
 ## Interne Schnittstelle (/internal)
@@ -2869,6 +2873,7 @@ Lesen mit `SYSTEM`, ändern je nach Aufruf mit `SYSTEM_SETTINGS`, `SYSTEM_MAINTE
 | `missions.expireHours` / `missions.sharedExpireHours` / `missions.activeMinutes` | 1 bis 168 / 1 bis 336 / 1 bis 1440 |
 | `missions.maxRoadKm` | 10 bis 250 |
 | `turnout.containerSeconds` | 0 bis 300 |
+| `turnout.prealertMinutes` | 0 bis 15 |
 | `transport.doctorSeconds` / `transport.handoverSeconds` | 0 bis 600 / 1 bis 3600 |
 | `transport.bedMinutes`, `transport.cellMinutes` | 1 bis 10.000 |
 | `transport.escort` | Wahrheitswert |

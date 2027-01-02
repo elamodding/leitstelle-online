@@ -490,15 +490,15 @@ public class MissionService {
                     }
                 }
                 radio.send(userId, trip.vehicle.id(), missionId, 3,
-                        radio.line(delay == null || delay.kind() == Turnout.Kind.CREW || delay.kind() == Turnout.Kind.WATCH ? "texts.radio.accepted"
-                                : delay.kind() == Turnout.Kind.DUTY ? "texts.radio.duty" : "texts.radio.turnout"));
+                        radio.line(delay != null && delay.kind() == Turnout.Kind.DUTY ? "texts.radio.duty"
+                                : delay != null && delay.kind() == Turnout.Kind.HOME ? "texts.radio.turnout" : "texts.radio.accepted"));
                 events.publishEvent(new VehicleChanged(userId, trip.vehicle.id()));
                 alarmed.add(trip.vehicle.id());
             }
             draws.forEach((station, ids) -> {
                 Turnout.Delay delay = Turnout.shared(delays, ids);
                 turnout.attend(station, alarmedAt, delay, crews.draw(station, vehicles.findAll(ids),
-                        delay != null && delay.kind() == Turnout.Kind.DUTY));
+                        delay != null && delay.everyone()));
             });
             for (Vehicle vehicle : vehicles.findAll(alarmed)) {
                 if (manned.contains(vehicle.id()) && !canLeave(vehicle)) {
@@ -1796,7 +1796,7 @@ public class MissionService {
     Stream<Long> coverable(long userId, List<Long> missionIds, Area area, Predicate<Mission> wanted) {
         List<Vehicle> fleet = vehicles.ofUser(userId).stream().filter(v -> area.stations.containsKey(v.buildingId())).toList();
         // Die Reserve steht zwar bereit, zählt aber weder als Hilfe noch als freies Fahrzeug einer Wache. Wer eine andere besetzt, fehlt zu Hause schon.
-        Map<Long, Long> spare = fleet.stream().filter(v -> v.isAvailable() && v.stagingId() == null && !v.reserve()).collect(Collectors.groupingBy(Vehicle::buildingId, Collectors.counting()));
+        Map<Long, Long> spare = fleet.stream().filter(v -> v.isAvailable() && v.stagingId() == null && !v.heldBack()).collect(Collectors.groupingBy(Vehicle::buildingId, Collectors.counting()));
         Map<List<Long>, Boolean> nowhereToLand = new HashMap<>();
         return missionIds.stream().filter(id -> missions.find(id).filter(m -> m.state() == State.OPEN && wanted.test(m)).map(m -> {
             List<Vehicle> there = join(vehicles.briefOfMission(id), vehicles.followersOf(id));
@@ -1813,7 +1813,7 @@ public class MissionService {
         Instant now = Sql.now();
         Set<Long> fetching = fleet.isEmpty() ? Set.of() : containers.busyVehicles(fleet.get(0).userId());
         Set<Long> covers = fleet.isEmpty() ? Set.of() : staging.covers(fleet.get(0).userId());
-        return fleet.stream().filter(v -> v.isAvailable() && (v.stagingId() == null || covers.contains(v.stagingId())) && !v.reserve() && !fetching.contains(v.id()) && inReach(v, v.positionAt(now), mission)).toList();
+        return fleet.stream().filter(v -> v.isAvailable() && (v.stagingId() == null || covers.contains(v.stagingId())) && !v.heldBack() && !fetching.contains(v.id()) && inReach(v, v.positionAt(now), mission)).toList();
     }
 
     /**

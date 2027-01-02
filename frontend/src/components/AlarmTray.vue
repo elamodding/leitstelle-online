@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import { useGame } from '@/game'
 import { formatDuration } from '@/lib/format'
 import type { TravelTime, Vehicle } from '@/lib/types'
+import PrealertTag from './PrealertTag.vue'
 import UiIcon from './UiIcon.vue'
 
 /** Was gleich alarmiert wird. Ein Druck auf ein Fahrzeug nimmt es wieder heraus. */
@@ -24,7 +25,7 @@ const span = computed(() => {
     <p><b>{{ vehicles.length }} {{ vehicles.length === 1 ? 'Fahrzeug' : 'Fahrzeuge' }}</b> {{ span }}</p>
     <ul aria-label="Ausgewählte Fahrzeuge">
       <li v-for="v in sorted" :key="v.id">
-        <button type="button" class="btn btn-small" :title="`${v.callsign} wieder abwählen`" @click="emit('remove', v)">{{ game.typeOf(v)?.shortName }} <span class="muted">{{ v.callsign }}</span><span v-if="v.missionId" class="later" :title="immediate ? 'Verlässt seinen jetzigen Einsatz' : 'Kommt nach seinem jetzigen Einsatz'">{{ immediate ? 'sofort' : 'danach' }}</span> <UiIcon name="close" :size="11" /></button>
+        <button type="button" class="btn btn-small" :title="`${v.callsign} wieder abwählen`" @click="emit('remove', v)">{{ game.typeOf(v)?.shortName }} <span class="muted">{{ v.callsign }}</span><PrealertTag :vehicle="v" /><span v-if="v.missionId" class="later" :title="immediate ? 'Verlässt seinen jetzigen Einsatz' : 'Kommt nach seinem jetzigen Einsatz'">{{ immediate ? 'sofort' : 'danach' }}</span> <UiIcon name="close" :size="11" /></button>
       </li>
     </ul>
     <button v-if="vehicles.length > 1" type="button" class="btn btn-small" @click="emit('clear')">Alle abwählen</button>

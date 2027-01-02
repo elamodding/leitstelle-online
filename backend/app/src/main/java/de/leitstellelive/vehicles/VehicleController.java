@@ -55,12 +55,14 @@ class VehicleController {
     private final EquipmentService equipment;
     private final TextFilter filter;
     private final RefitService refits;
+    private final PrealertService prealerts;
 
-    VehicleController(VehicleService vehicles, EquipmentService equipment, TextFilter filter, RefitService refits) {
+    VehicleController(VehicleService vehicles, EquipmentService equipment, TextFilter filter, RefitService refits, PrealertService prealerts) {
         this.vehicles = vehicles;
         this.equipment = equipment;
         this.filter = filter;
         this.refits = refits;
+        this.prealerts = prealerts;
     }
 
     @PostMapping("/api/v1/buildings/{id}/equipment")
@@ -144,6 +146,17 @@ class VehicleController {
     @DeleteMapping("/api/v1/vehicles/{id}/refit")
     RefitService.Overview cancelRefit(@AuthenticationPrincipal SessionUser user, @PathVariable long id) {
         return refits.cancel(user.id(), id);
+    }
+
+    /** @param on {@code false} hebt den Voralarm auf */
+    record PrealertRequest(@NotNull(message = "Die Fahrzeuge fehlen.") @Size(min = 1, max = 200, message = "Zwischen 1 und 200 Fahrzeuge.")
+                           List<@NotNull Long> vehicleIds, boolean on) {
+    }
+
+    /** Voralarm: Die Besatzungen machen sich schon fertig. Antwort: die geänderten Fahrzeuge. */
+    @PutMapping("/api/v1/vehicles/prealert")
+    List<Vehicle> prealert(@AuthenticationPrincipal SessionUser user, @Valid @RequestBody PrealertRequest body) {
+        return body.on ? prealerts.call(user.id(), body.vehicleIds) : prealerts.cancel(user.id(), body.vehicleIds);
     }
 
     record PartnerRequest(Long partnerId) {

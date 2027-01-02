@@ -153,6 +153,7 @@ public class WorldService {
             limits.put(org + "TurnoutMax", settings.getLong("turnout." + org + "MaxSeconds"));
         }
         limits.put("containerSeconds", settings.getLong("turnout.containerSeconds"));
+        limits.put("prealertMinutes", settings.getLong("turnout.prealertMinutes"));
         limits.put("maxRoadKm", settings.getLong("missions.maxRoadKm"));
         limits.put("globalMaxRoadKm", settings.getLong("global.maxRoadKm"));
         limits.put("minBreathing", settings.getLong("volunteer.minBreathing"));

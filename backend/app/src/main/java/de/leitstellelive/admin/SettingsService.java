@@ -314,6 +314,8 @@ class SettingsService implements KnowledgeSource {
             system("Funktionen", "feature.procedures", "Bahnstrecken sperren, Suchgebiete, Bombenentschärfung in Abschnitten", Kind.BOOLEAN, 0, 1),
             system("Ausrückzeit hauptamtlicher Wachen", "turnout.containerSeconds", "Abrollbehälter aufziehen, auf jeder Wache, in Sekunden",
                     Kind.INTEGER, 0, 300),
+            system("Voralarm", "turnout.prealertMinutes", "So viele Minuten wartet eine voralarmierte Besatzung höchstens am Fahrzeug, 0 schaltet den Voralarm ab",
+                    Kind.INTEGER, 0, 15),
             system("Ehrenamtliche Wachen", "volunteer.turnoutMinSeconds", "Kürzeste Ausrückzeit in Sekunden",
                     Kind.INTEGER, 0, 900),
             system("Ehrenamtliche Wachen", "volunteer.turnoutMaxSeconds", "Längste Ausrückzeit in Sekunden",
